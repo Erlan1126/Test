@@ -1476,13 +1476,25 @@ export class App implements DailyHost {
     };
   }
 
+  private earlyAt = 0;
+  /** A tap before the floor can land: a soft sound and buzz every time, and a "Too early!"
+   *  label (at most every 0.6 s, so quick taps don't stack labels). */
+  private tooEarlyTap(y: number): void {
+    this.sound.early();
+    vibrate(this.save.settings.vibrate, 6);
+    const now = performance.now();
+    if (now - this.earlyAt < 600) return;
+    this.earlyAt = now;
+    this.renderer.fx.popup(t("Too early!"), "", y + 1, "#ffffff", 0.8);
+  }
+
   private drop(): void {
     // Was the tap early or late? The floor was still heading toward its spot if it moves
     // toward zero offset.
     const m = this.sim.mover, off = this.sim.offset();
-    // A floor that's still sliding in and hasn't reached the tower yet can only miss, so a
-    // quick double tap right after a landing is ignored instead of throwing it away.
-    if (m && Math.abs(off) >= (m.axis === "x" ? m.x1 - m.x0 : m.z1 - m.z0) && Math.sign(off) !== m.dir) return;
+    // A floor that's still sliding in and hasn't reached the tower yet can only miss, so the
+    // tap doesn't throw it away. It still answers, so the tap never seems to go missing.
+    if (m && this.sim.tooEarly()) { this.tooEarlyTap(m.y); return; }
     this.timing = m && Math.abs(off) > 0.05 ? (Math.sign(off) === m.dir ? "late" : "early") : "";
     if (this.sim.mover) this.recorder?.drop(this.sim.ticks);
     const out = this.sim.drop();

@@ -168,3 +168,32 @@ describe("tower simulation", () => {
     expect(sim().windFor(60)).toBeGreaterThan(0);
   });
 });
+
+describe("too-early taps", () => {
+  /** Puts the sliding floor `offset` from lined up, heading in direction `dir`. */
+  function place(s: TowerSim, offset: number, dir: 1 | -1) {
+    const m = s.mover!, top = s.top;
+    const shift = (m.axis === "x" ? top.x0 : top.z0) + offset - (m.axis === "x" ? m.x0 : m.z0);
+    if (m.axis === "x") { m.x0 += shift; m.x1 += shift; } else { m.z0 += shift; m.z1 += shift; }
+    m.dir = dir;
+  }
+
+  it("is too early while a floor that can't land yet is still heading toward the tower", () => {
+    const s = sim();
+    expect(s.tooEarly()).toBe(true); // a new floor starts off to the side, sliding in
+    place(s, -11, 1);
+    expect(s.tooEarly()).toBe(true);
+    place(s, 11, -1);
+    expect(s.tooEarly()).toBe(true);
+  });
+
+  it("is not too early once the floor overlaps, or when it is already sliding away", () => {
+    const s = sim();
+    place(s, -4, 1);
+    expect(s.tooEarly()).toBe(false); // overlapping: the tap lands it
+    place(s, 11, 1);
+    expect(s.tooEarly()).toBe(false); // past the tower and leaving: the tap is a miss
+    place(s, -11, -1);
+    expect(s.tooEarly()).toBe(false);
+  });
+});

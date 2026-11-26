@@ -494,6 +494,8 @@ export class Sound {
   // landings near -35, interface clicks well below. The whoosh was nearly silent at -61.)
   whoosh(): void { this.noise(0.22, 0.12, 500, "bandpass", 1.2, 0, 0.04, 2400); }
   land(): void { this.thud(0.8); }
+  /** A soft, low "not yet" for a tap before the floor can land. */
+  early(): void { this.tone(330, 0.07, "triangle", 0.04); this.tone(247, 0.08, "sine", 0.03, 0.04); }
   cut(): void {
     this.thud(0.8);
     this.noise(0.35, 0.1, 3800, "highpass", 0.7, 0.01);

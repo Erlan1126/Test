@@ -14,6 +14,7 @@ export const DE: Record<string, string> = {
   "ON FIRE!": "IN FAHRT!",
   "A bit early": "Etwas zu früh",
   "A bit late": "Etwas zu spät",
+  "Too early!": "Zu früh!",
   "TERRACE": "TERRASSE",
   "Your tower grew wider": "Dein Turm ist breiter",
   "Landmark passed": "Wahrzeichen überholt",

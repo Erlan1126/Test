@@ -256,6 +256,15 @@ export class TowerSim {
     return m.axis === "x" ? m.x0 - this.top.x0 : m.z0 - this.top.z0;
   }
 
+  /** True while the sliding floor can't land yet but is still heading toward the tower. A
+   *  tap then would only throw the floor away, so it counts as too early instead. */
+  tooEarly(): boolean {
+    const m = this.mover;
+    if (!m) return false;
+    const off = this.offset(), width = m.axis === "x" ? m.x1 - m.x0 : m.z1 - m.z0;
+    return Math.abs(off) >= width && Math.sign(off) !== m.dir;
+  }
+
   /** Would a drop right now be perfect? */
   wouldBePerfect(): boolean {
     const m = this.mover;
