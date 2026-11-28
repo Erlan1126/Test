@@ -377,7 +377,7 @@ export class App implements DailyHost {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.tickMenu(); });
     requestAnimationFrame(t => this.frame(t));
     requestAnimationFrame(() => requestAnimationFrame(() => nativeReady()));
-    void this.restoreBackup();
+    this.backupChecked = this.restoreBackup();
     onBackButton(() => this.back());
     // Challenge links: skyrise://c/ID in the app, ?vs=ID on the website.
     // Buildaroo invite links: skyrise://v/CODE in the app, ?visit=CODE on the website.
@@ -415,7 +415,9 @@ export class App implements DailyHost {
     this.scheduleBackup();
     // The phone apps keep a second copy in native storage (a moment later, so a burst of
     // saves only writes once).
-    if (isNative()) {
+    // (Not before the backup has been read at launch: a phone that lost the web copy would
+    // otherwise write its fresh start over the backup that could bring the progress back.)
+    if (isNative() && this.backupRead) {
       clearTimeout(this.backupTimer);
       this.backupTimer = window.setTimeout(() => backupSave(JSON.stringify(this.save)), 800);
     }
@@ -424,10 +426,14 @@ export class App implements DailyHost {
   private backupTimer = 0;
   /** Set while the page reloads into a restored backup. */
   private reloading = false;
+  /** The native backup has been checked at launch (until then it isn't written). */
+  private backupRead = false;
+  private backupChecked: Promise<void> = Promise.resolve();
 
   /** If the phone cleared the web copy of the save, bring back the native backup. */
   private async restoreBackup(): Promise<void> {
     const json = await readBackup();
+    this.backupRead = true;
     if (!json) { if (isNative()) this.persist(); return; }
     try {
       // (Not by towers alone: Buildaroo players build none, so a cleared web copy never came
@@ -599,6 +605,8 @@ export class App implements DailyHost {
   /** Saves now and checks it worked: the save on this device, and on the phones the native
    *  backup copy too. Used before confirming purchases to the store. */
   private async saveDurably(): Promise<boolean> {
+    // (A purchase finishing at launch waits for the backup check, so it can't overwrite it.)
+    await this.backupChecked;
     if (this.reloading) return false; // a restored backup is loading: confirm it next launch
     this.cityView = null;
     const local = writeSaveChecked(this.storage, this.save);
