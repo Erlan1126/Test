@@ -443,6 +443,12 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     // Missions turn over at the player's midnight.
     check("daily missions change at local midnight", await page.evaluate(() => { const a = dailyMissions().day; return a === localDayNumber(); }));
     check("no page errors across clock changes", errors.length === 0, errors[0]);
+    // "Keep going" tapped twice (or as the countdown runs out) only pays and continues once.
+    check("a double tap on Keep going only spends lights once", await page.evaluate(() => {
+      save.run = null; runSave(); save.run.tutDone = 1; save.opening = 1; save.glow = 500; startRun();
+      runOfferContinue(); runContinue(); runContinue(); const c1 = run.continues, g1 = save.glow;
+      runDecline(); runContinue(); return c1 === 1 && save.glow === g1;
+    }));
     // A save cut off half-written isn't lost: it's kept aside, and the game opens fresh.
     await page.evaluate(() => localStorage.setItem("echo-save-v1", '{"stars":[3,3],"glow":420,"best":[1'));
     await page.reload(); await page.waitForTimeout(300);
