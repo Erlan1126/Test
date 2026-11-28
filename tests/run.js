@@ -419,6 +419,42 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     await page.close();
   }
 
+  section("Lumen Rush: days, clocks and broken saves");
+  {
+    // A player in New York who plays at 6 pm one day and 8 pm the next has played two days
+    // in a row (UTC turns over at 7 pm there, which used to break the streak).
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/New_York" });
+    const page = await ctx.newPage(), errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.clock.install({ time: new Date("2026-12-07T18:00:00-05:00") });
+    await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();
+    const d1 = await page.evaluate(() => { streakTouch(); calClaim(); return { n: save.streak.n, cal: save.cal.day }; });
+    await page.clock.setFixedTime(new Date("2026-12-08T20:00:00-05:00"));
+    const d2 = await page.evaluate(() => ({ cal: calState(), n: streakTouch(), now: streakNow() }));
+    check("a streak counts the player's own days, not UTC days", d1.n === 1 && d2.n === 2 && d2.now === 2, JSON.stringify(d2));
+    check("the gift calendar moves on to day 2 the next evening", d2.cal.day === 2 && !d2.cal.claimed, JSON.stringify(d2.cal));
+    // The clock set back an hour after claiming (or a flight west): no second gift, streak kept.
+    await page.evaluate(() => calClaim());
+    await page.clock.setFixedTime(new Date("2026-12-07T23:30:00-05:00"));
+    check("a clock set back can't claim the gift again", await page.evaluate(() => calState().claimed && calClaim() === 0 && streakNow() === 2));
+    // A save from the UTC-day version (days ahead of the local day) still counts as today.
+    await page.clock.setFixedTime(new Date("2026-12-08T21:00:00-05:00"));
+    check("saves from the UTC-day version keep their streak and today's gift", await page.evaluate(() => { save.streak = { last: dayNumber(), n: 5, best: 5 }; save.cal = { last: dayNumber(), day: 3 }; return streakTouch() === 5 && calState().claimed && streakNow() === 5; }));
+    // Missions turn over at the player's midnight.
+    check("daily missions change at local midnight", await page.evaluate(() => { const a = dailyMissions().day; return a === localDayNumber(); }));
+    check("no page errors across clock changes", errors.length === 0, errors[0]);
+    // A save cut off half-written isn't lost: it's kept aside, and the game opens fresh.
+    await page.evaluate(() => localStorage.setItem("echo-save-v1", '{"stars":[3,3],"glow":420,"best":[1'));
+    await page.reload(); await page.waitForTimeout(300);
+    check("a cut-off save is kept aside, not written over", await page.evaluate(() => localStorage.getItem("echo-save-v1-broken") === '{"stars":[3,3],"glow":420,"best":[1' && screen === "title"));
+    // Junk in a save's fields (an old version, a hand edit) can't break the screens.
+    await page.evaluate(() => localStorage.setItem("echo-save-v1", JSON.stringify({ stars: [], best: "x", glow: "lots", settings: "loud", stats: [1], daily: null })));
+    await page.reload(); await page.waitForTimeout(300);
+    const junk = await page.evaluate(() => ({ glow: save.glow, best: Array.isArray(save.best), set: typeof save.settings, text: /NaN|undefined/.test(document.body.innerText) }));
+    check("a save with junk fields still opens cleanly", junk.glow === 0 && junk.best && junk.set === "object" && !junk.text && errors.length === 0, JSON.stringify(junk) + (errors[0] || ""));
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   console.log(`\n${passed} passed, ${failed} failed in ${Math.round((Date.now() - t0) / 1000)} s`);

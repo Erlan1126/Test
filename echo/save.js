@@ -12,13 +12,24 @@ let save = {
   daily: { last: "", streak: 0, best: 0, stars: {} },
   ach: {},
 };
-try {
-  const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-  if (s && Array.isArray(s.stars)) {
-    for (const k of ["settings", "stats", "daily"]) save[k] = Object.assign(save[k], s[k] || {});
-    for (const k in s) if (!["settings", "stats", "daily"].includes(k) && s[k] != null) save[k] = s[k];
+{
+  let raw = null;
+  try {
+    raw = localStorage.getItem(SAVE_KEY);
+    const s = JSON.parse(raw);
+    if (s && Array.isArray(s.stars)) {
+      for (const k of ["settings", "stats", "daily"]) if (s[k] && typeof s[k] === "object" && !Array.isArray(s[k])) save[k] = Object.assign(save[k], s[k]);
+      for (const k in s) if (!["settings", "stats", "daily"].includes(k) && s[k] != null) save[k] = s[k];
+    }
+  } catch (e) {
+    // A save cut off half-written (a full phone, the browser closed mid-write): the game
+    // starts fresh, but the old text is kept once, so the progress in it can still be recovered.
+    try { if (raw && localStorage.getItem(SAVE_KEY + "-broken") === null) localStorage.setItem(SAVE_KEY + "-broken", raw); } catch (e2) {}
   }
-} catch (e) {}
+  // Numbers that went wrong in an old or edited save can't spread NaN through the screens.
+  if (!Array.isArray(save.best)) save.best = [];
+  save.glow = Math.max(0, Math.floor(+save.glow)) || 0;
+}
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 // The first time the game opens, Reduce motion follows the phone's own accessibility setting.
 if (save.settings.calm == null) {
