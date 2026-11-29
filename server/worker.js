@@ -13,6 +13,10 @@
 //   POST /recovery       { player, token, code } sets the player's recovery code
 //   POST /restore        { code } -> { player, token, data } on a new device
 //   POST /report         { player, token, target } reports a leaderboard name
+//   POST /city           { player, token, city } shares a Buildaroo town (and adds its growth
+//                        to the weekly contest) -> { code, week: { week, score } }
+//   GET  /cityweek       ?player=<id>&week=<n> -> the weekly contest's top 50 and your rank
+//   POST /cityweek/claim { player, token } -> { rewards } for finished weeks, each paid once
 //
 // Payments (website only; the phone apps sell packs through the App Store and Google Play):
 //   POST /checkout       { product, player, returnUrl } -> { url } of a Stripe checkout page
@@ -33,6 +37,7 @@ import { dailySeed, dayNumber } from "../src/logic/rules";
 import { weekIndex } from "../src/data/events";
 import { MAX_BOOSTS } from "../src/data/shop";
 import { spireAdd } from "../src/logic/spire";
+import { CONTEST_KEEP_WEEKS, CONTEST_TOP, contestDelta, contestPrize, contestWeek } from "../src/logic/contest";
 
 // Must match CRYSTAL_PACKS in src/data/premium.ts.
 const PRODUCTS = ["crystals_200", "crystals_650", "crystals_1250", "crystals_2600", "crystals_8000", "crystals_14000"];
@@ -52,7 +57,7 @@ export default {
     // The rankings are open to any game copy (the apps, the website); posting needs the
     // player's token instead.
     const open = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type" };
-    const ranked = ["/players", "/runs", "/board", "/ghost", "/save", "/recovery", "/restore", "/report", "/diag", "/stats", "/stats/report", "/city", "/cities", "/cityboard", "/gift", "/gifts", "/spire"].includes(url.pathname)
+    const ranked = ["/players", "/runs", "/board", "/ghost", "/save", "/recovery", "/restore", "/report", "/diag", "/stats", "/stats/report", "/city", "/cities", "/cityboard", "/cityweek", "/cityweek/claim", "/gift", "/gifts", "/spire"].includes(url.pathname)
       || url.pathname === "/challenge" || url.pathname.startsWith("/challenge/") || url.pathname.startsWith("/c/") || url.pathname.startsWith("/v/");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: ranked ? open : cors });
 
@@ -216,7 +221,52 @@ async function rankings(request, url, env, now) {
     if (!code) return json({ error: "try again" }, 503);
     await db.prepare("INSERT INTO cities (code, player, at, data) VALUES (?, ?, ?, ?) ON CONFLICT (player) DO UPDATE SET at = excluded.at, data = excluded.data")
       .bind(code, me.id, now, JSON.stringify(city)).run();
-    return json({ code });
+    // Buildaroo's weekly contest: the people this town gained since its last share count.
+    const week = city.town ? await cityWeekAdd(db, me.id, city.town.people, now) : undefined;
+    return json(week ? { code, week } : { code });
+  }
+
+  // Buildaroo's weekly contest ("Most grown this week"): the top cities, and yours.
+  if (url.pathname === "/cityweek" && request.method === "GET") {
+    const cur = contestWeek(now);
+    const asked = Math.floor(Number(url.searchParams.get("week") ?? cur.week));
+    const week = Number.isFinite(asked) && asked <= cur.week && asked >= cur.week - CONTEST_KEEP_WEEKS ? asked : cur.week;
+    const player = url.searchParams.get("player") ?? "";
+    const { results } = await db.prepare(
+      "SELECT w.player, w.score, c.code, c.data FROM city_weeks w LEFT JOIN cities c ON c.player = w.player " +
+      `WHERE w.week = ? AND w.score > 0 ORDER BY w.score DESC, w.at ASC LIMIT ${CONTEST_TOP}`).bind(week).all();
+    const total = await cityWeekTotal(db, week);
+    const rows = (results ?? []).map((r, i) => {
+      let c = {};
+      try { c = JSON.parse(r.data ?? "{}") ?? {}; } catch { /* (no city) */ }
+      return { rank: i + 1, code: r.code ?? "", name: c.name ?? "", city: c.town?.name ?? "", hall: c.town?.hall ?? 1, score: Number(r.score), avatar: c.avatar ?? "", avatarColor: c.avatarColor ?? 0, frame: c.frame ?? "" };
+    });
+    let me = null;
+    if (PLAYER.test(player)) {
+      const mine = await db.prepare("SELECT score FROM city_weeks WHERE week = ? AND player = ?").bind(week, player).first();
+      if (mine && mine.score > 0) me = { rank: await cityWeekRank(db, week, mine.score), score: Number(mine.score) };
+    }
+    return json({ week, endsIn: week === cur.week ? cur.endsIn : 0, total, rows, me });
+  }
+
+  // The weekly contest's prizes: each finished week this player grew in, paid once.
+  if (url.pathname === "/cityweek/claim" && request.method === "POST") {
+    const body = await request.json().catch(() => null);
+    const me = await auth(body);
+    if (!me) return json({ error: "not allowed" }, 403);
+    const cur = contestWeek(now).week;
+    const { results } = await db.prepare(
+      "SELECT week, score FROM city_weeks WHERE player = ? AND week < ? AND week >= ? AND claimed = 0 AND score > 0 ORDER BY week DESC")
+      .bind(me.id, cur, cur - CONTEST_KEEP_WEEKS).all();
+    const rewards = [];
+    for (const r of results ?? []) {
+      // (Marked first, so two requests at once can't both collect the same week.)
+      const done = await db.prepare("UPDATE city_weeks SET claimed = 1 WHERE week = ? AND player = ? AND claimed = 0").bind(r.week, me.id).run();
+      if (!done.meta?.changes) continue;
+      const rank = await cityWeekRank(db, r.week, r.score), total = await cityWeekTotal(db, r.week);
+      rewards.push({ week: r.week, rank, total, score: Number(r.score), crystals: contestPrize(rank, total) });
+    }
+    return json({ rewards });
   }
   if (url.pathname === "/city" && request.method === "GET") {
     const code = (url.searchParams.get("code") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
@@ -596,6 +646,40 @@ async function creditBoosts(db, player, data) {
     await db.prepare("INSERT INTO boost_bank (player, boost, credit) VALUES (?, ?, ?) " +
       "ON CONFLICT (player, boost) DO UPDATE SET credit = MAX(boost_bank.credit, excluded.credit)").bind(player, b, credit).run();
   }
+}
+
+// ---------- Buildaroo's weekly contest ----------
+//
+// city_weeks keeps, per week and player, the score (people gained this week), the people
+// the town had at its last share, and when. Each share adds what the town gained since the
+// previous one, clamped by contestDelta (src/logic/contest.ts) to what a city can really
+// grow in the time between: a made-up jump only counts as far as real play could go. A
+// player's first share of a week counts from their last share of an earlier week (so growth
+// over the weekend isn't lost); a brand-new player starts at 0.
+
+/** Adds a share to this week's contest and returns the week's number and score. */
+async function cityWeekAdd(db, player, people, now) {
+  const { week, start } = contestWeek(now);
+  const row = await db.prepare("SELECT score, last, at FROM city_weeks WHERE week = ? AND player = ?").bind(week, player).first();
+  if (row) {
+    const add = contestDelta(row.last, people, now - row.at);
+    await db.prepare("UPDATE city_weeks SET score = score + ?, last = ?, at = ? WHERE week = ? AND player = ?").bind(add, people, now, week, player).run();
+    return { week, score: Number(row.score) + add };
+  }
+  const prev = await db.prepare("SELECT last, at FROM city_weeks WHERE player = ? AND week < ? ORDER BY week DESC LIMIT 1").bind(player, week).first();
+  const add = prev ? contestDelta(prev.last, people, now - Math.max(prev.at, start)) : 0;
+  await db.prepare("INSERT INTO city_weeks (week, player, score, last, at, claimed) VALUES (?, ?, ?, ?, ?, 0) ON CONFLICT (week, player) DO NOTHING")
+    .bind(week, player, add, people, now).run();
+  return { week, score: add };
+}
+
+async function cityWeekRank(db, week, score) {
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM city_weeks WHERE week = ? AND score > ?").bind(week, score).first();
+  return 1 + Number(r?.n ?? 0);
+}
+
+async function cityWeekTotal(db, week) {
+  return Number((await db.prepare("SELECT COUNT(*) AS n FROM city_weeks WHERE week = ? AND score > 0").bind(week).first())?.n ?? 0);
 }
 
 async function rankOf(db, board, period, player) {

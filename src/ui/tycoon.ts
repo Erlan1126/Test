@@ -71,6 +71,7 @@ import { ANNEX_BONUS, ANNEX_RANK } from "../data/ranks";
 import { PAGE_INTRO, PAGE_INTRO_CITY } from "../data/guide";
 import { loadMemories, saveMemory, thenNowCard } from "./memories";
 import { PhotoMode } from "./photo";
+import { ShareCard } from "./sharecard";
 import { nextSpinIn, SpinWheel } from "./spin";
 import { spinAdLeft, spinFree, spinOpen } from "../logic/spin";
 import { AdventCalendar } from "./advent";
@@ -327,6 +328,7 @@ export class TycoonUI {
     });
     this.photo = new PhotoMode(this.host, () => { this.closeTabs(); this.selected = ""; this.selectedProp = ""; this.selectedSight = ""; this.render(); });
     $("photo-go").addEventListener("click", () => { this.host.sound.click(); this.photoMode(); });
+    this.shareCard = new ShareCard(this.host);
     document.getElementById("city-rename")?.addEventListener("click", () => { this.host.sound.click(); closeModal($("settings")); this.nameCity(); });
     this.syncCityNameRow();
     // Tapping one of Pip's goals goes straight to where it's done.
@@ -442,6 +444,7 @@ export class TycoonUI {
   /** The building whose card is open in the city. */
   private selected = "";
   private photo: PhotoMode | null = null;
+  private shareCard: ShareCard | null = null;
   get cardOpen(): boolean { return this.inCity && !!this.selected; }
 
   /** Opens Skyhaven Inc.: the 3D district when the phone draws it, else the sheet. */
@@ -2931,7 +2934,7 @@ export class TycoonUI {
     this.announceTabs();
     this.renderTabs();
     if (this.inCity) this.renderCity(now);
-    this.photo?.sync();
+    this.photo?.sync(); this.shareCard?.sync();
     if ($("tycoon").hidden) return;
     if (this.tab === "company") { this.renderRooms(now); this.renderGoals(); }
     else if (this.tab === "upgrades") this.renderUpgrades();
@@ -3959,6 +3962,8 @@ export class TycoonUI {
 
   /** Photo mode (see ./photo.ts). */
   photoMode(): void { this.photo?.open(); }
+  /** "Share my city": the postcard of the town (see ./sharecard.ts). */
+  shareMyCity(from: string): void { void this.shareCard?.open(from); }
 
   openScrapbook(): void {
     const s = this.save, rk = townRank(s), used = usedFloors(s);
