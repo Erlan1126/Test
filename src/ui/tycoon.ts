@@ -1198,7 +1198,9 @@ export class TycoonUI {
     }
     // A first-time objective stays in view until it's tried: the block's next project, then a
     // business's first HQ (both cost nothing but a tower).
-    if (projectsOpen(s.cafe) && !s.seenFeatures.includes("try-contract")) return { text: t("Choose your block's next project"), sub: t("A flower market or a playground: both are waiting on your block"), tone: "grow", act: () => this.openBuild() };
+    // (Saved up for first when it's a while away, with the best buy meanwhile.)
+    if (projectsOpen(s.cafe) && !s.seenFeatures.includes("try-contract")) return this.saveStep(buildPrice(s, "project"), t("Save {n} for your block's next project", { n: coins(buildPrice(s, "project")) }), select)
+      ?? { text: t("Choose your block's next project"), sub: t("A flower market or a playground: both are waiting on your block"), tone: "grow", act: () => this.openBuild() };
     const firstHq = !s.seenFeatures.includes("try-hq") ? BUSINESSES.find(b => readyStage(s, b.id)) : undefined;
     if (firstHq) {
       const st = readyStage(s, firstHq.id);
