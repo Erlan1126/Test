@@ -8,6 +8,8 @@ import { buildPrice, completeBuilds, freeBuilders, startBuild, type BuildKind } 
 import { landOnSale } from "../src/logic/land";
 import { PROJECTS, projectsOpen } from "../src/logic/cafe";
 import { propBlock, propLevel } from "../src/logic/props";
+import { PLACE_ITEMS, buyPlace, lotFree } from "../src/logic/placedecor";
+import { goldenArrives, goldenTip } from "../src/logic/tycoon";
 
 /** A simulated Buildaroo player: follows Mayor Pip's goals the way the Next step card leads,
  *  taps what's idle (`tapEvery` seconds between taps), buys the best level, hires managers and
@@ -27,6 +29,8 @@ export function cityPlaytest(days = 3, opts: { sessions?: number; sessionMin?: n
     lastNew = played; lastWhat = what;
     events.push(`${(played / 60).toFixed(1)}m ${what}`);
   };
+  // (Lots kept for decorations, never built on.)
+  const DECOR_LOTS = Array.from({ length: 12 }, (_, i) => `g:40,${i}`);
   const keys = ["h:0", "h:1", "h:2", "h:3", "h:4", "h:5"], lots = Array.from({ length: 30 }, (_, i) => `g:${i},0`);
   const build = (kind: BuildKind, id = "") => {
     if (freeBuilders(s, now) < 1 || s.tycoon.coins < buildPrice(s, kind, id, now)) return false;
@@ -38,6 +42,11 @@ export function cityPlaytest(days = 3, opts: { sessions?: number; sessionMin?: n
     for (const d of completeBuilds(s, now)) if (d.kind === "terrace") s.cafe.terrace = 2;
     while (chapterReady(s)) { claimChapter(s); mark(`City Hall Lv ${hallLevel(s)}`); }
     const goal = CHAPTERS[chapterIndex(s)]?.goals.find(g => g.have(s) < g.need);
+    // Decorations when Pip asks for them: the cheapest one open, on a lot kept for them.
+    if (goal?.kind === "decor") {
+      const lot = DECOR_LOTS.find(l => lotFree(s, l)), it = PLACE_ITEMS.filter(p => !p.won && !(p.id in s.placed) && p.hall <= hallLevel(s)).sort((a, b) => a.cash - b.cash)[0];
+      if (lot && it && s.tycoon.coins >= it.cash && buyPlace(s, it.id, lot) === "ok") mark(`decor ${it.id}`);
+    }
     // Builders first (what Pip's goals ask for most), then managers, then levels.
     if (s.cafe.terrace === 0) build("terrace");
     if (projectsOpen(s.cafe)) { const p = PROJECTS.find(x => !s.cafe.done.includes(x)); if (p) build("project", p); }
@@ -85,8 +94,11 @@ export function cityPlaytest(days = 3, opts: { sessions?: number; sessionMin?: n
   for (let day = 0; day < days; day++) {
     for (let k = 0; k < sessions; k++) {
       if (k > 0) { now += 4 * 3600e3; tick(s, now); }
+      // Golden customers come a few minutes into a visit, then about every 22 minutes.
+      let nextGolden = now + 225e3;
       for (let sec = 0; sec < sessionMin * 60; sec++) {
         now += 1000; played++;
+        if (now >= nextGolden) { nextGolden = now + 1350e3; if (goldenArrives(s, now)) goldenTip(s, now); }
         if (played >= nextTap) {
           const idle = BUSINESSES.find(b => levelOf(s, b.id) > 0 && !s.tycoon.managers.includes(b.id) && !s.tycoon.runs[b.id]);
           if (idle) { runOnce(s, idle.id, now); nextTap = played + tapEvery; }
