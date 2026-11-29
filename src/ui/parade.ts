@@ -69,6 +69,14 @@ export class ParadeUI {
     return true;
   }
 
+  /** The finale's parade (ui/finale.ts): in any season, no banner, the camera following it. */
+  finale(watchMs: number): void {
+    const h = this.host();
+    if (startParade(this.state, gameNow(), true)) h.paradeStart();
+    h.paradeWatch(watchMs);
+    track("parade", { finale: 1 }, false);
+  }
+
   private showBanner(): void {
     if (!this.banner) {
       const el = document.createElement("div");

@@ -16,6 +16,7 @@ import { normalizePlaced, type PlacedState } from "./placedecor";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
 import { OLD_FEATURE_TOWERS } from "./features";
+import { newIsle, normalizeIsle, normalizeIslands, type IsleState } from "./island";
 import { ECONOMY, newTycoon, stageOf, type CompanyGoal, type TycoonState } from "./tycoon";
 import { ADVISORS, BUSINESSES, UPGRADES, VAULT_COST } from "../data/tycoon";
 import { addXp, xpNeeded } from "./rules";
@@ -153,6 +154,10 @@ export interface SaveData {
   /** Buildaroo: the mini milestones between City Hall levels already paid (logic/milestones.ts);
    *  undefined before the first check. */
   bonusMarks?: string[];
+  /** Buildaroo: islands finished and started over (logic/island.ts); missing on older saves (0). */
+  islands?: number;
+  /** Buildaroo: this island's own record (logic/island.ts); missing on older saves. */
+  isle?: IsleState;
   /** Buildaroo: each business's building paint (logic/paint.ts), and the paints owned. */
   paint: Record<string, string>;
   paints: string[];
@@ -283,6 +288,8 @@ export function defaultSave(): SaveData {
     holiday: { key: "", towers: 0 },
     vip: { until: 0, claimed: 0, gift: 0 },
     packsFirst: [],
+    islands: 0,
+    isle: newIsle(),
     chapters: { done: 0, seen: -1, v: 2 },
     friendCode: "",
     giftsSent: {},
@@ -439,6 +446,8 @@ export function normalize(raw: unknown): SaveData {
     spin: normalizeSpin(r.spin),
     advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
+    islands: normalizeIslands(r.islands),
+    isle: normalizeIsle(r.isle, num(obj(r.tycoon).lifetime, 0, 0, 1e300)),
     bonusMarks: Array.isArray(r.bonusMarks) ? strList(r.bonusMarks).filter(k => /^(g:\d{1,2}:\d|d:[a-z]{1,16})$/.test(k)).slice(0, 40) : undefined,
     giftsSent: Object.fromEntries(Object.entries(r.giftsSent && typeof r.giftsSent === "object" ? r.giftsSent as Record<string, unknown> : {})
       .filter(([k, v]) => /^[A-Z0-9]{4,8}$/.test(k) && typeof v === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(v)).slice(-60)) as Record<string, string>,

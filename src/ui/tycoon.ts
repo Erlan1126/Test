@@ -60,6 +60,7 @@ import { titleFor } from "../data/titles";
 import { xpNeeded } from "../logic/rules";
 import { missionText } from "../data/missions";
 import { bonusTags, homeNeighborLine, neighborChip, offerChoice } from "./choices";
+import { cityComplete, islandMult } from "../logic/island";
 import { cityBanner, hallTitle, MAYOR_SVG, mayorAsk, mayorChoice, mayorList, mayorNote, mayorSvg, neighbourNote, setGoalTap } from "./mayor";
 import { formatRecoveryCode, type TeamMate } from "../online";
 import { annexBuilt, annexOpen, annexPrice, buildAnnex, type AnnexPick } from "../logic/annex";
@@ -438,6 +439,8 @@ export class TycoonUI {
   private readonly paradeUI = new ParadeUI(() => ({ save: this.save, sound: this.host.sound, persist: () => this.host.persist(), paradeStart: () => this.host.paradeStart(), paradeWatch: ms => this.host.paradeWatch(ms), paradeHit: (x, y) => this.host.paradeHit(x, y) }));
   /** Testing (?debug): starts a holiday parade now. */
   startParade(): boolean { return this.paradeUI.start(); }
+  /** The city's finale: a parade in any season, followed by the camera (ui/finale.ts). */
+  finaleParade(watchMs: number): void { this.paradeUI.finale(watchMs); }
   private readonly weather = new WeatherMoments(() => ({ save: this.save, sound: this.host.sound, persist: () => this.host.persist() }));
   /** The building whose card is open in the city. */
   private selected = "";
@@ -1188,6 +1191,8 @@ export class TycoonUI {
     const cart = BUSINESSES[0];
     // The City Hall's level-up leads everything once its goals are all done: the game's
     // biggest moment shouldn't wait behind a smaller objective.
+    // (The story's last chapter done: the finale leads, once.)
+    if (HAS_CITY && cityComplete(s) && !s.isle?.seen) return { text: t("Your city is complete!"), sub: t("Tap the City Hall to celebrate"), tone: "hall", act: () => this.host.openStory() };
     if (nextStepLead(s) === "hall") return { text: t("City Hall upgrade ready!"), sub: t("Level {n}: {title} · tap to celebrate", { n: hallLevel(s) + 1, title: t(hallTitle(hallLevel(s) + 1)) }), tone: "hall", act: () => this.host.openStory() };
     if (ty.tips === 0) return { text: t("Tap the Coffee Cart to sell your first coffee!"), sub: t("Every sale earns cash for your company"), tone: "learn", act: () => { this.doAct("run", "coffee", $("tcy-next"), null, $("tcy-next"), $("tcy-next")); this.render(); } };
     // Right after the first sale: café seating for the neighbor (built with the next
@@ -3632,6 +3637,7 @@ export class TycoonUI {
     const rk = townRank(s);
     if (rk > 0) bon.push([RANKS[rk].icon, t("Town rank: {name}", { name: t(RANKS[rk].name) }), pct(1 + rk * RANK_BONUS)]);
     if (ty.gems > 0) bon.push(["gem", t("Investors"), pct(1 + ty.gems * GEM_BONUS)]);
+    if (s.islands) bon.push(["island", t("Islands completed: {n}", { n: s.islands }), pct(islandMult(s))]);
     if (workerBonus(s) > 1.001) bon.push(["city", t("Your sky city's workers"), pct(workerBonus(s))]);
     if (s.decor.length) bon.push(["island", t("Island decorations"), pct(decorMult(s))]);
     if (s.cafe.terrace === 2 || s.cafe.done.length) bon.push(["coffee", t("Café block (Coffee Cart)"), pct(cafeMult(s.cafe))]);
@@ -3771,8 +3777,9 @@ export class TycoonUI {
       if (el.dataset.v === hv) return;
       el.dataset.v = hv;
       el.innerHTML = `<span class="tg-ring" style="--k:${((ch ? got / all : 1) * 360).toFixed(1)}deg"><span class="tg-ico">${iconSvg("building")}</span><b class="tg-lv">${hallLevel(s)}</b></span>`
-        + `<span class="tg-main"><b>${esc(s.cityName || t(RANKS[rk].name))}</b>`
-        + `<em class="tg-next">${s.cityName ? `${esc(t(RANKS[rk].name))} · ` : ""}${ready ? esc(t("City Hall upgrade ready!")) : ch ? esc(t("City Hall goals {n}/{total}", { n: got, total: all })) : `★ ${esc(t("Top rank"))}`}</em>` + `</span>`
+        // (The town's title at this City Hall level: data/story.ts.)
+        + `<span class="tg-main"><b>${esc(s.cityName || t(hallTitle(hallLevel(s))))}</b>`
+        + `<em class="tg-next">${s.cityName ? `${esc(t(hallTitle(hallLevel(s))))} · ` : ""}${ready ? esc(t("City Hall upgrade ready!")) : ch ? esc(t("City Hall goals {n}/{total}", { n: got, total: all })) : `🏆 ${esc(t("City complete!"))}`}</em>` + `</span>`
         + (ready ? `<i class="tg-up" aria-hidden="true">▲</i>` : "");
       el.setAttribute("aria-label", t("City Hall level {n}", { n: hallLevel(s) }));
       return;

@@ -35,6 +35,11 @@ export function dailyMayOpen(s: SaveData, o: { busy: boolean; freshSince: number
   return !(o.freshSince && now - o.freshSince < FRESH_CALM_MS);
 }
 
+/** The City Hall level a new island opens at: the last one, once the whole story is told
+ *  (logic/island.ts). Not one of the extras above: it ends the island instead. */
+export const ISLAND_HALL = 11;
+export const islandOpen = (s: SaveData): boolean => HAS_CITY && hallLevel(s) >= ISLAND_HALL;
+
 /** What each extra is called (the City Hall level-up card lists the ones it opens). */
 export const GATE_NAME: Record<Gate, string> = { daily: "Daily rewards", golden: "Golden customers", quests: "Daily quests", visitors: "VIP visitors", event: "Weekly events", team: "Friend team", album: "City album", season: "Season Pass" };
 /** The extras a City Hall level opens. */
