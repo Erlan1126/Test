@@ -33,6 +33,8 @@ import { buildIsland, type IslandAnim } from "./world";
 import { kitVersion } from "./kitmodels";
 import { gfxVersion, setGfxLow } from "./quality";
 import { buildParade, type Parade } from "./parade";
+import { buildBigScene, type BigPlace, type BigScene } from "./bigevents";
+import type { BigKind } from "../logic/bigevents";
 import { CITY_LOTS, buildBizCity, lotPos, plotPos, streetFocus, townBounds, type BizCity, type BizStyle } from "./bizcity";
 import { buildRoof, roofFor, type RoofKind } from "./rooftops";
 import { TownRainbow } from "./rainbow";
@@ -1117,6 +1119,7 @@ export class Renderer3D {
     }
     if (!this.biz) return;
     this.paradeLive(dt);
+    this.bigLive(dt);
     const fo = streetFocus(lots);
     this.bizLook.tx = fo.x; this.bizLook.tz = fo.z; this.bizLook.tzoom = fo.zoom;
     // The first visit: a close look at the player's first tower and the Coffee Cart together.
@@ -1126,7 +1129,7 @@ export class Renderer3D {
     // (Rank -4: the City Hall itself, for its level-up celebration.)
     // (Rank -5: a fly-over of the whole town, end to end, for a population milestone.)
     // (Watching the holiday parade: the camera follows the lead float for a few seconds.)
-    const lm = this.paradeLook() ?? (this.bizVisit && performance.now() < this.bizVisit.until ? (this.bizVisit.rank === -4 ? { ...this.biz.spot("hall"), zoom: 2.0 } : this.bizVisit.rank === -5 ? this.flyOver() : this.biz.landmark(this.bizVisit.rank)) : null);
+    const lm = this.paradeLook() ?? this.bigLookAt() ?? (this.bizVisit && performance.now() < this.bizVisit.until ? (this.bizVisit.rank === -4 ? { ...this.biz.spot("hall"), zoom: 2.0 } : this.bizVisit.rank === -5 ? this.flyOver() : this.biz.landmark(this.bizVisit.rank)) : null);
     if (lm) { this.bizLook.tx = lm.x + 0.4; this.bizLook.tz = lm.z + 0.4; this.bizLook.tzoom = lm.zoom ?? 1.8; }
     // A tapped building: the camera comes in close (as close as the first visit's look) and
     // holds it in the open sky above the card, wherever the building is.
@@ -1517,6 +1520,78 @@ export class Renderer3D {
       this.paradeFollow = 0;
       biz.paradeQuiet(false);
     }
+  }
+  // ---- The big town events (render3d/bigevents.ts, logic/bigevents.ts) ----
+  private big: BigScene | null = null;
+  private bigAsk: { kind: BigKind; biz: number[]; roofs: number[] } | null = null;
+  /** Puts a big event in the town: `biz` are the businesses involved (indices, as bizScreen
+   *  takes them), `roofs` the properties the storm damaged (indices into bigRoofs()). */
+  bigStart(kind: BigKind, biz: number[], roofs: number[]): void { this.bigAsk = { kind, biz, roofs }; }
+  /** Target k was tapped. */
+  bigDone(k: number): void { this.big?.done(k); }
+  /** The event is over: it packs up and goes. */
+  bigEnd(): void { this.bigAsk = null; this.big?.leave(); this.bigFollow = 0; }
+  /** The camera goes to the event for `ms`, then the player has it back. */
+  bigLook(ms: number): void { this.bigFollow = performance.now() + ms; }
+  private bigFollow = 0;
+  private readonly bigLookV = { x: 0, z: 0, zoom: 1.8 };
+  private bigLookAt(): { x: number; z: number; zoom: number } | null {
+    if (!this.big || performance.now() > this.bigFollow || !this.big.focus(this.bigV)) return null;
+    this.bigLookV.x = this.bigV.x; this.bigLookV.z = this.bigV.z;
+    return this.bigLookV;
+  }
+  /** The properties on the main island (the storm picks its roofs from these). */
+  /** The properties nearest the City Hall on the main island (the storm picks its roofs from
+   *  these, so the damage is together where the camera can show it). */
+  private roofList(): ReturnType<BizCity["homes"]> {
+    if (!this.biz) return [];
+    const h = this.biz.spot("hall");
+    return this.biz.homes().filter(p => Math.abs(p.y) < 0.01).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z)).slice(0, 7);
+  }
+  bigRoofs(): number { return this.roofList().length; }
+  private readonly bigV = new THREE.Vector3();
+  /** Where each target's bubble goes on screen (page px), or null when it isn't showing. */
+  bigPins(n: number): ([number, number] | null)[] {
+    const out: ([number, number] | null)[] = [];
+    const r = this.canvasRect(), v = this.bigV;
+    for (let k = 0; k < n; k++) {
+      if (!this.big || this.bizK < 0.5 || !this.big.anchor(k, v)) { out.push(null); continue; }
+      v.set(BIZ_SLOT.x + v.x, BIZ_SLOT.y + v.y, BIZ_SLOT.z + v.z).project(this.cam);
+      out.push(Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]);
+    }
+    return out;
+  }
+  private bigLive(dt: number): void {
+    const biz = this.biz!;
+    if (this.bigAsk) {
+      const ask = this.bigAsk;
+      this.bigAsk = null;
+      if (this.big) this.big.dispose();
+      const place: BigPlace = {
+        biz: ask.biz.map(i => {
+          const db = i >= CITY_LOTS ? biz.bizAt(i) : null;
+          if (db) return { x: db.x, z: db.z, fx: 0, fz: 1, top: db.top, y: db.y };
+          const p = lotPos(i), side = Math.abs(p.a - Math.PI / 2) < 0.01;
+          return { x: p.x, z: p.z, fx: side ? 1 : 0, fz: side ? 0 : 1, top: biz.top(i), y: 0 };
+        }),
+        roofs: (() => { const all = this.roofList(); return ask.roofs.map(k => all[k]).filter(Boolean).map(h => ({ x: h.x, z: h.z, top: h.top, y: h.y })); })(),
+        route: [],
+      };
+      if (ask.kind === "bus") {
+        // (In along the streets, stopping at the point nearest the first shop.)
+        const route = biz.paradeRoute(40), b0 = place.biz[0];
+        if (route.length > 1 && b0) {
+          let best = route.length - 1, bd = Infinity;
+          route.forEach((q, k) => { const d = Math.hypot(q.x - b0.x, q.z - b0.z); if (k >= 6 && d < bd) { bd = d; best = k; } });
+          place.route = route.slice(Math.max(0, best - 14), best + 1);
+        }
+      }
+      this.big = buildBigScene(ask.kind, place);
+    }
+    const b = this.big;
+    if (!b) return;
+    if (b.group.parent !== biz.group) biz.group.add(b.group);
+    if (!b.update(dt, this.env.time)) { b.dispose(); this.big = null; }
   }
   /** Which float is under the finger (page px), or -1. */
   paradeHit(x: number, y: number): number {

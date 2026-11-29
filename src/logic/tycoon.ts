@@ -15,6 +15,7 @@ import { snowDayMult, snowDaySpan } from "./weather";
 import { dayKey, giftAmount } from "./rules";
 import { choiceAllMult, choiceAwayHours, choiceBizMult, choiceTipMult } from "./choices";
 import { neighborMult } from "./neighbors";
+import { bigBoost } from "./bigevents";
 
 export interface TycoonState {
   coins: number;
@@ -126,7 +127,7 @@ export function bizMult(s: SaveData, b: Business, now = Date.now(), live = true)
   const ups = UPGRADES.filter(u => u.biz === b.id && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "biz").filter(a => a.biz?.includes(b.id)).reduce((m, a) => m * a.n, 1);
   return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now) * neighborMult(s, b.id) * choiceBizMult(s, b.id)
-    * (live && (s.tycoon.reviews[b.id] ?? 0) > now ? 2 : 1);
+    * (live && (s.tycoon.reviews[b.id] ?? 0) > now ? 2 : 1) * (live ? bigBoost(s.bigEvents, b.id, now) : 1);
 }
 
 /** Milestones reached at a level (each doubles the speed). */
