@@ -11,7 +11,7 @@ import { bizThumb } from "../render3d/thumbs";
 import { houseThumb } from "../render3d/housethumbs";
 import { checkCityTrophies, CITY_TROPHIES } from "../logic/cityach";
 import { claimTeam, TEAM_STEPS, teamHomes, teamTotal, teamWeek } from "../logic/team";
-import { checkMilestone, nextMilestone as nextPeopleMs, PEOPLE_MILESTONES } from "../logic/milestones";
+import { checkCityBonus, checkMilestone, nextMilestone as nextPeopleMs, PEOPLE_MILESTONES } from "../logic/milestones";
 import { gameCenterCity } from "../gamecenter";
 import { eraNudge, snoozeEraNudge } from "../logic/eranudge";
 import { pickTalk } from "../data/talk";
@@ -33,7 +33,7 @@ import type { SaveData } from "../logic/save";
 import {
   affordable, buyBoost, buyLevels, officePrice, OFFICE_BLOCK_FLOORS, costOf, cycleOf, eraGems, freeFloors, hireManager, levelOf, multiplier, newEra, nextMilestone, officeFloors, usedFloors, townRank,
   payOf, perSecond, progressOf, goldenArrives, goldenTip, GOLDEN_SECONDS, startOpening, OPENING_MULT, OPENING_MINUTES, runOnce, rushOn, speedupsLeft, dealGoals, goalStep, offlineHours, GOAL_STARS, GOAL_TIERS, GOALS_BONUS_CRYSTALS, type GoalType, warpPrice, WELCOME_WARP_CRYSTALS, doublePrice, doubleAway, stageName, stageNow, readyStage, hqFloors, startRush, upgradesOnOffer, buyUpgrade, hireAdvisor, vaultCost, buyVault, festivalBiz, vipRate, review, tick, timeWarp, warpGain, unlockedBusiness, shownBusiness, prevBusiness, vipTip, cityGrow, adDoubleAway, payStars, starCash,
-  bizMult, workerBonus, reactionTip, rankHall, hallLevel, hallLocked, hallNeed, hallOpens, FLOOR_LIMIT,
+  bizMult, workerBonus, reactionTip, rankHall, hallLevel, hallAwayHours, hallLocked, hallNeed, hallOpens, FLOOR_LIMIT,
 } from "../logic/tycoon";
 import { MILESTONES_AT } from "../data/tycoon";
 import type { Sound } from "../sound";
@@ -3698,7 +3698,7 @@ export class TycoonUI {
     // (Only on the plain town view: not over a card, a sheet or a pop-up.)
     if (!this.host.onMenu() || this.selected || this.selectedProp || this.selectedSight || document.querySelector(".modal:not([hidden]), .hall-banner") || !$("mayor").hidden) return;
     const m = checkMilestone(this.save);
-    if (!m) return;
+    if (!m) { this.maybeCityBonus(); return; }
     this.host.persist(); this.host.refresh();
     const city = this.save.cityName || t("My city");
     this.host.visitLandmark(-5, 7000);
@@ -3706,6 +3706,20 @@ export class TycoonUI {
     window.setTimeout(() => fireworks(5, () => this.host.sound.firework()), 600);
     cityBanner(city, t("{n} people!", { n: fmt(m.at) }), t("A city milestone! +{n} 💎", { n: m.crystals }), 3200);
     track("people_milestone", { at: m.at }, false);
+  }
+
+  /** A mini milestone on the way to the next City Hall level (logic/milestones.ts): a goal done
+   *  pays a little (a toast), a district complete pays more (a banner, and a parade in Winter Lights). */
+  private maybeCityBonus(): void {
+    const b = checkCityBonus(this.save);
+    if (!b) return;
+    this.host.persist(); this.host.refresh();
+    if (b.kind === "goal") { this.host.sound.coins(); toast(t("City Hall goal done! +{n}", { n: coins(b.cash) })); return; }
+    this.host.sound.tada(); vibrate(this.save.settings.vibrate, [20, 40, 60]);
+    window.setTimeout(() => fireworks(3, () => this.host.sound.firework()), 400);
+    cityBanner(t(b.name), t("District complete!"), t("Every business in {name} is open: +{n} and +{c} 💎", { name: t(b.name), n: coins(b.cash), c: b.crystals }), 3200);
+    this.paradeUI.start();
+    track("district_complete", { land: b.land }, false);
   }
 
   /** Photo mode (see ./photo.ts). */
@@ -3972,6 +3986,9 @@ export class TycoonUI {
     $("welcome-vault").classList.toggle("full", h >= cap);
     $("welcome-vault-text").textContent = h >= cap ? t("Vault full! Managers stop after {n} hours: come back sooner to earn more.", { n: cap })
       : t("Vault {h} of {n} hours full", { h: h.toFixed(1), n: cap });
+    // (The City Hall makes the vault bigger: say so, so a new level feels like it on the way back.)
+    const hallH = hallAwayHours(this.save);
+    if (hallH > 0) $("welcome-vault-text").textContent += ` · ${t("City Hall level {lv} adds {x}h", { lv: hallLevel(this.save), x: hallH })}`;
     const x3 = $<HTMLButtonElement>("welcome-x3"), price = doublePrice(this.save, awayMs);
     x3.textContent = t("Double it · 💎 {n}", { n: price });
     x3.hidden = speedupsLeft(this.save) <= 0;

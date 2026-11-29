@@ -7,7 +7,7 @@
 //
 // The player: plays the first three hours straight, then a 15-minute session every two
 // hours through the day (eight a day from day two on) and sleeps ten hours a night, so the
-// 4-hour offline cap matters. While playing they tap businesses that have no manager yet,
+// offline cap (4 hours, half an hour more for each City Hall level) matters. While playing they tap businesses that have no manager yet,
 // buy upgrades and managers as soon as they can, follow the City Hall goals (saving up for
 // a goal's purchase when it's a few minutes away), build headquarters and homes, place
 // decorations, buy districts and catch the golden customers that come by. Everything else
@@ -24,12 +24,13 @@ import { landOnSale } from "../src/logic/land";
 import { claimTerrace, projectsOpen } from "../src/logic/cafe";
 import { PROP_TIERS } from "../src/data/props";
 import { eraNudge } from "../src/logic/eranudge";
+import { checkCityBonus } from "../src/logic/milestones";
 import { townHomes, newEra, payStars, buyLevels, buyUpgrade, costOf, cycleOf, goldenArrives, goldenTip, hallLevel, hireManager, levelOf, perSecond, readyStage, runOnce, startOpening, tick, unlockedBusiness, upgradesOnOffer, usedFloors } from "../src/logic/tycoon";
 
 export interface PaceEvent {
   /** Minutes since the very first launch. */
   min: number;
-  /** "hall", "open", "hq", "land", "decor", "upgrade", "home", "manager", "teaser". */
+  /** "hall", "open", "hq", "land", "decor", "upgrade", "home", "manager", "teaser", "bonus". */
   kind: string;
   text: string;
 }
@@ -37,6 +38,8 @@ export interface PaceResult {
   events: PaceEvent[];
   /** Minute each City Hall level was reached (index = level; 1 is 0). */
   hall: number[];
+  /** What the managers earned a second as each City Hall level was reached (index = level). */
+  hallRate: number[];
   save: SaveData;
 }
 
@@ -51,9 +54,11 @@ function claimChapterForced(s: SaveData): void {
 }
 /** Play sessions [start, end] in minutes: three hours straight on day one, then 15 minutes
  *  every two hours until 14 h into the day, ten hours' sleep each night. */
-export function sessions(days: number): [number, number][] {
-  const out: [number, number][] = [[0, 180]];
-  for (let m = 240; m <= 840; m += 120) out.push([m, m + 15]);
+export function sessions(days: number, first = 180): [number, number][] {
+  // (`first`: a longer first sitting, for the long-session checks; day one's short sessions
+  // then start an hour after it.)
+  const out: [number, number][] = [[0, first]];
+  for (let m = first + 60; m <= 840; m += 120) out.push([m, m + 15]);
   for (let d = 1; d < days; d++) for (let k = 0; k < 8; k++) out.push([d * DAY + k * 120, d * DAY + k * 120 + 15]);
   return out;
 }
@@ -67,7 +72,7 @@ const DECOR_LOTS = Array.from({ length: 12 }, (_, i) => `g:9,${i}`);
 
 /** `hallAt` (calibration only): move the City Hall up at these minutes whatever its goals
  *  (index = level), with the chapter's reward. `snap`: called every `snapEvery` minutes. */
-export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; hallAt?: number[]; snap?: (s: SaveData, min: number, now: number) => void; snapEvery?: number } = {}): PaceResult {
+export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; hallAt?: number[]; snap?: (s: SaveData, min: number, now: number) => void; snapEvery?: number; first?: number } = {}): PaceResult {
   const days = opts.days ?? 14, dt = Math.max(1, opts.dt ?? 1);
   const s = defaultSave();
   const t0 = 1_800_000_000_000;
@@ -75,7 +80,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
   s.tycoon.last = now;
   startOpening(s, now);
   const events: PaceEvent[] = [];
-  const hall: number[] = [0, 0];
+  const hall: number[] = [0, 0], hallRate: number[] = [0, 0];
   const min = () => (now - t0) / 60e3;
   const log = (kind: string, text: string) => events.push({ min: min(), kind, text });
   const seenTier = new Set<number>([0, 1]);
@@ -163,9 +168,11 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     while (!opts.hallAt && chapterReady(s)) {
       const c = CHAPTERS[chapterIndex(s)];
       claimChapter(s);
-      hall[hallLevel(s)] = min();
+      hall[hallLevel(s)] = min(); hallRate[hallLevel(s)] = perSecond(s, now, false);
       log("hall", `City Hall ${hallLevel(s)} at ${coins(perSecond(s, now, false))}/s (${c.title}: ${c.goals.map(g => g.text.replace("{n}", String(g.cash ? coins(g.need) : g.need)).replace("{lv}", String(g.lv ?? "")).replace("{name}", goalName(g))).join(" / ")})`);
     }
+    // Mini milestones on the way to the next level (a goal done, a district complete).
+    for (let b = checkCityBonus(s, now); b; b = checkCityBonus(s, now)) log("bonus", b.kind === "district" ? `${b.name} complete: +${coins(b.cash)}` : `goal ${b.goal + 1} of City Hall ${hallLevel(s) + 1} done: +${coins(b.cash)}`);
     const sale = landOnSale(s);
     if (sale && sale.id !== saleSeen) { saleSeen = sale.id; log("teaser", `${sale.name} on sale`); }
     if (s.cafe.terrace === 0 && !buildOf(s, "terrace", "") && s.tycoon.coins >= 15) startBuild(s, "terrace", "", now);
@@ -218,7 +225,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     }
   };
 
-  for (const [a, z] of sessions(days)) {
+  for (const [a, z] of sessions(days, opts.first)) {
     // Away until the session starts (managers earn, up to the offline cap).
     now = t0 + a * 60e3;
     tick(s, now);
@@ -244,7 +251,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     }
     if (!opts.quiet && a % DAY === 0) console.log(`[day ${Math.floor(a / DAY) + 1}] ${coins(perSecond(s, now, false))}/s · ${usedFloors(s)} levels · Hall ${hallLevel(s)} · ${BUSINESSES.filter(b => levelOf(s, b.id) > 0).length} businesses`);
   }
-  return { events, hall, save: s };
+  return { events, hall, hallRate, save: s };
 }
 
 /** "95m" or "1d 3h 20m". */

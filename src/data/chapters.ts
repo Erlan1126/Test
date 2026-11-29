@@ -116,7 +116,7 @@ export const CHAPTERS: Chapter[] = [
     intro: "A village needs a heart. Give the block its next project, put managers to work, and Skyhaven becomes a town: with its own little tram!",
     outro: "Ding ding! The tram is running. Your neighbor already has a favorite seat by the window.",
     goals: city(
-      [{ text: "Build the Flower market or the Playground", need: 1, have: projects, kind: "projects" }, { text: "Hire {n} managers", need: 4, have: managers, kind: "managers" }, income(6e3)],
+      [{ text: "Build the Flower market or the Playground", need: 1, have: projects, kind: "projects" }, { text: "Hire {n} managers", need: 4, have: managers, kind: "managers" }, income(2e3)],
       [{ text: "Finish a block project", need: 1, have: projects, kind: "projects" }, { text: "Hire {n} managers", need: 3, have: managers, kind: "managers" }, lv(150)],
     ),
     reward: { stars: 15, crystals: 30 },
@@ -136,7 +136,7 @@ export const CHAPTERS: Chapter[] = [
     intro: "The whole sky is noticing us. Open more businesses and finish the block, and the airships will start coming to Skyhaven.",
     outro: "Airships over Skyhaven! Visitors from every island. We're a big city now.",
     goals: city(
-      [openBiz("airport"), homes(30), income(60e6)],
+      [openBiz("mall"), homes(30), income(5e5)],
       [open(6), { text: "Finish both block projects", need: 2, have: projects, kind: "projects" }, lv(500)],
     ),
     reward: { stars: 30, crystals: 60 },
@@ -145,7 +145,7 @@ export const CHAPTERS: Chapter[] = [
     title: "Harbor District",
     intro: "The town is full! West of the square there's room for a harbor: boats, a fish market, a lighthouse. Buy the land and open its first businesses.",
     outro: "Smell that sea air? Fishing boats in, tourists off the ferry. The harbor was the right call.",
-    goals: [own("meadow", "Harbor District"), inLand("meadow", "Harbor District", pick(3, 4)), ...city([golden(12)], [lv(800)])],
+    goals: [own("meadow", "Harbor District"), inLand("meadow", "Harbor District", pick(3, 4)), ...city([openBiz("airport")], [lv(800)])],
     reward: { stars: 40, crystals: 80 },
   },
   {
@@ -153,7 +153,7 @@ export const CHAPTERS: Chapter[] = [
     intro: "Families want to live here now. East of town, Garden Hills has room for parks, a lake and big homes. Let's make it ours.",
     outro: "A Ferris wheel over the lake! Every family in the sky wants to move to Garden Hills.",
     goals: city(
-      [own("lakeside", "Garden Hills"), openBiz("spaceport"), income(6e9)],
+      [own("lakeside", "Garden Hills"), openBiz("casino"), golden(6)],
       [own("lakeside", "Garden Hills"), inLand("lakeside", "Garden Hills", 3), { ...open(10, "Open all {n} businesses in town"), have: townOpen }],
     ),
     reward: { stars: 50, crystals: 100 },
@@ -162,14 +162,19 @@ export const CHAPTERS: Chapter[] = [
     title: "Downtown",
     intro: "Big companies are calling. Downtown is where the towers go: offices, banks, a stock exchange. Build our business quarter!",
     outro: "Look at that skyline! Downtown makes us the business capital of the islands.",
-    goals: [own("hills", "Downtown"), inLand("hills", "Downtown", pick(3, 4)), ...city([income(15e9)], [lv(1200)])],
+    goals: [own("hills", "Downtown"), inLand("hills", "Downtown", pick(3, 4)), ...city([openBiz("spaceport")], [lv(1200)])],
     reward: { stars: 60, crystals: 120 },
   },
   {
     title: "Cloud Kingdom",
     intro: "There's no more ground left, so we build up: a whole city on the clouds above Skyhaven, with marble villas and a golden palace.",
     outro: "A kingdom in the clouds! I had to hold on to my hat on the way up.",
-    goals: [own("cloud", "Cloud Kingdom"), inLand("cloud", "Cloud Kingdom", pick(3, 4)), ht(pick(150, 160))],
+    // (The Beach Resort goes on sale before the Cloud Kingdom, so the city game asks for it
+    // first: a goal that can't be started yet would leave the player guessing.)
+    goals: city(
+      [own("resort", "Beach Resort"), own("cloud", "Cloud Kingdom"), inLand("cloud", "Cloud Kingdom", 3)],
+      [own("cloud", "Cloud Kingdom"), inLand("cloud", "Cloud Kingdom", pick(3, 4)), ht(pick(150, 160))],
+    ),
     reward: { stars: 70, crystals: 150 },
   },
   {

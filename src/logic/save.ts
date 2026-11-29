@@ -140,6 +140,9 @@ export interface SaveData {
   giftsSent: Record<string, string>;
   /** Buildaroo: population milestones celebrated (logic/milestones.ts); -1 before the first check. */
   peopleMilestone: number;
+  /** Buildaroo: the mini milestones between City Hall levels already paid (logic/milestones.ts);
+   *  undefined before the first check. */
+  bonusMarks?: string[];
   /** Buildaroo: each business's building paint (logic/paint.ts), and the paints owned. */
   paint: Record<string, string>;
   paints: string[];
@@ -424,6 +427,7 @@ export function normalize(raw: unknown): SaveData {
     spin: normalizeSpin(r.spin),
     advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
+    bonusMarks: Array.isArray(r.bonusMarks) ? strList(r.bonusMarks).filter(k => /^(g:\d{1,2}:\d|d:[a-z]{1,16})$/.test(k)).slice(0, 40) : undefined,
     giftsSent: Object.fromEntries(Object.entries(r.giftsSent && typeof r.giftsSent === "object" ? r.giftsSent as Record<string, unknown> : {})
       .filter(([k, v]) => /^[A-Z0-9]{4,8}$/.test(k) && typeof v === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(v)).slice(-60)) as Record<string, string>,
     friends: strList(r.friends).filter(c => /^[A-Z2-9]{6}$/.test(c)).slice(0, 30),

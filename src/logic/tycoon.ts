@@ -5,7 +5,7 @@ import { ANNEX_BONUS, RANK_BONUS, RANKS } from "../data/ranks";
 import { LAND_BONUS } from "../data/land";
 import { PROP_BONUS } from "../data/props";
 import { decorMult } from "./decor";
-import { ADVISORS, BOOM_MINUTES, BOOM_MULT, CRATE_CRYSTALS, FESTIVAL_MULT, HQ_FLOORS, STAGE_MULT, UPGRADES, VAULT_COST, VAULT_HOURS, type Advisor, BUSINESSES, RUSH_MULT, RUSH_SECONDS, STAGE_AT, STAGE_NAMES, COIN_BOOST_CRYSTALS, COST_K, ERA_SCALE, PAY_K, GEM_BONUS, MILESTONES_AT, OFFLINE_HOURS, OFFLINE_HOURS_VIP, SPEEDUPS_PER_DAY, DOUBLE_CRYSTALS_PER_HOUR, WARP_1H_CRYSTALS, WARP_8H_CRYSTALS, type Business, DAILY_REWARDS } from "../data/tycoon";
+import { ADVISORS, BOOM_MINUTES, BOOM_MULT, CRATE_CRYSTALS, FESTIVAL_MULT, HQ_FLOORS, STAGE_MULT, UPGRADES, VAULT_COST, VAULT_HOURS, type Advisor, BUSINESSES, RUSH_MULT, RUSH_SECONDS, STAGE_AT, STAGE_NAMES, COIN_BOOST_CRYSTALS, COST_K, ERA_SCALE, PAY_K, GEM_BONUS, MILESTONES_AT, OFFLINE_HOURS, OFFLINE_HOURS_VIP, OFFLINE_HALL_HOURS, OFFLINE_HALL_MAX, SPEEDUPS_PER_DAY, DOUBLE_CRYSTALS_PER_HOUR, WARP_1H_CRYSTALS, WARP_8H_CRYSTALS, type Business, DAILY_REWARDS } from "../data/tycoon";
 import type { SaveData } from "./save";
 import { placedBonus } from "./placedecor";
 import { cafeMult } from "./cafe";
@@ -429,7 +429,9 @@ export function progressOf(s: SaveData, id: string, now = Date.now()): number {
 
 /** How many hours the managers keep earning while the game is closed. */
 export const offlineHours = (s: SaveData, now = Date.now()): number =>
-  (vipActive(s, now) ? OFFLINE_HOURS_VIP : OFFLINE_HOURS) + s.tycoon.vault * VAULT_HOURS + perkOf(s, "away").reduce((h, a) => h + a.n, 0);
+  (vipActive(s, now) ? OFFLINE_HOURS_VIP : OFFLINE_HOURS) + hallAwayHours(s) + s.tycoon.vault * VAULT_HOURS + perkOf(s, "away").reduce((h, a) => h + a.n, 0);
+/** The hours the City Hall adds to the offline limit (the city game): half an hour a level. */
+export const hallAwayHours = (s: SaveData): number => (HAS_CITY ? Math.min(OFFLINE_HALL_MAX, OFFLINE_HALL_HOURS * Math.max(0, hallLevel(s) - 1)) : 0);
 
 /** Times when something that changes a business's pay starts or stops (a grand opening,
  *  a boom, VIP, a review, a rush hour, a new festival week), between two moments. */
@@ -610,12 +612,17 @@ export function starCash(s: SaveData, n: number, now = Date.now()): number {
  *  earnings (never under LEVELUP_FLOOR): enough to feel, never so much that every price in
  *  town goes trivial at once. */
 export const LEVELUP_MINUTES = 12, LEVELUP_FLOOR = 300;
+/** It's also never more than LEVELUP_BANK times the cash in the bank (but at least
+ *  LEVELUP_BANK_MIN): a reward that tripled the bank made the next prices trivial. */
+export const LEVELUP_BANK = 0.5, LEVELUP_BANK_MIN = 100;
 /** The cash a City Hall level-up worth `n` stars pays: the stars' cash, capped. */
 export function levelUpCash(s: SaveData, n: number, now = Date.now()): number {
   if (!(n > 0)) return 0;
-  const cap = Math.max(LEVELUP_FLOOR, rateView(s, now).base * 60 * LEVELUP_MINUTES);
+  const cap = Math.min(Math.max(LEVELUP_FLOOR, rateView(s, now).base * 60 * LEVELUP_MINUTES), bankCap(s));
   return Math.round(Math.min(starCash(s, n, now), cap));
 }
+/** The most a one-off reward pays: half the bank (never under LEVELUP_BANK_MIN). */
+export const bankCap = (s: SaveData): number => Math.max(LEVELUP_BANK_MIN, (Number.isFinite(s.tycoon.coins) ? Math.max(0, s.tycoon.coins) : 0) * LEVELUP_BANK);
 /** Pays a City Hall level-up (a chapter): capped cash in the city game, stars in the tower
  *  game. Returns the cash paid. */
 export function payLevelUp(s: SaveData, n: number, now = Date.now()): number {

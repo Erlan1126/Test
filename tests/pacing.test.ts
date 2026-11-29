@@ -111,22 +111,60 @@ describe("pacing (the model in scripts/pacing-model.ts)", () => {
   const at = (n: number) => r.hall[n];
 
   it("raises the City Hall on time", () => {
-    // Hall 2 in about 10 minutes, Hall 3 in about 35, Hall 4 in about two hours,
-    // Hall 5 within the first day or two, and the next ones about a day apart.
+    // Hall 2 in about 10 minutes, Hall 3 in about 35, Hall 4 in under two hours, Hall 5 in
+    // about three, Hall 6 later the same day (a few short sessions on), and the next ones
+    // about a day apart (Hall 7's six golden customers take two days' worth, Hall 8's Space Port a night's pile).
     expect(at(2)).toBeGreaterThanOrEqual(6); expect(at(2)).toBeLessThanOrEqual(14);
     expect(at(3)).toBeGreaterThanOrEqual(28); expect(at(3)).toBeLessThanOrEqual(45);
-    expect(at(4)).toBeGreaterThanOrEqual(90); expect(at(4)).toBeLessThanOrEqual(150);
-    expect(at(5)).toBeGreaterThan(6 * 60); expect(at(5)).toBeLessThanOrEqual(2 * 1440);
-    expect(at(6)).toBeGreaterThan(at(5) + 8 * 60);
-    expect(at(6)).toBeLessThanOrEqual(3 * 1440);
+    expect(at(4)).toBeGreaterThanOrEqual(80); expect(at(4)).toBeLessThanOrEqual(140);
+    expect(at(5)).toBeGreaterThanOrEqual(150); expect(at(5)).toBeLessThanOrEqual(4 * 60);
+    expect(at(6)).toBeGreaterThan(at(5)); expect(at(6)).toBeLessThanOrEqual(10 * 60);
+    expect(at(7)).toBeGreaterThan(at(6)); expect(at(7)).toBeLessThanOrEqual(2 * 1440);
+    expect(at(8)).toBeGreaterThan(at(7)); expect(at(8)).toBeLessThanOrEqual(2.5 * 1440);
+    // (Each level through Hall 6 within about an hour and a half of play of the last; the
+    // goal rewards, businesses and headquarters in between keep it from feeling that long.)
+    for (let n = 3; n <= 6; n++) expect(playedBy(at(n)) - playedBy(at(n - 1))).toBeLessThanOrEqual(100);
   });
 
   it("opens something new every little while", () => {
     expect(longestGap(r.events, 0, 180).gap).toBeLessThanOrEqual(40);
     // (Later on, measured in minutes played: every session brings something.)
     expect(longestGap(r.events, 180, 3 * 1440).gap).toBeLessThanOrEqual(60);
+    // Through Hall 6, counting only the big things (a City Hall level, a business, a district,
+    // a headquarters, a mini milestone, a new kind of home): never an hour of play without one.
+    const big = r.events.filter(e => ["hall", "open", "land", "hq", "bonus", "home"].includes(e.kind));
+    expect(longestGap(big, 0, at(6)).gap).toBeLessThanOrEqual(60);
     // Six town businesses in the first three hours, the Sky Mall included.
     expect(r.events.filter(e => e.kind === "open" && e.min <= 180).length).toBeGreaterThanOrEqual(6);
+  });
+
+  it("asks for earnings within reach: at most 15 times what the city makes as the chapter starts", () => {
+    // (Not the Town's: at City Hall 2 the first managers aren't hired yet, and earnings grow
+    // about fifty times in the next half hour.)
+    for (const [i, c] of CHAPTERS.entries()) for (const g of c.goals) {
+      if (g.kind !== "income" || i < 2 || r.hallRate[i + 1] === undefined) continue;
+      expect(g.need / r.hallRate[i + 1]).toBeLessThanOrEqual(15);
+    }
+  });
+
+  it("pays mini milestones between City Hall levels", () => {
+    // A goal done on the way to Hall 5 and to Hall 6, and the Harbor District complete.
+    const bonus = r.events.filter(e => e.kind === "bonus");
+    expect(bonus.some(e => e.min > at(4) && e.min < at(5))).toBe(true);
+    expect(bonus.some(e => e.min > at(5) && e.min <= at(6))).toBe(true);
+    expect(bonus.some(e => /Harbor District complete/.test(e.text))).toBe(true);
+  });
+
+  // (Run here, not inside the test: a long simulation in a test holds up the test runner.)
+  const long = simulate({ days: 1, dt: 6, quiet: true, first: 300 });
+  it("keeps a long first sitting sane (no runaway economy)", () => {
+    // Five hours straight: the early levels come no sooner than for anyone else, and the city
+    // ends the day short of Hall 8 and of a billion a second.
+    for (let n = 2; n <= 5; n++) expect(long.hall[n]).toBeGreaterThanOrEqual(at(n) - 15);
+    const lv = long.hall.length - 1;
+    expect(lv).toBeGreaterThanOrEqual(6);
+    expect(lv).toBeLessThanOrEqual(7);
+    expect(perSecond(long.save, 1_800_000_000_000 + 1440 * 60e3, false)).toBeLessThan(1e9);
   });
 
   it("counts played time, not time away", () => {

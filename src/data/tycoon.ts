@@ -85,6 +85,9 @@ export const MILESTONES_AT = [10, 25, 50, 100, 150, 200, 300, 400, 500, 600, 800
 export const GEM_BONUS = 0.02;
 /** Offline earnings stop piling up after this long (longer with VIP). */
 export const OFFLINE_HOURS = 4, OFFLINE_HOURS_VIP = 12;
+/** The city game: each City Hall level past the first adds this much to the offline limit
+ *  (up to OFFLINE_HALL_MAX more), so a bigger city keeps earning through a longer night. */
+export const OFFLINE_HALL_HOURS = 0.5, OFFLINE_HALL_MAX = 4;
 /** Crystal prices for the boosts. */
 export const COIN_BOOST_CRYSTALS = 1200;
 export const WARP_1H_CRYSTALS = 100, WARP_8H_CRYSTALS = 500;
