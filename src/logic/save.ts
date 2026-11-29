@@ -36,6 +36,7 @@ import { ISLAND_THEMES, OLD_DISTRICT_PEOPLE, OLD_UPGRADE_HEIGHTS } from "../data
 import { CITY } from "../data/daily";
 import { PRODUCTS } from "../data/premium";
 import type { Mode } from "./types";
+import { normalizeContestPaid } from "./contest";
 
 /** Graphics version: when the graphics change a lot, every device tests its speed again
  *  instead of keeping "smooth mode" picked for the old graphics. */
@@ -156,6 +157,8 @@ export interface SaveData {
   /** Buildaroo: the mini milestones between City Hall levels already paid (logic/milestones.ts);
    *  undefined before the first check. */
   bonusMarks?: string[];
+  /** Buildaroo: the weekly contest's weeks whose prize was added (logic/contest.ts). */
+  contestPaid?: number[];
   /** Buildaroo: each business's building paint (logic/paint.ts), and the paints owned. */
   paint: Record<string, string>;
   paints: string[];
@@ -444,6 +447,7 @@ export function normalize(raw: unknown): SaveData {
     advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
     bonusMarks: Array.isArray(r.bonusMarks) ? strList(r.bonusMarks).filter(k => /^(g:\d{1,2}:\d|d:[a-z]{1,16})$/.test(k)).slice(0, 40) : undefined,
+    contestPaid: normalizeContestPaid(r.contestPaid),
     giftsSent: Object.fromEntries(Object.entries(r.giftsSent && typeof r.giftsSent === "object" ? r.giftsSent as Record<string, unknown> : {})
       .filter(([k, v]) => /^[A-Z0-9]{4,8}$/.test(k) && typeof v === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(v)).slice(-60)) as Record<string, string>,
     friends: strList(r.friends).filter(c => /^[A-Z2-9]{6}$/.test(c)).slice(0, 30),

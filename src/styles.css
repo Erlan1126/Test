@@ -5017,3 +5017,15 @@ body.hall-party .hall-banner .hb-rays { display: none; }
 .nb-tag.down { color: #a4471c; background: #fff0e6; box-shadow: inset 0 0 0 1.5px rgba(214, 102, 40, 0.3); }
 .nb-tag.why.down { box-shadow: none; }
 .nb-tag.pick { color: #5a3fe0; background: #f1ecff; box-shadow: inset 0 0 0 1.5px rgba(90, 63, 224, 0.3); }
+
+/* "Share my city" (ui/sharecard.ts): the postcard preview sits above Pip's card too, since
+   the City Hall's level-up card opens it. */
+#share-card { z-index: 70; }
+#share-card .sc-frame { position: relative; margin: 4px 0 14px; min-height: 240px; display: grid; place-items: center; }
+#share-card .sc-frame img { display: block; width: 100%; max-width: 420px; margin: 0 auto; aspect-ratio: 4 / 5; border-radius: 16px; box-shadow: 0 10px 28px rgba(60, 30, 120, 0.28); }
+#share-card .sc-wait { margin: 0; font-weight: 700; opacity: 0.7; }
+#share-card .sc-go { display: block; width: 100%; max-width: 420px; margin: 0 auto calc(16px + env(safe-area-inset-bottom, 0px)); }
+.share-go { background: linear-gradient(135deg, #ffb13b, #ff5f8b); box-shadow: 0 4px 0 #c23d6a, 0 8px 18px rgba(160, 40, 80, 0.25); }
+.share-go:active { box-shadow: 0 1px 0 #c23d6a; }
+#mayor.hall-up .hu-share { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 8px 16px; border: 0; border-radius: 999px; cursor: pointer; font: 400 15px var(--display); color: #8a2a4a; background: #fff; box-shadow: 0 3px 0 rgba(150, 50, 0, 0.3); }
+#mayor.hall-up .hu-share:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(150, 50, 0, 0.3); }

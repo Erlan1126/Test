@@ -2,16 +2,16 @@
 // player's first minutes are about one thing at a time: the Coffee Cart, its first sale, a
 // level, a manager. Daily rewards, golden customers and the daily quests come with City
 // Hall level 2 (and so do the visitors: VIPs, food critics, power cuts); the week's event (and its pass), the friend team, the city album and the
-// Season Pass with level 3. (The tower game has no City Hall: everything is open there.)
+// Season Pass and the weekly contest (logic/contest.ts) with level 3. (The tower game has no City Hall: everything is open there.)
 import { HAS_CITY } from "../edition";
 import type { SaveData } from "./save";
 import { BUSINESSES } from "../data/tycoon";
 import { costOf, hallLevel, levelOf } from "./tycoon";
 
-export type Gate = "daily" | "golden" | "quests" | "visitors" | "event" | "team" | "album" | "season";
+export type Gate = "daily" | "golden" | "quests" | "visitors" | "event" | "team" | "album" | "season" | "contest";
 
 /** The City Hall level each extra opens at. */
-export const GATE_HALL: Record<Gate, number> = { daily: 2, golden: 2, quests: 2, visitors: 2, event: 3, team: 3, album: 3, season: 3 };
+export const GATE_HALL: Record<Gate, number> = { daily: 2, golden: 2, quests: 2, visitors: 2, event: 3, team: 3, album: 3, season: 3, contest: 3 };
 
 export const gateOpen = (s: SaveData, g: Gate): boolean => !HAS_CITY || hallLevel(s) >= GATE_HALL[g];
 
@@ -36,7 +36,7 @@ export function dailyMayOpen(s: SaveData, o: { busy: boolean; freshSince: number
 }
 
 /** What each extra is called (the City Hall level-up card lists the ones it opens). */
-export const GATE_NAME: Record<Gate, string> = { daily: "Daily rewards", golden: "Golden customers", quests: "Daily quests", visitors: "VIP visitors", event: "Weekly events", team: "Friend team", album: "City album", season: "Season Pass" };
+export const GATE_NAME: Record<Gate, string> = { daily: "Daily rewards", golden: "Golden customers", quests: "Daily quests", visitors: "VIP visitors", event: "Weekly events", team: "Friend team", album: "City album", season: "Season Pass", contest: "Weekly contest" };
 /** The extras a City Hall level opens. */
 export const gatesAt = (level: number): Gate[] => (HAS_CITY ? (Object.keys(GATE_HALL) as Gate[]).filter(g => GATE_HALL[g] === level) : []);
 

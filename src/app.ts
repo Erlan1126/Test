@@ -54,7 +54,8 @@ import type { StarterTower } from "./logic/cafe";
 import { cafeRun, claimTerrace, startingBuilding, FLOWER_WIDE, isWide, PLAY_FLOORS, projectGoal, projectProgress, projectsOpen, TERRACE_FLOORS, TERRACE_MULT, WIDE_SHARE, type ProjectId } from "./logic/cafe";
 import type { BizCafe } from "./render3d/bizcity";
 import { adsReady, showRewarded } from "./ads";
-import { gameCenterAvailable, gameCenterSignIn, gameCenterSync, showGameCenter } from "./gamecenter";
+import { gameCenterAvailable, gameCenterCityScores, gameCenterSignIn, gameCenterSync, GC_CITY_BOARDS, showGameCenter } from "./gamecenter";
+import { checkContest, cityGcBoard, contestMocked } from "./ui/contest";
 import { versusCard } from "./ui/versus";
 import { challengeIdFrom, createChallenge, fetchChallenge, fetchTries, postTry, type Challenge as FriendChallenge } from "./challenge";
 
@@ -927,7 +928,8 @@ export class App implements DailyHost {
     $("streak-btn").addEventListener("click", () => this.daily.openStreak());
     $("status-line").addEventListener("click", () => this.statusTap());
     $("gc-btn").hidden = !gameCenterAvailable();
-    $("gc-btn").addEventListener("click", () => { this.sound.click(); void showGameCenter().then(ok => { if (!ok) toast(t("Sign in to Game Center in your iPhone's Settings to see it here")); }); });
+    // (The city game opens its own boards: the one for the Leaders tab that's showing.)
+    $("gc-btn").addEventListener("click", () => { this.sound.click(); void showGameCenter(HAS_CITY ? GC_CITY_BOARDS[cityGcBoard()] : "").then(ok => { if (!ok) toast(t("Sign in to Game Center in your iPhone's Settings to see it here")); }); });
     $("rank-line").addEventListener("click", () => { this.sound.ensure(); this.daily.openRanks("week"); });
     $("collect-chip").addEventListener("click", () => this.collectAll());
     $("rewards-ok").addEventListener("click", () => { $("rewards").hidden = true; this.renderMenu(); });
@@ -1872,7 +1874,8 @@ export class App implements DailyHost {
       this.persist();
     }
     show("pass-btn", !HAS_CITY && isOpen(save, "pass"), fresh("pass") || unclaimed(save) > 0);
-    show("ranks-btn", this.online.ready && isOpen(save, "ranks"), fresh("ranks"));
+    // (The city game builds no towers, so no builder levels: its Leaders open with City Hall level 2.)
+    show("ranks-btn", this.online.ready && (HAS_CITY ? hallLevel(save) >= 2 : isOpen(save, "ranks")), fresh("ranks"));
     // Goals gathers missions, the pass and rankings; its dot means one of them has news.
     // Missions, the Sky Pass and rankings have their own places in the dock (no Goals menu).
     const done = save.missions.slots.filter(m => m.d).length;
@@ -1928,9 +1931,17 @@ export class App implements DailyHost {
   /** The city game shares its town now and then (friends and the city board see it). */
   private townShared = 0;
   private shareTownSoon(): void {
-    if (!HAS_CITY || !playerStarted(this.save) || this.online.kind !== "global" || Date.now() - this.townShared < 10 * 60e3) return;
+    if (!HAS_CITY || !playerStarted(this.save)) return;
+    // Last week's contest prize (ui/contest.ts), handed over when nothing else is on screen.
+    if (this.online.kind === "global" || contestMocked()) void checkContest(this, () => this.state === "menu" && !this.hallBusy() && $("mayor").hidden && !document.querySelector(".modal:not([hidden])"));
+    if (this.online.kind !== "global" || Date.now() - this.townShared < 10 * 60e3) return;
     this.townShared = Date.now();
-    void this.shareCity().then(() => this.collectGifts());
+    void this.shareCity().then(() => { this.cityScores(); return this.collectGifts(); });
+  }
+  /** Game Center's city boards: City Hall level, people, and this week's contest growth. */
+  private cityScores(): void {
+    const w = this.online.cityWeekScore;
+    void gameCenterCityScores({ hall: hallLevel(this.save), people: townPeople(this.save), weekly: w && w.week === weekIndex() ? w.score : undefined }, weekIndex());
   }
 
   /** Gifts friends left while we were away: paid, with a thank-you toast. */
@@ -3105,8 +3116,9 @@ export class App implements DailyHost {
         this.hallQuietUntil = Date.now() + 15000;
         this.persist();
         this.refresh();
-      });
+      }, () => this.tycoon.shareMyCity("hall"));
       this.persist();
+      this.cityScores();
     };
     let fade: HTMLElement | null = null;
     const steps: [number, () => void][] = fly ? [

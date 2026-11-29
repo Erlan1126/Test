@@ -231,7 +231,7 @@ export function openMayor(save: SaveData, persist: () => void, celebrate: () => 
  *  new title, the reward, what the level opens, and the next level's three goals; Pip says
  *  one line. One button. (It replaces the old chapter-done card and the next chapter's
  *  introduction, which came one after the other.) `level` is the hall's new level. */
-export function hallReward(save: SaveData, level: number, r: { cash: number; crystals: number }, onOk: () => void): void {
+export function hallReward(save: SaveData, level: number, r: { cash: number; crystals: number }, onOk: () => void, onShare?: () => void): void {
   const done = CHAPTERS[level - 2], next = CHAPTERS[level - 1], u = hallUnlocks(level);
   const title = t(hallTitle(level));
   const chips: string[] = [
@@ -246,7 +246,7 @@ export function hallReward(save: SaveData, level: number, r: { cash: number; cry
     return `<li class="${ok ? "done" : "todo"}"><span>${ok ? "✓" : ""}</span><div class="g-txt">${esc(goalText(g))}</div><em>${ok ? "" : `${num(Math.min(g.have(save), g.need), g.cash)} / ${num(g.need, g.cash)}`}</em></li>`;
   }).join("") : "";
   const html = `<li class="hu-hero"><small>${esc(save.cityName ? t("{city} is now", { city: save.cityName }) : t("Welcome to"))}</small><b>${esc(title)}</b>
-      <div class="hu-pay"><i>+${esc(coins(r.cash))}</i><i>+${r.crystals} 💎</i></div></li>`
+      <div class="hu-pay"><i>+${esc(coins(r.cash))}</i><i>+${r.crystals} 💎</i></div>${onShare ? `<button type="button" class="hu-share" id="hu-share"><span aria-hidden="true">📮</span> ${esc(t("Share my city"))}</button>` : ""}</li>`
     + (chips.length ? `<li class="hu-head">${esc(t("Now open"))}</li><li class="hu-chips">${chips.join("")}</li>` : "")
     + (next ? `<li class="hu-head">${esc(t("Next: City Hall level {n}", { n: level + 1 }))}</li>${goals}` : "");
   show(t("City Hall level {n}!", { n: level }), done ? say(done.outro, save) : "", html, "", next ? t("Let's build!") : t("Thanks, Mayor!"), () => {
@@ -258,6 +258,9 @@ export function hallReward(save: SaveData, level: number, r: { cash: number; cry
   $("mayor-face").innerHTML = mayorSvg("happy");
   $("mayor").classList.add("hall-up");
   $("mayor-goals").scrollTop = 0;
+  // (Sharing keeps the card open: it's still the moment to celebrate.)
+  const share = document.getElementById("hu-share");
+  if (share && onShare) share.onclick = e => { e.stopPropagation(); onShare(); };
   // (This card was the next chapter's introduction too: Pip doesn't introduce it again.)
   if (next && save.chapters.seen < level - 1) save.chapters.seen = level - 1;
 }

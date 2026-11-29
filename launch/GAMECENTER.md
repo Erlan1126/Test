@@ -77,3 +77,27 @@ Buildings), so Android players see them too.
 | buildaroo.row | Collector | Find every design of one building level |
 | buildaroo.book | Master Builder | Find all 50 building designs |
 | buildaroo.holiday | Winter Lights | Win the giant holiday tree |
+
+## Buildaroo (the city game): 3 leaderboards
+
+In the **Buildaroo** app's App Store Connect page: Game Center → Leaderboards → **+**. The
+game sends exactly these IDs (case-sensitive; they're `GC_CITY_BOARDS` in
+`src/gamecenter.ts`). The Leaders ▸ Game Center button opens the board that matches the tab
+showing: Biggest cities → population, City Hall → hall level, This week → weekly growth.
+
+| Reference name | Leaderboard ID | Type | Score format | Submission | Sort | Display name |
+|---|---|---|---|---|---|---|
+| City Hall level | buildaroo.hall_level | Classic | Integer | Best score | High to low | City Hall level |
+| Population | buildaroo.population | Classic | Integer | Best score | High to low | Biggest cities |
+| Weekly growth | buildaroo.weekly_growth | **Recurring** | Integer | Best score | High to low | Most grown this week |
+
+- **Population**: score suffix ` people` (singular ` person`).
+- **Weekly growth**: choose **Recurring Leaderboard**, start date **any Monday at 00:00 UTC**
+  (e.g. 2026-11-30 00:00 UTC; in App Store Connect pick the UTC time zone), duration
+  **1 week**, repeats every **1 week**. Score suffix ` people`. It matches the in-game weekly
+  contest, which also starts again every Monday at 00:00 UTC. The score is the people the
+  town gained this week, as counted by the Buildaroo server (so it's sent only while online).
+
+When the game sends them: at launch and every ~10 minutes of play (when the town is shared
+with friends), and right after each City Hall level-up. A score is only sent when it
+changed. Nothing else is needed in Xcode: the Game Center capability is already on.
