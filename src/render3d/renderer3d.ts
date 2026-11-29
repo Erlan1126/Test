@@ -31,6 +31,7 @@ import { facadeFor } from "./facade";
 import { boxFoot, FH, prism } from "./geom";
 import { buildIsland, type IslandAnim } from "./world";
 import { kitVersion } from "./kitmodels";
+import { gfxVersion, setGfxLow } from "./quality";
 import { buildParade, type Parade } from "./parade";
 import { CITY_LOTS, buildBizCity, lotPos, plotPos, streetFocus, townBounds, type BizCity, type BizStyle } from "./bizcity";
 import { buildRoof, roofFor, type RoofKind } from "./rooftops";
@@ -405,6 +406,7 @@ export class Renderer3D {
   resize(low: boolean, scale = 1): void {
     const v = this.view;
     this.low = low;
+    setGfxLow(low);
     // Up to 2x: on a phone it looks the same as 3x for less than half the pixels. The game
     // lowers `scale` by itself if the phone can't keep a smooth frame rate.
     this.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, low ? 1.5 : 2) * scale);
@@ -959,7 +961,7 @@ export class Renderer3D {
     const lots = f.bizLots ?? [];
     const look = lookFor(f.skin, "normal"), th = f.theme;
     const style: BizStyle = { lawn: th.lawn, rock: th.rockL, dirt: th.dirtL, plaza: th.plaza, road: th.road, leaf: th.leaf[0], trunk: th.trunk, tree: th.tree, glass: look.glass, lit: look.lit[0] ?? "#ffd99a" };
-    const styleKey = `${th.id}|${f.skin.id}|${kitVersion()}`;
+    const styleKey = `${th.id}|${f.skin.id}|${kitVersion()}|${gfxVersion()}`;
     if (lots !== this.bizIn || styleKey !== this.bizStyleKey || f.bizCafe !== this.bizCafeIn) {
       this.bizIn = lots;
       this.bizCafeIn = f.bizCafe;
@@ -1451,11 +1453,20 @@ export class Renderer3D {
     if (!this.rect || now - this.rectAt > 250) { this.rect = this.gl.domElement.getBoundingClientRect(); this.rectAt = now; }
     return this.rect;
   }
+  /** The city's sights, listed once a frame (each bubble over one used to list them all again). */
+  private sightsAt = -1;
+  private sightsList: ReturnType<BizCity["sights"]> = [];
+  private sightsOf: BizCity | null = null;
+  private sightsNow(): ReturnType<BizCity["sights"]> {
+    if (this.sightsAt !== this.env.time || this.sightsOf !== this.biz) { this.sightsAt = this.env.time; this.sightsOf = this.biz; this.sightsList = this.biz ? this.biz.sights() : []; }
+    return this.sightsList;
+  }
+  private readonly scrV = new THREE.Vector3();
   bizScreen(i: number, height: number): { base: [number, number]; top: [number, number] } | null {
     if (!this.biz || this.bizK < 0.5) return null;
     // (-100 and below: the town's properties.)
     // (-1000 and below: the city's other sights.)
-    const sight = i <= -1000 ? this.biz.sights()[-1000 - i] : null;
+    const sight = i <= -1000 ? this.sightsNow()[-1000 - i] : null;
     if (i <= -1000 && !sight) return null;
     const home = i <= -100 && i > -1000 ? this.biz.homes()[-100 - i] : sight;
     if (i <= -100 && !home) return null;
@@ -1479,7 +1490,7 @@ export class Renderer3D {
     // (Things on a higher island stand that much higher.)
     const y0 = db?.y ?? home?.y ?? land?.y ?? 0;
     const at = (y: number): [number, number] => {
-      const v = new THREE.Vector3(BIZ_SLOT.x + x, BIZ_SLOT.y + y0 + y, BIZ_SLOT.z + z).project(this.cam);
+      const v = this.scrV.set(BIZ_SLOT.x + x, BIZ_SLOT.y + y0 + y, BIZ_SLOT.z + z).project(this.cam);
       return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
     };
     return { base: at(0), top: at(height) };
@@ -1489,8 +1500,8 @@ export class Renderer3D {
   bizResident(): [number, number] | null {
     const p = this.biz && this.bizK >= 0.5 ? this.biz.resident() : null;
     if (!p) return null;
-    const r = this.gl.domElement.getBoundingClientRect();
-    const v = new THREE.Vector3(BIZ_SLOT.x + p.x, BIZ_SLOT.y + p.y + 0.85, BIZ_SLOT.z + p.z).project(this.cam);
+    const r = this.canvasRect();
+    const v = this.scrV.set(BIZ_SLOT.x + p.x, BIZ_SLOT.y + p.y + 0.85, BIZ_SLOT.z + p.z).project(this.cam);
     return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
   }
 

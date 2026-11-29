@@ -30,6 +30,7 @@ import { buildPlaced, type PlaceKit } from "./placemodels";
 import { fillLot, fillerAt, type FillKind, type FillKit } from "./lotfill";
 import { lotsFor } from "../logic/props";
 import { hallNeed } from "../logic/tycoon";
+import { gfxLow } from "./quality";
 
 /** One lot: its business, colors, stage and whether it's open, for lease or still locked. */
 export interface BizLot {
@@ -665,9 +666,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   flock.visible = false;
   g.add(flock);
   const fl = (() => { const xs = hull.map(q => q[0]), zz = hull.map(q => q[1]); return { x0: Math.min(...xs) - 4, x1: Math.max(...xs) + 4, z0: Math.min(...zz) - 4, z1: Math.max(...zz) + 4 }; })();
+  const noFlock = gfxLow();
   const flockLive = (t: number) => {
     const per = 38, k = (t % per) / 22; // 22 s across, then 16 s of open sky
-    flock.visible = k < 1;
+    // (Not in smooth graphics: an extra the town looks fine without.)
+    flock.visible = k < 1 && !noFlock;
     if (!flock.visible) return;
     const lap = Math.floor(t / per), dir = lap % 2 ? 1 : -1;
     const ax = dir > 0 ? fl.x0 : fl.x1, bx = dir > 0 ? fl.x1 : fl.x0;
@@ -703,6 +706,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const yellowM = own(new THREE.MeshBasicMaterial({ color: 0xf2c230, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   bendPts.add(paintM); bendPts.add(yellowM);
   const paintAll: THREE.BufferGeometry[] = [], yellowAll: THREE.BufferGeometry[] = [];
+  let paintTo: { w: THREE.BufferGeometry[]; y: THREE.BufferGeometry[] } | null = null;
   /** The markings on one street: centred at (cx, cz), running along x or z, `run` long. */
   const markStreet = (par: (geo: THREE.BufferGeometry, m: THREE.Material) => unknown, cx: number, cz: number, along: "x" | "z", run: number, y = 0.062) => {
     // (All of one street's paint is one mesh: a few hundred streets, not thousands of bars.)
@@ -717,6 +721,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     for (const end of [-1, 1]) { const side = along === "z" ? -end : end; P(0.98, 0.08, side * 0.55, end * (cw - 0.45)); }
     const len = 2 * (cw - 0.5);
     if (len > 0) for (const o of [-0.05, 0.05]) P(0.035, len, o, 0, yparts);
+    if (paintTo) { paintTo.w.push(...parts); paintTo.y.push(...yparts); return; }
     // (Gathered for the whole town and drawn as two meshes at the end: white and yellow.)
     if (par === add) { paintAll.push(...parts); yellowAll.push(...yparts); return; }
     const merged = mergeGeometries(parts); parts.forEach(q => q.dispose());
@@ -1292,9 +1297,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       const blade = (a: number) => new THREE.ConeGeometry(0.03, 0.2, 3).translate(0, 0.1, 0).rotateZ(0.35).rotateY(a);
       const tg = mergeGeometries([blade(0), blade(2.1), blade(4.2)].map(gg => gg.toNonIndexed()))!;
       const tm = own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
-      const n = Math.min(2500, tufts.length), im = new THREE.InstancedMesh(tg, tm, n), mm = new THREE.Matrix4(), tc = new THREE.Color(), base = new THREE.Color(st.lawn);
+      // (Smooth graphics: every third tuft, spread over the same lawns.)
+      const tf = gfxLow() ? tufts.filter((_, i) => i % 3 === 0) : tufts;
+      const n = Math.min(2500, tf.length), im = new THREE.InstancedMesh(tg, tm, n), mm = new THREE.Matrix4(), tc = new THREE.Color(), base = new THREE.Color(st.lawn);
       for (let i = 0; i < n; i++) {
-        const [tx, tz] = tufts[i], sc = 0.7 + Math.abs(Math.sin(i * 7.7)) * 0.7;
+        const [tx, tz] = tf[i], sc = 0.7 + Math.abs(Math.sin(i * 7.7)) * 0.7;
         mm.compose(new THREE.Vector3(tx, 0.1, tz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.4), new THREE.Vector3(sc, sc, sc));
         im.setMatrixAt(i, mm);
         im.setColorAt(i, tc.copy(base).offsetHSL(((i * 37) % 10) / 300 - 0.015, 0.05, -0.08 - ((i * 13) % 7) / 70));
@@ -2746,7 +2753,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // and grow brings more): 0 in an empty town, 1 once a couple of thousand live here.
   const townPeople = Object.values(cafe?.props ?? {}).reduce((a, l) => a + (PROP_PEOPLE[Math.max(0, Math.min(5, l))] ?? 0), 0);
   const busy = Math.max(0, Math.min(1, townPeople / 1500));
-  const walkers = Array.from({ length: Math.round(8 + busy * 22) }, (_, k) => { const p = makePerson(shirts[k % shirts.length]); life.add(p); return { p, u: (k * 0.618) % 1, v: (k % 2 ? 1 : -1) * (0.012 + (k % 5) * 0.003) }; });
+  // (Smooth graphics: half as many people about, see quality.ts.)
+  const lessLife = gfxLow() ? 0.5 : 1;
+  const walkers = Array.from({ length: Math.round((8 + busy * 22) * lessLife) }, (_, k) => { const p = makePerson(shirts[k % shirts.length]); life.add(p); return { p, u: (k * 0.618) % 1, v: (k % 2 ? 1 : -1) * (0.012 + (k % 5) * 0.003) }; });
   const crowd = Array.from({ length: 10 }, (_, k) => { const p = makePerson(shirts[(k + 3) % shirts.length]); p.visible = false; life.add(p); return p; });
   // A queue at the door of the busiest businesses: longer the bigger the business and the
   // more people live in town.
@@ -2794,7 +2803,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     if (n < 1) continue;
     queues.push({ id: l.id, i, ps: Array.from({ length: n }, (_, k) => { const p = makePerson(shirts[(k * 2 + i) % shirts.length]); life.add(p); return p; }) });
   }
-  const shoppers: Shopper[] = Array.from({ length: Math.min(Math.round(12 + busy * 16), shopLots.length * 5) }, (_, k) => {
+  const shoppers: Shopper[] = Array.from({ length: Math.min(Math.round((12 + busy * 16) * lessLife), shopLots.length * 5) }, (_, k) => {
     const p = makePerson(shirts[(k + 5) % shirts.length]);
     const bag = new THREE.Mesh(bagGeo, mats.c("#ffffff"));
     bag.visible = false;
@@ -3475,6 +3484,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     // cobbled crossings.
     const cellC = (i: number, j: number) => ({ x: (i - (DIST_N - 1) / 2) * C, z: (j - (DIST_N - 1) / 2) * C });
     const qd = C / 2;
+    // (The district's road paint is gathered and drawn as two meshes, white and yellow, not two
+    // per street: the same markings for a few hundred fewer draws.)
+    paintTo = { w: [], y: [] };
     for (let i = 0; i < DIST_N; i++) for (let j = 0; j < DIST_N; j++) {
       const { x, z } = cellC(i, j);
       L(new THREE.BoxGeometry(C, 0.1, C).translate(x, 0, z), roadD);
@@ -3509,6 +3521,15 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       // The same road markings on the streets between blocks.
       if (i + 1 < DIST_N) markStreet(L, x + qd, z, "z", C - 0.6);
       if (j + 1 < DIST_N) markStreet(L, x, z + qd, "x", C - 0.6);
+    }
+    {
+      const pt = paintTo;
+      paintTo = null;
+      for (const [list, m] of [[pt.w, paintM], [pt.y, yellowM]] as [THREE.BufferGeometry[], THREE.Material][]) {
+        const mg = list.length ? mergeGeometries(list) : null;
+        list.forEach(q => q.dispose());
+        if (mg) L(mg, m);
+      }
     }
     // A low railing round the edge.
     for (let a = 0; a < (ground ? 0 : outlineD.length); a += 2) {
@@ -4364,6 +4385,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       // Vines hanging down the district's cliff.
       for (let a = 0; a < (ground ? 0 : outlineD.length); a += 15) { const [vx, vz] = outlineD[a], len = 0.4 + Math.abs(Math.sin(a * 2.7 + ks)) * 0.9; L(new THREE.BoxGeometry(0.08, len, 0.08).translate(vx * 0.99, -len / 2 - 0.02, vz * 0.99), leaf); }
     }
+    // A district on sale bobs, so the town's final merge leaves it alone: its streets, lamps
+    // and corner props were each a draw of their own (a few hundred). They're merged here,
+    // inside it (paving laid out first, no ground shading, as before), and bob together.
+    if (G.userData.dynamic) { planarUV(G, streetUV); mergeStatic(G); }
     landSeen.add(id);
     // (The camera looks a little further back for a higher island: that's where it shows.)
     landmarks[100 + k] = () => ({ x: sp.x - sp.y, z: sp.z - sp.y, zoom: 0.8 });
@@ -4399,6 +4424,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const look: Partial<TownLook> = {};
   const tmpV = new THREE.Vector3();
   const lampW = lampAt.map(() => new THREE.Vector3());
+  let spinners: THREE.Object3D[] | null = null, spinKids = 0;
   // Winter Lights: strings of bulbs on the street lamps.
   // The season's string lights on the street lamps (bunting colours in summer).
   const se = cafe.season ? seasonInfo(cafe.season) : undefined;
@@ -4475,7 +4501,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       }
       fallM.opacity = 0.65 + Math.sin(t * 10) * 0.1;
       fall.scale.x = 1 + Math.sin(t * 7) * 0.04;
-      g.traverse(o => { if (o.userData.spin) o.rotation.y = t * 0.6; });
+      // (The spinning props are found once, not by walking the whole town every frame.)
+      if (!spinners || spinKids !== g.children.length) { spinners = []; spinKids = g.children.length; g.traverse(o => { if (o.userData.spin) spinners!.push(o); }); }
+      for (const o of spinners) o.rotation.y = t * 0.6;
       for (const a of arrows) { a.rotation.y = t * 2; a.position.y += (Math.sin(t * 3) * 0.004); }
       // A building that just grew rises from the ground, with dust and a burst of light.
       const risingNow = new Set<THREE.Group>();

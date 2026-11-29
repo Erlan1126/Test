@@ -1439,11 +1439,18 @@ export class TycoonUI {
   /** The bottom edge of the money bar and whatever hangs under it (the City Hall badge),
    *  measured on screen: guide bubbles stay below it. */
   private hudBottom(): number {
+    // (Measured a few times a second, not every frame: each measure can make the browser lay
+    // the page out again mid-frame.)
+    const now = performance.now();
+    if (now - this.hudAt < 250) return this.hudY;
     let y = 0;
     const top = $("tcy-top");
     for (const el of [top, ...top.children]) y = Math.max(y, el.getBoundingClientRect().bottom);
+    this.hudAt = now; this.hudY = y;
     return y;
   }
+  private hudAt = -1e9;
+  private hudY = 0;
 
   /** Keeps each tag floating over its building as the camera moves, and shows only the few
    *  that matter (logic/tags.ts): the rest fade out. */
