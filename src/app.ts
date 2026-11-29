@@ -588,7 +588,7 @@ export class App implements DailyHost {
       }
       this.sound.purchase();
       const extra = packById(p.pack)?.extras;
-      toast((test ? t("Test purchase: +{n} 💎 Sky Crystals. Nothing was charged.", { n: fmt(added) }) : t("+{n} 💎 Sky Crystals. Thanks for supporting Skyrise!", { n: fmt(added) }))
+      toast((test ? t("Test purchase: +{n} 💎 Sky Crystals. Nothing was charged.", { n: fmt(added) }) : HAS_CITY ? t("+{n} 💎 Sky Crystals. Thanks for supporting Buildaroo!", { n: fmt(added) }) : t("+{n} 💎 Sky Crystals. Thanks for supporting Skyrise!", { n: fmt(added) }))
         + (extra?.vipDays ? " " + t("Plus {n} days of VIP!", { n: extra.vipDays }) : ""));
       if (extra && !this.calmMotion) fireworks(4, () => this.sound.firework());
       this.refresh();
@@ -659,7 +659,7 @@ export class App implements DailyHost {
       u.searchParams.delete("purchase");
       history.replaceState(null, "", u.toString());
       if (returned === "cancelled") toast(t("Purchase cancelled. You weren't charged."));
-      else toast(t("Thanks for supporting Skyrise! Adding your crystals…"));
+      else toast(HAS_CITY ? t("Thanks for supporting Buildaroo! Adding your crystals…") : t("Thanks for supporting Skyrise! Adding your crystals…"));
     }
     const pay = this.payments;
     if (!pay?.purchases) return;
@@ -3104,7 +3104,7 @@ export class App implements DailyHost {
   bizScreen(i: number, height: number): { base: [number, number]; top: [number, number] } | null {
     return this.renderer instanceof Renderer3D ? this.renderer.bizScreen(i, height) : null;
   }
-  bizPulse(id: string, kind: "buy" | "speed" | "hire"): void { if (this.renderer instanceof Renderer3D) this.renderer.bizPulse(id, kind); }
+  bizPulse(id: string, kind: "buy" | "speed" | "hire" | "first"): void { if (this.renderer instanceof Renderer3D) this.renderer.bizPulse(id, kind); }
 
   /** While a full menu covers the town, it's drawn a few times a second instead of every
    *  frame: nothing behind the sheet needs to be smooth, and the phone stays cool. */
