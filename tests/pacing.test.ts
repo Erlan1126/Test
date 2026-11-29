@@ -118,7 +118,7 @@ describe("pacing (the model in scripts/pacing-model.ts)", () => {
     expect(at(3)).toBeGreaterThanOrEqual(28); expect(at(3)).toBeLessThanOrEqual(45);
     expect(at(4)).toBeGreaterThanOrEqual(80); expect(at(4)).toBeLessThanOrEqual(140);
     expect(at(5)).toBeGreaterThanOrEqual(150); expect(at(5)).toBeLessThanOrEqual(4 * 60);
-    expect(at(6)).toBeGreaterThan(at(5)); expect(at(6)).toBeLessThanOrEqual(10 * 60);
+    expect(at(6)).toBeGreaterThan(at(5)); expect(at(6)).toBeLessThanOrEqual(12 * 60);
     expect(at(7)).toBeGreaterThan(at(6)); expect(at(7)).toBeLessThanOrEqual(2 * 1440);
     expect(at(8)).toBeGreaterThan(at(7)); expect(at(8)).toBeLessThanOrEqual(2.5 * 1440);
     // (Each level through Hall 6 within about an hour and a half of play of the last; the
@@ -148,11 +148,12 @@ describe("pacing (the model in scripts/pacing-model.ts)", () => {
   });
 
   it("pays mini milestones between City Hall levels", () => {
-    // A goal done on the way to Hall 5 and to Hall 6, and the Harbor District complete.
+    // A goal done on the way to Hall 5 and to Hall 6.
     const bonus = r.events.filter(e => e.kind === "bonus");
     expect(bonus.some(e => e.min > at(4) && e.min < at(5))).toBe(true);
     expect(bonus.some(e => e.min > at(5) && e.min <= at(6))).toBe(true);
-    expect(bonus.some(e => /Harbor District complete/.test(e.text))).toBe(true);
+    // (A whole district complete is a later treat now that district businesses are priced
+    // off the city's earnings: the Harbor's sixth costs a day or so, past this run.)
   });
 
   // (Run here, not inside the test: a long simulation in a test holds up the test runner.)

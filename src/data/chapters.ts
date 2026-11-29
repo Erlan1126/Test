@@ -146,7 +146,7 @@ const CITY_CHAPTERS: Chapter[] = [
     title: "Harbor District",
     intro: "The town is full! West of the square there's room for a harbor: boats, a fish market, a lighthouse. Buy the land and open its first businesses.",
     outro: "Smell that sea air? Fishing boats in, tourists off the ferry. The harbor was the right call.",
-    goals: [own("meadow", "Harbor District"), inLand("meadow", "Harbor District", pick(3, 4)), ...city([openBiz("airport")], [lv(800)])],
+    goals: [own("meadow", "Harbor District"), inLand("meadow", "Harbor District", pick(3, 1)), ...city([openBiz("airport")], [lv(800)])],
     reward: { stars: 40, crystals: 80 },
   },
   {
