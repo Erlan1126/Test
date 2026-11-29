@@ -4826,3 +4826,11 @@ body.hall-party .hall-banner .hb-rays { display: none; }
 #mayor.hall-up .hu-chip.wide { flex: 1 1 100%; }
 #mayor.hall-up #mayor-goals li.todo, #mayor.hall-up #mayor-goals li.done { font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { .tcy-next.tone-hall, #tycity #tcy-top .tcy-goal.hall-ready .tg-ring, #tycity #tcy-top .tcy-goal .tg-up { animation: none !important; } }
+
+/* Neighbor bonuses and Mayor Pip's picks on a building's card (ui/choices.ts). */
+.nb-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 2px 0; }
+.nb-tag { padding: 3px 9px; border-radius: 999px; font: 800 11.5px/1.35 system-ui, sans-serif; font-style: normal; color: #0f7a40; background: #e3f8ea; box-shadow: inset 0 0 0 1.5px rgba(19, 146, 79, 0.3); }
+.nb-tag.why { font-weight: 700; color: #3c5a48; background: #f2f7f3; box-shadow: none; }
+.nb-tag.down { color: #a4471c; background: #fff0e6; box-shadow: inset 0 0 0 1.5px rgba(214, 102, 40, 0.3); }
+.nb-tag.why.down { box-shadow: none; }
+.nb-tag.pick { color: #5a3fe0; background: #f1ecff; box-shadow: inset 0 0 0 1.5px rgba(90, 63, 224, 0.3); }

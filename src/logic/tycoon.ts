@@ -13,6 +13,8 @@ import { orderMult } from "./orders";
 import { vipActive } from "./vip";
 import { snowDayMult, snowDaySpan } from "./weather";
 import { dayKey } from "./rules";
+import { choiceAllMult, choiceAwayHours, choiceBizMult, choiceTipMult } from "./choices";
+import { neighborMult } from "./neighbors";
 
 export interface TycoonState {
   coins: number;
@@ -97,7 +99,7 @@ const perkOf = (s: SaveData, perk: Advisor["perk"]): Advisor[] => ADVISORS.filte
 export function multiplier(s: SaveData, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === "all" && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "all").reduce((m, a) => m * a.n, 1);
-  return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * Object.values(s.props ?? {}).reduce((a, l) => a + Math.max(0, Math.min(5, l) - 1), 0)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv
+  return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * Object.values(s.props ?? {}).reduce((a, l) => a + Math.max(0, Math.min(5, l) - 1), 0)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s)
     * (live && s.tycoon.boom > now ? BOOM_MULT : 1) * (live && s.tycoon.opening > now ? OPENING_MULT : 1);
 }
 
@@ -118,11 +120,12 @@ export function festivalBiz(now = Date.now()): string {
 }
 
 /** What multiplies one business: its evolved stage, its upgrades, advisors, the festival,
- *  a snow day (cozy businesses) and (live) a critic's five-star review. */
+ *  a snow day (cozy businesses), its neighbors (logic/neighbors.ts), Mayor Pip's offers
+ *  picked (logic/choices.ts) and (live) a critic's five-star review. */
 export function bizMult(s: SaveData, b: Business, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === b.id && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "biz").filter(a => a.biz?.includes(b.id)).reduce((m, a) => m * a.n, 1);
-  return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now)
+  return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now) * neighborMult(s, b.id) * choiceBizMult(s, b.id)
     * (live && (s.tycoon.reviews[b.id] ?? 0) > now ? 2 : 1);
 }
 
@@ -231,7 +234,7 @@ export function hireAdvisor(s: SaveData, id: string): Advisor | undefined {
 }
 /** VIPs come this many times as often; their tips are this many times bigger. */
 export const vipRate = (s: SaveData): number => perkOf(s, "vip").reduce((m, a) => m * a.n, 1);
-export const tipMult = (s: SaveData): number => perkOf(s, "tips").reduce((m, a) => m * a.n, 1);
+export const tipMult = (s: SaveData): number => perkOf(s, "tips").reduce((m, a) => m * a.n, 1) * choiceTipMult(s);
 
 export const vaultCost = (s: SaveData): number | undefined => VAULT_COST[s.tycoon.vault];
 export function buyVault(s: SaveData): boolean {
@@ -429,7 +432,7 @@ export function progressOf(s: SaveData, id: string, now = Date.now()): number {
 
 /** How many hours the managers keep earning while the game is closed. */
 export const offlineHours = (s: SaveData, now = Date.now()): number =>
-  (vipActive(s, now) ? OFFLINE_HOURS_VIP : OFFLINE_HOURS) + s.tycoon.vault * VAULT_HOURS + perkOf(s, "away").reduce((h, a) => h + a.n, 0);
+  (vipActive(s, now) ? OFFLINE_HOURS_VIP : OFFLINE_HOURS) + s.tycoon.vault * VAULT_HOURS + perkOf(s, "away").reduce((h, a) => h + a.n, 0) + choiceAwayHours(s);
 
 /** Times when something that changes a business's pay starts or stops (a grand opening,
  *  a boom, VIP, a review, a rush hour, a new festival week), between two moments. */

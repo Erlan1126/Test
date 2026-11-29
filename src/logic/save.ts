@@ -11,6 +11,7 @@ import { normalizeDecor } from "./decor";
 import { newCollection, normalizeCollection, type CollectionState } from "./collection";
 import { normalizeCityTrophies } from "./cityach";
 import { newEraNudge, normalizeEraNudge, type EraNudgeState } from "./eranudge";
+import { newChoices, normalizeChoices, type ChoiceState } from "./choices";
 import { normalizePlaced, type PlacedState } from "./placedecor";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
@@ -114,6 +115,8 @@ export interface SaveData {
   eraNudge: EraNudgeState;
   /** Decorations the player placed in the city: id → lot key ("" when put away). */
   placed: PlacedState;
+  /** Mayor Pip's "pick one" offers decided so far (logic/choices.ts). */
+  choices: ChoiceState;
   /** The town scrapbook: when each town rank was first reached (ms, by rank). */
   scrapbook: Record<string, number>;
   /** Your tallest towers, standing on their district's island. */
@@ -260,6 +263,7 @@ export function defaultSave(): SaveData {
     cityTrophies: [],
     eraNudge: newEraNudge(),
     placed: {},
+    choices: newChoices(),
     scrapbook: {},
     skyline: [],
     population: 0,
@@ -400,6 +404,7 @@ export function normalize(raw: unknown): SaveData {
     cityTrophies: normalizeCityTrophies(r.cityTrophies),
     eraNudge: normalizeEraNudge(r.eraNudge),
     placed: normalizePlaced(r.placed),
+    choices: normalizeChoices(r.choices),
     props: Object.fromEntries(Object.entries((r.props && typeof r.props === "object" ? r.props : {}) as Record<string, unknown>).filter(([k, v]) => /^[a-z0-9]{1,4}:-?\d{1,2},-?\d{1,2}$/.test(k) && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5).slice(0, 400)) as Record<string, number>,
     land: (Array.isArray(r.land) ? r.land : []).filter((x, i, a): x is LandId => LAND.some(l => l.id === x) && a.indexOf(x) === i),
     annex: { pick: ((p: unknown) => (p === "greenhouse" || p === "lookout" ? p : ""))((r.annex as { pick?: unknown } | undefined)?.pick) },
