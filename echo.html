@@ -339,6 +339,18 @@
   #shopList .lk-tile em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--gold); margin-top: 2px; }
   #shopList .lk-tile.on { border-color: rgba(139,233,255,0.8); background: linear-gradient(180deg, rgba(139,233,255,0.16), rgba(139,233,255,0.04)); } #shopList .lk-tile.on em { color: #8be9ff; }
   #shopList .lk-tile:disabled { opacity: 0.45; } #shopList .lk-tile:active { transform: scale(0.95); }
+  .dev-note { margin: 0 0 8px; font-size: 12px; color: var(--mut); } .dev-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; } .dev-row button { padding: 8px 12px; border-radius: 12px; font-size: 13px; }
+  .finale { position: fixed; inset: 0; z-index: 60; background: #04050a; overflow: hidden; }
+  .finale[hidden] { display: none; }
+  #finaleCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .fn-cap { position: absolute; left: 0; right: 0; top: 18%; margin: 0; text-align: center; font-size: 30px; font-weight: 800; color: #fff; text-shadow: 0 2px 24px rgba(0,0,0,0.6); transition: opacity 0.5s; }
+  .fn-cap.out { opacity: 0; }
+  .fn-credits { position: absolute; left: 0; right: 0; top: 100%; padding: 0 28px; text-align: center; color: #fff; text-shadow: 0 1px 10px rgba(0,0,0,0.7); }
+  .fn-credits.roll { animation: roll 70s linear forwards; }
+  @keyframes roll { from { transform: translateY(0); } to { transform: translateY(calc(-100% - 100vh)); } }
+  .fn-credits h3 { margin: 40px 0 24px; font-size: 22px; color: #ffe2a8; }
+  .fn-credits p { margin: 0 0 16px; display: flex; flex-direction: column; gap: 2px; } .fn-credits b { font-size: 18px; } .fn-credits span { font-size: 13px; opacity: 0.85; font-style: italic; }
+  .fn-go { position: absolute; left: 50%; bottom: calc(40px + var(--bottom)); transform: translateX(-50%); width: min(320px, calc(100% - 48px)); }
   .chap-intro { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(120% 80% at 50% 30%, rgba(40,30,70,1), rgba(4,5,10,1)); animation: fadeIn 0.4s ease both; }
   .chap-intro[hidden] { display: none; }
   .chap-intro.d1 { background: radial-gradient(120% 80% at 50% 30%, rgba(120,50,80,1), rgba(10,5,12,1)); } .chap-intro.d2 { background: radial-gradient(120% 80% at 50% 30%, rgba(20,60,90,1), rgba(3,6,12,1)); }
@@ -387,6 +399,9 @@
   #shopList .bld.lock { opacity: 0.35; }
   #shopList .bld.next { border-color: rgba(139,233,255,0.8); animation: bldPulse 1.6s ease-in-out infinite; }
   #shopList .bld.sel { border-color: #8be9ff; background: #1d2840; box-shadow: 0 0 0 1px #8be9ff inset, 0 0 16px rgba(139,233,255,0.35); }
+  #shopList .bld.fresh { border-color: #ffd98a; box-shadow: 0 0 22px rgba(255,200,110,0.7); animation: freshBld 1.4s ease-out 3; } #shopList .bld.fresh i { animation: freshWin 1.4s ease-out 3; }
+  @keyframes freshBld { 0% { transform: translateY(6px) scale(0.96); } 40% { transform: translateY(-4px) scale(1.04); } 100% { transform: none; } }
+  @keyframes freshWin { 0% { background: #fff; box-shadow: 0 0 26px #fff; } 100% { } }
   @keyframes bldPulse { 50% { box-shadow: 0 0 14px rgba(139,233,255,0.5); } }
   canvas.smoothc, #titleScreen > canvas.smoothc, #runScreen > canvas.smoothc { position: absolute !important; inset: 0; width: 100%; height: 100%; display: block; z-index: 0 !important; pointer-events: none; }
   #fpsMeter { position: fixed; left: 8px; bottom: calc(8px + var(--bottom)); z-index: 60; font: 700 11px/1 ui-monospace, Menlo, monospace; color: #7fffb0; background: rgba(0,0,0,0.55); padding: 4px 6px; border-radius: 6px; pointer-events: none; }
@@ -466,6 +481,14 @@
   .ro-stats span { font-size: 11px; color: var(--mut); }
   .ro-level { text-align: left; font-size: 13px; color: var(--txt); font-weight: 600; margin-bottom: 8px; }
   .ro-daily { font-size: 12px; color: var(--mut); margin: 6px 0 14px; }
+
+/* Run highlights on the results card: little badges that pop in one by one. */
+.st-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 2px; min-height: 0; }
+.st-badges:empty { display: none; }
+.st-badges span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; font: 700 12px/1 Inter, system-ui, sans-serif; color: #2a1d08; background: linear-gradient(180deg, #ffe7a6, #ffc65a); box-shadow: 0 2px 10px rgba(255, 190, 80, 0.35); opacity: 0; transform: scale(0.4) translateY(6px); animation: stBadgeIn 0.42s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+.st-badges span.cool { color: #08222a; background: linear-gradient(180deg, #c6f4ff, #7fdcff); box-shadow: 0 2px 10px rgba(120, 220, 255, 0.35); }
+.st-badges span.hot { color: #2a0812; background: linear-gradient(180deg, #ffc2d0, #ff7a9a); box-shadow: 0 2px 10px rgba(255, 120, 150, 0.35); }
+@keyframes stBadgeIn { to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
@@ -499,6 +522,13 @@
   </div>
 </div>
 
+<div class="finale" id="finale" hidden>
+  <canvas id="finaleCanvas" aria-hidden="true"></canvas>
+  <p class="fn-cap" id="fnCap"></p>
+  <div class="fn-credits" id="fnCredits"></div>
+  <button class="op-skip" id="fnSkip">Skip</button>
+  <button class="primary fn-go" id="fnGo" hidden>Back to the city</button>
+</div>
 <div class="chap-intro" id="chapIntro" hidden>
   <div class="ci-card"><small id="ciNum">Chapter 2 of 6</small><h2 id="ciName">The Markets</h2><p id="ciLine"></p><span class="ci-homes" id="ciHomes">10 homes waiting in the dark</span><span class="ci-credits" id="ciCredits" hidden></span><button class="primary" id="ciGo">Bring the light</button></div>
 </div>
@@ -522,6 +552,7 @@
     <div class="st-stars" id="stStars">★★★</div>
     <p class="st-person" id="stPerson" hidden></p>
     <div class="ro-stats"><div><b id="stTime">0</b><span>seconds</span></div><div><b id="stLights">0/0</b><span>lights</span></div><div><b id="stPerf">0</b><span>perfects</span></div></div>
+    <div class="st-badges" id="stBadges"></div>
     <p class="ro-daily" id="stNote"></p>
     <div class="row2"><button class="ghost" id="stStages">City</button><button class="primary" id="stNext">Next stage</button><button class="ghost icon-only" id="stShare" aria-label="Share and race a friend"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button></div>
     <button class="ghost cp-btn" id="stFromCp" hidden>⟲ From halfway (1 ★)</button>
@@ -572,6 +603,11 @@
   <div class="panel tall">
     <h2 id="settingsTitle">Settings</h2>
     <div class="scroll">
+      <section class="set-group" id="devGroup" hidden><h3>Testing</h3>
+        <p class="dev-note">For trying the game out: these change your save.</p>
+        <div class="dev-row"><button class="ghost" id="devUnlock">Unlock all stages</button><button class="ghost" id="devOpening">Replay the opening</button><button class="ghost" id="devDawn">Watch the dawn</button></div>
+        <div class="dev-row" id="devDistricts"></div>
+      </section>
       <section class="set-group"><h3>Sound</h3>
       <div class="set"><label for="setMusic">Music</label><input type="range" id="setMusic" min="0" max="1" step="0.05"></div>
       <div class="set"><label for="setSfx">Sounds</label><input type="range" id="setSfx" min="0" max="1" step="0.05"></div>

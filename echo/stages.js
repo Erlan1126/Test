@@ -56,6 +56,23 @@ const STAGE_PEOPLE = [
   ["The whole city", "Dawn. Every window is lit. You did this."],
 ];
 // The daily stage: a different neighbour each day, the same one for everyone.
+// Today's rule for the daily stage (the same for everyone, a different one each day).
+// How each person looks in their window (matching their story); others get a look from their stage number.
+/* What they shout to you from the window when the light comes back: lines fit who they are. */
+const THANKS = { child: ["Whoa! Again!", "You're so fast!", "I knew you'd come!", "Best night ever!"], elder: ["Bless you, dear.", "Just like the old days.", "Mind the wires, love!", "Come by for tea!"],
+  hat: ["Much obliged!", "Fine swinging, kid!", "Now that's service."], twins: ["Thank you!! (x2)", "Do a flip! Do a flip!", "Again! Again!"], group: ["Three cheers!", "Everyone, look!", "We can see again!"],
+  parent: ["Thank you so much!", "Say thank you, sweetie!", "Perfect timing!"], couple: ["Our hero!", "Thank you, both of us!"], long: ["You came back!", "Thank you, light!", "I can see again!"], adult: ["Thank you!", "Right on time!", "You did it!", "Wow, look at that!"] };
+function stageThanks(n) { const who = stagePerson(n)[0], look = PEOPLE_LOOK[who] || (/^(The |Everyone|Mo and Ari)/.test(who) ? "group" : ["adult", "long", "adult", "elder", "long"][n % 5]), l = THANKS[look] || THANKS.adult; return l[(n * 7 + 3) % l.length]; }
+const PEOPLE_LOOK = { "Mara": "parent", "Old Tomas": "hat", "Ines": "long", "The twins": "twins", "Sami": "child", "Grandma Rue": "elder", "Theo": "adult", "Little Juno": "child", "Mrs. Halloran": "elder",
+  "Captain Ide": "hat", "Nell": "long", "Pip": "child", "Old Fenn": "hat", "Kit": "child", "Hugo": "elder", "Mo and Ari": "couple", "The Ellis family": "group", "Ms. Adeyemi": "elder", "June": "long", "Vera": "elder", "Elio": "child" };
+const DAILY_MODS = [
+  { id: "moon", name: "Moon day", text: "Lighter gravity: long, floaty jumps" },
+  { id: "spring", name: "Spring day", text: "Half the anchors are springs" },
+  { id: "gold", name: "Gold rush", text: "Gold anchors everywhere" },
+  { id: "rings", name: "Ring day", text: "A boost ring in every gap" },
+  { id: "fast", name: "Fast night", text: "The dark is faster, every light counts double" },
+];
+const dailyMod = () => DAILY_MODS[dayNumber() % DAILY_MODS.length];
 const DAILY_PEOPLE = [["Felix", "He'd been holding a candle for hours."], ["Hana", "Her cat finally came out from under the bed."], ["Mr. Duarte", "He reads the letter he'd been saving."], ["Priya", "She can see her plants are okay."], ["Gus", "His model train circles the window again."], ["Odette", "She plays one more song on the piano."], ["Tariq", "He finds his daughter's lost earring."], ["Lou", "The kettle's on. Stay a minute?"], ["Ayla", "She writes the last page of her diary."], ["Bram", "His telescope points at you now."], ["Cleo", "She paints the sunrise from memory."], ["Nico", "His aquarium shimmers blue again."], ["Saoirse", "She reads her grandmother's recipe."], ["Wes", "He finally finds the light switch. It works."]];
 const stagePerson = n => n === 0 ? DAILY_PEOPLE[dayNumber() % DAILY_PEOPLE.length] : STAGE_PEOPLE[(n - 1) % STAGE_PEOPLE.length];
 const stageChapter = n => STAGE_CHAPTERS[Math.min(STAGE_CHAPTERS.length - 1, Math.floor((n - 1) / 10))];
@@ -75,23 +92,17 @@ const CHAPTER_STORY = [
 // Your reward for lighting every home in a district: something to wear from that district.
 const CHAPTER_REWARD = [["t", "Lamplight glow"], ["s", "Lantern string scarf"], ["b", "Lighthouse tether"], ["t", "Neon glow"], ["s", "Firefly trail scarf"], ["b", "Dawn tether"]];
 function chapterRewardItem(c) { const k = CHAPTER_REWARD[c][0], list = { t: RUNNER_TOPS, s: RUNNER_SHOES, b: RUNNER_BOARDS }[k]; return [k, list.findIndex(it => it.reward === c)]; }
+// Give every lit district its reward (also for saves from before rewards existed).
+function grantChapterRewards(loud) {
+  save.chapDone = save.chapDone || {};
+  for (let c = 0; c < STAGE_CHAPTERS.length; c++) if (!save.chapDone[c] && distLit(c)) { save.chapDone[c] = 1; const [k, i] = chapterRewardItem(c); if (i >= 0) { runnerLook().own[k + i] = 1; if (loud) setTimeout(() => toast(`<b>${STAGE_CHAPTERS[c]} is lit!</b> Unlocked: ${CHAPTER_REWARD[c][1]}`, true), 2600); } }
+}
 function showChapterIntro(c, go) {
   const el = $("chapIntro"); if (!el) { go(); return; }
   $("ciName").textContent = STAGE_CHAPTERS[c]; $("ciLine").textContent = CHAPTER_STORY[c]; $("ciNum").textContent = `Chapter ${c + 1} of ${STAGE_CHAPTERS.length}`;
   $("ciHomes").textContent = "10 homes waiting in the dark"; $("ciCredits").hidden = true; $("ciGo").textContent = "Bring the light";
   el.className = "chap-intro d" + c; el.hidden = false; sfx.unlock();
   $("ciGo").onclick = e => { e.stopPropagation(); el.hidden = true; save.chapSeen = save.chapSeen || {}; save.chapSeen[c] = 1; persist(); go(); };
-}
-// The ending: the last home is lit and dawn comes back. Shown once, after the stage card of stage 60.
-function showEnding(go) {
-  const el = $("chapIntro"); if (!el) { go(); return; }
-  $("ciNum").textContent = "The end"; $("ciName").textContent = "Dawn";
-  $("ciLine").textContent = "Every window in the city is lit. The Hush is gone, and everyone you reached is waking up to the sun.";
-  $("ciHomes").textContent = `${homesLit()} of ${STAGES_N} homes relit · ${allStars()} of ${STAGES_N * 3} ★`;
-  const cr = $("ciCredits"); cr.innerHTML = "Lumen Rush · a game by Big Bruce Studios<br>Thank you for playing. The Night shift and a new neighbour every day are still waiting."; cr.hidden = false;
-  $("ciGo").textContent = "Back to the city";
-  el.className = "chap-intro dawn"; el.hidden = false; sfx.win(); buzz([20, 40, 20, 40]);
-  $("ciGo").onclick = e => { e.stopPropagation(); el.hidden = true; save.dawnSeen = 1; persist(); go(); };
 }
 const outageDistrict = () => 1 + weekNumber() % (STAGE_CHAPTERS.length - 1);   // never Downtown: new players learn without it
 const homesLit = () => Object.values(stageSave().best).filter(b => b && b.stars).length;
@@ -159,7 +170,7 @@ function stageClear(R) {
   if (R.attract) return;
   if (R.rush) { rushCleared(R); return; }
   const S = stageSave(), n = R.stage, info = R.stageInfo;
-  R.hadStars = !!(S.best[n] && S.best[n].stars);
+  R.hadStars = !!(S.best[n] && S.best[n].stars); if (!R.hadStars && !info.daily) save.newLit = n;   // the city map celebrates it next time
   let newBest = false;
   if (info.daily) {
     const d = save.dailyStage && save.dailyStage.day === dayNumber() ? save.dailyStage : (save.dailyStage = { day: dayNumber() });
@@ -181,13 +192,13 @@ function stageClear(R) {
   const r = save.run || runSave(); r.xp = (r.xp || 0) + Math.round(R.lights + stars * 20);
   seasonGain(Math.round(stars * 15 + R.lights / 2));
   // The whole district lit: a reward to wear.
-  if (!info.daily) { const c = Math.floor((n - 1) / 10); save.chapDone = save.chapDone || {}; if (!save.chapDone[c] && distLit(c)) { save.chapDone[c] = 1; const [k, i] = chapterRewardItem(c); if (i >= 0) { runnerLook().own[k + i] = 1; setTimeout(() => toast(`<b>${STAGE_CHAPTERS[c]} is lit!</b> Unlocked: ${CHAPTER_REWARD[c][1]}`, true), 2600); } } }
+  if (!info.daily) grantChapterRewards(true);
   progressEvent("dist", Math.floor(R.px)); progressEvent("home"); progressEvent("stars", stars); if (info.daily) progressEvent("daily"); persist(); checkAchievements();
   R.wantShotAt = R.t + 1.3;   // the picture to share: their window lit, them waving
   sfx.unlock(); buzz([20, 40, 20]);
   if (!info.daily && n % 10 === 0) runMsg(`${stageChapter(n)} shines again!`, n === STAGES_N ? "Dawn has come back to the city" : `On to ${stageChapter(n + 1)}`, 2.6, true);
   else runMsg(stars === 3 ? "Perfect stage!" : `Light brought home to ${midName(stagePerson(info.n)[0])}`, starText(stars), 2, true);
-  setTimeout(() => { if (run === R) showStageCard(true); }, 1300);
+  R.cardTO = setTimeout(() => { R.cardTO = null; if (run === R) showStageCard(true); }, 1900);   /* only for this run, not one you started since */
 }
 function stageFail() {
   const R = run; if (!R || R.cleared) return; R.over = 0.001; R.failed = true; R.msgs.length = 0; musicStop(); sfx.fail();
@@ -217,18 +228,25 @@ function showStageCard(won) {
   // Show the card first: the count-up below only animates while the card is showing.
   el.hidden = false;
   // The numbers count up; each star lands with its own chime.
-  const count = (id, to, fmt, ms = 700) => { const el = $(id), t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e); if (k < 1 && !$("stageCard").hidden) requestAnimationFrame(f); }; f(t0); };
+  const count = (id, to, fmt, ms = 700) => { const el = $(id), t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e); if (k < 1 && !(now > t0 && $("stageCard").hidden)) requestAnimationFrame(f); }; f(t0); };   /* (the first frame runs before the card is shown) */
   if (won) count("stTime", R.stageTime, v => v.toFixed(1)); else $("stTime").textContent = "–";
   count("stLights", R.motesGot, v => `${Math.round(v)}/${R.motesTotal}`); count("stPerf", R.perfects, v => String(Math.round(v)));
   if (won) for (let q = 0; q < R.stageStars; q++) setTimeout(() => { if (!$("stageCard").hidden) { sfx.star(q); buzz(q === 2 ? [20, 30, 40] : 10); } }, 120 + q * 180);
   const raceNote = R.raceTime ? (won ? (R.stageTime < R.raceTime ? `You beat your friend by ${(R.raceTime - R.stageTime).toFixed(1)} s!` : `Your friend was ${(R.stageTime - R.raceTime).toFixed(1)} s faster`) : "Your friend's ghost made it. Try again!") : "";
   const attNote = won && R.attempt && !R.hadStars ? `Cleared on attempt ${R.attempt}${R.attempt === 1 ? ". First try!" : ""} · ` : !won && R.bestPct != null && !R.newBestPct ? `Your best: ${R.bestPct}% · ` : "";
   $("stNote").textContent = attNote + (raceNote || (won ? (R.stageStars < 3 ? (R.stageStars < 2 ? "Catch 40% of the lights for ★★" : `★★★: 70% of the lights, no hits, under ${R.stageInfo.par.toFixed(1)} s`) : "Flawless.") : (FAIL_TIPS[R.lastWhy] || FAIL_TIPS[""])));
-  // After the last stage, the first time: the ending.
-  const dawn = won && !info.daily && info.n === STAGES_N && !save.dawnSeen;
-  const next = $("stNext"); next.textContent = dawn ? "See the dawn" : won && !info.daily && info.n < STAGES_N ? `Next: ${stagePerson(info.n + 1)[0]}` : "Retry";
+  const dawn = won && !info.daily && info.n === STAGES_N;
+  const next = $("stNext"); next.textContent = dawn ? "Watch the dawn" : won && !info.daily && info.n < STAGES_N ? `Next: ${stagePerson(info.n + 1)[0]}` : "Retry";
   next.dataset.go = dawn ? "dawn" : won && !info.daily && info.n < STAGES_N ? String(info.n + 1) : String(info.n);
-  $("stRetry").hidden = !(dawn || (won && !info.daily && info.n < STAGES_N));
+  /* Run highlights: what you pulled off, as badges that pop in after the numbers. */
+  { const bd = $("stBadges"); if (bd) { const b = [];
+    if ((R.pChainBest || 0) >= 3) b.push(["", `⚡ Perfect chain ×${R.pChainBest}`]);
+    if (R.nearN) b.push(["hot", `😮 ${R.nearN} close call${R.nearN > 1 ? "s" : ""}`]);
+    if (R.odN) b.push(["", `🔥 Overdrive${R.odN > 1 ? ` ×${R.odN}` : ""}`]);
+    if (won && !R.hitsTaken) b.push(["cool", "🛡 No hits"]);
+    bd.innerHTML = b.slice(0, 4).map(([c, t], i) => `<span class="${c}" style="animation-delay:${0.75 + i * 0.16}s">${t}</span>`).join("");
+    b.slice(0, 4).forEach((_, i) => setTimeout(() => { if (!$("stageCard").hidden) sfx.star(Math.min(2, i)); }, 750 + i * 160)); } }
+  $("stRetry").hidden = !(won && !info.daily && info.n < STAGES_N);
   $("stShare").hidden = !won;
   { const cb = $("stFromCp"); if (cb) cb.hidden = !!(won || !R.cp); }
   runHud();
@@ -268,6 +286,7 @@ function stagesHtml() {
   const stars = Object.values(S.best).reduce((a, b) => a + (b.stars || 0), 0), nr = nextStarReward(), nx = stageNext();
   if (mapPick == null || mapPick > S.unlocked) mapPick = nx;
   let h = `<li class="dawn"><div><b>${lit}/${STAGES_N}</b> homes relit<span>${lit >= STAGES_N ? "Dawn has come back to the city" : `${STAGES_N - lit} still waiting in the dark`}</span></div><div class="dawn-bar"><i style="width:${(lit / STAGES_N * 100).toFixed(1)}%"></i></div><small>${stars}/${STAGES_N * 3} ★${nr ? ` · next reward at ${nr[0]}★: ${rewardName(nr)}` : ""}</small></li>`;
+  if (save.finaleSeen) h += `<li><span><b>The dawn</b><small>Watch every window light up again</small></span><button data-dawn="1">Watch</button></li>`;
   // Who lives in the building you picked.
   { const n = mapPick, b = S.best[n], [who, line] = stagePerson(n), done = b && b.stars;
     h += `<li class="map-pick ${done ? "won" : ""}"><span><small>${stageChapter(n)} · Stage ${n}${n % 10 === 0 ? " · Boss" : ""}${done ? ` · ${starText(b.stars)} · ${b.time.toFixed(1)} s` : ""}</small><b>${done ? who : stageWaiting(n)}</b><small>${done ? `“${line}”` : "Their window is still dark"}</small></span><button data-stage="${n}">${done ? (b.stars < 3 ? "For 3★" : "Again") : "Go"}</button></li>`; }
@@ -277,17 +296,19 @@ function stagesHtml() {
     h += `<li class="district ${got === 10 ? "full" : ""} ${open ? "" : "shut"} ${c === outageDistrict() ? "outage" : ""}"><div class="dist-head"><b>${STAGE_CHAPTERS[c]}${c === outageDistrict() && open ? ` <em class="out-badge">⚡ Outage week · ×2 lights</em>` : ""}</b><span>${open ? `${got}/10 lit` : "Locked"}</span></div><div class="skyline">`;
     for (let n = c * 10 + 1; n <= c * 10 + 10; n++) {
       const b = S.best[n], locked = n > S.unlocked, r = seeded(n * 131)(), ht = n % 10 === 0 ? 100 : 46 + Math.round(r * 40);
-      h += `<button class="bld${b && b.stars ? " lit" : ""}${locked ? " lock" : ""}${n === nx && !locked ? " next" : ""}${n === mapPick ? " sel" : ""}${n % 10 === 0 ? " boss" : ""}" style="height:${ht}%" data-pick="${n}" ${locked ? "disabled" : ""} aria-label="Stage ${n}"><i></i><i></i><small>${n}</small></button>`;
+      h += `<button class="bld${b && b.stars ? " lit" : ""}${locked ? " lock" : ""}${n === nx && !locked ? " next" : ""}${n === mapPick ? " sel" : ""}${n % 10 === 0 ? " boss" : ""}${n === save.newLit ? " fresh" : ""}" style="height:${ht}%" data-pick="${n}" ${locked ? "disabled" : ""} aria-label="Stage ${n}"><i></i><i></i><small>${n}</small></button>`;
     }
     h += `</div></li>`;
   }
   { const rb = rushBosses(), bt = rushBest(rb.length);
     h += `<li class="sec">Boss rush</li><li class="${rb.length >= 2 ? "" : "locked"}"><span><b>Every boss, back to back</b><small>${rb.length >= 2 ? `${rb.length} bosses · one set of hearts${bt ? ` · best ${bt.toFixed(1)} s` : ""}` : "Opens when you've beaten two bosses (stage 20)"}</small></span>${rb.length >= 2 ? `<button data-rush="1">Play</button>` : ""}</li>`; }
   h += `<li class="sec">Daily neighbour</li><li class="${d ? "won" : ""}"><span><b>${stageWaiting(0).replace(" waiting", d ? " got their light" : " waiting today")}</b><small>${d ? `${starText(d.stars || 0)} · ${d.time.toFixed(1)} s · race your ghost` : "The same stage for everyone today"}</small></span><button data-stage="0">${d ? "Again" : "Play"}</button></li>`;
+  if (save.newLit) setTimeout(() => { save.newLit = 0; persist(); }, 4000);
   return h;
 }
 document.getElementById("shopList").addEventListener("click", e => {
   if (e.target.closest("button[data-rush]")) { $("sheet").hidden = true; if (screen === "title") { $("titleScreen").classList.add("launch"); setTimeout(startRush, 200); } else startRush(); return; }
+  if (e.target.closest("button[data-dawn]")) { $("sheet").hidden = true; playFinale(() => openSheet("stages")); return; }
   const pb = e.target.closest("button[data-pick]"); if (!pb) return;
   mapPick = Number(pb.dataset.pick); $("shopList").innerHTML = stagesHtml();
 });
@@ -299,7 +320,7 @@ document.getElementById("shopList").addEventListener("click", e => {
 document.getElementById("stNext").addEventListener("click", () => {
   const go = $("stNext").dataset.go;
   if (go === "rush") { startRush(); return; }
-  if (go === "dawn") { $("stageCard").hidden = true; showEnding(() => { run = null; showTitle(); }); return; }
+  if (go === "dawn") { $("stageCard").hidden = true; playFinale(() => { run = null; showTitle(); openSheet("stages"); }); return; }
   startStage(Number(go));
 });
 document.getElementById("stRetry").addEventListener("click", () => run && startStage(run.stage));
@@ -398,6 +419,43 @@ function playOpening(done) {
       x.fillStyle = `rgba(255,200,120,${0.12 * k * pulse})`; x.beginPath(); x.arc(bx + 6, by + 8, 30, 0, Math.PI * 2); x.fill();
       x.fillStyle = "#1b2030"; x.fillRect(bx, by, 14, 18); x.fillStyle = `rgba(150,160,190,${0.7 * k})`; x.beginPath(); x.arc(bx + 7, by + 7, 3, 0, Math.PI * 2); x.fill(); x.fillRect(bx + 4, by + 10, 6, 8);
       x.strokeStyle = `rgba(255,217,138,${0.5 * k * pulse})`; x.lineWidth = 1.5; x.setLineDash([4, 6]); x.beginPath(); x.moveTo(W * 0.5, H * 0.5 - H * 0.12 * k); x.lineTo(bx + 7, by + 9); x.stroke(); x.setLineDash([]); }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+// ---------- The finale: dawn over a city where every window is lit, and everyone you reached ----------
+function playFinale(done) {
+  const el = $("finale"), c = $("finaleCanvas"), cap = $("fnCap"), cr = $("fnCredits"), go = $("fnGo");
+  if (!el || !c) { done(); return; } if (!el.hidden) return;
+  el.hidden = false; go.hidden = true; cr.innerHTML = ""; cr.classList.remove("roll"); save.finaleSeen = 1; persist();
+  if (typeof musicStop === "function") musicStop(); if (typeof sfx !== "undefined" && sfx.unlock) sfx.unlock();
+  const t0 = performance.now(), d = Math.min(2, window.devicePixelRatio || 1); let ended = false, lastCap = -1;
+  const caps = ["Every window is lit.", "The Hush is gone.", "Dawn."];
+  const blds = Array.from({ length: 22 }, (_, i) => { const r = seeded(i * 53 + 9); return { x: i / 22, w: 0.04 + r() * 0.04, h: 0.16 + r() * 0.4, wins: Array.from({ length: 50 }, () => [r(), r(), r()]) }; });
+  // Credits: everyone you brought the light to.
+  cr.innerHTML = `<h3>You brought the light to</h3>` + STAGE_PEOPLE.map(([who, line], i) => `<p><b>${who}</b><span>${stageChapter(i + 1)} · “${line}”</span></p>`).join("") + `<h3>Thank you for bringing the light.</h3>`;
+  const finish = () => { if (ended) return; ended = true; el.hidden = true; done(); };
+  go.onclick = e => { e.stopPropagation(); finish(); };
+  $("fnSkip").onclick = e => { e.stopPropagation(); finish(); };
+  const frame = now => {
+    if (ended) return;
+    const t = (now - t0) / 1000, W = c.clientWidth, H = c.clientHeight;
+    if (c.width !== Math.round(W * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
+    const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
+    const scene = t < 4 ? 0 : t < 7 ? 1 : 2, sun = Math.max(0, Math.min(1, (t - 4) / 6));
+    if (scene !== lastCap) { lastCap = scene; cap.classList.add("out"); setTimeout(() => { cap.textContent = caps[scene]; cap.classList.remove("out"); }, 300); if (scene === 2) setTimeout(() => { cr.classList.add("roll"); go.hidden = false; }, 1600); }
+    // The sky goes from night to sunrise.
+    const g = x.createLinearGradient(0, 0, 0, H), mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * sun));
+    g.addColorStop(0, `rgb(${mix([5, 6, 15], [90, 120, 190])})`); g.addColorStop(0.6, `rgb(${mix([20, 16, 40], [255, 170, 120])})`); g.addColorStop(1, `rgb(${mix([40, 26, 60], [255, 214, 150])})`); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const base = H * 0.8;
+    // The sun rises behind the skyline.
+    if (sun > 0) { const sy = base - sun * H * 0.35, sg = x.createRadialGradient(W * 0.6, sy, 0, W * 0.6, sy, W * 0.5); sg.addColorStop(0, `rgba(255,240,200,${0.9 * sun})`); sg.addColorStop(0.15, `rgba(255,210,140,${0.6 * sun})`); sg.addColorStop(1, "rgba(255,180,120,0)"); x.fillStyle = sg; x.fillRect(0, 0, W, H); }
+    // Every window lights up, sweeping across the city.
+    const sweep = Math.min(1.2, t / 3.2);
+    for (const b of blds) { const bx = b.x * W, bw = b.w * W, bh = b.h * H; x.fillStyle = `rgb(${mix([18, 22, 36], [60, 50, 70])})`; x.fillRect(bx, base - bh, bw, bh + H);
+      for (const [u, v, k] of b.wins) { if (b.x + u * b.w > sweep) continue; const wx = bx + 3 + u * (bw - 7), wy = base - bh + 5 + v * (bh - 10); x.fillStyle = `rgba(255,${205 + k * 40},${130 + k * 70},${0.95 - sun * 0.4})`; x.fillRect(wx, wy, 3, 4); } }
+    x.fillStyle = `rgb(${mix([8, 9, 14], [40, 32, 40])})`; x.fillRect(0, base, W, H - base);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

@@ -277,6 +277,15 @@ const SW2D = (() => {
         if (k < 1) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.6; const yy = bot - (bot - top) * k; ctx.drawImage(glow([255, 236, 200]), x0, yy - 12, x1 - x0, 24); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
       }
       if (b.pad) { const hit = Math.max(0, 1 - (t - (b.padHit ?? -9)) * 3), pw2 = (x1 - x0) * 0.7, px5 = (x0 + x1) / 2; ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 6 + b.n) + hit * 0.5; ctx.drawImage(glow([255, 90, 210]), px5 - pw2 / 2 - s, top - 3 - 1.6 * s, pw2 + 2 * s, 2.6 * s); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#ff7ad9"; ctx.fillRect(px5 - pw2 / 2, top - 3 - 0.35 * s - hit * 0.4 * s, pw2, 0.3 * s); ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(0.6 * s)}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText("▲ ▲ ▲", px5, top - 3 - 0.8 * s); }
+      // Birds on some rooftops: they sit along the edge and scatter into the sky when you swing close.
+      if (b.n % 3 === 1 && b.h > 9 && !R.attract) { const gull = runnerTheme(b.x0).water, nb2 = 3 + (b.n % 3);
+        if (b.birdT == null && Math.abs(R.px - (b.x0 + b.x1) / 2) < 9 && R.py < b.h + 12) b.birdT = t;
+        ctx.strokeStyle = gull ? "#e8eef6" : dayImg ? "#2a2e38" : "#9aa3b8"; ctx.lineWidth = Math.max(1.5, 0.14 * s); ctx.lineCap = "round";
+        for (let q = 0; q < nb2; q++) { const bx4 = b.x0 + (b.x1 - b.x0) * (0.2 + q * 0.6 / nb2), fl = b.birdT == null ? 0 : t - b.birdT; let wx = bx4, wy = b.h + 0.5;
+          if (fl > 0) { wx -= fl * (5 + q * 1.3); wy += fl * (6 + q) + Math.sin(fl * 3 + q) * 0.5; if (fl > 4) continue; }
+          const x5 = X(wx), y5 = Y(wy), flap = fl > 0 ? Math.sin(fl * 22 + q * 2) : 0, sp = 0.6 * s;
+          if (fl <= 0) { ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.ellipse(x5, y5 - sp * 0.4, sp * 0.55, sp * 0.4, 0, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(x5 + sp * 0.45, y5 - sp * 0.85, sp * 0.25, 0, Math.PI * 2); ctx.fill(); }
+          else { ctx.beginPath(); ctx.moveTo(x5 - sp, y5 - flap * sp * 0.6); ctx.quadraticCurveTo(x5 - sp * 0.4, y5 - sp * 0.4, x5, y5); ctx.quadraticCurveTo(x5 + sp * 0.4, y5 - sp * 0.4, x5 + sp, y5 - flap * sp * 0.6); ctx.stroke(); } } }
       // District rooftops.
       if (b.kind === "shop") { ctx.fillStyle = "#7a2f22"; ctx.fillRect(x0 - 0.3 * s, top - 3 - 0.45 * s, x1 - x0 + 0.6 * s, 0.6 * s); ctx.fillStyle = "#5a2018"; for (let q = x0 - 0.3 * s; q < x1 + 0.3 * s; q += 0.8 * s) { ctx.beginPath(); ctx.arc(q + 0.4 * s, top - 3 + 0.15 * s, 0.4 * s, 0, Math.PI); ctx.fill(); }
         const nb = R.blds[R.blds.indexOf(b) + 1]; if (nb && !nb.tree && nb.x0 - b.x1 < 16 && Math.abs(nb.h - b.h) < 8) { const ax2 = X(b.x1), ay2 = Y(b.h + 2.2), bx2 = X(nb.x0), by2 = Y(nb.h + 2.2), sag = 1.6 * s; ctx.strokeStyle = "rgba(60,40,30,0.9)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(ax2, ay2); ctx.quadraticCurveTo((ax2 + bx2) / 2, (ay2 + by2) / 2 + sag * 2, bx2, by2); ctx.stroke();
@@ -363,7 +372,7 @@ const SW2D = (() => {
     ctx.textBaseline = "alphabetic";
     if (!R.teth) R.pNow = false;
     // A splash in the harbour: a crown of spray and spreading rings.
-    if (R.splash) { const k = R.splash.t / 0.9, sx2 = X(R.splash.x), sy2 = Y(0); ctx.strokeStyle = `rgba(170,225,255,${0.7 * (1 - k)})`; ctx.lineWidth = 2; for (let q = 0; q < 2; q++) { ctx.beginPath(); ctx.ellipse(sx2, sy2 + 3, (1 + k * 6 + q * 2) * s, (0.25 + k * 0.6) * s, 0, 0, Math.PI * 2); ctx.stroke(); }
+    if (R.splash) { const k = R.splash.t / 0.9, sx2 = X(R.splash.x), sy2 = Y(R.splash.y || 0); ctx.strokeStyle = `rgba(170,225,255,${0.7 * (1 - k)})`; ctx.lineWidth = 2; for (let q = 0; q < 2; q++) { ctx.beginPath(); ctx.ellipse(sx2, sy2 + 3, (1 + k * 6 + q * 2) * s, (0.25 + k * 0.6) * s, 0, 0, Math.PI * 2); ctx.stroke(); }
       ctx.fillStyle = `rgba(200,235,255,${0.8 * (1 - k)})`; for (let q = 0; q < 9; q++) { const a = Math.PI * (0.15 + 0.7 * q / 8), v = 9 + (q % 3) * 3, tt = R.splash.t; const px4 = sx2 + Math.cos(a) * v * tt * s * 0.5, py4 = sy2 - (Math.sin(a) * v * tt - 14 * tt * tt) * s * 0.5; if (py4 <= sy2 + 2) { ctx.beginPath(); ctx.arc(px4, py4, 0.22 * s, 0, Math.PI * 2); ctx.fill(); } } }
     // Landing dust on a rooftop.
     if (R.dust) { const k = R.dust.t / 0.5, dx2 = X(R.dust.x), dy2 = Y(R.dust.y); ctx.fillStyle = `rgba(200,210,230,${0.35 * (1 - k) * R.dust.k})`; for (let q = -1; q <= 1; q += 2) { ctx.beginPath(); ctx.ellipse(dx2 + q * (0.6 + k * 2.2) * s, dy2 - 0.3 * s, (0.5 + k * 0.8) * s, (0.3 + k * 0.3) * s, 0, 0, Math.PI * 2); ctx.fill(); } }
@@ -372,7 +381,7 @@ const SW2D = (() => {
       const ang = Math.atan2(R.vy, R.vx) * 180 / Math.PI, sp2 = Math.hypot(R.vx, R.vy), pw = perfectWindow(R), perfect = R.vx > 2.5 && ang > pw[0] && ang < pw[1] && sp2 > pw[2]; R.pNow = perfect;
       let px = R.px, py = R.py + 1, vx = R.vx * (perfect ? 1.1 : 1), vy = R.vy * (perfect ? 1.1 : 1);
       ctx.fillStyle = perfect ? "#ffd25a" : "rgba(255,255,255,0.75)";
-      for (let q = 1; q <= 14; q++) { for (let k2 = 0; k2 < 4; k2++) { vy -= SWING.G * 0.02; px += vx * 0.02; py += vy * 0.02; } if (py < 0) break; ctx.globalAlpha = (1 - q / 15) * 0.8; ctx.beginPath(); ctx.arc(X(px), Y(py), Math.max(1.5, 0.13 * s * (1 - q / 20)), 0, Math.PI * 2); ctx.fill(); }
+      for (let q = 1; q <= 14; q++) { for (let k2 = 0; k2 < 4; k2++) { vy -= SWING.G * (R.mod === "moon" ? 0.72 : 1) * 0.02; px += vx * 0.02; py += vy * 0.02; } if (py < 0) break; ctx.globalAlpha = (1 - q / 15) * 0.8; ctx.beginPath(); ctx.arc(X(px), Y(py), Math.max(1.5, 0.13 * s * (1 - q / 20)), 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1;
     }
     // ---------- Boost rings and wind ----------
@@ -483,10 +492,28 @@ const SW2D = (() => {
           else { const bk = Math.min(1, (t - R.clearAt - 0.65) / 0.5); if (bk < 1) { ctx.globalAlpha = 1 - bk; const z = (3 + bk * 10) * s; ctx.drawImage(glow([255, 230, 170]), X(tx2) - z / 2, Y(ty2) - z / 2, z, z); } }
           ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
         // The person at the window (waving once the light is back).
-        const px2 = X(R.stageLen + 8.2), py2 = wy1; ctx.fillStyle = lit > 0 ? "#3a2a1c" : "rgba(120,130,160,0.35)";
-        ctx.beginPath(); ctx.arc(px2, py2 - 2.6 * s, 0.55 * s, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(px2 - 0.6 * s, py2 - 2 * s, 1.2 * s, 2 * s);
-        if (lit > 0) { const wv = Math.sin(t * 9) * 0.5; ctx.strokeStyle = "#3a2a1c"; ctx.lineWidth = 0.28 * s; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(px2 + 0.5 * s, py2 - 1.8 * s); ctx.lineTo(px2 + (1.2 + wv * 0.3) * s, py2 - (3 + wv) * s); ctx.stroke(); }
+        // Everyone looks like themselves: a child, a hat, an older neighbour with a bun, long hair, a couple, or a group.
+        { const who = stagePerson(R.stageInfo.n)[0], many = /^(The |Everyone|Mo and Ari)/.test(who), v = R.stageInfo.n % 5, col = lit > 0 ? "#3a2a1c" : "rgba(120,130,160,0.35)", wv = lit > 0 ? Math.sin(t * 9) * 0.5 : 0;
+          const person = (px2, k, kind, waves) => { const py2 = wy1, hh = (kind === "child" ? 0.7 : 1) * k, hr = 0.55 * s * Math.min(1, hh + 0.1); ctx.fillStyle = col;
+            ctx.beginPath(); ctx.arc(px2, py2 - 2.6 * s * hh, hr, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(px2 - 0.6 * s * hh, py2 - 2 * s * hh, 1.2 * s * hh, 2 * s * hh);
+            if (kind === "hat") { ctx.fillRect(px2 - 0.8 * s, py2 - 3.05 * s, 1.6 * s, 0.18 * s); ctx.fillRect(px2 - 0.45 * s, py2 - 3.55 * s, 0.9 * s, 0.5 * s); }
+            else if (kind === "elder") { ctx.beginPath(); ctx.arc(px2 + 0.25 * s, py2 - 3.15 * s, 0.28 * s, 0, Math.PI * 2); ctx.fill(); }
+            else if (kind === "long") { ctx.fillRect(px2 - 0.55 * s, py2 - 2.6 * s, 1.1 * s, 1 * s); }
+            if (waves && lit > 0) { ctx.strokeStyle = col; ctx.lineWidth = 0.28 * s * hh; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(px2 + 0.5 * s * hh, py2 - 1.8 * s * hh); ctx.lineTo(px2 + (1.2 + wv * 0.3) * s * hh, py2 - (3 + wv) * s * hh); ctx.stroke(); } };
+          const cx5 = X(R.stageLen + 9);
+          const look = (typeof PEOPLE_LOOK !== "undefined" && PEOPLE_LOOK[who]) || (many ? "group" : ["adult", "long", "adult", "elder", "long"][v]);
+          if (look === "group") { person(cx5 - 1.4 * s, 0.85, "adult", true); person(cx5 + 0.2 * s, 0.7, "child", false); person(cx5 + 1.6 * s, 0.85, v % 2 ? "long" : "adult", true); }
+          else if (look === "twins") { person(cx5 - 0.7 * s, 1, "child", true); person(cx5 + 0.7 * s, 1, "child", true); }
+          else if (look === "couple") { person(cx5 - 0.9 * s, 1, "adult", true); person(cx5 + 0.9 * s, 0.95, "long", false); }
+          else if (look === "parent") { person(cx5 - 0.7 * s, 1, "long", true); person(cx5 + 0.9 * s, 1, "child", false); }
+          else person(X(R.stageLen + 8.2), 1, look, true); }
         { ctx.font = `700 ${Math.round(0.75 * s)}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = lit > 0 ? "#ffd98a" : "rgba(200,210,235,0.7)"; ctx.fillText(stagePerson(R.stageInfo.n)[0], (wx0 + wx1) / 2, wy0 - 1.1 * s); }
+        /* They thank you: a speech bubble pops out of the window once you land on their roof. */
+        if (R.cleared && R.clearAt != null && !R.attract && t - R.clearAt > 0.75) { const bk = Math.min(1, (t - R.clearAt - 0.75) / 0.25), pop = bk < 1 ? 0.6 + 0.4 * Math.sin(bk * Math.PI * 0.5) + Math.sin(bk * Math.PI) * 0.15 : 1, line = stageThanks(R.stageInfo.n);
+          ctx.save(); ctx.font = `800 ${Math.round(0.8 * s)}px Inter, system-ui, sans-serif`; const tw = ctx.measureText(line).width, bw = tw + 1.6 * s, bh = 1.7 * s, bx = Math.min(W - bw / 2 - 6, Math.max(bw / 2 + 6, (wx0 + wx1) / 2)), by = wy0 - 3.4 * s + Math.sin(t * 2) * 0.12 * s;
+          ctx.translate(bx, by); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, bk * 2); ctx.fillStyle = "#fff7e6"; ctx.shadowColor = "rgba(255,200,120,0.8)"; ctx.shadowBlur = 0.8 * s;
+          ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill(); ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(-0.4 * s, bh / 2 - 1); ctx.lineTo(0.4 * s, bh / 2 - 1); ctx.lineTo(0, bh / 2 + 0.6 * s); ctx.fill();
+          ctx.fillStyle = "#3a2a1c"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(line, 0, 0.05 * s); ctx.restore(); }
       }
     }
     // A ghost: your best run (or a friend's) on this stage, see-through.

@@ -239,11 +239,18 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       { const S = stageSave(); const a0 = (S.att && S.att[7]) || 0; startStage(7); startStage(7); out.attemptsCountEachTry = S.att[7] === a0 + 2 && run.attempt === a0 + 2;
         const R = run; R.teth = null; R.px = R.stageLen * 0.4; R.inv = 0; R.hearts = 1; delete (S.pct || {})[7]; swingHit(R, "Drone!"); showStageCard(false); out.theFailCardTipFitsWhatHitYou = /Drones patrol/.test($("stNote").textContent); out.failingRecordsYourBestPercent = R.failPct === 40 && R.newBestPct === true && S.pct[7] === 40; }
       startStage(8); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); out.youLandOnTheirRoofAtTheEnd = R.cleared && R.roof && R.roof.home && Math.abs(R.py - 17) < 0.01 && Math.abs(R.px - (R.stageLen + 6.5)) < 0.01; }
+      startStage(9); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60); const early = (swingHold(true), swingHold(false), $("stageCard").hidden); for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); out.aTapAfterLandingSkipsToResults = early && !$("stageCard").hidden && !R.cardTO; $("stageCard").hidden = true; }
+      startStage(10); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.pChainBest = 5; R.nearN = 2; R.odN = 1; R.hitsTaken = 0; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); const t = $("stBadges").textContent; out.theResultsShowYourHighlights = /chain ×5/.test(t) && /2 close calls/.test(t) && /Overdrive/.test(t) && /No hits/.test(t); $("stageCard").hidden = true; }
+      startStage(8); { const R = run, z = R.haz.find(h => h.kind === "wire"); if (!z) out.skimmingAWireIsACloseCall = false; else { R.teth = null; R.inv = 0; R.hearts = 3; const l0 = R.lights; R.px = z.x0 + 0.2; R.py = z.y + 0.9; R.vx = 12; R.vy = 0; for (let q = 0; q < 200 && R.px < z.x1 + 0.5; q++) { R.py = z.y + 0.9; R.vy = 0; runUpdate(1 / 60); } out.skimmingAWireIsACloseCall = z.near === true && !z.hit && R.hearts === 3; } }
       startStage(9); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 60 * 6; q++) runUpdate(1 / 60); out.theDarkStaysBackAfterYouWin = R.px - R.darkX > 20; const l0 = R.lights; swingHold(true); swingHold(false); for (let q = 0; q < 5; q++) runUpdate(1 / 60); out.tapsDoNothingAfterTheFinish = !R.teth && R.lights === l0 && R.roof && R.roof.home; }
       { const S = stageSave(); S.pct = S.pct || {}; S.pct[11] = 30; startStage(11); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen * 0.31; R.py = 30; runUpdate(1 / 60); out.passingYourBestCelebrates = R.passedBest === true && R.msgs.some(m => m.text === "New best!"); }
       { startStage(20); let R = run; const sh = R.ups.find(u => u.kind === "shard"); runUpdate(1 / 60); const x1 = sh.x; for (let q = 0; q < 30; q++) runUpdate(1 / 60); const drift = sh.x !== x1;
         startStage(30); R = run; R.stageT = 30; runUpdate(1 / 60); const tide = R.tide > 5; startStage(40); const glitch = run.glitch && run.anchors.some(a => a.flicker);
         out.everyBossHasItsOwnTwist = drift && tide && glitch && BOSSES.length === 6 && run.bossK === 3; }
+      { const keep = DAILY_MODS.slice(); DAILY_MODS.fill(keep.find(m => m.id === "spring")); startStage(0); swingGen(run, 400); const springy = run.mod === "spring" && run.anchors.filter(a => a.type === "spring").length >= 5; DAILY_MODS.fill(keep.find(m => m.id === "moon")); startStage(0); const R = run; R.teth = null; R.hold = false; R.roof = null; R.blds.length = 0; R.py = 40; R.vy = 0; R.inv = 1; runUpdate(1 / 60); const moon = R.mod === "moon" && R.vy > -22 * 1 / 60 + 0.01; keep.forEach((e, i) => (DAILY_MODS[i] = e)); out.theDailyStageHasTodaysRule = springy && moon; }
+      { const L = runnerLook(); const ownBefore = JSON.stringify(L.own); save.capsules = 300; for (let q = 0; q < 300; q++) openCapsule(); const gotReward = [["t", RUNNER_TOPS], ["s", RUNNER_SHOES], ["b", RUNNER_BOARDS]].some(([k, list]) => list.some((it, i) => it.reward != null && L.own[k + i]));
+        const S = stageSave(); for (let n = 1; n <= 10; n++) S.best[n] = S.best[n] || { stars: 1, time: 20 }; save.chapDone = {}; grantChapterRewards(false); const [k0, i0] = chapterRewardItem(0);
+        out.districtRewardsAreEarnedNotFoundAndOldSavesGetThem = !gotReward && !!L.own[k0 + i0]; }
       // Audit fixes: a cleared stage can't be failed; dying at the finish isn't a clear; one render loop; a release while paused counts.
       startStage(1); { const R = run; R.cleared = true; R.inv = 0; R.hearts = 1; swingHit(R, "test"); out.aClearedStageCantBeHit = R.hearts === 1 && !R.failed; }
       startStage(5); { const R = run; R.over = 0.001; R.px = R.stageLen + 1; R.inv = 1; runUpdate(1 / 60); out.dyingAtTheFinishIsNotAClear = !R.cleared; }
@@ -268,20 +275,12 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     // The people: every stage has someone waiting; clearing it brings them light.
     {
       const pr = await page.evaluate(async () => {
-        const o = {}; o.sixtyPeople = STAGE_PEOPLE.length === STAGES_N && STAGE_PEOPLE.every(p => p[0] && p[1]);
-        stageSave().unlocked = 60; startStage(4); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60);
-        await new Promise(r => setTimeout(r, 1500));
+        const o = {}; o.sixtyPeople = STAGE_PEOPLE.length === STAGES_N && STAGE_PEOPLE.every(p => p[0] && p[1]) && Array.from({ length: STAGES_N }, (_, i) => stageThanks(i + 1)).every(x => typeof x === "string" && x.length > 2);
+        stageSave().unlocked = 60; startStage(4); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60); o.teleportClears = R.cleared === true;
+        await new Promise(r => setTimeout(r, 2100));
         o.theCardNamesWhoYouReached = $("stPerson").textContent.toLowerCase().includes(stagePerson(4)[0].toLowerCase()) && !$("stPerson").hidden;
         { startStage(5); const C = run; C.teth = null; C.hold = false; C.inv = 9; C.px = C.stageLen + 0.5; C.py = 30; for (let q = 0; q < 60 && !C.cleared; q++) runUpdate(1 / 60); await new Promise(r => setTimeout(r, 2300)); R.stageTime = C.stageTime; R.motesGot = C.motesGot; R.motesTotal = C.motesTotal; R.perfects = C.perfects; R.cleared2 = C.cleared; }
         o.theCardCountsUpTheRealNumbers = R.cleared2 && $("stTime").textContent === R.stageTime.toFixed(1) && $("stLights").textContent === `${R.motesGot}/${R.motesTotal}` && $("stPerf").textContent === String(R.perfects);
-        // The last stage: the first clear ends on dawn over the city.
-        { const S = stageSave(); for (let n = 1; n < STAGES_N; n++) S.best[n] = S.best[n] || { stars: 1, time: 30 }; S.unlocked = STAGES_N; save.dawnSeen = 0;
-          startStage(STAGES_N); const L = run; L.teth = null; L.hold = false; L.inv = 9; L.px = L.stageLen + 0.5; L.py = 30; for (let q = 0; q < 60 && !L.cleared; q++) runUpdate(1 / 60);
-          await new Promise(r => setTimeout(r, 1500));
-          o.theLastStageOffersTheDawn = $("stNext").textContent === "See the dawn";
-          $("stNext").click(); o.theDawnEndingShows = !$("chapIntro").hidden && $("ciName").textContent === "Dawn" && $("ciHomes").textContent.startsWith(`${STAGES_N} of ${STAGES_N}`);
-          $("ciGo").click(); o.afterTheDawnYouGoHome = screen === "title" && save.dawnSeen === 1 && $("chapIntro").hidden;
-          startStage(11); o.chapterCardsStillReadRight = $("chapIntro").hidden || ($("ciGo").textContent === "Bring the light" && $("ciCredits").hidden); $("chapIntro").hidden = true; }
         o.homesLitCountsClearedStages = homesLit() >= 1;
         run = null; showTitle(); o.homeShowsHomesRelit = $("homeBest").textContent === String(homesLit()) && $("tileCity").textContent.includes("/60");
         o.dailyHasANamedNeighbour = stagePerson(0)[0] && stagePerson(0)[0] !== "A stranger";
@@ -323,6 +322,21 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         run = null; showTitle(); return o;
       });
       for (const [k, v] of Object.entries(br)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
+    }
+    // Hidden testing tools: five taps on the Settings title.
+    check("testing tools stay hidden until five taps", await page.evaluate(() => { const hid = $("devGroup").hidden; for (let q = 0; q < 5; q++) $("settingsTitle").click(); return hid && !$("devGroup").hidden && $("devDistricts").children.length === 7; }));
+    // The finale: clearing stage 60 leads to the dawn, and back to the city.
+    {
+      const f = await page.evaluate(async () => {
+        const o = {}; stageSave().unlocked = 60; save.chapSeen = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }; $("stageCard").hidden = true; startStage(60); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60);
+        R.perfects = 7; await new Promise(r => setTimeout(r, 2800));
+        o.theResultsNumbersCountUp = $("stPerf").textContent === "7";
+        o.clearingStageSixtyOffersTheDawn = $("stNext").textContent === "Watch the dawn";
+        $("stNext").click(); o.theFinalePlays = !$("finale").hidden && $("fnCredits").textContent.includes("Mara") && $("fnCredits").textContent.includes("The whole city");
+        $("fnSkip").click(); o.thenBackToTheCity = $("finale").hidden && !$("sheet").hidden && !!save.finaleSeen;
+        return o;
+      });
+      for (const [k, v] of Object.entries(f)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
     }
     // Progress survives a reload (the swing game's saves used to be dropped by the loader).
     await page.evaluate(() => { stageSave().unlocked = 7; save.city = { lit: 12 }; persist(); });

@@ -54,13 +54,14 @@ function nextToast() {
 
 // ---------- Home ----------
 function renderTitle() {
+  if (typeof grantChapterRewards === "function") grantChapterRewards(false);
   const rs = runSave();
   { const hl = homesLit(); $("homeBestLabel").textContent = `of ${STAGES_N} lit`; $("homeBest").textContent = `${hl}`; $("heroRing").style.setProperty("--p", (hl / STAGES_N * 100).toFixed(1)); $("tileCity").textContent = `${hl}/${STAGES_N} lit`; }
   $("playSub").textContent = save.settings.tapMode ? "Tap to swing, tap again to fly" : "Hold to swing, let go to fly";
   // Big numbers stay short in the top bar (12.3k), so it fits small phones.
   { const g = save.glow || 0; $("chipLights").querySelector("b").textContent = g >= 10000 ? `${(Math.floor(g / 100) / 10).toLocaleString()}k` : g.toLocaleString(); }
   $("chipLevel").textContent = `Lv ${lumiLevel(rs.xp || 0).lv}`;
-  { const ds = save.dailyStage && save.dailyStage.day === dayNumber() ? save.dailyStage : null; $("tileDaily").textContent = ds ? `${"★".repeat(ds.stars || 1)} · ${ds.time.toFixed(1)} s` : `${stagePerson(0)[0]} waits`; }
+  { const ds = save.dailyStage && save.dailyStage.day === dayNumber() ? save.dailyStage : null; $("tileDaily").textContent = typeof dailyMod === "function" && !ds ? dailyMod().name : ds ? `${"★".repeat(ds.stars || 1)} · ${ds.time.toFixed(1)} s` : `${stagePerson(0)[0]} waits`; }
   { const open = endlessOpen(); $("hardBtn").classList.toggle("locked", !open); $("hardBtn").classList.toggle("free", !open); $("tileEndlessName").textContent = open ? "Night shift" : "Free swing"; $("tileEndless").textContent = !open ? "Just swing" : rs.night && rs.night.week === weekNumber() && rs.night.best ? `Week: ${rs.night.best} windows` : rs.best ? `Best ${rs.best.toLocaleString()}` : "Light the city"; }
   $("todayDot").hidden = calState().claimed;
   { const n = stageNext(), st = stageStars(n); $("playLabel").textContent = st ? `Replay stage ${n}` : "Bring the light"; $("playSub").textContent = st ? `${starText(st)} · go for 3 stars` : `Stage ${n} · ${stageChapter(n)}`;
@@ -197,3 +198,18 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 
 showTitle();
+
+// ---------- Testing (hidden): tap the Settings title five times ----------
+{
+  let taps = 0, tapT = 0;
+  document.getElementById("settingsTitle").addEventListener("click", () => {
+    const now = performance.now(); taps = now - tapT < 800 ? taps + 1 : 1; tapT = now;
+    if (taps >= 5) { $("devGroup").hidden = false; toast("Testing tools on"); }
+  });
+  const go = n => { $("settingsScreen").classList.remove("on"); if (typeof showTitle === "function") showTitle(); setTimeout(() => startStage(n), 100); };
+  $("devDistricts").innerHTML = (typeof STAGE_CHAPTERS !== "undefined" ? STAGE_CHAPTERS : []).map((name, c) => `<button class="ghost" data-dev-stage="${c * 10 + 1}">${name}</button>`).join("") + `<button class="ghost" data-dev-stage="60">Stage 60</button>`;
+  $("devDistricts").addEventListener("click", e => { const b = e.target.closest("button[data-dev-stage]"); if (!b) return; stageSave().unlocked = 60; persist(); go(Number(b.dataset.devStage)); });
+  $("devUnlock").addEventListener("click", () => { stageSave().unlocked = 60; persist(); toast("All 60 stages unlocked"); });
+  $("devOpening").addEventListener("click", () => { $("settingsScreen").classList.remove("on"); showTitle(); playOpening(() => showTitle()); });
+  $("devDawn").addEventListener("click", () => { $("settingsScreen").classList.remove("on"); showTitle(); playFinale(() => showTitle()); });
+}
