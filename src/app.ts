@@ -39,6 +39,7 @@ import type { Debris } from "./render/effects";
 import { makeShareImage, preloadLogo } from "./render/previews";
 import { Renderer, type Shot } from "./render/renderer";
 import { Renderer3D, webglAvailable } from "./render3d/renderer3d";
+import { deviceTier, readDeviceHints, slowFrames } from "./render3d/quality";
 import { flushDiag, reportError, reportPerf } from "./diag";
 import { flushStats, statsOpen, statsTower, track } from "./stats";
 import { HAS_CITY, playerStarted } from "./edition";
@@ -221,6 +222,9 @@ export class App implements DailyHost {
   private towerStars = 0;
   private readonly site = siteUrl();
   private last = performance.now();
+  /** The last touch (or mouse move) anywhere: smooth graphics halve the town's frame rate
+   *  while it's left alone. */
+  private touchedAt = 0;
   private perf = { frames: 0, time: 0, bad: 0, best: 0 };
   /** The city's towers by district, worked out once per change instead of every frame. */
   private cityView: { theme: string; skyline: SkylineTower[]; districts: { theme: IslandTheme; towers: SkylineTower[] }[] } | null = null;
@@ -301,6 +305,12 @@ export class App implements DailyHost {
     if (this.save.settings.quality === "auto" && this.save.settings.flat && !this.save.seenFeatures.includes("flat-reset")) {
       this.save.settings.flat = false;
       this.save.seenFeatures.push("flat-reset");
+    }
+    // Auto graphics, first launch: a clearly old or small phone (an iPhone 8 or SE, a budget
+    // Android) starts in smooth mode instead of stuttering until the frame watch notices.
+    if (this.save.settings.quality === "auto" && !this.save.seenFeatures.includes("gfx-hint")) {
+      this.save.seenFeatures.push("gfx-hint");
+      if (webglAvailable() && deviceTier(readDeviceHints()) === "low") this.save.settings.autoLow = true;
     }
     // Buildaroo needs 3D for its town: a phone without it gets a friendly note instead of the
     // tower game's flat menu.
@@ -944,6 +954,7 @@ export class App implements DailyHost {
     window.addEventListener("blur", () => { this.away = true; this.pause(); });
     window.addEventListener("focus", () => { this.away = false; });
     document.addEventListener("pointerdown", () => { this.away = false; }, true);
+    for (const ev of ["pointerdown", "pointermove", "pointerup", "wheel"]) document.addEventListener(ev, () => { this.touchedAt = performance.now(); }, { capture: true, passive: true });
     document.addEventListener("visibilitychange", () => { if (document.hidden) this.away = true; else if (document.hasFocus()) this.away = false; });
     window.addEventListener("keydown", e => this.key(e));
     window.addEventListener("skyrise:sheet", () => this.sound.whoosh());
@@ -2790,7 +2801,10 @@ export class App implements DailyHost {
 
   private frame(now: number): void {
     // Battery saver: the town draws at 30 frames a second (half the work for the phone).
-    if (this.save.settings.saver && this.state === "menu" && now - this.last < 1000 / 32 && now >= this.last) { requestAnimationFrame(t => this.frame(t)); return; }
+    // (Smooth graphics do the same while the town is left alone for a couple of seconds:
+    // a touch brings back every frame at once.)
+    const half = this.state === "menu" && (this.save.settings.saver || (this.low && now - this.touchedAt > 2500));
+    if (half && now - this.last < 1000 / 32 && now >= this.last) { requestAnimationFrame(t => this.frame(t)); return; }
     const raw = (now - this.last) / 1000;
     let dt = Math.min(0.05, Math.max(0, raw));
     this.last = now;
@@ -2809,7 +2823,7 @@ export class App implements DailyHost {
     const st = this.save.settings;
     // (The same watch runs in the town, the screen players spend the most time on.)
     const watched = (this.state === "playing" && this.sim.ticks > 240) || (this.state === "menu" && this.tycoon.inCity && !document.body.classList.contains("tabs-open"));
-    if (watched && st.quality === "auto" && raw < 0.5) {
+    if (watched && st.quality === "auto" && raw < 0.5 && (!half || st.saver)) {
       this.perf.frames++;
       this.perf.time += raw;
       if (this.perf.time > 3) {
@@ -2817,7 +2831,7 @@ export class App implements DailyHost {
         // (Compared with the best this phone has managed: battery saver caps the screen at
         // 30 fps, and that's not the game struggling.)
         this.perf.best = Math.max(this.perf.best, fps);
-        this.perf.bad = fps < 50 && fps < this.perf.best * 0.8 ? this.perf.bad + 1 : 0;
+        this.perf.bad = slowFrames(fps, this.perf.best) ? this.perf.bad + 1 : 0;
         if (this.perf.bad >= 2) {
           this.perf.bad = 0;
           if (this.shaders) this.autoNoShaders = true;
