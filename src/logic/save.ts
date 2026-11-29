@@ -3,6 +3,7 @@
 import { normalizePaint, normalizePaints } from "./paint";
 import { newTeam, normalizeTeam, type TeamState } from "./team";
 import { newSpin, normalizeSpin, type SpinState } from "./spin";
+import { newAdvent, normalizeAdvent, type AdventState } from "./advent";
 import { newSeasonPass, normalizeSeasonPass, type SeasonPassState } from "./seasonpass";
 import { newAsks, normalizeAsks, type AskState } from "./asks";
 import { LAND, type LandId } from "../data/land";
@@ -55,6 +56,13 @@ export interface Settings {
   sky: "auto" | "day" | "night";
   /** Battery saver: 30 frames a second in the town, simpler graphics, no weather. */
   saver: boolean;
+  /** Accessibility: colorblind-friendly special floors, bigger text, one-handed play (the
+   *  pause button, or the town's zoom buttons, by the thumb) and less motion (no bouncing,
+   *  sliding or shaking, on top of the phone's own setting). */
+  colorblind: boolean;
+  bigText: boolean;
+  oneHand: boolean;
+  still: boolean;
 }
 
 export interface RunRecord {
@@ -101,7 +109,7 @@ export interface SaveData {
   land: LandId[];
   /** The town's properties (data/props.ts): their level, by key (missing means level 1). */
   props: Record<string, number>;
-  /** Neighbour requests (logic/asks.ts). */
+  /** Neighbor requests (logic/asks.ts). */
   asks: AskState;
   /** The name the player gave their city (empty: not named yet). */
   cityName: string;
@@ -148,6 +156,8 @@ export interface SaveData {
   team: TeamState;
   /** Buildaroo: the daily spin wheel (logic/spin.ts). */
   spin: SpinState;
+  /** Buildaroo: this December's Advent calendar doors (logic/advent.ts). */
+  advent: AdventState;
   friends: string[];
   /** The story (see chapters.ts): chapters finished, and the last chapter Mayor Pip introduced. */
   chapters: { done: number; seen: number; v?: number };
@@ -275,6 +285,7 @@ export function defaultSave(): SaveData {
     seasonPass: newSeasonPass(),
     team: newTeam(),
     spin: newSpin(),
+    advent: newAdvent(),
     friends: [],
     tycoon: newTycoon(),
     boosts: { rewind: 0, xp: 0, gold: 0 },
@@ -294,7 +305,7 @@ export function defaultSave(): SaveData {
     orders: newOrders(),
     spire: newSpire(),
     history: [],
-    settings: { sound: true, music: true, vibrate: true, quality: "auto", autoLow: false, gfx: GFX, flat: false, lang: "auto", sky: "auto", saver: false },
+    settings: { sound: true, music: true, vibrate: true, quality: "auto", autoLow: false, gfx: GFX, flat: false, lang: "auto", sky: "auto", saver: false, colorblind: false, bigText: false, oneHand: false, still: false },
     tutorialDone: false,
     seenFeatures: [],
     streak: { count: 0, best: 0, last: "", freezes: 0, freezeWeek: -1, claimed: [] },
@@ -418,6 +429,7 @@ export function normalize(raw: unknown): SaveData {
     seasonPass: normalizeSeasonPass(r.seasonPass),
     team: normalizeTeam(r.team),
     spin: normalizeSpin(r.spin),
+    advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
     giftsSent: Object.fromEntries(Object.entries(r.giftsSent && typeof r.giftsSent === "object" ? r.giftsSent as Record<string, unknown> : {})
       .filter(([k, v]) => /^[A-Z0-9]{4,8}$/.test(k) && typeof v === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(v)).slice(-60)) as Record<string, string>,
@@ -454,6 +466,10 @@ export function normalize(raw: unknown): SaveData {
       lang: (["auto", ...LANGS].includes(set.lang as string) ? set.lang : "auto") as Settings["lang"],
       sky: (["auto", "day", "night"].includes(set.sky as string) ? set.sky : "auto") as Settings["sky"],
       saver: bool(set.saver, false),
+      colorblind: bool(set.colorblind, false),
+      bigText: bool(set.bigText, false),
+      oneHand: bool(set.oneHand, false),
+      still: bool(set.still, false),
     },
     tutorialDone: bool(r.tutorialDone, false),
     seenFeatures: strList(r.seenFeatures),
@@ -557,14 +573,33 @@ export function migrateLegacy(get: (key: string) => string | null): SaveData | n
   return save;
 }
 
-export function loadSave(storage: Pick<Storage, "getItem"> | null): SaveData {
+/** Where a save that couldn't be read is kept (once), instead of being written over. */
+export const BROKEN_KEY = "skyrise.save.broken";
+
+export function loadSave(storage: (Pick<Storage, "getItem"> & Partial<Pick<Storage, "setItem">>) | null): SaveData {
   if (!storage) return defaultSave();
   const get = (k: string) => { try { return storage.getItem(k); } catch { return null; } };
   const raw = get(SAVE_KEY);
   if (raw) {
-    try { return normalize(JSON.parse(raw)); } catch { /* fall through */ }
+    try { return normalize(JSON.parse(raw)); } catch {
+      // A save cut off half-written (a full phone, the app killed mid-write) isn't thrown
+      // away: the game starts fresh, but the old text is kept so it can still be recovered.
+      try { if (get(BROKEN_KEY) === null) storage.setItem?.(BROKEN_KEY, raw.slice(0, 2e6)); } catch { /* storage full */ }
+    }
   }
   return migrateLegacy(get) ?? defaultSave();
+}
+
+/** The phone's native backup of the save holds more progress than the save the web view
+ *  loaded (the system cleared the web copy): towers for the tower game, and the company's
+ *  lifetime earnings for the city game, whose players build no towers. */
+export function backupIsAhead(backup: unknown, current: SaveData): boolean {
+  if (!backup || typeof backup !== "object") return false;
+  const b = backup as { profile?: { towers?: unknown }; tycoon?: { lifetime?: unknown } };
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const towers = num(b.profile?.towers), lifetime = num(b.tycoon?.lifetime);
+  if (towers !== current.profile.towers) return towers > current.profile.towers;
+  return lifetime > (current.tycoon?.lifetime ?? 0);
 }
 
 export function writeSave(storage: Pick<Storage, "setItem"> | null, save: SaveData): void {
@@ -708,6 +743,7 @@ function normalizeTycoon(v: unknown, floorsBefore = 0): TycoonState {
     builds: normalizeBuilds(o.builds),
     builders: Math.min(2, Math.floor(big(o.builders))),
     built: Math.min(1e6, Math.floor(big(o.built))),
+    goldenAll: Math.min(1e6, Math.floor(big(o.goldenAll))),
     golden: { day: typeof (o.golden as { day?: unknown })?.day === "string" ? String((o.golden as { day: string }).day).slice(0, 12) : "", n: Math.floor(big((o.golden as { n?: unknown })?.n)) },
     tips: managers0.length ? 3 : Math.min(3, Math.floor(big(o.tips))),
     goals: normalizeGoals(o.goals),

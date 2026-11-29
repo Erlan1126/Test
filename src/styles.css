@@ -937,6 +937,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .setting.stack .seg button { flex: 1; }
 .setting.stack small { color: var(--muted); font-size: 12px; font-weight: 600; }
 .setting.link { width: 100%; border: 0; color: inherit; font: inherit; cursor: pointer; }
+a.setting.link { text-decoration: none; }
 .chev { margin-left: auto; color: var(--muted); font-size: 22px; line-height: 1; transition: transform 0.2s; }
 .disclosure { display: block; padding: 0 !important; }
 .disclosure summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; list-style: none; cursor: pointer; }
@@ -1218,7 +1219,6 @@ html.phone .card { background: rgba(16, 20, 52, 0.9); }
 
 /* ---------- Starter Pack ---------- */
 .starter-sheet { position: relative; align-items: center; text-align: center; background: linear-gradient(180deg, #4a2370, #1b1446); }
-.starter-sheet .close-btn { position: absolute; top: 12px; right: 12px; }
 .starter-ribbon { align-self: center; padding: 4px 12px; border-radius: 999px; background: #ff4f8b; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
 .starter-sheet h2 { margin: 8px 0 4px; font: 400 30px var(--display); color: #ffe08a; }
 #starter-preview { width: 150px; height: 165px; margin: 4px auto; border-radius: 16px; box-shadow: 0 0 30px rgba(255, 154, 90, 0.5); }
@@ -1669,7 +1669,6 @@ body.busy .alt, body.busy .corner-btn, body.busy .card, body.busy .sheet { backg
   box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 1), inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 -12px 40px rgba(20, 24, 70, 0.22);
   color: var(--text);
 }
-body.busy .modal .sheet { background-color: transparent; }
 .modal .sheet-top { background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(247, 248, 253, 0.97)); }
 .modal .sheet-top::after { height: 12px; }
 .modal .sheet-head h2, .dialog h2 {
@@ -2048,6 +2047,28 @@ svg.ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; flex: none; disp
   30% { transform: translate(calc(var(--dx) * 0.8), calc(var(--dy) * 0.8)) rotate(calc(var(--r) * 0.4)); }
   100% { transform: translate(var(--dx), calc(var(--dy) + 340px)) rotate(var(--r)); opacity: 0; }
 }
+/* Bills popping out of a bought building, and a word floating up from it. */
+.fx-coin { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; animation: fx-coin 820ms cubic-bezier(0.25, 0.7, 0.4, 1) forwards; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
+.fx-coin svg { width: 100%; height: 100%; display: block; }
+@keyframes fx-coin {
+  0% { transform: translate(0, 0) scale(0.3) rotate(0); opacity: 1; }
+  32% { transform: translate(calc(var(--dx) * 0.6), var(--dy)) scale(1.15) rotate(calc(var(--r) * 0.5)); opacity: 1; }
+  60% { transform: translate(calc(var(--dx) * 0.85), calc(var(--dy) * 0.8)) scale(1) rotate(var(--r)); opacity: 1; }
+  100% { transform: translate(var(--dx), calc(var(--dy) * 0.2 + 26px)) scale(0.8) rotate(var(--r)); opacity: 0; }
+}
+.fx-label { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font: 400 26px/1 var(--display); letter-spacing: 0.02em; color: #fff;
+  -webkit-text-stroke: 1.5px #7a3d00; paint-order: stroke fill; text-shadow: 0 3px 0 #b65d00, 0 6px 14px rgba(0, 0, 0, 0.35); animation: fx-label 1.6s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+.fx-label.speed { color: #ffe14d; font-size: 32px; }
+.fx-label.hire { color: #fff; -webkit-text-stroke-color: #1d2a5c; text-shadow: 0 3px 0 #2f3a68, 0 6px 14px rgba(0, 0, 0, 0.35); }
+@keyframes fx-label {
+  0% { transform: translate(-50%, -30%) scale(0.3); opacity: 0; }
+  14% { transform: translate(-50%, -55%) scale(1.18); opacity: 1; }
+  26% { transform: translate(-50%, -55%) scale(1); }
+  78% { transform: translate(-50%, -130%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -160%) scale(0.95); opacity: 0; }
+}
+@keyframes fx-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fx-label { animation-name: fx-fade; } }
 .pop { animation: pop-once 0.42s cubic-bezier(0.3, 1.6, 0.5, 1) !important; }
 @keyframes pop-once { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) {
@@ -2310,7 +2331,12 @@ body.placing :is(#settings-btn, #level-btn, #stars-btn, #streak-btn) { visibilit
 .mayor-strip.ready { background: linear-gradient(135deg, #fff6c8, #ffd36b); box-shadow: 0 0 0 3px #ffb13b, 0 8px 22px rgba(255, 160, 40, 0.45); animation: ready-bob 1.4s ease-in-out infinite; }
 .mayor-strip.ready .mayor-bar i { background: linear-gradient(90deg, #ffb13b, #ff6fa0); }
 
-.mayor-dialog { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); background: rgba(10, 12, 40, 0.45); }
+/* Pip's card never runs off the screen: it is at most the screen's height (less room for his face
+   above it, the notch and the home indicator). His words stay at the top, the list scrolls in the
+   middle, and the buttons stay pinned at the bottom. */
+.mayor-dialog { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 76px) max(12px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  background: rgba(10, 12, 40, 0.45); }
 .mayor-dialog[hidden] { display: none; }
 /* Room above the card for Pip's face (it pokes out of the card's top), and a card that never
    grows past the screen: on a small phone the goal list scrolls, the button stays in view. */
@@ -2325,12 +2351,25 @@ body.placing :is(#settings-btn, #level-btn, #stars-btn, #streak-btn) { visibilit
   .mayor-talk { padding-top: 32px; }
   .mayor-talk p { font-size: 14px; margin: 4px 0 8px; }
 }
-.mayor-card { position: relative; width: min(420px, 100%); padding: 18px 18px 18px; border-radius: 26px; background: linear-gradient(180deg, #fff, #f3f0ff); color: #2a1f6e; box-shadow: 0 20px 50px rgba(10, 12, 40, 0.4); animation: mayor-in 0.45s cubic-bezier(0.25, 1.4, 0.5, 1); }
+.mayor-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(420px, 100%); max-height: 100%; padding: 18px; border-radius: 26px; background: linear-gradient(180deg, #fff, #f3f0ff); color: #2a1f6e; box-shadow: 0 20px 50px rgba(10, 12, 40, 0.4); animation: mayor-in 0.45s cubic-bezier(0.25, 1.4, 0.5, 1); }
 @keyframes mayor-in { from { transform: translateY(60px) scale(0.92); opacity: 0; } }
 .mayor-face { position: absolute; top: -64px; left: 18px; width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #e8f2ff, #c9dbff); box-shadow: 0 0 0 5px #fff, 0 10px 24px rgba(20, 24, 70, 0.3); overflow: hidden; animation: mayor-bob 2.4s ease-in-out infinite; }
 .mayor-face svg { width: 100%; height: 100%; transform: translateY(6px); }
 @keyframes mayor-bob { 50% { transform: translateY(-4px) rotate(-2deg); } }
-.mayor-talk { padding-top: 40px; }
+.mayor-talk { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; padding-top: 40px; }
+.mayor-talk > * { flex: none; }
+#welcome .mayor-talk { overflow-y: auto; overscroll-behavior: contain; }
+#mayor .mayor-card { padding: 0; }
+#mayor .mayor-talk { padding-top: 44px; }
+#mayor .mayor-talk > :is(small, b, p) { padding: 0 18px; }
+#mayor-goals { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 2px 18px 12px; }
+#mayor-goals[hidden] { display: none; }
+#mayor .mayor-reward { padding: 0 18px; }
+.mayor-foot { flex: none; display: grid; gap: 8px; padding: 12px 18px 18px; border-radius: 0 0 26px 26px; background: #f5f2ff; box-shadow: 0 -1px 0 rgba(42, 31, 110, 0.08); }
+.mayor-foot .btn { min-height: 48px; margin: 0; }
+.mayor-foot .btn[hidden] { display: none; }
+/* Many choices (the paints): two per row, so more fit on screen. */
+#mayor-goals:has(.pick-sw) { grid-template-columns: 1fr 1fr; gap: 8px; }
 .mayor-talk small { display: block; font: 400 11px var(--display); letter-spacing: 0.05em; color: #7b6cff; }
 .mayor-talk > b { display: block; font: 400 20px var(--display); color: #ff4f8b; }
 .mayor-talk p { margin: 6px 0 10px; font-size: 15px; font-weight: 700; line-height: 1.4; color: #3a3570; }
@@ -2991,34 +3030,113 @@ body.in-tycity #menu, body.in-tycity .corner-left, body.in-tycity #settings-btn,
 .tcy-coach p { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3; }
 .tcy-coach small { display: block; font: 400 10px var(--display); color: #ff4f8b; text-transform: uppercase; letter-spacing: 0.05em; }
 
-/* Tags floating over the buildings. */
 .tcy-labels { position: absolute; inset: 0; pointer-events: none; }
-.tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 10px 6px; border: 0; border-radius: 14px; cursor: pointer; pointer-events: auto; white-space: nowrap; will-change: transform;
-  color: #2a1f3e; background: rgba(255, 255, 255, 0.9); box-shadow: 0 4px 12px rgba(40, 20, 100, 0.22); font-family: inherit; }
-.tag::after { content: ""; position: absolute; bottom: -5px; left: 50%; width: 10px; height: 10px; margin-left: -5px; transform: rotate(45deg); background: inherit; border-radius: 2px; }
-.tag b { display: flex; align-items: center; gap: 4px; font: 400 11px var(--display); }
-.tag b svg.ic { width: 14px; height: 14px; }
-.tag small { font-size: 10px; font-weight: 800; color: #d0901a; }
-.tag.sel { background: linear-gradient(135deg, var(--b1), var(--b2)); color: #fff; box-shadow: 0 0 0 3px #fff, 0 8px 18px rgba(40, 20, 100, 0.35); z-index: 2; }
-.tag.sel small { color: #fff3b0; }
-.tag.sel b svg.ic { filter: brightness(0) invert(1); }
-.tag.rushing { box-shadow: 0 0 0 3px #ff4f8b, 0 0 20px rgba(255, 79, 139, 0.7); }
-.tag-prog { display: block; width: 100%; height: 4px; margin-top: 2px; border-radius: 2px; background: rgba(0, 0, 0, 0.1); overflow: hidden; }
-.tag-prog i { display: block; height: 100%; background: linear-gradient(90deg, #ffe27a, #ffb13b); }
-.tag.lease { background: rgba(232, 51, 79, 0.92); color: #fff; }
-.tag.lease small { color: #fff3b0; }
-.tag.lease.soon { background: rgba(120, 110, 170, 0.85); }
-.tag.locked { padding: 4px 8px; background: rgba(120, 110, 170, 0.75); color: #fff; font-size: 12px; }
-.tag-flags { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); display: flex; gap: 4px; }
-.flag { padding: 3px 8px; border-radius: 10px; font: 400 10px var(--display); color: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); animation: ready-bob 0.9s ease-in-out infinite; }
-.flag.vip { color: #2a1f3e; background: linear-gradient(#fff3b0, #ffc93c); }
-.flag.critic { background: #6a3cff; }
-.flag.power { background: #1c1640; color: #ffe27a; }
-.flag.rush { background: linear-gradient(90deg, #ff4f8b, #ff8a3b); animation: none; }
-.flag.grow { color: #2a1f3e; background: linear-gradient(90deg, #fff3b0, #ffc93c); }
-.flag.run { background: #ff4f8b; }
+/* ---- Bubbles over the town (ui/tycoon.ts renderCity and placeTags; logic/tags.ts picks them) ----
+   Only what needs the player shows, a few at a time, and each kind has its own shape and colour:
+   a gold star (golden customer), a purple sparkle (VIP), a red notepad (food critic), a yellow
+   bolt on dark (power cut), a green arrow (ready to grow), cash (to collect), a speech bubble
+   (a neighbour's request) and a price tag (for sale). The plain medals with a business's level
+   show only when looking closely, or on the building that's tapped. */
+.tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 3px; border: 0; border-radius: 999px; cursor: pointer; pointer-events: auto; white-space: nowrap; will-change: transform;
+  font-family: inherit; color: #2a1f5c; background: #fff; box-shadow: 0 6px 14px rgba(40, 20, 100, 0.3); transition: opacity 0.25s ease, visibility 0s; }
+.tag.tag-fade { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s ease, visibility 0s linear 0.25s; }
+.tag::after { content: ""; position: absolute; bottom: -4px; left: 50%; width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg); background: inherit; border-radius: 2px; }
+.tag b { padding-right: 8px; font: 400 12px var(--display); }
+.tag-ico { --p: 0; position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
+.tag-ico svg.ti { position: relative; width: 22px; height: 22px; }
 .tag-pops { position: absolute; left: 0; right: 0; bottom: 100%; height: 60px; pointer-events: none; }
 .tag-pops .coin-pop { bottom: 0; }
+/* A level bought: the number floats up off the button (and the building's label in town). */
+.lv-pop { position: fixed; z-index: 90; transform: translateX(-50%); padding: 3px 10px 2px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  font: 400 14px var(--display); color: #5a3300; background: linear-gradient(180deg, #fff6c4, #ffc93c); box-shadow: 0 3px 0 #b8740c, 0 6px 14px rgba(90, 50, 0, 0.3);
+  animation: lv-up-pop 0.95s cubic-bezier(0.2, 0.9, 0.3, 1) forwards; }
+.lv-pop.big { font-size: 17px; color: #fff; background: linear-gradient(180deg, #c7a6ff, #6a3cff); box-shadow: 0 3px 0 #3a1f9a, 0 6px 16px rgba(106, 60, 255, 0.45); }
+@keyframes lv-up-pop { from { transform: translate(-50%, 6px) scale(0.5); opacity: 0; } 18% { transform: translate(-50%, -10px) scale(1.2); opacity: 1; } 60% { opacity: 1; } to { transform: translate(-50%, -54px) scale(1); opacity: 0; } }
+/* The level badge jumps when it goes up. */
+#tcy-card .bc-lv.lv-up { animation: lv-badge 0.36s cubic-bezier(0.3, 1.8, 0.5, 1); }
+@keyframes lv-badge { 35% { transform: scale(1.22) rotate(-4deg); background: #fff3b0; } }
+/* Can't do it yet: a little shake. */
+.nope { animation: nope-shake 0.32s ease-in-out; }
+@keyframes nope-shake { 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .lv-pop, #tcy-card .bc-lv.lv-up, .nope { animation-duration: 0.01s !important; } }
+.tag-lv { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); z-index: 1; padding: 0 5px; border-radius: 999px; border: 1.5px solid #fff;
+  background: #2a1f5c; color: #fff; font: 400 9px/1.35 var(--display); font-style: normal; letter-spacing: 0.02em; white-space: nowrap; box-shadow: 0 2px 4px rgba(20, 10, 60, 0.3); }
+
+/* Visitors with a timer: bright, round (the critic a notepad-square), bobbing. */
+.tag.ev .tag-ico, .tag.up .tag-ico { width: 34px; height: 34px; }
+.tag.ev { animation: tag-bob 1s ease-in-out infinite; }
+.tag.ev-golden { background: radial-gradient(circle at 35% 30%, #fff6c0, #ffc93c 55%, #f09a00); box-shadow: 0 0 0 2px #fff, 0 0 18px rgba(255, 196, 40, 0.95), 0 6px 14px rgba(120, 70, 0, 0.35); }
+.tag.ev-vip { background: linear-gradient(160deg, #c9a8ff, #7a4cff 55%, #5a2fe0); box-shadow: 0 0 0 2px #fff, 0 0 16px rgba(140, 90, 255, 0.85), 0 6px 14px rgba(40, 20, 100, 0.35); }
+.tag.ev-critic { border-radius: 11px; background: linear-gradient(180deg, #ff9a4c, #e8402a); box-shadow: 0 0 0 2px #fff, 0 6px 14px rgba(140, 40, 10, 0.4); }
+.tag.ev-power { background: #1c1640; box-shadow: 0 0 0 2px #ffd23a, 0 0 14px rgba(255, 210, 58, 0.7), 0 6px 14px rgba(20, 10, 60, 0.45); }
+/* Ready to grow (an HQ, the City Hall, a building to upgrade): a green arrow. */
+.tag.up { background: linear-gradient(180deg, #5ee08a, #1fa85a); box-shadow: 0 0 0 2px #fff, 0 6px 14px rgba(10, 80, 40, 0.38); animation: tag-bob 1.4s ease-in-out infinite; }
+.tag.prop-up.up .tag-ico { width: 28px; height: 28px; }
+.tag.prop-up.up .tag-ico svg.ti { width: 18px; height: 18px; }
+/* Money or a gift waiting: a white square with a green rim. */
+.tag.collect { border-radius: 12px; background: #fff; box-shadow: 0 0 0 2px #3ccf78, 0 6px 14px rgba(10, 80, 40, 0.32); animation: tag-bob 1.2s ease-in-out infinite; }
+.tag.collect::after { box-shadow: 2px 2px 0 #3ccf78; }
+.tag.bottle .tag-ico svg { position: relative; animation: bottle-rock 1.4s ease-in-out infinite; }
+/* A neighbour's request: a speech bubble, its tail on the left. */
+.tag.ask { padding: 3px 5px; border-radius: 16px 16px 16px 5px; color: #6a3cff; background: #fff; box-shadow: 0 0 0 2px #6a3cff, 0 6px 14px rgba(40, 20, 100, 0.3); animation: tag-bob 1.6s ease-in-out infinite; }
+.tag.ask .tag-ico { width: 28px; height: 26px; }
+.tag.ask::after { left: 8px; margin-left: 0; bottom: -5px; box-shadow: 2px 2px 0 #6a3cff; }
+/* For sale (land, the next lot): a purple price tag with the price, like the money bar. */
+.tag.sale { padding: 3px 4px 3px 3px; border-radius: 7px 999px 999px 7px; color: #fff; background: linear-gradient(180deg, #8a6cff, #5b3fd6); box-shadow: 0 0 0 2px #fff, 0 6px 14px rgba(40, 20, 120, 0.38); }
+.tag.sale .tag-ico { width: 24px; height: 24px; }
+.tag.sale .tag-ico svg.ti { width: 18px; height: 18px; transform: rotate(-45deg); }
+.tag.sale.building { background: #ffb13b; }
+.tag.sale.building .tag-ico { font-size: 15px; }
+/* What the Next step points at: a soft purple pulse round it. */
+.tag[data-k="goal"] { animation: tag-call 1.6s ease-in-out infinite; }
+.tag.proj.offer { color: #4a3a7a; border: 2px dashed #8a6cff; }
+.tag.proj .tag-ico svg.ic { width: 24px; height: 24px; }
+
+/* The plain medals: the business in its own colours, a ring that fills as it sells, the level underneath. */
+.tag.medal .tag-ico { background: conic-gradient(#ffd23a calc(var(--p) * 1turn), rgba(42, 31, 92, 0.14) 0); }
+.tag.medal .tag-ico::before { content: ""; position: absolute; inset: 3px; border-radius: 50%;
+  background: radial-gradient(120% 90% at 30% 20%, rgba(255, 255, 255, 0.55), transparent 45%), linear-gradient(160deg, var(--b1, #8a6cff), var(--b2, #5a3cff)); }
+.tag.medal .tag-ico svg.ic { position: relative; width: 22px; height: 22px; padding: 3px; box-sizing: border-box; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #f3efff 70%); }
+.tag.medal.sel { padding-right: 4px; color: #fff; background: linear-gradient(135deg, var(--b1), var(--b2)); box-shadow: 0 0 0 2px #fff, 0 8px 18px rgba(40, 20, 100, 0.35); }
+.tag.medal.sel .tag-ico { width: 44px; height: 44px; background: conic-gradient(#fff calc(var(--p) * 1turn), rgba(255, 255, 255, 0.3) 0); }
+.tag.medal.sel .tag-ico svg.ic { width: 32px; height: 32px; }
+.tag.medal.rushing { box-shadow: 0 0 0 3px #ff4f8b, 0 0 18px rgba(255, 79, 139, 0.7); }
+/* On the tapped building: what needs it, as a small badge (tap it to act). */
+.tag .badge { position: absolute; top: -8px; right: -8px; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; animation: tag-bob 1s ease-in-out infinite; }
+.tag .badge svg.ti { width: 15px; height: 15px; }
+.badge.ev-golden { background: radial-gradient(circle at 35% 30%, #fff6c0, #ffc93c 55%, #f09a00); }
+.badge.ev-vip { background: linear-gradient(160deg, #c9a8ff, #6a3cff); }
+.badge.ev-critic { border-radius: 6px; background: linear-gradient(180deg, #ff9a4c, #e8402a); }
+.badge.ev-power { background: #1c1640; }
+.badge.up { background: linear-gradient(180deg, #5ee08a, #1fa85a); }
+/* The City Hall (a purple medal with its level), the first apartment block, a tapped home. */
+.tag.hall-bub:not(.up) .tag-ico { background: linear-gradient(180deg, #8a6cff, #5b3fd6); }
+.tag.hall-bub:not(.up) .tag-ico svg.ic { width: 22px; height: 22px; }
+.tag.starter .tag-ico { font-size: 18px; }
+.tag.starter.sel { color: #fff; background: linear-gradient(135deg, #ff9a5c, #ff4f8b); }
+.tag.prop-up.sel { padding-right: 4px; color: #fff; background: linear-gradient(135deg, #7ad3ff, #4f8bff); }
+.tag.prop-up.sel .tag-ico { font-size: 16px; }
+/* Lots: the next to open a red "+" with its price; the rest a small grey "+"; a lock until the City Hall opens it. */
+.tag.lease:not(.sale) { color: #fff; background: #ff4f6d; }
+.tag.lease:not(.sale) .tag-ico { width: 24px; height: 24px; background: #fff; color: #ff4f6d; font: 400 20px/1 var(--display); }
+.tag.lease .tag-lv { background: #ff4f6d; }
+.tag.lease.later { padding: 2px; background: rgba(120, 114, 160, 0.85); }
+.tag.lease.later .tag-ico { width: 18px; height: 18px; font-size: 15px; color: #6e6896; }
+.tag.lease.hall-lock { background: rgba(42, 31, 110, 0.85); }
+.tag.lease.hall-lock .tag-ico { background: #ffd23f; color: #2a1f6e; font-size: 13px; }
+.tag.lease.hall-lock .tag-lv { background: #2a1f6e; color: #ffd23f; }
+/* A countdown over a building going up. */
+.tag.build-tm { gap: 4px; padding: 2px 9px 2px 2px; color: #fff; background: #2a1f6e; box-shadow: 0 4px 10px rgba(20, 10, 60, 0.35); }
+.tag.build-tm .tag-ico { width: 22px; height: 22px; font-size: 13px; background: #ffd23f; }
+.tag.build-tm b { padding: 0; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+/* A resident speaking (tap: a tip). */
+.tag.talk { max-width: 190px; padding: 7px 11px; border-radius: 16px; animation: talk-in 0.3s ease-out; }
+.tag.talk b { padding: 0; font: 700 12.5px/1.3 var(--ui); white-space: normal; text-align: left; }
+@keyframes tag-bob { 50% { translate: 0 -3px; } }
+@keyframes tag-call { 0%, 100% { box-shadow: 0 0 0 2px #fff, 0 6px 14px rgba(40, 20, 100, 0.3); } 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 7px rgba(106, 60, 255, 0.3), 0 6px 14px rgba(40, 20, 100, 0.3); } }
+@keyframes bottle-rock { 0%, 100% { rotate: -8deg; } 50% { rotate: 8deg; } }
+@keyframes talk-in { from { opacity: 0; scale: 0.7; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .tag, .tag .badge, .tag.bottle .tag-ico svg { animation: none; } .tag { transition: none; } }
 
 /* The building card. */
 .tcy-card { position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); padding: 12px 14px; border-radius: 24px;
@@ -3052,20 +3170,49 @@ body.in-tycity #menu, body.in-tycity .corner-left, body.in-tycity #settings-btn,
 .card-look { margin-left: auto; padding: 7px 10px; border: 0; border-radius: 12px; cursor: pointer; font: 400 12px var(--display); color: #6a3cff; background: #f1edfc; }
 .card-pops { position: absolute; left: 30%; right: 30%; top: 0; height: 40px; }
 
-/* The bottom bar. */
-.tcy-bar { position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; gap: 4px; padding: 8px 6px;
-  border-radius: 24px; background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 28px rgba(40, 20, 100, 0.25); }
-.tcy-bar button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; border: 0; cursor: pointer; background: none; color: #4a3f8a; font: 400 10px var(--display); }
-.tcy-bar svg { width: 26px; height: 26px; padding: 8px; box-sizing: content-box; border-radius: 14px; background: #f1edfc; }
-.tcy-bar .tcy-build svg { width: 30px; height: 30px; margin-top: -22px; color: #fff; background: linear-gradient(180deg, #ff7aa8, #ff4f8b 55%, #e23a78); box-shadow: 0 5px 0 #a8204f, 0 10px 20px rgba(255, 79, 139, 0.45); }
-.tcy-bar .dot { position: absolute; top: 2px; right: 18%; width: 10px; height: 10px; border-radius: 50%; background: #ff4f6a; box-shadow: 0 0 0 2px #fff; }
-@media (prefers-reduced-motion: reduce) { .flag, .tcy-card, .tcy-coach { animation: none !important; } }
-.tag { padding: 4px 9px 5px; }
-.tag:not(.sel) small { display: none; }
-.tag:not(.sel) .tag-prog { width: 70%; }
-.tag:not(.sel) b { font-size: 10px; }
-.tag.lease:not(.sel) small, .tag.lease small { display: block; }
-.tcy-card .ty-buy:disabled { opacity: 1; filter: grayscale(0.85); color: #fff; background: linear-gradient(180deg, #c9c3e6, #a59bd6) !important; box-shadow: 0 4px 0 #7a70b0 !important; }
+/* The bottom tab bar: Shop · Company · BUILD · Goals · Me. Made of the same stuff as the top HUD
+   (#tcy-top): the translucent indigo glass pill with a thin white edge, a glossy top highlight and
+   a soft drop shadow. Bold white glyphs over Figtree labels, evenly spaced. The open tab's glyph
+   sits in a purple disc with a white ring (like the "?"); BUILD is a big pink disc, the same size
+   as the City Hall badge, seated in a notch at the centre of the bar. Every button sinks a little
+   when pressed. A new player's bar shows only the tabs unlocked so far, centred (unlockTabs sets
+   --tabs). */
+#tcy-bar { --bar-top: rgba(62, 42, 138, 0.86); --bar-bot: rgba(34, 22, 86, 0.9);
+  position: absolute; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); max-width: calc(var(--tabs, 5) * 76px + 12px); height: 64px; margin: 0 auto; padding: 0 6px;
+  display: grid; grid-template-columns: repeat(var(--tabs, 5), minmax(0, 1fr)); align-items: stretch; gap: 0; box-sizing: border-box;
+  border: 1.5px solid rgba(255, 255, 255, 0.24); border-radius: 32px; background: linear-gradient(180deg, var(--bar-top), var(--bar-bot));
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.16), 0 8px 20px rgba(20, 10, 60, 0.35); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* The gloss: a soft white sheen over the top half, like the top pills catching the light. */
+#tcy-bar::before { content: ""; position: absolute; left: 14px; right: 14px; top: 2px; height: 46%; border-radius: 28px 28px 14px 14px; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0)); }
+#tcy-bar > [hidden] { display: none; }
+#tcy-bar > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; min-width: 44px; min-height: 44px; padding: 0 0 5px; border: 0; border-radius: 0; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; background: none; color: rgba(255, 255, 255, 0.78); font: 800 11.5px/1.15 var(--ui); letter-spacing: 0.01em; white-space: nowrap; }
+#tcy-bar > button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4); }
+#tcy-bar > button svg { width: 25px; height: 25px; padding: 6px; box-sizing: content-box; border: 2px solid transparent; border-radius: 50%; color: #fff;
+  background: none; filter: drop-shadow(0 1.5px 0 rgba(0, 0, 0, 0.3)); transition: transform 0.12s, background 0.15s, border-color 0.15s, box-shadow 0.15s; }
+/* Bolder strokes than the drawings carry, so the glyphs hold their own next to the HUD. */
+#tcy-bar > button svg :is(path, circle) { stroke-width: 2.5px; }
+#tcy-bar > button.on:not(.tcy-build) { color: #fff; }
+#tcy-bar > button.on:not(.tcy-build) span { color: #ffe27a; }
+#tcy-bar > button.on:not(.tcy-build) svg { filter: none; border-color: rgba(255, 255, 255, 0.9); background: linear-gradient(180deg, #9a6cff, #5a34e0);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 3px 0 #3a1fa0, 0 0 0 3px rgba(154, 108, 255, 0.28), 0 6px 14px rgba(20, 10, 60, 0.35); }
+#tcy-bar > button:active svg { transform: translateY(2px) scale(0.92); }
+#tcy-bar > button:active span { opacity: 0.8; }
+/* BUILD: the City Hall badge's size (56px across), pink, with a white ring and a glossy top; the
+   bar's own colour runs round it as a notch, so it reads as seated in the bar, not stuck on. */
+#tcy-bar > .tcy-build { color: #fff; }
+#tcy-bar > .tcy-build svg { width: 31px; height: 31px; padding: 10px; margin: -31px 0 1px; border: 2.5px solid #fff; filter: none;
+  background: radial-gradient(120% 70% at 50% 0%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 55%), linear-gradient(180deg, #ff86b0, #ff4f8b 55%, #e0306f);
+  box-shadow: 0 3px 0 #a8204f, 0 0 0 5px var(--bar-top), 0 0 0 6.5px rgba(255, 255, 255, 0.24), 0 10px 18px rgba(20, 10, 60, 0.4); }
+#tcy-bar > .tcy-build svg :is(path, circle) { stroke-width: 2.6px; }
+#tcy-bar > .tcy-build span { font-weight: 900; color: #fff; }
+#tcy-bar > .tcy-build:active svg { transform: translateY(3px); box-shadow: 0 0 0 #a8204f, 0 0 0 5px var(--bar-top), 0 0 0 6.5px rgba(255, 255, 255, 0.24), 0 4px 10px rgba(20, 10, 60, 0.4); }
+#tcy-bar .dot { position: absolute; top: 5px; right: calc(50% - 21px); width: 11px; height: 11px; border-radius: 50%; background: #ff4f6a; box-shadow: 0 0 0 2px #2a1a70; }
+#tcy-bar .dot[hidden] { display: none; }
+#tcy-bar .tcy-build .dot { top: -26px; right: calc(50% - 30px); }
+@media (prefers-reduced-motion: reduce) { #tcy-bar > button svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tcy-card, .tcy-coach { animation: none !important; } }
 .tcy-card .ty-buy:disabled svg { opacity: 0.8; }
 
 /* ══════════ Simpler city: one home, three buttons, a clear next step ══════════ */
@@ -3093,17 +3240,6 @@ body.in-tycity #menu, body.in-tycity .corner-left, body.in-tycity #settings-btn,
 .tcy-next.tone-grow { --nx: #6a3cff; --nx-txt: #6a3cff; --nx-bg: linear-gradient(135deg, #e2d6ff, #b48cff); }
 .tcy-next.tone-learn, .tcy-next.tone-go { --nx: #19a87a; --nx-txt: #19a87a; --nx-bg: linear-gradient(135deg, #d2f7e6, #5ee0a0); }
 
-/* Clean tags: just the name, a thin progress line and at most one badge. */
-.tag { flex-direction: row !important; gap: 5px !important; padding: 5px 10px !important; border-radius: 12px !important; }
-.tag b { font-size: 11px !important; }
-.tag .tag-prog { position: absolute; left: 8px; right: 8px; bottom: 2px; width: auto !important; height: 3px; margin: 0; }
-.tag.lease { background: rgba(232, 51, 79, 0.9) !important; }
-.badge { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; font: 400 10px var(--display); color: #fff; background: #ff4f8b; animation: ready-bob 0.9s ease-in-out infinite; }
-.badge.vip { color: #2a1f3e; background: linear-gradient(#fff3b0, #ffc93c); }
-.badge.critic { background: #6a3cff; }
-.badge.power { background: #1c1640; color: #ffe27a; }
-.badge.grow { background: linear-gradient(135deg, #b48cff, #6a3cff); }
-.badge.rush { background: linear-gradient(90deg, #ff4f8b, #ff8a3b); animation: none; }
 
 /* The card: smaller, one big button. */
 .tcy-card { bottom: calc(env(safe-area-inset-bottom, 0px) + 104px) !important; padding: 12px !important; }
@@ -3120,7 +3256,8 @@ body.in-tycity #menu, body.in-tycity .corner-left, body.in-tycity #settings-btn,
 .card-main b { font: 400 17px var(--display); }
 .card-main small { display: flex; align-items: center; gap: 4px; font: 400 13px var(--display); opacity: 0.95; }
 .card-main small svg { width: 15px; height: 15px; }
-.card-main:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 #a8204f; }
+.card-main { transition: transform 0.06s ease-out, box-shadow 0.06s ease-out, filter 0.12s; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.card-main:active:not(:disabled) { transform: translateY(4px) scale(0.98); box-shadow: 0 1px 0 #a8204f; filter: brightness(1.08); }
 .card-main:disabled { cursor: default; background: linear-gradient(180deg, #c9c3e6, #a59bd6); box-shadow: 0 5px 0 #7a70b0; }
 .card-main.grow { background: linear-gradient(180deg, #c7a6ff, #8a5cff 55%, #6a3cff); box-shadow: 0 5px 0 #3a1f9a, 0 10px 20px rgba(106, 60, 255, 0.35); animation: coach-pulse 1.4s ease-in-out infinite; }
 .card-main.floors { background: linear-gradient(180deg, #9fe6ff, #4f8bff 55%, #3a6cf0); box-shadow: 0 5px 0 #23409a; }
@@ -3132,14 +3269,7 @@ body.in-tycity #menu, body.in-tycity .corner-left, body.in-tycity #settings-btn,
 .card-small:disabled { opacity: 0.5; cursor: default; }
 .card-auto { align-self: center; padding: 6px 10px; border-radius: 11px; font: 400 11px var(--display); color: #19a87a; background: #e2f8ee; }
 
-/* The bar: three buttons, Build in the middle. */
-.tcy-bar { grid-template-columns: 1fr 1.2fr 1fr !important; left: 18px !important; right: 18px !important; }
-.tcy-bar button { font-size: 11px !important; }
-.tcy-bar .tcy-build svg { width: 34px !important; height: 34px !important; margin-top: -26px !important; }
-.tcy-bar .tcy-build span { font-size: 13px; }
-
 /* Build and More sheets. */
-.tcy-sheet h2 { margin: 4px 0 6px; }
 .tcy-sheet-intro { margin: 0 0 14px !important; }
 .tcy-modes { display: grid; gap: 10px; }
 .tcy-mode { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px; border: 0; border-radius: 20px; cursor: pointer; text-align: left; color: #2a1f3e; background: #fff; box-shadow: 0 6px 16px rgba(60, 40, 140, 0.1); }
@@ -3158,7 +3288,7 @@ body.in-tycity #menu, body.in-tycity .corner-left, body.in-tycity #settings-btn,
 .more-tile:active { transform: scale(0.96); }
 .more-ico { font-size: 30px; }
 .more-tile b { font: 400 12px var(--display); }
-@media (prefers-reduced-motion: reduce) { .tcy-next, .next-go, .badge, .card-main.grow { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tcy-next, .next-go, .card-main.grow { animation: none !important; } }
 .more-mayor { display: flex !important; align-items: center; gap: 10px; padding: 10px 12px !important; border-radius: 18px !important; background: #fff !important; box-shadow: 0 6px 16px rgba(60, 40, 140, 0.1) !important; }
 .more-mayor .mayor-mini { flex: none; width: 52px !important; height: 52px !important; }
 .more-mayor .mayor-mini svg { width: 100%; height: 100%; }
@@ -3172,30 +3302,12 @@ body.in-tycity #menu, body.in-tycity .corner-left, body.in-tycity #settings-btn,
 .tcy-goals .ty-goals { margin: 0; }
 .tcy-goals .more-mayor { width: 100%; }
 .goals-more { display: block; margin: 10px auto 0; }
-.tcy-bar button[data-open="goals"] svg, .tcy-bar button[data-open="more"] svg { color: #6a3cff; }
 
 /* When the business district is home, the old home screen never shows (not even for a
    moment between screens); its buttons are still pressed from the city's Menu. */
 body.city-home #menu, body.city-home #dock, body.city-home .corner-left, body.city-home #settings-btn, body.city-home #stars-btn, body.city-home #level-btn, body.city-home #streak-btn { display: none !important; }
 body.city-home.visiting .corner-left, body.city-home.placing .corner-left { display: none !important; }
 
-/* ---- Main Street: round icon bubbles over the buildings ---- */
-#tcy-labels .tag.bub { flex-direction: row !important; align-items: center; gap: 6px !important; padding: 3px !important; border-radius: 999px !important; background: rgba(255, 255, 255, 0.94); box-shadow: 0 6px 14px rgba(40, 20, 100, 0.28); color: #2a1f5c; }
-#tcy-labels .tag.bub::after { width: 8px; height: 8px; margin-left: -4px; bottom: -4px; }
-#tcy-labels .tag.bub .tag-ico { --p: 0; position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
-  background: conic-gradient(var(--b2, #6a3cff) calc(var(--p) * 1turn), rgba(42, 31, 92, 0.12) 0); }
-#tcy-labels .tag.bub .tag-ico::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--b1, #fff) 35%, #fff)); }
-#tcy-labels .tag.bub .tag-ico svg.ic { position: relative; width: 18px; height: 18px; }
-#tcy-labels .tag.bub b { padding-right: 8px; font: 400 12px var(--display); }
-#tcy-labels .tag.bub.sel { background: linear-gradient(135deg, var(--b1), var(--b2)); color: #fff; transform-origin: 50% 100%; }
-#tcy-labels .tag.bub.sel .tag-ico { width: 40px; height: 40px; background: conic-gradient(#fff calc(var(--p) * 1turn), rgba(255, 255, 255, 0.3) 0); }
-#tcy-labels .tag.bub.sel .tag-ico svg.ic { filter: none; width: 22px; height: 22px; }
-#tcy-labels .tag.bub.lease { background: #ff4f6d; color: #fff; padding-right: 4px !important; animation: bub-call 1.6s ease-in-out infinite; }
-#tcy-labels .tag.bub.lease .tag-ico { width: 26px; height: 26px; background: #fff; color: #ff4f6d; font: 400 20px/1 var(--display); }
-#tcy-labels .tag.bub.lease .tag-ico::before { display: none; }
-#tcy-labels .tag.bub.lease b { font-size: 12px; }
-#tcy-labels .tag.bub .badge { position: absolute; top: -8px; right: -8px; z-index: 1; }
-@keyframes bub-call { 0%, 100% { box-shadow: 0 6px 14px rgba(255, 79, 109, 0.35); } 50% { box-shadow: 0 0 0 6px rgba(255, 79, 109, 0.25), 0 6px 14px rgba(255, 79, 109, 0.35); } }
 
 /* ---- Company sheet: a slim, light header instead of the big purple block ---- */
 #tycoon .ty-hero { padding: 12px 16px 10px !important; color: #2a1f5c; background: linear-gradient(180deg, #ffffff, #f4f0ff) !important; box-shadow: 0 1px 0 rgba(42, 31, 110, 0.08), 0 6px 14px rgba(42, 31, 110, 0.06); }
@@ -3222,16 +3334,8 @@ body.city-home.visiting .corner-left, body.city-home.placing .corner-left { disp
 #tycoon .ty-tabs { top: var(--ty-hero-h, 0px); margin-top: 0; }
 #tycoon .ty-tabs { background: #fbfaff; }
 
-/* ════════ Seamless: every screen is the same card sliding up over your city ════════ */
-body.city-home .modal { background: rgba(30, 20, 80, 0.22); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
-body.city-home .modal > .sheet { max-height: calc(100dvh - 70px - env(safe-area-inset-top, 0px)); border-radius: 28px 28px 0 0; padding-top: 6px;
-  background: #fbfaff; box-shadow: 0 -12px 40px rgba(20, 24, 70, 0.25); animation: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.05); }
+/* (How every sheet sits on screen is in "Sheets: the one layout", near the end.) */
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
-body.city-home .modal .sheet-top { background: #fbfaff; }
-body.city-home .modal .close-btn { width: 36px; height: 36px; border-radius: 50%; font-size: 22px; line-height: 1; color: #4b2fb0; background: #efeaff; box-shadow: none; }
-/* The city's own sheets: title on the left, close on the right like everywhere else. */
-.tcy-sheet > .close-btn { float: right; margin: 10px 0 0 10px; }
-.tcy-sheet > h2 { margin: 14px 0 10px !important; font: 400 24px var(--display) !important; color: #2a1f5c; }
 
 /* ---- Menu: who you are on top, then where to go ---- */
 .more-me { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px; border-radius: 22px; background: linear-gradient(135deg, #6a3cff, #b04ad8); color: #fff; box-shadow: 0 10px 22px rgba(106, 60, 255, 0.3); }
@@ -3291,13 +3395,11 @@ body.city-home .modal .close-btn { width: 36px; height: 36px; border-radius: 50%
 @media (prefers-reduced-motion: reduce) { .daily-day.today, .daily-day.pop { animation: none !important; } }
 
 /* ---- Golden customer ---- */
-.badge.golden { min-width: 26px; height: 26px; font-size: 14px; background: radial-gradient(circle at 35% 30%, #fff8c8, #ffc93c 60%, #e89a00); box-shadow: 0 0 0 2px #fff, 0 0 16px rgba(255, 200, 60, 0.9); animation: golden-bob 0.7s ease-in-out infinite; }
-@keyframes golden-bob { 50% { transform: translateY(-3px) scale(1.12); } }
 #tcy-events .golden-chip { pointer-events: auto; border: 0; cursor: pointer; font: 400 13px var(--display); color: #4a2a00; background: linear-gradient(90deg, #fff3b0, #ffc93c, #fff3b0); background-size: 200% 100%; box-shadow: 0 0 0 2px #fff, 0 6px 18px rgba(255, 180, 40, 0.6); animation: golden-shine 1.2s linear infinite; }
 @keyframes golden-shine { to { background-position: -200% 0; } }
 .tcy-next.tone-gold { background: linear-gradient(135deg, #fff8d6, #ffe27a); box-shadow: 0 0 0 2px #ffc93c, 0 10px 24px rgba(255, 180, 40, 0.45); }
 #tcy-events .opening { color: #fff; background: linear-gradient(90deg, #ff7aa8, #b04ad8); }
-@media (prefers-reduced-motion: reduce) { .badge.golden, #tcy-events .golden-chip { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { #tcy-events .golden-chip { animation: none !important; } }
 
 /* ---- 3, 2, 1, BUILD! in the streak words' style ---- */
 .countin { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; }
@@ -3322,18 +3424,10 @@ body.city-home .modal .close-btn { width: 36px; height: 36px; border-radius: 50%
 @keyframes countin-fade { 0% { opacity: 0; } 30% { opacity: 0.55; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .countin b, .countin-rays { animation-duration: 0.01s !important; } }
 
-/* ════════ Tab bar: Shop · Company · BUILD · Goals · Me ════════ */
-.tcy-bar { grid-template-columns: repeat(5, 1fr) !important; left: 10px !important; right: 10px !important; padding: 8px 4px 6px !important; }
-.tcy-bar button { gap: 2px; }
-.tcy-bar svg { width: 24px; height: 24px; padding: 8px; transition: transform 0.15s, background 0.15s, color 0.15s; }
-.tcy-bar button.on:not(.tcy-build) svg { color: #fff; background: linear-gradient(135deg, #6a3cff, #b04ad8); box-shadow: 0 6px 14px rgba(106, 60, 255, 0.35); transform: translateY(-3px); }
-.tcy-bar button.on:not(.tcy-build) span { color: #6a3cff; }
-.tcy-bar .tcy-build svg { width: 30px; height: 30px; }
-
-body.tabs-open #tycity { z-index: 40; pointer-events: none; }
-body.tabs-open #tycity .tcy-bar, body.tabs-open #tycity .tcy-top { pointer-events: auto; }
-body.tabs-open #tycity .tcy-labels, body.tabs-open #tycity .tcy-next, body.tabs-open #tycity .tcy-events, body.tabs-open #tycity .tcy-card { visibility: hidden; }
-body.tabs-open #tycoon .ty-coins, body.tabs-open #tycoon .ty-stats, body.tabs-open #tycoon .ty-top { display: none !important; }
+body:is(.tabs-open, .tabs-closing) #tycity { z-index: 40; pointer-events: none; }
+body:is(.tabs-open, .tabs-closing) #tycity .tcy-bar, body:is(.tabs-open, .tabs-closing) #tycity .tcy-top { pointer-events: auto; }
+body:is(.tabs-open, .tabs-closing) #tycity .tcy-labels, body:is(.tabs-open, .tabs-closing) #tycity .tcy-next, body:is(.tabs-open, .tabs-closing) #tycity .tcy-events, body:is(.tabs-open, .tabs-closing) #tycity .tcy-card { visibility: hidden; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-coins, body:is(.tabs-open, .tabs-closing) #tycoon .ty-stats, body:is(.tabs-open, .tabs-closing) #tycoon .ty-top { display: none !important; }
 
 /* ---- Team: every advisor with their perk; hire the one you want ---- */
 .ty-adv-list { display: grid; gap: 8px; margin: 0 2px 10px; }
@@ -3366,8 +3460,6 @@ body.tabs-open #tycoon .ty-coins, body.tabs-open #tycoon .ty-stats, body.tabs-op
 .contract-chip.done small { color: #e9fff3; }
 /* The build sheet's contract card and the town's first-tower bubble. */
 .tcy-mode.contract { background: linear-gradient(135deg, #fff4e6, #ffe2c4) !important; box-shadow: inset 0 0 0 2px #ffc48a !important; }
-#tcy-labels .tag.bub.starter .tag-ico { font-size: 18px; }
-#tcy-labels .tag.bub.starter.sel { background: linear-gradient(135deg, #ff9a5c, #ff4f8b); }
 .ty-adv-hire.free { background: linear-gradient(180deg, #2fd17a, #13a95a); box-shadow: 0 2px 0 #0b7a40, 0 4px 10px rgba(19, 169, 90, 0.25); }
 /* Trophy names are single long words in a wide font: a touch smaller, and never cut off. */
 .modal .trophy b { font-size: 12.5px !important; overflow-wrap: anywhere; }
@@ -3385,9 +3477,6 @@ body.tabs-open #tycoon .ty-coins, body.tabs-open #tycoon .ty-stats, body.tabs-op
 .spire-hint { margin-top: auto; }
 .spire-claim { margin-top: auto; }
 
-/* A new player's bar: only the tabs unlocked so far, centered (see unlockTabs). */
-#tcy-bar { grid-template-columns: repeat(var(--tabs, 5), 1fr) !important; max-width: calc(var(--tabs, 5) * 78px + 12px); margin: 0 auto; }
-#tcy-bar > [hidden] { display: none !important; }
 #tcy-bar .tab-new { animation: tab-new 0.9s cubic-bezier(.3, 1.6, .5, 1) 2; }
 @keyframes tab-new { 0% { transform: scale(0.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
 /* The guide's pointing hand. */
@@ -3412,11 +3501,8 @@ body.simple-results #over-actions .home-btn { grid-column: 1 / -1; justify-self:
 .block-say[hidden] { display: none; }
 @keyframes say-in { from { transform: translate(-50%, -80%) scale(0.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .block-say { animation: none; } }
-body.tabs-open .block-say, body.tabs-open .block-skip { display: none !important; }
+body:is(.tabs-open, .tabs-closing) .block-say, body:is(.tabs-open, .tabs-closing) .block-skip { display: none !important; }
 
-/* The block's project spots: a dashed preview while on offer. */
-.tag.proj.offer { background: rgba(255, 255, 255, 0.82); color: #4a3a7a; border: 2px dashed #8a6cff; }
-.tag.proj.offer b { font-size: 12px; }
 
 /* The shop's Town tab: decorations for the island, then the business boosts. */
 .town-hero { display: flex; align-items: center; gap: 12px; margin: 0 0 6px; padding: 12px 14px; border: 1px solid rgba(94, 224, 160, 0.4); border-radius: 16px; background: linear-gradient(135deg, rgba(94, 224, 160, 0.2), rgba(90, 200, 255, 0.16)); }
@@ -3542,7 +3628,6 @@ body.tabs-open .block-say, body.tabs-open .block-skip { display: none !important
 .levelup :is(.lu-unlock small) { font-family: var(--ui) !important; font-weight: 700; }
 /* 4. The earnings panel's hero never shows above the sheet's rounded top. */
 #earnings > .sheet { overflow-x: hidden; clip-path: inset(0 round 26px); }
-#earnings .sheet-top { position: sticky; top: 0; z-index: 4; background: #f5f3fb !important; }
 /* 5. Trophy names wrap between words. */
 .modal .trophy b { overflow-wrap: normal !important; word-break: normal !important; hyphens: auto; font-size: 12px; }
 /* 6. Tab rows fit the screen (no cut-off labels). */
@@ -3559,7 +3644,8 @@ body.tabs-open .block-say, body.tabs-open .block-skip { display: none !important
 #pass .pass-cell.locked { opacity: 1 !important; filter: none !important; }
 #pass .pass-cell.locked .pass-what { color: #6a5f98 !important; }
 #pass .pass-cell.ready::after { content: "CLAIM" !important; }
-#tcy-card .ty-buy:disabled { background: #e9e4f7 !important; color: #6a5f98 !important; }
+/* (iOS fades disabled buttons by itself: solid pill, outline, dark text with its fill colour, full opacity.) */
+#tcy-card .ty-buy:disabled { opacity: 1 !important; filter: none !important; background: #e7e1fa !important; box-shadow: inset 0 0 0 1.5px #c9bff0 !important; color: #5f539c !important; -webkit-text-fill-color: #5f539c !important; text-shadow: none !important; }
 /* 10. Boosts: the footer clears the tab bar; the New Era button fits its text. */
 #tycoon .era-go { width: auto !important; min-width: 0 !important; white-space: nowrap; padding-left: 12px !important; padding-right: 12px !important; }
 /* 11. The top cards are solid: bubbles never show through. */
@@ -3581,7 +3667,7 @@ body.tabs-open .block-say, body.tabs-open .block-skip { display: none !important
 @keyframes react-in { from { transform: translate(-50%, -100%) scale(0.2); } to { transform: translate(-50%, -100%) scale(1); } }
 @keyframes react-float { 0%, 70% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -40px; } }
 @media (prefers-reduced-motion: reduce) { .tcy-react .react-bub { animation: none; } }
-body.tabs-open .tcy-react { display: none; }
+body:is(.tabs-open, .tabs-closing) .tcy-react { display: none; }
 
 /* Town rank card in the earnings panel */
 #earnings .earn-rank { display: flex; gap: 12px; align-items: center; margin: 8px 0; padding: 12px 14px; border-radius: 18px;
@@ -3613,7 +3699,7 @@ body.tabs-open .tcy-react { display: none; }
 .tcy-goal .tg-bar > i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #ffb13b, #ff5f8b); }
 #tycity:has(.tcy-goal:not([hidden])) .tcy-events { top: calc(env(safe-area-inset-top, 0px) + 140px); }
 #tycity:has(.tcy-goal:not([hidden])) .tcy-coach { top: calc(env(safe-area-inset-top, 0px) + 172px); }
-body.tabs-open #tycity .tcy-goal { visibility: hidden; }
+body:is(.tabs-open, .tabs-closing) #tycity .tcy-goal { visibility: hidden; }
 .welcome-town { margin: 6px 0 0; padding: 8px 10px; border-radius: 12px; font-size: 13px; font-weight: 700; color: #8a5a20; background: linear-gradient(135deg, #fff6d8, #ffe2ef); }
 .welcome-town:empty { display: none; }
 
@@ -3663,7 +3749,7 @@ body.tabs-open #tycity .tcy-goal { visibility: hidden; }
 .tcy-top .tcy-goal .tg-bar { height: 5px !important; }
 #tycity .tcy-events { top: calc(env(safe-area-inset-top, 0px) + 96px) !important; }
 #tycity .tcy-coach { top: calc(env(safe-area-inset-top, 0px) + 128px) !important; }
-body.tabs-open #tycity .tcy-top .tcy-goal { display: none !important; }
+body:is(.tabs-open, .tabs-closing) #tycity .tcy-top .tcy-goal { display: none !important; }
 
 /* ---- One tab style everywhere (Company, Shop, Goals, Me, City, Leaderboard): the same
    rounded pill row, so moving between menus feels like one place. ---- */
@@ -3752,26 +3838,6 @@ body.tabs-open #tycity .tcy-top .tcy-goal { display: none !important; }
 /* The town shows through further now: events and the coach sit just under the slim row. */
 #tycity:has(.tcy-goal:not([hidden])) .tcy-events, #tycity .tcy-events { top: calc(env(safe-area-inset-top, 0px) + 66px) !important; }
 #tycity:has(.tcy-goal:not([hidden])) .tcy-coach, #tycity .tcy-coach { top: calc(env(safe-area-inset-top, 0px) + 98px) !important; }
-
-/* ===== Round 6: the new bottom bar. A deep-purple glass dock (it reads over the town and over
-   the light menu pages alike); every button has its own glossy colored tile, and BUILD is a big
-   round button raised in the middle. ===== */
-#tycity #tcy-bar { left: 10px !important; right: 10px !important; padding: 7px 4px 6px !important; gap: 2px !important; border: 1.5px solid rgba(255, 255, 255, 0.18); border-radius: 26px !important;
-  background: linear-gradient(180deg, rgba(64, 42, 150, 0.9), rgba(36, 22, 92, 0.94)) !important; box-shadow: 0 10px 26px rgba(20, 10, 60, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important; }
-#tycity #tcy-bar button { gap: 3px !important; color: #fff !important; font: 400 10.5px var(--display) !important; letter-spacing: 0.02em; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
-#tycity #tcy-bar button svg { width: 22px !important; height: 22px !important; padding: 8px !important; border-radius: 13px !important; color: #fff !important; transform: none;
-  background: var(--tile, linear-gradient(180deg, #8a7cff, #5a4ad8)) !important; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 var(--tile-edge, #3a2aa0) !important; }
-#tycity #tcy-bar button[data-open="shop"] { --tile: linear-gradient(180deg, #ffa36b, #ff5f6d); --tile-edge: #b83448; }
-#tycity #tcy-bar button[data-open="company"] { --tile: linear-gradient(180deg, #5ccfff, #2a86e8); --tile-edge: #1a5aa8; }
-#tycity #tcy-bar button[data-open="goals"] { --tile: linear-gradient(180deg, #ffe066, #ffab1a); --tile-edge: #c07a08; }
-#tycity #tcy-bar button[data-open="me"] { --tile: linear-gradient(180deg, #6eeab0, #1fae7c); --tile-edge: #12805a; }
-#tycity #tcy-bar button.on:not(.tcy-build) svg { transform: translateY(-3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 var(--tile-edge, #3a2aa0), 0 0 0 2px #fff !important; }
-#tycity #tcy-bar button.on:not(.tcy-build) span { color: #ffe27a !important; }
-#tycity #tcy-bar .tcy-build svg { width: 32px !important; height: 32px !important; padding: 13px !important; margin-top: -30px !important; border-radius: 50% !important; border: 3px solid #fff;
-  background: radial-gradient(circle at 35% 30%, #ff9cc0, #ff4f8b 55%, #d82f6e) !important; box-shadow: 0 4px 0 #9a1a4a, 0 10px 22px rgba(255, 79, 139, 0.5) !important; }
-#tycity #tcy-bar .tcy-build span { font-size: 12px !important; color: #fff !important; }
-#tycity #tcy-bar .dot { top: 0 !important; right: calc(50% - 24px) !important; box-shadow: 0 0 0 2px #2a1a70 !important; }
-#tycity #tcy-bar .tcy-build .dot { top: -26px !important; right: calc(50% - 30px) !important; }
 #tycity #tcy-top .tg-main b, #tycity #tcy-top .tg-main em { max-width: 72px !important; }
 #tycity #tcy-top .tg-main b { font-size: 12px !important; }
 #tycity #tcy-top .tcy-goal { flex: none !important; }
@@ -3822,10 +3888,6 @@ body .scrap-grid .scrap-share:active { transform: translateY(3px); box-shadow: 0
 #tycity .tcy-next { bottom: calc(env(safe-area-inset-bottom, 0px) + 110px) !important; }
 #tycity #tcy-top .tcy-wallet em { white-space: normal !important; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 10px !important; line-height: 1.15 !important; }
 
-/* Land for sale next to the island: a green bubble with the price. */
-#tycity .tag.land-sale { flex-direction: row; gap: 6px; padding: 6px 12px; background: linear-gradient(180deg, #34d27f, #16a35a) !important; color: #fff; box-shadow: 0 6px 16px rgba(10, 80, 40, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-#tycity .tag.land-sale b { font-size: 12px; letter-spacing: 0.02em; }
-#tycity .tag.land-sale .tag-ico { background: none; box-shadow: none; width: auto; height: auto; font-size: 16px; }
 
 /* The building card: stats at a glance and what comes next. */
 #tycity .card-stars { display: inline-flex; gap: 2px; vertical-align: -1px; margin-right: 4px; }
@@ -3846,8 +3908,7 @@ body .scrap-grid .scrap-share:active { transform: translateY(3px); box-shadow: 0
 #tycity .card-auto { font-size: 12px; font-weight: 800; color: #13924f; }
 
 /* Land for sale: a card with a big picture of what gets built, its perks and the price. */
-#land-buy .land-sheet { position: relative; text-align: center; padding: 0 18px 18px; overflow: hidden; max-width: 380px; margin-inline: auto; }
-#land-buy .land-sheet .close-btn { position: absolute; top: 10px; right: 10px; z-index: 2; background: rgba(255, 255, 255, 0.85); }
+#land-buy .land-sheet { position: relative; text-align: center; }
 #land-buy .land-hero { --land: #5ec26a; position: relative; margin: 0 -18px 12px; height: 150px; display: grid; place-items: center;
   background: radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--land) 85%, #000 0%) 0 38%, transparent 39%),
               radial-gradient(60% 50% at 30% 30%, rgba(255, 255, 255, 0.55), transparent 70%),
@@ -3867,41 +3928,13 @@ body .scrap-grid .scrap-share:active { transform: translateY(3px); box-shadow: 0
 #land-buy .land-price b { font-family: Bungee, "Arial Black", sans-serif; font-size: 28px; color: #13924f; }
 #land-buy .land-bar { display: block; width: 100%; height: 8px; border-radius: 4px; background: #ece8fb; overflow: hidden; }
 #land-buy .land-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #34d27f, #16a35a); transition: width 0.4s; }
-#land-buy .land-buy-btn { width: 100%; min-height: 54px; font-size: 17px; }
+#land-buy .land-buy-btn { width: 100%; min-height: 54px; font: 400 17px var(--display); letter-spacing: 0.02em; }
 #land-buy .land-buy-btn.short { filter: grayscale(0.6); opacity: 0.75; }
 #land-buy .land-step { margin: 8px 0 0; font-size: 12px; font-weight: 700; color: #8a80b8; }
 #land-buy .land-step:empty { display: none; }
 
-/* Business bubbles: a glossy medal in the business's own colors, a white icon, a ring that
-   fills as it sells, and its level on a little ribbon underneath. */
-#tcy-labels .tag.bub:not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up) { padding: 3px !important; background: #fff; box-shadow: 0 8px 18px rgba(40, 20, 100, 0.32), 0 0 0 2px rgba(255, 255, 255, 0.9); }
-#tcy-labels .tag.bub:not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up) .tag-ico { width: 42px; height: 42px;
-  background: conic-gradient(#ffd23a calc(var(--p) * 1turn), rgba(42, 31, 92, 0.14) 0); }
-#tcy-labels .tag.bub:not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up) .tag-ico::before { inset: 3px;
-  background: radial-gradient(120% 90% at 30% 20%, rgba(255, 255, 255, 0.55), transparent 45%), linear-gradient(160deg, var(--b1, #8a6cff), var(--b2, #5a3cff));
-  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.35); }
-#tcy-labels .tag.bub:not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up) .tag-ico svg.ic { width: 30px; height: 30px; padding: 4px; box-sizing: border-box; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffffff, #f3efff 70%); box-shadow: 0 1px 2px rgba(30, 10, 70, 0.35), inset 0 -1px 0 rgba(40, 20, 90, 0.08); }
-#tcy-labels .tag.bub .tag-lv { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); z-index: 1; padding: 1px 6px; border-radius: 999px;
-  background: #2a1f5c; color: #fff; font: 400 9px/1.35 var(--display); font-style: normal; letter-spacing: 0.02em; white-space: nowrap; box-shadow: 0 2px 4px rgba(20, 10, 60, 0.3); border: 1.5px solid #fff; }
-#tcy-labels .tag.bub.sel:not(.lease) .tag-ico { width: 46px; height: 46px; }
-#tcy-labels .tag.bub.sel:not(.lease) .tag-ico svg.ic { width: 33px; height: 33px; }
-#tcy-labels .tag.bub:not(.lease):not(.land-sale) { margin-bottom: 6px; }
 
-/* Rent bubbles over the homes round town: a warm yellow pill with a little bounce. */
-#tcy-labels .tag.bub.rent { flex-direction: row; gap: 4px; padding: 4px 10px 4px 4px !important; background: linear-gradient(180deg, #ffe27a, #ffb21e) !important; color: #5a3a00; box-shadow: 0 6px 14px rgba(120, 70, 0, 0.35), 0 0 0 2px #fff; animation: rent-bob 1.4s ease-in-out infinite; }
-#tcy-labels .tag.bub.rent .tag-ico { width: 26px; height: 26px; background: #fff; font-size: 15px; }
-#tcy-labels .tag.bub.rent .tag-ico::before { display: none; }
-#tcy-labels .tag.bub.rent b { font: 400 12px var(--display); padding-right: 0; }
-@keyframes rent-bob { 50% { translate: 0 -4px; } }
-@media (prefers-reduced-motion: reduce) { #tcy-labels .tag.bub.rent { animation: none; } }
 
-/* Property upgrade bubbles: a green arrow over buildings that can grow now. */
-#tcy-labels .tag.bub.prop-up { padding: 3px !important; background: linear-gradient(180deg, #5ee08a, #1fa85a) !important; color: #fff; box-shadow: 0 6px 14px rgba(10, 80, 40, 0.35), 0 0 0 2px #fff; animation: rent-bob 1.4s ease-in-out infinite; }
-#tcy-labels .tag.bub.prop-up .tag-ico { width: 28px; height: 28px; background: rgba(255, 255, 255, 0.22); color: #fff; font: 400 16px/1 var(--display); }
-#tcy-labels .tag.bub.prop-up .tag-ico::before { display: none; }
-#tcy-labels .tag.bub.prop-up.sel { padding-right: 10px !important; animation: none; background: linear-gradient(135deg, #7ad3ff, #4f8bff) !important; }
-#tcy-labels .tag.bub.prop-up b { font: 400 12px var(--display); padding-right: 0; }
 
 /* Switching the card to another building: its content slides in. */
 #tcy-card.card-swap > * { animation: card-swap 0.28s cubic-bezier(.2, .9, .3, 1) both; }
@@ -3909,29 +3942,12 @@ body .scrap-grid .scrap-share:active { transform: translateY(3px); box-shadow: 0
 @media (prefers-reduced-motion: reduce) { #tcy-card.card-swap > * { animation: none; } }
 
 
-/* A tapped business: its bubble opens into a pill in its own colors with its name. */
-#tcy-labels .tag.bub.sel:not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up) { background: linear-gradient(135deg, var(--b1), var(--b2)); color: #fff; padding-right: 12px !important; }
-#tcy-labels .tag.bub.sel:not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up) b { color: #fff; }
 /* The HQ to build, under the Buy button on a business card. */
 #tycity .card-hq { display: flex; align-items: center; gap: 8px; width: 100%; margin: 8px 0 2px; padding: 9px 12px; border: 0; border-radius: 14px; background: linear-gradient(135deg, #8a6cff, #6a3cff); color: #fff; font: 400 13px var(--display); text-align: left; box-shadow: 0 4px 10px rgba(80, 40, 200, 0.3); }
 #tycity .card-hq b { flex: 1; font-weight: 400; }
 #tycity .card-hq small { font: 700 11px sans-serif; opacity: 0.9; }
 #tycity .card-perk { margin: -2px 0 8px; font-size: 12px; font-weight: 800; color: #13924f; }
 #tycity .card-main.short { filter: grayscale(0.5); opacity: 0.75; }
-/* The City Hall's bubble: Mayor Pip's story; it pulses when a chapter is ready to finish. */
-#tycity .tag.hall { flex-direction: row; gap: 6px; padding: 6px 12px; background: linear-gradient(180deg, #8a6cff, #5b3fd6) !important; color: #fff; box-shadow: 0 6px 16px rgba(40, 20, 120, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-#tycity .tag.hall b { font-size: 12px; letter-spacing: 0.02em; }
-#tycity .tag.hall .tag-ico { background: none; box-shadow: none; width: auto; height: auto; font-size: 16px; }
-#tycity .tag.hall.ready { background: linear-gradient(180deg, #ffcf3a, #ff9a1f) !important; animation: hallPulse 1.2s ease-in-out infinite; }
-@keyframes hallPulse { 0%, 100% { box-shadow: 0 6px 16px rgba(160, 80, 0, 0.35), 0 0 0 0 rgba(255, 207, 58, 0.7); } 50% { box-shadow: 0 6px 16px rgba(160, 80, 0, 0.35), 0 0 0 8px rgba(255, 207, 58, 0); } }
-@media (prefers-reduced-motion: reduce) { #tycity .tag.hall.ready { animation: none; } }
-/* Business bubbles: small pins that keep the city in view (bigger only when tapped). */
-#tcy-labels .tag.bub:not(.sel):not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up):not(.hall) { padding: 2px !important; box-shadow: 0 3px 8px rgba(40, 20, 100, 0.22); background: rgba(255, 255, 255, 0.88); }
-#tcy-labels .tag.bub:not(.sel):not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up):not(.hall) .tag-ico { width: 24px; height: 24px; }
-#tcy-labels .tag.bub:not(.sel):not(.lease):not(.land-sale):not(.starter):not(.proj):not(.prop-up):not(.hall) .tag-ico svg.ic { width: 20px; height: 20px; padding: 3px; }
-#tcy-labels .tag.bub:not(.sel) .tag-lv { bottom: -7px; padding: 0 4px; font-size: 7.5px; border-width: 1px; }
-#tcy-labels .tag.bub:not(.sel) .badge { top: -6px; right: -6px; min-width: 15px; height: 15px; padding: 0 3px; font-size: 8px; }
-#tcy-labels .tag.bub:not(.sel):not(.lease):not(.land-sale) { margin-bottom: 4px; }
 
 /* ---------- Smooth menus: fade the backdrop in, slide a closing sheet away, crossfade swaps ---------- */
 @keyframes modal-fade { from { opacity: 0; } }
@@ -3956,10 +3972,6 @@ body .scrap-grid .scrap-share:active { transform: translateY(3px); box-shadow: 0
 .tcy-mode.small .mode-ico { width: 38px; height: 38px; font-size: 20px; border-radius: 12px; }
 .tcy-mode.small b { font-size: 14px; }
 
-/* Lots waiting their turn: a small grey "+" (only the next one to open is red). */
-#tcy-labels .tag.bub.lease.later { background: rgba(120, 114, 160, 0.8) !important; padding: 3px !important; animation: none; opacity: 0.8; }
-#tcy-labels .tag.bub.lease.later::after { border-top-color: rgba(120, 114, 160, 0.8) !important; background: rgba(120, 114, 160, 0.8) !important; }
-#tcy-labels .tag.bub.lease.later .tag-ico { width: 20px; height: 20px; font-size: 16px; color: #6e6896; }
 
 /* Builders: the chip under the top bar, jobs in the Build menu. */
 .tcy-builds { position: absolute; z-index: 6; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 96px); display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border: 0; border-radius: 16px; color: #2a1f3e; background: rgba(255, 255, 255, 0.92); box-shadow: 0 4px 12px rgba(40, 20, 90, 0.18); font: 400 14px var(--display); cursor: pointer; }
@@ -3972,7 +3984,6 @@ body .scrap-grid .scrap-share:active { transform: translateY(3px); box-shadow: 0
 .tcy-mode.job { background: #fff8e8; }
 .tcy-mode .job-bar { display: block; height: 6px; margin-top: 6px; border-radius: 3px; background: #efe6d2; overflow: hidden; }
 .tcy-mode .job-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb13b, #ff7a3b); border-radius: 3px; }
-#tcy-labels .tag.bub.land-sale.building { background: #ffb13b !important; }
 .card-main.building { background: linear-gradient(180deg, #ffd36b, #ffb13b) !important; color: #4a2a00 !important; }
 
 /* The weekly city event and the city album (in Goals). */
@@ -4065,17 +4076,9 @@ body:has(#tcy-card:not([hidden])) #toast { top: calc(env(safe-area-inset-top, 0p
 .mayor-goals li.plan-to { display: block; background: none; padding: 2px 4px 0; font: 400 13px var(--display); color: #2a1f6e; }
 .mayor-goals li.plan-opens { grid-template-columns: 22px 1fr; background: linear-gradient(90deg, rgba(255, 210, 63, 0.35), rgba(255, 210, 63, 0.12)); color: #6a4a00; }
 .mayor-goals li.plan-opens span { background: #ffd23f; box-shadow: none; }
-#tcy-labels .tag.bub.lease.hall-lock { background: rgba(42, 31, 110, 0.82); animation: none; }
-#tcy-labels .tag.bub.lease.hall-lock .tag-ico { background: #ffd23f; color: #2a1f6e; font-size: 14px; }
 #tcy-card .card-main.hall-lock { background: linear-gradient(180deg, #6a5cff, #3b2fb8) !important; color: #fff; }
 /* The Buildaroo kangaroo on the opening splash. */
 .splash-art { width: clamp(110px, 34vw, 190px); height: auto; aspect-ratio: 1; border-radius: 24%; margin-bottom: 18px; box-shadow: 0 14px 34px rgba(20, 10, 80, 0.45); animation: splash-pop 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
-/* The message in a bottle at the beach: a bobbing bubble that asks to be tapped. */
-#tcy-labels .tag.bub.bottle { background: linear-gradient(180deg, #7fe0ff, #2f9be0); }
-#tcy-labels .tag.bub.bottle .tag-ico { background: #fff; font-size: 18px; animation: bottle-bob 1.4s ease-in-out infinite; }
-@keyframes bottle-bob { 0%, 100% { transform: translateY(0) rotate(-8deg); } 50% { transform: translateY(-4px) rotate(8deg); } }
-#tcy-labels .tag.bub.bottle .tag-ico::before { display: none !important; }
-#tcy-labels .tag.bub.bottle .tag-ico svg { position: relative; z-index: 1; }
 
 /* The next step as a slim pill: one short line above the Build button, out of the city's way.
    (The details are one tap away in Goals.) It fades while you move the town. */
@@ -4095,7 +4098,7 @@ body.town-panning #tycity .tcy-next { opacity: 0; pointer-events: none; }
 /* Anything marked hidden stays hidden, whatever else styles it. */
 [hidden] { display: none !important; }
 /* The builders chip never sits on top of a menu. */
-body.tabs-open .tcy-builds, body:has(.modal:not([hidden])) .tcy-builds { display: none !important; }
+body:is(.tabs-open, .tabs-closing) .tcy-builds, body:has(.modal:not([hidden])) .tcy-builds { display: none !important; }
 /* The city game hides the tower game's lists. */
 body.city-game [data-tab="towers"], body.city-game [data-tab="postcards"], body.city-game [data-panel="towers"], body.city-game [data-panel="postcards"] { display: none !important; }
 /* Every button in a menu answers a touch at once. */
@@ -4140,15 +4143,6 @@ svg.ic.logo { filter: drop-shadow(0 2px 3px rgba(30, 15, 80, 0.3)) !important; o
 .card-ico:has(svg.logo), #tcy-card .bc-ico:has(svg.logo) { background: none !important; box-shadow: none !important; }
 .card-ico svg.ic.logo, #tcy-card .bc-ico svg.ic.logo { width: 112% !important; height: 112% !important; filter: drop-shadow(0 3px 5px rgba(40, 10, 60, 0.35)) !important; }
 
-/* ---- Neighbour requests: a speech bubble over the home that asks ---- */
-.tag.ask { background: #fff !important; box-shadow: 0 6px 14px rgba(40, 20, 100, 0.3), inset 0 0 0 2px #6a3cff !important; animation: ask-bob 1.6s ease-in-out infinite; }
-.tag.ask .tag-ico { font-size: 18px; }
-.tag.ask::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: #fff; transform: translateX(-50%) rotate(45deg); box-shadow: 2px 2px 0 #6a3cff; }
-.tag.ask.done { box-shadow: 0 6px 14px rgba(20, 120, 70, 0.35), inset 0 0 0 2px #19a87a !important; animation: ask-pop 0.9s ease-in-out infinite; }
-.tag.ask.done .tag-ico { color: #19a87a; font: 400 20px/1 var(--display); }
-.tag.ask.done::after { box-shadow: 2px 2px 0 #19a87a; }
-@keyframes ask-bob { 50% { translate: 0 -4px; } }
-@keyframes ask-pop { 50% { scale: 1.12; } }
 
 /* ---- The savings goal: a thin bar along the bottom of the wallet ---- */
 .tcy-wallet { position: relative; }
@@ -4176,16 +4170,19 @@ svg.ic.logo { filter: drop-shadow(0 2px 3px rgba(30, 15, 80, 0.3)) !important; o
 .hall-banner b { display: block; font: 400 44px/1.05 var(--display); text-shadow: 0 3px 0 rgba(150, 50, 0, 0.45); }
 .hall-banner em { display: block; margin-top: 4px; font: 700 14px var(--ui); font-style: normal; }
 .hall-banner.out { animation: hb-out 0.5s ease-in both; }
+/* A City Hall goal done: the ring gives a pulse. */
+#tycity .tg-ring.tg-pop { animation: tg-pop 0.7s cubic-bezier(0.3, 1.7, 0.5, 1); }
+@keyframes tg-pop { 30% { transform: scale(1.3); box-shadow: 0 0 0 6px rgba(255, 210, 63, 0.7), 0 0 24px rgba(255, 210, 63, 0.9); } }
+@media (prefers-reduced-motion: reduce) { #tycity .tg-ring.tg-pop { animation: none; } }
+/* With a building's card open, the banner celebrates above it, over the town. */
+body:has(#tcy-card:not([hidden])) .hall-banner { place-items: start center; padding-top: calc(env(safe-area-inset-top, 0px) + 18vh); }
 @keyframes hb-in { from { opacity: 0; } }
 @keyframes hb-out { to { opacity: 0; transform: scale(1.06); } }
 @keyframes hb-pop { from { transform: scale(0.3) rotate(-8deg); opacity: 0; } }
 @keyframes hb-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .hall-banner, .hall-banner *, .tag.ask { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .hall-banner, .hall-banner * { animation: none !important; } }
 /* A neighbour speaking in the mayor's card: a friendlier colour for their name. */
 #mayor.neighbour #mayor-name { color: #19a87a !important; }
-/* Request bubbles: a white speech bubble with a purple chat mark, easy to spot. */
-.tag.ask { width: 40px !important; height: 40px !important; padding: 0 !important; justify-content: center; border-radius: 50% !important; }
-.tag.ask .tag-ico { color: #6a3cff; }
 /* Naming the city: a big, friendly text box in Pip's card. */
 .mayor-goals li.mayor-input { display: block !important; padding: 0 !important; margin: 4px 0 2px !important; background: none !important; border: 0 !important; box-shadow: none !important; }
 .mayor-goals li.mayor-input::before { display: none !important; }
@@ -4202,9 +4199,9 @@ svg.ic.logo { filter: drop-shadow(0 2px 3px rgba(30, 15, 80, 0.3)) !important; o
    text): the logo fills its tile, and the tile behind it steps aside. */
 :is(.ty-up-ico, .evo-icon, .ty-icon, .card-ico, #tcy-card .bc-ico, #earnings .eb-ico, .earn-goal .eg-ico):has(> svg.logo) { background: none !important; box-shadow: none !important; overflow: visible !important; }
 :is(.ty-up-ico, .evo-icon, .ty-icon, .card-ico, #tcy-card .bc-ico, #earnings .eb-ico, .earn-goal .eg-ico) > svg.ic.logo { width: 100% !important; height: 100% !important; max-width: none; padding: 0 !important; }
-.room-sign svg.ic.logo, body.tabs-open #tycoon .room-sign svg.ic.logo { width: 40px !important; height: 40px !important; padding: 0 !important; background: none !important; }
+.room-sign svg.ic.logo, body:is(.tabs-open, .tabs-closing) #tycoon .room-sign svg.ic.logo { width: 40px !important; height: 40px !important; padding: 0 !important; background: none !important; }
 /* With a menu open, messages pop up at the bottom (over the menu bar), not on its tabs. */
-body.tabs-open #toast, body:has(.modal:not([hidden])) #toast { top: auto !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 112px) !important; }
+body:is(.tabs-open, .tabs-closing) #toast, body:has(.modal:not([hidden])) #toast { top: auto !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 112px) !important; }
 
 /* ---------- Photo mode: no buttons, just the city and a shutter ---------- */
 .photo-go { display: flex; align-items: center; gap: 12px; width: calc(100% - 24px); margin: 4px 12px 12px; padding: 12px 14px; border: 0; border-radius: 18px; cursor: pointer; text-align: left; color: #fff; background: linear-gradient(135deg, #ff6b9a, #8a5cff); box-shadow: 0 4px 0 #5a34c0, 0 8px 18px rgba(60, 20, 120, 0.25); }
@@ -4213,6 +4210,9 @@ body.tabs-open #toast, body:has(.modal:not([hidden])) #toast { top: auto !import
 .photo-go small { display: block; font-size: 12.5px; opacity: 0.92; }
 .photo-go:active { transform: translateY(3px); box-shadow: 0 1px 0 #5a34c0; }
 body.photo-mode #tycity > *, body.photo-mode #tcy-bar, body.photo-mode #guide-hand, body.photo-mode .hall-banner, body.photo-mode #mayor { visibility: hidden !important; }
+/* (Anything that pops up during photo mode stays out of the way until it's over: it can't
+   cover the town or catch the drags that frame the picture.) */
+body.photo-mode .modal:not([hidden]), body.photo-mode .mayor-dialog, body.photo-mode .parade-banner { visibility: hidden !important; pointer-events: none !important; }
 #photo-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 18px); text-align: center; pointer-events: none; }
 #photo-bar .pb-hint { margin: 0 auto 12px; display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: #fff; background: rgba(20, 14, 50, 0.55); }
 #photo-bar .pb-row { display: flex; align-items: center; justify-content: space-between; max-width: 320px; margin: 0 auto; }
@@ -4248,8 +4248,6 @@ body.photo-mode #tycity > *, body.photo-mode #tcy-bar, body.photo-mode #guide-ha
 .coll-trophies li b { display: block; font-size: 14px; }
 .coll-trophies li small { display: block; font-size: 12px; opacity: 0.75; }
 
-/* A building's card is open: the other bubbles step aside. */
-#tcy-labels .tag.tag-off { visibility: hidden !important; pointer-events: none !important; }
 
 /* ---------- New Era nudge: a friendly card over the town ---------- */
 .era-nudge { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 168px); z-index: 30; display: flex; gap: 12px; align-items: flex-start; max-width: 420px; margin: 0 auto; padding: 14px; border-radius: 20px; color: #2a1f5a; background: linear-gradient(160deg, #ffffff, #f1ebff); box-shadow: 0 10px 28px rgba(40, 20, 110, 0.3), inset 0 0 0 2px rgba(138, 92, 255, 0.25); animation: en-in 0.35s ease-out; }
@@ -4264,22 +4262,7 @@ body.photo-mode #tycity > *, body.photo-mode #tcy-bar, body.photo-mode #guide-ha
 .era-nudge .en-btns { display: flex; gap: 8px; margin-top: 10px; }
 .era-nudge .en-btns .btn { flex: 1; padding: 9px 10px; font-size: 14px; }
 
-/* Bubbles over buildings that are off screen (or under the bars) step aside. */
-#tcy-labels .tag.tag-out { visibility: hidden !important; pointer-events: none !important; }
-/* City Hall: a round purple bubble with its level, like the businesses. */
-#tcy-labels .tag.bub.hall-bub .tag-ico { background: linear-gradient(180deg, #8a6cff, #5b3fd6); color: #fff; }
-#tcy-labels .tag.bub.hall-bub .tag-ico svg { width: 22px; height: 22px; }
-#tcy-labels .tag.bub.hall-bub.ready .tag-ico { background: linear-gradient(180deg, #ffcf3a, #ff9a1f); animation: hallPulse 1.2s ease-in-out infinite; }
-/* The next business to open: just a red "+" with its price in a small chip. */
-#tcy-labels .tag.bub.lease:not(.later):not(.hall-lock) { padding: 3px !important; }
-#tcy-labels .tag.bub.lease .tag-lv { white-space: nowrap; background: #ff4f6d; color: #fff; border-color: #fff; }
-#tcy-labels .tag.bub.lease.hall-lock .tag-lv { background: #2a1f6e; color: #ffd23f; }
 
-/* A little countdown over a building going up. */
-#tcy-labels .tag.bub.build-tm { padding: 2px 9px 2px 2px !important; gap: 4px !important; background: #2a1f6e !important; color: #fff !important; opacity: 1 !important; animation: none !important; box-shadow: 0 4px 10px rgba(20, 10, 60, 0.35) !important; }
-#tcy-labels .tag.bub.build-tm::after { border-top-color: #2a1f6e !important; background: #2a1f6e !important; }
-#tcy-labels .tag.bub.build-tm .tag-ico { width: 22px !important; height: 22px !important; font-size: 13px; background: #ffd23f !important; }
-#tcy-labels .tag.bub.build-tm b { color: #fff !important; opacity: 1 !important; font: 400 12px var(--display); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 
 /* ---------- Arrows: drawn, not the "›" letter (the display font draws it as a hook) ---------- */
 .tcy-next .next-go, #tycity .tcy-next .next-go, .mayor-goals li .g-go, .chev { font-size: 0 !important; line-height: 0 !important; }
@@ -4306,10 +4289,6 @@ body.photo-mode #tycity > *, body.photo-mode #tcy-bar, body.photo-mode #guide-ha
 .arr::after { content: ""; position: absolute; right: 0.04em; top: 50%; width: 0.32em; height: 0.32em; border-top: 0.13em solid currentColor; border-right: 0.13em solid currentColor; transform: translateY(-50%) rotate(45deg); }
 #city-rename { flex: none; margin-left: auto; padding: 8px 16px !important; border: 0 !important; border-radius: 999px !important; font: 400 13px var(--display) !important; color: #5a34e0 !important; background: rgba(106, 60, 255, 0.12) !important; box-shadow: none !important; }
 
-/* A resident's speech bubble: white, rounded, a tail pointing at them. */
-#tcy-labels .tag.bub.talk { max-width: 190px; padding: 7px 11px !important; border-radius: 16px !important; background: #fff !important; color: #2a1f5c; box-shadow: 0 6px 16px rgba(40, 20, 100, 0.25); animation: talk-in 0.3s ease-out; }
-#tcy-labels .tag.bub.talk b { font: 700 12.5px/1.3 var(--ui); white-space: normal; text-align: left; }
-@keyframes talk-in { from { opacity: 0; transform-origin: bottom; scale: 0.7; } to { opacity: 1; scale: 1; } }
 
 /* Visiting a friend's town: only their city and the visit bar. */
 body.visiting-town #tycity > *, body.visiting-town #tcy-bar, body.visiting-town .era-nudge, body.visiting-town #toast { visibility: hidden !important; }
@@ -4338,8 +4317,8 @@ body.visiting-town #mayor { display: none !important; }
 /* ---------- Building paint ---------- */
 #tcy-card .bc-paint { position: relative; z-index: 1; flex: none; width: 32px; height: 32px; margin-left: auto; margin-right: 6px; border: 0; border-radius: 50%; font-size: 16px; line-height: 32px; background: rgba(255, 255, 255, 0.28); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45); }
 #tcy-card .bc-paint:active { transform: scale(0.92); }
-#mayor-goals li.mayor-pick:has(.pick-sw) button { display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: center; }
-#mayor-goals li.mayor-pick .pick-sw { grid-row: span 2; width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--p1) 0 55%, var(--p2) 55%); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.12); }
+#mayor-goals li.mayor-pick:has(.pick-sw) button { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 10px; align-items: center; height: 100%; padding: 10px; }
+#mayor-goals li.mayor-pick .pick-sw { grid-row: span 2; width: 30px; height: 30px; border-radius: 10px; background: linear-gradient(135deg, var(--p1) 0 55%, var(--p2) 55%); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.08), 0 2px 4px rgba(0, 0, 0, 0.12); }
 #mayor-goals li.mayor-pick.on button { border-color: #5a3fe0; box-shadow: 0 0 0 3px rgba(90, 63, 224, 0.18); }
 
 /* ---------- Season Pass ---------- */
@@ -4389,6 +4368,44 @@ body.visiting-town #mayor { display: none !important; }
 .spin-sheet .spin-go { width: 100%; max-width: 340px; }
 .spin-sheet .spin-ad { max-width: 340px; }
 
+/* ---------- Advent calendar (December): 24 doors, 4 × 6 ---------- */
+.advent-sheet { position: relative; text-align: center; }
+.advent-sheet .advent-sub { margin: 0 auto 12px; max-width: 320px; font: 600 12.5px/1.35 var(--ui); color: #6a5f98; }
+.advent-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(340px, 100%); margin: 0 auto; perspective: 700px; }
+.adv-door { position: relative; aspect-ratio: 1 / 0.86; padding: 0; border: 0; border-radius: 14px; cursor: pointer; color: #2a1f5c; background: #fff;
+  box-shadow: 0 1px 0 rgba(42, 31, 110, 0.05), 0 4px 12px rgba(42, 31, 110, 0.08); }
+.adv-door:disabled { cursor: default; }
+/* What's inside: the prize, on the white card behind the door. */
+.adv-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; border-radius: inherit; }
+.adv-in i { font-style: normal; font-size: 22px; line-height: 1; }
+.adv-in i svg.ic { width: 24px; height: 24px; }
+.adv-in small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 10.5px/1.1 var(--ui); color: #6a5f98; }
+.adv-door.got { background: linear-gradient(180deg, #fff, #f6f2ff); }
+.adv-door.got::after { content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #19c48a; box-shadow: 0 0 0 2px #fff; }
+.adv-door.just { animation: adv-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1); }
+/* The door: it swings open on its left hinge. */
+.adv-leaf { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: inherit;
+  transform-origin: 0 50%; backface-visibility: hidden; transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.6s ease-in;
+  color: #fff; background: linear-gradient(160deg, #8a5cff, #6a3cff); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22), inset 0 -3px 0 rgba(40, 10, 120, 0.25); }
+.adv-leaf b { font: 400 22px/1 var(--display); text-shadow: 0 2px 0 rgba(40, 10, 120, 0.3); }
+.adv-leaf small { font-size: 11px; line-height: 1; }
+.adv-leaf small svg.ic { width: 13px; height: 13px; }
+/* A knob on the right edge, so it reads as a door. */
+.adv-leaf::after { content: ""; position: absolute; right: 7px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); }
+.adv-door.today .adv-leaf { background: linear-gradient(160deg, #ff6b8a, #e8335f); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3), inset 0 -3px 0 rgba(120, 10, 40, 0.25); }
+.adv-door.today { animation: adv-glow 1.8s ease-in-out infinite; }
+.adv-door.locked .adv-leaf { color: #9a90c4; background: #ece7fb; box-shadow: inset 0 0 0 1.5px #e0d9f8; }
+.adv-door.locked .adv-leaf b { text-shadow: none; }
+.adv-door.locked .adv-leaf::after { display: none; }
+.adv-door.last:not(.got) .adv-leaf { background: linear-gradient(160deg, #ffd96a, #ffaa2b); color: #7a3e00; box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), inset 0 -3px 0 rgba(160, 80, 0, 0.25); }
+.adv-door.last:not(.got) .adv-leaf b { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+.adv-door.opening .adv-leaf { transform: rotateY(-115deg); opacity: 0.2; }
+.adv-door.opening { z-index: 2; animation: none; }
+.advent-note { min-height: 2.6em; margin: 12px auto 0; max-width: 340px; font: 800 13.5px/1.35 var(--ui); color: #5a3fe0; }
+@keyframes adv-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 196, 40, 0.0), 0 4px 12px rgba(232, 51, 95, 0.25); } 50% { box-shadow: 0 0 0 4px rgba(255, 196, 40, 0.85), 0 0 18px 4px rgba(255, 196, 40, 0.55); } }
+@keyframes adv-pop { from { transform: scale(0.85); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .adv-door.today, .adv-door.just { animation: none; box-shadow: 0 0 0 3px #ffc428; } .adv-leaf { transition: none; } }
+
 /* ---------- Next population milestone ---------- */
 .ms-card { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: 18px; background: #fff; color: #2a1f3e; }
 .ms-ico { font-size: 28px; }
@@ -4432,13 +4449,14 @@ body.city-game #profile [data-tab="journey"], body.city-game #profile [data-tab=
 .starter-list .pick-sw { display: inline-block; width: 26px; height: 20px; border-radius: 6px; vertical-align: middle; background: linear-gradient(135deg, var(--p1) 0 55%, var(--p2) 55%); }
 /* The spin wheel opens over the Goals page: above the tab bar too, so its Spin button is never
    under the bar on a small phone. */
-body.tabs-open #spin-sheet { z-index: 60; }
+body:is(.tabs-open, .tabs-closing) :is(#spin-sheet, #advent-sheet) { z-index: 60; }
+body:is(.tabs-open, .tabs-closing) :is(.mayor-dialog, .overlay) { z-index: 60; }
 
 /* ---- Photo mode: the 📷 button, the filter chips and the vignette preview ---- */
 #tycity .photo-btn { position: absolute; z-index: 6; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 168px); display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 2px solid rgba(255, 255, 255, 0.9); border-radius: 50%; cursor: pointer; font-size: 22px; line-height: 1; background: linear-gradient(180deg, #ff7aa8, #8a5cff); box-shadow: 0 3px 0 #5a34c0, 0 6px 14px rgba(20, 10, 60, 0.3); }
 #tycity .photo-btn[hidden] { display: none; }
 #tycity .photo-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #5a34c0; }
-body.tabs-open #tycity .photo-btn, body.town-panning #tycity .photo-btn, #tycity:has(#tcy-card:not([hidden])) .photo-btn { visibility: hidden; }
+body:is(.tabs-open, .tabs-closing) #tycity .photo-btn, body.town-panning #tycity .photo-btn, #tycity:has(#tcy-card:not([hidden])) .photo-btn { visibility: hidden; }
 #photo-bar .pb-filters { display: flex; justify-content: center; gap: 6px; max-width: 100%; margin: 0 auto 12px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
 #photo-bar .pb-filters::-webkit-scrollbar { display: none; }
 #photo-bar .pb-filters button { flex: none; display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 11px; border: 2px solid rgba(255, 255, 255, 0.55); border-radius: 999px; font: 700 13px Figtree, system-ui, sans-serif; color: #fff; background: rgba(20, 14, 50, 0.55); white-space: nowrap; }
@@ -4458,7 +4476,67 @@ body.tabs-open #tycity .photo-btn, body.town-panning #tycity .photo-btn, #tycity
   font: 700 13px/1.2 var(--ui-font, system-ui, sans-serif); color: #1c3a66; background: rgba(240, 248, 255, 0.92); box-shadow: 0 4px 12px rgba(30, 60, 110, 0.25); white-space: nowrap; }
 @keyframes wx-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .tcy-weather .wx-gold { animation: none; } }
-body.tabs-open .tcy-weather { display: none; }
+body:is(.tabs-open, .tabs-closing) .tcy-weather { display: none; }
+
+/* ════════ Sheets: the one layout ════════
+   Every pop-up sheet (Build, Spin, Advent, Daily rewards, Menu, Earnings, Help, Starter Pack, a
+   new island, and the tab pages when they open outside the tab bar) is laid out here and only
+   here, in the tab pages' family (below): one card rising from the bottom edge.
+   · Never taller than the screen less the top HUD (and the notch), so its top always shows.
+   · The header (.sheet-top: title left, round × right) stays pinned while the middle scrolls.
+   · The footer (.sheet-foot: the main buttons) stays pinned at the bottom, above the home indicator.
+   · Tapping the dim backdrop closes it (wireModal), and so does ×. */
+.modal { --sheet-room: calc(env(safe-area-inset-top, 0px) + 16px); padding-top: var(--sheet-room); }
+body.city-home .modal { --sheet-room: calc(env(safe-area-inset-top, 0px) + 66px); background: rgba(22, 14, 64, 0.45); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.modal > .sheet {
+  --pg: #f4f1fb; --pg-ink: #2a1f5c; --pg-muted: #7a70a8;
+  box-sizing: border-box; max-height: calc(100vh - var(--sheet-room)); max-height: calc(100dvh - var(--sheet-room));
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border: 0; border-radius: 24px 24px 0 0; background: var(--pg); color: var(--pg-ink); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 -8px 24px rgba(10, 6, 40, 0.28); animation: sheet-up 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+}
+@media (min-width: 640px) { .modal > .sheet { border-radius: 24px; max-height: min(88dvh, calc(100dvh - var(--sheet-room) - 16px)); } }
+/* The grab handle rides on top of the pinned header. */
+.modal > .sheet::before { z-index: 7; }
+/* The pinned header. */
+.modal > .sheet > .sheet-top { position: sticky; top: 0; z-index: 6; margin: 0 -16px; padding: 18px 16px 12px; border-radius: 24px 24px 0 0; background: var(--pg); box-shadow: none; }
+.modal > .sheet > .sheet-top::after { display: none; }
+.modal > .sheet > .sheet-top > .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.modal > .sheet > .sheet-top > .sheet-head h2 { margin: 6px 0 0; min-width: 0; font: 400 24px/1.12 var(--display); letter-spacing: 0.01em;
+  color: var(--pg-ink); -webkit-text-fill-color: var(--pg-ink); -webkit-text-stroke: 0; background: none; text-shadow: none; }
+.modal > .sheet > .sheet-top > .sheet-head p { margin: 4px 0 0; font: 700 12.5px/1.35 var(--ui); color: var(--pg-muted); }
+/* The round ×, the same on every sheet and tab page: 40px to see, 48px to tap. */
+.modal .close-btn, body:is(.tabs-open, .tabs-closing) .tab-page .tab-x { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  font: 400 22px/1 var(--display); color: #6b5fa0; background: #fff; box-shadow: 0 2px 8px rgba(60, 40, 140, 0.14); }
+.modal .close-btn::after, body:is(.tabs-open, .tabs-closing) .tab-page .tab-x::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.modal .close-btn:active, body:is(.tabs-open, .tabs-closing) .tab-page .tab-x:active { transform: scale(0.92); background: #efeaff; }
+/* The pinned footer: the sheet's main buttons, always in reach. */
+.modal > .sheet:has(> .sheet-foot) { padding-bottom: 0; }
+.modal > .sheet > .sheet-foot { position: sticky; bottom: 0; z-index: 6; display: grid; gap: 8px; justify-items: center; margin: 12px -16px 0; padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--pg); box-shadow: 0 -1px 0 rgba(42, 31, 110, 0.07), 0 -10px 16px -10px rgba(42, 31, 110, 0.14); }
+.modal > .sheet > .sheet-foot > :is(button, .btn) { width: 100%; max-width: 380px; min-height: 48px; margin: 0; }
+.modal > .sheet > .sheet-foot > [hidden] { display: none; }
+.modal > .sheet > .sheet-foot > p { margin: 0; }
+.modal > .sheet > .sheet-foot > p:empty { display: none; }
+.modal > .sheet > .sheet-foot > .menu-link { min-height: 44px; }
+
+/* Sheets with a picture across the top (a new island, the Starter Pack): the × floats over it. */
+#land-buy > .land-sheet, #starter > .starter-sheet { width: min(420px, 100%); }
+#land-buy > .land-sheet > .close-btn, #starter > .starter-sheet > .close-btn { position: sticky; top: 10px; float: right; z-index: 7; margin: 10px -6px -50px 0; }
+#land-buy > .land-sheet { padding-left: 18px; padding-right: 18px; }
+#land-buy > .land-sheet > .sheet-foot { margin-left: -18px; margin-right: -18px; padding-left: 18px; padding-right: 18px; }
+#starter > .starter-sheet > .sheet-foot { background: #f6f7fd; }
+/* The wheel shrinks on short screens so it, the note and Spin! all fit together. */
+.spin-sheet .spin-wheel { width: min(300px, 78vw, calc(100dvh - 380px)); min-width: 200px; }
+.spin-sheet .spin-note { min-height: 0; margin: 8px auto 0; }
+.spin-sheet .spin-note:empty { display: none; }
+.daily-sheet .sheet-foot .daily-claim { margin: 0; }
+/* Disabled buttons in sheets and Pip's card stay readable on iPhones: WebKit fades disabled
+   buttons by itself, and a near-white pill on a white card vanished. A solid lavender pill with an
+   outline, dark text (fill colour too) and full opacity. */
+:is(.modal, .mayor-card) :is(.buy, .btn, .ty-buy, .daily-claim, .land-buy-btn, .spin-go):disabled {
+  opacity: 1; filter: none; color: #5f539c; -webkit-text-fill-color: #5f539c; background: #e7e1fa; box-shadow: inset 0 0 0 1.5px #c9bff0; text-shadow: none; }
 
 /* ════════ Tab pages (Shop · Company · Goals · Me): the one layout ════════
    The single source for how a tab's page sits on screen: its header, sub-tabs, hint, cards and
@@ -4466,245 +4544,289 @@ body.tabs-open .tcy-weather { display: none; }
    The page is a solid sheet from just under the top bar to the bottom edge, full width; the tab
    bar floats over its foot. A pinned header (title + ×, page chips under it) never lets content
    show through, and the page's own tabs pin right under it. */
-body.tabs-open .modal.tab-page {
+body:is(.tabs-open, .tabs-closing) .modal.tab-page {
   --pg: #f4f1fb; --pg-ink: #2a1f5c; --pg-muted: #7a70a8;
   --pg-card-shadow: 0 1px 0 rgba(42, 31, 110, 0.05), 0 6px 16px rgba(42, 31, 110, 0.07);
   padding: calc(env(safe-area-inset-top, 0px) + 66px) 0 0 !important; align-items: stretch; justify-content: center;
   background: rgba(22, 14, 64, 0.5) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
 }
-body.tabs-open .modal.tab-page > .sheet {
+body:is(.tabs-open, .tabs-closing) .modal.tab-page > .sheet {
+  /* (border-box: the 112 px foot is inside the page's height, so the last rows aren't hidden under the tab bar.) */
+  box-sizing: border-box;
   width: min(640px, 100%) !important; height: 100%; max-height: none !important; margin: 0 !important;
   padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 112px) !important;
   border: 0 !important; border-radius: 24px 24px 0 0 !important; background: var(--pg) !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   box-shadow: 0 -8px 24px rgba(10, 6, 40, 0.28) !important; animation: tab-in 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-body.tabs-open .modal.tab-page > .sheet::before { display: none !important; }
+body:is(.tabs-open, .tabs-closing) .modal.tab-page > .sheet::before { display: none !important; }
 /* The tab bar's foot: the page colour runs under and around it, so nothing peeks out there. */
-body.tabs-open .modal.tab-page::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none;
+body:is(.tabs-open, .tabs-closing) .modal.tab-page::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none;
   height: calc(env(safe-area-inset-bottom, 0px) + 104px); background: linear-gradient(180deg, rgba(244, 241, 251, 0), var(--pg) 22px); }
 @keyframes tab-in { from { transform: translateY(18px); opacity: 0.4; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { body.tabs-open .modal.tab-page > .sheet { animation: none; } }
+@media (prefers-reduced-motion: reduce) { body:is(.tabs-open, .tabs-closing) .modal.tab-page > .sheet { animation: none; } }
 
 /* The header: title left, × right, page chips under them. */
 .tab-head .th-row { display: none; }
-body.tabs-open .tab-page .tab-head { position: sticky; top: 0; z-index: 12; margin: 0 -16px; padding: 16px 16px 12px; background: var(--pg); }
-body.tabs-open .tab-page .tab-head .th-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-body.tabs-open .tab-page .th-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+body:is(.tabs-open, .tabs-closing) .tab-page .tab-head { position: sticky; top: 0; z-index: 12; margin: 0 -16px; padding: 16px 16px 12px; background: var(--pg); }
+body:is(.tabs-open, .tabs-closing) .tab-page .tab-head .th-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .th-title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font: 400 26px/1.1 var(--display); letter-spacing: 0.01em; color: var(--pg-ink); -webkit-text-fill-color: var(--pg-ink); text-shadow: none; background: none; }
-body.tabs-open .tab-page .tab-x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
-  font: 400 22px/1 var(--display); color: #6b5fa0; background: #fff; box-shadow: 0 2px 8px rgba(60, 40, 140, 0.14); }
 /* Every page's own title row and close button step aside for it. */
-body.tabs-open .tab-page :is(.close-btn, .tcy-sheet > h2, .ty-top) { display: none !important; }
-body.tabs-open .tab-page:not(#profile) .sheet-top > .sheet-head { display: none !important; }
-body.tabs-open :is(#scrapbook, #collection) .sheet-top > .sheet-head { display: flex !important; }
-body.tabs-open :is(#scrapbook, #collection) .sheet-head h2 { display: none !important; }
-body.tabs-open :is(#scrapbook, #collection) .sheet-head p { margin: 0 2px 10px !important; font: 700 12.5px/1.35 var(--ui) !important; color: var(--pg-muted) !important; }
-body.tabs-open .tab-page .sheet-top { position: static !important; margin: 0 !important; padding: 0 !important; background: none !important; box-shadow: none !important; }
-body.tabs-open .tab-page .sheet-top::after { display: none !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.close-btn, .ty-top) { display: none !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page:not(#profile) .sheet-top > .sheet-head { display: none !important; }
+body:is(.tabs-open, .tabs-closing) :is(#scrapbook, #collection) .sheet-top > .sheet-head { display: flex !important; }
+body:is(.tabs-open, .tabs-closing) :is(#scrapbook, #collection) .sheet-head h2 { display: none !important; }
+body:is(.tabs-open, .tabs-closing) :is(#scrapbook, #collection) .sheet-head p { margin: 0 2px 10px !important; font: 700 12.5px/1.35 var(--ui) !important; color: var(--pg-muted) !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .sheet-top { position: static !important; margin: 0 !important; padding: 0 !important; background: none !important; box-shadow: none !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .sheet-top::after { display: none !important; }
 
-/* Segmented controls: the page chips in the header and the page's own tabs look the same. */
-.tab-seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #e9e4fa; overflow-x: auto; scrollbar-width: none; }
+/* Segmented controls: the page chips in the header and the page's own tabs look the same.
+   Each segment is a full 44px tap target: a transparent border (5px top and bottom, 2px at the
+   sides) is the extra hit area, and the pill is painted in the padding box inside it, so the
+   track looks as slim as ever. (Its shadow is a drop-shadow, so it follows the painted pill.) */
+.tab-seg { display: flex; gap: 0; padding: 0 2px; border-radius: 16px; background: #e9e4fa; overflow-x: auto; scrollbar-width: none; }
 .tab-seg::-webkit-scrollbar { display: none; }
-.tab-seg button { flex: 1 1 0; min-width: 0; padding: 9px 4px; border: 0; border-radius: 11px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  font: 400 12px/1 var(--display); color: #6b5fa0; background: transparent; }
-.tab-seg button.on { color: #fff; background: linear-gradient(135deg, #6a3cff, #b04ad8); box-shadow: 0 3px 8px rgba(106, 60, 255, 0.3); }
+.tab-seg button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 4px; border: solid transparent; border-width: 5px 2px; border-radius: 13px / 16px; background-clip: padding-box;
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 12px/1 var(--display); color: #6b5fa0; background-color: transparent; }
+.tab-seg button.on { color: #fff; background-image: linear-gradient(135deg, #6a3cff, #b04ad8); filter: drop-shadow(0 3px 4px rgba(106, 60, 255, 0.3)); }
 .tab-head > .tab-seg { margin: 8px 0 10px; }
-body.tabs-open .tab-page .tab-head > .tab-seg { margin: 12px 0 0; }
-body.tabs-open .tab-page :is(.sheet-top > .tabs, .ty-tabs):not([hidden]) {
+body:is(.tabs-open, .tabs-closing) .tab-page .tab-head > .tab-seg { margin: 12px 0 0; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.sheet-top > .tabs, .ty-tabs):not([hidden]) {
   position: sticky !important; top: var(--tab-head, 64px) !important; z-index: 11 !important;
-  display: flex !important; gap: 4px !important; margin: 0 0 12px !important; padding: 4px !important; border-radius: 14px !important; background: #e9e4fa !important;
+  display: flex !important; gap: 0 !important; margin: 0 0 12px !important; padding: 0 2px !important; border-radius: 16px !important; background: #e9e4fa !important;
   box-shadow: 0 -4px 0 8px var(--pg), -16px -4px 0 8px var(--pg), 16px -4px 0 8px var(--pg) !important; overflow-x: auto;
 }
-body.tabs-open .tab-page :is(.sheet-top > .tabs, .ty-tabs) button { flex: 1 1 0 !important; min-width: 0 !important; padding: 9px 4px !important; border-radius: 11px !important;
-  font: 400 12px/1 var(--display) !important; letter-spacing: 0.02em !important; color: #6b5fa0 !important; background: transparent !important; box-shadow: none !important; }
-body.tabs-open .tab-page :is(.sheet-top > .tabs, .ty-tabs) button[aria-selected="true"] { color: #fff !important; background: linear-gradient(135deg, #6a3cff, #b04ad8) !important; box-shadow: 0 3px 8px rgba(106, 60, 255, 0.3) !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.sheet-top > .tabs, .ty-tabs) button { flex: 1 1 0 !important; min-width: 0 !important; min-height: 44px; padding: 0 4px !important;
+  border: solid transparent !important; border-width: 5px 2px !important; border-radius: 13px / 16px !important; background: transparent padding-box !important; box-shadow: none !important;
+  font: 400 12px/1 var(--display) !important; letter-spacing: 0.02em !important; color: #6b5fa0 !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.sheet-top > .tabs, .ty-tabs) button[aria-selected="true"] { color: #fff !important; background: linear-gradient(135deg, #6a3cff, #b04ad8) padding-box !important; filter: drop-shadow(0 3px 4px rgba(106, 60, 255, 0.3)); }
 /* (Its sticky parent is the page, so Shop's tab row pins too.) */
-body.tabs-open .tab-page .sheet-top:has(> .tabs) { display: contents !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .sheet-top:has(> .tabs) { display: contents !important; }
 
 /* The Company page: header, tabs, then the one-line hint, then the festival chip and cards. */
-body.tabs-open #tycoon > .sheet { display: flex !important; flex-direction: column; }
-body.tabs-open #tycoon > .sheet > * { flex: none; }
-body.tabs-open #tycoon > .sheet > .tab-head { order: -3; }
-body.tabs-open #tycoon > .sheet > .ty-tabs { order: -2; }
-body.tabs-open #tycoon > .sheet > .page-intro { order: -1; }
-body.tabs-open #tycoon .ty-hero { position: static !important; padding: 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; }
-body.tabs-open #tycoon .ty-events { margin: 0 0 10px !important; }
-body.tabs-open #tycoon .ty-events:empty { display: none; }
-body.tabs-open #tycoon .ty-panel { padding: 0 !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon > .sheet { display: flex !important; flex-direction: column; }
+body:is(.tabs-open, .tabs-closing) #tycoon > .sheet > * { flex: none; }
+body:is(.tabs-open, .tabs-closing) #tycoon > .sheet > .tab-head { order: -3; }
+body:is(.tabs-open, .tabs-closing) #tycoon > .sheet > .ty-tabs { order: -2; }
+body:is(.tabs-open, .tabs-closing) #tycoon > .sheet > .page-intro { order: -1; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-hero { position: static !important; padding: 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-events { margin: 0 0 10px !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-events:empty { display: none; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-panel { padding: 0 !important; }
 
 /* Company and Goals cards: the Shop's family. White cards (18px corners, the one soft shadow),
    an icon in a soft tile, a bold title over a muted line, small purple pills for actions. */
-body.tabs-open .tab-page {
+body:is(.tabs-open, .tabs-closing) .tab-page {
   --pg-tile: linear-gradient(140deg, rgba(90, 200, 255, 0.25), rgba(169, 139, 255, 0.22));
   --pg-soft: #f4f1fb; --pg-line: #ece7fb;
   --pg-title: 800 15px/1.25 var(--ui); --pg-sub: 600 12.5px/1.35 var(--ui);
 }
-/* The ×1 / ×10 / ×100 / MAX picker is one more segmented control. */
-.ty-amount { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: #e9e4fa; }
-.ty-amount button { flex: 1 1 0; padding: 9px 4px; border: 0; border-radius: 11px; cursor: pointer; font: 400 12px/1 var(--display); color: #6b5fa0; background: transparent; }
-.ty-amount button[aria-checked="true"] { color: #fff; background: linear-gradient(135deg, #6a3cff, #b04ad8); box-shadow: 0 3px 8px rgba(106, 60, 255, 0.3); }
-body.tabs-open #tycoon .ty-amount { margin: 0 0 12px; }
-body.tabs-open #tycoon .ty-office { padding: 8px 8px 8px 14px; border-radius: 18px; }
+/* The ×1 / ×10 / ×100 / MAX picker is one more segmented control (44px segments, as above). */
+.ty-amount { display: flex; gap: 0; padding: 0 2px; border-radius: 16px; background: #e9e4fa; }
+.ty-amount button { flex: 1 1 0; min-height: 44px; padding: 0 4px; border: solid transparent; border-width: 5px 2px; border-radius: 13px / 16px; background: transparent padding-box;
+  cursor: pointer; font: 400 12px/1 var(--display); color: #6b5fa0; }
+.ty-amount button[aria-checked="true"] { color: #fff; background: linear-gradient(135deg, #6a3cff, #b04ad8) padding-box; box-shadow: none; filter: drop-shadow(0 3px 4px rgba(106, 60, 255, 0.3)); }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-amount { margin: 0 0 12px; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-office { padding: 8px 8px 8px 14px; border-radius: 18px; }
 
 /* Company: every business is one white card: its little scene on top (tap it to sell), its
    numbers, then the manager and Buy pills. */
-body.tabs-open #tycoon .ty-sky { padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible !important; }
-body.tabs-open #tycoon .ty-sky::before, body.tabs-open #tycoon .ty-sky::after, body.tabs-open #tycoon :is(.tw-roof, .tw-shaft, .tw-lobby) { display: none !important; }
-body.tabs-open #tycoon .ty-list { display: flex !important; flex-direction: column-reverse; gap: 10px !important; padding: 0 0 8px !important; background: none !important; border: 0 !important; }
-body.tabs-open #tycoon .ty-biz.room { flex: none; display: block !important; margin: 0 !important; padding: 8px !important; overflow: hidden;
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-sky { padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-sky::before, body:is(.tabs-open, .tabs-closing) #tycoon .ty-sky::after, body:is(.tabs-open, .tabs-closing) #tycoon :is(.tw-roof, .tw-shaft, .tw-lobby) { display: none !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-list { display: flex !important; flex-direction: column-reverse; gap: 10px !important; padding: 0 0 8px !important; background: none !important; border: 0 !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-biz.room { flex: none; display: block !important; margin: 0 !important; padding: 8px !important; overflow: hidden;
   border: 0 !important; border-radius: 18px !important; background: #fff !important; box-shadow: var(--pg-card-shadow) !important; }
-body.tabs-open #tycoon .room-scene { height: 132px; border-radius: 14px;
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene { height: 132px; border-radius: 14px;
   background:
     radial-gradient(60px 22px at 22% 30%, rgba(255, 255, 255, 0.45), transparent 70%),
     radial-gradient(80px 26px at 60% 18%, rgba(255, 255, 255, 0.35), transparent 70%),
     linear-gradient(180deg, color-mix(in srgb, var(--b1) 55%, #fff) 0%, var(--b1) 58%, transparent 58%),
     linear-gradient(180deg, color-mix(in srgb, var(--b2) 60%, #6a5aa0) 0%, color-mix(in srgb, var(--b2) 55%, #4a3a7e) 100%); }
-body.tabs-open #tycoon .room-scene > :is(.room-wall, .room-window, .room-lamp, .room-awning, .room-light, .room-chand, .room-sparkle, .room-shelf, .room-fx, .room-counter, .walker, .tap-me, .room-level, .room-stars, .hq-tag) { display: none !important; }
-body.tabs-open #tycoon .room-scene::before { content: ""; position: absolute; right: 18px; top: 22px; width: 120px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); filter: blur(2px); }
-body.tabs-open #tycoon .room-scene::after { content: ""; position: absolute; left: 0; right: 0; top: 58%; height: 3px; background: rgba(255, 255, 255, 0.35); }
-body.tabs-open #tycoon .ty-biz.locked .room-scene { filter: saturate(0.55) brightness(1.05); }
-body.tabs-open #tycoon .room-sign { z-index: 3; top: 10px; left: 10px; right: auto; max-width: none; gap: 10px; padding: 0; background: none; box-shadow: none; font-size: 22px; color: #fff; }
-body.tabs-open #tycoon .room-sign svg.ic { box-sizing: content-box; width: 24px; height: 24px; padding: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.25); }
-body.tabs-open #tycoon .room-sign b { position: relative; z-index: 3; overflow: visible; font-size: 15px; text-shadow: 0 1px 0 rgba(40, 20, 80, 0.35), 0 2px 6px rgba(40, 20, 80, 0.45); }
-body.tabs-open #tycoon .room-thumb { position: absolute; z-index: 1; right: 0; bottom: 20px; width: 140px; height: auto; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(30, 20, 80, 0.3)); }
-body.tabs-open #tycoon .room-thumb.ghost { opacity: 0.5; filter: grayscale(0.6); }
-body.tabs-open #tycoon .room-medal { position: absolute; z-index: 2; left: 10px; top: 56px; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; line-height: 1;
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene > :is(.room-wall, .room-window, .room-lamp, .room-awning, .room-light, .room-chand, .room-sparkle, .room-shelf, .room-fx, .room-counter, .walker, .tap-me, .room-level, .room-stars, .hq-tag) { display: none !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene::before { content: ""; position: absolute; right: 18px; top: 22px; width: 120px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); filter: blur(2px); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene::after { content: ""; position: absolute; left: 0; right: 0; top: 58%; height: 3px; background: rgba(255, 255, 255, 0.35); }
+body:is(.tabs-open, .tabs-closing) #tycoon .ty-biz.locked .room-scene { filter: saturate(0.55) brightness(1.05); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-sign { z-index: 3; top: 10px; left: 10px; right: auto; max-width: none; gap: 10px; padding: 0; background: none; box-shadow: none; font-size: 22px; color: #fff; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-sign svg.ic { box-sizing: content-box; width: 24px; height: 24px; padding: 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.25); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-sign b { position: relative; z-index: 3; overflow: visible; font-size: 15px; text-shadow: 0 1px 0 rgba(40, 20, 80, 0.35), 0 2px 6px rgba(40, 20, 80, 0.45); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-thumb { position: absolute; z-index: 1; right: 0; bottom: 20px; width: 140px; height: auto; pointer-events: none; filter: drop-shadow(0 6px 8px rgba(30, 20, 80, 0.3)); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-thumb.ghost { opacity: 0.5; filter: grayscale(0.6); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-medal { position: absolute; z-index: 2; left: 10px; top: 56px; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; line-height: 1;
   color: #5a3a00; background: radial-gradient(circle at 35% 30%, #fffbe6, #ffd23a 70%); border: 2px solid #fff; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18); }
-body.tabs-open #tycoon .room-medal b { margin-top: 7px; font: 400 15px var(--display); }
-body.tabs-open #tycoon .room-medal small { margin-bottom: 7px; font: 800 8px var(--ui); text-transform: uppercase; letter-spacing: 0.06em; }
-body.tabs-open #tycoon .room-path { position: absolute; left: 66px; top: 60px; display: flex; gap: 4px; }
-body.tabs-open #tycoon .room-path i { width: 14px; height: 6px; border-radius: 3px; background: rgba(40, 20, 80, 0.25); }
-body.tabs-open #tycoon .room-path i.done { background: rgba(255, 255, 255, 0.85); }
-body.tabs-open #tycoon .room-path i.now { width: 22px; background: #fff3b0; box-shadow: 0 0 8px rgba(255, 243, 176, 0.9); }
-body.tabs-open #tycoon .room-next { position: absolute; z-index: 2; left: 66px; top: 74px; width: 48%; min-width: 96px; }
-body.tabs-open #tycoon .room-next small { display: block; overflow: hidden; text-overflow: ellipsis; font: 800 10.5px/1.2 var(--ui); color: #fff; text-shadow: 0 1px 0 rgba(40, 20, 80, 0.35), 0 2px 6px rgba(40, 20, 80, 0.45); }
-body.tabs-open #tycoon .room-next > i { display: block; height: 7px; margin-top: 3px; overflow: hidden; border-radius: 4px; background: rgba(0, 0, 0, 0.22); }
-body.tabs-open #tycoon .room-next > i > i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #fff3b0, #ffd23a); box-shadow: 0 0 6px rgba(255, 210, 63, 0.8); }
-body.tabs-open #tycoon .room-mgr { position: absolute; z-index: 2; right: 130px; bottom: 24px; width: 26px; height: 40px; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25)); }
-body.tabs-open #tycoon .room-mgr svg { width: 100%; height: 100%; }
-body.tabs-open #tycoon .room-lease { position: absolute; top: 44px; left: 66px; padding: 2px 8px; border-radius: 8px; transform: none; font: 400 11px var(--display); color: #fff; background: rgba(0, 0, 0, 0.18); }
-body.tabs-open #tycoon .room-scene :is(.fest-tag, .review-tag, .rush-tag) { top: auto !important; bottom: 24px !important; right: 12px !important; left: auto !important; transform: none !important; }
-body.tabs-open #tycoon .room-scene :is(.vip, .critic, .power-cut) { left: auto !important; right: 44px !important; top: 6px !important; bottom: auto !important; transform: scale(0.85); transform-origin: top right; }
-body.tabs-open #tycoon .room-scene .ty-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; margin: 0; border-radius: 0; background: rgba(20, 10, 60, 0.35); }
-body.tabs-open #tycoon .room-scene .ty-prog i { border-radius: 0; background: linear-gradient(90deg, #ffe680, #ffb13b); opacity: 0.9; }
-body.tabs-open #tycoon .room-scene .ty-prog span { font-size: 11px; line-height: 20px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-medal b { margin-top: 7px; font: 400 15px var(--display); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-medal small { margin-bottom: 7px; font: 800 8px var(--ui); text-transform: uppercase; letter-spacing: 0.06em; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-path { position: absolute; left: 66px; top: 60px; display: flex; gap: 4px; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-path i { width: 14px; height: 6px; border-radius: 3px; background: rgba(40, 20, 80, 0.25); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-path i.done { background: rgba(255, 255, 255, 0.85); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-path i.now { width: 22px; background: #fff3b0; box-shadow: 0 0 8px rgba(255, 243, 176, 0.9); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-next { position: absolute; z-index: 2; left: 66px; top: 74px; width: 48%; min-width: 96px; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-next small { display: block; overflow: hidden; text-overflow: ellipsis; font: 800 10.5px/1.2 var(--ui); color: #fff; text-shadow: 0 1px 0 rgba(40, 20, 80, 0.35), 0 2px 6px rgba(40, 20, 80, 0.45); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-next > i { display: block; height: 7px; margin-top: 3px; overflow: hidden; border-radius: 4px; background: rgba(0, 0, 0, 0.22); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-next > i > i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #fff3b0, #ffd23a); box-shadow: 0 0 6px rgba(255, 210, 63, 0.8); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-mgr { position: absolute; z-index: 2; right: 130px; bottom: 24px; width: 26px; height: 40px; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25)); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-mgr svg { width: 100%; height: 100%; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-lease { position: absolute; top: 44px; left: 66px; padding: 2px 8px; border-radius: 8px; transform: none; font: 400 11px var(--display); color: #fff; background: rgba(0, 0, 0, 0.18); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene :is(.fest-tag, .review-tag, .rush-tag) { top: auto !important; bottom: 24px !important; right: 12px !important; left: auto !important; transform: none !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene :is(.vip, .critic, .power-cut) { left: auto !important; right: 44px !important; top: 6px !important; bottom: auto !important; transform: scale(0.85); transform-origin: top right; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene .ty-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; margin: 0; border-radius: 0; background: rgba(20, 10, 60, 0.35); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene .ty-prog i { border-radius: 0; background: linear-gradient(90deg, #ffe680, #ffb13b); opacity: 0.9; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-scene .ty-prog span { font-size: 11px; line-height: 20px; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
 /* Its numbers: three soft chips. */
-body.tabs-open #tycoon .room-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px 0 0; }
-body.tabs-open #tycoon .room-stats .rs { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border-radius: 12px; background: var(--pg-soft); }
-body.tabs-open #tycoon .room-stats small { font: 700 10px var(--ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pg-muted); }
-body.tabs-open #tycoon .room-stats b { font: 800 14px var(--ui); white-space: nowrap; color: var(--pg-ink); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 8px 0 0; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-stats .rs { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border-radius: 12px; background: var(--pg-soft); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-stats small { font: 700 10px var(--ui); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pg-muted); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-stats b { font: 800 14px var(--ui); white-space: nowrap; color: var(--pg-ink); }
 /* The action row: the manager (a white pill) and Buy (the purple pill). */
-body.tabs-open #tycoon .room-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0 0; border: 0; background: none !important; }
-body.tabs-open #tycoon .room-bar > small.room-info { display: none; }
-body.tabs-open #tycoon .room-bar .ty-buy { order: 2; flex: 1 1 0; min-width: 0; justify-content: space-between; gap: 6px; padding: 0 14px 0 16px !important; font-size: 14px !important; }
-body.tabs-open #tycoon .room-bar .ty-buy small { display: flex; flex-direction: column; align-items: flex-start; margin-right: auto; font: 400 12px/1.05 var(--display); text-align: left; color: inherit; }
-body.tabs-open #tycoon .room-bar .ty-buy small em { display: block; font: 800 10px/1.1 var(--ui); font-style: normal; color: #fff3b0; }
-body.tabs-open #tycoon .room-bar .ty-buy:disabled small em { color: #1f9a55; }
-body.tabs-open #tycoon .room-bar .ty-buy svg { width: 18px !important; height: 18px !important; }
-body.tabs-open #tycoon .room-bar :is(.ty-hire, .ty-auto) { order: 1; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; font: 400 13px/1 var(--display); }
-body.tabs-open #tycoon .room-bar .ty-hire { color: #6a3cff; background: #fff; box-shadow: inset 0 0 0 1.5px #d9cffd; }
-body.tabs-open #tycoon .room-bar .ty-hire:disabled { color: #9a90c4; box-shadow: inset 0 0 0 1.5px var(--pg-line); }
-body.tabs-open #tycoon .room-bar .ty-hire small { font: 800 11px var(--ui); color: var(--pg-muted); }
-body.tabs-open #tycoon .room-bar .ty-auto { color: #fff; background: linear-gradient(180deg, #5ee0a0, #19a87a); }
-body.tabs-open #tycoon .room-bar .hq-btn { order: 0; flex: 1 1 100%; border-radius: 14px; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0 0; border: 0; background: none !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar > small.room-info { display: none; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy { order: 2; flex: 1 1 0; min-width: 0; justify-content: space-between; gap: 6px; padding: 0 14px 0 16px !important; font-size: 14px !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy small { display: flex; flex-direction: column; align-items: flex-start; margin-right: auto; font: 400 12px/1.05 var(--display); text-align: left; color: inherit; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy small em { display: block; font: 800 10px/1.1 var(--ui); font-style: normal; color: #fff3b0; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy:disabled small em { color: #1f9a55; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy svg { width: 18px !important; height: 18px !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar :is(.ty-hire, .ty-auto) { order: 1; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border: 0; border-radius: 999px; font: 400 13px/1 var(--display); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-hire { color: #6a3cff; background: #fff; box-shadow: inset 0 0 0 1.5px #d9cffd; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-hire:disabled { color: #9a90c4; box-shadow: inset 0 0 0 1.5px var(--pg-line); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-hire small { font: 800 11px var(--ui); color: var(--pg-muted); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-auto { color: #fff; background: linear-gradient(180deg, #5ee0a0, #19a87a); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .hq-btn { order: 0; flex: 1 1 100%; border-radius: 14px; }
 /* A pill that can't be pressed yet: soft lavender, never a grey slab. */
-body.tabs-open .tab-page .buy:disabled:not(.owned) { color: #8a80b8 !important; background: var(--pg-soft) !important; box-shadow: inset 0 0 0 1.5px var(--pg-line) !important; text-shadow: none !important; opacity: 1; }
+body:is(.tabs-open, .tabs-closing) .tab-page .buy:disabled:not(.owned) { color: #5f539c !important; -webkit-text-fill-color: #5f539c !important; background: #e7e1fa !important; box-shadow: inset 0 0 0 1.5px #c9bff0 !important; text-shadow: none !important; opacity: 1 !important; filter: none !important; }
 
 /* Upgrades, Team and Boosts rows: icon tile, title and line, pill. */
-body.tabs-open .tab-page :is(.ty-up, .ty-boost, .ty-era) { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px 14px; }
-body.tabs-open .tab-page .ty-up-ico, body.tabs-open .tab-page :is(.ty-boost, .ty-era) :is(.ty-bico, .ty-gem) { width: 44px; height: 44px; border-radius: 12px; font-size: 24px; box-shadow: none; }
-body.tabs-open .tab-page :is(.ty-boost, .ty-era) :is(.ty-bico, .ty-gem) { background: var(--pg-tile); }
-body.tabs-open .tab-page :is(.ty-up, .ty-boost, .ty-era) b, body.tabs-open .tab-page .ty-adv-txt b { font: var(--pg-title); color: var(--pg-ink); }
-body.tabs-open .tab-page :is(.ty-up, .ty-boost, .ty-era) small, body.tabs-open .tab-page .ty-adv-txt em { font: var(--pg-sub); color: var(--pg-muted); }
-body.tabs-open .tab-page .ty-up-bar { background: var(--pg-soft); }
-body.tabs-open .tab-page .ty-era { margin: 0; border-radius: 18px; background: #fff; box-shadow: var(--pg-card-shadow); }
-body.tabs-open .tab-page :is(.ty-boosts, .ty-upgrades) { display: grid; gap: 10px; }
-body.tabs-open .tab-page .ty-adv-list { gap: 10px; margin: 0 0 10px; }
-body.tabs-open .tab-page .ty-adv-row { gap: 12px; padding: 12px 14px; }
-body.tabs-open .tab-page .ty-adv-row .ty-adv-face { width: 44px; height: 44px; border-radius: 12px; }
-body.tabs-open .tab-page .ty-adv-txt b small { font: 700 11.5px var(--ui); color: var(--pg-muted); }
-body.tabs-open .tab-page .ty-adv-head { margin: 0 2px 12px; }
-body.tabs-open .tab-page .ty-adv-head b { font: var(--pg-title); color: var(--pg-ink); }
-body.tabs-open .tab-page .ty-adv-meter { background: var(--pg-line); }
-body.tabs-open .tab-page .ty-panel-intro { margin: 0 2px 12px; font: var(--pg-sub); color: var(--pg-muted); }
-body.tabs-open .tab-page .ty-speedups { margin: 2px 2px 0; text-align: center; font: var(--pg-sub); color: var(--pg-muted); }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ty-up, .ty-boost, .ty-era) { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px 14px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-up-ico, body:is(.tabs-open, .tabs-closing) .tab-page :is(.ty-boost, .ty-era) :is(.ty-bico, .ty-gem) { width: 44px; height: 44px; border-radius: 12px; font-size: 24px; box-shadow: none; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ty-boost, .ty-era) :is(.ty-bico, .ty-gem) { background: var(--pg-tile); }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ty-up, .ty-boost, .ty-era) b, body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-txt b { font: var(--pg-title); color: var(--pg-ink); }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ty-up, .ty-boost, .ty-era) small, body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-txt em { font: var(--pg-sub); color: var(--pg-muted); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-up-bar { background: var(--pg-soft); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-era { margin: 0; border-radius: 18px; background: #fff; box-shadow: var(--pg-card-shadow); }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ty-boosts, .ty-upgrades) { display: grid; gap: 10px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-list { gap: 10px; margin: 0 0 10px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-row { gap: 12px; padding: 12px 14px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-row .ty-adv-face { width: 44px; height: 44px; border-radius: 12px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-txt b small { font: 700 11.5px var(--ui); color: var(--pg-muted); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-head { margin: 0 2px 12px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-head b { font: var(--pg-title); color: var(--pg-ink); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-adv-meter { background: var(--pg-line); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-panel-intro { margin: 0 2px 12px; font: var(--pg-sub); color: var(--pg-muted); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-speedups { margin: 2px 2px 0; text-align: center; font: var(--pg-sub); color: var(--pg-muted); }
 
 /* Goals: the same white cards. Spin, event, team, milestone and album cards lose their tinted
    washes; their icon sits in the soft tile, their steps in soft chips. */
-body.tabs-open .tab-page :is(.spin-entry, .ev-card, .alb-card, .sp-card, .ms-card, .tm-card, .spire-card) { padding: 14px; color: var(--pg-ink); background: #fff; }
-body.tabs-open .tab-page :is(.ev-ico, .spin-entry-ico, .ms-ico, .sp-ico) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 24px; background: var(--pg-tile); }
-body.tabs-open .tab-page :is(.ev-head, .sp-head) b, body.tabs-open .tab-page :is(.spin-entry, .ms-card) b { font: var(--pg-title); color: var(--pg-ink); }
-body.tabs-open .tab-page :is(.ev-head, .sp-head) small, body.tabs-open .tab-page :is(.spin-entry, .ms-card) small, body.tabs-open .tab-page .ev-how { font: var(--pg-sub); color: var(--pg-muted); }
-body.tabs-open .tab-page .ev-how { margin: 10px 0 8px; }
-body.tabs-open .tab-page .ev-bar { height: 8px; background: var(--pg-line); }
-body.tabs-open .tab-page .ev-pts { margin: 6px 0 8px; font: 800 12px var(--ui); color: var(--pg-ink); }
-body.tabs-open .tab-page :is(.ev-step, .sp-cell, .alb-cell, .tm-mate) { border-radius: 12px; background: var(--pg-soft); }
-body.tabs-open .tab-page :is(.ev-step, .sp-cell).ready { background: linear-gradient(180deg, #ffd36b, #ffb13b); }
-body.tabs-open .tab-page .sp-cell.got { background: #e3f8ee; }
-body.tabs-open .tab-page .alb-cell.got { background: #ece6ff; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.spin-entry, .ev-card, .alb-card, .sp-card, .ms-card, .tm-card, .spire-card) { padding: 14px; color: var(--pg-ink); background: #fff; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ev-ico, .spin-entry-ico, .ms-ico, .sp-ico) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 24px; background: var(--pg-tile); }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ev-head, .sp-head) b, body:is(.tabs-open, .tabs-closing) .tab-page :is(.spin-entry, .ms-card) b { font: var(--pg-title); color: var(--pg-ink); }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ev-head, .sp-head) small, body:is(.tabs-open, .tabs-closing) .tab-page :is(.spin-entry, .ms-card) small, body:is(.tabs-open, .tabs-closing) .tab-page .ev-how { font: var(--pg-sub); color: var(--pg-muted); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ev-how { margin: 10px 0 8px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ev-bar { height: 8px; background: var(--pg-line); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ev-pts { margin: 6px 0 8px; font: 800 12px var(--ui); color: var(--pg-ink); }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ev-step, .sp-cell, .alb-cell, .tm-mate) { border-radius: 12px; background: var(--pg-soft); }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ev-step, .sp-cell).ready { background: linear-gradient(180deg, #ffd36b, #ffb13b); }
+body:is(.tabs-open, .tabs-closing) .tab-page .sp-cell.got { background: #e3f8ee; }
+body:is(.tabs-open, .tabs-closing) .tab-page .alb-cell.got { background: #ece6ff; }
 /* Card actions are the same small pills as the Shop's. */
-body.tabs-open .tab-page :is(.ev-pass, .goals-more, .spire-claim) { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 34px; margin-top: 12px; padding: 7px 16px; border: 0; border-radius: 999px; text-align: center;
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.ev-pass, .goals-more, .spire-claim) { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 34px; margin-top: 12px; padding: 7px 16px; border: 0; border-radius: 999px; text-align: center;
   font: 400 13px/1.15 var(--display); color: #fff; background: linear-gradient(180deg, #8a5cff, #6a3cff); box-shadow: 0 2px 0 #4a24c0, 0 4px 10px rgba(106, 60, 255, 0.25); }
-body.tabs-open .tab-page .goals-more { color: #6a3cff; background: #fff; box-shadow: inset 0 0 0 1.5px #d9cffd; }
+body:is(.tabs-open, .tabs-closing) .tab-page .goals-more { color: #6a3cff; background: #fff; box-shadow: inset 0 0 0 1.5px #d9cffd; }
 /* Today's quests: a tile for the icon (green once done), the bar in the soft lavender. */
-body.tabs-open .tab-page .ty-goals { display: grid; gap: 10px; }
-body.tabs-open .tab-page .ty-goal { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px 14px; border-radius: 18px; background: #fff; box-shadow: var(--pg-card-shadow); }
-body.tabs-open .tab-page .ty-goal-check { width: 44px; height: 44px; border-radius: 12px; color: #6a3cff; background: var(--pg-tile); }
-body.tabs-open .tab-page .ty-goal-check svg.ic { width: 24px; height: 24px; }
-body.tabs-open .tab-page .ty-goal.done .ty-goal-check { color: #fff; background: linear-gradient(135deg, #5ee0a0, #19a87a); }
-body.tabs-open .tab-page .ty-goal b { font: 700 14px/1.3 var(--ui); color: var(--pg-ink); }
-body.tabs-open .tab-page .ty-goal.done b { color: #19a87a; }
-body.tabs-open .tab-page .ty-goal-bar { height: 6px; margin-top: 7px; background: var(--pg-line); }
-body.tabs-open .tab-page .ty-goal em { font: 800 13px var(--ui); color: var(--pg-ink); }
-body.tabs-open .tab-page .ty-goal em small { font: 800 12px var(--ui); color: #1f9a55; }
-body.tabs-open .tab-page .ty-goal-bonus { margin: 10px 2px 0; font: var(--pg-sub); color: var(--pg-muted); }
-body.tabs-open .tab-page .ty-goal-bonus.done { color: #19a87a; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goals { display: grid; gap: 10px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal { grid-template-columns: 44px 1fr auto; gap: 12px; padding: 12px 14px; border-radius: 18px; background: #fff; box-shadow: var(--pg-card-shadow); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal-check { width: 44px; height: 44px; border-radius: 12px; color: #6a3cff; background: var(--pg-tile); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal-check svg.ic { width: 24px; height: 24px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal.done .ty-goal-check { color: #fff; background: linear-gradient(135deg, #5ee0a0, #19a87a); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal b { font: 700 14px/1.3 var(--ui); color: var(--pg-ink); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal.done b { color: #19a87a; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal-bar { height: 6px; margin-top: 7px; background: var(--pg-line); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal em { font: 800 13px var(--ui); color: var(--pg-ink); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal em small { font: 800 12px var(--ui); color: #1f9a55; }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal-bonus { margin: 10px 2px 0; font: var(--pg-sub); color: var(--pg-muted); }
+body:is(.tabs-open, .tabs-closing) .tab-page .ty-goal-bonus.done { color: #19a87a; }
 
 /* The one-line hint: small, under the header, gone for good after "Got it". */
 .page-intro { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 10px; border: 0; border-radius: 14px; background: #e8e1ff; }
 .page-intro .pi-ico { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font: 400 12px/1 var(--display); color: #fff; background: #6a3cff; }
 .page-intro p { flex: 1; min-width: 0; margin: 0; font: 600 12px/1.3 var(--ui); color: #4a3f7a; }
-.page-intro button { flex: none; padding: 7px 12px; border: 0; border-radius: 999px; cursor: pointer; font: 400 11px/1 var(--display); color: #6a3cff; background: #fff; box-shadow: 0 1px 3px rgba(60, 40, 140, 0.15); }
+/* "Got it": a 28px chip in a 44px tap target (the transparent border is the hit area; the
+   negative margin lets it reach the hint's edges without making the hint taller). */
+.page-intro button { flex: none; min-height: 44px; margin: -8px -8px -8px 0; padding: 0 12px; border: 8px solid transparent; border-radius: 999px; background: #fff padding-box;
+  cursor: pointer; font: 400 11px/1 var(--display); color: #6a3cff; filter: drop-shadow(0 1px 1.5px rgba(60, 40, 140, 0.2)); }
 
 /* Section labels and notes. */
-body.tabs-open .tab-page :is(.sheet-sub, .tcy-goal-head, h3) { margin: 20px 2px 8px !important; font: 400 11px var(--display) !important; letter-spacing: 0.08em; color: var(--pg-muted) !important; text-transform: uppercase; }
-body.tabs-open .tab-page .tcy-goals > .sheet-sub:first-child { margin-top: 4px !important; }
-body.tabs-open .tab-page .sheet-note { font-size: 12.5px !important; color: var(--pg-muted) !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.sheet-sub, .tcy-goal-head, h3) { margin: 20px 2px 8px !important; font: 400 11px var(--display) !important; letter-spacing: 0.08em; color: var(--pg-muted) !important; text-transform: uppercase; }
+body:is(.tabs-open, .tabs-closing) .tab-page .tcy-goals > .sheet-sub:first-child { margin-top: 4px !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .sheet-note { font-size: 12.5px !important; color: var(--pg-muted) !important; }
 
 /* Cards: 18px corners, one soft shadow, 10px apart. */
-body.tabs-open .tab-page :is(.group, .district, .shop-item, .skin-card, .mission, .trophy, .pass-tier-card, .board-row, .ty-up, .ty-adv, .ty-boost, .tcy-goal, .goal-row, .city-card, .stat, .decor-card, .premium-card, .pack-card, .deal, .town-hero, .mayor-strip, .spin-entry, .ev-card, .sp-card, .ms-card, .tm-card, .spire-card, .ty-adv-row) {
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.group, .district, .shop-item, .skin-card, .mission, .trophy, .pass-tier-card, .board-row, .ty-up, .ty-adv, .ty-boost, .tcy-goal, .goal-row, .city-card, .stat, .decor-card, .premium-card, .pack-card, .deal, .town-hero, .mayor-strip, .spin-entry, .ev-card, .sp-card, .ms-card, .tm-card, .spire-card, .ty-adv-row) {
   border: 0 !important; border-radius: 18px !important; box-shadow: var(--pg-card-shadow) !important; }
-body.tabs-open .tab-page :is(.group, .decor-card, .shop-item, .premium-card, .pack-card, .deal, .mayor-strip, .ty-up, .ty-boost, .ty-adv-row) { background: #fff !important; }
-body.tabs-open .tab-page :is(.mayor-strip, .spin-entry, .ev-card, .sp-card, .ms-card, .tm-card, .spire-card, .town-hero) { margin: 0 0 10px !important; }
-body.tabs-open .tab-page :is(.decor-grid, .scrap-grid) { gap: 10px !important; }
-body.tabs-open .tab-page .decor-card { padding: 12px !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.group, .decor-card, .shop-item, .premium-card, .pack-card, .deal, .mayor-strip, .ty-up, .ty-boost, .ty-adv-row) { background: #fff !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.mayor-strip, .spin-entry, .ev-card, .sp-card, .ms-card, .tm-card, .spire-card, .town-hero) { margin: 0 0 10px !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page :is(.decor-grid, .scrap-grid) { gap: 10px !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .decor-card { padding: 12px !important; }
 
 /* Card buttons: one small pill everywhere (the big glossy buy buttons were too heavy). */
-body.tabs-open .tab-page .buy { min-height: 0 !important; height: 34px; padding: 0 14px !important; border-radius: 999px !important; font: 400 14px/1 var(--display) !important;
+body:is(.tabs-open, .tabs-closing) .tab-page .buy { min-height: 0 !important; height: 34px; padding: 0 14px !important; border-radius: 999px !important; font: 400 14px/1 var(--display) !important;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
-body.tabs-open .tab-page .buy:not(.move):not(:disabled):not(.owned) {
+body:is(.tabs-open, .tabs-closing) .tab-page .buy:not(.move):not(:disabled):not(.owned) {
   background: linear-gradient(180deg, #8a5cff, #6a3cff) !important; color: #fff !important; text-shadow: none !important;
   box-shadow: 0 2px 0 #4a24c0, 0 4px 10px rgba(106, 60, 255, 0.25) !important; }
-body.tabs-open .tab-page .buy:not(.move):not(:disabled)::before { display: none !important; }
-body.tabs-open .tab-page .buy:not(.move):not(:disabled):active { transform: translateY(2px) !important; box-shadow: 0 0 0 #4a24c0 !important; }
-body.tabs-open .tab-page .buy.owned { box-shadow: none !important; }
-body.tabs-open .tab-page .buy svg { width: 16px !important; height: 16px !important; margin: 0 !important; vertical-align: 0 !important; }
-body.tabs-open .tab-page .decor-card .buy { width: 100%; margin-top: 8px; }
+body:is(.tabs-open, .tabs-closing) .tab-page .buy:not(.move):not(:disabled)::before { display: none !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .buy:not(.move):not(:disabled):active { transform: translateY(2px) !important; box-shadow: 0 0 0 #4a24c0 !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .buy.owned { box-shadow: none !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .buy svg { width: 16px !important; height: 16px !important; margin: 0 !important; vertical-align: 0 !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .decor-card .buy { width: 100%; margin-top: 8px; }
 
 /* The Me page: the player's card, then (in the city game) the city's numbers, no tower levels. */
-body.tabs-open #profile .sheet-top > .sheet-head { display: flex !important; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px; border-radius: 18px; background: #fff; box-shadow: var(--pg-card-shadow); }
-body.tabs-open #profile .profile-head { flex: 1; min-width: 0; }
-body.tabs-open #profile .profile-head h2 { margin: 0 !important; font: 400 19px/1.15 var(--display) !important; color: var(--pg-ink) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body.tabs-open #profile .profile-head p { margin: 3px 0 0 !important; font: 700 12.5px var(--ui) !important; color: var(--pg-muted) !important; }
+body:is(.tabs-open, .tabs-closing) #profile .sheet-top > .sheet-head { display: flex !important; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px; border-radius: 18px; background: #fff; box-shadow: var(--pg-card-shadow); }
+body:is(.tabs-open, .tabs-closing) #profile .profile-head { flex: 1; min-width: 0; }
+body:is(.tabs-open, .tabs-closing) #profile .profile-head h2 { margin: 0 !important; font: 400 19px/1.15 var(--display) !important; color: var(--pg-ink) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body:is(.tabs-open, .tabs-closing) #profile .profile-head p { margin: 3px 0 0 !important; font: 700 12.5px var(--ui) !important; color: var(--pg-muted) !important; }
 body.city-game #profile .sheet-top > .bar, body.city-game #profile .sheet-top > .tabs, body.city-game #profile-next { display: none !important; }
-body.tabs-open #profile .stat-grid { gap: 10px !important; margin: 0 !important; }
+body:is(.tabs-open, .tabs-closing) #profile .stat-grid { gap: 10px !important; margin: 0 !important; }
 /* Small phones: page chips keep their whole names (a touch smaller, and the row scrolls if it must). */
 @media (max-width: 400px) {
-  .tab-seg button, body.tabs-open .tab-page :is(.sheet-top > .tabs, .ty-tabs) button { flex: 1 0 auto !important; padding: 9px 6px !important; font-size: 10.5px !important; letter-spacing: 0 !important; overflow: visible; text-overflow: clip; }
-  body.tabs-open .tab-page .th-title { font-size: 23px; }
+  .tab-seg button, body:is(.tabs-open, .tabs-closing) .tab-page :is(.sheet-top > .tabs, .ty-tabs) button { flex: 1 0 auto !important; padding: 0 6px !important; font-size: 10.5px !important; letter-spacing: 0 !important; overflow: visible; text-overflow: clip; }
+  body:is(.tabs-open, .tabs-closing) .tab-page .th-title { font-size: 23px; }
 }
-@media (max-width: 340px) { .tab-seg button { padding: 9px 4px !important; font-size: 9.5px !important; } body.tabs-open .tab-page .tab-head { padding: 14px 12px 10px; margin: 0 -12px; } body.tabs-open .modal.tab-page > .sheet { padding-left: 12px !important; padding-right: 12px !important; } }
+@media (max-width: 340px) { .tab-seg button { padding: 0 4px !important; font-size: 9.5px !important; } body:is(.tabs-open, .tabs-closing) .tab-page .tab-head { padding: 14px 12px 10px; margin: 0 -12px; } body:is(.tabs-open, .tabs-closing) .modal.tab-page > .sheet { padding-left: 12px !important; padding-right: 12px !important; } }
+.vip-card .vip-legal a, .vip-card .vip-legal .vip-restore { color: inherit; text-decoration: underline; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+/* Bigger fingertips: the town's small round bubbles (upgrade, lease, City Hall) and the ?
+   button are 28–34 px; an invisible ring makes each about 44 px to tap, Apple's minimum,
+   without changing how they look. */
+#tcy-labels .tag.bub:is(.prop-up, .hall-bub, .lease)::before, #tycity #tcy-top .tcy-help::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+#tycity #tcy-top .tcy-help { position: relative; }
+/* (On a 568 px screen, in longer languages, "While you were away" ran off the top and cut
+   Pip's face: the town line, which the City Hall goals also show, gives way there.) */
+@media (max-height: 600px) { #welcome .welcome-town { display: none; } }
+
+/* ---------- Accessibility (Settings) ---------- */
+.group-title { margin: 0; padding: 12px 16px 4px; font: 400 12px var(--display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+/* Bigger text: the menus, cards and the Next step pill grow (the town itself stays put). */
+html.big-text .sheet, html.big-text .dialog, html.big-text .mayor-card, html.big-text #toast, html.big-text .lv-pop { zoom: 1.15; }
+html.big-text #tcy-card { zoom: 1.06; }
+@media (min-width: 360px) {
+  html.big-text #tcy-card { zoom: 1.1; }
+  html.big-text #tycity .tcy-next, html.big-text #tycity .tcy-bar { zoom: 1.1; }
+  html.big-text #tycity .tcy-top { zoom: 1.06; }
+}
+/* One-handed: zoom buttons by the thumb (bottom right, above the Next step pill). */
+.tcy-zoom { display: none; }
+html.one-hand #tycity .tcy-zoom { position: absolute; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 184px); display: flex; flex-direction: column; gap: 8px; }
+html.one-hand #tycity .tcy-zoom button { width: 46px; height: 46px; border: 0; border-radius: 50%; cursor: pointer; background: #fff; color: #4a3f8a; font: 400 26px/1 var(--display); box-shadow: 0 4px 0 #c9c1ea, 0 8px 18px rgba(20, 10, 60, 0.3); }
+html.one-hand #tycity .tcy-zoom button:active { transform: translateY(3px); box-shadow: 0 1px 0 #c9c1ea; }
+#tycity:has(.tcy-card:not([hidden])) .tcy-zoom { display: none !important; }
+/* Less motion: nothing bounces, slides or shakes (the phone's own setting does the same). */
+html.still *, html.still *::before, html.still *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+/* Goal dots: done ones are filled with a tick, to-do ones are rings (not by colour alone). */
+.tcy-next .first-dots i { box-sizing: border-box; background: transparent; border: 2px solid #c9c1ea; box-shadow: none; display: grid; place-items: center; }
+.tcy-next .first-dots i.ok { border: 0; }
+.tcy-next .first-dots i.ok::after { content: ""; width: 4px; height: 2px; margin-top: -1px; border: solid #fff; border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); }
+/* A long business name wraps to a second line instead of "PIZZA PL…" (and a tile's label
+   wraps rather than spilling out, with bigger text or a long translation). */
+#tcy-card .bc-title b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+#tcy-card .bc-tile b { white-space: normal; text-align: center; max-width: 100%; }
 
 /* ---------- Skyrise's own look: golden hour ----------
    The purple-to-orange sunset of the Skyrise logo colours Zephyr's card and the home strip
@@ -4716,3 +4838,174 @@ body:not(.city-game) :is(.mayor-face, .mayor-mini) svg { transform: none; }
 body:not(.city-game) .mayor-talk small { color: #c25ab8; }
 body:not(.city-game) #mayor-name { background: linear-gradient(90deg, #5b3fc4, #e0559a 60%, #ff8a3d); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
 body:not(.city-game) .mayor-bar i, body:not(.city-game) .plan-road i.now { background: linear-gradient(90deg, #5b3fc4, #c25ab8, #ffb36b); }
+
+/* ---------- Accessibility ---------- */
+.group .set-head { margin: 0; padding: 12px 14px 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.group .set-head + .setting { border-top: 0; }
+/* Colorblind-friendly special floors (the same colors as SPECIAL_COLORS's colorblind set). */
+body.colorblind #floor-tag.shrink { background: rgba(0, 80, 160, 0.95); color: #fff; }
+body.colorblind #floor-tag.magnet { background: rgba(213, 94, 0, 0.95); color: #fff; }
+body.colorblind #floor-tag.garden { background: rgba(0, 158, 115, 0.95); color: #fff; }
+/* Larger text: every screen and panel drawn a size up (the 3D scene stays as it is). */
+body.big-text > :not(canvas) { zoom: 1.15; }
+/* One-handed play: the pause button sits at the bottom, within reach of the thumb. */
+body.one-hand #pause { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: auto; right: calc(16px + env(safe-area-inset-right, 0px)); width: 52px; height: 52px; }
+/* Sheets are solid: at 94% white, the logo and home-screen strip behind showed through as
+   faint ghost text wherever the phone can't blur what's behind. */
+.modal .sheet { background: linear-gradient(180deg, #ffffff 0%, #f3f5fc 220px, #eef1fa 100%); }
+/* The weekly tournament card on the light sheets: it kept the dark theme's pale gold title,
+   white note and dark prize chips, which were hard to read. */
+.modal .tourney-top b { color: #a85a00; }
+.modal .tourney small { color: var(--text); }
+.modal .tourney-prizes span { background: #fff; color: var(--text); box-shadow: 0 1px 0 rgba(27, 31, 74, 0.08); }
+.modal .tourney-prizes span.on { outline-color: #f0a500; background: #fff4d0; }
+/* Trophies: one per row on phones, so long names (Groundbreaker, and longer in German) aren't
+   cut off at the card's edge. */
+@media (max-width: 400px) { .trophy-grid { grid-template-columns: 1fr; } }
+.trophy > span:last-child { min-width: 0; }
+/* While Zephyr's (or Pip's) card is open, the goal strip it came from steps aside: it peeked
+   out beside the face, half covered. */
+body:has(#mayor:not([hidden])) #mayor-strip { visibility: hidden; }
+/* The home strip's goal gets two lines instead of an ellipsis ("Atteins le niveau de
+   bâtisseur 2" didn't fit one line on a small phone). */
+.mayor-goal b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Tower names wrap to two lines rather than end in "…" ("Horizonte de Diamante"). */
+.skin-name { white-space: normal; text-align: center; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* The holiday parade's banner (ui/parade.ts): a festive pill just above the guide (clear of the
+   tutorial and building bubbles near the top), with a
+   Watch button that follows the lead float. */
+.parade-banner { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 178px); z-index: 6; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 24px); padding: 7px 7px 7px 16px; border-radius: 999px; border: 2px solid #ffe27a; transform: translateX(-50%);
+  font: 700 14px/1.2 var(--ui-font, system-ui, sans-serif); color: #fff; text-shadow: 0 1px 0 rgba(90, 0, 10, 0.45); white-space: nowrap;
+  background: linear-gradient(135deg, #e8344a, #c21d3a 55%, #1f8a4c); box-shadow: 0 8px 20px rgba(90, 10, 30, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.3);
+  animation: pb-in 0.55s cubic-bezier(.2, 1.5, .4, 1) both; pointer-events: auto; }
+.parade-banner[hidden] { display: none; }
+.parade-banner.out { animation: pb-out 0.3s ease-in both; }
+.parade-banner .pb-text { overflow: hidden; text-overflow: ellipsis; }
+.parade-banner .pb-watch { flex: none; padding: 7px 14px; border: 0; border-radius: 999px; cursor: pointer;
+  font: 800 13px/1 var(--ui-font, system-ui, sans-serif); color: #7a2a00; background: linear-gradient(#fff3b0, #ffcf3a); box-shadow: 0 3px 0 #d9962a; }
+.parade-banner .pb-watch:active { transform: translateY(2px); box-shadow: 0 1px 0 #d9962a; }
+@keyframes pb-in { from { opacity: 0; transform: translate(-50%, 16px) scale(0.85); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes pb-out { to { opacity: 0; transform: translate(-50%, 10px) scale(0.95); } }
+@media (prefers-reduced-motion: reduce) { .parade-banner, .parade-banner.out { animation: none; } }
+body:is(.tabs-open, .tabs-closing) .parade-banner { display: none; }
+
+/* A pill you can't afford yet must still read as a button on every phone: iPhones fade
+   disabled buttons' text on their own, and a near-white pill vanished into the white card.
+   A clear lavender pill with an outline, and its words and price always drawn in full. */
+body:is(.tabs-open, .tabs-closing) .tab-page .buy:disabled:not(.owned), body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy:disabled {
+  -webkit-appearance: none; appearance: none; opacity: 1 !important; filter: none !important;
+  color: #5f539c !important; -webkit-text-fill-color: #5f539c; background: #e7e1fa !important;
+  box-shadow: inset 0 0 0 1.5px #c9bff0 !important; text-shadow: none !important; }
+body:is(.tabs-open, .tabs-closing) .tab-page .buy:disabled:not(.owned) *, body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy:disabled * { opacity: 1 !important; -webkit-text-fill-color: currentColor; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy:disabled small em { color: #7a6fb5 !important; }
+
+/* Launch QA: rows never grow past the sheet on a 320px phone (the price stays in view). */
+.tcy-mode { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.tcy-mode > span:not(.mode-ico):not(.mode-price):not(.dot) { flex: 1 1 auto; min-width: 0; }
+.tcy-mode b { overflow-wrap: anywhere; }
+/* On a narrow phone the "Skip the wait" button goes under the goal instead of squeezing it. */
+@media (max-width: 400px) {
+  .earn-goal { flex-wrap: wrap; }
+  .earn-goal .eg-main { flex: 1 1 calc(100% - 64px); }
+  .earn-goal .eg-skip { flex: 1 1 100%; flex-direction: row; justify-content: center; gap: 8px; margin-left: 60px; }
+}
+/* 320px phones: the Company tab's buy button fits "Buy ×1 · +$32.0M a sale · $698B" without clipping. */
+@media (max-width: 360px) {
+  body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy { gap: 4px; padding: 0 10px 0 12px !important; font-size: 13px !important; }
+  body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy small { font-size: 11px; }
+  body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy small em { font-size: 9.5px; }
+  body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy svg { width: 15px !important; height: 15px !important; }
+}
+/* Tap targets: small chips get at least 32px of height to hit (Apple asks for 44, these sit in text). */
+.page-intro button { min-height: 32px; padding: 0 14px; }
+#tcy-events .golden-chip { display: inline-flex; align-items: center; min-height: 32px; }
+/* Big crystal packs on a narrow phone: the picture shrinks and the price button stays inside. */
+@media (max-width: 400px) {
+  .pack-card.hero { grid-template-columns: 64px minmax(0, 1fr) auto; column-gap: 10px; padding: 12px; }
+  .pack-card.hero:not(:has(.pack-skin)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .pack-card.hero .pack-skin { width: 64px; height: 70px; }
+  .pack-card.hero b { font-size: 21px; }
+  .pack-card.hero .buy { min-width: 0; padding-left: 12px; padding-right: 12px; }
+}
+@media (max-width: 360px) { #land-buy .land-buy-btn { font-size: 15px; padding: 0 14px; white-space: normal; line-height: 1.15; } }
+/* An opened Advent door's prize (e.g. "Gingerbread house") wraps to two lines instead of "Gingerbre…". */
+.adv-in small { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 9.5px; }
+/* 320px phones and long languages (German): buttons in rows may take two lines instead of
+   being cut off at the card's edge. Found by scripts/qa-city-screens.cjs. */
+@media (max-width: 360px) {
+  #tycoon .era-go { white-space: normal; line-height: 1.1; text-align: center; }
+  #earnings .eb-hire, #earnings .eb-hire small { white-space: normal !important; }
+  #earnings .eb-hire { min-width: 0 !important; max-width: 118px; }
+  .ty-adv-hire { gap: 4px; padding: 0 10px; font-size: 13px; }
+  .ty-up { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 8px; padding: 10px; }
+  .ty-up .buy { min-width: 76px; padding: 9px 10px; }
+  body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy small { min-width: 0; white-space: normal; }
+  body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy small em { white-space: normal; }
+  .pack-card.hero { column-gap: 8px; padding: 10px; }
+  .pack-card.hero b { font-size: 19px; }
+  .pack-card.hero .buy { padding-left: 10px; padding-right: 10px; }
+  .mayor-card .btn, #mayor .btn { padding-left: 14px; padding-right: 14px; }
+}
+/* A big pack without a picture: its extras line sits under the amount, not in the button's column. */
+.pack-card.hero:not(:has(.pack-skin)) .pack-extras { grid-column: 1; }
+@media (max-width: 400px) { .pack-card.hero .buy { min-width: 0 !important; box-sizing: border-box; } .pack-card.hero { grid-template-columns: 64px minmax(0, 1fr) max-content; } .pack-card.hero:not(:has(.pack-skin)) { grid-template-columns: minmax(0, 1fr) max-content; } }
+/* The business card's name on a 320px phone: "Coffee / Cart" on two lines, never "COFF / EE…"
+   (a word only breaks if it can't fit on its own). */
+#tcy-card .bc-title b { overflow-wrap: break-word; word-break: normal; }
+@media (max-width: 360px) {
+  #tcy-card .bc-ico { width: 40px; height: 40px; border-radius: 13px; font-size: 22px; }
+  #tcy-card .bc-lv { min-width: 42px; padding: 4px 6px; }
+  #tcy-card .bc-lv b { font-size: 15px; }
+  #tcy-card .bc-title b { font-size: 15px; }
+  #tcy-card .bc-title small { font-size: 9px; letter-spacing: 0.04em; }
+  #tcy-card .bc-paint { margin-right: 4px; }
+}
+
+/* The top bar's earnings: the base rate, and the short boosts on now as a chip of their own. */
+#tycity #tcy-top .tcy-wallet em .rate-boost { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; font: 800 10px/15px var(--ui); font-style: normal; color: #2a1f5c; background: #ffd23c; vertical-align: 1px; }
+/* Goals: what opens with the next City Hall level. */
+.goals-later { margin: 16px 8px 6px; text-align: center; font: 700 13px/1.3 var(--ui); color: #7a70a8; }
+/* A heading that breaks only at its arrow ("Now: … → Next: …"). */
+.nw { white-space: nowrap; }
+/* ===== The City Hall's level-up ===== */
+/* Ready: the Next card turns gold and glows gently, ahead of every other step. */
+.tcy-next.tone-hall { --nx: #e08a00; --nx-txt: #b86a00; --nx-bg: linear-gradient(135deg, #fff3b0, #ffc93c); background: linear-gradient(135deg, #fffbe6, #ffe27a 60%, #ffc93c); box-shadow: 0 0 0 2.5px #ffb321, 0 10px 26px rgba(255, 170, 30, 0.55); animation: hall-ready-glow 1.8s ease-in-out infinite; }
+.tcy-next.tone-hall b { color: #6a3c00; }
+.tcy-next.tone-hall em { color: #8a5a10; }
+.tcy-next.tone-hall .next-ico { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.7); }
+@keyframes hall-ready-glow { 50% { box-shadow: 0 0 0 4px #ffd23f, 0 10px 34px rgba(255, 190, 40, 0.85); transform: scale(1.015); } }
+/* The City Hall badge (top left): a pulsing gold ring and an arrow. */
+#tycity #tcy-top .tcy-goal.hall-ready .tg-ring { background: conic-gradient(#fff3a0, #ffc93c, #ff9a1f, #ffc93c, #fff3a0); box-shadow: 0 0 0 2px #fff, 0 0 18px 4px rgba(255, 200, 40, 0.85) !important; animation: hall-badge 1.6s ease-in-out infinite; }
+#tycity #tcy-top .tcy-goal.hall-ready .tg-main { background: linear-gradient(180deg, #ffcf3a, #ff9a1f) !important; }
+#tycity #tcy-top .tcy-goal.hall-ready .tg-main b, #tycity #tcy-top .tcy-goal.hall-ready .tg-main em { color: #4a2600 !important; text-shadow: none; }
+#tycity #tcy-top .tcy-goal .tg-up { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font: 900 10px/1 var(--ui); font-style: normal; color: #fff; background: #ff4f8b; box-shadow: 0 0 0 2px #fff, 0 3px 6px rgba(120, 20, 60, 0.4); animation: hall-up-bob 1.2s ease-in-out infinite; }
+@keyframes hall-badge { 50% { box-shadow: 0 0 0 2px #fff, 0 0 26px 8px rgba(255, 210, 60, 1) !important; transform: scale(1.06); } }
+@keyframes hall-up-bob { 50% { transform: translateY(-3px); } }
+/* The celebration: every button steps aside (as in photo mode) while the camera is at the hall. */
+body.hall-party #tycity > *, body.hall-party #tcy-bar, body.hall-party #guide-hand, body.hall-party .toast, body.hall-party #toast, body.hall-party .photo-btn { visibility: hidden !important; pointer-events: none !important; }
+body.hall-party #tycity::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, transparent 45%, rgba(20, 10, 50, 0.35)); animation: hall-vig 0.6s ease-out both; }
+@keyframes hall-vig { from { opacity: 0; } }
+/* (The banner sits low, under the hall, not over it.) */
+body.hall-party .hall-banner { place-items: end center; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 15vh); }
+body.hall-party .hall-banner .hb-rays { display: none; }
+/* Reduced motion: a soft fade instead of the flight. */
+.hall-fade { position: fixed; inset: 0; z-index: 95; pointer-events: none; background: radial-gradient(circle, #fffbe6, #ffe27a); opacity: 0; transition: opacity 0.6s ease; }
+.hall-fade.on { opacity: 0.92; }
+/* The reward card: the new title big, the reward, what opens, the next goals. */
+#mayor.hall-up .mayor-card { background: linear-gradient(180deg, #fffaf0, #fff3d6 40%, #f6f0ff); box-shadow: 0 0 0 3px #ffc93c, 0 20px 50px rgba(10, 12, 40, 0.45); }
+#mayor.hall-up .mayor-face { background: radial-gradient(circle at 50% 40%, #fff6c8, #ffd36b); }
+#mayor.hall-up #mayor-chapter { color: #c07a00; }
+#mayor.hall-up .mayor-talk p { margin-bottom: 6px; font-style: italic; }
+#mayor.hall-up #mayor-goals li.hu-hero { display: block; padding: 12px 12px 14px; text-align: center; border-radius: 18px; background: linear-gradient(135deg, #ffcf3a, #ff8a2b 60%, #ff5f8b); color: #fff; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.12), 0 6px 16px rgba(255, 120, 30, 0.3); }
+#mayor.hall-up .hu-hero small { display: block; font: 400 12px var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: #fff; opacity: 0.95; }
+#mayor.hall-up .hu-hero b { display: block; font: 400 32px/1.05 var(--display); text-shadow: 0 3px 0 rgba(150, 50, 0, 0.35); animation: unlock-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.1s both; }
+#mayor.hall-up .hu-pay { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+#mayor.hall-up .hu-pay i { flex: none; display: inline-block; width: auto !important; max-width: none !important; overflow: visible; font-style: normal; white-space: nowrap;  padding: 5px 12px; border-radius: 12px; font: 400 18px var(--display); color: #4a2a00; background: linear-gradient(180deg, #fff8d6, #ffe27a); box-shadow: 0 3px 0 #d79a1a; animation: unlock-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.35s both; }
+#mayor.hall-up #mayor-goals li.hu-head { display: block; margin-top: 6px; padding: 0 4px; background: none; font: 400 11px var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: #7b6cff; }
+#mayor.hall-up #mayor-goals li.hu-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; background: none; }
+#mayor.hall-up .hu-chip { padding: 5px 10px; border-radius: 999px; font: 700 12.5px var(--ui); font-style: normal; color: #6a4a00; background: linear-gradient(90deg, rgba(255, 210, 63, 0.45), rgba(255, 210, 63, 0.2)); box-shadow: inset 0 0 0 1.5px rgba(224, 160, 20, 0.45); }
+#mayor.hall-up .hu-chip.wide { flex: 1 1 100%; }
+#mayor.hall-up #mayor-goals li.todo, #mayor.hall-up #mayor-goals li.done { font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { .tcy-next.tone-hall, #tycity #tcy-top .tcy-goal.hall-ready .tg-ring, #tycity #tcy-top .tcy-goal .tg-up { animation: none !important; } }
