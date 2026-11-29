@@ -17,7 +17,7 @@ export interface ParadeHost {
   readonly save: SaveData;
   readonly sound: Sound;
   persist(): void;
-  paradeStart(): void;
+  paradeStart(theme?: "holiday" | "party"): void;
   paradeWatch(ms: number): void;
   paradeHit(x: number, y: number): number;
 }
@@ -72,7 +72,7 @@ export class ParadeUI {
   /** The finale's parade (ui/finale.ts): in any season, no banner, the camera following it. */
   finale(watchMs: number): void {
     const h = this.host();
-    if (startParade(this.state, gameNow(), true)) h.paradeStart();
+    if (startParade(this.state, gameNow(), true)) h.paradeStart("party");
     h.paradeWatch(watchMs);
     track("parade", { finale: 1 }, false);
   }

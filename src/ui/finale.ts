@@ -18,6 +18,7 @@ import { track } from "../stats";
 import { $, esc, stillMotion, vibrate } from "./dom";
 import { confetti, fireworks } from "./fx";
 import { cityBanner, hallBeat, mayorPanel } from "./mayor";
+import { holdPopups } from "./popupqueue";
 
 export interface FinaleHost {
   readonly save: SaveData;
@@ -50,6 +51,8 @@ export function runFinale(host: FinaleHost): void {
   const s = host.save;
   if (running || !cityComplete(s)) return;
   running = true;
+  // (The finale has the screen to itself: Pip's picks, postcards and prizes wait for after.)
+  holdPopups("finale", true);
   if (s.isle) s.isle.seen = true;
   host.persist();
   track("finale", { islands: s.islands ?? 0 }, false);
@@ -57,7 +60,7 @@ export function runFinale(host: FinaleHost): void {
   const boom = (n: number) => { if (!calm) fireworks(n, () => snd.firework()); };
   const steps: [number, () => void][] = calm ? [
     [0, () => { cityBanner(s.cityName || t("Your city"), t(HALL_TITLES[LAST_HALL]), t("Your city is complete!"), 2400); snd.win(); }],
-    [2600, () => openComplete(host, true)],
+    [2600, () => { holdPopups("finale", false); openComplete(host, true); }],
   ] : [
     [0, () => { document.body.classList.add("hall-party"); snd.tada(); snd.cheer(); vibrate(s.settings.vibrate, [20, 40, 20, 40, 30]); confetti(); boom(6); }],
     [300, () => cityBanner(s.cityName || t("Your city"), t(HALL_TITLES[LAST_HALL]), t("Your city is complete!"), 3000)],
@@ -66,7 +69,7 @@ export function runFinale(host: FinaleHost): void {
     [5200, () => { boom(4); snd.cheer(); }],
     [7400, () => { boom(3); confetti(); }],
     [9200, () => { boom(5); snd.win(); }],
-    [FINALE_MS, () => { document.body.classList.remove("hall-party"); openComplete(host, true); }],
+    [FINALE_MS, () => { document.body.classList.remove("hall-party"); holdPopups("finale", false); openComplete(host, true); }],
   ];
   // (Off the clock, like the City Hall's level-up: a frozen clock freezes the whole moment.)
   const t0 = performance.now();

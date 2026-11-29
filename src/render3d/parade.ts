@@ -5,6 +5,8 @@
 // float is one merged, vertex-colored mesh, the bulbs on the floats twinkle like the Winter
 // Lights strings (winter.ts), and a little confetti flutters down over the floats. The whole
 // procession is one group, built when a parade starts and thrown away when it ends.
+// The finale (ui/finale.ts) sends the same band and balloons with party floats instead: a
+// bunch of balloons, a birthday cake, a golden trophy and confetti cannons, right in any season.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Bulbs } from "./winter";
@@ -266,6 +268,95 @@ function sleighFloat(k: Kit, b: Bulbs): number {
   return L;
 }
 
+
+// ---- The finale's floats (any season): the town's big party ----
+
+const PARTY_COLORS = ["#ff4d6a", "#ffd23a", "#4fd1ff", "#5ee07a", "#ff8ad8", "#b48cff", "#ff8a3b"];
+
+/** A bunch of balloons on strings, tied to a little weight on the deck. */
+function balloonFloat(k: Kit, b: Bulbs): number {
+  const L = 1.0;
+  platform(k, b, L, "#ff5aa0", GOLD, "#fff3c4");
+  const y = DECK;
+  k.add(box(0.12, 0.08, 0.12, 0, y + 0.04, 0), GOLD);
+  const spots: [number, number, number][] = [[0, 1.05, 0], [-0.2, 0.92, 0.12], [0.2, 0.95, -0.1], [-0.14, 0.82, -0.2], [0.16, 0.8, 0.2], [0.02, 0.86, 0.26], [0.26, 0.72, 0.04], [-0.27, 0.7, -0.02], [0.0, 0.76, -0.27]];
+  spots.forEach(([x, h, z], i) => {
+    // (A thin string from the weight up to each balloon, then the balloon and its knot.)
+    const top = new THREE.Vector3(x, y + h - 0.12, z), base = new THREE.Vector3(0, y + 0.08, 0), mid = top.clone().add(base).multiplyScalar(0.5);
+    const len = top.distanceTo(base), str = new THREE.CylinderGeometry(0.006, 0.006, len, 4);
+    str.lookAt(top.clone().sub(base));
+    str.rotateX(Math.PI / 2);
+    k.add(str.translate(mid.x, mid.y, mid.z), WHITE);
+    const c = PARTY_COLORS[i % PARTY_COLORS.length];
+    k.add(ball(0.11, 0, 0, 0, 10).scale(0.92, 1.2, 0.92).translate(x, y + h, z), c);
+    k.add(new THREE.ConeGeometry(0.025, 0.04, 5).rotateX(Math.PI).translate(x, y + h - 0.14, z), c);
+  });
+  bulbString(b, new THREE.Vector3(-0.3, y, -0.42), new THREE.Vector3(0.3, y, -0.42), 10, -0.45);
+  return L;
+}
+
+/** A three-tier birthday cake with glowing candles and a cherry. */
+function cakeFloat(k: Kit, b: Bulbs): number {
+  const L = 1.0;
+  platform(k, b, L, "#7b5cff", GOLD, "#fff3c4");
+  const y = DECK;
+  const tiers: [number, number, string][] = [[0.36, 0.2, "#fff6ea"], [0.27, 0.17, "#ffc2d6"], [0.18, 0.15, "#fff6ea"]];
+  let h = y;
+  for (const [r, th, c] of tiers) {
+    k.add(cyl(r, r, th, 0, h + th / 2, 0, 18), c);
+    // Icing round the top edge, and sprinkles round the side.
+    k.add(new THREE.TorusGeometry(r, 0.025, 6, 18).rotateX(Math.PI / 2).translate(0, h + th, 0), c === "#ffc2d6" ? WHITE : "#ff8ab4");
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + r; k.add(box(0.03, 0.012, 0.012, Math.cos(a) * (r + 0.004), h + th * 0.5, Math.sin(a) * (r + 0.004)), PARTY_COLORS[i % PARTY_COLORS.length]); }
+    h += th;
+  }
+  // Candles round the top tier, each with a little flame.
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2, x = Math.cos(a) * 0.11, z = Math.sin(a) * 0.11;
+    k.add(cyl(0.015, 0.015, 0.1, x, h + 0.05, z, 6), PARTY_COLORS[i % PARTY_COLORS.length]);
+    k.add(new THREE.ConeGeometry(0.018, 0.045, 6).translate(x, h + 0.125, z), "#ffcf5a", true);
+  }
+  k.add(ball(0.04, 0, h + 0.04, 0, 8), "#d8283c");
+  return L;
+}
+
+/** A golden trophy for the Capital of the Sky, with a star on top. */
+function trophyFloat(k: Kit, b: Bulbs): number {
+  const L = 1.0;
+  platform(k, b, L, "#2f9a55", GOLD, "#fff3c4");
+  const y = DECK;
+  k.add(box(0.36, 0.08, 0.36, 0, y + 0.04, 0), "#5a3a26");
+  k.add(box(0.28, 0.06, 0.28, 0, y + 0.11, 0), "#6b4528");
+  k.add(cyl(0.05, 0.08, 0.16, 0, y + 0.22, 0, 12), GOLD);
+  k.add(cyl(0.24, 0.1, 0.34, 0, y + 0.47, 0, 18), GOLD);
+  k.add(new THREE.TorusGeometry(0.24, 0.02, 6, 18).rotateX(Math.PI / 2).translate(0, y + 0.64, 0), "#ffe27a");
+  for (const sx of [-1, 1]) k.add(new THREE.TorusGeometry(0.09, 0.025, 6, 12, Math.PI).rotateZ(sx > 0 ? -Math.PI / 2 : Math.PI / 2).translate(sx * 0.22, y + 0.5, 0), GOLD);
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 0.06 : 0.14; pts.push(new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r)); }
+  k.add(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.05, bevelEnabled: false }).translate(0, 0, -0.025).rotateY(Math.PI / 2).translate(0, y + 0.82, 0), "#ffe27a", true);
+  bulbString(b, new THREE.Vector3(-0.3, y, 0.42), new THREE.Vector3(0.3, y, 0.42), 10, -0.6);
+  return L;
+}
+
+/** Two confetti cannons, with a burst of colored paper frozen over them. */
+function confettiFloat(k: Kit, b: Bulbs): number {
+  const L = 1.0;
+  platform(k, b, L, "#ff8a3b", GOLD, "#fff3c4");
+  const y = DECK;
+  for (const [x, tilt, c] of [[-0.16, 0.45, "#4f8bff"], [0.16, -0.45, "#ff4d6a"]] as [number, number, string][]) {
+    k.add(box(0.14, 0.06, 0.14, x, y + 0.03, 0), COAL);
+    const cone = new THREE.CylinderGeometry(0.08, 0.04, 0.34, 12).rotateZ(tilt).translate(x - Math.sin(tilt) * 0.17, y + 0.06 + Math.cos(tilt) * 0.17, 0);
+    k.add(cone, c);
+    k.add(new THREE.TorusGeometry(0.075, 0.015, 5, 12).rotateX(Math.PI / 2).rotateZ(tilt).translate(x - Math.sin(tilt) * 0.3, y + 0.06 + Math.cos(tilt) * 0.3, 0), GOLD);
+  }
+  // The burst: little cards of paper in an arc over the cannons.
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI, r = 0.3 + ((i * 7) % 5) * 0.04, z = (((i * 13) % 9) - 4) * 0.05;
+    k.add(box(0.05, 0.05, 0.01, Math.cos(a) * r, y + 0.55 + Math.sin(a) * r * 0.8, z), PARTY_COLORS[i % PARTY_COLORS.length]);
+  }
+  bulbString(b, new THREE.Vector3(-0.3, y, -0.42), new THREE.Vector3(0.3, y, -0.42), 10, -0.4);
+  return L;
+}
+
 // ---- The band and the balloons' handlers: toy figures like the town's people ----
 
 /** A bandsman: red jacket, white trousers, a tall shako with a plume, and an instrument. */
@@ -377,8 +468,12 @@ export interface Parade {
   dispose(): void;
 }
 
+/** Which floats: the Winter Lights holiday parade, or the finale's party (balloons, a cake, a
+ *  trophy and confetti cannons: right in any season). */
+export type ParadeTheme = "holiday" | "party";
+
 /** The procession, following `route` (points along the streets, town space). */
-export function buildParade(route: THREE.Vector3[]): Parade {
+export function buildParade(route: THREE.Vector3[], theme: ParadeTheme = "holiday"): Parade {
   const group = new THREE.Group();
   group.userData.dynamic = true;
   const body = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
@@ -410,7 +505,7 @@ export function buildParade(route: THREE.Vector3[]): Parade {
     }
   }
   // The floats.
-  const makers = [presentFloat, snowmanFloat, gingerFloat, sleighFloat];
+  const makers = theme === "party" ? [balloonFloat, cakeFloat, trophyFloat, confettiFloat] : [presentFloat, snowmanFloat, gingerFloat, sleighFloat];
   const at = [2.7, 4.45, 6.25, 8.35];
   makers.forEach((mk, i) => {
     const k = new Kit(), b = new Bulbs();
@@ -422,7 +517,7 @@ export function buildParade(route: THREE.Vector3[]): Parade {
     bulbs.push(b);
   });
   // The balloons, each held by two handlers on strings.
-  const balloons = [penguinBalloon, starBalloon, bearBalloon], coats = ["#2f9a55", "#4f8bff", "#7b5cff"];
+  const balloons = theme === "party" ? [starBalloon, bearBalloon, starBalloon] : [penguinBalloon, starBalloon, bearBalloon], coats = ["#2f9a55", "#4f8bff", "#7b5cff"];
   const strM = new THREE.LineBasicMaterial({ color: 0xf4f4f4 });
   balloons.forEach((mk, i) => {
     const u = unit("balloon", 10.2 + i * 1.3, 0.2);

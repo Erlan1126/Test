@@ -332,19 +332,21 @@ export class Sheets {
       card.type = "button";
       card.className = `pack-card${pk.value ? " best" : ""}${pk.extras ? " hero" : ""}`;
       card.disabled = !pay;
+      // (Tower skins are the tower game's: the city game's packs leave them out.)
+      const skins = HAS_CITY ? [] : pk.extras?.skins ?? [];
       const extras = [
-        ...(pk.extras?.skins ?? []).map(id => t("{name} skin (only here)", { name: t(skinById(id).name) })),
+        ...skins.map(id => t("{name} skin (only here)", { name: t(skinById(id).name) })),
         pk.extras?.vipDays ? t("{n} days of VIP", { n: pk.extras.vipDays }) : "",
       ].filter(Boolean);
       card.innerHTML = `${pk.value ? `<span class="best-value">${esc(t("Best value"))}</span>` : ""}
         ${first ? `<span class="first-x2">${esc(t("2× first time"))}</span>` : ""}
-        ${pk.extras?.skins?.length ? `<canvas class="pack-skin" aria-hidden="true"></canvas>` : ""}
+        ${skins.length ? `<canvas class="pack-skin" aria-hidden="true"></canvas>` : ""}
         <span class="pack-gems" aria-hidden="true">${"💎".repeat(Math.min(3, 1 + shown.indexOf(pk) / 2 | 0))}</span>
         <b>${fmt(first ? pk.crystals * 2 : pk.crystals)}</b>${first ? `<s class="was">${fmt(pk.crystals)}</s>` : ""}${pk.bonus ? `<small class="bonus">${esc(t("{n} bonus", { n: pk.bonus }))}</small>` : "<small>&nbsp;</small>"}
         ${extras.length ? `<span class="pack-extras">+ ${esc(extras.join(" · "))}</span>` : ""}
         <span class="buy">${pay ? esc(price) : esc(t("Soon"))}</span>`;
       const ps = card.querySelector<HTMLCanvasElement>(".pack-skin");
-      if (ps && pk.extras?.skins?.[0]) drawSkinPreview(ps, skinById(pk.extras.skins[0]));
+      if (ps && skins[0]) drawSkinPreview(ps, skinById(skins[0]));
       card.setAttribute("aria-label", pay ? t("Buy {n} Sky Crystals for {price}", { n: pk.crystals, price }) : t("{n} Sky Crystals, coming soon", { n: pk.crystals }));
       card.addEventListener("click", async () => {
         card.disabled = true;
@@ -470,7 +472,7 @@ export class Sheets {
         if (own) { closeModal($("shop")); this.host.showDecor(d.id); return; }
         if (cash ? save.tycoon.coins < d.cash! : save.crystals < (d.crystals ?? Infinity)) {
           if (cash) this.nope(btn, t("You need {n} more cash. Your businesses are earning it!", { n: coins(d.cash! - save.tycoon.coins) }));
-          else { this.nope(btn, t("You need {n} more Sky Crystals", { n: (d.crystals ?? 0) - save.crystals })); showTab($("shop"), "crystals"); }
+          else { this.nope(btn, t("You need {n} more Sky Crystals", { n: (d.crystals ?? 0) - save.crystals })); if (this.host.payments) showTab($("shop"), "crystals"); }
           return;
         }
         if (buyDecor(save, d.id) !== "ok") return;
@@ -622,8 +624,8 @@ export class Sheets {
     // Everything in the game, by topic: the goal, money, crystals and gems, towers.
     // (The city game leaves out the tower game's rows and uses its own words; Skyrise has
     // its own guide, with no businesses or mayor.)
-    if (!HAS_CITY) $("help-title").textContent = t("How to play");
-    $("help-list").innerHTML = (HAS_CITY ? GUIDE : TOWER_GUIDE).filter(sec => !(HAS_CITY && sec.tower)).map(sec => `<h3 class="sheet-sub help-sec">${esc(t((HAS_CITY && sec.cityTitle) || sec.title))}</h3>`
+    $("help-title").textContent = t("How to play");
+    $("help-list").innerHTML = (HAS_CITY ? GUIDE : TOWER_GUIDE).filter(sec => (HAS_CITY ? !sec.tower : !sec.city)).map(sec => `<h3 class="sheet-sub help-sec">${esc(t((HAS_CITY && sec.cityTitle) || sec.title))}</h3>`
       + sec.rows.filter(r => !(HAS_CITY && r.tower)).map(r => `<div class="help-row"><span class="help-ico">${iconSvg(r.icon)}</span><span><b>${esc(t((HAS_CITY && r.cityTitle) || r.title))}</b><small>${esc(t((HAS_CITY && r.city) || r.text, { city: t(CITY_NAME) }))}</small></span></div>`).join("")).join("");
     closeModal($("settings"));
     openModal($("help"));
@@ -769,9 +771,18 @@ export class Sheets {
     $("set-onehand-note").textContent = HAS_CITY ? t("Zoom buttons by your thumb") : t("Pause button at the bottom, by your thumb");
     $("vibrate-row").hidden = !("vibrate" in navigator) && !isNative();
     document.querySelectorAll<HTMLButtonElement>("[data-q]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.q === st.quality)));
+    // (Auto on a phone it found slow, or battery saver: the town is drawn in Smooth mode, and
+    // the Auto button says so.)
+    const smooth = st.saver || (st.quality === "auto" && st.autoLow);
+    const auto = document.querySelector<HTMLButtonElement>('[data-q="auto"]');
+    if (auto) auto.textContent = st.quality === "auto" && smooth ? `${t("Auto")} · ${t("Smooth")}` : t("Auto");
+    // (The tower game's settings: special floors' colors and its beginner tips. The city
+    // game has neither.)
+    for (const id of ["set-colorblind", "replay-tips"]) { const row = $(id).closest<HTMLElement>(".setting"); if (row) row.hidden = HAS_CITY; }
     document.querySelectorAll<HTMLButtonElement>("[data-sky]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.sky === st.sky)));
     $("sky-note").textContent = st.sky === "day" ? t("Always sunny in your town") : st.sky === "night" ? t("Always night: city lights on") : t("Follows your phone's clock: sunsets and city lights at night");
-    $("quality-note").textContent = st.quality === "auto" && st.autoLow ? t("Smooth mode was picked for this device")
+    $("quality-note").textContent = st.saver && st.quality !== "low" ? t("Battery saver is on: the town uses Smooth graphics")
+      : st.quality === "auto" && st.autoLow ? t("Smooth mode was picked for this device")
       : st.quality === "low" ? t("Simpler graphics, easier on the battery")
       : st.quality === "high" ? t("Glow and light effects always on (uses more battery)")
       : t("Sharp graphics that adapt to your device");
@@ -857,6 +868,7 @@ export class Sheets {
       st().saver = (e.target as HTMLInputElement).checked;
       this.host.persist();
       this.click();
+      this.renderSettings();
       this.host.applyQuality();
     });
     document.querySelectorAll<HTMLButtonElement>("[data-q]").forEach(b => b.addEventListener("click", () => {

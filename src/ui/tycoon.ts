@@ -78,6 +78,7 @@ import { PAGE_INTRO, PAGE_INTRO_CITY } from "../data/guide";
 import { loadMemories, saveMemory, thenNowCard } from "./memories";
 import { PhotoMode } from "./photo";
 import { ShareCard } from "./sharecard";
+import { popupFree } from "./popupqueue";
 import { nextSpinIn, SpinWheel } from "./spin";
 import { spinAdLeft, spinFree, spinOpen } from "../logic/spin";
 import { AdventCalendar } from "./advent";
@@ -147,7 +148,7 @@ export interface TycoonHost {
   bizHold(): void;
   /** The holiday parade in the town: start one, follow its lead float with the camera for
    *  `ms`, and which float is under the finger (page px; -1 for none). */
-  paradeStart(): void;
+  paradeStart(theme?: "holiday" | "party"): void;
   paradeWatch(ms: number): void;
   paradeHit(x: number, y: number): number;
   /** The big town events' 3D side (null without the 3D town), and the storm's rain. */
@@ -419,7 +420,9 @@ export class TycoonUI {
   /** Pip offers the waiting pick-one in the town, once nothing else is going on (`force`:
    *  now, whatever the wait). Returns true if it opened. */
   offerChoice(force = false): boolean {
-    if (!force && (!this.inCity || !$("mayor").hidden || openModalEl() || this.host.hallBusy() || document.body.classList.contains("tabs-open"))) return false;
+    // (One pop-up at a time: never over a card, a postcard, a celebration or a big event's
+    // first moments, and never right as the player taps something.)
+    if (!force && (!this.inCity || this.host.popupBusy() || !popupFree() || Date.now() - this.lastTapAt < 3000 || document.body.classList.contains("photo-mode"))) return false;
     return offerChoice(this.save, () => this.host.persist(), () => this.render(), force);
   }
 
@@ -446,7 +449,7 @@ export class TycoonUI {
   inCity = false;
   /** The rainbow after rain and the snow day (ui/weathermoments.ts). */
   /** The holiday parade (Winter Lights): its timer, banner and tips (ui/parade.ts). */
-  private readonly paradeUI = new ParadeUI(() => ({ save: this.save, sound: this.host.sound, persist: () => this.host.persist(), paradeStart: () => this.host.paradeStart(), paradeWatch: ms => this.host.paradeWatch(ms), paradeHit: (x, y) => this.host.paradeHit(x, y) }));
+  private readonly paradeUI = new ParadeUI(() => ({ save: this.save, sound: this.host.sound, persist: () => this.host.persist(), paradeStart: theme => this.host.paradeStart(theme), paradeWatch: ms => this.host.paradeWatch(ms), paradeHit: (x, y) => this.host.paradeHit(x, y) }));
   /** The big town events (ui/bigevents.ts): a festival, a celebrity, a storm, a tour bus. */
   private readonly bigUI = new BigEventsUI(() => ({
     save: this.save, sound: this.host.sound, persist: () => this.host.persist(), view: () => this.host.bigView(), rain: ms => this.host.bigRain(ms),
@@ -473,7 +476,7 @@ export class TycoonUI {
     return this.albumUI ??= new CityAlbumUI({
       get save() { return ui.save; }, sound: this.host.sound, persist: () => this.host.persist(), open: () => gateOpen(this.save, "album"),
       fillBook: el => this.fillBook(el), weatherNow: () => this.host.weatherNow(), townShot: () => this.host.townShot(),
-      busy: () => !this.inCity || this.host.popupBusy() || !!openModalEl() || !$("mayor").hidden || document.body.classList.contains("photo-mode"),
+      busy: () => !this.inCity || this.host.popupBusy() || !popupFree() || document.body.classList.contains("photo-mode"),
       refresh: () => this.render(),
     });
   }
@@ -1432,7 +1435,7 @@ export class TycoonUI {
     let nextOpen = "", nextPrice = Infinity;
     BUSINESSES.forEach((b, i) => { if (levelOf(s, b.id) === 0 && unlockedBusiness(s, i) && costOf(b, 0, 1) < nextPrice) { nextPrice = costOf(b, 0, 1); nextOpen = b.id; } });
     if (this.selected && levelOf(s, this.selected) === 0) nextOpen = this.selected;
-    if (this.bottleOn() && !this.bottleTold) { this.bottleTold = true; toast(t("🍾 Something washed up on the beach!")); }
+    if (this.bottleOn() && !this.bottleTold && !this.host.popupBusy()) { this.bottleTold = true; toast(t("🍾 Something washed up on the beach!")); }
     if (!this.bottleOn()) this.bottleTold = false;
     const bottleTag = !closeUp && this.bottleOn() ? `<button type="button" class="tag bub bottle collect" data-tag="bottle" data-i="-5" data-h="0.55" data-k="collect" data-u="1" aria-label="${esc(t("A message in a bottle"))}"><span class="tag-ico"><svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true"><g transform="rotate(-35 16 16)"><rect x="13" y="2" width="6" height="5" rx="1.5" fill="#a0683a"/><path d="M13.5 7h5v3.5c3 1.4 4.5 3.6 4.5 6.5v10.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 9 27.5V17c0-2.9 1.5-5.1 4.5-6.5z" fill="#5fd0a0" stroke="#1f7a5a" stroke-width="1.4"/><rect x="11.5" y="16" width="9" height="9" rx="1" fill="#f6ecd0" stroke="#c8a870" stroke-width="0.8"/><path d="M13 19h6M13 21.5h5" stroke="#b08850" stroke-width="0.9"/><path d="M11.5 13.5c1-1.2 2-1.8 3-2" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/></g></svg></span></button>` : "";
     // A little timer over everything being built (the time counts down in placeTags).
@@ -2875,7 +2878,7 @@ export class TycoonUI {
     if (owned.length && s.tycoon.tips >= 3 && this.inCity && gateOpen(s, "golden")) {
       if (!this.nextGolden) this.nextGolden = now + 150000 + Math.random() * 150000;
       if (this.golden.id && this.golden.until < now) { this.golden.id = ""; this.render(); }
-      if (!this.golden.id && now > this.nextGolden && !bigHold) {
+      if (!this.golden.id && now > this.nextGolden && !bigHold && popupFree()) {
         this.nextGolden = now + 900000 + Math.random() * 900000;
         if (goldenArrives(s, now)) {
           this.golden = { id: owned[Math.floor(Math.random() * owned.length)].id, until: now + GOLDEN_SECONDS * 1000 };
@@ -2889,7 +2892,9 @@ export class TycoonUI {
     // Nothing pops up while a new player learns, and never two things at once.
     if (!owned.length || s.tycoon.tips < 3 || owned.length < 2) return;
     const pick = () => owned[Math.floor(Math.random() * owned.length)];
-    const busy = () => (this.vip.id && this.vip.until > now) || (this.critic.id && this.critic.until > now) || (this.power.id && this.power.until > now) || rushOn(s, s.tycoon.rush.id, now) || bigHold;
+    const busy = () => (this.vip.id && this.vip.until > now) || (this.critic.id && this.critic.until > now) || (this.power.id && this.power.until > now) || rushOn(s, s.tycoon.rush.id, now) || bigHold
+      // (Nor while a card or a celebration covers the town: a visitor would leave unseen behind it.)
+      || !popupFree();
     // (Visitors come from City Hall level 2, one every few minutes at most: see gates.ts.)
     const come = () => !busy() && visitorMayCome(s, this.visitorAt, now) ? (this.visitorAt = now, true) : false;
     if (this.vip.id && this.vip.until < now) { this.vip.id = ""; this.render(); }
@@ -3184,7 +3189,12 @@ export class TycoonUI {
     const name = t(stageName(b.id, stageNow(s, b.id)));
     switch (act) {
       case "run": {
-        if (levelOf(s, b.id) === 0) return;
+        // (A business still for lease: its picture points the player to its open button.)
+        if (levelOf(s, b.id) === 0) {
+          const buy = el.closest(".ty-biz")?.querySelector<HTMLElement>('[data-act="buy"]');
+          if (buy) { buy.classList.add("coach-here"); window.setTimeout(() => buy.classList.remove("coach-here"), 1600); this.host.sound.click(); }
+          return;
+        }
         if (e) ripple(el, e);
         if (runOnce(s, b.id)) {
           // The first coffee is served at once, so the player sees the cash arrive: the
@@ -3753,6 +3763,8 @@ export class TycoonUI {
 
   private renderEra(): void {
     const s = this.save, g = eraGems(s);
+    // (The page's note spoke of the tower game's sky city and its towers.)
+    if (HAS_CITY) $("ty-boosts-note").textContent = t("Managers keep your businesses running even while the game is closed (up to {h} hours).", { h: offlineHours(s) });
     this.put($("ty-era-card"), `<span class="ty-gem">${iconSvg("sparkle")}</span>
       <span><b>${esc(t("{n} Sky Gems", { n: fmt(s.tycoon.gems) }))}</b><small>${esc(t("Each gem adds 2% to all earnings, for good. A New Era collects them and starts your whole city over, from a little hamlet."))}</small></span>
       <button type="button" class="buy era-go"${g > 0 ? "" : " disabled"}>${g > 0 ? esc(t("New Era: +{n}", { n: fmt(g) })) : esc(t("Keep earning"))}</button>`);
@@ -3905,7 +3917,8 @@ export class TycoonUI {
   private renderEraNudge(now = Date.now()): void {
     const el = $("era-nudge"), s = this.save, n = eraNudge(s, now);
     const busy = !this.inCity || !!(this.selected || this.selectedProp || this.selectedSight) || document.body.classList.contains("tabs-open") || !!openModalEl() || !$("mayor").hidden;
-    if (!n || busy) { if (!el.hidden) el.hidden = true; return; }
+    // (It only comes when nothing else is up: one pop-up at a time.)
+    if (!n || busy || (el.hidden && !popupFree())) { if (!el.hidden) el.hidden = true; return; }
     const mult = (x: number) => `×${x.toFixed(2).replace(/\.?0+$/, "")}`;
     this.put(el, `<span class="en-ico">${iconSvg("sparkle")}</span>
       <div class="en-text"><b>${esc(t("Ready for a New Era?"))}</b>
@@ -4151,7 +4164,7 @@ export class TycoonUI {
   private sessionHall = 0;
   private boughtSinceUp = false;
   private notesOk(level: number): boolean {
-    return !this.host.hallBusy() && (this.sessionHall >= level || this.boughtSinceUp);
+    return !this.host.hallBusy() && popupFree() && (this.sessionHall >= level || this.boughtSinceUp);
   }
   /** A rank reached with a City Hall level-up: noted without its own celebration (the
    *  level-up was it). */
@@ -4179,7 +4192,7 @@ export class TycoonUI {
     toast(this.tt(t("Skyhaven is now a {name}!", { name: t(r.name) })));
     fireworks(4, () => this.host.sound.firework());
     const note = () => {
-      if (openModalEl() || !$("mayor").hidden || !$("welcome").hidden || document.body.classList.contains("tabs-open") || this.selected || this.selectedProp || this.selectedSight || Date.now() - this.lastTapAt < 4000) { window.setTimeout(note, 1500); return; }
+      if (!popupFree() || document.body.classList.contains("tabs-open") || this.selected || this.selectedProp || this.selectedSight || Date.now() - this.lastTapAt < 4000) { window.setTimeout(note, 1500); return; }
       // The neighbor's moment first: the camera visits their block and they react to what
       // the new rank brought. Pip's note follows.
       const c = this.save.cafe;
@@ -4218,6 +4231,8 @@ export class TycoonUI {
 
   private short(price: number): void {
     toast(t("You need {n} more Sky Crystals", { n: fmt(price - this.save.crystals) }));
+    // (Only off to the crystal shop when it sells packs: else the player stays put.)
+    if (!this.host.payments) return;
     closeModal($("tycoon"));
     if (!$("earnings").hidden) closeModal($("earnings"));
     this.host.openCrystalShop();

@@ -15,6 +15,7 @@ import type { Sound } from "../sound";
 import { track } from "../stats";
 import { $, openModalEl, toast, vibrate } from "./dom";
 import { burst, coinBurst, floatLabel } from "./fx";
+import { holdPopups, popupFree } from "./popupqueue";
 
 /** What the town's 3D view does for the big events (Renderer3D). */
 export interface BigTownView {
@@ -86,7 +87,7 @@ export class BigEventsUI {
     const open = gateOpen(s, "big") && s.tycoon.tips >= 3 && !!h.view();
     if (!open) return;
     s.bigEvents ??= newBig();
-    const calm = inCity && !openModalEl() && !document.body.classList.contains("tabs-open") && !document.body.classList.contains("photo-mode") && $("mayor").hidden;
+    const calm = inCity && popupFree() && !document.body.classList.contains("tabs-open") && !document.body.classList.contains("photo-mode");
     if (h.busy() || (inCity && !!openModalEl())) this.busyAt = now;
     if (this.run) {
       if (bigOver(this.run, now)) this.finish(now);
@@ -124,6 +125,8 @@ export class BigEventsUI {
     }
     this.makePins(run);
     view.bigLook(kind === "bus" ? 9000 : LOOK_MS);
+    // (While the camera flies to it, nothing else pops up over the moment.)
+    holdPopups("big", true, kind === "bus" ? 9000 : LOOK_MS);
     this.showBanner(now);
     track("big_event", { kind }, false);
     h.persist();

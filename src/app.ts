@@ -84,6 +84,7 @@ import { towerName } from "./data/towernames";
 import { hallBanner, hallReward, hallTitle, introduce, openMayor, renderMayorStrip } from "./ui/mayor";
 import { finaleRunning, openComplete, renderIsleBadge, runFinale, startPlayClock, type FinaleHost } from "./ui/finale";
 import { cityComplete } from "./logic/island";
+import { popupFree, popupOnScreen } from "./ui/popupqueue";
 import { hallUpgradeReady } from "./logic/levelup";
 import { avatarBadge, avatarBadgeFor } from "./data/avatars";
 import type { FriendCity } from "./online";
@@ -491,7 +492,12 @@ export class App implements DailyHost {
 
   /** Plans the reminders again (a build started or finished). */
   reschedule(): void { void scheduleReminders(this.reminderInfo()); }
-  openShop(tab: "town" | "towers" | "crystals" | "boosts"): void { this.sheets.openShop(tab); }
+  openShop(tab: "town" | "towers" | "crystals" | "boosts"): void {
+    // (Short of crystals while packs aren't sold yet: the toast says so, and the player stays
+    // where they were instead of landing on a shelf of "coming soon".)
+    if (tab === "crystals" && !this.payments) return;
+    this.sheets.openShop(tab);
+  }
 
   /** The Android back button: closes what's open, pauses, or steps back to the menu.
    *  Returns false on the main menu, where the app goes to the background. */
@@ -499,7 +505,7 @@ export class App implements DailyHost {
   private calm(): boolean {
     return this.state === "menu" && this.startupShown && !document.getElementById("splash") && !openModalEl() && !this.moving && !this.visiting && !this.hallBusy()
       && !document.querySelector(".modal:not([hidden]), .overlay:not([hidden]), #evolve:not([hidden])")
-      && $("mayor").hidden && $("welcome").hidden && $("levelup").hidden && $("starter").hidden && $("rewards").hidden;
+      && $("mayor").hidden && $("welcome").hidden && $("levelup").hidden && $("starter").hidden && $("rewards").hidden && !popupOnScreen();
   }
   private popups: { key: string; run: () => void; ready?: () => boolean }[] = [];
   private popTimer = 0;
@@ -535,6 +541,9 @@ export class App implements DailyHost {
     // crystals, or a trip to the shop.)
     if (!$("mayor").hidden) { ($("mayor-no").hidden ? $("mayor-ok") : $("mayor-no")).click(); return true; }
     if (!$("welcome").hidden) { $("welcome-ok").click(); return true; }
+    // (A postcard for the album: Back puts it away, as its Lovely! button does.)
+    const card = document.getElementById("cpc-pop");
+    if (card && !card.hidden) { card.hidden = true; return true; }
     const evo = document.getElementById("evolve");
     if (evo && !evo.hidden) { evo.hidden = true; return true; }
     if (this.moving) { this.endMove(); return true; }
@@ -676,14 +685,12 @@ export class App implements DailyHost {
     openModal($("starter"));
   }
 
-  openCrystalShop(): void {
-    this.sheets.openShop("crystals");
-  }
+  openCrystalShop(): void { this.openShop("crystals"); }
 
   /** Spends crystals on a premium item. */
   buyItem(product: Product): void {
     const r = buyWithCrystals(this.save, product.id);
-    if (r === "short") { toast(t("Not enough Sky Crystals")); this.sheets.openShop("crystals"); return; }
+    if (r === "short") { toast(t("Not enough Sky Crystals")); this.openShop("crystals"); return; }
     if (r !== "ok") return;
     track("crystals_spent", { item: product.id }, false);
     this.persist();
@@ -1027,6 +1034,8 @@ export class App implements DailyHost {
     if (this.visiting) { if (e.code === "Escape") this.endVisit(); return; }
     if (!$("mayor").hidden) { if (["Escape", "Enter", "Space"].includes(e.code)) { e.preventDefault(); $("mayor-ok").click(); } return; }
     if (!$("welcome").hidden) { if (["Escape", "Enter", "Space"].includes(e.code)) { e.preventDefault(); $("welcome-ok").click(); } return; }
+    const card = document.getElementById("cpc-pop");
+    if (card && !card.hidden) { if (["Escape", "Enter", "Space"].includes(e.code)) { e.preventDefault(); card.hidden = true; } return; }
     const evo = document.getElementById("evolve");
     if (evo && !evo.hidden) { if (["Escape", "Enter", "Space"].includes(e.code)) { e.preventDefault(); evo.hidden = true; } return; }
     // The level-up card is up: keys close it rather than starting a tower underneath.
@@ -1937,7 +1946,7 @@ export class App implements DailyHost {
   private shareTownSoon(): void {
     if (!HAS_CITY || !playerStarted(this.save)) return;
     // Last week's contest prize (ui/contest.ts), handed over when nothing else is on screen.
-    if (this.online.kind === "global" || contestMocked()) void checkContest(this, () => this.state === "menu" && !this.hallBusy() && $("mayor").hidden && !document.querySelector(".modal:not([hidden])"));
+    if (this.online.kind === "global" || contestMocked()) void checkContest(this, () => !this.popupBusy() && popupFree());
     if (this.online.kind !== "global" || Date.now() - this.townShared < 10 * 60e3) return;
     this.townShared = Date.now();
     void this.shareCity().then(() => { this.cityScores(); return this.collectGifts(); });
@@ -3173,7 +3182,7 @@ export class App implements DailyHost {
   bizZoomNow(): number { return this.renderer instanceof Renderer3D ? this.renderer.bizZoomNow() : 1; }
   bizPanEnd(): void { if (this.renderer instanceof Renderer3D) this.renderer.bizPanEnd(); }
   bizHold(): void { if (this.renderer instanceof Renderer3D) this.renderer.bizHold(); }
-  paradeStart(): void { if (this.renderer instanceof Renderer3D) this.renderer.startParade(); }
+  paradeStart(theme?: "holiday" | "party"): void { if (this.renderer instanceof Renderer3D) this.renderer.startParade(theme); }
   paradeWatch(ms: number): void { if (this.renderer instanceof Renderer3D) this.renderer.watchParade(ms); }
   paradeHit(x: number, y: number): number { return this.renderer instanceof Renderer3D ? this.renderer.paradeHit(x, y) : -1; }
   bigView(): Renderer3D | null { return this.renderer instanceof Renderer3D ? this.renderer : null; }

@@ -4881,6 +4881,8 @@ body:has(#mayor:not([hidden])) #mayor-strip { visibility: hidden; }
   background: linear-gradient(135deg, #e8344a, #c21d3a 55%, #1f8a4c); box-shadow: 0 8px 20px rgba(90, 10, 30, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.3);
   animation: pb-in 0.55s cubic-bezier(.2, 1.5, .4, 1) both; pointer-events: auto; }
 .parade-banner[hidden] { display: none; }
+/* (Above the photo button when it shows, instead of over it.) */
+#tycity:has(.photo-btn:not([hidden])) .parade-banner { bottom: calc(env(safe-area-inset-bottom, 0px) + 226px); }
 .parade-banner.out { animation: pb-out 0.3s ease-in both; }
 .parade-banner .pb-text { overflow: hidden; text-overflow: ellipsis; }
 .parade-banner .pb-watch { flex: none; padding: 7px 14px; border: 0; border-radius: 999px; cursor: pointer;

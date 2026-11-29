@@ -2,15 +2,15 @@
 // line (the ? on the top bar, and Settings > How to play). Plain words a new player gets.
 
 export interface GuideRow { icon: string; title: string; text: string; /** Only in the tower game. */ tower?: boolean; /** The city game's own words for it. */ city?: string; cityTitle?: string }
-export interface GuideSection { title: string; rows: GuideRow[]; tower?: boolean; cityTitle?: string }
+export interface GuideSection { title: string; rows: GuideRow[]; tower?: boolean; /** Only in the city game. */ city?: boolean; cityTitle?: string }
 
 export const GUIDE: GuideSection[] = [
   {
     title: "Your goal",
     rows: [
-      { icon: "crown", title: "Grow Skyhaven to the Sky Capital", text: "Start with one neighbor and a coffee cart. Grow your businesses and the town ranks up." },
+      { icon: "crown", title: "Grow Skyhaven to the Sky Capital", text: "Start with one neighbor and a coffee cart. Grow your businesses and the town ranks up.", cityTitle: "Grow your town into the Capital of the Sky", city: "Start with one coffee cart. Meet City Hall's goals and the town goes up a level, from a hamlet to the Capital of the Sky." },
       { icon: "map", title: "Town level (Lv)", text: "The bar at the top. Every rank adds something new to the town and +10% to every business." },
-      { icon: "home", title: "Your neighbor", text: "The first person in your first tower. They react whenever the town grows.", city: "Your first resident. They react whenever the town grows." },
+      { icon: "home", title: "Your neighbor", text: "The first person in your first tower. They react whenever the town grows.", city: "Your first resident. They react whenever the town grows, and now and then a neighbor asks for something: tap the bubble over their home." },
       { icon: "island", title: "The island next door", text: "At Big City, a floating island rises. Build a greenhouse or a lookout there." },
       { icon: "pointer", title: "Looking around", text: "Drag one finger to move around the town. Pinch with two fingers to zoom." },
       { icon: "home", title: "Grow your buildings", text: "Every home, block of flats and office in town is yours: tap one to see who lives there and what it pays. Upgrade it and it grows, from little homes up to a glass skyscraper, and every business earns more. A green ⬆ shows the ones you can grow now." },
@@ -52,6 +52,20 @@ export const GUIDE: GuideSection[] = [
       { icon: "fire", title: "Fever", text: "Eight perfect drops in a row: the next six floors count double." },
       { icon: "ice", title: "Special floors", text: "Gold pays more, ice slides fast, gardens widen your tower. Bubbles carry power-ups." },
       { icon: "city", title: "What a tower does", text: "Its people move into Skyhaven and its floors become offices for your businesses." },
+    ],
+  },
+  {
+    title: "New in your city",
+    city: true,
+    rows: [
+      { icon: "target", title: "Pick one", text: "From City Hall level 2, Mayor Pip offers a choice at every level: cash now, or a bonus that lasts for good. Decide later brings it back after a while." },
+      { icon: "home", title: "Neighbors", text: "Where a business stands matters. Homes and a park next door help it earn; a noisy one bothers the homes. A business's card shows its tags." },
+      { icon: "bolt", title: "Big town events", text: "Every 10 to 20 minutes of play: a food festival, a celebrity, a storm or a tour bus. Tap the bubbles for extra cash. Missing one is fine." },
+      { icon: "star", title: "City Album and postcards", text: "Every building, landmark and district you open goes in the album (Me > Album). New places send a postcard, stamped with the sky: sunny, sunset, night, rain or snow." },
+      { icon: "medal", title: "Weekly contest", text: "Leaders > This week: the cities that gained the most people. It starts again every Monday, and the top half wins crystals." },
+      { icon: "gift", title: "Share my city", text: "A postcard of your town to send to friends: on City Hall's level-up card, in Me > Profile and in the scrapbook." },
+      { icon: "crown", title: "The finale and a new island", text: "At City Hall level 11 your town is the Capital of the Sky: a parade, and your city's story. Then sail to a new island: every business earns 25% more there, for good." },
+      { icon: "sparkle", title: "Smooth graphics", text: "Settings > Graphics. Auto picks Smooth by itself on older phones: simpler effects, a steadier picture and a longer battery." },
     ],
   },
 ];

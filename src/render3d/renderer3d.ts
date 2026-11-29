@@ -32,7 +32,7 @@ import { boxFoot, FH, prism } from "./geom";
 import { buildIsland, type IslandAnim } from "./world";
 import { kitVersion } from "./kitmodels";
 import { gfxVersion, setGfxLow } from "./quality";
-import { buildParade, type Parade } from "./parade";
+import { buildParade, type Parade, type ParadeTheme } from "./parade";
 import { buildBigScene, type BigPlace, type BigScene } from "./bigevents";
 import type { BigKind } from "../logic/bigevents";
 import { CITY_LOTS, buildBizCity, lotPos, plotPos, streetFocus, townBounds, type BizCity, type BizStyle } from "./bizcity";
@@ -1493,7 +1493,8 @@ export class Renderer3D {
   private readonly paradeV = new THREE.Vector3();
   private readonly paradeLookAt = { x: 0, z: 0, zoom: 1.9 };
   /** Starts a parade down the town's streets (once the town is there). */
-  startParade(): void { this.paradeAsk = true; }
+  startParade(theme: ParadeTheme = "holiday"): void { this.paradeAsk = true; this.paradeTheme = theme; }
+  private paradeTheme: ParadeTheme = "holiday";
   /** A parade is on its way (asked for, or going by). */
   paradeOn(): boolean { return this.paradeAsk || !!this.parade; }
   /** The camera follows the lead float for `ms`, then the player has it back. */
@@ -1509,7 +1510,7 @@ export class Renderer3D {
       this.paradeAsk = false;
       if (this.parade) this.parade.dispose();
       const route = biz.paradeRoute(44);
-      this.parade = route.length > 1 ? buildParade(route) : null;
+      this.parade = route.length > 1 ? buildParade(route, this.paradeTheme) : null;
     }
     const p = this.parade;
     if (!p) return;
