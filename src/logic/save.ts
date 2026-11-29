@@ -573,12 +573,19 @@ export function migrateLegacy(get: (key: string) => string | null): SaveData | n
   return save;
 }
 
-export function loadSave(storage: Pick<Storage, "getItem"> | null): SaveData {
+/** Where a save that couldn't be read is kept (once), instead of being written over. */
+export const BROKEN_KEY = "skyrise.save.broken";
+
+export function loadSave(storage: (Pick<Storage, "getItem"> & Partial<Pick<Storage, "setItem">>) | null): SaveData {
   if (!storage) return defaultSave();
   const get = (k: string) => { try { return storage.getItem(k); } catch { return null; } };
   const raw = get(SAVE_KEY);
   if (raw) {
-    try { return normalize(JSON.parse(raw)); } catch { /* fall through */ }
+    try { return normalize(JSON.parse(raw)); } catch {
+      // A save cut off half-written (a full phone, the app killed mid-write) isn't thrown
+      // away: the game starts fresh, but the old text is kept so it can still be recovered.
+      try { if (get(BROKEN_KEY) === null) storage.setItem?.(BROKEN_KEY, raw.slice(0, 2e6)); } catch { /* storage full */ }
+    }
   }
   return migrateLegacy(get) ?? defaultSave();
 }
