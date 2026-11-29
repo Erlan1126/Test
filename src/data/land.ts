@@ -37,7 +37,7 @@ export const LAND: LandPlot[] = [
   // them moves for players who already own them.)
   { id: "canal", name: "Canal Quarter", icon: "🛶", what: "An old town of canals joined to the city: gondolas under arched bridges, a clock tower over the piazza and tall painted townhouses", minutes: 150, min: 1.5e10, dir: [-1, 1], y: 0, theme: "canal", slot: 7 },
   { id: "cloud", name: "Cloud Kingdom", icon: "👑", what: "The sky city, floating above: white marble villas with golden domes and a golden palace, reached by a sky lift", minutes: 180, min: 5e10, dir: [-1, -1], y: 30, theme: "cloud", slot: 3 },
-  { id: "crystal", name: "Crystal Spire", icon: "💎", what: "The sky city grows: glowing crystal towers round a giant crystal spire", minutes: 300, min: 2e13, dir: [-1, 0], y: 30.06, theme: "crystal", slot: 4 },
+  { id: "crystal", name: "Crystal Spire", icon: "💎", what: "The sky city grows: glowing crystal towers round a giant crystal spire", minutes: 180, min: 2e13, dir: [-1, 0], y: 30.06, theme: "crystal", slot: 4 },
   { id: "orbit", name: "Orbit Station", icon: "🚀", what: "The top of the sky city: glass domes, a launch pad and a rocket ready to go", minutes: 300, min: 2e14, dir: [0, -1], y: 30.12, theme: "orbit", slot: 5 },
 ];
 
