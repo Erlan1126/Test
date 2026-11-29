@@ -59,6 +59,7 @@ import type { BizBlock } from "../render3d/block";
 import { titleFor } from "../data/titles";
 import { xpNeeded } from "../logic/rules";
 import { missionText } from "../data/missions";
+import { bonusTags, homeNeighborLine, neighborChip, offerChoice } from "./choices";
 import { cityBanner, hallTitle, MAYOR_SVG, mayorAsk, mayorChoice, mayorList, mayorNote, mayorSvg, neighbourNote, setGoalTap } from "./mayor";
 import { formatRecoveryCode, type TeamMate } from "../online";
 import { annexBuilt, annexOpen, annexPrice, buildAnnex, type AnnexPick } from "../logic/annex";
@@ -379,6 +380,15 @@ export class TycoonUI {
     $("ty-era-card").addEventListener("click", e => this.onEraClick(e));
     // The home screen's Tycoon button ticks along while the menu shows.
     setInterval(() => this.homeTick(), 1000);
+    // Mayor Pip's pick-one offers (logic/choices.ts), when the town is quiet.
+    setInterval(() => this.offerChoice(), 5000);
+  }
+
+  /** Pip offers the waiting pick-one in the town, once nothing else is going on (`force`:
+   *  now, whatever the wait). Returns true if it opened. */
+  offerChoice(force = false): boolean {
+    if (!force && (!this.inCity || !$("mayor").hidden || openModalEl() || this.host.hallBusy() || document.body.classList.contains("tabs-open"))) return false;
+    return offerChoice(this.save, () => this.host.persist(), () => this.render(), force);
   }
 
   private get save(): SaveData { return this.host.save; }
@@ -1760,6 +1770,7 @@ export class TycoonUI {
         ${stat(t("People"), fmt(PROP_PEOPLE[lv]))}
       </div>
       <p class="card-perk">🛍️ ${esc(purpose)}</p>
+      ${homeNeighborLine(s, key)}
       <p class="card-info">${esc(info)}</p>
       <div class="card-acts">
         ${max ? "" : job ? `<button type="button" class="card-main building" data-card="pup"><b>🔨 ${esc(fmtLeft(job.end - now))}</b><small>${esc(t("Finish now"))} · 💎${finishPrice(job.end - now)}</small></button>`
@@ -1843,7 +1854,7 @@ export class TycoonUI {
         <span class="bc-meta">⏱ ${esc(t("every {t}", { t: secs(cyc) }))}</span>
         <i class="card-prog"><i></i></i>
       </div>` : ""}
-      ${lease}${growNote}${next}
+      ${lease}${HAS_CITY ? bonusTags(s, b.id) : ""}${growNote}${next}
       ${owned && !noRoom ? `<div class="bc-amt" role="group" aria-label="${esc(t("How many to buy"))}">${amts}</div>` : ""}
       <div class="card-acts">${main}</div>
       ${tiles ? `<div class="bc-tiles">${tiles}</div>` : ""}
@@ -2302,7 +2313,7 @@ export class TycoonUI {
     BUSINESSES.forEach((b, i) => {
       if (opened >= 2 || levelOf(s, b.id) > 0 || !unlockedBusiness(s, i)) return;
       opened++;
-      item(`data-build="biz" data-id="${b.id}"`, iconSvg(b.icon), t("Open the {name}", { name: t(b.name) }), t("A new business: it earns {n} a sale", { n: coins(openPay(s, b, Date.now())) }), costOf(b, 0, 1));
+      item(`data-build="biz" data-id="${b.id}"`, iconSvg(b.icon), t("Open the {name}", { name: t(b.name) }), t("A new business: it earns {n} a sale", { n: coins(openPay(s, b, Date.now())) }) + ((c: string) => (c ? ` · ${c}` : ""))(neighborChip(s, b.id)), costOf(b, 0, 1));
     });
     // The next district for sale.
     const sale = landOnSale(s);

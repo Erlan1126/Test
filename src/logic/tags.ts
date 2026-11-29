@@ -72,7 +72,7 @@ const overlaps = (a: TagIn, b: TagIn, gap: number) =>
 
 /** Which of the bubbles to show. Pinned ones always; the others ranked by kind, then
  *  urgency, then distance to the screen's middle, up to the cap. One that would cover a
- *  bubble already chosen is lifted just above it (twice at most), or else dropped. */
+ *  bubble already chosen is lifted just above it (once at most), or else dropped. */
 export function pickTags(items: readonly TagIn[], o: TagOpts): TagPick {
   const show = items.map(() => false), ys = items.map(it => it.y);
   const cap = o.cap ?? (o.close ? TAG_CAP_CLOSE : TAG_CAP), gap = o.gap ?? -2, top = o.top ?? -Infinity;
@@ -98,11 +98,12 @@ export function pickTags(items: readonly TagIn[], o: TagOpts): TagPick {
     let it = items[i];
     if (!it.pin) {
       if (n >= cap) break;
+      // Lifted once at most: a bubble lifted twice ends up stacked in a tower far above the
+      // building it's about. Still in the way (or lifted past the money bar): dropped.
       let hit = chosen.find(c => overlaps(c, it, gap));
-      for (let tries = 0; hit && tries < 2; tries++) {
+      if (hit) {
         it = { ...it, y: hit.y - hit.h - gap };
-        if (it.y - it.h < top) break;
-        hit = chosen.find(c => overlaps(c, it, gap));
+        hit = it.y - it.h < top ? hit : chosen.find(c => overlaps(c, it, gap));
       }
       if (hit) continue;
     }
