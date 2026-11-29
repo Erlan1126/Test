@@ -60,6 +60,7 @@ function startRun(opts = {}) {
   show("run");
   if (runHud.c) runHud.c.hn = null;   // a new run's hearts don't animate in
   $("runOver").hidden = true; $("runPause").hidden = true; if ($("stageCard")) $("stageCard").hidden = true;
+  { const sp = $("stageProg"); if (sp) delete sp.dataset.n; }   // (the journey bar re-reads your best for this attempt)
   runHud();
   // One render loop only: a retry or a second tap must not start another.
   if (!runLoop.on) { runLoop.on = true; requestAnimationFrame(runLoop); }
@@ -165,14 +166,18 @@ function runHud() {
     const sh = (run.motesGot || 0) / Math.max(1, run.motesTotal || 1), s2 = sh >= 0.4, s3ok = !run.hitsTaken && run.stageT <= par, s3 = sh >= 0.7 && s3ok;
     set("stars", `${s2}${s3}${s3ok}${!!run.cleared}`, () => { const st = $("runStars"); st.hidden = false; const is = st.children; is[0].className = run.cleared ? "on" : ""; is[1].className = s2 ? "on" : ""; is[2].className = s3 ? "on" : s3ok ? "" : "lost"; });
   } else if (run.free) { set("tm", `${runMetres().toLocaleString()} m`, v => { $("runScore").textContent = v; }); set("tcls", "free", () => { $("runScore").className = "score"; $("runStars").hidden = true; }); }
-  else { set("tm", runScore().toLocaleString(), v => { $("runScore").textContent = v; }); set("tcls", "", () => { $("runScore").className = "score"; $("runStars").hidden = true; }); }
+  else {
+    // The Night shift: windows lit is the score; this week's best underneath.
+    set("tm", `${run.lit || 0}/${run.weekBest || 0}`, () => { $("runScore").innerHTML = `${run.lit || 0}<small>windows · week best ${Math.max(run.weekBest || 0, run.lit || 0)}</small>`; });
+    set("tcls", "", () => { $("runScore").className = "score"; $("runStars").hidden = true; });
+  }
   set("li", run.lights, v => { const el = $("runLights"); el.textContent = `✦ ${v}`; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); });
-  { const sp = $("stageProg"); if (sp) { const on = !!run.stageInfo; if (sp.hidden === on) sp.hidden = !on; if (on) { const k = Math.max(0, Math.min(1, (run.px || 0) / (run.stageLen || 1))), w = (k * 100).toFixed(1) + "%"; { const bf = $("jBest"); if (run.bestFlash > 0) { run.bestFlash = Math.max(0, run.bestFlash - 0.02); bf.style.transform = `translateX(-50%) scale(${1 + run.bestFlash * 0.8})`; bf.style.color = "#fff"; } else if (bf.style.color) { bf.style.transform = ""; bf.style.color = ""; } } if (sp.dataset.w !== w) { sp.dataset.w = w; $("stageProgFill").style.width = w; $("jFig").style.left = w; } if (sp.dataset.n !== String(run.stage)) { sp.dataset.n = String(run.stage); $("jName").textContent = typeof stagePerson === "function" ? stagePerson(run.stage)[0] : ""; const bp = run.stageInfo.daily ? 0 : ((stageSave().pct || {})[run.stage] || 0); $("jBest").hidden = !(bp > 0); $("jBest").style.left = bp + "%"; } } } }
+  { const sp = $("stageProg"); if (sp) { const on = !!run.stageInfo; if (sp.hidden === on) sp.hidden = !on; if (on) { const k = Math.max(0, Math.min(1, (run.px || 0) / (run.stageLen || 1))), w = (k * 100).toFixed(1) + "%"; { const bf = $("jBest"); if (run.bestFlash > 0) { bf.style.transform = `translateX(-50%) scale(${1 + run.bestFlash * 0.8})`; bf.style.color = "#fff"; } else if (bf.style.color) { bf.style.transform = ""; bf.style.color = ""; } } if (sp.dataset.w !== w) { sp.dataset.w = w; $("stageProgFill").style.width = w; $("jFig").style.left = w; } if (sp.dataset.n !== String(run.stage)) { sp.dataset.n = String(run.stage); $("jName").textContent = typeof stagePerson === "function" ? stagePerson(run.stage)[0] : ""; const bp = run.stageInfo.daily ? 0 : ((stageSave().pct || {})[run.stage] || 0); $("jBest").hidden = !(bp > 0); $("jBest").style.left = bp + "%"; } } } }
   const maxH = Math.max(run.hearts, run.hard ? 1 : 3 + runUpg("heart"));
   // A lost heart breaks with a little pop; a heart won back pops in.
   if (run.free) set("hearts", "free", () => { $("runHearts").innerHTML = ""; });
   else set("hearts", `${run.hearts}/${maxH}`, () => { const prev = H.hn; H.hn = run.hearts; $("runHearts").innerHTML = Array.from({ length: maxH }, (_, q) => `<i class="${q < run.hearts ? "on" : ""}${prev != null && q === run.hearts && prev > run.hearts ? " broke" : ""}${prev != null && q === run.hearts - 1 && prev < run.hearts ? " back" : ""}"></i>`).join(""); });
-  set("mult", run.free ? "Free swing" : run.stageInfo ? `${run.stageInfo.daily ? "Daily" : `Stage ${run.stageInfo.n}`} · ${Math.max(0, Math.min(100, Math.floor(Math.max(run.pxHi || 0, run.px || 0) / (run.stageLen || 1) * 100)))}%` : `×${run.mult}`, v => { $("runMult").textContent = v; });
+  set("mult", run.free ? "Free swing" : run.stageInfo ? `${run.stageInfo.daily ? "Daily" : `Stage ${run.stageInfo.n}`} · ${Math.max(0, Math.min(100, Math.floor(Math.max(run.pxHi || 0, run.px || 0) / (run.stageLen || 1) * 100)))}%` : runnerTheme(run.px || 0).name, v => { $("runMult").textContent = v; });   /* Night shift: the district you're crossing */
   $("runPower").textContent = run.power ? `${RUNNER_POWERS[run.power.kind].name} ${Math.ceil(run.power.t)}` : "";
 }
 
@@ -423,7 +428,7 @@ let titleRun = null, titleRaf = 0;
 function startTitleRun() {
   // The city behind the home screen is the district you're up to.
   const nx = typeof stageNext === "function" ? stageNext() : 1, dk = Math.min(5, Math.floor((nx - 1) / 10));
-  if (titleRun && titleRun.forceKey !== dk) titleRun = null;
+  if (titleRun && (titleRun.forceKey !== dk || titleRun.forceSky !== stageSky({ n: nx, daily: false }))) titleRun = null;
   if (!titleRun) { const keep = run; titleRun = startRun({ attract: true }); titleRun.forceKey = dk; titleRun.forceTheme = Math.min(4, dk); titleRun.forceSky = stageSky({ n: nx, daily: false }); titleRun.anchors.length = 0; titleRun.blds.length = 0; titleRun.motes.length = 0; titleRun.genX = titleRun.px - 60; { const a0 = { x: titleRun.px + 2, y: 40, kind: "lamp", id: 0 }; titleRun.anchors.push(a0); titleRun.lastA = a0; titleRun.teth = a0; } run = keep; }
   if (!titleRaf) titleRaf = requestAnimationFrame(titleLoop);
 }
