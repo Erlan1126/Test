@@ -70,6 +70,8 @@ export interface TycoonState {
   builders: number;
   /** Builds finished, all time (the City Plan counts them). */
   built: number;
+  /** Golden customers caught, all time (a City Hall goal counts them). */
+  goldenAll?: number;
 }
 
 export type GoalType = "vip" | "buy" | "taps" | "rush" | "build" | "home" | "ask" | "decor" | "talk" | "golden";
@@ -79,7 +81,7 @@ export interface CompanyGoal { t: GoalType; n: number; p: number }
 export const ECONOMY = 2;
 
 export const newTycoon = (): TycoonState =>
-  ({ coins: 0, lifetime: 0, levels: { coffee: 1 }, managers: [], runs: {}, gems: 0, boost: false, last: 0, eras: 0, rankBest: 0, floors: 0, rush: { id: "", until: 0 }, speedups: { day: "", n: 0 }, econ: ECONOMY, fresh: false, tips: 0, goals: { day: "", list: [], bonus: false }, evolved: {}, upgrades: [], advisors: [], picks: 0, vault: 0, boom: 0, reviews: {}, opening: 0, golden: { day: "", n: 0 }, offices: 0, builds: [], builders: 0, built: 0 });
+  ({ coins: 0, lifetime: 0, levels: { coffee: 1 }, managers: [], runs: {}, gems: 0, boost: false, last: 0, eras: 0, rankBest: 0, floors: 0, rush: { id: "", until: 0 }, speedups: { day: "", n: 0 }, econ: ECONOMY, fresh: false, tips: 0, goals: { day: "", list: [], bonus: false }, evolved: {}, upgrades: [], advisors: [], picks: 0, vault: 0, boom: 0, reviews: {}, opening: 0, golden: { day: "", n: 0 }, offices: 0, builds: [], builders: 0, built: 0, goldenAll: 0 });
 
 export const businessById = (id: string): Business | undefined => BUSINESSES.find(b => b.id === id);
 export const levelOf = (s: SaveData, id: string): number => s.tycoon.levels[id] ?? 0;
@@ -133,6 +135,9 @@ export const nextMilestone = (level: number): number | undefined => MILESTONES_A
 export const cycleOf = (b: Business, level: number): number => b.cycle / Math.pow(2, milestonesAt(level));
 /** Coins one cycle pays right now. */
 export const payOf = (s: SaveData, b: Business, now = Date.now()): number => basePay(s, b, now) * (rushOn(s, b.id, now) ? RUSH_MULT : 1);
+/** What a business not open yet would pay a sale once opened (level 1): what its card shows
+ *  right after opening, so the Build sheet promises exactly that. */
+export const openPay = (s: SaveData, b: Business, now = Date.now()): number => b.income * PAY_K * multiplier(s, now) * bizMult(s, b, now);
 /** What one cycle pays without a rush hour (and, unless `live`, without other short boosts). */
 export const basePay = (s: SaveData, b: Business, now = Date.now(), live = true): number =>
   b.income * PAY_K * levelOf(s, b.id) * multiplier(s, now, live) * bizMult(s, b, now, live);
@@ -146,7 +151,8 @@ export const rushOn = (s: SaveData, id: string, now = Date.now()): boolean => s.
 /** Starts a rush hour on a random business the player owns (returns its id, or ""). */
 export function startRush(s: SaveData, now = Date.now(), rnd = Math.random): string {
   const owned = BUSINESSES.filter(b => levelOf(s, b.id) > 0);
-  if (!owned.length || s.tycoon.rush.until > now) return "";
+  // (Never during the grand opening: one boost at a time, so earnings don't spike and drop.)
+  if (!owned.length || s.tycoon.rush.until > now || s.tycoon.opening > now) return "";
   const b = owned[Math.floor(rnd() * owned.length)];
   s.tycoon.rush = { id: b.id, until: now + rushSeconds(s) * 1000 };
   return b.id;
@@ -257,6 +263,13 @@ export function perSecond(s: SaveData, now = Date.now(), rush = true): number {
     if (lv > 0 && s.tycoon.managers.includes(b.id)) n += (rush ? payOf(s, b, now) : basePay(s, b, now, false)) / cycleOf(b, lv);
   }
   return n;
+}
+
+/** The top bar's earnings: the base rate a second (no short boosts: grand opening, boom,
+ *  rush hour, critic's review), and how many times the boosts on now multiply it (1: none). */
+export function rateView(s: SaveData, now = Date.now()): { base: number; boost: number } {
+  const base = perSecond(s, now, false), live = perSecond(s, now);
+  return { base, boost: base > 0 ? live / base : 1 };
 }
 
 /** The price of the next `n` levels. */
@@ -593,6 +606,24 @@ export function doubleAway(s: SaveData, earned: number, awayMs: number, now = Da
 export function starCash(s: SaveData, n: number, now = Date.now()): number {
   return Math.round(n * Math.max(25, perSecond(s, now, false) * 60));
 }
+/** A City Hall level-up's cash is capped at about this many minutes of the company's base
+ *  earnings (never under LEVELUP_FLOOR): enough to feel, never so much that every price in
+ *  town goes trivial at once. */
+export const LEVELUP_MINUTES = 12, LEVELUP_FLOOR = 300;
+/** The cash a City Hall level-up worth `n` stars pays: the stars' cash, capped. */
+export function levelUpCash(s: SaveData, n: number, now = Date.now()): number {
+  if (!(n > 0)) return 0;
+  const cap = Math.max(LEVELUP_FLOOR, rateView(s, now).base * 60 * LEVELUP_MINUTES);
+  return Math.round(Math.min(starCash(s, n, now), cap));
+}
+/** Pays a City Hall level-up (a chapter): capped cash in the city game, stars in the tower
+ *  game. Returns the cash paid. */
+export function payLevelUp(s: SaveData, n: number, now = Date.now()): number {
+  if (!HAS_CITY) return payStars(s, n, now);
+  const c = levelUpCash(s, n, now);
+  earn(s, c);
+  return c;
+}
 /** Pays a reward of `n` stars: cash in the city game, stars in the tower game. Returns the
  *  cash paid (0 when it paid stars). */
 export function payStars(s: SaveData, n: number, now = Date.now()): number {
@@ -613,7 +644,7 @@ export function adDoubleAway(s: SaveData, earned: number): boolean {
 
 /** Goal kinds with three sizes; each pays stars by size, all three a crystal bonus. */
 export const GOAL_TIERS: Record<GoalType, number[]> = { vip: [2, 4, 6], buy: [10, 25, 50], taps: [30, 60, 120], rush: [1, 2, 3], build: [1, 2, 3], home: [1, 2, 3], ask: [1, 2, 2], decor: [1, 2, 3], talk: [2, 4, 6], golden: [1, 2, 3] };
-/** The city game's building goals: finish builds, build or grow homes, help neighbours. */
+/** The city game's building goals: finish builds, build or grow homes, help neighbors. */
 export const BUILD_GOALS: GoalType[] = ["build", "home", "ask"];
 /** City quests, only in the city game: place or move a decoration (once City Hall allows
  *  them), chat with the people walking about, catch golden customers. */
@@ -717,5 +748,6 @@ export function goldenTip(s: SaveData, now = Date.now()): number {
   const cheapest = Math.min(...owned.map(x => costOf(x, levelOf(s, x.id), 1)));
   const n = Math.max(perSecond(s, now, false) * 300, cheapest * 0.4, 250) * tipMult(s);
   earn(s, n);
+  s.tycoon.goldenAll = (s.tycoon.goldenAll ?? 0) + 1;
   return n;
 }

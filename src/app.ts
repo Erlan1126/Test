@@ -1,7 +1,7 @@
 // The game controller: screens, input, the frame loop, and turning drops into effects.
 import { LAND } from "./data/land";
 import { landOnSale } from "./logic/land";
-import { migrateChapters } from "./data/chapters";
+import { claimChapter, migrateChapters } from "./data/chapters";
 import { ANNEX_RANK, RANKS } from "./data/ranks";
 import type { SkylineTower } from "./logic/skyline";
 import { ISLAND_THEMES, type IslandTheme } from "./data/islands";
@@ -79,11 +79,14 @@ import { CITY } from "./data/daily";
 import { BUILD_SPOTS } from "./data/spots";
 import { iconSvg, withIcons } from "./ui/icons";
 import { towerName } from "./data/towernames";
-import { introduce, openMayor, renderMayorStrip } from "./ui/mayor";
+import { hallBanner, hallReward, hallTitle, introduce, openMayor, renderMayorStrip } from "./ui/mayor";
+import { hallUpgradeReady } from "./logic/levelup";
 import { avatarBadge, avatarBadgeFor } from "./data/avatars";
 import type { FriendCity } from "./online";
 import { COIN_SVG, TycoonUI } from "./ui/tycoon";
 import { spinOpen } from "./logic/spin";
+import { dailyMayOpen, gateOpen } from "./logic/gates";
+import { saveMemory } from "./ui/memories";
 import { hallLevel, claimDaily, dailyReward, evolve as evolveBiz, hqFloors, offlineHours, readyStage, stageNow, startBoom, tick as tickTycoon, towerBonus, townRank, unlockedBusiness, cityGrow, townHomes } from "./logic/tycoon";
 import type { BizLot } from "./render3d/bizcity";
 const NO_LOTS: BizLot[] = [];
@@ -282,8 +285,9 @@ export class App implements DailyHost {
     setSkyMode(this.save.settings.sky);
     applyAccess(this.save.settings);
     migrateChapters(this.save);
+    if (this.save.tycoon.tips < 3) this.freshSince = Date.now();
     setLang(resolveLang(this.save.settings.lang));
-    translateDom();
+    translateDom(); this.brandDom();
     refreshMissions(this.save);
     if (!this.save.playerId) this.save.playerId = newPlayerId();
     if (!isSkinUnlocked(this.save, skinById(this.save.skin))) this.save.skin = "glass";
@@ -454,10 +458,10 @@ export class App implements DailyHost {
       vaultFullAt: HAS_CITY && this.save.tycoon.managers.length ? Date.now() + offlineHours(this.save) * 36e5 : undefined,
       holidayEnds: !HAS_CITY && hp && !hp.done ? { at: Date.now() + holidayDaysLeft(hp.h) * 864e5, name: t(hp.h.name), skin: t(skinById(hp.h.skin).name) } : undefined,
       buildDoneAt: HAS_CITY ? (this.save.tycoon.builds ?? []).map(b => b.end).filter(e => e > Date.now()).sort((a, b) => a - b)[0] : undefined,
-      eventEndsAt: HAS_CITY ? cityEventEndsAt(this.save) : undefined,
+      eventEndsAt: HAS_CITY && gateOpen(this.save, "event") ? cityEventEndsAt(this.save) : undefined,
       city: HAS_CITY,
       fireworks: HAS_CITY && playerStarted(this.save),
-      seasonEnds: (() => { const se = seasonInfo(citySeason()), p = seasonPass(this.save); return HAS_CITY && se && p && p.free.length < SP_TIERS.length ? { at: Date.now() + seasonDaysLeft() * 864e5, name: t(se.name) } : undefined; })(),
+      seasonEnds: (() => { const se = seasonInfo(citySeason()), p = seasonPass(this.save); return HAS_CITY && gateOpen(this.save, "season") && se && p && p.free.length < SP_TIERS.length ? { at: Date.now() + seasonDaysLeft() * 864e5, name: t(se.name) } : undefined; })(),
       spin: spinOpen(this.save, HAS_CITY),
       milestone: (() => { const m = HAS_CITY ? nextMilestone(this.save) : undefined, left = m ? m.at - townPeople(this.save) : 0; return m && left > 0 && left <= m.at * 0.15 ? { left, at: m.at } : undefined; })(),
     };
@@ -471,15 +475,16 @@ export class App implements DailyHost {
    *  Returns false on the main menu, where the app goes to the background. */
   /** Nothing else is up: no splash, sheet, Pip, welcome-back card, celebration or level-up. */
   private calm(): boolean {
-    return this.state === "menu" && this.startupShown && !document.getElementById("splash") && !openModalEl() && !this.moving && !this.visiting
+    return this.state === "menu" && this.startupShown && !document.getElementById("splash") && !openModalEl() && !this.moving && !this.visiting && !this.hallBusy()
       && !document.querySelector(".modal:not([hidden]), .overlay:not([hidden]), #evolve:not([hidden])")
       && $("mayor").hidden && $("welcome").hidden && $("levelup").hidden && $("starter").hidden && $("rewards").hidden;
   }
-  private popups: { key: string; run: () => void }[] = [];
+  private popups: { key: string; run: () => void; ready?: () => boolean }[] = [];
   private popTimer = 0;
-  /** Shows a pop-up once the screen is calm, after the ones queued before it. */
-  private queuePopup(key: string, run: () => void): void {
-    if (!this.popups.some(x => x.key === key)) this.popups.push({ key, run });
+  /** Shows a pop-up once the screen is calm, after the ones queued before it. A pop-up with
+   *  its own `ready` also waits for that (the ones behind it don't wait for it). */
+  private queuePopup(key: string, run: () => void, ready?: () => boolean): void {
+    if (!this.popups.some(x => x.key === key)) this.popups.push({ key, run, ready });
     this.pumpPopups();
   }
   private pumpPopups(): void {
@@ -487,11 +492,16 @@ export class App implements DailyHost {
     this.popTimer = window.setTimeout(() => {
       this.popTimer = 0;
       // A beat of calm between two pop-ups, so they never arrive back to back.
-      if (this.calm()) { if (this.calmSince && Date.now() - this.calmSince > 700) { this.calmSince = 0; this.popups.shift()!.run(); } else if (!this.calmSince) this.calmSince = Date.now(); }
+      const i = this.popups.findIndex(x => !x.ready || x.ready());
+      if (i >= 0 && this.calm()) { if (this.calmSince && Date.now() - this.calmSince > 700) { this.calmSince = 0; this.popups.splice(i, 1)[0].run(); } else if (!this.calmSince) this.calmSince = Date.now(); }
       else this.calmSince = 0;
       this.pumpPopups();
     }, 400);
   }
+  /** A pop-up, a card or a sheet is on screen (a toast that would sit on one waits). */
+  popupBusy(): boolean { return !this.calm() || this.tycoon.anyCardOpen() || document.body.classList.contains("tabs-open"); }
+  /** When this session began a brand-new game (0: the game was already going). */
+  private freshSince = 0;
   private calmSince = 0;
   private startupShown = false;
 
@@ -524,10 +534,18 @@ export class App implements DailyHost {
     else if (this.state === "over") this.renderCorners();
   }
 
+  /** The city game is Buildaroo: the page's own words that name the tower game say so. */
+  private brandDom(): void {
+    if (!HAS_CITY) return;
+    $("game").setAttribute("aria-label", t("Buildaroo: your town in the sky. Tap a building to open it, drag to look around."));
+    document.querySelector(".logo")?.setAttribute("aria-label", "Buildaroo");
+    $("install-chip").textContent = t("Install Buildaroo as an app");
+  }
+
   /** The language setting changed: redraws the page's text in the new language. */
   applyLang(): void {
     if (!setLang(resolveLang(this.save.settings.lang))) return;
-    translateDom();
+    translateDom(); this.brandDom();
     this.sheets.rerenderOpen();
     this.daily.rerenderOpen();
     this.tag = "";
@@ -1753,13 +1771,16 @@ export class App implements DailyHost {
     // first sale, the café terrace and the manager. The calendar is in Goals all along.)
     // Pop-ups come one at a time, in this order: the welcome-back card (at launch), then
     // the daily calendar, then Mayor Pip's new chapter (see queuePopup).
-    if (cityHome && this.state === "menu" && this.dailyAuto !== dayKey(0) && this.save.seenFeatures.includes("ty-city") && (this.save.tycoon.tips >= 3 || p.towers >= 4) && giftState(this.save.profile.gift).ready) {
+    // (The city game: from City Hall level 2, and never over a card or a sheet, or in a new
+    // game's first minutes: it waits for a calm moment, or the next session.)
+    const dailyOk = () => HAS_CITY ? dailyMayOpen(this.save, { busy: this.tycoon.anyCardOpen() || document.body.classList.contains("tabs-open"), freshSince: this.freshSince }) : this.save.tycoon.tips >= 3 || p.towers >= 4;
+    if (cityHome && this.state === "menu" && this.dailyAuto !== dayKey(0) && this.save.seenFeatures.includes("ty-city") && (HAS_CITY ? gateOpen(save, "daily") && save.tycoon.tips >= 3 : dailyOk()) && giftState(this.save.profile.gift).ready) {
       this.dailyAuto = dayKey(0);
-      this.queuePopup("daily", () => { if (giftState(this.save.profile.gift).ready) this.showDaily(); });
+      this.queuePopup("daily", () => { if (giftState(this.save.profile.gift).ready) this.showDaily(); }, dailyOk);
     }
     // Mayor Pip's goal strip, and Pip introducing a new chapter once things are calm.
     // (Skyrise too: its home screen shows Pip's tower story, where its chapters are claimed.)
-    renderMayorStrip(save, () => { this.sound.click(); openMayor(save, () => this.persist(), () => this.sound.purchase(), () => this.refresh()); });
+    renderMayorStrip(save, () => { if (HAS_CITY) { this.openStory(); return; } this.sound.click(); openMayor(save, () => this.persist(), () => this.sound.purchase(), () => this.refresh()); });
     // (In the town, Pip's chapter waits until the first steps there are done.)
     // (In the city game the bottom card is the one guide: it shows the City Plan, and the
     // City Hall opens Pip's chapter. Pip doesn't pop up on his own after the welcome.)
@@ -2050,7 +2071,7 @@ export class App implements DailyHost {
   private cafeCache: { key: string; val: BizCafe | null } = { key: "", val: null };
   /** The café loop's pieces for the 3D town (the same object until something changes). */
   private bizCafe(): BizCafe | null {
-    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed]);
+    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed]);
     if (key !== this.cafeCache.key) {
       const sk = c.starter ? skinById(c.starter.s) : null;
       const look = (tw: StarterTower) => { const k = skinById(tw.s); return { b: tw.b, floors: k.floors, glass: k.glass, slab: k.slab, lit: k.lit[0] ?? "#ffd99a", pts: shapeById(tw.h).pts }; };
@@ -2066,8 +2087,8 @@ export class App implements DailyHost {
           decor: [...this.save.decor],
           season: citySeason(),
           placed: placedMap(this.save),
-          rank: townRank(this.save),
-          hall: hallLevel(this.save),
+          rank: this.hallHold ? this.hallHold.rank : townRank(this.save),
+          hall: this.hallHold ? this.hallHold.hall : hallLevel(this.save),
           grow: cityGrow(this.save),
           homes: townHomes(this.save),
           annex: this.save.annex.pick || (townRank(this.save) >= ANNEX_RANK ? "ghost" : ""),
@@ -2216,7 +2237,7 @@ export class App implements DailyHost {
    *  (The weekly league was folded into the weekly tournament: one weekly competition.) */
   private waitingRewards(now: number): string[] {
     const save = this.save, out: string[] = [];
-    if (playerStarted(save) && giftState(save.profile.gift).ready) out.push(t("🎁 Open your daily gift"));
+    if (playerStarted(save) && gateOpen(save, "daily") && giftState(save.profile.gift).ready) out.push(t("🎁 Open your daily gift"));
     const rent = isOpen(save, "city") ? rentWaiting(save, now) : 0;
     if (rent >= 1) out.push(t("🏦 Collect {n} ★ of rent", { n: fmt(rent) }));
     if (chestReady(save, now)) out.push(t("🧰 Open today's chest"));
@@ -2270,9 +2291,10 @@ export class App implements DailyHost {
   private collectAll(): void {
     this.sound.ensure();
     // Today's gift opens the calendar (the rest is collected after it).
-    if (giftState(this.save.profile.gift).ready && playerStarted(this.save)) { this.showDaily(); return; }
+    if (giftState(this.save.profile.gift).ready && playerStarted(this.save) && gateOpen(this.save, "daily")) { this.showDaily(); return; }
     const save = this.save, lines: string[] = [];
-    const gift = this.sheets.claimGift();
+    // (The daily gift waits for its calendar, which opens with City Hall level 2.)
+    const gift = gateOpen(save, "daily") ? this.sheets.claimGift() : null;
     if (gift) {
       lines.push(t("🎁 Day {day} gift · +{n} ★", { day: gift.day, n: gift.stars }));
       for (const name of gift.trophies) lines.push(t("🏅 Trophy: {name} · +1 ★", { name }));
@@ -2994,15 +3016,93 @@ export class App implements DailyHost {
   canCity(): boolean { return HAS_CITY && this.renderer instanceof Renderer3D && !this.visiting; }
   setBizFocus(on: boolean): void { this.bizFocus = on; }
   openStory(): void {
+    if (this.hallParty) return;
     this.sound.click();
-    // A City Hall level-up: the camera flies to the City Hall while the banner plays.
-    openMayor(this.save, () => this.persist(), () => { this.sound.purchase(); window.setTimeout(() => this.sound.firework(), 500); if (HAS_CITY) this.visitLandmark(-4, 2800); }, () => this.refresh());
+    // A City Hall level-up: its own celebration at the hall (see hallLevelUp).
+    if (hallUpgradeReady(this.save)) { this.hallLevelUp(); return; }
+    openMayor(this.save, () => this.persist(), () => { this.sound.purchase(); window.setTimeout(() => this.sound.firework(), 500); }, () => this.refresh());
+  }
+
+  // ---------- The City Hall's level-up ----------
+  /** The level (and rank) the town still shows while the celebration hasn't swapped the hall. */
+  private hallHold: { hall: number; rank: number } | null = null;
+  private hallParty = false;
+  /** Until when the screen stays quiet after the level-up's card (no pop-ups, no notes). */
+  private hallQuietUntil = 0;
+  hallBusy(): boolean { return this.hallParty || Date.now() < this.hallQuietUntil; }
+  /** The City Hall goes up a level: the camera flies to the hall with the buttons out of the
+   *  way, the old building sinks into a cloud of dust and the new one rises in its place, then
+   *  confetti, fireworks and a fanfare, and one card with the new title, the reward, what
+   *  opens and the next goals. (With reduced motion: a fade instead of the flight.) The
+   *  reward is claimed (and saved) first, so closing the game half way loses nothing, and a
+   *  second tap can't claim it twice. */
+  hallLevelUp(): void {
+    const s = this.save;
+    if (this.hallParty || !hallUpgradeReady(s)) return;
+    const from = hallLevel(s), rankFrom = townRank(s), lv = from + 1;
+    const r = claimChapter(s);
+    if (!r) return;
+    this.tycoon.rankQuiet();
+    this.persist();
+    track("hall_level", { level: lv }, false);
+    this.hallParty = true;
+    this.hallHold = { hall: from, rank: rankFrom };
+    this.tycoon.partyStart();
+    document.body.classList.add("hall-party");
+    const r3 = this.renderer instanceof Renderer3D ? this.renderer : null;
+    const fly = !this.calmMotion && !!r3 && this.canCity() && this.visitLandmark(-4, 600000);
+    const swap = () => { this.hallHold = null; this.refresh(); };
+    const cheer = () => {
+      this.sound.win(); this.sound.cheer();
+      vibrate(s.settings.vibrate, [20, 40, 20, 40, 30]);
+      fireworks(5, () => this.sound.firework());
+      confetti();
+    };
+    const card = () => {
+      document.body.classList.remove("hall-party");
+      hallReward(s, lv, r, () => {
+        if (fly) this.visitLandmark(-4, 1);
+        this.hallParty = false;
+        this.hallQuietUntil = Date.now() + 15000;
+        this.persist();
+        this.refresh();
+      });
+      this.persist();
+    };
+    let fade: HTMLElement | null = null;
+    const steps: [number, () => void][] = fly ? [
+      [0, () => this.sound.whoosh()],
+      [1300, () => { r3!.hallSink(800); this.sound.thunder(); vibrate(s.settings.vibrate, [40]); }],
+      [2150, swap],
+      [3250, () => { cheer(); this.sound.tada(); }],
+      [3500, () => { hallBanner(lv, s.cityName, t(hallTitle(lv))); try { saveMemory(townRank(s), this.townPicture()); } catch { /* no picture */ } }],
+      [4300, () => { r3!.hallCheer(false); fireworks(3, () => this.sound.firework()); }],
+      [5700, card],
+    ] : [
+      // Reduced motion (or no 3D town): a gentle fade, the new hall, the fanfare, the card.
+      [0, () => { fade = document.createElement("div"); fade.className = "hall-fade"; document.body.appendChild(fade); requestAnimationFrame(() => fade?.classList.add("on")); }],
+      [700, swap],
+      [900, () => { fade?.classList.remove("on"); this.sound.win(); vibrate(s.settings.vibrate, [20, 40, 20]); }],
+      [1700, () => { fade?.remove(); card(); }],
+    ];
+    // (Run off the clock rather than timers, so a frozen clock freezes the whole moment.)
+    const t0 = performance.now();
+    let next = 0;
+    const timer = window.setInterval(() => {
+      const el = performance.now() - t0;
+      while (next < steps.length && el >= steps[next][0]) steps[next++][1]();
+      if (next >= steps.length) window.clearInterval(timer);
+    }, 40);
   }
   bizResident(): [number, number] | null { return this.renderer instanceof Renderer3D ? this.renderer.bizResident() : null; }
   bizPan(dx: number, dy: number): void { if (this.renderer instanceof Renderer3D) this.renderer.bizPan(dx, dy); }
   bizZoom(f: number): void { if (this.renderer instanceof Renderer3D) this.renderer.bizZoom(f); }
+  bizZoomNow(): number { return this.renderer instanceof Renderer3D ? this.renderer.bizZoomNow() : 1; }
   bizPanEnd(): void { if (this.renderer instanceof Renderer3D) this.renderer.bizPanEnd(); }
   bizHold(): void { if (this.renderer instanceof Renderer3D) this.renderer.bizHold(); }
+  paradeStart(): void { if (this.renderer instanceof Renderer3D) this.renderer.startParade(); }
+  paradeWatch(ms: number): void { if (this.renderer instanceof Renderer3D) this.renderer.watchParade(ms); }
+  paradeHit(x: number, y: number): number { return this.renderer instanceof Renderer3D ? this.renderer.paradeHit(x, y) : -1; }
   visitLandmark(rank: number, ms: number): boolean { return this.renderer instanceof Renderer3D ? this.renderer.visitLandmark(rank, ms) : false; }
   weatherNow(): string { return this.renderer.weather.kind; }
   bizTalk(k: number): void { if (this.renderer instanceof Renderer3D) this.renderer.bizTalk(k); }
@@ -3045,6 +3145,7 @@ export class App implements DailyHost {
   bizScreen(i: number, height: number): { base: [number, number]; top: [number, number] } | null {
     return this.renderer instanceof Renderer3D ? this.renderer.bizScreen(i, height) : null;
   }
+  bizPulse(id: string, kind: "buy" | "speed" | "hire"): void { if (this.renderer instanceof Renderer3D) this.renderer.bizPulse(id, kind); }
 
   /** While a full menu covers the town, it's drawn a few times a second instead of every
    *  frame: nothing behind the sheet needs to be smooth, and the phone stays cool. */

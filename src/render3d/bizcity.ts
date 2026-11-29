@@ -20,11 +20,16 @@ import { PROP_PEOPLE } from "../data/props";
 import { hydrant, mailbox, plazaPiece, roundCenter, seatPiece, type DecoKit } from "./streetdecor";
 import { NatureBatch, gardenGeometry, natureMaterial, treeGeo, type TreeKind } from "./trees";
 import { buildCityHall } from "./cityhall";
+import { ALL, BEACH, C, CELLS, CITY_LOTS, DIST_GAP, DIST_H, DIST_N, CIVIC, CIVIC_IN, HALL_PLAZA, HALL_SCALE, ISLAND_PAD, NEIGH, NEIGH_PARK, OFF, PARKS, PLAZA, PLOT, cellXZ, distEdge, grow, hallSpot, insidePoly, isCivic, onHall, growGrid, landJoin, landPrev, landSpot, makeOutline } from "./townplan";
+export { CITY_LOTS, landJoin, landPrev, landSpot };
 import { buildHouse, houseDesign, type HouseKit } from "./houses";
 import { isRushHour, isWeekendNight } from "../data/season";
 import { bandstand, blossomArch, blossomTree, festivalUmbrellas, holidayTree, lampLights, nightMarket, pumpkins, snowmen } from "./winter";
 import { seasonInfo } from "../data/season";
 import { buildPlaced, type PlaceKit } from "./placemodels";
+import { fillLot, fillerAt, type FillKind, type FillKit } from "./lotfill";
+import { lotsFor } from "../logic/props";
+import { hallNeed } from "../logic/tycoon";
 
 /** One lot: its business, colors, stage and whether it's open, for lease or still locked. */
 export interface BizLot {
@@ -77,7 +82,6 @@ export interface BizLive {
  *  the camera sees two faces of every building). The blocks run in a band toward you: the
  *  first business at the far end, the next ones fanning out, a plaza at the entrance. The
  *  oldest (tallest) buildings stand at the back, so they never hide the newer ones. */
-const C = 7.6;
 /** Half a street's width (each block's own side of it): streets are 2.4 wide. */
 const ROAD = 1.2;
 /** Every block's curb corner radius; the sidewalk's is 0.1 less, and a lot's lawn sits an even
@@ -127,19 +131,6 @@ const sPath = (h: number, flip = false): [number, number][] => {
   const f = flip ? -1 : 1;
   return [[-h * f, -h], [-h * 0.2 * f, -h * 0.45], [h * 0.25 * f, h * 0.05], [-h * 0.05 * f, h * 0.55], [h * 0.6 * f, h]];
 };
-const CELLS: [number, number][] = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [2, 3], [3, 3]];
-/** How many businesses stand in the town itself (the rest are the districts'). */
-export const CITY_LOTS = CELLS.length;
-const PARKS: [number, number][] = [[4, 3], [3, 4]];
-const PLAZA: [number, number] = [4, 4];
-/** The plot beside the Coffee Cart where the player's first tower stands. */
-const PLOT: [number, number] = [-1, 0];
-/** The neighborhoods round the business district: blocks of homes, flats and corner shops
- *  (and a park or two), so the town is a real city with downtown in the middle. */
-const NEIGH: [number, number][] = [[2, 0], [0, 2], [3, 1], [1, 3], [4, 2], [2, 4], [5, 3], [3, 5], [5, 4], [4, 5], [3, 0], [0, 3], [-1, 1], [5, 2]];
-/** Which of those are little parks instead of homes. */
-const NEIGH_PARK = new Set(["3,0", "0,3", "5,4"]);
-const ALL = [...CELLS, ...PARKS, PLAZA, PLOT, ...NEIGH];
 /** Neighbouring blocks joined into one longer block (no street between them, a walking
  *  street with trees and benches instead), so the town isn't a plain checkerboard: the two
  *  parks and the plaza make one big central park, and some homes share a block with a park. */
@@ -383,16 +374,12 @@ function softBlob(): THREE.Texture {
 const ANNEX_S = 2.0;
 /** Cottage walls and roofs on the island's outskirts. */
 const COTTAGE: [string, string][] = [["#fff4e0", "#e2453c"], ["#e8f4ff", "#3f6fd0"], ["#fff0f5", "#ff7aa8"], ["#f4fff0", "#3fae5a"], ["#fffbe0", "#b8583a"]];
-/** The back of the island: a beach and a stretch of sea (no streets). */
-const BEACH: [number, number][] = [[-1, -1], [0, -1], [-1, -2]];
 /** The starter tower's spot (local to the district), for the camera and its bubble. */
 export function plotPos(): { x: number; z: number } { const c = cellXZ(PLOT); return { x: c.x + TOWER_AT.x, z: c.z + TOWER_AT.z }; }
 /** The starter tower's spot in its plot (the back corner: the front is for the neighborhood),
  *  and how far its front door is from the plot's center. */
 const TOWER_AT = { x: -0.55, z: -0.55 }, TOWER_S = 1.15;
 const doorZ = TOWER_AT.z + TOWER_S * 1.02 + 0.02;
-const OFF = 2 * C;
-const cellXZ = ([gx, gz]: [number, number]) => ({ x: gx * C - OFF, z: gz * C - OFF });
 const U = new THREE.Vector3(Math.SQRT1_2, 0, Math.SQRT1_2);
 
 /** Where each lot stands (local to the district) and which way its front faces. */
@@ -409,54 +396,6 @@ const landSeen = new Set<string>();
 /** Each property's level as last built (so an upgrade animates once). */
 const propsSeen: Record<string, number> = {};
 let landBuiltOnce = false;
-/** Land next to the island (data/land.ts): its middle and size, on sale (floating a little way
- *  off the edge) or bought (joined to the island, overlapping its edge). */
-const DIST_N = 4, DIST_H = (DIST_N / 2) * C + 3.2, DIST_GAP = 6;
-/** How far a district's (rounded-square) coast is from its middle in direction (dx, dz). */
-const distEdge = (dx: number, dz: number) => DIST_H / Math.pow(Math.pow(Math.abs(dx), 4) + Math.pow(Math.abs(dz), 4), 0.25);
-const LAND_R = DIST_H;
-const landCache = new Map<string, { x: number; z: number; r: number; y: number }>();
-/** The sky city's first island (the first district above the ground), in LAND's order. */
-const SKY0 = LAND.findIndex(l => l.y > 0);
-/** What a district joins (-1: the town): the sky city's later islands join its first. */
-export const landPrev = (k: number) => (k <= SKY0 || LAND[k]?.y === 0 ? -1 : SKY0);
-export function landSpot(k: number, bought: boolean): { x: number; z: number; r: number; y: number } {
-  const key = `${k}|${bought}`;
-  let v = landCache.get(key);
-  if (!v) {
-    // One city: the Harbor District, Garden Hills, Downtown and the Beach Resort join the
-    // town's own land on its sides and its front corner (overlapping its edge, no gap and no
-    // bridge); the sky districts
-    // float together as one sky city above and behind the town, side by side, the first
-    // straight behind it (reached by a sky lift), the next two beside it.
-    void bought;
-    const hull = islandOutline(ISLAND_PAD, true), cx = hull.reduce((a, p) => a + p[0], 0) / hull.length, cz = hull.reduce((a, p) => a + p[1], 0) / hull.length;
-    const exit = (dx: number, dz: number) => { let t = 0; while (t < 300 && insidePoly(hull, cx + dx * t, cz + dz * t)) t += 0.25; return t; };
-    if (LAND[k].y === 0) {
-      // (On the town's own street grid: its blocks line up with the town's, so the streets run
-      // straight on from one to the other; pushed out a block at a time until it's clear of
-      // the town's blocks. A corner district, set off diagonally, goes out by its corner.)
-      const [dx0, dz0] = LAND[k].dir, dl = Math.hypot(dx0, dz0) || 1, dx = dx0 / dl, dz = dz0 / dl, out = exit(dx, dz) + distEdge(dx, dz) - 4.5;
-      const snap = (q: number) => (Math.round((q + OFF) / C - 0.5) + 0.5) * C - OFF;
-      let x = snap(cx + dx * out), z = snap(cz + dz * out);
-      // (Clear of the town's blocks and of the ground districts before it, a street apart.)
-      const hits = () => [...ALL, ...BEACH].some(c => { const p = cellXZ(c); return Math.abs(p.x - x) < 2 * C - 0.1 && Math.abs(p.z - z) < 2 * C - 0.1; })
-        || LAND.some((l2, k2) => k2 < k && l2.y === 0 && (() => { const o = landSpot(k2, true); return Math.abs(o.x - x) < 5 * C - 0.1 && Math.abs(o.z - z) < 5 * C - 0.1; })());
-      for (let q = 0; q < 12 && hits(); q++) { x += Math.sign(dx) * C; z += Math.sign(dz) * C; }
-      v = { x, z, r: LAND_R, y: LAND[k].y };
-    } else {
-      const bx = -Math.SQRT1_2, bz = -Math.SQRT1_2, out = exit(bx, bz) + DIST_H * 1.35 + 6;
-      const sx = cx + bx * out, sz = cz + bz * out, step = 2 * DIST_H * 0.97;
-      const [dx, dz] = k === SKY0 ? [0, 0] : LAND[k].dir;
-      v = { x: sx + dx * step, z: sz + dz * step, r: LAND_R, y: LAND[k].y };
-    }
-    landCache.set(key, v);
-  }
-  return v;
-}
-/** How a district joins the city: "ground" (on the town's land), "lift" (the sky city's
- *  first island, a sky lift up from the town) or "sky" (beside the sky city's first island). */
-export const landJoin = (k: number): "ground" | "lift" | "sky" => (LAND[k]?.y === 0 ? "ground" : k === SKY0 ? "lift" : "sky");
 /** How far the island reaches on screen: across (t, screen x) and into the screen (s), local
  *  units. `core`: just the town and its verge (what the camera frames), not the countryside. */
 const boundsCache = new Map<boolean, { tMin: number; tMax: number; sMin: number; sMax: number }>();
@@ -545,12 +484,21 @@ export interface BizCity {
   homes(): { x: number; z: number; top: number; key: string; y: number }[];
   /** Where a district business stands (its building or its lot for lease), or null. */
   bizAt(i: number): { x: number; z: number; y: number; top: number } | null;
+  /** A town business's own building group (for a bounce when it's bought), if it has one. */
+  lotGroup(id: string): THREE.Group | undefined;
+  /** The City Hall's group (its building on the square), for its level-up, or null. */
+  hall(): THREE.Group | null;
   /** Everything else worth a tap: city blocks, parks, landmarks, district sights. */
   sights(): Sight[];
   /** The building designs standing in the town ("level:design"). */
   designs(): string[];
   /** Where walker k is now (for a resident's speech bubble), or null. */
   walker(k: number): THREE.Vector3 | null;
+  /** The holiday parade's route along the streets (points about 0.3 apart, town space), up
+   *  to `want` long; empty when the town has no streets yet. */
+  paradeRoute(want: number): THREE.Vector3[];
+  /** Closes the streets to traffic (the parade is on) or opens them again. */
+  paradeQuiet(on: boolean): void;
 }
 
 /** A building or place in the city the player can tap to see what it is. `kind` says what
@@ -838,6 +786,13 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const kind = kinds[sd % kinds.length];
     return treeGeo(kind, x, y, z, s * (kind === "palm" ? 0.92 : 1), sd);
   };
+  // What stands on the lots nobody has built on yet (lotfill.ts): lots for sale, building
+  // sites, parks, car parks, markets, gardens and courts. The glow under a lot for sale
+  // breathes gently (one material for all of them).
+  const saleGlow = own(std("#fff0a8", { roughness: 0.9, emissive: 0xffd23a, emissiveIntensity: 0.35 }));
+  saleGlow.userData.dynamic = true;
+  saleGlow.polygonOffset = true; saleGlow.polygonOffsetFactor = -1; saleGlow.polygonOffsetUnits = -2;
+  const fillKit: FillKit = { c: (c, r = 0.7, m = 0) => mats.c(c, r, m), slab: lotSlab, grass: grass2, pave, earth, water, wood, metal, stone, tree: (x, z, s, seed) => parkTree(x, z, s, seed), natureM, saleGlow };
   const tree = (x: number, z: number, s = 1, y = 0.2) => {
     blob(x, z, 0.62 * s, y);
     const tk = Math.abs(Math.round(x * 7 + z * 13));
@@ -945,7 +900,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const outer = gridOut;
   const outerSet = new Set(outer.map(c => `${c[0]},${c[1]}`));
   /** Whether a point is on the city grid's blocks or a district (not countryside). */
-  const inGrid = (x: number, z: number, m = 0.4) => inDist(x, z, m) || outer.some(c => { const p = cellXZ(c); return Math.abs(x - p.x) < C / 2 + m && Math.abs(z - p.z) < C / 2 + m; });
+  const inGrid = (x: number, z: number, m = 0.4) => inDist(x, z, m) || onHall(x, z, 0, m) || outer.some(c => { const p = cellXZ(c); return Math.abs(x - p.x) < C / 2 + m && Math.abs(z - p.z) < C / 2 + m; });
   // The grid's streets: the same asphalt, curb and sidewalk as the town's, with markings on
   // every street between two blocks.
   {
@@ -958,15 +913,15 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       const distAt = (gx: number, gz: number) => { const p = cellXZ([gx, gz]); return inDist(p.x, p.z, -0.1); };
       for (const [a, b, along] of [[1, 0, "z"], [0, 1, "x"]] as const) {
         const n = `${cell[0] + a},${cell[1] + b}`;
-        if (outerSet.has(n) || inAllO(cell[0] + a, cell[1] + b) || distAt(cell[0] + a, cell[1] + b)) markStreet(add, x + a * q, z + b * q, along, C - 0.6);
+        if (outerSet.has(n) || inAllO(cell[0] + a, cell[1] + b) || isCivic(cell[0] + a, cell[1] + b) || distAt(cell[0] + a, cell[1] + b)) markStreet(add, x + a * q, z + b * q, along, C - 0.6);
       }
-      for (const [a, b, along] of [[-1, 0, "z"], [0, -1, "x"]] as const) if (inAllO(cell[0] + a, cell[1] + b) || distAt(cell[0] + a, cell[1] + b)) markStreet(add, x + a * q, z + b * q, along, C - 0.6);
+      for (const [a, b, along] of [[-1, 0, "z"], [0, -1, "x"]] as const) if (inAllO(cell[0] + a, cell[1] + b) || isCivic(cell[0] + a, cell[1] + b) || distAt(cell[0] + a, cell[1] + b)) markStreet(add, x + a * q, z + b * q, along, C - 0.6);
       // Where the city ends (no street beyond): the last half street is a sidewalk with a curb,
       // not asphalt running out onto the grass.
       const beachSet = BEACH.some(c => c[0] === cell[0] && c[1] === cell[1] - 1);
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const nx2 = cell[0] + a, nz2 = cell[1] + b;
-        if (outerSet.has(`${nx2},${nz2}`) || inAllO(nx2, nz2) || distAt(nx2, nz2) || (b === -1 && beachSet)) continue;
+        if (outerSet.has(`${nx2},${nz2}`) || inAllO(nx2, nz2) || isCivic(nx2, nz2) || distAt(nx2, nz2) || (b === -1 && beachSet)) continue;
         const ex = x + a * (C / 2 - ROAD / 2), ez = z + b * (C / 2 - ROAD / 2), w = a ? ROAD : C, d = a ? C : ROAD;
         add(new THREE.BoxGeometry(w, 0.2, d).translate(ex, 0.1, ez), walk);
         add(new THREE.BoxGeometry(a ? 0.14 : C, 0.22, a ? C : 0.14).translate(x + a * (C / 2 - 0.07), 0.11, z + b * (C / 2 - 0.07)), curb);
@@ -1047,7 +1002,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // Parks with a lake on the big open stretches of the island (between the town and the
   // districts): found by looking for the spots furthest from any street, district or shore.
   const parks: { x: number; z: number; r: number }[] = [];
-  let hallAt: { x: number; z: number } | null = null, hallTop = 3;
+  let hallAt: { x: number; z: number } | null = null, hallTop = 3, hallG: THREE.Group | null = null;
   {
     const clear = (x: number, z: number) => {
       let d = Infinity;
@@ -1057,22 +1012,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       for (let m = 1; m < d && m < 14; m += 1) if (!insidePoly(hull, x, z, m)) { d = Math.min(d, m - 1); break; }
       return d;
     };
-    // The City Hall's square: on the grid, the block nearest the middle of town; otherwise
-    // the open spot nearest the middle of town with room round it.
-    if (outer.length) {
-      const tcx = ALL.reduce((a, c) => a + cellXZ(c).x, 0) / ALL.length, tcz = ALL.reduce((a, c) => a + cellXZ(c).z, 0) / ALL.length;
-      let bestD = Infinity;
-      for (const c of outer) { const p = cellXZ(c), d = Math.hypot(p.x - tcx, p.z - tcz); if (d < bestD) { bestD = d; hallAt = { x: p.x, z: p.z }; } }
-    } else {
-      const tcx = ALL.reduce((a, c) => a + cellXZ(c).x, 0) / ALL.length, tcz = ALL.reduce((a, c) => a + cellXZ(c).z, 0) / ALL.length;
-      const hx0 = Math.min(...hull.map(p => p[0])), hx1 = Math.max(...hull.map(p => p[0])), hz0 = Math.min(...hull.map(p => p[1])), hz1 = Math.max(...hull.map(p => p[1]));
-      let bestD = Infinity;
-      for (let x = hx0; x <= hx1; x += 1) for (let z = hz0; z <= hz1; z += 1) {
-        if (!insidePoly(hull, x, z) || clear(x, z) < 3.4) continue;
-        const d = Math.hypot(x - tcx, z - tcz);
-        if (d < bestD) { bestD = d; hallAt = { x, z }; }
-      }
-    }
+    // The City Hall's square: one fixed spot for the whole game (townplan.ts), so it never
+    // moves as the city grows; the grid, the districts and the countryside keep clear of it.
+    hallAt = { x: hallSpot().x, z: hallSpot().z };
     if (false as boolean) {
       const hx0 = Math.min(...hull.map(p => p[0])), hx1 = Math.max(...hull.map(p => p[0])), hz0 = Math.min(...hull.map(p => p[1])), hz1 = Math.max(...hull.map(p => p[1]));
       const cand: { x: number; z: number; r: number }[] = [];
@@ -1081,7 +1023,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       for (const c of cand) { if (parks.length >= 3) break; if (hallAt && Math.hypot(hallAt.x - c.x, hallAt.z - c.z) < c.r + 4) continue; if (parks.every(p => Math.hypot(p.x - c.x, p.z - c.z) > p.r + c.r + 2)) parks.push({ ...c, r: Math.min(c.r, 11) }); }
     }
   }
-  const inPark = (x: number, z: number) => parks.some(p => Math.hypot(x - p.x, z - p.z) < p.r) || (!!hallAt && Math.hypot(x - hallAt.x, z - hallAt.z) < 3.4);
+  const inPark = (x: number, z: number) => parks.some(p => Math.hypot(x - p.x, z - p.z) < p.r) || onHall(x, z, 0, 0.3);
   // (Nothing of the countryside's goes on the land the player bought: that's for its own build.)
   const onLand = (x: number, z: number) => landBuilt.some(sp => Math.abs(x - sp.x) < DIST_H + 0.6 && Math.abs(z - sp.z) < DIST_H + 0.6) || nearLink(x, z) || inPark(x, z);
   // The road from the town's streets out to the first island's bridge (once it's for sale or
@@ -1125,7 +1067,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     // (Even steps, about 1.1 apart, so the curve reads as one smooth road.)
     const even: [number, number][] = [];
     for (let i = 0; i < ringR.length; i++) { const a = ringR[i], b = ringR[(i + 1) % ringR.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d < L; d += 1.1) even.push([a[0] + ((b[0] - a[0]) * d) / L, a[1] + ((b[1] - a[1]) * d) / L]); }
-    const okAt = (x: number, z: number) => insidePoly(hull, x, z, 1.6) && z > beachZ + 1.2 && !landBuilt.some(sp => Math.abs(x - sp.x) < DIST_H + 0.8 && Math.abs(z - sp.z) < DIST_H + 0.8) && !parks.some(p => Math.hypot(x - p.x, z - p.z) < p.r) && !(hallAt && Math.hypot(x - hallAt.x, z - hallAt.z) < 3.6) && !ALL.some(c => { const q = cellXZ(c); return Math.abs(x - q.x) < C / 2 + 1.4 && Math.abs(z - q.z) < C / 2 + 1.4; });
+    const okAt = (x: number, z: number) => insidePoly(hull, x, z, 1.6) && z > beachZ + 1.2 && !landBuilt.some(sp => Math.abs(x - sp.x) < DIST_H + 0.8 && Math.abs(z - sp.z) < DIST_H + 0.8) && !parks.some(p => Math.hypot(x - p.x, z - p.z) < p.r) && !onHall(x, z, 0, 0.3) && !ALL.some(c => { const q = cellXZ(c); return Math.abs(x - q.x) < C / 2 + 1.4 && Math.abs(z - q.z) < C / 2 + 1.4; });
     for (let i = 0; i < even.length; i++) {
       const a = even[i], b = even[(i + 1) % even.length];
       if (!okAt(a[0], a[1]) || !okAt(b[0], b[1])) continue;
@@ -1141,18 +1083,64 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // dome and statue, and at last a grand capitol with a beacon). Tap it for Mayor Pip's story.
   if (hallAt) {
     const { x: hx, z: hz } = hallAt, rk = cafe.hall ? Math.min(6, Math.round((cafe.hall - 1) * 0.6)) : cafe.rank ?? 0, H = new THREE.Group();
-    const T = (geo: THREE.BufferGeometry, m: THREE.Material) => H.add(new THREE.Mesh(geo, m));
+    // ---- The civic block: a whole 2 by 2 block of the grid, the hall's own square ----
+    // Streets round it like any block's (half a street on its side of the line) where there
+    // is a block across the street; where the city hasn't reached yet, a sidewalk and a curb
+    // to the grass (the streets grow round it later). Never a street through it.
+    {
+      const blockAt = (gx: number, gz: number) => ALL.some(c => c[0] === gx && c[1] === gz) || outerSet.has(`${gx},${gz}`) || (() => { const p = cellXZ([gx, gz]); return inDist(p.x, p.z, -0.1); })();
+      for (const cell of CIVIC) {
+        const { x, z } = cellXZ(cell);
+        add(new THREE.BoxGeometry(C, 0.1, C).translate(x, 0.0, z), road);
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const nx2 = cell[0] + a, nz2 = cell[1] + b;
+          if (isCivic(nx2, nz2)) continue;
+          // (A town or grid block across the street: the street between them, its markings
+          // drawn once, here for the town's blocks, by the grid's own blocks for theirs.)
+          if (blockAt(nx2, nz2)) {
+            if (ALL.some(c => c[0] === nx2 && c[1] === nz2)) markStreet(add, x + a * q, z + b * q, a ? "z" : "x", C - 0.6);
+            continue;
+          }
+          const ex = x + a * (C / 2 - ROAD / 2), ez = z + b * (C / 2 - ROAD / 2), w = a ? ROAD : C, d = a ? C : ROAD;
+          add(new THREE.BoxGeometry(w, 0.2, d).translate(ex, 0.1, ez), walk);
+          add(new THREE.BoxGeometry(a ? 0.14 : C, 0.22, a ? C : 0.14).translate(x + a * (C / 2 - 0.07), 0.11, z + b * (C / 2 - 0.07)), curb);
+        }
+      }
+      // The block itself: a curb and a sidewalk all round, the same as every block's.
+      const B = CIVIC_IN * 2;
+      add(roundSlab(B + 0.24, B + 0.24, BLOCK_R + 0.12, 0.056).translate(hx, 0, hz), gutterM);
+      add(roundSlab(B, B, BLOCK_R, 0.18).translate(hx, 0, hz), curb);
+      add(roundSlab(B - 0.16, B - 0.16, BLOCK_R - 0.1, 0.2).translate(hx, 0, hz), walk);
+      // Inside the sidewalk a lawn; on it the square: paving with a stone border, walks in
+      // from the middle of each side, and the hall in the middle.
+      const LAWN = B - 1.0, PL = HALL_PLAZA * 2, W2 = 1.3;
+      add(roundSlab(LAWN, LAWN, 0.5, 0.06).translate(hx, 0.2, hz), grass);
+      add(roundSlab(PL + 0.3, PL + 0.3, 1.25, 0.07).translate(hx, 0.2, hz), stone);
+      add(roundSlab(PL, PL, 1.1, 0.09).translate(hx, 0.2, hz), plazaM);
+      const len = (LAWN - PL) / 2 + 0.1, mid = PL / 2 + len / 2 - 0.05;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        add(new THREE.BoxGeometry(a ? len : W2, 0.085, a ? W2 : len).translate(hx + a * mid, 0.2 + 0.0425, hz + b * mid), plazaM);
+        // Low hedges either side of each walk, and lamps where the walk meets the square.
+        for (const sd of [-1, 1]) {
+          const along = mid, across = sd * (W2 / 2 + 0.75);
+          nature.garden("hedge", hx + (a ? a * along : across), 0.26, hz + (b ? b * along : across), 1.0, 3, a ? 0 : Math.PI / 2);
+          const lAlong = PL / 2 + 0.2, lAcross = sd * (W2 / 2 + 0.2);
+          nature.garden("lamp", hx + (a ? a * lAlong : lAcross), 0.26, hz + (b ? b * lAlong : lAcross), 1.0, 5, 0);
+        }
+      }
+      // Trees in the lawn's four corners, flower beds beside them.
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const tx = hx + sx * (LAWN / 2 - 0.75), tz = hz + sz * (LAWN / 2 - 0.75);
+        tree(tx, tz, 0.95, 0.26);
+      }
+    }
     const goldM = mats.gold;
-    // The square: paving, steps and planters.
-    T(new THREE.CylinderGeometry(3.3, 3.35, 0.08, 32).translate(0, 0.04, 0), plazaM);
-    T(new THREE.RingGeometry(3.0, 3.25, 32).rotateX(-Math.PI / 2).translate(0, 0.085, 0), mats.c("#d9cfbd", 0.8));
     // The building itself: real architecture, growing with the hall's level (cityhall.ts).
     const built = buildCityHall(H, rk, {
       c: (c, r = 0.7, m = 0) => mats.c(c, r, m), win: winMat, gold: goldM,
       beacon: () => { const bm = own(std("#fff3c0", { emissive: 0xffd27a, emissiveIntensity: 1.2 })); bm.userData.dynamic = true; townTicksEarly.push(t => { bm.emissiveIntensity = 0.8 + Math.sin(t * 2.5) * 0.5; }); return bm; },
     });
     const top = built.top, D = built.D;
-    // Winter Lights: a holiday tree in the square, beside the steps.
     // Each season has its own piece in the square, beside the steps.
     const sqx = 1.75, sqz = Math.min(D / 2 + 1.45, 2.3);
     if (cafe.season === "winter") townTicksEarly.push(holidayTree(H, sqx, 0.08, sqz, 2.1, own));
@@ -1161,17 +1149,21 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     else if (cafe.season === "halloween") { const tk = pumpkins(H, sqx, 0.08, sqz, 1.4, own); townTicksEarly.push(tk); }
     // The night market opens on the other side of the steps after dark.
     if (HAS_CITY && (cafe.hall ?? 0) >= 2) townTicksEarly.push(nightMarket(H, -sqx - 0.1, 0.08, sqz, 1.5, own));
-    // Clipped trees in stone planters at the square's corners.
+    // Clipped trees in stone planters at the corners of the hall.
     for (const [px, pz] of [[-2.5, D / 2 + 0.9], [2.5, D / 2 + 0.9], [-2.6, -1.4], [2.6, -1.4]]) H.add(new THREE.Mesh(gardenGeometry("topiary", 3).scale(1.5, 1.5, 1.5).translate(px, 0.08, pz), natureM));
-    // Facing the town's middle.
-    const tcx = ALL.reduce((a, c) => a + cellXZ(c).x, 0) / ALL.length, tcz = ALL.reduce((a, c) => a + cellXZ(c).z, 0) / ALL.length;
-    H.rotation.y = Math.atan2(tcx - hx, tcz - hz);
-    // (On the city grid it stands square to the streets and fits inside its block.)
-    const hs = outer.length ? 0.72 : 1;
-    if (outer.length) { H.rotation.y = Math.round(H.rotation.y / (Math.PI / 2)) * (Math.PI / 2); H.scale.setScalar(hs); }
-    H.position.set(hx, outer.length ? 0.2 : 0, hz);
+    // Square on its block, sideways to the town's camera (its front and a side), a touch bigger
+    // than its first design (one spot at every level: it never moves or shrinks).
+    const hs = HALL_SCALE;
+    H.rotation.y = hallSpot().rot;
+    H.scale.setScalar(hs);
+    H.position.set(hx, 0.2, hz);
     g.add(H);
-    hallTop = (top + 0.3) * hs;
+    // (Merged on its own and kept out of the town's merge: its level-up sinks the old hall
+    // and raises the new one, so it has to move as a whole.)
+    mergeStatic(H, 0.08);
+    H.userData.dynamic = true;
+    hallG = H;
+    hallTop = (top + 0.3) * hs + 0.2;
   }
   // The parks: a lake with a sandy shore, a path all round it with benches facing the water,
   // a wooden jetty with a rowboat, a white gazebo, flower beds, and trees in a ring.
@@ -1378,6 +1370,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // Island upgrades bought with cash (data/decor.ts): each appears in the town for good.
   const townTicks: ((t: number, night: number) => void)[] = [];
   townTicks.push((t, night) => { for (const f of townTicksEarly) f(t, night); });
+  townTicks.push(t => { saleGlow.emissiveIntensity = 0.3 + 0.25 * Math.sin(t * 2.4); });
   const glowDecor = own(std("#fff2b0", { emissive: 0xffd27a, emissiveIntensity: 0.2 }));
   glowDecor.userData.dynamic = true;
   townTicks.push((_t, night) => { glowDecor.emissiveIntensity = 0.2 + night * 2.2; });
@@ -2381,14 +2374,13 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         const key = `t:${cell[0]},${cell[1]}`;
         homeAt(x, z, propBuilding(lg, 20 + k, propLv(key), key), key);
       } else {
-        // Not built yet: an empty lot of grass with a couple of young trees, waiting for the
-        // town to grow out to it.
+        // Not built yet: the next homes to come are building sites; the blocks further off
+        // are a park, a car park, a market, a garden or a court until the town grows out to
+        // them (see lotfill.ts).
         const P = (geo: THREE.BufferGeometry, m: THREE.Material) => lg.add(new THREE.Mesh(geo, m));
-        P(lotSlab(), grass2);
-        snowSpots.push([x + 0.2, 0.26, z - 0.2]);
-        for (const [tx, tz] of [[-1.3, -1.1], [1.2, 1.3]]) {
-          P(parkTree(tx, tz, 0.45, tx * 5 + tz * 11 + k), natureM);
-        }
+        const next = homeOrder.get(k)! - (cafe.homes ?? 0), kind: FillKind = next < 2 ? "site" : fillerAt(cell[0], cell[1]);
+        if (kind === "park") snowSpots.push([x + 0.2, 0.26, z - 0.2]);
+        fillLot(P, kind, k * 31 + 7, fillKit);
       }
       // Street furniture on the corners: traffic lights, a street sign, now and then a bus
       // stop, and a manhole cover in the street.
@@ -2427,11 +2419,20 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   }
   let growSpot: { x: number; z: number; zoom: number } | null = null;
   // The city grid's blocks: a building on each (rising with the city's rank, tallest nearest
-  // the middle), a little park now and then, and the City Hall's square.
+  // the middle) and a little park now and then (the City Hall keeps its own square).
   if (outer.length) {
     const og = new THREE.Group();
     g.add(og);
     const fresh = gridShown > 0 && outer.length > gridShown ? gridShown : outer.length, t0g = performance.now();
+    // (How many more lots City Hall lets you build on now, and the empty lots in the order the
+    // city grows: the nearest ones go on sale first.)
+    const lotsFree = Math.max(0, lotsFor(cafe.hall ?? 1) - Object.entries(cafe.props ?? {}).filter(([k2, l]) => k2.startsWith("g:") && l >= 1).length);
+    const emptyRank = new Map<string, number>();
+    for (const cell of outer) {
+      const key = `g:${cell[0]},${cell[1]}`;
+      if (Math.abs(cell[0] * 73856093 ^ cell[1] * 19349663) % 6 === 0 || (cafe.props?.[key] ?? 0) >= 1 || cafe.placed?.[key]) continue;
+      emptyRank.set(key, emptyRank.size);
+    }
     outer.forEach((cell, k) => {
       const { x, z } = cellXZ(cell), lg = new THREE.Group();
       lg.position.set(x, 0.2, z);
@@ -2449,9 +2450,15 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
           lg.scale.y = Math.max(0.001, 1 - Math.pow(1 - e, 3) + Math.sin(e * Math.PI) * 0.12);
         });
       }
-      if (hallAt && Math.abs(hallAt.x - x) < 0.1 && Math.abs(hallAt.z - z) < 0.1) return;
       const h = Math.abs(cell[0] * 73856093 ^ cell[1] * 19349663);
       const P = (geo: THREE.BufferGeometry, m: THREE.Material) => lg.add(new THREE.Mesh(geo, m));
+      if (h % 6 === 0 && (h >> 3) % 3 !== 0) {
+        // (Most of the city's parks are a pocket park of their own, a fountain, a pond or a
+        // bandstand in it, or now and then a sports court: lotfill.ts.)
+        fillLot(P, (h >> 3) % 5 === 4 ? "court" : "park", h >> 5, fillKit);
+        sightAt(x, z, 1.4, "park", `g${cell[0]},${cell[1]}`);
+        return;
+      }
       if (h % 6 === 0) {
         P(lotSlab(), k % 2 ? grass : grass2);
         P(ribbon(sPath(1.9, k % 2 === 1), 0.55, 0.075), pave);
@@ -2474,13 +2481,12 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       if (deco) {
         homeAt(x, z, buildPlaced(lg, deco, placeKit, h), gkey);
       } else if (level === 0) {
-        P(lotSlab(), grass2);
-        P(new THREE.BoxGeometry(1.6, 0.03, 1.6).translate(0, 0.07, 0), mats.c("#c9b48e", 0.95));
-        P(new THREE.BoxGeometry(0.05, 0.55, 0.05).translate(-0.9, 0.33, 0.9), wood);
-        P(new THREE.BoxGeometry(0.42, 0.26, 0.03).translate(-0.9, 0.62, 0.92), mats.c("#ffffff", 0.7));
-        P(new THREE.BoxGeometry(0.36, 0.06, 0.035).translate(-0.9, 0.66, 0.925), mats.c("#3fae6a", 0.7));
-        P(parkTree(1.3, -1.2, 0.45, h), natureM);
-        homeAt(x, z, 0.5, gkey);
+        // Not built on yet: a lot for sale if City Hall lets you build one more, a building
+        // site if it's one of the next to open, else a park, a car park, a market, a garden
+        // or a court until then (see lotfill.ts).
+        const rank = emptyRank.get(gkey) ?? 0, kind: FillKind = rank < lotsFree ? "sale" : rank < lotsFree + 2 ? "site" : fillerAt(cell[0], cell[1]);
+        homeAt(x, z, kind === "sale" ? 1.0 : 0.5, gkey);
+        fillLot(P, kind, h, fillKit);
       }
       const btop = level ? kitBuilding(lg, h, level, [cell[0], cell[1]]) : null;
       if (level) homeAt(x, z, btop ?? 1.6 + level * 0.8, gkey);
@@ -2544,15 +2550,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         K(new THREE.BoxGeometry(0.9, 0.3, 0.5).translate(0.9, 0.15, 0.4), mats.c("#c86a4a"));
         tops[i] = 1.9;
       } else if (HAS_CITY) {
-        // Buildaroo: the city starts from almost nothing. A business's lot waits as a mown,
-        // empty lot with a little sign until City Hall opens that business.
-        K(lotSlab(), grass2);
-        K(new THREE.BoxGeometry(2.2, 0.03, 2.2).translate(0, 0.07, -0.2), mats.c("#c9b48e", 0.95));
-        K(new THREE.BoxGeometry(0.06, 0.7, 0.06).translate(-1.2, 0.4, 1.3), wood);
-        K(new THREE.BoxGeometry(0.6, 0.34, 0.04).translate(-1.2, 0.78, 1.32), mats.c("#ffffff", 0.7));
-        K(new THREE.BoxGeometry(0.5, 0.08, 0.045).translate(-1.2, 0.82, 1.33), mats.c("#ff8a3b", 0.7));
-        for (const [tx, tz] of [[1.3, -1.3], [1.4, 1.2]]) K(parkTree(tx, tz, 0.45, tx * 5 + tz * 11 + i), natureM);
-        tops[i] = 0.9;
+        // Buildaroo: the city starts from almost nothing. A business's lot is a building site
+        // when City Hall's next level opens that business, and until then something the town
+        // uses meanwhile: a park, a car park, a market, a garden or a court (lotfill.ts).
+        const soon = hallNeed(lot.id) <= (cafe.hall ?? 1) + 1;
+        tops[i] = Math.min(1.6, fillLot(K, soon ? "site" : fillerAt(CELLS[i][0], CELLS[i][1]), i * 17 + 3, fillKit));
       } else if (i % 4 !== 3) {
         // Until the business comes, ordinary neighbors live here: town houses, a block of
         // flats or a corner shop with flats above, so the town looks lived in, like a real city.
@@ -2957,13 +2959,13 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   };
   /** At the end of a street: pick the next one (never back the way it came unless it must,
    *  and only right or straight on at a roundabout), and the curve through the crossing. */
-  const nextLeg = (c: (typeof traffic)[number]) => {
+  const nextLeg = (c: { i: number; j: number; d: [number, number]; lane: number }, choose?: (opts: [number, number][], i: number, j: number) => [number, number] | undefined) => {
     const L = c.lane, E = L > 0.6 ? L : END, foot = L > 0.6;
     const i = c.i + c.d[0], j = c.j + c.d[1], back: [number, number] = [-c.d[0], -c.d[1]];
     const r = rightOf(c.d);
     let opts = exits(i, j).filter(e => !(e[0] === back[0] && e[1] === back[1]));
     if (!foot && isRound(i, j)) opts = opts.filter(e => !(e[0] === -r.x && e[1] === -r.z));
-    const d2 = opts.length ? opts[Math.floor(Math.random() * opts.length)] : back;
+    const d2 = (choose ? choose(opts, i, j) : undefined) ?? (opts.length ? opts[Math.floor(Math.random() * opts.length)] : back);
     const B = nodeXZ(i, j), r2 = rightOf(d2);
     const a = B.clone().sub(dv(c.d).multiplyScalar(E)).add(r.clone().multiplyScalar(L));
     const b = B.clone().add(dv(d2).multiplyScalar(E)).add(r2.clone().multiplyScalar(L));
@@ -2983,13 +2985,78 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     life.add(p);
     return { p, i: st0.i, j: st0.j, d: st0.d, seg: street(st0.i, st0.j, st0.d, FOOT), turn: false, u: (k % 5) * 0.2, sp: 0.32 + (k % 4) * 0.05, lane: FOOT, ph: k * 1.7 };
   }) : [];
+  // The holiday parade's route (render3d/parade.ts): a long walk through the town's streets,
+  // near the middle of the road, straight on where it can, never down the same street twice.
+  // Tried from every street end: of the walks long enough, the one that keeps nearest the
+  // middle of town wins (where the player looks), else the longest.
+  const PARADE_LANE = 0.32;
+  const paradeRoute = (want: number): THREE.Vector3[] => {
+    let best: THREE.Vector3[] = [], bestLen = 0, bestFar = Infinity;
+    let mx = 0, mz = 0;
+    for (const [i, j] of nodes) { const v = nodeXZ(i, j); mx += v.x / nodes.length; mz += v.z / nodes.length; }
+    const sample = (sg: Seg, out: THREE.Vector3[]) => {
+      const n = Math.max(3, Math.ceil(sg.len / 0.3)), p = new THREE.Vector3(), d = new THREE.Vector3();
+      for (let k = out.length ? 1 : 0; k <= n; k++) { segAt(sg, k / n, p, d); out.push(p.clone()); }
+    };
+    for (const st0 of starts) {
+      const c = { i: st0.i, j: st0.j, d: st0.d, lane: PARADE_LANE }, used = new Set<string>(), pts: THREE.Vector3[] = [];
+      const key = (i: number, j: number, d: [number, number]) => { const i2 = i + d[0], j2 = j + d[1]; return i < i2 || (i === i2 && j < j2) ? `${i},${j},${i2},${j2}` : `${i2},${j2},${i},${j}`; };
+      let len = 0, ok = true;
+      while (ok && len < want) {
+        used.add(key(c.i, c.j, c.d));
+        const sg = street(c.i, c.j, c.d, PARADE_LANE);
+        sample(sg, pts); len += sg.len;
+        if (len >= want) break;
+        // (Straight on first, then right, then left: only onto streets not walked yet.)
+        const d0 = c.d;
+        const pick = (opts: [number, number][], i: number, j: number) => {
+          const free = opts.filter(e => !used.has(key(i, j, e)));
+          const rank = (e: [number, number]) => (e[0] === d0[0] && e[1] === d0[1] ? 0 : e[0] === -d0[1] && e[1] === d0[0] ? 1 : 2);
+          free.sort((a, b) => rank(a) - rank(b));
+          if (!free.length) ok = false;
+          return free[0] ?? opts[0];
+        };
+        const ni = c.i + d0[0], nj = c.j + d0[1], round = isRound(ni, nj);
+        const turn = nextLeg(c, pick);
+        if (!ok) break;
+        if (!round) { sample(turn, pts); len += turn.len; continue; }
+        // (A roundabout: the floats are wide, so they go right round its island on a circle
+        // instead of cutting across it.)
+        const B = nodeXZ(ni, nj), R = 1.4, d2 = c.d;
+        const a = B.clone().sub(dv(d0).multiplyScalar(END)).add(rightOf(d0).multiplyScalar(PARADE_LANE));
+        const b = B.clone().add(dv(d2).multiplyScalar(END)).add(rightOf(d2).multiplyScalar(PARADE_LANE));
+        const ta = Math.atan2(a.z - B.z, a.x - B.x);
+        let tb = Math.atan2(b.z - B.z, b.x - B.x);
+        // (Round the way the traffic goes: the circle's direction at the entry matches the street's.)
+        const ccw = -Math.sin(ta) * d0[0] + Math.cos(ta) * d0[1] > 0;
+        if (ccw) { while (tb <= ta) tb += Math.PI * 2; } else { while (tb >= ta) tb -= Math.PI * 2; }
+        const steps = Math.max(4, Math.ceil((Math.abs(tb - ta) * R) / 0.3));
+        let prev = pts[pts.length - 1];
+        for (let k = 0; k <= steps; k++) {
+          const th = ta + ((tb - ta) * k) / steps, q = new THREE.Vector3(B.x + Math.cos(th) * R, 0.04, B.z + Math.sin(th) * R);
+          bendV(q);
+          len += prev ? prev.distanceTo(q) : 0;
+          pts.push(q); prev = q;
+        }
+      }
+      const enough = len >= want * 0.8;
+      let far = 0;
+      for (const q of pts) far += Math.hypot(q.x - mx, q.z - mz) / pts.length;
+      if (enough ? bestLen < want * 0.8 || far < bestFar : len > bestLen && bestLen < want * 0.8) { bestLen = len; best = pts; bestFar = enough ? far : Infinity; }
+    }
+    return best;
+  };
+  let paradeQuiet = false;
   const tPos = new THREE.Vector3(), tDir = new THREE.Vector3(), tGap = new THREE.Vector3();
   let rushNow = isRushHour(), rushAt = 0;
   const trafficLive = (dt: number) => {
     const now = performance.now();
     if (now - rushAt > 30e3) { rushAt = now; rushNow = isRushHour(); }
     for (const c of traffic) {
+      // (The streets are closed to traffic while the holiday parade goes by.)
+      if (paradeQuiet) { c.v.visible = false; continue; }
       if (c.rush) { c.v.visible = rushNow; if (!rushNow) continue; }
+      if (!c.v.visible) c.v.visible = true;
       // Wait for the car in front (but never forever, so two cars can't block each other).
       let blocked = false;
       for (const o of traffic) {
@@ -3017,7 +3084,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       while (w.u >= 1) {
         w.u -= 1;
         if (w.turn) { w.seg = street(w.i, w.j, w.d, FOOT); w.turn = false; }
-        else { w.seg = nextLeg(w as unknown as (typeof traffic)[number]); w.turn = true; }
+        else { w.seg = nextLeg(w); w.turn = true; }
       }
       segAt(w.seg, w.u, tPos, tDir);
       const sw = Math.sin(t * 9 + w.ph);
@@ -4366,6 +4433,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       return out;
     },
     bizAt: i => bizSpots[i] ?? null,
+    lotGroup: id => lotGroups.get(id),
+    hall: () => hallG,
+    paradeRoute: want => paradeRoute(want),
+    paradeQuiet: on => { paradeQuiet = on; },
     look(l) { fx.look(l); Object.assign(look, l); },
     beach: () => beachSpot,
     update(t, night, live) {
@@ -4598,7 +4669,6 @@ export function roofProp(id: string, c1: THREE.Color, c2: THREE.Color): THREE.Gr
 /** The island's edge: the town's blocks wrapped in one smooth, convex outline with a verge. */
 /** How far the island reaches past the town's streets: a countryside ring of farms, cottages,
  *  a windmill and a winding lane (more to explore now that you can drag the town around). */
-const ISLAND_PAD = 3.4;
 const outlineCache = new Map<string, [number, number][]>();
 /** The island's coast takes in the land the player has bought (set by each town build). */
 let landKey = "";
@@ -4626,36 +4696,7 @@ function setLand(bought: number[], grow = 0, sale: number[] = []): void {
   // street joins up), and the coast is drawn round those blocks (never through one).
   gridOut = [];
   if (grow > 0) {
-    // Where the city can spread: the land round the town and its districts and a few blocks
-    // further out; the island grows with it.
-    const shape = makeOutline(ISLAND_PAD + 2.5 * C, landPts);
-    // (Ground districts on sale too: the grid leaves their spot for them.)
-    const dists = [...bought, ...sale].filter(k => landJoin(k) === "ground").map(k => landSpot(k, true));
-    const inDist = (x: number, z: number) => dists.some(sp => Math.abs(x - sp.x) < 2 * C - 0.1 && Math.abs(z - sp.z) < 2 * C - 0.1);
-    const taken = new Set([...ALL, ...BEACH].map(c => `${c[0]},${c[1]}`));
-    const back = cellXZ([0, 0]).z - C / 2;
-    const fits = (gx: number, gz: number) => {
-      if (taken.has(`${gx},${gz}`)) return false;
-      const { x, z } = cellXZ([gx, gz]);
-      return !inDist(x, z) && z - C / 2 >= back - 0.01 && insidePoly(shape, x, z, C * 0.3);
-    };
-    const road = (gx: number, gz: number) => taken.has(`${gx},${gz}`) || (() => { const { x, z } = cellXZ([gx, gz]); return inDist(x, z); })();
-    const xs = shape.map(p => p[0]), zs = shape.map(p => p[1]);
-    const gx0 = Math.floor((Math.min(...xs) + OFF) / C) - 1, gx1 = Math.ceil((Math.max(...xs) + OFF) / C) + 1, gz0 = Math.floor((Math.min(...zs) + OFF) / C) - 1, gz1 = Math.ceil((Math.max(...zs) + OFF) / C) + 1;
-    const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    // (The city spreads out from the middle of town, block by block, nearest first: every new
-    // block joins a street that's already there.)
-    const tc = ALL.reduce((a, c) => { const p = cellXZ(c); return [a[0] + p.x / ALL.length, a[1] + p.z / ALL.length]; }, [0, 0]);
-    const dist = (gx: number, gz: number) => { const p = cellXZ([gx, gz]); return Math.hypot(p.x - tc[0], (p.z - tc[1]) * 1.1) + ((gx * 7 + gz * 13) % 5) * 0.35; };
-    const frontier = new Map<string, [number, number]>(), seen = new Set<string>();
-    for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) if (fits(gx, gz) && N4.some(([a, b]) => road(gx + a, gz + b))) { frontier.set(`${gx},${gz}`, [gx, gz]); seen.add(`${gx},${gz}`); }
-    while (frontier.size && gridOut.length < grow) {
-      let best: [number, number] | null = null, bk = "", bd = Infinity;
-      for (const [k, c] of frontier) { const d = dist(c[0], c[1]); if (d < bd) { bd = d; best = c; bk = k; } }
-      frontier.delete(bk);
-      gridOut.push(best!);
-      for (const [a, b] of N4) { const n: [number, number] = [best![0] + a, best![1] + b], key = `${n[0]},${n[1]}`; if (!seen.has(key) && fits(n[0], n[1])) { seen.add(key); frontier.set(key, n); } }
-    }
+    gridOut = growGrid(landPts, [...bought, ...sale], grow);
     for (const c of gridOut) { const { x, z } = cellXZ(c); for (const dx of [-1, 1]) for (const dz of [-1, 1]) landPts.push([x + dx * C / 2, z + dz * C / 2]); }
   }
 }
@@ -4672,70 +4713,4 @@ function islandOutline(pad = ISLAND_PAD, base = false): [number, number][] {
   const r = makeOutline(pad, withLand ? landPts : []);
   outlineCache.set(key, r);
   return r;
-}
-function makeOutline(pad: number, extra: [number, number][]): [number, number][] {
-  const pts: [number, number][] = [...extra];
-  for (const c of [...ALL, ...BEACH]) { const { x, z } = cellXZ(c); for (const dx of [-1, 1]) for (const dz of [-1, 1]) pts.push([x + dx * C / 2, z + dz * C / 2]); }
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower: [number, number][] = [], upper: [number, number][] = [];
-  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
-  for (const p of [...pts].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
-  const hull = grow([...lower.slice(0, -1), ...upper.slice(0, -1)], pad);
-  // A natural coastline instead of a cut shape: walk round the outline and push each point
-  // out by a smooth, uneven amount (bays and headlands), then round it off. It never comes
-  // in past the streets.
-  const pts2: [number, number][] = [];
-  let dist = 0;
-  for (let i = 0; i < hull.length; i++) {
-    const a = hull[i], b = hull[(i + 1) % hull.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const nx = (b[1] - a[1]) / len, nz = -(b[0] - a[0]) / len;
-    const steps = Math.max(1, Math.ceil(len / 0.8));
-    for (let j = 0; j < steps; j++) {
-      const f = j / steps, d = dist + f * len;
-      const out = 0.6 + 0.8 * Math.sin(d * 0.21 + 0.6) + 0.7 * Math.sin(d * 0.47 + 2.1) + 0.25 * Math.sin(d * 1.31 + 0.3);
-      const o = Math.max(0.12, out);
-      pts2.push([a[0] + (b[0] - a[0]) * f + nx * o, a[1] + (b[1] - a[1]) * f + nz * o]);
-    }
-    dist += len;
-  }
-  // Two rounds of corner-cutting: soft curves, no sharp points.
-  let ring = pts2;
-  for (let r = 0; r < 2; r++) {
-    const next: [number, number][] = [];
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i + 1) % ring.length];
-      next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
-    }
-    ring = next;
-  }
-  return ring;
-}
-
-/** Whether a point is inside an outline (any shape), at least `m` from its edge. */
-function insidePoly(poly: [number, number][], x: number, z: number, m = 0): boolean {
-  let inn = false, near = Infinity;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inn = !inn;
-    if (m > 0) {
-      const ex = xj - xi, ez = zj - zi, L = ex * ex + ez * ez || 1;
-      const t = Math.max(0, Math.min(1, ((x - xi) * ex + (z - zi) * ez) / L));
-      near = Math.min(near, Math.hypot(x - (xi + ex * t), z - (zi + ez * t)));
-    }
-  }
-  return inn && (m <= 0 || near >= m);
-}
-
-/** Pushes a convex, counter-clockwise outline out (or in, when negative) by d. */
-function grow(pts: [number, number][], d: number): [number, number][] {
-  const n = pts.length;
-  return pts.map((p, i) => {
-    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
-    const e1 = [p[0] - a[0], p[1] - a[1]], e2 = [b[0] - p[0], b[1] - p[1]];
-    const l1 = Math.hypot(e1[0], e1[1]) || 1, l2 = Math.hypot(e2[0], e2[1]) || 1;
-    const n1 = [e1[1] / l1, -e1[0] / l1], n2 = [e2[1] / l2, -e2[0] / l2];
-    const k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
-    return [p[0] + ((n1[0] + n2[0]) / k) * d, p[1] + ((n1[1] + n2[1]) / k) * d];
-  });
 }

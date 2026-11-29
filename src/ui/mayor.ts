@@ -3,17 +3,21 @@
 // celebrate finishing one. Skyrise has no mayor (Pip belongs to Buildaroo): its guide is
 // Zephyr, a swift in an aviator cap who tells the Sky City plan's chapters.
 import { playerStarted } from "../edition";
-import { CHAPTERS, GOAL_HOW, chapterIndex, chapterReady, claimChapter, goalDone, type Chapter, type ChapterGoal } from "../data/chapters";
+import { CHAPTERS, GOAL_HOW, chapterIndex, chapterReady, claimChapter, goalDone, goalName, type Chapter, type ChapterGoal } from "../data/chapters";
 import { CITY_NAME } from "../logic/city";
+import { townText } from "../logic/townname";
 import { fmt } from "../core/util";
 import { coins } from "../data/tycoon";
 import { HAS_CITY } from "../edition";
 import { hallOpens } from "../logic/tycoon";
+import { hallUnlocks } from "../logic/levelup";
+import { GATE_NAME } from "../logic/gates";
+import { RANK_BONUS, RANKS } from "../data/ranks";
 import { landHall } from "../logic/land";
 import { LAND } from "../data/land";
 import { t } from "../i18n";
 import type { SaveData } from "../logic/save";
-import { $, esc, vibrate } from "./dom";
+import { $, esc } from "./dom";
 import { confetti, fireworks } from "./fx";
 
 /** Mayor Pip, drawn: a round, kind face with shading, grey sideburns and a curled
@@ -112,8 +116,10 @@ export function zephyrSvg(mood: "talk" | "happy" = "talk"): string {
 /** The face on the story card and the home strip: Pip in Buildaroo, Zephyr in Skyrise. */
 const storyFace = (mood: "talk" | "happy" = "talk") => (HAS_CITY ? mayorSvg(mood) : zephyrSvg(mood));
 
-const goalText = (text: string, need: number) => t(text, { n: need >= 1e6 ? coins(need) : fmt(need) });
-const say = (line: string) => t(line, { city: t(CITY_NAME) });
+/** A goal's line: its target ({n}, cash for an earnings goal), level ({lv}) and business or HQ ({name}) filled in. */
+export const goalText = (g: ChapterGoal): string => t(g.text, { n: num(g.need, g.cash), lv: g.lv !== undefined ? fmt(g.lv) : "", name: g.biz ? t(goalName(g)) : "" });
+/** Pip's line, with the player's own name for the town once they've named it. */
+const say = (line: string, save: SaveData) => townText(save, t(line, { city: save.cityName || t(CITY_NAME) }));
 
 /** The home screen strip: the next goal of the current chapter, or "complete!". */
 export function renderMayorStrip(save: SaveData, onTap: () => void): void {
@@ -126,16 +132,24 @@ export function renderMayorStrip(save: SaveData, onTap: () => void): void {
   const pct = ready ? 100 : Math.min(100, (next.have(save) / next.need) * 100);
   el.classList.toggle("ready", ready);
   el.innerHTML = `<span class="mayor-mini">${storyFace()}</span>
-    <span class="mayor-goal"><small>${esc(head(i, c.title))}</small>
-    <b>${esc(ready ? (HAS_CITY ? t("Upgrade the City Hall! Tap here") : t("Chapter complete! Tap to celebrate")) : goalText(next.text, next.need))}</b>
+    <span class="mayor-goal"><small>${arrowHtml(head(i, c.title))}</small>
+    <b>${esc(ready ? (HAS_CITY ? t("Upgrade the City Hall! Tap here") : t("Chapter complete! Tap to celebrate")) : goalText(next))}</b>
     <i class="mayor-bar"><i style="width:${pct}%"></i></i></span>`;
   el.onclick = onTap;
 }
 
+/** A heading with "→" as HTML: the arrow drawn (the display font has no good one), and each
+ *  side kept on one line, so a long heading breaks at the arrow. */
+const arrowHtml = (text: string): string =>
+  !text.includes("→") ? esc(text) : text.split("→").map(p => `<span class="nw">${esc(p.trim())}</span>`).join(`<i class="arr" aria-hidden="true"></i>`);
+
 /** In the city game the story is the City Hall's levels: chapter i takes it to level i + 2. */
 const head = (i: number, title: string) => HAS_CITY
-  ? t("City Hall level {n} · {title}", { n: i + 1, title: t(title) })
+  ? t("Now: {now} (Lv {n}) → Next: {next} (Lv {m})", { now: t(hallTitle(i + 1)), n: i + 1, next: t(title), m: i + 2 })
   : t("Chapter {n}: {title}", { n: i + 1, title: t(title) });
+/** What the town is called at a City Hall level: chapter k's title is what level k + 2 makes
+ *  it (the first level is the hamlet it starts as). */
+export const hallTitle = (level: number): string => level <= 1 ? "Hamlet" : (CHAPTERS[level - 2] ?? CHAPTERS[CHAPTERS.length - 1]).title;
 /** What the City Hall's next level opens, as a line for the goal list ("" if nothing). */
 function opensHtml(level: number): string {
   if (!HAS_CITY) return "";
@@ -145,11 +159,12 @@ function opensHtml(level: number): string {
   return names.length ? `<li class="plan-opens"><span>🔓</span>${esc(t("Level {n} opens: {list}", { n: level, list: names.join(", ") }))}</li>` : "";
 }
 
-const num = (n: number) => (n >= 1e6 ? coins(n) : fmt(n));
+function num(n: number, cash = false): string { return cash || n >= 1e6 ? coins(n) : fmt(n); }
 
 /** The City Plan road: one step per chapter (done, this one, still ahead), and what's next. */
 function planRoad(save: SaveData): string {
-  const i = chapterIndex(save), next = CHAPTERS[i + 1];
+  // (The city game names the level its goals lead to: this chapter's.)
+  const i = chapterIndex(save), next = HAS_CITY ? CHAPTERS[i] : CHAPTERS[i + 1];
   return `<li class="plan-road"><div>${CHAPTERS.map((c, k) => `<i class="${k < i ? "done" : k === i ? "now" : ""}" title="${esc(t(c.title))}"></i>`).join("")}</div>
     <small>${esc(next ? (HAS_CITY ? t("City Hall level {n} of {total} · next: {title}", { n: i + 1, total: CHAPTERS.length + 1, title: t(next.title) }) : t("City Plan: chapter {n} of {total} · next: {title}", { n: i + 1, total: CHAPTERS.length, title: t(next.title) })) : t("City Plan: the last chapter!"))}</small></li>`;
 }
@@ -157,21 +172,23 @@ function planRoad(save: SaveData): string {
 function goalsHtml(save: SaveData, c: Chapter): string {
   return planRoad(save) + (HAS_CITY ? `<li class="plan-to"><b>${esc(t("To reach City Hall level {n}:", { n: chapterIndex(save) + 2 }))}</b></li>` : "") + opensHtml(chapterIndex(save) + 2) + c.goals.map(g => {
     const done = goalDone(save, g), how = !done && g.kind ? GOAL_HOW[g.kind] : "";
-    return `<li class="${done ? "done" : "todo"}"${!done && g.kind ? ` data-goal="${g.kind}" role="button" tabindex="0"` : ""}><span>${done ? "✓" : ""}</span><div class="g-txt">${esc(goalText(g.text, g.need))}${how ? `<small class="g-how">${esc(t(how))}</small>` : ""}</div>
-      <em>${done ? "" : `${num(Math.min(g.have(save), g.need))} / ${num(g.need)}`}${!done && g.kind ? `<i class="g-go" aria-hidden="true"></i>` : ""}</em></li>`;
+    return `<li class="${done ? "done" : "todo"}"${!done && g.kind ? ` data-goal="${g.kind}"${g.biz ? ` data-biz="${esc(g.biz)}"` : ""} role="button" tabindex="0"` : ""}><span>${done ? "✓" : ""}</span><div class="g-txt">${esc(goalText(g))}${how ? `<small class="g-how">${esc(t(how))}</small>` : ""}</div>
+      <em>${done ? "" : `${num(Math.min(g.have(save), g.need), g.cash)} / ${num(g.need, g.cash)}`}${!done && g.kind ? `<i class="g-go" aria-hidden="true"></i>` : ""}</em></li>`;
   }).join("");
 }
 
-function show(chapter: string, text: string, goals: string, reward: string, button: string, onOk: () => void, cancel = ""): void {
+function show(chapter: string, text: string, goals: string, reward: string, button: string, onOk: () => void, cancel = "", dismiss = !!cancel): void {
   const no = $<HTMLButtonElement>("mayor-no");
+  // A choice or a question that can be turned down also closes by tapping outside the card.
+  $("mayor").onclick = e => { if (dismiss && e.target === $("mayor")) $("mayor").hidden = true; };
   no.hidden = !cancel;
   no.textContent = cancel;
   no.onclick = () => { $("mayor").hidden = true; };
   $("mayor-face").innerHTML = storyFace(reward ? "happy" : "talk");
   // (Pip's name back, after a neighbour spoke; Skyrise's card is the Sky City plan.)
   $("mayor-name").textContent = HAS_CITY ? t("Mayor Pip") : t("Zephyr");
-  $("mayor").classList.remove("neighbour");
-  $("mayor-chapter").textContent = chapter;
+  $("mayor").classList.remove("neighbour", "hall-up");
+  $("mayor-chapter").innerHTML = arrowHtml(chapter);
   $("mayor-text").textContent = text;
   $("mayor-goals").innerHTML = goals;
   $("mayor-goals").hidden = !goals;
@@ -184,7 +201,7 @@ function show(chapter: string, text: string, goals: string, reward: string, butt
   ok.focus();
   // A goal not done yet: tapping it closes the card and takes you where you do it.
   $("mayor-goals").querySelectorAll<HTMLElement>("[data-goal]").forEach(li => {
-    li.onclick = () => { $("mayor").hidden = true; goalTap(li.dataset.goal as NonNullable<ChapterGoal["kind"]>); };
+    li.onclick = () => { $("mayor").hidden = true; goalTap(li.dataset.goal as NonNullable<ChapterGoal["kind"]>, li.dataset.biz); };
   });
 }
 
@@ -192,23 +209,51 @@ function show(chapter: string, text: string, goals: string, reward: string, butt
 export function openMayor(save: SaveData, persist: () => void, celebrate: () => void, after: () => void): void {
   const i = chapterIndex(save), c = CHAPTERS[i];
   if (!c) return;
-  if (chapterReady(save)) {
+  // (The city game's level-up is its own celebration: see hallReward and the app's hallLevelUp.)
+  if (chapterReady(save) && !HAS_CITY) {
     const r = claimChapter(save)!;
     persist();
     celebrate();
     confetti();
     fireworks(4);
     const next = CHAPTERS[i + 1];
-    // The city game: a big banner over the City Hall first (the camera flies to it), then
-    // Pip with the reward and what the new level opens.
-    if (HAS_CITY) { hallBanner(i + 2, save.cityName); vibrate(save.settings.vibrate, [20, 40, 20]); }
-    window.setTimeout(() => show(HAS_CITY ? t("City Hall level {n}!", { n: i + 2 }) : t("Chapter {n} complete!", { n: i + 1 }), say(c.outro), opensHtml(i + 2),
+    show(t("Chapter {n} complete!", { n: i + 1 }), say(c.outro, save), "",
       `<span>${r.cash ? `+${esc(coins(r.cash))}` : `+${r.stars} ★`}</span><span>+${r.crystals} 💎</span>`,
-      next ? (HAS_CITY ? t("Let's build!") : t("On to chapter {n}!", { n: i + 2 })) : (HAS_CITY ? t("Thanks, Mayor!") : t("Back to building!")),
-      () => { if (next) { introduce(save, persist); } after(); }), HAS_CITY ? 2600 : 0);
+      next ? t("On to chapter {n}!", { n: i + 2 }) : t("Back to building!"),
+      () => { if (next) { introduce(save, persist); } after(); });
     return;
   }
-  show(head(i, c.title), say(c.intro), goalsHtml(save, c), "", t("Let's build!"), after);
+  show(head(i, c.title), say(c.intro, save), goalsHtml(save, c), "", t("Let's build!"), after);
+}
+
+/** The City Hall's level-up card, after its celebration: one card with everything. The town's
+ *  new title, the reward, what the level opens, and the next level's three goals; Pip says
+ *  one line. One button. (It replaces the old chapter-done card and the next chapter's
+ *  introduction, which came one after the other.) `level` is the hall's new level. */
+export function hallReward(save: SaveData, level: number, r: { cash: number; crystals: number }, onOk: () => void): void {
+  const done = CHAPTERS[level - 2], next = CHAPTERS[level - 1], u = hallUnlocks(level);
+  const title = t(hallTitle(level));
+  const chips: string[] = [
+    ...u.businesses.map(b => `<i class="hu-chip">${esc(t(b.name))}</i>`),
+    ...u.lands.map(l => `<i class="hu-chip">${esc(l.icon)} ${esc(t(l.name))}</i>`),
+    ...u.gates.map(g => `<i class="hu-chip">${esc(t(GATE_NAME[g]))}</i>`),
+  ];
+  // (A new town rank: its landmark, and every business earning more for good.)
+  if (u.rank > 0) chips.push(`<i class="hu-chip wide">✨ ${esc(t(RANKS[u.rank].unlock))}</i>`, `<i class="hu-chip">${esc(t("+{pct}% earnings", { pct: Math.round(RANK_BONUS * 100) }))}</i>`);
+  const goals = next ? next.goals.map(g => {
+    const ok = goalDone(save, g);
+    return `<li class="${ok ? "done" : "todo"}"><span>${ok ? "✓" : ""}</span><div class="g-txt">${esc(goalText(g))}</div><em>${ok ? "" : `${num(Math.min(g.have(save), g.need), g.cash)} / ${num(g.need, g.cash)}`}</em></li>`;
+  }).join("") : "";
+  const html = `<li class="hu-hero"><small>${esc(save.cityName ? t("{city} is now", { city: save.cityName }) : t("Welcome to"))}</small><b>${esc(title)}</b>
+      <div class="hu-pay"><i>+${esc(coins(r.cash))}</i><i>+${r.crystals} 💎</i></div></li>`
+    + (chips.length ? `<li class="hu-head">${esc(t("Now open"))}</li><li class="hu-chips">${chips.join("")}</li>` : "")
+    + (next ? `<li class="hu-head">${esc(t("Next: City Hall level {n}", { n: level + 1 }))}</li>${goals}` : "");
+  show(t("City Hall level {n}!", { n: level }), done ? say(done.outro, save) : "", html, "", next ? t("Let's build!") : t("Thanks, Mayor!"), onOk);
+  $("mayor-face").innerHTML = mayorSvg("happy");
+  $("mayor").classList.add("hall-up");
+  $("mayor-goals").scrollTop = 0;
+  // (This card was the next chapter's introduction too: Pip doesn't introduce it again.)
+  if (next && save.chapters.seen < level - 1) save.chapters.seen = level - 1;
 }
 
 /** Pip introduces the current chapter once (the first time the player reaches it). */
@@ -219,14 +264,15 @@ export function introduce(save: SaveData, persist: () => void): boolean {
   persist();
   // Its goals are already done: no introduction, the strip says "Chapter complete!" instead.
   if (chapterReady(save)) return false;
-  show(head(i, c.title), say(c.intro), goalsHtml(save, c), "", t("Let's build!"), () => {});
+  show(head(i, c.title), say(c.intro, save), goalsHtml(save, c), "", t("Let's build!"), () => {});
   return true;
 }
 
 /** Pip says something outside the chapters (one button to close). */
 /** Pip offers a choice: each option is a button in the list; the main button closes. */
 export function mayorChoice(title: string, text: string, options: { label: string; sub: string; onPick: () => void; swatch?: [string, string]; on?: boolean }[], button: string): void {
-  show(title, text, options.map((o, i) => `<li class="mayor-pick${o.on ? " on" : ""}"><button type="button" data-pick="${i}">${o.swatch ? `<i class="pick-sw" style="--p1:${esc(o.swatch[0])};--p2:${esc(o.swatch[1])}"></i>` : ""}<b>${esc(o.label)}</b><small>${esc(o.sub)}</small></button></li>`).join(""), "", button, () => {});
+  show(title, text, options.map((o, i) => `<li class="mayor-pick${o.on ? " on" : ""}"><button type="button" data-pick="${i}">${o.swatch ? `<i class="pick-sw" style="--p1:${esc(o.swatch[0])};--p2:${esc(o.swatch[1])}"></i>` : ""}<b>${esc(o.label)}</b><small>${esc(o.sub)}</small></button></li>`).join(""), "", button, () => {}, "", true);
+  $("mayor-goals").scrollTop = 0;
   $("mayor-goals").querySelectorAll<HTMLButtonElement>("[data-pick]").forEach(b => { b.onclick = () => { $("mayor").hidden = true; options[Number(b.dataset.pick)].onPick(); }; });
 }
 
@@ -241,8 +287,8 @@ export function mayorNote(title: string, text: string, button: string, onOk: () 
 
 /** The City Hall's level-up banner: a burst of light, "CITY HALL" and the new level, gone
  *  after a couple of seconds. */
-export function hallBanner(level: number, city = ""): void {
-  cityBanner(city ? `${city} · ${t("City Hall")}` : t("City Hall"), t("Level {n}", { n: level }), t("Your town grows!"));
+export function hallBanner(level: number, city = "", sub = t("Your town grows!")): void {
+  cityBanner(city ? `${city} · ${t("City Hall")}` : t("City Hall"), t("Level {n}", { n: level }), sub, 1900);
 }
 /** A big celebration banner (the City Hall's level-ups, population milestones). */
 export function cityBanner(small: string, big: string, sub: string, ms = 2200): void {
@@ -288,6 +334,6 @@ export function mayorAsk(title: string, text: string, value: string, label: stri
   window.setTimeout(() => { inp.focus(); inp.select(); }, 50);
 }
 
-let goalTap: (kind: NonNullable<ChapterGoal["kind"]>) => void = () => {};
+let goalTap: (kind: NonNullable<ChapterGoal["kind"]>, biz?: string) => void = () => {};
 /** What tapping a goal does (set by the town: open Build, a business, the company...). */
-export function setGoalTap(f: (kind: NonNullable<ChapterGoal["kind"]>) => void): void { goalTap = f; }
+export function setGoalTap(f: (kind: NonNullable<ChapterGoal["kind"]>, biz?: string) => void): void { goalTap = f; }

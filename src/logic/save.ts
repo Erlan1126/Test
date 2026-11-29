@@ -3,6 +3,7 @@
 import { normalizePaint, normalizePaints } from "./paint";
 import { newTeam, normalizeTeam, type TeamState } from "./team";
 import { newSpin, normalizeSpin, type SpinState } from "./spin";
+import { newAdvent, normalizeAdvent, type AdventState } from "./advent";
 import { newSeasonPass, normalizeSeasonPass, type SeasonPassState } from "./seasonpass";
 import { newAsks, normalizeAsks, type AskState } from "./asks";
 import { LAND, type LandId } from "../data/land";
@@ -106,7 +107,7 @@ export interface SaveData {
   land: LandId[];
   /** The town's properties (data/props.ts): their level, by key (missing means level 1). */
   props: Record<string, number>;
-  /** Neighbour requests (logic/asks.ts). */
+  /** Neighbor requests (logic/asks.ts). */
   asks: AskState;
   /** The name the player gave their city (empty: not named yet). */
   cityName: string;
@@ -153,6 +154,8 @@ export interface SaveData {
   team: TeamState;
   /** Buildaroo: the daily spin wheel (logic/spin.ts). */
   spin: SpinState;
+  /** Buildaroo: this December's Advent calendar doors (logic/advent.ts). */
+  advent: AdventState;
   friends: string[];
   /** The story (see chapters.ts): chapters finished, and the last chapter Mayor Pip introduced. */
   chapters: { done: number; seen: number; v?: number };
@@ -280,6 +283,7 @@ export function defaultSave(): SaveData {
     seasonPass: newSeasonPass(),
     team: newTeam(),
     spin: newSpin(),
+    advent: newAdvent(),
     friends: [],
     tycoon: newTycoon(),
     boosts: { rewind: 0, xp: 0, gold: 0 },
@@ -423,6 +427,7 @@ export function normalize(raw: unknown): SaveData {
     seasonPass: normalizeSeasonPass(r.seasonPass),
     team: normalizeTeam(r.team),
     spin: normalizeSpin(r.spin),
+    advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
     giftsSent: Object.fromEntries(Object.entries(r.giftsSent && typeof r.giftsSent === "object" ? r.giftsSent as Record<string, unknown> : {})
       .filter(([k, v]) => /^[A-Z0-9]{4,8}$/.test(k) && typeof v === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(v)).slice(-60)) as Record<string, string>,
@@ -716,6 +721,7 @@ function normalizeTycoon(v: unknown, floorsBefore = 0): TycoonState {
     builds: normalizeBuilds(o.builds),
     builders: Math.min(2, Math.floor(big(o.builders))),
     built: Math.min(1e6, Math.floor(big(o.built))),
+    goldenAll: Math.min(1e6, Math.floor(big(o.goldenAll))),
     golden: { day: typeof (o.golden as { day?: unknown })?.day === "string" ? String((o.golden as { day: string }).day).slice(0, 12) : "", n: Math.floor(big((o.golden as { n?: unknown })?.n)) },
     tips: managers0.length ? 3 : Math.min(3, Math.floor(big(o.tips))),
     goals: normalizeGoals(o.goals),
