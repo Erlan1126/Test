@@ -44,7 +44,7 @@ export function skinUnlockText(skin: Skin): string {
   if ("streak" in skin.unlock) return t("Play {n} days in a row", { n: skin.unlock.streak });
   if ("product" in skin.unlock) return t("Get it with Sky Crystals in the shop");
   if ("pass" in skin.unlock) return t("A Sky Pass reward ({season} season)", { season: t(skin.unlock.pass) });
-  if ("vip" in skin.unlock) return t("Included with Skyrise VIP");
+  if ("vip" in skin.unlock) return t("Included with {game} VIP");
   if ("layer" in skin.unlock) { const L = SKY_LAYERS[skin.unlock.layer]; return t("Climb into the {name} ({n} floors)", { name: `${L.icon} ${t(L.name)}`, n: L.at }); }
   if ("event" in skin.unlock && skin.unlock.event === "starter") return t("Comes with the Starter Pack");
   if ("event" in skin.unlock) {

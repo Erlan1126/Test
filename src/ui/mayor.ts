@@ -18,6 +18,7 @@ import { LAND } from "../data/land";
 import { t } from "../i18n";
 import type { SaveData } from "../logic/save";
 import { $, esc } from "./dom";
+import { askForReviewIf } from "../native";
 import { confetti, fireworks } from "./fx";
 
 /** Mayor Pip, drawn: a round, kind face with shading, grey sideburns and a curled
@@ -248,7 +249,12 @@ export function hallReward(save: SaveData, level: number, r: { cash: number; cry
       <div class="hu-pay"><i>+${esc(coins(r.cash))}</i><i>+${r.crystals} 💎</i></div></li>`
     + (chips.length ? `<li class="hu-head">${esc(t("Now open"))}</li><li class="hu-chips">${chips.join("")}</li>` : "")
     + (next ? `<li class="hu-head">${esc(t("Next: City Hall level {n}", { n: level + 1 }))}</li>${goals}` : "");
-  show(t("City Hall level {n}!", { n: level }), done ? say(done.outro, save) : "", html, "", next ? t("Let's build!") : t("Thanks, Mayor!"), onOk);
+  show(t("City Hall level {n}!", { n: level }), done ? say(done.outro, save) : "", html, "", next ? t("Let's build!") : t("Thanks, Mayor!"), () => {
+    onOk();
+    // (Buildaroo has no towers, so the tower game's rating ask never comes: a City Hall
+    // level-up, just celebrated and rewarded, is the city's happy moment to ask.)
+    if (level >= 3) window.setTimeout(() => askForReviewIf(true), 1500);
+  });
   $("mayor-face").innerHTML = mayorSvg("happy");
   $("mayor").classList.add("hall-up");
   $("mayor-goals").scrollTop = 0;
