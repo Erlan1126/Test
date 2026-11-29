@@ -46,9 +46,9 @@ export function paradeDue(st: ParadeState, now = Date.now()): boolean {
 }
 
 /** Starts a parade (the timer's, an Advent door's or the debug one). False out of season or
- *  while one is still going. */
-export function startParade(st: ParadeState, now = Date.now()): boolean {
-  if (!paradeSeason(now) || paradeRunning(st, now)) return false;
+ *  while one is still going. `any`: in any season (the city's finale, ui/finale.ts). */
+export function startParade(st: ParadeState, now = Date.now(), any = false): boolean {
+  if ((!any && !paradeSeason(now)) || paradeRunning(st, now)) return false;
   st.at = now;
   st.tipped = [];
   st.next = now + PARADE_EVERY_MS;

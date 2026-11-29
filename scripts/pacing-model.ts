@@ -72,9 +72,11 @@ const DECOR_LOTS = Array.from({ length: 12 }, (_, i) => `g:9,${i}`);
 
 /** `hallAt` (calibration only): move the City Hall up at these minutes whatever its goals
  *  (index = level), with the chapter's reward. `snap`: called every `snapEvery` minutes. */
-export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; hallAt?: number[]; snap?: (s: SaveData, min: number, now: number) => void; snapEvery?: number; first?: number } = {}): PaceResult {
+export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; hallAt?: number[]; snap?: (s: SaveData, min: number, now: number) => void; snapEvery?: number; first?: number; prep?: (s: SaveData) => void } = {}): PaceResult {
   const days = opts.days ?? 14, dt = Math.max(1, opts.dt ?? 1);
   const s = defaultSave();
+  // (`prep`: a different start, e.g. a new island's lasting bonus.)
+  opts.prep?.(s);
   const t0 = 1_800_000_000_000;
   let now = t0;
   s.tycoon.last = now;

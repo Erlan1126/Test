@@ -82,6 +82,8 @@ import { BUILD_SPOTS } from "./data/spots";
 import { iconSvg, withIcons } from "./ui/icons";
 import { towerName } from "./data/towernames";
 import { hallBanner, hallReward, hallTitle, introduce, openMayor, renderMayorStrip } from "./ui/mayor";
+import { finaleRunning, openComplete, renderIsleBadge, runFinale, startPlayClock, type FinaleHost } from "./ui/finale";
+import { cityComplete } from "./logic/island";
 import { hallUpgradeReady } from "./logic/levelup";
 import { avatarBadge, avatarBadgeFor } from "./data/avatars";
 import type { FriendCity } from "./online";
@@ -393,6 +395,7 @@ export class App implements DailyHost {
     this.renderMenu();
     // Keep rent, countdowns and the day rollover fresh while the menu is open.
     setInterval(() => this.tickMenu(), 20000);
+    if (HAS_CITY) startPlayClock(() => this.save);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.tickMenu(); });
     requestAnimationFrame(t => this.frame(t));
     requestAnimationFrame(() => requestAnimationFrame(() => nativeReady()));
@@ -1819,6 +1822,7 @@ export class App implements DailyHost {
     // Mayor Pip's goal strip, and Pip introducing a new chapter once things are calm.
     // (Skyrise too: its home screen shows Pip's tower story, where its chapters are claimed.)
     renderMayorStrip(save, () => { if (HAS_CITY) { this.openStory(); return; } this.sound.click(); openMayor(save, () => this.persist(), () => this.sound.purchase(), () => this.refresh()); });
+    if (HAS_CITY) renderIsleBadge(save);
     // (In the town, Pip's chapter waits until the first steps there are done.)
     // (In the city game the bottom card is the one guide: it shows the City Plan, and the
     // City Hall opens Pip's chapter. Pip doesn't pop up on his own after the welcome.)
@@ -3070,7 +3074,23 @@ export class App implements DailyHost {
     this.sound.click();
     // A City Hall level-up: its own celebration at the hall (see hallLevelUp).
     if (hallUpgradeReady(this.save)) { this.hallLevelUp(); return; }
+    // The story is told: the finale once, then the "city complete" card and the new island.
+    if (HAS_CITY && cityComplete(this.save)) {
+      if (finaleRunning()) return;
+      if (!this.save.isle?.seen) runFinale(this.finaleHost()); else openComplete(this.finaleHost());
+      return;
+    }
     openMayor(this.save, () => this.persist(), () => { this.sound.purchase(); window.setTimeout(() => this.sound.firework(), 500); }, () => this.refresh());
+  }
+
+  /** The finale and the new island (ui/finale.ts). */
+  private finaleHost(): FinaleHost {
+    return {
+      save: this.save, sound: this.sound,
+      persist: () => this.persist(), refresh: () => this.refresh(),
+      parade: ms => { if (this.canCity()) this.tycoon.finaleParade(ms); },
+      afterIsland: () => { this.hallQuietUntil = Date.now() + 15000; this.tycoon.render(); this.refresh(); },
+    };
   }
 
   // ---------- The City Hall's level-up ----------
@@ -3116,6 +3136,8 @@ export class App implements DailyHost {
         this.hallQuietUntil = Date.now() + 15000;
         this.persist();
         this.refresh();
+        // (The last level: the finale follows the card.)
+        if (HAS_CITY && cityComplete(s) && !s.isle?.seen) window.setTimeout(() => runFinale(this.finaleHost()), 700);
       }, () => this.tycoon.shareMyCity("hall"));
       this.persist();
       this.cityScores();
