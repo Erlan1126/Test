@@ -12,7 +12,7 @@ import { cafeMult } from "./cafe";
 import { orderMult } from "./orders";
 import { vipActive } from "./vip";
 import { snowDayMult, snowDaySpan } from "./weather";
-import { dayKey } from "./rules";
+import { dayKey, giftAmount } from "./rules";
 import { choiceAllMult, choiceAwayHours, choiceBizMult, choiceTipMult } from "./choices";
 import { neighborMult } from "./neighbors";
 
@@ -347,7 +347,7 @@ export const hallLevel = (s: SaveData): number => 1 + Math.max(0, s.chapters?.do
 export const HALL_UNLOCK: Record<string, number> = { coffee: 1, flowers: 1, bakery: 2, pizza: 2, cinema: 3, hotel: 3, mall: 4, airport: 4, casino: 5, spaceport: 6 };
 /** The City Hall level each district goes on sale at, in the order of data/land.ts (the Beach
  *  Resort opens with Downtown, at level 7: it goes on sale once Downtown is bought). */
-export const LAND_HALL = [5, 6, 7, 7, 8, 9, 10];
+export const LAND_HALL = [5, 6, 7, 7, 8, 8, 9, 10];
 export const hallNeed = (id: string): number => (HAS_CITY ? HALL_UNLOCK[id] ?? 1 : 1);
 /** Waiting for a higher City Hall (it would open otherwise). */
 export const hallLocked = (s: SaveData, id: string): boolean => levelOf(s, id) === 0 && hallLevel(s) < hallNeed(id);
@@ -417,6 +417,20 @@ export function hireManager(s: SaveData, id: string, now = Date.now()): boolean 
 export function runOnce(s: SaveData, id: string, now = Date.now()): boolean {
   if (levelOf(s, id) === 0 || s.tycoon.runs[id]) return false;
   s.tycoon.runs[id] = now;
+  return true;
+}
+
+/** Each extra tap on a business that's already selling (and has no manager yet) hurries the
+ *  sale along by this share of its cycle: the first minutes are tapping, and tapping should
+ *  feel like it does something, not like waiting for a bar. */
+export const HURRY_SHARE = 0.12;
+/** Hurries a sale under way (no manager). Returns false if there's nothing to hurry. */
+export function hurry(s: SaveData, id: string, now = Date.now()): boolean {
+  const b = businessById(id), start = s.tycoon.runs[id], lv = levelOf(s, id);
+  if (!b || !start || lv === 0 || s.tycoon.managers.includes(id) || start > now) return false;
+  const c = cycleOf(b, lv) * 1000;
+  // (Never past the end of the cycle: the next tick pays it once, as a normal sale.)
+  s.tycoon.runs[id] = Math.max(now - c, start - c * HURRY_SHARE);
   return true;
 }
 
@@ -708,11 +722,14 @@ export function goalStep(s: SaveData, kind: GoalType, by = 1, now = Date.now()):
 }
 
 /** What day `streak` of the daily calendar pays (1-based; the week repeats). */
-export function dailyReward(s: SaveData, streak: number, now = Date.now()): { cash: number; gems: number; advisor: boolean } {
+export function dailyReward(s: SaveData, streak: number, now = Date.now()): { cash: number; gems: number; advisor: boolean; stars: number } {
   const r = DAILY_REWARDS[(Math.max(1, streak) - 1) % DAILY_REWARDS.length];
+  // Skyrise has no company: its calendar pays the day's stars (the daily gift, paid with the
+  // claim) and the crystals; never cash or an advisor it could not use.
+  if (!HAS_CITY) return { cash: 0, gems: r.gems ?? 0, advisor: false, stars: giftAmount(streak) };
   const rate = perSecond(s, now, false);
   const cash = r.cash ? Math.max(r.min ?? 0, Math.round(rate * r.cash * 60)) : 0;
-  return { cash, gems: r.gems ?? 0, advisor: !!r.advisor && ADVISORS.some(a => !has(s, a.id)) };
+  return { cash, gems: r.gems ?? 0, advisor: !!r.advisor && ADVISORS.some(a => !has(s, a.id)), stars: 0 };
 }
 /** Pays day `streak` of the calendar. Returns what it gave (and the advisor, if one joined). */
 export function claimDaily(s: SaveData, streak: number, now = Date.now()): { cash: number; gems: number; pick: boolean } {

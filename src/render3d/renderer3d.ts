@@ -36,10 +36,16 @@ import { buildParade, type Parade } from "./parade";
 import { CITY_LOTS, buildBizCity, lotPos, plotPos, streetFocus, townBounds, type BizCity, type BizStyle } from "./bizcity";
 import { buildRoof, roofFor, type RoofKind } from "./rooftops";
 import { TownRainbow } from "./rainbow";
+import { SkyLife } from "./skylife";
 import { BizJuice } from "./bizjuice";
 import { HAS_CITY } from "../edition";
+import { reportError } from "../diag";
 
 /** Most triangles the landing shadow can need (round floors have many sides). */
+/** The home screen's best tower is shown at most this many floors high. */
+const HOME_FLOORS = 12;
+/** Seconds it takes to rise on the home screen, and to sink when a tower starts. */
+const HOME_RISE = 1.1, HOME_SINK = 0.35;
 const SHADOW_MAX = 128;
 // Line icons on a 24-unit grid, drawn white on the power-up badges and ghost tags.
 const POWER_ICON: Record<PowerUp, string> = {
@@ -143,7 +149,11 @@ export class Renderer3D {
   private readonly tmpA = new THREE.Vector3();
   private readonly tmpB = new THREE.Vector3();
   private readonly tmpC = new THREE.Color();
-  private readonly calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Less motion (the phone's setting or the game's): no screen shake or flashes. */
+  private readonly calmMq = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+  private get calm(): boolean {
+    return !!this.calmMq?.matches || (typeof document !== "undefined" && document.documentElement.classList.contains("still"));
+  }
   private dpr = 1;
   private low = false;
 
@@ -202,9 +212,16 @@ export class Renderer3D {
   private compiling = false;
   private precompiled = false;
   private readonly clouds: THREE.Sprite[] = [];
+  /** Birds, balloons and planes passing behind a growing tower. */
+  readonly sky = new SkyLife();
 
   // Skyline island
   private skyline: THREE.Group | null = null;
+  /** Your best tower, standing on the building spot on the home screen. */
+  private home: THREE.Group | null = null;
+  private homeKey = "";
+  /** 0 to 1: how far it has risen (it sinks away when a tower starts, rises again after). */
+  private homeK = 0;
   private skylineKey = "";
   private skylineIn: unknown = null;
   private biz: BizCity | null = null;
@@ -261,6 +278,9 @@ export class Renderer3D {
     document.body.classList.add("webgl"); // the scene fades in on its first full frame
     this.gl = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: "high-performance" });
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
+    // The phone took the graphics chip away (memory pressure, or the app was in the
+    // background too long): worth knowing how often that happens out there.
+    glCanvas.addEventListener("webglcontextlost", () => reportError(new Error("WebGL context lost")));
     // Checking every new shader for errors makes the browser stop and wait for it to finish
     // compiling, a visible hitch each time. The shaders are fixed and tested, so only check
     // when asked to (?shadercheck).
@@ -379,6 +399,7 @@ export class Renderer3D {
     this.landmark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false }));
     this.landmark.renderOrder = -1;
     this.scene.add(this.landmark);
+    this.scene.add(this.sky.group);
 
     const cloudTex = makeCloudTexture();
     for (let i = 0; i < 14; i++) {
@@ -638,7 +659,8 @@ export class Renderer3D {
     this.sun.target.position.copy(focus);
     this.sun.position.copy(focus).add(this.tmpB.set(35, 120, -100));
     const sc = this.sun.shadow.camera;
-    if (Math.abs(sc.top - span) > Math.max(0.6, span * 0.08)) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); this.shadowAt.set(1e9, 0, 0); }
+    if (k > 0.99) this.fitTownShadow(sc);
+    else if (Math.abs(sc.top - span) > Math.max(0.6, span * 0.08) || sc.left !== -sc.right || sc.top !== -sc.bottom) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); this.shadowAt.set(1e9, 0, 0); }
     // In the town almost nothing that casts a shadow moves, so the shadow map is redrawn only
     // when the view moves (or a few times a second for the odd growing building): about a
     // third less work per frame. Everywhere else it's redrawn every frame as before.
@@ -650,6 +672,40 @@ export class Renderer3D {
     } else this.gl.shadowMap.autoUpdate = true;
   }
   private shadowAt = new THREE.Vector3(1e9, 0, 0);
+  /** The sun's view, to work out where the screen's corners fall in the shadow map. */
+  private readonly lightCam = new THREE.OrthographicCamera();
+  /** In the town the shadow map covers exactly what's on screen, corners and all (the square
+   *  round the middle used to leave the bottom of the screen without shadows, so they popped
+   *  in and out along the island's edge as you dragged). Its edges move in whole shadow pixels
+   *  (and only every couple of metres), so shadows never shimmer while the view slides. */
+  private fitTownShadow(sc: THREE.OrthographicCamera): void {
+    const lc = this.lightCam, cam = this.cam;
+    lc.position.copy(this.sun.position);
+    lc.lookAt(this.sun.target.position);
+    lc.updateMatrixWorld();
+    cam.updateMatrixWorld();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const a = this.tmpV, b = this.tmpV2, q = this.tmpB;
+    for (const nx of [-1, 1]) for (const ny of [-1, 1]) {
+      a.set(nx, ny, -1).unproject(cam); b.set(nx, ny, 1).unproject(cam);
+      // (The ground, and rooftops: whatever the corner of the screen shows.)
+      for (const gy of [BIZ_SLOT.y - 0.5, BIZ_SLOT.y + 8]) {
+        const t = (a.y - gy) / (a.y - b.y || 1e-6);
+        q.set(a.x + (b.x - a.x) * t, gy, a.z + (b.z - a.z) * t).applyMatrix4(lc.matrixWorldInverse);
+        x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
+      }
+    }
+    if (!Number.isFinite(x0 + x1 + y0 + y1)) return;
+    const n = this.sun.shadow.mapSize.x || 2048, M = 1.5, STEP = 2;
+    // (Sizes in steps of 4 m with room to spare, so the edges can snap without cutting a corner.)
+    const W = Math.ceil((x1 - x0 + 2 * M + STEP) / 4) * 4 + 4, H = Math.ceil((y1 - y0 + 2 * M + STEP) / 4) * 4 + 4;
+    const gx = (W / n) * Math.max(1, Math.round(STEP / (W / n))), gy = (H / n) * Math.max(1, Math.round(STEP / (H / n)));
+    const L = Math.floor((x0 - M) / gx) * gx, B = Math.floor((y0 - M) / gy) * gy;
+    if (sc.left === L && sc.right === L + W && sc.bottom === B && sc.top === B + H) return;
+    sc.left = L; sc.right = L + W; sc.bottom = B; sc.top = B + H;
+    sc.updateProjectionMatrix();
+    this.shadowAt.set(1e9, 0, 0);
+  }
   private shadowTick = 0;
 
   /** Where a point on the island shows on screen (page px), or null when off screen. */
@@ -708,6 +764,7 @@ export class Renderer3D {
     this.updateLights(skyN);
     this.updateIsland(f);
     this.updateSkyline(f);
+    this.updateHome(dt, f);
     this.updateBiz(f, dt);
     // Your skyline island is for looking at between towers, not while you build.
     if (this.skyline) {
@@ -721,6 +778,7 @@ export class Renderer3D {
     this.updateDebris(f.shape);
     this.updateLandmark(f);
     this.updateClouds(dt);
+    this.sky.update(dt, env.time, f.sim.level, f.shot === "play" && f.showMover && !f.low && this.bizK < 0.5, env.nf);
     this.islandAnim?.update(env.time, env.nf);
     // Windows glow warmly at night, without turning the tower into a lamp.
     const wallGlow = (m: THREE.MeshStandardMaterial) => (m.userData.alwaysLit ? Math.max(0.6, env.nf * 0.9) : env.nf * 0.85);
@@ -897,6 +955,57 @@ export class Renderer3D {
     list.forEach((d, i) => city.add(this.districtIsland(d.theme, d.towers, DISTRICT_SLOTS[i])));
     this.skyline = city;
     this.scene.add(city);
+  }
+
+  /** On the home screen your best tower stands on the building spot, as a reminder of what
+   *  you've built. Taller towers are shown at most HOME_FLOORS high so the title stays clear.
+   *  When a tower starts it sinks into the ground (quickly, while the camera moves in); back
+   *  on the home screen it rises again. */
+  private updateHome(dt: number, f: Frame): void {
+    const tw = f.home ?? null, want = !!tw && f.shot === "menu" && !this.inTown() && f.sim.stack.length <= 1;
+    this.homeK = want ? Math.min(1, this.homeK + dt / HOME_RISE) : Math.max(0, this.homeK - dt / HOME_SINK);
+    if (tw && want) {
+      const base = f.sim.stack[0];
+      const key = `${tw.f}|${tw.s}|${tw.h}|${base.x0},${base.x1},${base.z0},${base.z1}`;
+      if (key !== this.homeKey) {
+        this.homeKey = key;
+        if (this.home) { this.scene.remove(this.home); disposeTree(this.home, false); }
+        this.home = this.homeTower(tw, base);
+        this.scene.add(this.home);
+      }
+    }
+    if (!this.home) return;
+    const k = this.homeK, e = k * k * (3 - 2 * k);
+    this.home.visible = k > 0.001;
+    this.home.scale.y = Math.max(0.001, e);
+    if (!this.home.visible) return;
+    // Its rooftop gear blinks and turns like a finished tower's.
+    const t = this.env.time;
+    this.home.traverse(o => {
+      if (o.userData.blink) ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).emissiveIntensity = Math.floor(t / 0.6) % 2 ? 0.2 : 3;
+      if (o.userData.spin) o.rotation.y = t * 0.8;
+    });
+  }
+
+  private homeTower(tw: SkylineTower, base: Box): THREE.Group {
+    const g = new THREE.Group(), skin = skinById(tw.s), shape = shapeById(tw.h);
+    const floors = Math.min(tw.f, HOME_FLOORS), h = floors * FH;
+    const foot = shape.id === "square" ? boxFoot(base) : footprint(shape, base, 0);
+    const mats = this.floorMats(lookFor(skin, "normal"));
+    const geo = prism(foot, 0, h, shape.id === "round" || shape.id === "pill");
+    paintGeo(geo, floorColor(skin, 8, "normal"));
+    const m = new THREE.Mesh(geo, [mats.wall, mats.roof]);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    g.add(m);
+    // Its rooftop, the one it earned with its real height.
+    const square = shape.id === "square";
+    const roof = buildRoof(roofFor(tw.f), Math.min(base.x1 - base.x0, base.z1 - base.z0) / 2 * (square ? 0.95 : 0.7));
+    roof.position.set((base.x0 + base.x1) / 2, h, (base.z0 + base.z1) / 2);
+    g.add(roof);
+    g.position.y = FH;
+    g.userData.dynamic = true;
+    return g;
   }
 
   private districtIsland(theme: Frame["theme"], towers: SkylineTower[], slot: { x: number; z: number; y: number }): THREE.Group {

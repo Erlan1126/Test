@@ -57,6 +57,13 @@ export interface Settings {
   sky: "auto" | "day" | "night";
   /** Battery saver: 30 frames a second in the town, simpler graphics, no weather. */
   saver: boolean;
+  /** Accessibility: colorblind-friendly special floors, bigger text, one-handed play (the
+   *  pause button, or the town's zoom buttons, by the thumb) and less motion (no bouncing,
+   *  sliding or shaking, on top of the phone's own setting). */
+  colorblind: boolean;
+  bigText: boolean;
+  oneHand: boolean;
+  still: boolean;
 }
 
 export interface RunRecord {
@@ -305,7 +312,7 @@ export function defaultSave(): SaveData {
     orders: newOrders(),
     spire: newSpire(),
     history: [],
-    settings: { sound: true, music: true, vibrate: true, quality: "auto", autoLow: false, gfx: GFX, flat: false, lang: "auto", sky: "auto", saver: false },
+    settings: { sound: true, music: true, vibrate: true, quality: "auto", autoLow: false, gfx: GFX, flat: false, lang: "auto", sky: "auto", saver: false, colorblind: false, bigText: false, oneHand: false, still: false },
     tutorialDone: false,
     seenFeatures: [],
     streak: { count: 0, best: 0, last: "", freezes: 0, freezeWeek: -1, claimed: [] },
@@ -468,6 +475,10 @@ export function normalize(raw: unknown): SaveData {
       lang: (["auto", ...LANGS].includes(set.lang as string) ? set.lang : "auto") as Settings["lang"],
       sky: (["auto", "day", "night"].includes(set.sky as string) ? set.sky : "auto") as Settings["sky"],
       saver: bool(set.saver, false),
+      colorblind: bool(set.colorblind, false),
+      bigText: bool(set.bigText, false),
+      oneHand: bool(set.oneHand, false),
+      still: bool(set.still, false),
     },
     tutorialDone: bool(r.tutorialDone, false),
     seenFeatures: strList(r.seenFeatures),
@@ -571,14 +582,33 @@ export function migrateLegacy(get: (key: string) => string | null): SaveData | n
   return save;
 }
 
-export function loadSave(storage: Pick<Storage, "getItem"> | null): SaveData {
+/** Where a save that couldn't be read is kept (once), instead of being written over. */
+export const BROKEN_KEY = "skyrise.save.broken";
+
+export function loadSave(storage: (Pick<Storage, "getItem"> & Partial<Pick<Storage, "setItem">>) | null): SaveData {
   if (!storage) return defaultSave();
   const get = (k: string) => { try { return storage.getItem(k); } catch { return null; } };
   const raw = get(SAVE_KEY);
   if (raw) {
-    try { return normalize(JSON.parse(raw)); } catch { /* fall through */ }
+    try { return normalize(JSON.parse(raw)); } catch {
+      // A save cut off half-written (a full phone, the app killed mid-write) isn't thrown
+      // away: the game starts fresh, but the old text is kept so it can still be recovered.
+      try { if (get(BROKEN_KEY) === null) storage.setItem?.(BROKEN_KEY, raw.slice(0, 2e6)); } catch { /* storage full */ }
+    }
   }
   return migrateLegacy(get) ?? defaultSave();
+}
+
+/** The phone's native backup of the save holds more progress than the save the web view
+ *  loaded (the system cleared the web copy): towers for the tower game, and the company's
+ *  lifetime earnings for the city game, whose players build no towers. */
+export function backupIsAhead(backup: unknown, current: SaveData): boolean {
+  if (!backup || typeof backup !== "object") return false;
+  const b = backup as { profile?: { towers?: unknown }; tycoon?: { lifetime?: unknown } };
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const towers = num(b.profile?.towers), lifetime = num(b.tycoon?.lifetime);
+  if (towers !== current.profile.towers) return towers > current.profile.towers;
+  return lifetime > (current.tycoon?.lifetime ?? 0);
 }
 
 export function writeSave(storage: Pick<Storage, "setItem"> | null, save: SaveData): void {

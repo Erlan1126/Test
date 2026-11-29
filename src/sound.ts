@@ -484,11 +484,15 @@ export class Sound {
   }
 
   // ---------- Effects ----------
+  /** A soft tick for hurrying a sale (tapped many times a second, so it stays quiet). */
+  tap(): void { this.tone(1500 + Math.random() * 200, 0.03, "sine", 0.045); }
   click(): void { this.tone(1100, 0.04, "triangle", 0.06); this.tone(1650, 0.03, "sine", 0.03, 0.005); }
   /** A cup set down on the counter, and a small bell: the first coffee sold. Quiet. */
   counter(): void { this.tone(420, 0.06, "triangle", 0.05); this.tone(300, 0.05, "sine", 0.04, 0.01); this.bell(1568, 0.5, 0.035, 0.06); }
   /** A soft swish for sheets sliding up. */
-  whoosh(): void { this.noise(0.22, 0.05, 500, "bandpass", 1.2, 0, 0.04, 2400); }
+  // (Levels checked by rendering every sound offline: celebrations sit near -29 dB RMS,
+  // landings near -35, interface clicks well below. The whoosh was nearly silent at -61.)
+  whoosh(): void { this.noise(0.22, 0.12, 500, "bandpass", 1.2, 0, 0.04, 2400); }
   land(): void { this.thud(0.8); }
   cut(): void {
     this.thud(0.8);
@@ -542,6 +546,13 @@ export class Sound {
     [0, 4, 7, 12].forEach((n, i) => this.bell(523 * Math.pow(2, n / 12), 0.7, 0.08, i * 0.09));
     this.tone(130.81, 1.2, "triangle", 0.08, 0, 0);
   }
+  /** A new sky layer (Skyrise): an airy rising chime that starts higher the higher you are,
+   *  over a soft whoosh of wind. */
+  layer(k: number): void {
+    this.noise(1.1, 0.05, 900 + k * 300, "bandpass", 0.4, 0.05, 0.3);
+    const base = 392 * Math.pow(2, (k * 2) / 12);
+    [0, 5, 9, 12, 17].forEach((n, i) => this.bell(base * Math.pow(2, n / 12), 1.1, 0.055, 0.05 + i * 0.1, -0.6 + i * 0.3));
+  }
   unlock(): void { [0, 7, 12, 16, 19].forEach((n, i) => this.bell(392 * Math.pow(2, n / 12), 0.8, 0.06, 0.4 + i * 0.07, (i / 4) * 1.2 - 0.6)); }
   star(): void { [0, 7, 12].forEach((n, i) => this.bell(1046 * Math.pow(2, n / 12), 0.6, 0.05, 0.2 + i * 0.08)); }
   coins(): void { [0, 4, 7, 12].forEach((n, i) => this.bell(1318 * Math.pow(2, n / 12), 0.25, 0.035, i * 0.055, Math.random() * 1.2 - 0.6)); }
@@ -587,5 +598,6 @@ export class Sound {
   wind(): void { this.noise(1.8, 0.08, 500, "lowpass", 1, 0, 0.6); }
   rewind(): void { this.tone(160, 0.5, "sawtooth", 0.04, 0, 900); this.bell(640, 0.6, 0.06, 0.1); this.noise(0.5, 0.04, 400, "bandpass", 1, 0, 0.1, 3000); }
   win(): void { [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => this.bell(523 * Math.pow(2, n / 12), 0.8, 0.07, i * 0.07, (i / 6) * 1.2 - 0.6)); }
-  fail(): void { this.tone(260, 0.6, "sawtooth", 0.05, 0, 60); this.tone(130, 0.5, "triangle", 0.2, 0.05, 50); this.noise(0.6, 0.05, 300, "lowpass", 1, 0.05); }
+  // (Losing is softer than winning: a few dB below the win fanfare, not as loud as it.)
+  fail(): void { this.tone(260, 0.6, "sawtooth", 0.035, 0, 60); this.tone(130, 0.5, "triangle", 0.13, 0.05, 50); this.noise(0.6, 0.035, 300, "lowpass", 1, 0.05); }
 }
