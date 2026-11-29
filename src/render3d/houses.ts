@@ -55,7 +55,7 @@ export const houseDesign = (seed: number, level: number, at?: [number, number], 
 
 /** Builds a building for a lot into `G` (front facing +z, standing on y = y0). Levels: 1 houses,
  *  2 shops and terraces, 3 apartment blocks, 4 offices, 5 skyscrapers. Returns its height. */
-export function buildHouse(G: THREE.Group, seed: number, level: number, k: HouseKit, y0 = 0.06, at?: [number, number]): number {
+export function buildHouse(G: THREE.Group, seed: number, level: number, k: HouseKit, y0 = 0.06, at?: [number, number], skin?: number): number {
   // (Lots on a grid pick their design from where they stand, so the buildings next door,
   // in front and behind are never the same design: one step along a row moves one design
   // on, one step across moves two.)
@@ -526,7 +526,8 @@ export function buildHouse(G: THREE.Group, seed: number, level: number, k: House
   // (Each tall building also wears one of the skins, picked from where it stands: its glass,
   // its floor bands, how deep its windows sit and what stands on its roof, so a skyline of
   // them never repeats one look.)
-  const sk = TOWER_SKINS[towerSkin(seed, at)];
+  // (A quarter of the city can pick its own skin: citydistricts.ts.)
+  const sk = TOWER_SKINS[skin ?? towerSkin(seed, at)];
   const glassC = sk.glass ?? pick(["#6f9ec4", "#5a8aa8", "#7fb0c8", "#4f7a9a", "#8aa8c0"]), glass = sk.stone ? k.c(glassC, 0.8) : k.c(glassC, 0.12, 0.55);
   const bandM = k.c(sk.band, 0.5, 0.3), mullM = sk.stone ? k.c(sk.mull, 0.8) : k.c(sk.mull, 0.4, 0.5);
   const tower = (w: number, d: number, yb: number, floors: number, fh: number, cx = 0, cz = 0) => {
