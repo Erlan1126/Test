@@ -2,7 +2,10 @@
 // weekly event, awards, the monthly season, challenge links for friends and a score card to share.
 "use strict";
 
-const today = () => dayNumber();
+// Your own calendar day (it turns at your midnight, not at midnight in London): the gift
+// calendar, the streak and the missions. The daily stage stays on the shared UTC day so
+// everyone gets the same one.
+const today = () => localDayNumber();
 const gain = n => { save.glow = (save.glow || 0) + n; };
 
 // ---------- The calendar: open the game each day for a gift ----------
@@ -10,7 +13,8 @@ const CAL = [20, 30, 40, 60, 80, 100, 200];
 function calState() {
   save.cal = save.cal || { last: -1, day: 0 };
   const c = save.cal, t = today();
-  if (c.last === t) return { day: c.day, claimed: true };
+  // (A day from later than today, from a clock set back or a flight west, counts as today.)
+  if (c.last >= t) return { day: c.day, claimed: true };
   return { day: c.last === t - 1 ? (c.day % 7) + 1 : 1, claimed: false };
 }
 function calClaim() {
@@ -25,11 +29,11 @@ function calClaim() {
 function streakTouch() {
   save.streak = save.streak || { last: -1, n: 0, best: 0 };
   const s = save.streak, t = today();
-  if (s.last === t) return s.n;
+  if (s.last >= t) return s.n;
   s.n = s.last === t - 1 ? s.n + 1 : 1; s.last = t; s.best = Math.max(s.best, s.n);
   return s.n;
 }
-const streakNow = () => { const s = save.streak; return s && (s.last === today() || s.last === today() - 1) ? s.n : 0; };
+const streakNow = () => { const s = save.streak; return s && s.last >= today() - 1 ? s.n : 0; };
 // Each day of the streak adds 5% to the lights you bring home (up to +50%).
 const streakBonus = () => Math.min(0.5, streakNow() * 0.05);
 
@@ -49,7 +53,7 @@ const DM_POOL = [
 const DM_REWARD = 30, DM_ALL = 50;
 function dailyMissions() {
   const t = today();
-  if (!save.dm || save.dm.day !== t || save.dm.v !== 2 || save.dm.list.some(m => !DM_POOL[m.i])) {
+  if (!save.dm || !(save.dm.day >= t) || save.dm.v !== 2 || save.dm.list.some(m => !DM_POOL[m.i])) {
     const r = seeded(t * 31 + 5), pool = DM_POOL.map((_, i) => i), list = [];
     while (list.length < 3) list.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
     save.dm = { v: 2, day: t, list: list.map(i => ({ i, prog: 0, done: false })), all: false };

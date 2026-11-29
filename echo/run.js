@@ -215,7 +215,9 @@ function runOfferContinue() {
 }
 function runDecline() { clearInterval(continueTimer); $("runContinue").hidden = true; if (run) { run.paused = false; run.last = 0; runEnd(); } }
 function runContinue() {
-  if (run) { run.shatter = null; run.slow = 1; run.hold = false; run.grabBuf = 0; }
+  // (Only while the offer is up: a second tap, or one landing as the countdown ran out, does nothing.)
+  if (!run || $("runContinue").hidden || !run.paused) return;
+  run.shatter = null; run.slow = 1; run.hold = false; run.grabBuf = 0;
   clearInterval(continueTimer);
   let cost = continueCost();
   const fromRun = Math.min(run.lights, cost); run.lights -= fromRun; cost -= fromRun; save.glow = Math.max(0, (save.glow || 0) - cost);
