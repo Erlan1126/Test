@@ -16,6 +16,7 @@ import { newChoices, normalizeChoices, type ChoiceState } from "./choices";
 import { normalizePlaced, type PlacedState } from "./placedecor";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
+import { normalizeBig, type BigSave } from "./bigevents";
 import { OLD_FEATURE_TOWERS } from "./features";
 import { ECONOMY, newTycoon, stageOf, type CompanyGoal, type TycoonState } from "./tycoon";
 import { ADVISORS, BUSINESSES, UPGRADES, VAULT_COST } from "../data/tycoon";
@@ -159,6 +160,8 @@ export interface SaveData {
   bonusMarks?: string[];
   /** Buildaroo: the weekly contest's weeks whose prize was added (logic/contest.ts). */
   contestPaid?: number[];
+  /** Buildaroo: the big town events' timer and boost (logic/bigevents.ts); undefined before the first. */
+  bigEvents?: BigSave;
   /** Buildaroo: each business's building paint (logic/paint.ts), and the paints owned. */
   paint: Record<string, string>;
   paints: string[];
@@ -446,6 +449,7 @@ export function normalize(raw: unknown): SaveData {
     spin: normalizeSpin(r.spin),
     advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
+    bigEvents: normalizeBig(r.bigEvents),
     bonusMarks: Array.isArray(r.bonusMarks) ? strList(r.bonusMarks).filter(k => /^(g:\d{1,2}:\d|d:[a-z]{1,16})$/.test(k)).slice(0, 40) : undefined,
     contestPaid: normalizeContestPaid(r.contestPaid),
     giftsSent: Object.fromEntries(Object.entries(r.giftsSent && typeof r.giftsSent === "object" ? r.giftsSent as Record<string, unknown> : {})

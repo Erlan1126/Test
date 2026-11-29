@@ -20,6 +20,9 @@ import { WeatherMoments } from "./weathermoments";
 import { albumNews, CityAlbumUI } from "./cityalbum";
 import { albumPages, sightSlot, type AlbumPageId } from "../logic/cityalbum";
 import { ParadeUI } from "./parade";
+import { BigEventsUI, type BigTownView } from "./bigevents";
+import { paradeRunning } from "../logic/parade";
+import type { BigKind } from "../logic/bigevents";
 import { citySeason, isRushHour, isWeekendNight, seasonDaysLeft, seasonInfo } from "../data/season";
 import { buySeasonPass, claimSP, SEASON_PAINT, seasonPass, seasonPoints, SP_FREE, SP_PREMIUM, SP_PRICE, SP_TIERS, spReady, spReward, spTier, type SPReward } from "../logic/seasonpass";
 import { bizColors, PAINTS, paintById, ownsPaint, setPaint } from "../logic/paint";
@@ -146,6 +149,9 @@ export interface TycoonHost {
   paradeStart(): void;
   paradeWatch(ms: number): void;
   paradeHit(x: number, y: number): number;
+  /** The big town events' 3D side (null without the 3D town), and the storm's rain. */
+  bigView(): BigTownView | null;
+  bigRain(ms: number): void;
   /** This week's Community Spire (asks the server; null when it can't be reached). */
   fetchSpire(): Promise<SpireNow | null>;
   /** Buildaroo: friends' homes this week, for the friend team (undefined offline). */
@@ -440,6 +446,17 @@ export class TycoonUI {
   /** The rainbow after rain and the snow day (ui/weathermoments.ts). */
   /** The holiday parade (Winter Lights): its timer, banner and tips (ui/parade.ts). */
   private readonly paradeUI = new ParadeUI(() => ({ save: this.save, sound: this.host.sound, persist: () => this.host.persist(), paradeStart: () => this.host.paradeStart(), paradeWatch: ms => this.host.paradeWatch(ms), paradeHit: (x, y) => this.host.paradeHit(x, y) }));
+  /** The big town events (ui/bigevents.ts): a festival, a celebrity, a storm, a tour bus. */
+  private readonly bigUI = new BigEventsUI(() => ({
+    save: this.save, sound: this.host.sound, persist: () => this.host.persist(), view: () => this.host.bigView(), rain: ms => this.host.bigRain(ms),
+    refresh: () => this.render(), bizScreen: (i, h) => this.host.bizScreen(i, h), coinHtml: COIN_SVG,
+    busy: () => { const now = Date.now(), s = this.save; return this.golden.until > now || this.vip.until > now || this.critic.until > now || this.power.until > now || rushOn(s, s.tycoon.rush.id, now)
+      || this.host.hallBusy() || paradeRunning(this.paradeUI.state, gameNow()) || !(document.getElementById("evolve")?.hidden ?? true); },
+  }));
+  /** Testing (?debug): starts a big town event now. */
+  startBig(kind?: BigKind): boolean { return this.bigUI.start(kind); }
+  /** Testing (?debug): taps a big event's target k. */
+  tapBig(k: number): boolean { return this.bigUI.tap(k); }
   /** Testing (?debug): starts a holiday parade now. */
   startParade(): boolean { return this.paradeUI.start(); }
   private readonly weather = new WeatherMoments(() => ({ save: this.save, sound: this.host.sound, persist: () => this.host.persist() }));
@@ -943,7 +960,7 @@ export class TycoonUI {
     for (const id of ["ty-coins", "tcy-coins"]) { const el = $(id); if (el.textContent !== shown) el.textContent = shown; }
     if (!$("earnings").hidden && now - this.earnAt > 900) { this.earnAt = now; this.renderEarnings(); }
     this.reactions(now);
-    if (HAS_CITY) { this.weather.tick(now, this.inCity); this.paradeUI.tick(now, this.inCity); }
+    if (HAS_CITY) { this.weather.tick(now, this.inCity); this.bigUI.tick(now, this.inCity); if (!this.bigUI.run) this.paradeUI.tick(now, this.inCity); }
     for (const b of BUSINESSES) {
       if (levelOf(s, b.id) === 0) continue;
       const id = b.id, p = progressOf(s, id, now);
@@ -2848,10 +2865,12 @@ export class TycoonUI {
   private events(now: number): void {
     const s = this.save, owned = BUSINESSES.filter(b => levelOf(s, b.id) > 0);
     // Golden customers: the first a few minutes in, then every 15-30 minutes, a few a day.
+    // (Never around a big town event: see logic/bigevents.ts.)
+    const bigHold = HAS_CITY && this.bigUI.hold(now);
     if (owned.length && s.tycoon.tips >= 3 && this.inCity && gateOpen(s, "golden")) {
       if (!this.nextGolden) this.nextGolden = now + 150000 + Math.random() * 150000;
       if (this.golden.id && this.golden.until < now) { this.golden.id = ""; this.render(); }
-      if (!this.golden.id && now > this.nextGolden) {
+      if (!this.golden.id && now > this.nextGolden && !bigHold) {
         this.nextGolden = now + 900000 + Math.random() * 900000;
         if (goldenArrives(s, now)) {
           this.golden = { id: owned[Math.floor(Math.random() * owned.length)].id, until: now + GOLDEN_SECONDS * 1000 };
@@ -2865,7 +2884,7 @@ export class TycoonUI {
     // Nothing pops up while a new player learns, and never two things at once.
     if (!owned.length || s.tycoon.tips < 3 || owned.length < 2) return;
     const pick = () => owned[Math.floor(Math.random() * owned.length)];
-    const busy = () => (this.vip.id && this.vip.until > now) || (this.critic.id && this.critic.until > now) || (this.power.id && this.power.until > now) || rushOn(s, s.tycoon.rush.id, now);
+    const busy = () => (this.vip.id && this.vip.until > now) || (this.critic.id && this.critic.until > now) || (this.power.id && this.power.until > now) || rushOn(s, s.tycoon.rush.id, now) || bigHold;
     // (Visitors come from City Hall level 2, one every few minutes at most: see gates.ts.)
     const come = () => !busy() && visitorMayCome(s, this.visitorAt, now) ? (this.visitorAt = now, true) : false;
     if (this.vip.id && this.vip.until < now) { this.vip.id = ""; this.render(); }
