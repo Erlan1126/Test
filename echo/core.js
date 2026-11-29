@@ -2,11 +2,15 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
+// The game's version, shown in Settings › About. Raise it with every release.
+const GAME_VERSION = "0.13.1";
 // Which screen is showing: title | run | settings.
 let screen = "title";
 
 // Days and weeks change at midnight UTC, so everyone in the world gets the same daily stage.
 const dayNumber = () => Math.floor(Date.now() / 86400000);
+// The same count on the player's own clock (their midnight), daylight saving included.
+const localDayNumber = () => { const now = Date.now(); return Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000); };
 const weekNumber = () => Math.floor((dayNumber() + 3) / 7);  // weeks start on Monday (UTC)
 
 // A small seeded random number generator: the same seed always gives the same stage.

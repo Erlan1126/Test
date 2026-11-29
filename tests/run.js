@@ -7,7 +7,16 @@
 const { chromium } = require("playwright");
 const path = require("path");
 
-const URL = "file://" + path.resolve(__dirname, "..", "echo.html");
+const http = require("http"), fs = require("fs");
+// The game is served over http, as on the real site (fonts can't load from file:// pages).
+const ROOT = path.resolve(__dirname, "..");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".jpg": "image/jpeg" };
+const server = http.createServer((req, res) => {
+  const file = path.join(ROOT, decodeURIComponent(req.url.split("?")[0]));
+  if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" }); fs.createReadStream(file).pipe(res);
+}).listen(0, "127.0.0.1");
+let URL = "";
 let passed = 0, failed = 0;
 
 function check(name, ok, detail = "") {
@@ -22,7 +31,10 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
   const errors = [], requests = [];
   page.on("pageerror", e => errors.push(e.message));
   page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
-  page.on("request", r => { if (!r.url().startsWith("file:") && !r.url().startsWith("data:") && !/fonts\.(googleapis|gstatic)\.com/.test(r.url())) requests.push(r.url()); });
+  page.on("request", r => { if (!r.url().startsWith(URL.replace(/echo\.html$/, "")) && !r.url().startsWith("data:")) requests.push(r.url()); });
+  // Crash reports never reach the real server from a test: they are answered here and kept to look at.
+  const diagSent = []; page.diagSent = diagSent;
+  await page.route("https://skyrise.erlanstudios.workers.dev/**", route => { diagSent.push(JSON.parse(route.request().postData() || "{}")); route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: '{"ok":true}' }); });
   await page.goto(URL);
   // Start from a clean save.
   await page.evaluate(() => localStorage.clear());
@@ -30,10 +42,44 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
 }
 
 (async () => {
+  await new Promise(r => server.listening ? r() : server.once("listening", r));
+  URL = `http://127.0.0.1:${server.address().port}/echo.html`;
   const browser = await chromium.launch();
   const t0 = Date.now();
 
   // ---------------------------------------------------------------- Lumen Rush: the swing
+  section("Lumen Rush: crash reports");
+  {
+    const { page, errors, requests } = await openGame(browser);
+    await page.waitForTimeout(300);
+    const quiet = page.diagSent.length === 0 && requests.length === 0;
+    // A broken frame mid-run: reported, and the game keeps going.
+    const r = await page.evaluate(async () => {
+      save.run = null; runSave(); save.run.tutDone = 1; startRun();
+      const real = runDraw; let boom = 3;
+      runDraw = (...a) => { if (boom-- > 0) throw new Error("test boom"); return real(...a); };
+      const t0 = run.t; await new Promise(r => setTimeout(r, 400));
+      runDraw = real;
+      return { alive: run.t > t0 + 0.1, log: diag.log().map(i => i.msg + " @ " + i.data.where) };
+    });
+    await page.evaluate(() => diag.flush());
+    await page.waitForTimeout(300);
+    const sent = page.diagSent.flatMap(b => b.items.map(i => ({ v: b.v, ...i })));
+    check("nothing is sent when nothing goes wrong", quiet, page.diagSent.length + " sent");
+    check("a broken frame doesn't freeze the run", r.alive);
+    check("the error is kept on the device with where it happened", r.log.length >= 1 && /test boom @ run · /.test(r.log[0]), r.log[0]);
+    check("and sent once (same error is not sent over and over), tagged as Lumen Rush", sent.length === 1 && /^lumen \d/.test(sent[0].v) && sent[0].data.game === "lumen" && sent[0].msg === "test boom", JSON.stringify(sent).slice(0, 160));
+    check("the report holds nothing personal (no save, no name)", !JSON.stringify(page.diagSent).includes('"stars"') && !/"name"/.test(JSON.stringify(page.diagSent)));
+    // Turned off in Settings: kept on the device for "Copy error report", never sent.
+    const n0 = page.diagSent.length;
+    const off = await page.evaluate(async () => { show("settings"); $("setDiag").click(); const pressed = $("setDiag").getAttribute("aria-pressed"); diag.report(new Error("while off")); diag.flush(); await new Promise(r => setTimeout(r, 1800)); return { pressed, stored: save.settings.diag, kept: diag.log().some(i => i.msg === "while off") }; });
+    check("Send crash reports can be turned off, and then nothing is sent", off.pressed === "false" && off.stored === false && off.kept && page.diagSent.length === n0, JSON.stringify(off));
+    const copy = await page.evaluate(async () => { $("copyDiag").click(); await new Promise(r => setTimeout(r, 200)); return [...document.querySelectorAll("#toasts *")].map(t => t.textContent).join("|") + "|" + $("saveCode").value.slice(0, 40); });
+    check("Copy error report gives testers the errors to paste", /Error report copied|Select the report|Lumen Rush/.test(copy), copy);
+    check("no page errors besides the test's own", errors.filter(e => !/test boom|while off/.test(e)).length === 0, errors.join(" | "));
+    await page.close();
+  }
+
   section("Lumen Rush: the swing");
   {
     const { page, errors } = await openGame(browser);
@@ -163,6 +209,16 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       startStage(10); out.everyTenthStageIsABossWithThreeShards = run.stageInfo.boss && run.ev && run.ev.kind === "heart" && run.ups.filter(u => u.kind === "shard").length === 3;
       startStage(6); { const R = run; R.blds.length = 0; R.teth = null; R.roof = null; R.inv = 0; R.streetT = 0; R.power = null; R.py = 0.6; R.vy = -8; for (let q = 0; q < 3; q++) runUpdate(1 / 60); out.fromStageFiveTheStreetCostsAHeart = R.hearts === 2; }
       out.thePerfectWindowNarrowsInLaterStages = (() => { startStage(1); const a = perfectWindow(run); startStage(30); const b = perfectWindow(run); return b[0] > a[0] && b[1] < a[1] && b[2] > a[2]; })();
+      out.aFastRunCanBeatPar = (() => { startStage(25); const R = run; for (let q = 0; q < 60 * 90 && !R.cleared; q++) { R.inv = 1e9; runnerAuto(); if (!R.teth && R.dashes > 0 && R.vy < 0 && !R.roof) swingDash(); runUpdate(1 / 60); } return R.cleared && R.stageTime < R.stageInfo.par; })();
+      // Playtest fixes, Free swing and accessibility.
+      out.aLateLetGoOnlyDriftsBack = (() => { startStage(5); const R = run; R.vx = -25; R.vy = 5; swingHold(false); return !R.teth && R.vx > -10 && R.vx < 0; })();
+      out.stageProgressShowsTheFurthestPoint = (() => { startStage(3); const R = run; R.pxHi = R.stageLen / 2; R.px = 10; runHud(); return /50%/.test(document.getElementById("runMult").textContent); })();
+      out.noMissionPopUpsInTheFirstStages = (() => { startStage(2); const r = save.run, before = JSON.stringify(r.missions); runMission("free", 1e9); runMission("trail", 1e9); return JSON.stringify(r.missions) === before && !run.msgs.some(m => /Mission/.test(m.text)); })();
+      out.freeSwingCantBeLost = (() => { startRun({ free: true }); const R = run, dm = JSON.stringify(dailyMissions()); for (let q = 0; q < 60 * 20; q++) { R.hold = false; R.teth = null; runUpdate(1 / 60); } swingHit(R, "Drone!"); R.inv = 0; swingHit(R, "Drone!"); runHud(); return R.free && R.hearts >= 3 && !R.over && JSON.stringify(dailyMissions()) === dm && document.getElementById("runMult").textContent === "Free swing" && !R.tut; })();
+      out.tapModeGrabsAndLetsGoWithTaps = (() => { save.settings.tapMode = true; startStage(2); const R = run, c = document.getElementById("runCanvas"), ev = t => c.dispatchEvent(new PointerEvent(t, { pointerId: 7, bubbles: true }));
+        const wasOn = !!R.teth; ev("pointerdown"); ev("pointerup"); const off = !R.teth; for (let q = 0; q < 90 && !R.teth; q++) { if (!R.hold && R.aimOk) { ev("pointerdown"); ev("pointerup"); } runUpdate(1 / 60); } const on = !!R.teth; save.settings.tapMode = false; return wasOn && off && on; })();
+      out.leavingMidSwingPausesAndKeepsHoldOfTheLight = (() => { startStage(4); const R = run; screen = "run"; for (let q = 0; q < 30; q++) runUpdate(1 / 60); const a = R.teth; window.dispatchEvent(new Event("blur")); const ok = R.paused && !!a && R.teth === a && !$("runPause").hidden; $("runResume").click(); return ok && !R.paused && R.teth === a; })();
+      out.aLongPerfectChainPopShowsJustTheLights = (() => { startStage(4); const R = run; R.pChain = 4; R.teth = { x: R.px - 3, y: R.py + 3 }; R.vx = 20; R.vy = 12; R.pops = []; swingHold(false); return R.pops.length > 0 && /^\+\d+ ✦$/.test(R.pops[R.pops.length - 1].text); })();
       out.threeStarsNeedParTime = stageInfo(20).par > 10 && stageInfo(20).par < stageInfo(20).len / 20;
       save.settings.fps = true; run.paused = false; for (let q = 0; q < 40; q++) paceTick(0.016); out.theFpsCounterShows = !document.getElementById("fpsMeter").hidden; save.settings.fps = false; document.getElementById("fpsMeter").hidden = true;
       // Rings, Good releases, star rewards, wind.
@@ -181,7 +237,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const pr = k => save.dm.list.find(m => DM_POOL[m.i].k === k).prog; out.missionsCountWhatYouDo = pr("home") === 1 && pr("perfect") > 0 && pr("pchain") > 0 && pr("lights") > 0 && pr("free") > 0 && pr("stars") >= 1; }
       startStage(3); { const R = run; R.teth = null; R.hold = false; R.roof = null; R.blds.length = 0; R.inv = 2; R.px = 100; R.py = 30; R.vx = 10; R.vy = 0; const tt = 0.5; R.haz = [{ kind: "drone", x: 105, y0: 30 + 0.9 - SWING.G * tt * tt / 2, amp: 0, ph: 0 }]; runUpdate(1 / 60); runUpdate(1 / 60); out.aDroneOnYourPathWarnsYou = R.haz[0].warn > 0; }
       { const S = stageSave(); const a0 = (S.att && S.att[7]) || 0; startStage(7); startStage(7); out.attemptsCountEachTry = S.att[7] === a0 + 2 && run.attempt === a0 + 2;
-        const R = run; R.teth = null; R.px = R.stageLen * 0.4; R.inv = 0; R.hearts = 1; delete (S.pct || {})[7]; swingHit(R, "test"); out.failingRecordsYourBestPercent = R.failPct === 40 && R.newBestPct === true && S.pct[7] === 40; }
+        const R = run; R.teth = null; R.px = R.stageLen * 0.4; R.inv = 0; R.hearts = 1; delete (S.pct || {})[7]; swingHit(R, "Drone!"); showStageCard(false); out.theFailCardTipFitsWhatHitYou = /Drones patrol/.test($("stNote").textContent); out.failingRecordsYourBestPercent = R.failPct === 40 && R.newBestPct === true && S.pct[7] === 40; }
       startStage(8); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); out.youLandOnTheirRoofAtTheEnd = R.cleared && R.roof && R.roof.home && Math.abs(R.py - 17) < 0.01 && Math.abs(R.px - (R.stageLen + 6.5)) < 0.01; }
       startStage(9); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60); const early = (swingHold(true), swingHold(false), $("stageCard").hidden); for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); out.aTapAfterLandingSkipsToResults = early && !$("stageCard").hidden && !R.cardTO; $("stageCard").hidden = true; }
       startStage(10); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.pChainBest = 5; R.nearN = 2; R.odN = 1; R.hitsTaken = 0; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); const t = $("stBadges").textContent; out.theResultsShowYourHighlights = /chain ×5/.test(t) && /2 close calls/.test(t) && /Overdrive/.test(t) && /No hits/.test(t); $("stageCard").hidden = true; }
@@ -200,6 +256,14 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       startStage(5); { const R = run; R.over = 0.001; R.px = R.stageLen + 1; R.inv = 1; runUpdate(1 / 60); out.dyingAtTheFinishIsNotAClear = !R.cleared; }
       startStage(1); startStage(1); out.retryingKeepsOneRenderLoop = runLoop.on === true;
       startStage(1); { const R = run; swingHold(true); R.paused = true; swingHold(false); R.paused = false; out.aReleaseWhilePausedCounts = R.hold === false; }
+      // The Night shift's "keep going?" offer: pause can't open over it, and its clock waits while the app is hidden.
+      { startRun({}); save.glow = 500; const R = run; R.inv = 0; R.hearts = 1; runHit(); const offered = !$("runContinue").hidden;
+        $("runPauseBtn").click(); out.pauseCantOpenOverKeepGoing = offered && $("runPause").hidden; $("runContinueNo").click(); }
+      // A helping hand: failing a stage again and again slows the dark a little; clearing it resets.
+      { const S = stageSave(); S.unlocked = 60; S.fails = {}; delete S.best[12]; startStage(12); const a0 = run.assist; run.inv = 0; run.hearts = 1; runHit(); run.inv = 0; startStage(12); const a1 = run.assist; run.inv = 0; run.hearts = 1; runHit(); startStage(12); const a2 = run.assist;
+        S.fails[12] = 9; startStage(12); const cap = run.assist; const extra = run.extraHeart === true && run.hearts === 4 + runUpg("heart"); S.fails[40] = 9; startStage(40); const capB = run.assist; $("chapIntro").hidden = true;
+        startStage(12); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 60 && !R.cleared; q++) runUpdate(1 / 60);
+        out.threeMissesInARowGiveAnExtraHeart = extra; out.failingAgainSlowsTheDarkALittle = a0 === 0 && a1 > 0 && a2 > a1 && cap === 0.28 && capB === 0.4 && R.cleared && !S.fails[12]; }
       startStage(3); run.inv = 0; run.hearts = 1; runHit(); out.theLastHeartShattersTheFigure = Array.isArray(run.shatter) && run.shatter.length > 10;
             openSheet("stages"); out.theCityMapShowsSixtyHomes = document.querySelectorAll("#shopList .bld").length === 60 && document.querySelectorAll("#shopList .bld.boss").length === 6 && document.querySelectorAll("#shopList .district").length === 6;
             { const nb = document.querySelector("#shopList .bld:not([disabled])"); nb.click(); out.tappingAHomeShowsWhoLivesThere = document.querySelector("#shopList .map-pick").textContent.includes(stagePerson(Number(nb.dataset.pick))[0]); }
@@ -214,7 +278,9 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const o = {}; o.sixtyPeople = STAGE_PEOPLE.length === STAGES_N && STAGE_PEOPLE.every(p => p[0] && p[1]) && Array.from({ length: STAGES_N }, (_, i) => stageThanks(i + 1)).every(x => typeof x === "string" && x.length > 2);
         stageSave().unlocked = 60; startStage(4); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60); o.teleportClears = R.cleared === true;
         await new Promise(r => setTimeout(r, 2100));
-        o.theCardNamesWhoYouReached = $("stPerson").textContent.includes(stagePerson(4)[0]) && !$("stPerson").hidden;
+        o.theCardNamesWhoYouReached = $("stPerson").textContent.toLowerCase().includes(stagePerson(4)[0].toLowerCase()) && !$("stPerson").hidden;
+        { startStage(5); const C = run; C.teth = null; C.hold = false; C.inv = 9; C.px = C.stageLen + 0.5; C.py = 30; for (let q = 0; q < 60 && !C.cleared; q++) runUpdate(1 / 60); await new Promise(r => setTimeout(r, 2300)); R.stageTime = C.stageTime; R.motesGot = C.motesGot; R.motesTotal = C.motesTotal; R.perfects = C.perfects; R.cleared2 = C.cleared; }
+        o.theCardCountsUpTheRealNumbers = R.cleared2 && $("stTime").textContent === R.stageTime.toFixed(1) && $("stLights").textContent === `${R.motesGot}/${R.motesTotal}` && $("stPerf").textContent === String(R.perfects);
         o.homesLitCountsClearedStages = homesLit() >= 1;
         run = null; showTitle(); o.homeShowsHomesRelit = $("homeBest").textContent === String(homesLit()) && $("tileCity").textContent.includes("/60");
         o.dailyHasANamedNeighbour = stagePerson(0)[0] && stagePerson(0)[0] !== "A stranger";
@@ -237,6 +303,25 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         return o;
       });
       for (const [k, v] of Object.entries(cp)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
+    }
+    // Boss rush: every boss you've beaten, back to back, on one set of hearts.
+    {
+      const br = await page.evaluate(async () => {
+        const o = {}, S = stageSave(); S.unlocked = 60; for (let n = 10; n <= 60; n += 10) delete S.best[n]; S.best[10] = { stars: 1, time: 40 };
+        showTitle(); openSheet("stages"); o.bossRushIsShutWithOneBoss = !document.querySelector("button[data-rush]");
+        S.best[20] = { stars: 2, time: 45 }; openSheet("stages"); o.bossRushOpensWithTwoBosses = !!document.querySelector("button[data-rush]");
+        const best = JSON.stringify(S.best), att = JSON.stringify(S.att || {}); $("sheet").hidden = true; startRush(); let R = run;
+        o.bossRushStartsAtTheFirstBoss = R.stage === 10 && R.rush && R.hearts === 3;
+        for (let q = 0; q < 60 * 120 && !R.cleared; q++) { runnerAuto(); R.inv = 1; if (q === 60) R.hearts = 1; runUpdate(1 / 60); }
+        await new Promise(r => setTimeout(r, 1900)); const R2 = run;
+        o.beatingABossGivesOneHeartBack = R2 !== R && R2.stage === 20 && R2.hearts === 2 && R2.rush.i === 1;
+        R2.inv = 0; R2.hearts = 1; swingHit(R2, "Drone!"); await new Promise(r => setTimeout(r, 900));
+        o.losingShowsTheBossRushCard = !$("stageCard").hidden && $("stTitle").textContent === "Boss rush" && $("stBadge").textContent === "1 of 2" && $("stNext").dataset.go === "rush";
+        o.bossRushLeavesStageRecordsAlone = JSON.stringify(S.best) === best && JSON.stringify(S.att || {}) === att && !(S.fails || {})[20];
+        $("stNext").click(); o.againStartsANewRush = run && run.rush && run.rush.i === 0 && run.stage === 10 && $("stageCard").hidden;
+        run = null; showTitle(); return o;
+      });
+      for (const [k, v] of Object.entries(br)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
     }
     // Hidden testing tools: five taps on the Settings title.
     check("testing tools stay hidden until five taps", await page.evaluate(() => { const hid = $("devGroup").hidden; for (let q = 0; q < 5; q++) $("settingsTitle").click(); return hid && !$("devGroup").hidden && $("devDistricts").children.length === 7; }));
@@ -282,14 +367,27 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       $("todayAwards").click(); out.awardsListEveryAward = $("shopTitle").textContent === "Awards" && document.querySelectorAll("#shopList li").length === RUN_ACHS.length;
       $("tabHome").click(); out.homeClosesTheSheets = $("sheet").hidden && $("todayPanel").hidden && on("titleScreen");
       // Settings.
-      $("settingsBtn").click(); out.settingsOpen = on("settingsScreen") && document.querySelectorAll("#settingsScreen .toggle").length === 3;
+      $("settingsBtn").click(); out.settingsOpen = on("settingsScreen") && document.querySelectorAll("#settingsScreen .toggle").length === 6 && !!$("setSpeed");
+      { const sp = $("setSpeed"); sp.click(); const a1 = sp.textContent; sp.click(); const a2 = sp.textContent; sp.click(); out.gameSpeedCyclesThroughThreeSpeeds = a1 === "85%" && a2 === "70%" && sp.textContent === "100%" && save.settings.speed === 1; }
+      { $("setBig").click(); const big = document.body.classList.contains("bigtext"); $("setBig").click(); out.largerTextTogglesOnAndOff = big && !document.body.classList.contains("bigtext"); }
       const c0 = !!save.settings.calm; $("setCalm").click(); out.reduceMotionToggles = save.settings.calm === !c0 && $("setCalm").getAttribute("aria-pressed") === String(!c0);
       $("setFps").click(); out.showFpsToggles = save.settings.fps === true && !$("fpsMeter").hidden; $("setFps").click();
+      out.aboutShowsVersionAndPrivacy = $("aboutVersion").textContent.includes(GAME_VERSION) && /no tracking/i.test($("settingsScreen").textContent) && !!document.querySelector('#settingsScreen a[href^="mailto:"]') && !!document.querySelector('#settingsScreen a[href="lumen-rush-privacy.html"]');
       $("settingsBack").click(); out.doneGoesHome = on("titleScreen");
       // The Night shift opens once Downtown is lit, and ends on the run-over card.
       stageSave().best[10] = { stars: 1, time: 20 }; showTitle(); out.theNightShiftOpensAfterStageTen = !$("hardBtn").classList.contains("locked");
       return out;
     });
+    // On a computer: Esc pauses and resumes, Enter takes a card's main button.
+    {
+      await page.evaluate(() => { stageSave().unlocked = 5; startStage(2); });
+      await page.keyboard.press("Escape"); const paused = await page.evaluate(() => run.paused && !$("runPause").hidden);
+      await page.keyboard.press("Escape"); const resumed = await page.evaluate(() => !run.paused && $("runPause").hidden);
+      await page.evaluate(() => { run.inv = 0; run.hearts = 1; runHit(); }); await page.waitForTimeout(800);
+      await page.keyboard.press("Enter"); const retried = await page.evaluate(() => run.stage === 2 && !run.failed && $("stageCard").hidden);
+      s.escPausesAndResumes = paused && resumed; s.enterRetriesFromTheCard = retried;
+      await page.evaluate(() => { run = null; showTitle(); });
+    }
     // The phone's Back button leaves a run for the home screen.
     await page.evaluate(() => startStage(1));
     await page.goBack(); await page.waitForTimeout(200);
@@ -317,15 +415,68 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       const { page: p2, errors: e2 } = await openGame(browser, size);
       const wide = await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
       check(`no sideways scrolling at ${size.width}×${size.height}`, wide);
+      check(`the top bar fits at ${size.width}×${size.height} with big numbers`, await p2.evaluate(() => { save.glow = 123456; save.run = save.run || {}; save.run.xp = 1e6; renderTitle(); const wm = document.querySelector(".home-top .wordmark"); return $("settingsBtn").getBoundingClientRect().right <= innerWidth && wm.scrollWidth <= wm.clientWidth + 1; }));
       check(`no page errors at ${size.width}×${size.height}`, e2.length === 0, e2[0]);
       await p2.close();
     }
-    check("nothing loads from other sites", requests.length === 0, requests[0]);
+    // On a wide screen (a computer, a phone on its side) the stage banner stays a sensible size.
+    { const p4 = await browser.newPage({ viewport: { width: 1440, height: 900 } }); await p4.goto(URL); await p4.evaluate(() => { localStorage.clear(); save.opening = 1; });
+      const big = await p4.evaluate(() => { startStage(1); const c = document.createElement("canvas").getContext("2d"); let max = 0; const real = c.__proto__.fillText; CanvasRenderingContext2D.prototype.fillText = function (...a) { max = Math.max(max, parseFloat(this.font.match(/(\d+(?:\.\d+)?)px/)[1])); return real.apply(this, a); }; runDraw($("runCanvas").getContext("2d"), 1440, 900); CanvasRenderingContext2D.prototype.fillText = real; return max; });
+      check("stage text stays readable, not huge, on a wide screen", big > 20 && big < 45, `${big}px`);
+      const pr = await p4.goto(URL.replace("echo.html", "lumen-rush-privacy.html")); check("the privacy policy page is there", pr.ok() && /collect/i.test(await p4.textContent("main"))); await p4.close(); }
+    check("nothing loads from other sites (the font comes with the game)", requests.length === 0, requests[0]);
+    check("the game's own font is used", await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('700 16px "Inter"') && [...document.fonts].some(f => f.family.replace(/"/g, "") === "Inter" && f.status === "loaded"); }));
+    // Reduce motion starts on when the phone asks for less motion.
+    { const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }); const p3 = await ctx.newPage(); await p3.goto(URL); await p3.evaluate(() => localStorage.clear()); await p3.reload();
+      check("reduce motion follows the phone's setting", await p3.evaluate(() => save.settings.calm === true)); await ctx.close(); }
     check("no page errors", errors.length === 0, errors[0]);
     await page.close();
   }
 
+  section("Lumen Rush: days, clocks and broken saves");
+  {
+    // A player in New York who plays at 6 pm one day and 8 pm the next has played two days
+    // in a row (UTC turns over at 7 pm there, which used to break the streak).
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "America/New_York" });
+    const page = await ctx.newPage(), errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.clock.install({ time: new Date("2026-12-07T18:00:00-05:00") });
+    await page.goto(URL); await page.evaluate(() => localStorage.clear()); await page.reload();
+    const d1 = await page.evaluate(() => { streakTouch(); calClaim(); return { n: save.streak.n, cal: save.cal.day }; });
+    await page.clock.setFixedTime(new Date("2026-12-08T20:00:00-05:00"));
+    const d2 = await page.evaluate(() => ({ cal: calState(), n: streakTouch(), now: streakNow() }));
+    check("a streak counts the player's own days, not UTC days", d1.n === 1 && d2.n === 2 && d2.now === 2, JSON.stringify(d2));
+    check("the gift calendar moves on to day 2 the next evening", d2.cal.day === 2 && !d2.cal.claimed, JSON.stringify(d2.cal));
+    // The clock set back an hour after claiming (or a flight west): no second gift, streak kept.
+    await page.evaluate(() => calClaim());
+    await page.clock.setFixedTime(new Date("2026-12-07T23:30:00-05:00"));
+    check("a clock set back can't claim the gift again", await page.evaluate(() => calState().claimed && calClaim() === 0 && streakNow() === 2));
+    // A save from the UTC-day version (days ahead of the local day) still counts as today.
+    await page.clock.setFixedTime(new Date("2026-12-08T21:00:00-05:00"));
+    check("saves from the UTC-day version keep their streak and today's gift", await page.evaluate(() => { save.streak = { last: dayNumber(), n: 5, best: 5 }; save.cal = { last: dayNumber(), day: 3 }; return streakTouch() === 5 && calState().claimed && streakNow() === 5; }));
+    // Missions turn over at the player's midnight.
+    check("daily missions change at local midnight", await page.evaluate(() => { const a = dailyMissions().day; return a === localDayNumber(); }));
+    check("no page errors across clock changes", errors.length === 0, errors[0]);
+    // "Keep going" tapped twice (or as the countdown runs out) only pays and continues once.
+    check("a double tap on Keep going only spends lights once", await page.evaluate(() => {
+      save.run = null; runSave(); save.run.tutDone = 1; save.opening = 1; save.glow = 500; startRun();
+      runOfferContinue(); runContinue(); runContinue(); const c1 = run.continues, g1 = save.glow;
+      runDecline(); runContinue(); return c1 === 1 && save.glow === g1;
+    }));
+    // A save cut off half-written isn't lost: it's kept aside, and the game opens fresh.
+    await page.evaluate(() => localStorage.setItem("echo-save-v1", '{"stars":[3,3],"glow":420,"best":[1'));
+    await page.reload(); await page.waitForTimeout(300);
+    check("a cut-off save is kept aside, not written over", await page.evaluate(() => localStorage.getItem("echo-save-v1-broken") === '{"stars":[3,3],"glow":420,"best":[1' && screen === "title"));
+    // Junk in a save's fields (an old version, a hand edit) can't break the screens.
+    await page.evaluate(() => localStorage.setItem("echo-save-v1", JSON.stringify({ stars: [], best: "x", glow: "lots", settings: "loud", stats: [1], daily: null })));
+    await page.reload(); await page.waitForTimeout(300);
+    const junk = await page.evaluate(() => ({ glow: save.glow, best: Array.isArray(save.best), set: typeof save.settings, text: /NaN|undefined/.test(document.body.innerText) }));
+    check("a save with junk fields still opens cleanly", junk.glow === 0 && junk.best && junk.set === "object" && !junk.text && errors.length === 0, JSON.stringify(junk) + (errors[0] || ""));
+    await ctx.close();
+  }
+
   await browser.close();
+  server.close();
   console.log(`\n${passed} passed, ${failed} failed in ${Math.round((Date.now() - t0) / 1000)} s`);
   process.exit(failed ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

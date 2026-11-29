@@ -18,17 +18,19 @@ function renderShop() {
 document.getElementById("shopList").addEventListener("click", e => {
   const rb = e.target.closest("button[data-run]");
   if (rb && runBuy(rb.dataset.run)) renderShop();
+  // Free swing: no dark, no hearts, no score. Try a look, practise Perfects, or just swing.
+  if (e.target.closest("button[data-free]")) { $("sheet").hidden = true; playNow({ free: true }); }
 });
 // ---------- The locker: forms of light, glows, scarves and tethers ----------
 const hex = c => "#" + (c >>> 0).toString(16).padStart(6, "0");
 function lockerHtml() {
   const L = runnerLook(), glow = save.glow || 0, tile = (key, i, it, swatch, sub, cur) => {
-    const own = L.own[key + i], earn = it.reward != null && !own, tag = cur ? "Wearing" : own ? "Owned · tap to wear" : earn ? `🔒 Relight ${STAGE_CHAPTERS[it.reward]}` : `✦ ${it.cost.toLocaleString()}`;
+    const own = L.own[key + i], earn = it.reward != null && !own, tag = cur ? "Wearing" : own ? "Owned · tap to wear" : earn ? `Relight ${STAGE_CHAPTERS[it.reward]}` : `✦ ${it.cost.toLocaleString()}`;
     return `<button class="lk-tile${cur ? " on" : ""}${own ? "" : " buy"}" data-lk="${key}:${i}" ${earn || (!own && glow < it.cost) ? "disabled" : ""}><i style="--c:${swatch}"></i><b>${it.name}</b>${sub ? `<small>${sub}</small>` : ""}<em>${tag}</em></button>`;
   };
   const caps = save.capsules || 0, ch = runnerChar(), prism = "linear-gradient(90deg,#ff3d7f,#ffc23d,#3dffa8,#3d9eff,#b03dff)";
   const grid = (title, html) => `<li class="sec">${title}</li><li class="lk-grid">${html}</li>`;
-  return `<li class="lk-prev"><canvas id="lkCanvas" width="360" height="260" aria-hidden="true"></canvas><div><small>You are</small><b>${ch.name}</b><span>${ch.perk}</span></div></li>` +
+  return `<li class="lk-prev"><canvas id="lkCanvas" width="360" height="260" aria-hidden="true"></canvas><div><small>You are</small><b>${ch.name}</b><span>${ch.perk}</span><button class="lk-try" data-free="1">Try it in Free swing</button></div></li>` +
     `<li class="${caps ? "won" : "locked"}"><span><b>✦ ${caps} light capsule${caps === 1 ? "" : "s"}</b><small>Earn one by swinging 600 m or making 10 Perfects in a run</small></span>${caps ? `<button data-cap="1">Open</button>` : ""}</li>` +
     grid("Forms of light", RUNNER_CHARS.map((c, i) => tile("c", i, c, hex(c.look.glow), c.perk, L.char === i)).join("")) +
     grid("Glow", RUNNER_TOPS.map((c, i) => tile("t", i, c, hex(c.c ?? ch.look.glow), "", L.top === i)).join("")) +
@@ -73,6 +75,8 @@ function ranksHtml() {
     let f = null; for (let n = c * 10 + 1; n <= c * 10 + 10; n++) { const b = best[n]; if (b && b.time && (!f || b.time / stageInfo(n).par < f.k)) f = { n, t: b.time, k: b.time / stageInfo(n).par, s: b.stars }; }
     html += f ? `<li><span><b>${STAGE_CHAPTERS[c]}</b><small>Stage ${f.n} · ${stagePerson(f.n)[0]} · ${"★".repeat(f.s)}</small></span><em>${f.t.toFixed(1)} s${f.k <= 1 ? " · under par" : ""}</em></li>` : `<li class="locked"><span><b>${STAGE_CHAPTERS[c]}</b><small>No home reached here yet</small></span></li>`;
   }
+  { const rb = (save.rush || {}).best || {}, ks = Object.keys(rb).map(Number).sort((a, b) => b - a);
+    if (ks.length) { html += `<li class="sec">Boss rush</li>`; for (const k of ks) html += `<li><span><b>${k} bosses in a row</b><small>One set of hearts</small></span><em>${rb[k].toFixed(1)} s</em></li>`; } }
   html += `<li class="sec">Hunts</li><li><span><b>Letter hunt</b><small>Find L·U·M·E·N in the sky today for ✦ 250</small></span><em>${HUNT.split("").map((ch, i) => (i < h.got.length ? ch : "·")).join(" ")}</em></li>`;
   return html;
 }
