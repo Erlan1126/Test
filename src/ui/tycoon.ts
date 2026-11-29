@@ -17,6 +17,8 @@ import { eraNudge, snoozeEraNudge } from "../logic/eranudge";
 import { pickTalk } from "../data/talk";
 import { earn } from "../logic/tycoon";
 import { WeatherMoments } from "./weathermoments";
+import { albumNews, CityAlbumUI } from "./cityalbum";
+import { albumPages, sightSlot, type AlbumPageId } from "../logic/cityalbum";
 import { ParadeUI } from "./parade";
 import { citySeason, isRushHour, isWeekendNight, seasonDaysLeft, seasonInfo } from "../data/season";
 import { buySeasonPass, claimSP, SEASON_PAINT, seasonPass, seasonPoints, SP_FREE, SP_PREMIUM, SP_PRICE, SP_TIERS, spReady, spReward, spTier, type SPReward } from "../logic/seasonpass";
@@ -50,7 +52,7 @@ import { townText } from "../logic/townname";
 import { askCash, askDone, askProgress, collectAsk, newAsk, saveGoal, secondsTo, skipPrice, skipWait } from "../logic/asks";
 import { track } from "../stats";
 import { adsReady, showRewarded } from "../ads";
-import { ALBUM_CRYSTALS, ALBUM_DONE_CRYSTALS, ALBUM_KINDS, sightInfo, SIGHT_PEOPLE } from "../data/sights";
+import { ALBUM_CRYSTALS, sightInfo, SIGHT_PEOPLE } from "../data/sights";
 import { HAS_CITY, playerStarted } from "../edition";
 import { buyEventPass, cityEvent, cityEventEndsAt, claimEventStep, eventPoints, eventPrize, eventReady, eventTheme, EVENT_PASS_CRYSTALS, EVENT_POINTS, EVENT_STEPS, type EventAction } from "../logic/cityevent";
 import { buildOf, buildPrice, builderCount, BUILDER_PRICES, busyBuilders, completeBuilds, finishNow, finishPrice, jobFinishPrice, hireBuilder, hqPrice, MAX_HIRED, startBuild, TERRACE_PRICE, buildTime, type BuildJob, type BuildKind } from "../logic/builds";
@@ -442,6 +444,17 @@ export class TycoonUI {
   /** The building whose card is open in the city. */
   private selected = "";
   private photo: PhotoMode | null = null;
+  /** The City Album (ui/cityalbum.ts): made the first time it's needed. */
+  private albumUI?: CityAlbumUI;
+  private get album(): CityAlbumUI {
+    const ui = this;
+    return this.albumUI ??= new CityAlbumUI({
+      get save() { return ui.save; }, sound: this.host.sound, persist: () => this.host.persist(), open: () => gateOpen(this.save, "album"),
+      fillBook: el => this.fillBook(el), weatherNow: () => this.host.weatherNow(), townShot: () => this.host.townShot(),
+      busy: () => !this.inCity || this.host.popupBusy() || !!openModalEl() || !$("mayor").hidden || document.body.classList.contains("photo-mode"),
+      refresh: () => this.render(),
+    });
+  }
   get cardOpen(): boolean { return this.inCity && !!this.selected; }
 
   /** Opens Skyhaven Inc.: the 3D district when the phone draws it, else the sheet. */
@@ -1463,7 +1476,7 @@ export class TycoonUI {
     // Red dots mean "something to collect right now", never "you could buy something".
     dot("build", false);
     dot("goals", (HAS_CITY && ((gateOpen(s, "event") && eventReady(s).length > 0) || (gateOpen(s, "season") && spReady(s) > 0))) || (spinOpen(s, HAS_CITY) && spinFree(s)) || (HAS_CITY && adventReady(s, gameNow()) > 0) || (!HAS_CITY && !!this.spire && spireReady(s.spire, this.spire) > 0) || (!HAS_CITY && lit("missions-btn")) || (!HAS_CITY && lit("pass-btn")) || ($("mayor-strip").classList.contains("ready") && !$("mayor-strip").hidden));
-    dot("me", lit("ranks-btn") || lit("city-btn") || lit("level-btn") || (HAS_CITY && bookReady(s).length > 0));
+    dot("me", lit("ranks-btn") || lit("city-btn") || lit("level-btn") || (HAS_CITY && albumNews(s, gateOpen(s, "album"))));
     this.unlockTabs();
   }
 
@@ -2203,29 +2216,29 @@ export class TycoonUI {
   /** The first time a kind of building or place is tapped, it goes in the album. */
   private albumAdd(kind: string): void {
     // (The album opens with City Hall level 3: before that, a tap just shows the place.)
-    if (!HAS_CITY || !ALBUM_KINDS.includes(kind) || !gateOpen(this.save, "album")) return;
-    const s = this.save;
-    if (s.album.includes(kind)) return;
+    if (!HAS_CITY || !gateOpen(this.save, "album")) return;
+    // (A tapped landmark under a new sky adds that view of its postcard.)
+    this.album.onSight(kind);
+    const slot = sightSlot(kind), s = this.save;
+    if (!slot || s.album.includes(kind)) return;
     s.album.push(kind);
-    const info = sightInfo(kind);
+    const info = sightInfo(kind), page = albumPages(s, true).find(p => p.id === "sights")!;
     s.crystals += ALBUM_CRYSTALS;
-    let msg = t("📖 New in your album: {name}! +{n} 💎 ({have} of {all})", { name: t(info?.name ?? kind), n: ALBUM_CRYSTALS, have: s.album.length, all: ALBUM_KINDS.length });
-    if (s.album.length === ALBUM_KINDS.length) { s.crystals += ALBUM_DONE_CRYSTALS; msg = this.tt(t("📖 Album complete! You found every building in Skyhaven. +{n} 💎", { n: ALBUM_DONE_CRYSTALS + ALBUM_CRYSTALS })); fireworks(4); }
+    // (The finished page pays from the album itself: Me ▸ Album ▸ Landmarks.)
+    const msg = page.ready ? this.tt(t("📖 Landmarks page complete! Claim your crystals in the City Album.")) : t("📖 New in your album: {name}! +{n} 💎 ({have} of {all})", { name: t(info?.name ?? kind), n: ALBUM_CRYSTALS, have: page.have, all: page.total });
+    if (page.ready) fireworks(3);
     this.host.sound.unlock();
     toast(msg);
-    track("album_add", { kind, have: s.album.length }, false);
+    track("album_add", { kind, have: page.have }, false);
     this.host.persist();
   }
 
-  /** The album page (in Goals): every kind, found or still a silhouette. */
+  /** The City Album's entry in Goals: how much is collected, and a dot for something new. */
   private albumHtml(): string {
     if (!HAS_CITY) return "";
-    const s = this.save;
-    const cells = ALBUM_KINDS.map(k => {
-      const info = sightInfo(k), got = s.album.includes(k);
-      return `<span class="alb-cell${got ? " got" : ""}" title="${esc(got && info ? t(info.name) : "?")}"><i>${got && info ? info.icon : "?"}</i><small>${esc(got && info ? t(info.name) : t("Not found yet"))}</small></span>`;
-    }).join("");
-    return `<section class="alb-card"><div class="ev-head"><span class="ev-ico">📖</span><span><b>${esc(t("City album"))}</b><small>${esc(t("{have} of {all} found · tap buildings in town to find more", { have: s.album.length, all: ALBUM_KINDS.length }))}</small></span></div><div class="alb-grid">${cells}</div></section>`;
+    const s = this.save, pages = albumPages(s, true), have = pages.reduce((a, p) => a + p.have, 0), all = pages.reduce((a, p) => a + p.total, 0);
+    const news = albumNews(s, true), ready = pages.some(p => p.ready);
+    return `<button type="button" class="calb-goal" data-goal="album"><span>📮</span><span><b>${esc(t("City Album"))}</b><small>${esc(t("{n} of {total} collected", { n: have, total: all }))} · ${esc(t("{n} of {total} pages complete", { n: pages.filter(p => p.have >= p.total).length, total: pages.length }))}</small></span>${news ? `<i class="calb-dot${ready ? " claim" : ""}">${ready ? "" : esc(t("New!"))}</i>` : ""}</button>`;
   }
 
   // ---------- Builders and build time (logic/builds.ts) ----------
@@ -2674,6 +2687,7 @@ export class TycoonUI {
     if (this.onEventTap(el)) return;
     if (el.dataset.goal === "spin") { this.host.sound.click(); this.openSpin(); return; }
     if (el.dataset.goal === "advent") { this.host.sound.click(); this.openAdvent(); return; }
+    if (el.dataset.goal === "album") { this.host.sound.click(); closeModal($("tcy-goalsheet")); this.openCollection(albumPages(this.save, true).find(p => p.ready || (p.isNew && p.id !== "buildings"))?.id ?? "sights"); return; }
     if (el.dataset.goal === "spire") {
       const s = this.save, stars = this.spire ? claimSpire(s.spire, this.spire) : 0;
       if (stars) {
@@ -2697,7 +2711,7 @@ export class TycoonUI {
   // Each tab is a full page between the top bar (cash, gems) and the tab bar, which both stay;
   // tapping another tab switches straight to it, tapping the open one closes it. Goals and Me
   // hold several pages, switched by the chips at their top.
-  private tabDefs(): Record<string, { id: string; name: string; open: () => void; show?: () => boolean }[]> {
+  private tabDefs(): Record<string, { id: string; name: string; open: () => void; show?: () => boolean; dot?: () => boolean }[]> {
     return {
       shop: [{ id: "shop", name: "Shop", open: () => $("shop-btn").click() }],
       company: [{ id: "tycoon", name: "Company", open: () => this.openSheet("company") }],
@@ -2709,7 +2723,7 @@ export class TycoonUI {
         { id: "profile", name: "Profile", open: () => $("level-btn").click() },
         { id: "ranks", name: "Leaders", open: () => $("ranks-btn").click(), show: () => !$("ranks-btn").hidden },
         { id: "scrapbook", name: "Scrapbook", open: () => this.openScrapbook(), show: () => HAS_CITY },
-        { id: "collection", name: "Buildings", open: () => this.openCollection(), show: () => HAS_CITY },
+        { id: "collection", name: "Album", open: () => this.openCollection(), show: () => HAS_CITY, dot: () => albumNews(this.save, gateOpen(this.save, "album")) },
         { id: "city", name: "Sky City", open: () => $("city-btn").click(), show: () => !HAS_CITY && !$("city-btn").hidden },
         { id: "settings", name: "Settings", open: () => $("settings-btn").click() },
       ],
@@ -2771,7 +2785,7 @@ export class TycoonUI {
       if (pages.length < 2) seg?.remove();
       else {
         if (!seg) { seg = document.createElement("div"); seg.className = "tab-seg"; head.append(seg); }
-        seg.innerHTML = pages.map(p => `<button type="button" data-page="${p.id}"${p.id === open.id ? ` class="on"` : ""}>${esc(t(p.name))}</button>`).join("");
+        seg.innerHTML = pages.map(p => `<button type="button" data-page="${p.id}"${p.id === open.id ? ` class="on"` : ""}>${esc(t(p.name))}${p.id !== open.id && p.dot?.() ? `<i class="dot"></i>` : ""}</button>`).join("");
       }
       const hd = head;
       requestAnimationFrame(() => sheet.style.setProperty("--tab-head", `${hd.offsetHeight}px`));
@@ -3802,10 +3816,11 @@ export class TycoonUI {
   /** The town scrapbook: one postcard per rank, with the day it was reached. */
   /** The building collection book: every design of every building level, the ones built in
    *  colour and the rest as dark silhouettes, with crystals for each finished row. */
-  openCollection(): void {
+  openCollection(page?: AlbumPageId): void { this.album.open(page); }
+  /** The City Album's Buildings page: the collection book's rows. */
+  private fillBook(list: HTMLElement): void {
     const s = this.save, ready = bookReady(s);
-    $("coll-sub").textContent = t("{n} of {total} designs found · build and upgrade homes to find more", { n: bookCount(s), total: BOOK_SIZE });
-    const rows: string[] = [];
+    const rows: string[] = [`<p class="calb-later">${esc(t("{n} of {total} designs found · build and upgrade homes to find more", { n: bookCount(s), total: BOOK_SIZE }))}</p>`];
     if (ready.includes(0)) rows.push(`<button type="button" class="btn primary wide coll-claim" data-claim="0">${esc(t("Whole book complete! Claim {n} 💎", { n: BOOK_CRYSTALS }))}</button>`);
     for (let l = 1; l <= DESIGN_LEVELS; l++) {
       const n = levelCount(s, l), paid = s.collection.paid.includes(l);
@@ -3818,18 +3833,17 @@ export class TycoonUI {
       const on = s.cityTrophies.includes(tr.id);
       return `<li class="${on ? "on" : ""}"><span>${on ? "🏆" : LOCK_ICON}</span><div><b>${esc(t(tr.name))}</b><small>${esc(t(tr.text))}</small></div></li>`;
     }).join("")}</ul></section>`);
-    $("coll-list").innerHTML = rows.join("");
-    $("coll-list").querySelectorAll<HTMLButtonElement>("[data-claim]").forEach(b => b.onclick = () => {
+    list.innerHTML = rows.join("");
+    list.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach(b => b.onclick = () => {
       const n = claimBook(s, Number(b.dataset.claim));
       if (!n) return;
       this.host.sound.purchase(); confetti(); vibrate(s.settings.vibrate, [15, 30, 15]);
       toast(t("+{n} 💎 for your building collection!", { n }));
       track("collection_claim", { row: Number(b.dataset.claim) }, false);
-      this.host.persist(); this.render(); this.openCollection();
+      this.host.persist(); this.render(); this.album.render();
     });
-    if ($("collection").hidden) openModal($("collection"));
     // The pictures are drawn a few at a time, so the page opens at once.
-    const tiles = [...$("coll-list").querySelectorAll<HTMLElement>(".coll-tile")];
+    const tiles = [...list.querySelectorAll<HTMLElement>(".coll-tile")];
     const step = () => {
       if ($("collection").hidden) return;
       for (let k = 0; k < 3 && tiles.length; k++) {
@@ -3889,6 +3903,7 @@ export class TycoonUI {
       if (this.collectSeeded && won.length <= 2) for (const tr of won) { this.host.sound.tada(); vibrate(this.save.settings.vibrate, [20, 40, 20]); toast(t("🏆 Trophy: {name}! {text}", { name: t(tr.name), text: t(tr.text) })); track("trophy", { id: tr.id }, false); }
     }
     if (won.length || !this.collectSeeded) void gameCenterCity(this.save.cityTrophies);
+    this.album.tick(now);
     const fresh = addDesigns(this.save, this.host.bizDesigns());
     if (!fresh.length) { this.collectSeeded = true; return; }
     this.host.persist();

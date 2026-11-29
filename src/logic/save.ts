@@ -9,6 +9,7 @@ import { newAsks, normalizeAsks, type AskState } from "./asks";
 import { LAND, type LandId } from "../data/land";
 import { normalizeDecor } from "./decor";
 import { newCollection, normalizeCollection, type CollectionState } from "./collection";
+import { normalizeCityAlbum, type CityAlbumState } from "./cityalbum";
 import { normalizeCityTrophies } from "./cityach";
 import { newEraNudge, normalizeEraNudge, type EraNudgeState } from "./eranudge";
 import { newChoices, normalizeChoices, type ChoiceState } from "./choices";
@@ -116,6 +117,8 @@ export interface SaveData {
   cityName: string;
   /** The building collection book (logic/collection.ts). */
   collection: CollectionState;
+  /** The City Album's own pages (logic/cityalbum.ts); undefined until it's first needed. */
+  calbum?: CityAlbumState;
   /** The city's trophies earned (logic/cityach.ts). */
   cityTrophies: string[];
   /** When the player last unlocked something new (logic/eranudge.ts). */
@@ -411,6 +414,7 @@ export function normalize(raw: unknown): SaveData {
     asks: normalizeAsks(r.asks),
     cityName: cleanCityName(r.cityName),
     collection: normalizeCollection(r.collection),
+    calbum: normalizeCityAlbum(r.calbum),
     cityTrophies: normalizeCityTrophies(r.cityTrophies),
     eraNudge: normalizeEraNudge(r.eraNudge),
     placed: normalizePlaced(r.placed),
