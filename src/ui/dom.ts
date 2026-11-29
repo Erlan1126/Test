@@ -1,6 +1,7 @@
 // Small DOM helpers shared by the screens.
 import { haptic } from "../native";
 import { t } from "../i18n";
+import { HAS_CITY } from "../edition";
 
 export function $<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -92,8 +93,9 @@ const reduced = stillMotion;
 /** The accessibility settings, as classes on the page (the styles do the rest). */
 export function applyA11y(st: { bigText: boolean; oneHand: boolean; still: boolean }): void {
   const h = document.documentElement.classList;
-  h.toggle("big-text", st.bigText);
-  h.toggle("one-hand", st.oneHand);
+  // (Buildaroo's bigger text and one-handed play; Skyrise has its own, in applyAccess.)
+  h.toggle("big-text", st.bigText && HAS_CITY);
+  h.toggle("one-hand", st.oneHand && HAS_CITY);
   h.toggle("still", st.still);
 }
 function ghostOut(el: HTMLElement): void {

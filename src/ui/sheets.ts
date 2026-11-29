@@ -4,7 +4,11 @@ import { GAME_NAME, HAS_CITY, playerStarted } from "../edition";
 import { townPeople } from "../logic/props";
 import { VIP_SPEED } from "../logic/builds";
 import { track } from "../stats";
-import { GUIDE } from "../data/guide";
+import { GUIDE, TOWER_GUIDE } from "../data/guide";
+import { CITY_NAME } from "../logic/city";
+import { layerForMeters, SKY_LAYERS } from "../data/layers";
+import { applyAccess } from "./access";
+import { errorReport } from "../diag";
 import { DECOR, DECOR_BONUS, UPGRADES_CASH, type Decor } from "../data/decor";
 import { coins } from "../data/tycoon";
 import { hallLevel } from "../logic/tycoon";
@@ -161,7 +165,8 @@ export class Sheets {
         : pass ? `<span class="premium-tag">Sky Pass</span>`
         : st.unlock && "streak" in st.unlock ? esc(t("🔥 {n}-day streak", { n: st.unlock.streak }))
         : st.unlock && "vip" in st.unlock ? `<span class="premium-tag">VIP</span>`
-        : st.unlock && "event" in st.unlock ? `<span class="premium-tag">${esc(st.unlock.event === "starter" ? t("Starter Pack") : t("Holiday event"))}</span>` : esc(t("Over {n} m", { n: MILESTONES[(st.unlock as { at: number }).at].m })));
+        : st.unlock && "event" in st.unlock ? `<span class="premium-tag">${esc(st.unlock.event === "starter" ? t("Starter Pack") : t("Holiday event"))}</span>`
+        : st.unlock && "layer" in st.unlock ? esc(`${SKY_LAYERS[st.unlock.layer].icon} ${t(SKY_LAYERS[st.unlock.layer].name)}`) : esc(t("Over {n} m", { n: MILESTONES[(st.unlock as { at: number }).at].m })));
       b.setAttribute("aria-label", open ? (on ? t("{name}, equipped", { name }) : name) : t("{name}, locked. {how}", { name, how: skinUnlockText(st) }));
       b.addEventListener("click", () => {
         if (!open) {
@@ -281,8 +286,11 @@ export class Sheets {
 
   // ---------- Star shop ----------
 
-  /** The shop opens on the town (decorations and business boosts) unless asked otherwise. */
-  openShop(tab: "town" | "towers" | "crystals" | "boosts" = "town"): void {
+  /** The shop opens on the town (decorations and business boosts) unless asked otherwise.
+   *  Skyrise opens on its towers: its island has no town, so it has no Island page (the town's
+   *  decorations would never show there). */
+  openShop(tab: "town" | "towers" | "crystals" | "boosts" = HAS_CITY ? "town" : "towers"): void {
+    if (!HAS_CITY && tab === "town") tab = "towers";
     this.click();
     this.seen("shop");
     this.seen("skins");
@@ -466,7 +474,7 @@ export class Sheets {
           return;
         }
         if (buyDecor(save, d.id) !== "ok") return;
-        this.bought(t("{name} added to Skyhaven!", { name: t(d.name) }));
+        this.bought(t("{name} added to {city}!", { name: t(d.name), city: t(CITY_NAME) }));
         closeModal($("shop"));
         this.host.showDecor(d.id);
       });
@@ -612,9 +620,11 @@ export class Sheets {
   openHelp(): void {
     this.click();
     // Everything in the game, by topic: the goal, money, crystals and gems, towers.
-    // (The city game leaves out the tower game's rows and uses its own words.)
-    $("help-list").innerHTML = GUIDE.filter(sec => !(HAS_CITY && sec.tower)).map(sec => `<h3 class="sheet-sub help-sec">${esc(t((HAS_CITY && sec.cityTitle) || sec.title))}</h3>`
-      + sec.rows.filter(r => !(HAS_CITY && r.tower)).map(r => `<div class="help-row"><span class="help-ico">${iconSvg(r.icon)}</span><span><b>${esc(t((HAS_CITY && r.cityTitle) || r.title))}</b><small>${esc(t((HAS_CITY && r.city) || r.text))}</small></span></div>`).join("")).join("");
+    // (The city game leaves out the tower game's rows and uses its own words; Skyrise has
+    // its own guide, with no businesses or mayor.)
+    if (!HAS_CITY) $("help-title").textContent = t("How to play");
+    $("help-list").innerHTML = (HAS_CITY ? GUIDE : TOWER_GUIDE).filter(sec => !(HAS_CITY && sec.tower)).map(sec => `<h3 class="sheet-sub help-sec">${esc(t((HAS_CITY && sec.cityTitle) || sec.title))}</h3>`
+      + sec.rows.filter(r => !(HAS_CITY && r.tower)).map(r => `<div class="help-row"><span class="help-ico">${iconSvg(r.icon)}</span><span><b>${esc(t((HAS_CITY && r.cityTitle) || r.title))}</b><small>${esc(t((HAS_CITY && r.city) || r.text, { city: t(CITY_NAME) }))}</small></span></div>`).join("")).join("");
     closeModal($("settings"));
     openModal($("help"));
   }
@@ -702,6 +712,8 @@ export class Sheets {
       [fmt(save.best), t("best people")], [`${fmt(save.bestMeters)} m`, t("tallest")], [fmt(p.towers), t("towers")],
       [p.bestStreak, t("best streak")], [fmt(p.perfects), t("perfects")], [`${save.challenges.length}/${CHALLENGES.length}`, t("landmarks")],
     ];
+    // Skyrise: the highest sky layer your towers have reached takes the best streak's place.
+    if (!HAS_CITY) { const L = SKY_LAYERS[layerForMeters(save.bestMeters)]; stats[3] = [`${L.icon} ${t(L.name)}`, t("highest sky layer")]; }
     if (HAS_CITY) {
       // The city game's own numbers (its trophies are on the Buildings page).
       stats.length = 0;
@@ -749,9 +761,12 @@ export class Sheets {
     $<HTMLInputElement>("set-music").checked = st.music;
     $<HTMLInputElement>("set-vibrate").checked = st.vibrate;
     $<HTMLInputElement>("set-saver").checked = st.saver;
+    $("copy-errors-note").textContent = t("For testers: paste it into a message to us");
+    $<HTMLInputElement>("set-colorblind").checked = st.colorblind;
     $<HTMLInputElement>("set-bigtext").checked = st.bigText;
     $<HTMLInputElement>("set-onehand").checked = st.oneHand;
     $<HTMLInputElement>("set-still").checked = st.still;
+    $("set-onehand-note").textContent = HAS_CITY ? t("Zoom buttons by your thumb") : t("Pause button at the bottom, by your thumb");
     $("vibrate-row").hidden = !("vibrate" in navigator) && !isNative();
     document.querySelectorAll<HTMLButtonElement>("[data-q]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.q === st.quality)));
     document.querySelectorAll<HTMLButtonElement>("[data-sky]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.sky === st.sky)));
@@ -829,12 +844,13 @@ export class Sheets {
       this.host.persist();
       vibrate(st().vibrate, 20);
     });
-    for (const [id, key] of [["set-bigtext", "bigText"], ["set-onehand", "oneHand"], ["set-still", "still"]] as const) {
+    for (const [id, key] of [["set-colorblind", "colorblind"], ["set-bigtext", "bigText"], ["set-onehand", "oneHand"], ["set-still", "still"]] as const) {
       $<HTMLInputElement>(id).addEventListener("change", e => {
         st()[key] = (e.target as HTMLInputElement).checked;
-        applyA11y(st());
         this.host.persist();
         this.click();
+        applyAccess(st());
+        applyA11y(st());
       });
     }
     $<HTMLInputElement>("set-saver").addEventListener("change", e => {
@@ -870,6 +886,16 @@ export class Sheets {
       toast(t("Tips will show on your next tower"));
     });
 
+    $("copy-errors").addEventListener("click", async () => {
+      this.click();
+      const note = $("copy-errors-note");
+      try {
+        await navigator.clipboard.writeText(errorReport());
+        note.textContent = t("Copied! Paste it into a message to us.");
+      } catch {
+        note.textContent = t("Couldn't copy here. Take a screenshot of Settings instead.");
+      }
+    });
     $("copy-recovery").addEventListener("click", async () => {
       const code = this.host.cloudCode();
       if (!code) return;

@@ -1332,6 +1332,8 @@ body.webgl:not(.scene-ready) #game, body.webgl:not(.scene-ready) #fx { opacity: 
 .card { max-height: calc(100vh - 108px - env(safe-area-inset-top, 0px)); max-height: calc(100dvh - 108px - env(safe-area-inset-top, 0px)); }
 #over-actions .btn-secondary { font-size: 15px; white-space: nowrap; }
 @media (max-width: 380px) { #over-actions .btn-secondary { font-size: 14px; padding: 0 8px; } }
+/* On the narrowest phones "Challenge a friend" wraps onto two lines instead of being cut off. */
+@media (max-width: 350px) { #over-actions #share { white-space: normal; line-height: 1.05; font-size: 13px; } }
 
 /* This week's place in the tournament, on the home screen */
 .rank-line { margin-top: 8px; padding: 7px 14px; border: 2px solid #ffd43b; border-radius: 999px; background: linear-gradient(180deg, #ffe58a, #ffc53d);
@@ -2336,6 +2338,19 @@ body.placing :is(#settings-btn, #level-btn, #stars-btn, #streak-btn) { visibilit
   padding: calc(env(safe-area-inset-top, 0px) + 76px) max(12px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   background: rgba(10, 12, 40, 0.45); }
 .mayor-dialog[hidden] { display: none; }
+/* Room above the card for Pip's face (it pokes out of the card's top), and a card that never
+   grows past the screen: on a small phone the goal list scrolls, the button stays in view. */
+.mayor-dialog { padding-top: calc(76px + env(safe-area-inset-top, 0px)); }
+.mayor-card { display: flex; flex-direction: column; max-height: 100%; box-sizing: border-box; }
+.mayor-talk { display: flex; flex-direction: column; min-height: 0; }
+.mayor-talk > * { flex-shrink: 0; }
+.mayor-talk > .mayor-goals { flex-shrink: 1; min-height: 64px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+@media (max-height: 620px) {
+  .mayor-dialog { padding-top: calc(60px + env(safe-area-inset-top, 0px)); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .mayor-face { width: 84px; height: 84px; top: -50px; }
+  .mayor-talk { padding-top: 32px; }
+  .mayor-talk p { font-size: 14px; margin: 4px 0 8px; }
+}
 .mayor-card { position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(420px, 100%); max-height: 100%; padding: 18px; border-radius: 26px; background: linear-gradient(180deg, #fff, #f3f0ff); color: #2a1f6e; box-shadow: 0 20px 50px rgba(10, 12, 40, 0.4); animation: mayor-in 0.45s cubic-bezier(0.25, 1.4, 0.5, 1); }
 @keyframes mayor-in { from { transform: translateY(60px) scale(0.92); opacity: 0; } }
 .mayor-face { position: absolute; top: -64px; left: 18px; width: 104px; height: 104px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #e8f2ff, #c9dbff); box-shadow: 0 0 0 5px #fff, 0 10px 24px rgba(20, 24, 70, 0.3); overflow: hidden; animation: mayor-bob 2.4s ease-in-out infinite; }
@@ -4401,6 +4416,8 @@ body.visiting-town #mayor { display: none !important; }
 
 /* The city game leaves out the tower game's shop shelves (tower skins, tower boosts). */
 body.city-game .tower-only, body.city-game #shop [data-tab="boosts"], body.city-game #shop [data-panel="boosts"] { display: none !important; }
+/* Skyrise has no company: no cash upgrades or business boosts it could never use. */
+body:not(.city-game) .city-only, body:not(.city-game) #shop [data-tab="town"], body:not(.city-game) #shop [data-panel="town"] { display: none !important; }
 body.city-game #profile [data-tab="journey"], body.city-game #profile [data-tab="trophies"], body.city-game #profile [data-panel="trophies"], body.city-game #history { display: none !important; }
 .sp-legend { display: flex; justify-content: space-between; margin: 8px 2px 0; font: 400 10px var(--display); color: #6a5f98; }
 #visit-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -4810,6 +4827,50 @@ html.still *, html.still *::before, html.still *::after { animation-duration: 0.
    wraps rather than spilling out, with bigger text or a long translation). */
 #tcy-card .bc-title b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 #tcy-card .bc-tile b { white-space: normal; text-align: center; max-width: 100%; }
+
+/* ---------- Skyrise's own look: golden hour ----------
+   The purple-to-orange sunset of the Skyrise logo colours Zephyr's card and the home strip
+   (Buildaroo keeps its own). Zephyr's portrait is a full round picture, so it isn't nudged. */
+body:not(.city-game) .mayor-card { background: linear-gradient(180deg, #ffffff 0%, #fff6ee 100%); overflow: visible; }
+body:not(.city-game) .mayor-card::before { content: ""; position: absolute; left: 26px; right: 26px; top: 0; height: 5px; border-radius: 0 0 5px 5px; background: linear-gradient(90deg, #5b3fc4, #c25ab8 55%, #ffb36b); }
+body:not(.city-game) .mayor-face { background: linear-gradient(180deg, #5b3fc4, #ffb36b); box-shadow: 0 0 0 5px #fff, 0 10px 24px rgba(91, 63, 196, 0.35); }
+body:not(.city-game) :is(.mayor-face, .mayor-mini) svg { transform: none; }
+body:not(.city-game) .mayor-talk small { color: #c25ab8; }
+body:not(.city-game) #mayor-name { background: linear-gradient(90deg, #5b3fc4, #e0559a 60%, #ff8a3d); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
+body:not(.city-game) .mayor-bar i, body:not(.city-game) .plan-road i.now { background: linear-gradient(90deg, #5b3fc4, #c25ab8, #ffb36b); }
+
+/* ---------- Accessibility ---------- */
+.group .set-head { margin: 0; padding: 12px 14px 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.group .set-head + .setting { border-top: 0; }
+/* Colorblind-friendly special floors (the same colors as SPECIAL_COLORS's colorblind set). */
+body.colorblind #floor-tag.shrink { background: rgba(0, 80, 160, 0.95); color: #fff; }
+body.colorblind #floor-tag.magnet { background: rgba(213, 94, 0, 0.95); color: #fff; }
+body.colorblind #floor-tag.garden { background: rgba(0, 158, 115, 0.95); color: #fff; }
+/* Larger text: every screen and panel drawn a size up (the 3D scene stays as it is). */
+body.big-text > :not(canvas) { zoom: 1.15; }
+/* One-handed play: the pause button sits at the bottom, within reach of the thumb. */
+body.one-hand #pause { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: auto; right: calc(16px + env(safe-area-inset-right, 0px)); width: 52px; height: 52px; }
+/* Sheets are solid: at 94% white, the logo and home-screen strip behind showed through as
+   faint ghost text wherever the phone can't blur what's behind. */
+.modal .sheet { background: linear-gradient(180deg, #ffffff 0%, #f3f5fc 220px, #eef1fa 100%); }
+/* The weekly tournament card on the light sheets: it kept the dark theme's pale gold title,
+   white note and dark prize chips, which were hard to read. */
+.modal .tourney-top b { color: #a85a00; }
+.modal .tourney small { color: var(--text); }
+.modal .tourney-prizes span { background: #fff; color: var(--text); box-shadow: 0 1px 0 rgba(27, 31, 74, 0.08); }
+.modal .tourney-prizes span.on { outline-color: #f0a500; background: #fff4d0; }
+/* Trophies: one per row on phones, so long names (Groundbreaker, and longer in German) aren't
+   cut off at the card's edge. */
+@media (max-width: 400px) { .trophy-grid { grid-template-columns: 1fr; } }
+.trophy > span:last-child { min-width: 0; }
+/* While Zephyr's (or Pip's) card is open, the goal strip it came from steps aside: it peeked
+   out beside the face, half covered. */
+body:has(#mayor:not([hidden])) #mayor-strip { visibility: hidden; }
+/* The home strip's goal gets two lines instead of an ellipsis ("Atteins le niveau de
+   bâtisseur 2" didn't fit one line on a small phone). */
+.mayor-goal b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* Tower names wrap to two lines rather than end in "…" ("Horizonte de Diamante"). */
+.skin-name { white-space: normal; text-align: center; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 /* The holiday parade's banner (ui/parade.ts): a festive pill just above the guide (clear of the
    tutorial and building bubbles near the top), with a

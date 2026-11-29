@@ -16,7 +16,9 @@ import { BOOSTS, MAX_BOOSTS } from "./data/shop";
 import { skinById, SKINS } from "./data/skins";
 import { shapeById } from "./data/shapes";
 import { currentShape } from "./logic/shapes";
-import { addToSkyline, districtTowers } from "./logic/skyline";
+import { addToSkyline, bestTower, districtTowers } from "./logic/skyline";
+import { layerAt, layerForMeters, SKY_LAYERS } from "./data/layers";
+import { applyAccess } from "./ui/access";
 import { addPopulation, CITY_NAME, DISTRICTS, peopleFrom } from "./logic/city";
 import { nextTitle, titleFor, titleProgress, upcoming } from "./data/titles";
 import { SHAPES } from "./data/shapes";
@@ -39,7 +41,7 @@ import type { Debris } from "./render/effects";
 import { makeShareImage, preloadLogo } from "./render/previews";
 import { Renderer, type Shot } from "./render/renderer";
 import { Renderer3D, webglAvailable } from "./render3d/renderer3d";
-import { flushDiag, reportError, reportPerf } from "./diag";
+import { flushDiag, reportError, reportPerf, setDiagState } from "./diag";
 import { flushStats, statsOpen, statsTower, track } from "./stats";
 import { GAME_NAME, HAS_CITY, playerStarted } from "./edition";
 import { cityEventEndsAt } from "./logic/cityevent";
@@ -281,6 +283,7 @@ export class App implements DailyHost {
     if (this.phone) document.documentElement.classList.add("phone");
     this.save = loadSave(this.storage);
     setSkyMode(this.save.settings.sky);
+    applyAccess(this.save.settings);
     migrateChapters(this.save);
     if (this.save.tycoon.tips < 3) this.freshSince = Date.now();
     setLang(resolveLang(this.save.settings.lang));
@@ -291,6 +294,7 @@ export class App implements DailyHost {
     this.persist();
     this.tutorial = !this.save.tutorialDone;
     statsOpen(this.save.profile.towers);
+    setDiagState(() => `${this.state}${HAS_CITY && this.tycoon.inCity ? " city" : ""}`);
     // Game Center (iPhone): sign in quietly a moment after launch, then send what's earned.
     if (gameCenterAvailable()) setTimeout(() => void gameCenterSignIn().then(ok => { if (ok) void gameCenterSync(this.save, 0, 0); }), 2500);
     setTimeout(() => void flushStats(getLang()), 8000);
@@ -453,7 +457,7 @@ export class App implements DailyHost {
       doneToday: v.doneToday, streak: v.count, rentFull: city && left <= 0,
       rentFullAt: city && left > 0 && this.save.rent.last ? Date.now() + left * 36e5 : undefined,
       // The managers' vault fills up after the offline limit.
-      vaultFullAt: this.save.tycoon.managers.length ? Date.now() + offlineHours(this.save) * 36e5 : undefined,
+      vaultFullAt: HAS_CITY && this.save.tycoon.managers.length ? Date.now() + offlineHours(this.save) * 36e5 : undefined,
       holidayEnds: !HAS_CITY && hp && !hp.done ? { at: Date.now() + holidayDaysLeft(hp.h) * 864e5, name: t(hp.h.name), skin: t(skinById(hp.h.skin).name) } : undefined,
       buildDoneAt: HAS_CITY ? (this.save.tycoon.builds ?? []).map(b => b.end).filter(e => e > Date.now()).sort((a, b) => a - b)[0] : undefined,
       eventEndsAt: HAS_CITY && gateOpen(this.save, "event") ? cityEventEndsAt(this.save) : undefined,
@@ -797,6 +801,7 @@ export class App implements DailyHost {
     this.tutorial = !this.save.tutorialDone;
     this.persist();
     this.sound.applySettings();
+    applyAccess(this.save.settings);
     applyA11y(this.save.settings);
     this.applyQuality();
     this.applyLang();
@@ -1305,8 +1310,19 @@ export class App implements DailyHost {
     this.sound.intensity = 0;
     const run = this.sim.summary();
     if (this.mode === "daily") run.day = this.runDay;
-    const starsBefore = this.save.stars, levelBefore = this.save.profile.level;
+    const starsBefore = this.save.stars, levelBefore = this.save.profile.level, metersBefore = this.save.bestMeters;
     this.outcome = recordRun(this.save, run);
+    // Skyrise: a tower reaching a sky layer none of yours had reached says so on the card.
+    if (!HAS_CITY && this.mode !== "zen" && layerForMeters(run.meters) > layerForMeters(metersBefore)) {
+      const L = SKY_LAYERS[layerForMeters(run.meters)];
+      this.outcome.rewards.unshift({ kind: "pass", text: t("{icon} New sky layer reached: {name}!", { icon: L.icon, name: t(L.name) }) });
+    }
+    // ...and a tower that got close to the next layer still to reach says how close, and that
+    // a new tower waits there: the reason to try once more.
+    const nextLayer = HAS_CITY || this.mode === "zen" ? undefined : SKY_LAYERS[layerForMeters(this.save.bestMeters) + 1];
+    if (nextLayer && run.floors >= nextLayer.at * 0.6 && run.floors < nextLayer.at) {
+      this.outcome.rewards.push({ kind: "pass", text: t("{icon} Only {n} floors short of the {name}. A new tower waits there!", { icon: nextLayer.icon, n: nextLayer.at - run.floors, name: t(nextLayer.name) }) });
+    }
     this.towerStars = Math.max(0, this.save.stars - starsBefore);
     statsTower(run, this.save.profile.towers, this.save.profile.level);
     if (this.vs && this.mode === "classic") void postTry(this.vs.id, this.save.nickname, run.score);
@@ -1577,6 +1593,22 @@ export class App implements DailyHost {
       setTimeout(() => s.milestone(), 120);
       // The city celebrates with fireworks over the island.
       if (!this.calmMotion) fireworks(2, () => s.firework());
+      // ...and something flies past the new height to say hello.
+      if (this.renderer instanceof Renderer3D) this.renderer.sky.soon();
+    }
+    // Skyrise's sky layers: climbing into a new one (where the sky changes colour) gets its
+    // name, a word from Zephyr, a rising chime and something flying past.
+    if (!HAS_CITY) {
+      const k = layerAt(f.y);
+      if (k > 0 && k > layerAt(f.y - 1)) {
+        const L = SKY_LAYERS[k];
+        this.banner(t("{icon} Entering the {name}", { icon: L.icon, name: t(L.name) }), t("Zephyr: {line}", { line: t(L.zephyr) }));
+        fx.popup(t(L.name).toUpperCase(), "", f.y + 3.6, "#bfe3ff", 1.3, true);
+        setTimeout(() => s.layer(k), 150);
+        vibrate(vib, [10, 40, 10, 40, 20]);
+        if (this.renderer instanceof Renderer3D) this.renderer.sky.soon();
+        if (k > layerForMeters(this.save.bestMeters)) track("sky_layer", { layer: L.id });
+      }
     }
     if (out.windStarts) {
       this.banner(t("Wind ahead"), t("Gusts speed floors up and slow them down"));
@@ -1686,6 +1718,8 @@ export class App implements DailyHost {
       else if (n <= 2) text = t("Tap when the sliding floor lines up with the one below");
       else if (n <= 4) text = t("Overhangs break off. Wider floors fit more people!");
       else if (n <= 6) text = t("Perfect drops add bonus people and keep floors wide");
+      // Then a first goal to climb for: the Cloud Sea (most first towers reach it).
+      else if (!HAS_CITY && n >= 9 && n <= 14) text = t("Keep climbing! The {name} starts at floor {n}", { name: t(SKY_LAYERS[1].name), n: SKY_LAYERS[1].at });
     }
     if (text === this.hint) return;
     this.hint = text;
@@ -1762,12 +1796,16 @@ export class App implements DailyHost {
       this.queuePopup("daily", () => { if (giftState(this.save.profile.gift).ready) this.showDaily(); }, dailyOk);
     }
     // Mayor Pip's goal strip, and Pip introducing a new chapter once things are calm.
-    if (HAS_CITY) renderMayorStrip(save, () => this.openStory());
+    // (Skyrise too: its home screen shows Pip's tower story, where its chapters are claimed.)
+    renderMayorStrip(save, () => { if (HAS_CITY) { this.openStory(); return; } this.sound.click(); openMayor(save, () => this.persist(), () => this.sound.purchase(), () => this.refresh()); });
     // (In the town, Pip's chapter waits until the first steps there are done.)
     // (In the city game the bottom card is the one guide: it shows the City Plan, and the
     // City Hall opens Pip's chapter. Pip doesn't pop up on his own after the welcome.)
     if (!HAS_CITY && playerStarted(save) && save.chapters.seen < save.chapters.done && !(cityHome && save.tycoon.tips < 3)) this.queuePopup("chapter", () => { if (introduce(save, () => this.persist())) return; this.refresh(); });
     $("rules").hidden = p.towers >= 3;
+    // Skyrise's hook on the first screen is the climb through the sky, not the gold floors
+    // (those are explained the moment one slides in).
+    if (!HAS_CITY) $("rules-gold").textContent = t("☁️ Rise through 5 sky layers");
     $("menu").classList.toggle("returning", p.towers >= 1);
     const friend = $("menu-challenge");
     friend.innerHTML = this.vs?.name
@@ -2233,7 +2271,7 @@ export class App implements DailyHost {
     const slot = (g.streak - 1) % DAILY_REWARDS.length, first = g.streak - slot;
     const tile = (i: number, state: string) => {
       const r = dailyReward(save, first + i), big = i === DAILY_REWARDS.length - 1;
-      const what = r.advisor ? `🎁<b>${esc(t("Free advisor"))}</b>` : r.gems ? `💎<b>${fmt(r.gems)}</b>` : `<span class="daily-cash">${COIN_SVG}</span><b>${esc(tycoonCoins(r.cash))}</b>`;
+      const what = r.advisor ? `🎁<b>${esc(t("Free advisor"))}</b>` : r.gems ? `💎<b>${fmt(r.gems)}</b>` : r.stars ? `★<b>${fmt(r.stars)}</b>` : `<span class="daily-cash">${COIN_SVG}</span><b>${esc(tycoonCoins(r.cash))}</b>`;
       return `<div class="daily-day ${state}${big ? " big" : ""}"><small>${esc(t("Day {n}", { n: i + 1 }))}</small><span class="daily-what">${what}</span>${state === "done" ? `<i class="daily-check">✓</i>` : ""}</div>`;
     };
     const paint = (claimed: boolean) => {
@@ -2258,7 +2296,7 @@ export class App implements DailyHost {
       vibrate(save.settings.vibrate, [15, 30, 15]);
       if (r.pick) setTimeout(() => toast(t("🎁 Free advisor: choose who joins in Company → Team")), 600);
       const next = dailyReward(save, gift.day + 1);
-      $("daily-sub").textContent = t("Tomorrow: {what}. Don't miss it!", { what: next.advisor ? t("a free advisor of your choice") : next.gems ? `${fmt(next.gems)} 💎` : tycoonCoins(next.cash) });
+      $("daily-sub").textContent = t("Tomorrow: {what}. Don't miss it!", { what: next.advisor ? t("a free advisor of your choice") : next.gems ? `${fmt(next.gems)} 💎` : next.stars ? `${fmt(next.stars)} ★` : tycoonCoins(next.cash) });
       btn.textContent = t("See you tomorrow!");
       btn.classList.add("done");
       this.persist();
@@ -2456,7 +2494,7 @@ export class App implements DailyHost {
     for (const l of lines) {
       const el = document.createElement("div");
       el.className = l.cls;
-      el.textContent = l.text;
+      el.textContent = l.text.replace(/ ([★☆💎⭐])/gu, "\u00a0$1"); // "(+1 ★)" never splits across lines
       rewards.appendChild(el);
     }
     // A new skin is offered, not forced: switching would repaint the tower you just built.
@@ -2615,7 +2653,10 @@ export class App implements DailyHost {
       t("🔥 Best streak {s} · 🏢 {n} people", { s: bestRun(this.drops), n: fmt(sim.score) }),
       t("🟩 perfect 🟨 wide 🟧 trimmed. Can you beat it today?"),
     ].join("\n");
-    return t("My {game} tower is {m} m tall{landmark}, with {n} people living in it. Can you build a bigger one?", { m: sim.meters, landmark: ms, n: fmt(sim.score) });
+    // (Skyrise: and the sky layer it reached, once it's above the clouds.)
+    const k = HAS_CITY ? 0 : layerForMeters(sim.meters);
+    const up = k > 0 ? t(", up in the {name}", { name: t(SKY_LAYERS[k].name) }) : "";
+    return t("My {game} tower is {m} m tall{landmark}, with {n} people living in it. Can you build a bigger one?", { m: sim.meters, landmark: ms + up, n: fmt(sim.score) });
   }
 
   /** Records a short clip of the finished tower and opens the share sheet with it. */
@@ -3098,7 +3139,7 @@ export class App implements DailyHost {
     } catch { return null; }
   }
   /** Shares a picture (the native share sheet, the browser's, or a download). */
-  async sharePicture(blob: Blob, text: string, name = "skyrise-skyhaven.jpg", addSite = true): Promise<void> {
+  async sharePicture(blob: Blob, text: string, name = HAS_CITY ? "skyrise-skyhaven.jpg" : "skyrise-cloudreach.jpg", addSite = true): Promise<void> {
     const full = this.site && addSite ? `${text} ${this.site}` : text;
     track("share", { kind: name.replace(/^skyrise-?|\.\w+$/g, "") || "picture" }, false);
     if (await nativeShare(full, blob, name)) return;
@@ -3148,7 +3189,10 @@ export class App implements DailyHost {
       skin: skinById(this.state === "over" && this.builtSkin ? this.builtSkin : save.skin),
       skyline: this.city().skyline,
       districts: this.city().districts,
-      bizLots: this.visitTown ? this.visitTown.lots : this.visiting ? NO_LOTS : this.bizView(),
+      home: HAS_CITY || this.state !== "menu" ? null : bestTower(this.city().skyline),
+      // (Skyrise never shows the business town: it isn't built at all, which saves its
+      // startup work and memory.)
+      bizLots: this.visitTown ? this.visitTown.lots : this.visiting || !HAS_CITY ? NO_LOTS : this.bizView(),
       bizCafe: this.visitTown ? this.visitTown.cafe : this.visiting ? null : this.bizCafe(),
       bizLive: this.tycoon.liveState(),
       bizFocus: this.bizFocus && this.state === "menu",

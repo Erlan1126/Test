@@ -9,6 +9,7 @@ import { isLot } from "../logic/props";
 import { RANKS } from "./ranks";
 import { BUSINESSES } from "./tycoon";
 import type { LandId } from "./land";
+import { districtTowers } from "../logic/skyline";
 import type { SaveData } from "../logic/save";
 
 export interface ChapterGoal {
@@ -100,7 +101,7 @@ export const goalName = (g: ChapterGoal): string => (!g.biz ? "" : g.kind === "h
 // varied steps instead (open a business, build an HQ, earn so much a second, homes,
 // decorations, golden customers), each about as long as the others: see scripts/pacing-sim.ts
 // for how long each City Hall level takes.
-export const CHAPTERS: Chapter[] = [
+const CITY_CHAPTERS: Chapter[] = [
   {
     title: "The Village",
     intro: "Welcome to Skyhaven! Your first neighbor needs a place to sit and a busier street. Grow the businesses and our hamlet becomes a village, with a street market!",
@@ -188,6 +189,86 @@ export const CHAPTERS: Chapter[] = [
   },
 ];
 
+// Skyrise, the tower game on its own, has no businesses, café or districts to buy: its story
+// is told with towers, height, the people living in Skyhaven, the islands and the city
+// buildings bought with stars (the Sky City sheet). Its six chapters are the Sky City plan
+// (Skyrise has no mayor: Pip belongs to Buildaroo).
+const people = (s: SaveData) => s.population;
+const cityBuilds = (s: SaveData) => s.city.length;
+const builderLevel = (s: SaveData) => s.profile.level;
+const inIsland = (id: string) => (s: SaveData) => districtTowers(s, id).length;
+const TOWER_CHAPTERS: Chapter[] = [
+  {
+    title: "A city in the sky",
+    intro: "Welcome to {city}! It's just a meadow for now, but with your towers it'll be the greatest city in the sky. Let's begin!",
+    outro: "Look at that skyline! People are already moving in. You're a natural.",
+    goals: [
+      { text: "Build {n} towers", need: 3, have: towers, kind: "towers" },
+      { text: "Build a tower {n} m tall", need: 30, have: best, kind: "height" },
+      { text: "Reach builder level {n}", need: 2, have: builderLevel },
+    ],
+    reward: { stars: 10, crystals: 20 },
+  },
+  {
+    title: "Growing up",
+    intro: "{city} is growing! More people means more rent, and more rent means more buildings.",
+    outro: "{city} has a real heartbeat now. Time to look beyond the meadow...",
+    goals: [
+      { text: "Reach {n} people", need: 5000, have: people },
+      { text: "Reach builder level {n}", need: 5, have: builderLevel },
+      { text: "Build {n} city building", need: 1, have: cityBuilds },
+    ],
+    reward: { stars: 15, crystals: 30 },
+  },
+  {
+    title: "The Snowy Peaks",
+    intro: "Over the clouds there's an island covered in snow. Grow the city to open it, then build there!",
+    outro: "Your towers sparkle in the snow. The whole sky is talking about {city}!",
+    goals: [
+      { text: "Reach {n} people", need: 15000, have: people },
+      { text: "Build {n} towers in Snowy Peaks", need: 3, have: inIsland("snow") },
+      { text: "Build {n} city buildings", need: 3, have: cityBuilds },
+    ],
+    reward: { stars: 20, crystals: 40 },
+  },
+  {
+    title: "The Desert Oasis",
+    intro: "Next stop: a warm oasis of palm trees and sand. It needs a skyline only you can build.",
+    outro: "An oasis of glass and gold. Everyone wants a sunset view from your towers now.",
+    goals: [
+      { text: "Reach {n} people", need: 60000, have: people },
+      { text: "Build {n} towers in Desert Oasis", need: 3, have: inIsland("desert") },
+      { text: "Build a tower {n} m tall", need: 200, have: best, kind: "height" },
+    ],
+    reward: { stars: 30, crystals: 60 },
+  },
+  {
+    title: "Cherry Blossom",
+    intro: "The cherry trees are in bloom on the next island. Let's give it towers worth the view.",
+    outro: "Pink petals and perfect towers. {city} has never looked so lovely.",
+    goals: [
+      { text: "Reach {n} people", need: 180000, have: people },
+      { text: "Build {n} towers in Cherry Blossom", need: 3, have: inIsland("blossom") },
+      { text: "Build {n} city buildings", need: 8, have: cityBuilds },
+    ],
+    reward: { stars: 40, crystals: 80 },
+  },
+  {
+    title: "Capital of the sky",
+    intro: "One last dream: make {city} the capital of the sky. Half a million people, and a tower to match!",
+    outro: "You did it! {city} is the capital of the sky, and you built every floor of it. Thank you, builder!",
+    goals: [
+      { text: "Reach {n} people", need: 500000, have: people },
+      { text: "Build a tower {n} m tall", need: 500, have: best, kind: "height" },
+      { text: "Reach builder level {n}", need: 20, have: builderLevel },
+    ],
+    reward: { stars: 60, crystals: 150 },
+  },
+];
+
+/** Pip's story for this build: the City Hall's levels in the city game, towers in Skyrise. */
+export const CHAPTERS: Chapter[] = HAS_CITY ? CITY_CHAPTERS : TOWER_CHAPTERS;
+
 /** Saves from the old chapters (islands and people) move to these: the chapters whose goals
  *  are already met count as done, without paying their reward again.
  *
@@ -196,19 +277,22 @@ export const CHAPTERS: Chapter[] = [
  *  level as it is: its goals are worked out from the city as it stands, so a chapter half
  *  done stays about half done. Only golden customers weren't counted before: each City Hall
  *  level already reached counts for two, so that goal doesn't start from nothing. */
+// (Skyrise reached version 4 first, with its own tower chapters: see migrateChapters.)
 export const CHAPTERS_V = 4;
 export const GOLDEN_PER_HALL = 2;
 export function migrateChapters(s: SaveData): boolean {
   if (s.chapters.v === CHAPTERS_V) return false;
   const was = s.chapters.v;
   let done = s.chapters.done;
-  if (was !== 3) {
+  // (Skyrise's tower chapters replaced city goals it could never meet: its saves from before
+  // are always worked out again.)
+  if (was !== 3 || !HAS_CITY) {
     // (Never past the chapters they'd already finished: a later chapter that's met pays normally.)
     const old = s.chapters.done;
     done = 0;
     while (done < Math.min(CHAPTERS.length, old) && CHAPTERS[done].goals.every(g => g.have(s) >= g.need)) done++;
   }
-  s.chapters = { done, seen: was === 3 ? s.chapters.seen : done - 1, v: CHAPTERS_V };
+  s.chapters = { done, seen: was === 3 && HAS_CITY ? s.chapters.seen : done - 1, v: CHAPTERS_V };
   s.tycoon.goldenAll = Math.max(s.tycoon.goldenAll ?? 0, GOLDEN_PER_HALL * done);
   return true;
 }
