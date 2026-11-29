@@ -1249,13 +1249,15 @@ export class Renderer3D {
   /** A moment at a business in the town: `buy` a quick squash-and-stretch, `speed` (a speed
    *  milestone) a big bounce with a golden ring and sparkles, `hire` its new manager popping
    *  up by the door. */
-  bizPulse(id: string, kind: "buy" | "speed" | "hire" = "buy"): void {
+  bizPulse(id: string, kind: "buy" | "speed" | "hire" | "first" = "buy"): void {
     const at = this.bizSpot(id);
     if (!this.biz || !at || this.bizK < 0.5) return;
     if (!this.juice) { this.juice = new BizJuice(this.gl.getPixelRatio()); this.scene.add(this.juice.group); }
     const j = this.juice;
     if (kind === "buy") { j.pulse(id); return; }
-    if (kind === "speed") {
+    // (A new game's first sale: the speed milestone's bounce and sparkles, and a little camera kick.)
+    if (kind === "first") this.fx.shake = Math.max(this.fx.shake, 0.45);
+    if (kind === "speed" || kind === "first") {
       j.pulse(id, true);
       j.ringAt3(at.x, at.y + 0.3, at.z);
       j.burst("sparkle", at.x, at.y + at.top * 0.6, at.z, 30);
