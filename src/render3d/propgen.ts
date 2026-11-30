@@ -6,6 +6,7 @@
 
 import * as THREE from "three";
 import type { ModelMats } from "./bizmodels";
+import { gfxLow } from "./quality";
 
 export interface GenKit {
   mats: ModelMats;
@@ -41,9 +42,21 @@ export function genBuilding(G: THREE.Group, seed: number, level: number, k: GenK
   K(new THREE.BoxGeometry(4.0, 0.03, 0.9).translate(0, 0.07, 1.55), k.pave);
   const Y = 0.06;
 
-  /** A row of windows on the front (+z) and both sides of a box. */
+  /** A row of windows on the front (+z) and both sides of a box. (Low graphics: each pane a
+   *  flat panel of 2 triangles instead of a box of 12, and no sills: the city grid's towers
+   *  are hundreds of windows each, and from the town's camera a pane reads the same.) */
+  const lo = gfxLow();
+  const pane = (w: number, h: number, x: number, y: number, z: number, side: number) => K(new THREE.PlaneGeometry(w, h).rotateY(side * Math.PI / 2).translate(x, y + h / 2, z), win);
   const windows = (w: number, d: number, y0: number, floors: number, fh: number, cx: number, cz: number, style: number, frame: THREE.Material) => {
     const per = Math.max(1, Math.round(w / (style === 2 ? 0.5 : 0.75))), perS = Math.max(1, Math.round(d / 0.75));
+    if (lo) {
+      for (let f = 0; f < floors; f++) {
+        const y = y0 + f * fh + fh * 0.28, wh = style === 1 ? fh * 0.6 : fh * 0.45;
+        for (let i = 0; i < per; i++) pane(Math.min(style === 2 ? 0.26 : 0.36, (w / per) * 0.6), wh, cx - w / 2 + (i + 0.5) * (w / per), y, cz + d / 2 + 0.031, 0);
+        for (let i = 0; i < perS; i++) for (const sd of [-1, 1]) pane(Math.min(0.34, (d / perS) * 0.55), wh, cx + sd * (w / 2 + 0.031), y, cz - d / 2 + (i + 0.5) * (d / perS), sd);
+      }
+      return;
+    }
     for (let f = 0; f < floors; f++) {
       const y = y0 + f * fh + fh * 0.28, wh = style === 1 ? fh * 0.6 : fh * 0.45;
       for (let i = 0; i < per; i++) {

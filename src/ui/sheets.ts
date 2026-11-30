@@ -25,7 +25,7 @@ import { skinById, SKINS, type Skin } from "../data/skins";
 import { TROPHIES } from "../data/trophies";
 import { markSeen, type Feature } from "../logic/features";
 import { addStars, awardStandingTrophies, challengeOpen, journeyStars, stageGoal, stageName, currentTheme, isSkinUnlocked, skinUnlockText, themeUnlocked, unlockedSkinCount } from "../logic/progress";
-import { dayKey, giftAmount, giftState, GIFTS, xpNeeded } from "../logic/rules";
+import { dayKey, giftAmount, giftState, GIFTS, streakDay, xpNeeded } from "../logic/rules";
 import { exportCode, importCode, type SaveData } from "../logic/save";
 import { buyBoost, buySkin } from "../logic/shop";
 import { itemPrice, ownsProduct } from "../logic/premium";
@@ -1007,7 +1007,7 @@ export class Sheets {
     addStars(save, n);
     const trophies = awardStandingTrophies(save);
     // The week's gift track, with today highlighted.
-    const slot = (g.streak - 1) % GIFTS.length;
+    const slot = streakDay(g.streak, GIFTS.length);
     $("gift-track").innerHTML = GIFTS.map((x, i) => `
       <div class="gift-day${i < slot ? " done" : ""}${i === slot ? " today" : ""}"><b>${x}★</b>${esc(t("Day {n}", { n: i + 1 }))}</div>`).join("");
     return { stars: n, day: g.streak, trophies };

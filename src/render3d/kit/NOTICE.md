@@ -13,7 +13,12 @@ credit required; we credit anyway):
   Kenney Car Kit, https://kenney.nl/assets/car-kit, CC0 1.0, via `@netforge/asset-library-files` 0.2.0
   (that package holds no other City Kit (Commercial) models than the eight buildings and three
   skyscrapers above, and no Suburban or Roads kit)
+- `mini_*`: Kenney Mini Characters, https://kenney.nl/assets/mini-characters, CC0 1.0. Stored
+  frozen in their standing pose, without the skeleton and animations the game never used
+  (`scripts/kit-bake-people.mjs`; the rigged originals came in commit dcfbcc0)
 - `tt_*`: the toytown-gl model kit (`@toytown/models` 0.2.0, https://github.com/bpowerie25/Toytown),
   CC0 1.0 (see its models/LICENSES.md)
 
-`scripts/kit-embed.py` embeds them into `src/render3d/kitdata.ts`.
+Some are meshopt-compressed (`npx @gltf-transform/cli meshopt`), which changes only how they
+are stored. `scripts/kit-embed.py` embeds them into `src/render3d/kitdata.ts` (with the
+pictures several models share stored once).
