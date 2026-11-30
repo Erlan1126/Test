@@ -43,6 +43,8 @@ function probe() {
       if (sessionStorage.getItem('perf-set')) return;
       sessionStorage.setItem('perf-set', '1');
       if (save) localStorage.setItem('skyrise.save.v2', save);
+      // (A town with no scrapbook picture yet takes one on its first visit: not part of a normal launch.)
+      if (save && !localStorage.getItem('skyrise.memories.v1')) localStorage.setItem('skyrise.memories.v1', '{"1":{"at":1,"pic":null}}');
       if (q) { try { const s = JSON.parse(localStorage.getItem('skyrise.save.v2') || 'null'); if (s) { s.settings.quality = q; localStorage.setItem('skyrise.save.v2', JSON.stringify(s)); } } catch { /* fresh */ } }
     }, [SAVE, process.env.QUALITY || '']);
   }
