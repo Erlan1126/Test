@@ -193,7 +193,18 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     const sale = landOnSale(s);
     if (sale && sale.id !== saleSeen) { saleSeen = sale.id; log("teaser", `${sale.name} on sale`); }
     if (s.cafe.terrace === 0 && !buildOf(s, "terrace", "") && s.tycoon.coins >= 15) startBuild(s, "terrace", "", now);
+    const logBuy = (name: string) => {
+      if (name.startsWith("open ")) log("open", `${BUSINESSES.find(b => b.id === name.slice(5))?.name} opened`);
+      else if (name.startsWith("upgrade ")) { const u = UPGRADES.find(x => x.id === name.slice(8)); log("upgrade", `${u?.name} (${u?.biz})`); }
+      else if (name.startsWith("decor ")) log("decor", `${PLACE_ITEMS.find(p => p.id === name.slice(6))?.name} placed`);
+    };
     for (let guard = 0; guard < 200; guard++) {
+      // A goal's purchase the city can already afford comes first: a player who has saved up
+      // for the district Pip asks for buys it, before the cash goes on upgrades or managers.
+      // (Before, upgrades came first whenever the cash was already enough for the goal, so a
+      // night's savings could vanish into upgrades with the goal in reach.)
+      const ready = goalWants().filter(w => w.price <= s.tycoon.coins).sort((a, b) => b.price - a.price)[0];
+      if (ready && ready.go()) { logBuy(ready.label); continue; }
       // (While saving up for a goal, only small change goes on upgrades and managers.)
       const spare = () => { const g = goalWants().filter(w => w.price > s.tycoon.coins && w.price - s.tycoon.coins <= rate * horizon(w)).sort((x, y) => x.price - y.price)[0]; return g ? 0.05 * g.price : s.tycoon.coins; };
       for (const u of upgradesOnOffer(s)) if (u.cost <= Math.min(s.tycoon.coins, spare()) && buyUpgrade(s, u.id)) log("upgrade", `${u.name} (${u.biz})`);
@@ -218,9 +229,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
         const name = w.label;
         if (w.go()) {
           did = true;
-          if (name.startsWith("open ")) log("open", `${BUSINESSES.find(b => b.id === name.slice(5))?.name} opened`);
-          else if (name.startsWith("upgrade ")) { const u = UPGRADES.find(x => x.id === name.slice(8)); log("upgrade", `${u?.name} (${u?.biz})`); }
-          else if (name.startsWith("decor ")) log("decor", `${PLACE_ITEMS.find(p => p.id === name.slice(6))?.name} placed`);
+          logBuy(name);
           break;
         }
       }
