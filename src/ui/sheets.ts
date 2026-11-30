@@ -325,6 +325,13 @@ export class Sheets {
     const packs = $("pack-list");
     packs.innerHTML = "";
     const shown = CRYSTAL_PACKS.filter(pk => !pk.retired);
+    // One "2× first time" tag on the section, not one on every pack (the struck-out amount on
+    // each pack still shows which ones double).
+    const head = packs.previousElementSibling as HTMLElement | null;
+    if (head?.classList.contains("sheet-sub")) {
+      head.querySelector(".first-x2")?.remove();
+      if (shown.some(pk => !save.packsFirst.includes(pk.id))) head.insertAdjacentHTML("beforeend", ` <span class="first-x2">${esc(t("2× first time"))}</span>`);
+    }
     for (const pk of shown) {
       const price = pay?.price?.(pk) ?? formatPrice(pk.cents);
       const first = !save.packsFirst.includes(pk.id);
@@ -339,7 +346,6 @@ export class Sheets {
         pk.extras?.vipDays ? t("{n} days of VIP", { n: pk.extras.vipDays }) : "",
       ].filter(Boolean);
       card.innerHTML = `${pk.value ? `<span class="best-value">${esc(t("Best value"))}</span>` : ""}
-        ${first ? `<span class="first-x2">${esc(t("2× first time"))}</span>` : ""}
         ${skins.length ? `<canvas class="pack-skin" aria-hidden="true"></canvas>` : ""}
         <span class="pack-gems" aria-hidden="true">${"💎".repeat(Math.min(3, 1 + shown.indexOf(pk) / 2 | 0))}</span>
         <b>${fmt(first ? pk.crystals * 2 : pk.crystals)}</b>${first ? `<s class="was">${fmt(pk.crystals)}</s>` : ""}${pk.bonus ? `<small class="bonus">${esc(t("{n} bonus", { n: pk.bonus }))}</small>` : "<small>&nbsp;</small>"}
