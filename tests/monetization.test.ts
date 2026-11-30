@@ -6,9 +6,9 @@ import { admobProvider, startAds } from "../src/admob";
 import { adsReady, setAdProvider, showRewarded } from "../src/ads";
 
 describe("money settings (src/monetization.ts)", () => {
-  it("ships switched off for ads and as before for the stores", () => {
+  it("ships with ads and store purchases switched off (until the store products exist)", () => {
     expect(ADS_LIVE).toBe(false);
-    expect(STORE_PURCHASES).toBe(true);
+    expect(STORE_PURCHASES).toBe(false);
     expect(admobIds("ios")).toBeNull();
     expect(admobIds("android")).toBeNull();
   });

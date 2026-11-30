@@ -28,11 +28,11 @@ export const ADMOB = {
   android: { appId: "", rewarded: "" },
 };
 
-/** Crystal packs and VIP through the App Store and Google Play, in the phone apps. True is
- *  how the game has always shipped: the apps sell through the stores' own billing. (Until the
+/** Crystal packs and VIP through the App Store and Google Play, in the phone apps. Off for now
+ *  (the products aren't set up yet); true sells through the stores' own billing. (Until the
  *  products below exist in App Store Connect and Play Console, a tap on a pack says it
  *  couldn't open the checkout; set false to show "Crystal packs are coming soon" instead.) */
-export const STORE_PURCHASES: boolean = true;
+export const STORE_PURCHASES: boolean = false;
 
 /** The store product IDs, as created in App Store Connect and Play Console. The left side
  *  is the game's own name for each pack (never change it: saves remember it); the right side

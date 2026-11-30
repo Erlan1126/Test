@@ -328,6 +328,11 @@ export class Sheets {
     // One "2× first time" tag on the section, not one on every pack (the struck-out amount on
     // each pack still shows which ones double).
     const head = packs.previousElementSibling as HTMLElement | null;
+    // (While purchases are off the city game shows no packs at all: a shelf of greyed-out
+    // "Soon" cards only looked broken. The note above says how to earn crystals.)
+    const noPacks = HAS_CITY && !pay;
+    packs.hidden = noPacks;
+    if (head) head.hidden = noPacks;
     if (head?.classList.contains("sheet-sub")) {
       head.querySelector(".first-x2")?.remove();
       if (shown.some(pk => !save.packsFirst.includes(pk.id))) head.insertAdjacentHTML("beforeend", ` <span class="first-x2">${esc(t("2× first time"))}</span>`);
