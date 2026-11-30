@@ -107,6 +107,12 @@ server. To turn it on, from this folder: `npx wrangler deploy`.
 new installs, day-1 and day-7 returns, first-session steps, purchases per pack and ads
 watched per spot. Without the secret the address answers "not found". (See docs/GROWTH_PLAN.md.)
 
+The same key also opens `GET /diag/report?days=7`: every distinct error the games sent from
+players' phones in that time (per game and version, how many times, on how many kinds of
+phone, first and last seen) plus frame-rate summaries. The daily fix list
+(`scripts/fix-list.mjs --diag https://<your worker>/diag/report --key YOUR-PASSWORD`) ranks
+those errors together with the testers' bug reports. Needs a redeploy.
+
 ## Buildaroo: the weekly contest (new, needs the table and a redeploy)
 
 "Most grown this week": every shared town's score is the people it gained since Monday
