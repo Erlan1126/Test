@@ -119,8 +119,10 @@ export function startOpening(s: SaveData, now = Date.now()): boolean {
 /** This week's festival business (it earns more all week). */
 export function festivalBiz(now = Date.now()): string {
   const week = Math.floor((Math.floor(now / 864e5) + 3) / 7);
-  return BUSINESSES[((week % BUSINESSES.length) + BUSINESSES.length) % BUSINESSES.length].id;
+  // (Round the businesses there were before the Arts Quarter's, so no week changed hands.)
+  return FEST_LIST[((week % FEST_LIST.length) + FEST_LIST.length) % FEST_LIST.length].id;
 }
+const FEST_LIST = BUSINESSES.filter(b => !b.quarter);
 
 /** What multiplies one business: its evolved stage, its upgrades, advisors, the festival,
  *  a snow day (cozy businesses), its neighbors (logic/neighbors.ts), Mayor Pip's offers
@@ -347,7 +349,10 @@ export const freeFloors = (s: SaveData): number => FLOOR_LIMIT ? Math.max(0, off
  *  Mayor Pip's story finished (level 1 at the start), and each level opens new businesses. */
 export const hallLevel = (s: SaveData): number => 1 + Math.max(0, s.chapters?.done ?? 0);
 /** The City Hall level each town business opens at (the city game only). */
-export const HALL_UNLOCK: Record<string, number> = { coffee: 1, flowers: 1, bakery: 2, pizza: 2, cinema: 3, hotel: 3, mall: 4, airport: 4, casino: 5, spaceport: 6 };
+export const HALL_UNLOCK: Record<string, number> = { coffee: 1, flowers: 1, bakery: 2, pizza: 2, cinema: 3, hotel: 3, mall: 4, airport: 4, casino: 5, spaceport: 6,
+  // (The Arts Quarter's: one more with each City Hall level from 7 to 10, so every one of
+  // those long levels opens a business of its own.)
+  artstudio: 7, jazzclub: 8, dancehall: 9, theater: 10 };
 /** The City Hall level each district goes on sale at, in the order of data/land.ts (the Beach
  *  Resort opens with Downtown, at level 7: it goes on sale once Downtown is bought). */
 export const LAND_HALL = [5, 6, 7, 7, 8, 8, 9, 10];
@@ -360,8 +365,8 @@ export const hallOpens = (level: number): Business[] => (HAS_CITY ? BUSINESSES.f
 /** A business is offered once the one before it has been bought. */
 /** The business opened just before this one in its own place (the town, or its district), or -1. */
 export const prevBusiness = (i: number): number => {
-  const land = BUSINESSES[i]?.land;
-  for (let j = i - 1; j >= 0; j--) if (BUSINESSES[j].land === land) return j;
+  const land = BUSINESSES[i]?.land, q = BUSINESSES[i]?.quarter;
+  for (let j = i - 1; j >= 0; j--) if (BUSINESSES[j].land === land && BUSINESSES[j].quarter === q) return j;
   return -1;
 };
 /** Whether business i can be opened: the town's one after another; a district's once the
@@ -370,6 +375,8 @@ export const unlockedBusiness = (s: SaveData, i: number): boolean => {
   const b = BUSINESSES[i];
   if (!b) return false;
   if (b.land && !s.land.includes(b.land)) return false;
+  // (The Arts Quarter is part of the city game's grid: the tower game has none.)
+  if (b.quarter && !HAS_CITY) return false;
   if (hallLocked(s, b.id)) return false;
   const p = prevBusiness(i);
   return p < 0 || levelOf(s, BUSINESSES[p].id) > 0;

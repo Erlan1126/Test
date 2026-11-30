@@ -121,6 +121,34 @@ export function buildPlaced(G: THREE.Group, id: string, k: PlaceKit, seed: numbe
       T(ring, k.c("#4f8bff", 0.5, 0.3));
       return 3.8;
     }
+    case "opera": {
+      // The Arts Quarter's landmark (render3d/citydistricts.ts): an opera house on a stone
+      // podium, its roof a row of white shells like sails, glass in their open fronts, wide
+      // steps down to the street and two banners.
+      T(k.slab(), k.pave);
+      const white = k.c("#fbfaf6", 0.45), tile = k.c("#efe9dc", 0.55), glass = k.c("#3a4a66", 0.2, 0.4), warm = k.c("#ffcf7a", 0.4), stone2 = k.c("#d8cdb8", 0.8);
+      T(new THREE.BoxGeometry(3.7, 0.36, 3.2).translate(0, 0.24, -0.2), stone2);
+      for (let i = 0; i < 4; i++) T(new THREE.BoxGeometry(2.6 - i * 0.1, 0.09, 0.22).translate(0, 0.1 + i * 0.09, 1.72 - i * 0.18), stone2);
+      // The halls under the shells: dark glass, lit warm along the bottom.
+      T(new THREE.BoxGeometry(3.0, 0.5, 2.2).translate(0, 0.67, -0.3), glass);
+      T(new THREE.BoxGeometry(3.02, 0.08, 2.22).translate(0, 0.46, -0.3), warm);
+      // The shells: quarter domes stood on end, two rows, each one smaller toward the back.
+      const shell = (x: number, z: number, r: number, h: number, ry: number, m: THREE.Material) =>
+        T(new THREE.SphereGeometry(r, 18, 10, 0, Math.PI, 0, Math.PI / 2).scale(0.62, h, 1).rotateY(ry).translate(x, 0.9, z), m);
+      for (const [sx, s0] of [[-0.75, 1], [0.75, 0.82]] as const) {
+        for (let j = 0; j < 3; j++) {
+          const r = (1.0 - j * 0.2) * s0, z = 0.55 - j * 0.85;
+          shell(sx, z, r, 1.7, 0, j % 2 ? tile : white);
+          shell(sx, z - 0.05, r * 0.98, 1.66, Math.PI, j % 2 ? white : tile);
+        }
+      }
+      // Banners by the steps.
+      for (const sx of [-1.55, 1.55]) {
+        T(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6).translate(sx, 0.81, 1.5), k.c("#3a3f4a", 0.5, 0.5));
+        T(new THREE.BoxGeometry(0.3, 0.6, 0.02).translate(sx + 0.17, 1.2, 1.5), k.c(sx < 0 ? "#e8457a" : "#7a5cff", 0.6));
+      }
+      return 3.1;
+    }
     case "gingerbread": {
       // The Advent calendar's prize: a gingerbread house in the snow, icing on its roof,
       // gumdrops on the ridge, candy canes by the door and a snowman out front.

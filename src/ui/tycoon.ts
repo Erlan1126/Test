@@ -21,6 +21,7 @@ import { albumNews, CityAlbumUI } from "./cityalbum";
 import { albumPages, sightSlot, type AlbumPageId } from "../logic/cityalbum";
 import { ParadeUI } from "./parade";
 import { BigEventsUI, type BigTownView } from "./bigevents";
+import { SkyTowerUI } from "./skytower";
 import { paradeRunning } from "../logic/parade";
 import type { BigKind } from "../logic/bigevents";
 import { citySeason, isRushHour, isWeekendNight, seasonDaysLeft, seasonInfo } from "../data/season";
@@ -459,6 +460,14 @@ export class TycoonUI {
     busy: () => { const now = Date.now(), s = this.save; return this.golden.until > now || this.vip.until > now || this.critic.until > now || this.power.until > now || rushOn(s, s.tycoon.rush.id, now)
       || this.host.hallBusy() || paradeRunning(this.paradeUI.state, gameNow()) || !(document.getElementById("evolve")?.hidden ?? true); },
   }));
+  /** The Rainbow Tower going up in the Arts Quarter (ui/skytower.ts). */
+  private readonly towerUI = new SkyTowerUI(() => ({
+    save: this.save, sound: this.host.sound, persist: () => this.host.persist(), sights: () => this.host.bizSights(), bizScreen: (i, h) => this.host.bizScreen(i, h),
+    visitLandmark: (r, ms) => this.host.visitLandmark(r, ms), refresh: () => this.render(), coinHtml: COIN_SVG,
+    busy: () => !!this.bigUI.run || this.host.hallBusy() || paradeRunning(this.paradeUI.state, gameNow()),
+  }));
+  /** Testing (?debug): the Rainbow Tower's next moment now (as if its time had come). */
+  towerTick(): void { this.towerUI.tick(Date.now(), true); }
   /** Testing (?debug): starts a big town event now. */
   startBig(kind?: BigKind): boolean { return this.bigUI.start(kind); }
   /** Testing (?debug): taps a big event's target k. */
@@ -968,7 +977,7 @@ export class TycoonUI {
     for (const id of ["ty-coins", "tcy-coins"]) { const el = $(id); if (el.textContent !== shown) el.textContent = shown; }
     if (!$("earnings").hidden && now - this.earnAt > 900) { this.earnAt = now; this.renderEarnings(); }
     this.reactions(now);
-    if (HAS_CITY) { this.weather.tick(now, this.inCity); this.bigUI.tick(now, this.inCity); if (!this.bigUI.run) this.paradeUI.tick(now, this.inCity); }
+    if (HAS_CITY) { this.weather.tick(now, this.inCity); this.bigUI.tick(now, this.inCity); if (!this.bigUI.run) this.paradeUI.tick(now, this.inCity); this.towerUI.tick(now, this.inCity); }
     for (const b of BUSINESSES) {
       if (levelOf(s, b.id) === 0) continue;
       const id = b.id, p = progressOf(s, id, now);
@@ -1450,7 +1459,8 @@ export class TycoonUI {
     }).join("");
     // A resident walking in the street, saying something (tap: a little tip).
     const talkTag = !closeUp && this.talk && this.talk.until > now ? `<button type="button" class="tag bub talk" data-tag="talk" data-i="-6" data-h="0.75" data-k="collect" data-u="-1"><b>${esc(this.talk.text)}</b></button>` : "";
-    this.put($("tcy-labels"), bottleTag + hallTag + starterTag + landTag + buildTags + talkTag + propTags + askTags + (closeUp ? "" : blockTags) + BUSINESSES.map((b, i) => {
+    const towerTag = closeUp ? "" : this.towerUI.tag(now);
+    this.put($("tcy-labels"), bottleTag + hallTag + starterTag + landTag + buildTags + towerTag + talkTag + propTags + askTags + (closeUp ? "" : blockTags) + BUSINESSES.map((b, i) => {
       if (closeUp && b.id !== "coffee") return "";
       const lv = levelOf(s, b.id), owned = lv > 0, open = unlockedBusiness(s, i);
       // (The next business waiting for the City Hall: a lock with the level it needs.)
@@ -1731,6 +1741,7 @@ export class TycoonUI {
       return;
     }
     if (id.startsWith("build-")) { this.host.sound.click(); $("tcy-builds").click(); return; }
+    if (id === "skytower") { this.selectSight("skytower", "skytower"); return; }
     if (id === "hall") { this.selected = ""; this.selectedProp = ""; this.selectedSight = ""; this.render(); this.host.openStory(); return; }
     if (id === "bottle") { this.collectBottle(); return; }
     if (id.startsWith("prop-")) { this.selectProp(id.slice(5)); return; }
@@ -1818,7 +1829,10 @@ export class TycoonUI {
     const lv = info.level ?? 0;
     const stars = lv ? `<span class="card-stars">${[1, 2, 3, 4, 5].map(k => `<i class="${k <= lv ? "on" : ""}"></i>`).join("")}</span>` : "";
     const rank = t(RANKS[townRank(this.save)].name);
-    const stats = lv
+    // (The Rainbow Tower's card says how far it's got: ui/skytower.ts.)
+    const tw = this.sightKind === "skytower" ? this.towerUI.stats(Date.now()) : null;
+    const stats = tw ? stat(t("Floors"), tw.floors) + stat(t("Next stage"), tw.next)
+      : lv
       ? stat(t("Level"), `${lv}/5`) + stat(t("People"), fmt(SIGHT_PEOPLE[lv]))
       : stat(t("City"), rank);
     const where = this.sightKind.startsWith("th-") ? t("A district sight") : this.sightKind.startsWith("rank") ? this.tt(t("A landmark of Skyhaven")) : this.tt(t("Part of Skyhaven"));
@@ -1829,7 +1843,7 @@ export class TycoonUI {
         <button type="button" class="card-x" data-card="close" aria-label="${esc(t("Close"))}">×</button>
       </div>
       <div class="card-stats">${stats}</div>
-      <p class="card-info">${esc(t(info.text))}</p>
+      <p class="card-info">${esc(tw ? tw.text : t(info.text))}</p>
       ${lv ? `<p class="card-perk">📈 ${esc(this.tt(t("Buildings grow taller as Skyhaven's rank rises.")))}</p>` : ""}`);
   }
 

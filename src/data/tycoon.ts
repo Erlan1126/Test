@@ -23,6 +23,9 @@ export interface Business {
   manager: number;
   /** The district it stands in (data/land.ts); none: the town. */
   land?: LandId;
+  /** The quarter of the city grid it stands in (render3d/citydistricts.ts): the Arts
+   *  Quarter's own businesses, opened with the City Hall instead of with land bought. */
+  quarter?: "arts";
 }
 
 /** The economy's two big dials: what every sale pays, and what every level and manager
@@ -37,6 +40,15 @@ export const PAY_K = 0.7, COST_K = 1.6, MANAGER_K = 1.5;
 const DIST_FIRST: Partial<Record<LandId, number>> = { meadow: 1e9, lakeside: 5e9, hills: 1e10, resort: 2.5e10, canal: 2.8e10, cloud: 3e10, crystal: 5e10, orbit: 1e12 };
 /** Each business in a district costs this many times the one before. */
 const DIST_STEP = 9;
+/** The Arts Quarter's first business: like a district's, about a minute of what the city earns
+ *  as it opens (City Hall level 7, about $160M a second in the pacing model). */
+const ARTS_FIRST = 1e10;
+/** The Arts Quarter's businesses (in the order they open; logic/tycoon.ts HALL_UNLOCK). */
+export const ARTS_BIZ = ["artstudio", "jazzclub", "dancehall", "theater"] as const;
+/** Each of its businesses costs this many times the one before (one opens with each City Hall
+ *  level from 7 to 10, and the city earns about this much more at each): each about a minute of
+ *  earnings as it opens, like the first. */
+const ARTS_STEP = 5;
 const BUSINESSES_BASE: Business[] = [
   { id: "coffee", name: "Coffee Cart", icon: "biz-coffee", color: ["#ffb36b", "#e0743a"], cost: 10, growth: 1.1, income: 1, cycle: 3, manager: 40 }, // ($60: the first manager is the first big goal, and saving $90 by hand dragged)
   { id: "flowers", name: "Flower Kiosk", icon: "biz-flowers", color: ["#ff9ac8", "#e8457a"], cost: 100, growth: 1.13, income: 12, cycle: 6, manager: 1200 },
@@ -77,6 +89,12 @@ function districtBusinesses(): Business[] {
   };
   const dark = (hex: string) => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255, k = 0.72; return "#" + [r, g, b].map(v => Math.round(v * k).toString(16).padStart(2, "0")).join(""); };
   const out: Business[] = [];
+  // (The Arts Quarter's: last, so no business before them moves in the list.)
+  const arts: [string, string, string, string][] = [["artstudio", "Art Studio", "sparkle", "#ff7eb6"], ["jazzclub", "Jazz Club", "star", "#7a5cff"], ["dancehall", "Dance School", "fire", "#ff8a3b"], ["theater", "Playhouse", "film", "#e8457a"]];
+  const tail = arts.map(([id, name, icon, c], j): Business => {
+    const cost = Math.round(ARTS_FIRST * ARTS_STEP ** j), [income, cycle] = along(cost);
+    return { id, name, icon, color: [c, dark(c)], cost, growth: 1.1, income: Math.round(income), cycle: Math.round(cycle), manager: Math.round(cost * 4), quarter: "arts" };
+  });
   for (const [land, list] of D) {
     const base = DIST_FIRST[land] ?? (LAND.find(l => l.id === land)?.min ?? 1e6) * 0.3;
     list.forEach(([id, name, icon, c], j) => {
@@ -84,7 +102,7 @@ function districtBusinesses(): Business[] {
       out.push({ id, name, icon, color: [c, dark(c)], cost, growth: 1.1, income: Math.round(income), cycle: Math.round(cycle), manager: Math.round(cost * 4), land });
     });
   }
-  return out;
+  return [...out, ...tail];
 }
 
 /** Level milestones: reaching each one makes a business run twice as fast. */
@@ -239,7 +257,9 @@ const BIZ_UPGRADES: Record<string, [string, string, string]> = {
 /** Upgrade prices, as multiples of the business's first-level price. */
 export const UPGRADE_COST = [5000, 1e6, 2e8];
 export const UPGRADES: Upgrade[] = [
-  ...BUSINESSES.flatMap(b => (BIZ_UPGRADES[b.id] ?? ["Better Tools", "Extra Staff", "Star Service"]).map((name, k) => ({ id: `${b.id}${k}`, name, biz: b.id, mult: 3, cost: b.cost * UPGRADE_COST[k], icon: b.icon }))),
+  // (Not the Arts Quarter's: small businesses that open one a level, there for the quarter's
+  // look and a new card each level, not a new sink for the savings the next district needs.)
+  ...BUSINESSES.filter(b => !b.quarter).flatMap(b => (BIZ_UPGRADES[b.id] ?? ["Better Tools", "Extra Staff", "Star Service"]).map((name, k) => ({ id: `${b.id}${k}`, name, biz: b.id, mult: 3, cost: b.cost * UPGRADE_COST[k], icon: b.icon }))),
   { id: "all0", name: "Neon Signs", biz: "all", mult: 2, cost: 1e7, icon: "sparkle" },
   { id: "all1", name: "City Billboards", biz: "all", mult: 2, cost: 1e9, icon: "star" },
   { id: "all2", name: "Sky Subway", biz: "all", mult: 2, cost: 1e11, icon: "rocket" },

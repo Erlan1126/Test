@@ -10,7 +10,9 @@
 // offline cap (4 hours, half an hour more for each City Hall level) matters. While playing they tap businesses that have no manager yet,
 // buy upgrades and managers as soon as they can, follow the City Hall goals (saving up for
 // a goal's purchase when it's a few minutes away), build headquarters and homes, place
-// decorations, buy districts and catch the golden customers that come by. Everything else
+// decorations, buy districts and catch the golden customers that come by. From City Hall
+// level 7 they tap the rare visitors (one every couple of hours of play: logic/bigevents.ts)
+// and collect the Rainbow Tower's moments (logic/skytower.ts). Everything else
 // goes into the business level with the best return. No crystals, rush hours, daily
 // rewards, VIP tips or daily quests: those only make things faster.
 import { CHAPTERS, chapterIndex, chapterReady, claimChapter, goalDone, goalName, type ChapterGoal } from "../src/data/chapters";
@@ -25,12 +27,16 @@ import { claimTerrace, projectsOpen } from "../src/logic/cafe";
 import { PROP_TIERS } from "../src/data/props";
 import { eraNudge } from "../src/logic/eranudge";
 import { checkCityBonus } from "../src/logic/milestones";
-import { townHomes, newEra, payStars, buyLevels, buyUpgrade, costOf, cycleOf, goldenArrives, goldenTip, hallLevel, hireManager, levelOf, perSecond, readyStage, runOnce, startOpening, tick, unlockedBusiness, upgradesOnOffer, usedFloors } from "../src/logic/tycoon";
+import { RARE_FIRST_MS, RARE_GAP_MAX_MS, RARE_GAP_MIN_MS, bigReward } from "../src/logic/bigevents";
+import { GATE_HALL } from "../src/logic/gates";
+import { towerTick, TOWER_FLOORS, TOWER_STEPS } from "../src/logic/skytower";
+import { earn, townHomes, newEra, payStars, buyLevels, buyUpgrade, costOf, cycleOf, goldenArrives, goldenTip, hallLevel, hireManager, levelOf, perSecond, readyStage, runOnce, startOpening, tick, unlockedBusiness, upgradesOnOffer, usedFloors } from "../src/logic/tycoon";
 
 export interface PaceEvent {
   /** Minutes since the very first launch. */
   min: number;
-  /** "hall", "open", "hq", "land", "decor", "upgrade", "home", "manager", "teaser", "bonus". */
+  /** "hall", "open", "hq", "land", "decor", "upgrade", "home", "manager", "teaser", "bonus",
+   *  "visitor" (a rare visitor tapped), "tower" (a Rainbow Tower moment). */
   kind: string;
   text: string;
 }
@@ -89,6 +95,10 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
   let saleSeen = "";
   // Golden customers come a few minutes into a session, then every 15-30 minutes (22.5 here).
   let nextGolden = 0;
+  // The rare visitors' clock (play time, from City Hall level 7): the first after 20 minutes,
+  // then the middle of the 90-150 minute gap.
+  let rareWait = RARE_FIRST_MS;
+  const RARE_EVERY = (RARE_GAP_MIN_MS + RARE_GAP_MAX_MS) / 2;
 
   const ownedHomes = () => homeKeys(s).filter(k => !buildOf(s, "home", k));
   const lotsBuilding = () => (s.tycoon.builds ?? []).filter(b => b.kind === "home" && isLot(b.id) && propLevel(s, b.id) === 0).length;
@@ -162,6 +172,11 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
       else if (j.kind === "terrace") log("build", "café terrace built");
     }
     if (s.cafe.terrace === 1) claimTerrace(s.cafe);
+    // The Rainbow Tower's moments (they come by real time, and are seen during a session).
+    for (let m = towerTick(s, hallLevel(s), now, perSecond(s, now, false)); m; m = towerTick(s, hallLevel(s), now, perSecond(s, now, false))) {
+      earn(s, m.cash);
+      log("tower", m.step >= TOWER_STEPS ? `Rainbow Tower stage ${m.stage + 1} topped out (${(m.stage + 1) * TOWER_FLOORS} floors): +${coins(m.cash)}` : `Rainbow Tower stage ${m.stage + 1}, ${m.step}/${TOWER_STEPS} built: +${coins(m.cash)}`);
+    }
     for (const k of homeKeys(s)) { const l = propLevel(s, k); if (!seenTier.has(l)) { seenTier.add(l); log("home", `first ${PROP_TIERS[l]} (home tier ${l})`); } }
     while (opts.hallAt && opts.hallAt[hallLevel(s) + 1] !== undefined && min() >= opts.hallAt[hallLevel(s) + 1]) {
       const c = CHAPTERS[chapterIndex(s)];
@@ -178,7 +193,18 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     const sale = landOnSale(s);
     if (sale && sale.id !== saleSeen) { saleSeen = sale.id; log("teaser", `${sale.name} on sale`); }
     if (s.cafe.terrace === 0 && !buildOf(s, "terrace", "") && s.tycoon.coins >= 15) startBuild(s, "terrace", "", now);
+    const logBuy = (name: string) => {
+      if (name.startsWith("open ")) log("open", `${BUSINESSES.find(b => b.id === name.slice(5))?.name} opened`);
+      else if (name.startsWith("upgrade ")) { const u = UPGRADES.find(x => x.id === name.slice(8)); log("upgrade", `${u?.name} (${u?.biz})`); }
+      else if (name.startsWith("decor ")) log("decor", `${PLACE_ITEMS.find(p => p.id === name.slice(6))?.name} placed`);
+    };
     for (let guard = 0; guard < 200; guard++) {
+      // A goal's purchase the city can already afford comes first: a player who has saved up
+      // for the district Pip asks for buys it, before the cash goes on upgrades or managers.
+      // (Before, upgrades came first whenever the cash was already enough for the goal, so a
+      // night's savings could vanish into upgrades with the goal in reach.)
+      const ready = goalWants().filter(w => w.price <= s.tycoon.coins).sort((a, b) => b.price - a.price)[0];
+      if (ready && ready.go()) { logBuy(ready.label); continue; }
       // (While saving up for a goal, only small change goes on upgrades and managers.)
       const spare = () => { const g = goalWants().filter(w => w.price > s.tycoon.coins && w.price - s.tycoon.coins <= rate * horizon(w)).sort((x, y) => x.price - y.price)[0]; return g ? 0.05 * g.price : s.tycoon.coins; };
       for (const u of upgradesOnOffer(s)) if (u.cost <= Math.min(s.tycoon.coins, spare()) && buyUpgrade(s, u.id)) log("upgrade", `${u.name} (${u.biz})`);
@@ -203,9 +229,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
         const name = w.label;
         if (w.go()) {
           did = true;
-          if (name.startsWith("open ")) log("open", `${BUSINESSES.find(b => b.id === name.slice(5))?.name} opened`);
-          else if (name.startsWith("upgrade ")) { const u = UPGRADES.find(x => x.id === name.slice(8)); log("upgrade", `${u?.name} (${u?.biz})`); }
-          else if (name.startsWith("decor ")) log("decor", `${PLACE_ITEMS.find(p => p.id === name.slice(6))?.name} placed`);
+          logBuy(name);
           break;
         }
       }
@@ -243,6 +267,15 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
       const idle = BUSINESSES.filter(b => levelOf(s, b.id) > 0 && !s.tycoon.managers.includes(b.id) && !s.tycoon.runs[b.id]);
       for (let k = 0; k < Math.min(dt, idle.length); k++) runOnce(s, idle[(sec + k) % idle.length].id, now);
       tick(s, now);
+      if (hallLevel(s) >= GATE_HALL.rare) {
+        rareWait -= dt * 1000;
+        if (rareWait <= 0) {
+          rareWait = RARE_EVERY;
+          const n = bigReward("balloon", perSecond(s, now, false));
+          earn(s, n);
+          log("visitor", `rare visitor: +${coins(n)}`);
+        }
+      }
       if (now >= nextGolden) {
         nextGolden = now + 1350e3;
         if (BUSINESSES.some(b => levelOf(s, b.id) > 0) && goldenArrives(s, now)) goldenTip(s, now);

@@ -8,6 +8,13 @@
 //   broken roof planks and a fallen sign on a few properties until each is fixed.
 // - The tourist bus: a coach drives along the streets and parks, and its tourists walk off to
 //   the shops they visit.
+// The rare visitors (from City Hall level 7):
+// - The hot-air balloon: a big striped balloon drifting slowly across the town, a gift box in
+//   its basket and sandbags swinging.
+// - The travelling circus: a red and white big top on the hall's square, flags on its poles,
+//   a ticket booth and a juggler.
+// - The UFO: a flying saucer hovering over a business, lights chasing round its rim and a
+//   beam of light down to the roof.
 // Each one is a single group built when the event starts and thrown away when it ends; most
 // of it is one merged, vertex-coloured mesh, and the people come from the model kit.
 // gfxLow() leaves out the extras (browsers, photographers, half the leaves).
@@ -317,6 +324,124 @@ export function buildBigScene(kind: BigKind, place: BigPlace): BigScene {
       }
       leaves.instanceMatrix.needsUpdate = true;
     };
+  } else if (kind === "balloon") {
+    // Drifting across the town, high over the rooftops, from the left to the right.
+    const h = hallSpot(), p = new Parts(), bal = new THREE.Group();
+    const cols = ["#ff5f6d", "#ffd23a", "#3fa9ff", "#5ee0a0", "#ff8ac0", "#ffffff"];
+    // The envelope: twelve gores in turn, a little taller than wide, and a skirt under it.
+    for (let i = 0; i < 12; i++) p.add(new THREE.SphereGeometry(1.0, 3, 14, (i / 12) * Math.PI * 2, (Math.PI * 2) / 12 + 0.01, 0, Math.PI * 0.78).scale(1, 1.18, 1).translate(0, 2.2, 0), cols[i % cols.length]);
+    p.add(new THREE.CylinderGeometry(0.62, 0.34, 0.5, 12, 1, true).translate(0, 1.18, 0), "#ff5f6d");
+    // Ropes and the wicker basket, with a gift box in it and sandbags on its sides.
+    for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) p.add(cyl(0.01, 0.01, 0.75, sx * 0.24, 0.62, sz * 0.24, 3).rotateX(sz * -0.1).rotateZ(sx * 0.1), "#6a4a2a");
+    p.add(box(0.5, 0.3, 0.5, 0, 0.1, 0), "#b07a4a");
+    p.add(box(0.54, 0.05, 0.54, 0, 0.27, 0), "#8a5a3a");
+    p.add(box(0.24, 0.2, 0.24, 0.06, 0.36, 0.02), "#ff4f8b");
+    p.add(box(0.26, 0.05, 0.06, 0.06, 0.47, 0.02), "#ffd23a");
+    p.add(box(0.06, 0.05, 0.26, 0.06, 0.47, 0.02), "#ffd23a");
+    for (const sx of [-1, 1]) p.add(new THREE.SphereGeometry(0.07, 6, 5).scale(1, 1.3, 1).translate(sx * 0.3, 0.05, 0.1), "#c8a878");
+    const m = p.mesh(body);
+    if (m) bal.add(m);
+    bal.scale.setScalar(1.3);
+    g.add(bal);
+    // (Its bubble over the top of the balloon, not over the basket: the balloon stays in view.)
+    const tip = new THREE.Object3D();
+    tip.position.set(0, 3.7, 0);
+    bal.add(tip);
+    anchors.push(tip);
+    const from = new THREE.Vector3(h.x - 13, 5.2, h.z + 9), to = new THREE.Vector3(h.x + 9, 5.8, h.z - 7);
+    tick = (_dt, t) => {
+      const f = Math.min(1, age / 75);
+      bal.position.lerpVectors(from, to, f);
+      bal.position.y += Math.sin(t * 0.7) * 0.18;
+      bal.rotation.y = t * 0.08;
+      bal.rotation.z = Math.sin(t * 0.5) * 0.04;
+    };
+  } else if (kind === "circus") {
+    // The big top on the hall's square, in front of the hall.
+    const h = hallSpot(), p = new Parts(), cx = h.x, cz = h.z + 2.4, R = 1.9;
+    // Striped walls, the cone roof (striped too), a pole on top with a flag.
+    for (let i = 0; i < 16; i++) {
+      const a0 = (i / 16) * Math.PI * 2, c = i % 2 ? "#ffffff" : "#e8344a";
+      p.add(new THREE.CylinderGeometry(R, R, 0.9, 2, 1, true, a0, (Math.PI * 2) / 16 + 0.01).translate(cx, GROUND + 0.45, cz), c);
+      p.add(new THREE.ConeGeometry(R + 0.12, 1.5, 2, 1, true, a0, (Math.PI * 2) / 16 + 0.01).translate(cx, GROUND + 1.65, cz), c);
+    }
+    p.add(new THREE.CylinderGeometry(R + 0.13, R + 0.13, 0.1, 32).translate(cx, GROUND + 0.92, cz), "#ffd23a");
+    p.add(cyl(0.035, 0.035, 0.8, cx, GROUND + 2.6, cz, 6), "#e8eaf0");
+    p.add(box(0.36, 0.2, 0.02, cx + 0.18, GROUND + 2.9, cz), "#3fa9ff");
+    // The doorway, with its flaps tied back, toward the street.
+    p.add(box(0.7, 0.75, 0.05, cx, GROUND + 0.38, cz + R - 0.02), "#2a1a3a");
+    for (const sx of [-1, 1]) p.add(box(0.2, 0.8, 0.06, cx + sx * 0.45, GROUND + 0.4, cz + R + 0.02).rotateY(0), "#e8344a");
+    // Little poles with pennants round it, and the ticket booth.
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3, px = cx + Math.cos(a) * (R + 0.7), pz = cz + Math.sin(a) * (R + 0.7);
+      p.add(cyl(0.02, 0.02, 1.3, px, GROUND + 0.65, pz, 5), "#e8eaf0");
+      p.add(new THREE.ConeGeometry(0.08, 0.26, 3).rotateZ(Math.PI / 2).translate(px + 0.13, GROUND + 1.22, pz), ["#ffd23a", "#3fa9ff", "#5ee0a0"][i % 3]);
+    }
+    const bx = cx + 2.6, bz = cz + 1.4;
+    p.add(box(0.55, 0.6, 0.45, bx, GROUND + 0.3, bz), "#ffd23a");
+    p.add(box(0.4, 0.25, 0.02, bx, GROUND + 0.42, bz + 0.23), "#2a1a3a");
+    for (let j = 0; j < 4; j++) p.add(box(0.15, 0.04, 0.6, bx - 0.21 + j * 0.14, GROUND + 0.72, bz + 0.05).rotateX(0), j % 2 ? "#ffffff" : "#e8344a");
+    const m = p.mesh(body);
+    if (m) g.add(m);
+    anchors.push(at(cx, GROUND + 3.2, cz));
+    // A juggler in front of the door, three balls going round.
+    const jug = person(4, "#7a5cff", own);
+    jug.position.set(cx + 0.9, GROUND, cz + R + 0.6);
+    g.add(jug);
+    const balls: THREE.Mesh[] = [];
+    if (!low) for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), own(new THREE.MeshStandardMaterial({ color: ["#ff5f6d", "#ffd23a", "#3fa9ff"][i], roughness: 0.4 }))); g.add(b); balls.push(b); }
+    tick = (_dt, t) => {
+      jug.position.y = GROUND + Math.abs(Math.sin(t * 4)) * 0.03;
+      balls.forEach((b, i) => {
+        const a = t * 4 + (i / 3) * Math.PI * 2;
+        b.position.set(jug.position.x + Math.cos(a) * 0.16, GROUND + 0.85 + Math.sin(a) * 0.22, jug.position.z + 0.12);
+      });
+    };
+  } else if (kind === "ufo") {
+    // Over the business: hovering, wobbling, its rim lights chasing round, a beam to the roof.
+    const b = place.biz[0] ?? { x: hallSpot().x, z: hallSpot().z, fx: 0, fz: 1, top: 2, y: 0 };
+    const p = new Parts(), ufo = new THREE.Group();
+    p.add(new THREE.SphereGeometry(1.0, 24, 8).scale(1, 0.22, 1), "#c8d0e4");
+    p.add(new THREE.CylinderGeometry(1.02, 1.02, 0.06, 24).translate(0, 0, 0), "#8a96b8");
+    p.add(new THREE.CylinderGeometry(0.4, 0.55, 0.12, 16).translate(0, -0.2, 0), "#7a86a8");
+    const m = p.mesh(body);
+    if (m) ufo.add(m);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), own(new THREE.MeshStandardMaterial({ color: "#9fe6ff", transparent: true, opacity: 0.65, roughness: 0.1, metalness: 0.2 })));
+    dome.position.y = 0.12;
+    ufo.add(dome);
+    // (A little green pilot under the dome, waving.)
+    const pilot = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), own(new THREE.MeshStandardMaterial({ color: "#7dff8a", roughness: 0.6 })));
+    pilot.position.y = 0.26;
+    ufo.add(pilot);
+    const lightM = own(new THREE.MeshStandardMaterial({ color: "#ffffff", emissive: 0xffe27a, emissiveIntensity: 1.5, roughness: 0.3 }));
+    const lights: THREE.Mesh[] = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2, l = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 5), lightM);
+      l.position.set(Math.cos(a) * 0.98, 0.02, Math.sin(a) * 0.98);
+      ufo.add(l);
+      lights.push(l);
+    }
+    const hoverY = b.y + b.top + 2.4;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.1, 1, 20, 1, true).translate(0, -0.5, 0), own(new THREE.MeshBasicMaterial({ color: "#bfffb0", transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })));
+    beam.userData.dynamic = true;
+    g.add(beam);
+    ufo.scale.setScalar(1.1);
+    g.add(ufo);
+    anchors.push(ufo);
+    tick = (_dt, t) => {
+      // (It swoops in from high up, then hovers.)
+      const f = Math.min(1, age / 3), e = 1 - (1 - f) * (1 - f);
+      ufo.position.set(b.x + (1 - e) * 6, hoverY + (1 - e) * 8 + Math.sin(t * 1.6) * 0.12, b.z - (1 - e) * 6);
+      ufo.rotation.y = t * 1.2;
+      ufo.rotation.z = Math.sin(t * 1.1) * 0.06;
+      lights.forEach((l, i) => { l.visible = (Math.floor(t * 8) + i) % 3 !== 0; });
+      pilot.position.y = 0.26 + Math.abs(Math.sin(t * 3)) * 0.04;
+      const bh = Math.max(0.1, ufo.position.y - (b.y + b.top + GROUND));
+      beam.visible = f >= 1 && !doneSet.size;
+      beam.position.set(b.x, ufo.position.y - 0.2, b.z);
+      beam.scale.set(1, bh, 1);
+      (beam.material as THREE.MeshBasicMaterial).opacity = 0.18 + Math.sin(t * 5) * 0.06;
+    };
   } else {
     // The tour bus: in along the streets, then parked; its tourists walk off to the shops.
     const p = new Parts();
@@ -392,9 +517,11 @@ export function buildBigScene(kind: BigKind, place: BigPlace): BigScene {
       tick(dt, t);
       if (leaving >= 0) {
         leaving += dt;
-        // (The bus drives off; everything else packs away into the ground.)
-        if (kind !== "bus") g.position.y = -leaving * leaving * 2.2;
-        return leaving < (kind === "bus" ? 3 : 1.0);
+        // (The bus drives off, the balloon and the UFO fly away up, everything else packs away
+        // into the ground.)
+        if (kind === "balloon" || kind === "ufo") g.position.y = leaving * leaving * (kind === "ufo" ? 14 : 4);
+        else if (kind !== "bus") g.position.y = -leaving * leaving * 2.2;
+        return leaving < (kind === "bus" || kind === "balloon" ? 3 : kind === "ufo" ? 1.6 : 1.0);
       }
       return true;
     },
@@ -409,6 +536,7 @@ export function buildBigScene(kind: BigKind, place: BigPlace): BigScene {
     focus(out) {
       if (leaving >= 0) return false;
       if (kind === "festival") { const h = hallSpot(); out.set(h.x, GROUND, h.z + 2.0); return true; }
+      if (kind === "circus") { const h = hallSpot(); out.set(h.x, GROUND, h.z + 3.0); return true; }
       const live = anchors.filter((o, k): o is THREE.Object3D => !!o && (kind !== "storm" || !doneSet.has(k)));
       if (!live.length) return false;
       const v = new THREE.Vector3();
@@ -422,6 +550,7 @@ export function buildBigScene(kind: BigKind, place: BigPlace): BigScene {
       doneSet.add(k);
       if (kind === "storm") { const dg = anchors[k]; if (dg) { dg.visible = false; const s = dg.userData.sign as THREE.Object3D | undefined; if (s) s.visible = false; } }
       if (kind === "celebrity") (g.userData as { cheer?: () => void }).cheer?.();
+      // (The rare visitors leave once their gift is taken: the caller ends the event.)
     },
     leave() { if (leaving < 0) leaving = 0; },
     dispose() {
