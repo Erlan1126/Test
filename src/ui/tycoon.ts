@@ -3789,7 +3789,7 @@ export class TycoonUI {
       if (head) head.textContent = t("New islands");
       this.put($("ty-era-card"), `<span class="ty-gem">${iconSvg("island")}</span>
       <span><b>${esc(t("Move to a new island"))}</b><small>${esc(s.tycoon.gems > 0 ? t("{n} Sky Gems: every business earns +{pct}% for good.", { n: fmt(s.tycoon.gems), pct: gemPct(s.tycoon.gems) }) : t("Start your town over for Sky Gems. Each gem adds 2% to all earnings, for good."))}</small><small>${esc(done ? t("Your city is complete: moving now adds a finishing bonus of +{pct}%.", { pct: bonus }) : t("Move early for the gems your earnings are worth, or finish City Hall's story for +{pct}% more.", { pct: bonus }))}</small></span>
-      <button type="button" class="buy era-go"${p.gems > 0 ? "" : " disabled"}>${p.gems > 0 ? esc(done ? t("Move: +{n}", { n: fmt(p.gems) }) : t("Move early: +{n}", { n: fmt(p.gems) })) : esc(t("Keep earning"))}</button>`);
+      <button type="button" class="buy era-go"${p.gems > 0 ? "" : " disabled"}>${p.gems > 0 ? esc(t("Move: +{n}", { n: fmt(p.gems) })) : esc(t("Keep earning"))}</button>`);
       return;
     }
     this.put($("ty-era-card"), `<span class="ty-gem">${iconSvg("sparkle")}</span>
