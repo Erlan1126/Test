@@ -38,7 +38,7 @@ export const GUIDE: GuideSection[] = [
     rows: [
       { icon: "star", title: "Stars (★)", text: "Earned by building towers and finishing goals. They buy decorations and tower boosters.", tower: true },
       { icon: "gem", title: "Sky Crystals (💎)", text: "The special currency for decorations, boosters and tower looks. Earn them from goals and the Sky Pass.", city: "The special currency: finish builds now, paints, decorations and the Season Pass. Earn them from goals, milestones and events." },
-      { icon: "sparkle", title: "Sky Gems and New Era", text: "Later on, restart your businesses for Sky Gems. Each gem adds 2% to everything, for good. Gems are not crystals." },
+      { icon: "sparkle", title: "Sky Gems and New Era", text: "Later on, restart your businesses for Sky Gems. Each gem adds 2% to everything, for good. Gems are not crystals.", cityTitle: "Sky Gems and new islands", city: "Move to a new island to start your town over for Sky Gems: each gem adds 2% to everything, for good. Move early from the Boosts tab, or finish City Hall's story for 25% more. Gems are not crystals." },
       { icon: "gift", title: "Sky Pass", text: "A reward road: playing earns XP, and every tier gives a prize.", cityTitle: "Season Pass", city: "While a season is on, growing the city earns season points, and every step gives a prize. Premium adds more, with special paints." },
       { icon: "target", title: "Goals and Pip's chapters", text: "Daily goals give stars. Pip's chapter shows the steps to the next town rank.", city: "Three city quests a day pay cash. City Hall goals show the steps to its next level." },
     ],
@@ -64,7 +64,7 @@ export const GUIDE: GuideSection[] = [
       { icon: "star", title: "City Album and postcards", text: "Every building, landmark and district you open goes in the album (Me > Album). New places send a postcard, stamped with the sky: sunny, sunset, night, rain or snow." },
       { icon: "medal", title: "Weekly contest", text: "Leaders > This week: the cities that gained the most people. It starts again every Monday, and the top half wins crystals." },
       { icon: "gift", title: "Share my city", text: "A postcard of your town to send to friends: on City Hall's level-up card, in Me > Profile and in the scrapbook." },
-      { icon: "crown", title: "The finale and a new island", text: "At City Hall level 11 your town is the Capital of the Sky: a parade, and your city's story. Then sail to a new island: every business earns 25% more there, for good." },
+      { icon: "crown", title: "The finale and a new island", text: "At City Hall level 11 your town is the Capital of the Sky: a parade, and your city's story. Then sail to a new island for your Sky Gems and a finishing bonus: every business earns 25% more, for good." },
       { icon: "sparkle", title: "Smooth graphics", text: "Settings > Graphics. Auto picks Smooth by itself on older phones: simpler effects, a steadier picture and a longer battery." },
     ],
   },

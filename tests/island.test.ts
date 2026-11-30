@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { CHAPTERS, CHAPTERS_V } from "../src/data/chapters";
 import { HALL_BEATS, HALL_TITLES, ISLAND_BONUS, LAST_HALL } from "../src/data/story";
 import { ISLAND_HALL, islandOpen } from "../src/logic/gates";
-import { addPlay, cityComplete, cityStats, islandMult, islandPct, newIsland, PLAY_STEP_MAX } from "../src/logic/island";
+import { addPlay, cityComplete, cityStats, newIsland, PLAY_STEP_MAX } from "../src/logic/island";
+import { finishGems, gemsFromEarnings } from "../src/logic/prestige";
+import { GEM_BONUS } from "../src/data/tycoon";
 import { defaultSave, normalize, type SaveData } from "../src/logic/save";
 import { hallLevel, multiplier, perSecond } from "../src/logic/tycoon";
 import { ES } from "../src/i18n/es";
@@ -80,13 +82,13 @@ describe("a new island", () => {
     const s = complete();
     s.chapters.done = CHAPTERS.length - 1;
     const before = JSON.stringify(s);
-    expect(newIsland(s, NOW)).toBe(false);
+    expect(newIsland(s, NOW)).toBe(0);
     expect(JSON.stringify(s)).toBe(before);
   });
 
   it("starts the town over, from a little hamlet", () => {
     const s = complete();
-    expect(newIsland(s, NOW)).toBe(true);
+    expect(newIsland(s, NOW)).toBeGreaterThan(0);
     const ty = s.tycoon;
     expect(hallLevel(s)).toBe(1);
     expect(s.chapters).toEqual({ done: 0, seen: -1, v: CHAPTERS_V });
@@ -126,7 +128,10 @@ describe("a new island", () => {
     const ty = s.tycoon;
     expect(s.islands).toBe(1);
     expect(s.crystals).toBe(321);
-    expect(ty.gems).toBe(40);
+    // (The gems held, the gems the earnings are worth, and the finishing bonus on top.)
+    const earned = gemsFromEarnings(9e13);
+    expect(ty.gems).toBe(earned + finishGems(earned));
+    expect(s.isleGems).toBe(finishGems(earned));
     expect(ty.eras).toBe(1);
     expect(ty.boost).toBe(true);
     expect(ty.builders).toBe(2);
@@ -163,26 +168,28 @@ describe("a new island", () => {
 });
 
 describe("the island bonus", () => {
-  it("adds ISLAND_BONUS to every business for each island finished", () => {
-    const s = defaultSave();
-    expect(islandMult(s)).toBe(1);
-    s.islands = 1;
-    expect(islandMult(s)).toBeCloseTo(1 + ISLAND_BONUS);
-    s.islands = 3;
-    expect(islandMult(s)).toBeCloseTo(1 + 3 * ISLAND_BONUS);
-    expect(islandPct(0)).toBe(0);
-    expect(islandPct(1)).toBe(25);
-    expect(islandPct(2)).toBe(50);
+  it("is paid in Sky Gems: at least ISLAND_BONUS more on everything", () => {
+    const s = complete();
+    const a = multiplier(s, NOW, false);
+    const gems = s.tycoon.gems;
+    newIsland(s, NOW);
+    // (Compared with the gems alone, the finishing bonus adds ISLAND_BONUS.)
+    const earned = gemsFromEarnings(9e13);
+    expect(1 + s.tycoon.gems * GEM_BONUS).toBeGreaterThanOrEqual((1 + earned * GEM_BONUS) * (1 + ISLAND_BONUS) - 1e-9);
+    expect(1 + s.tycoon.gems * GEM_BONUS).toBeLessThan((1 + earned * GEM_BONUS) * (1 + ISLAND_BONUS) + GEM_BONUS);
+    expect(s.tycoon.gems).toBeGreaterThan(gems);
+    expect(a).toBeGreaterThan(0);
   });
 
-  it("is part of what every business earns", () => {
+  it("is not counted twice: islands alone add nothing to what businesses earn", () => {
     const a = defaultSave(), b = defaultSave();
     a.tycoon.levels = b.tycoon.levels = { coffee: 40, flowers: 20 };
     a.tycoon.managers = b.tycoon.managers = ["coffee", "flowers"];
     a.tycoon.last = b.tycoon.last = NOW;
     b.islands = 2;
-    expect(multiplier(b, NOW, false) / multiplier(a, NOW, false)).toBeCloseTo(1 + 2 * ISLAND_BONUS, 6);
-    expect(perSecond(b, NOW, false) / perSecond(a, NOW, false)).toBeCloseTo(1 + 2 * ISLAND_BONUS, 6);
+    expect(multiplier(b, NOW, false)).toBeCloseTo(multiplier(a, NOW, false), 9);
+    b.tycoon.gems = 25;
+    expect(perSecond(b, NOW, false) / perSecond(a, NOW, false)).toBeCloseTo(1 + 25 * GEM_BONUS, 6);
   });
 });
 
@@ -194,7 +201,7 @@ describe("old saves", () => {
     const s = normalize(old);
     expect(s.islands).toBe(0);
     expect(s.isle).toEqual({ at: 0, play: 0, base: 0, seen: false, names: [] });
-    expect(islandMult(s)).toBe(1);
+    expect(s.isleGems).toBe(0);
     // (Everything earned so far counts toward this island's total.)
     expect(cityStats(s).earned).toBe(5e6);
   });
@@ -221,7 +228,7 @@ describe("a second island's pace", () => {
   // A big step keeps it quick. Later levels wait on golden customers and the night's sleep
   // as much as on cash: the bonus helps less there, as it should.)
   const base = simulate({ days: 1, dt: 6, quiet: true });
-  const again = simulate({ days: 1, dt: 6, quiet: true, prep: s => { s.islands = 1; } });
+  const again = simulate({ days: 1, dt: 6, quiet: true, prep: s => { s.islands = 1; s.tycoon.gems = s.isleGems = finishGems(0); } });
   it("is faster, but still a real climb", () => {
     // (Each level through Hall 5 comes sooner, but never in under half the time it took the
     // first time round: the first day is still a day of play.)

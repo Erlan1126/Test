@@ -19,6 +19,7 @@ import { newWeatherState, normalizeWeather, type WeatherState } from "./weather"
 import { normalizeBig, type BigSave } from "./bigevents";
 import { OLD_FEATURE_TOWERS } from "./features";
 import { newIsle, normalizeIsle, normalizeIslands, type IsleState } from "./island";
+import { mergeIslandBonus } from "./prestige";
 import { ECONOMY, newTycoon, stageOf, type CompanyGoal, type TycoonState } from "./tycoon";
 import { ADVISORS, BUSINESSES, UPGRADES, VAULT_COST } from "../data/tycoon";
 import { addXp, xpNeeded } from "./rules";
@@ -167,6 +168,9 @@ export interface SaveData {
   islands?: number;
   /** Buildaroo: this island's own record (logic/island.ts); missing on older saves. */
   isle?: IsleState;
+  /** Buildaroo: the Sky Gems that came from finishing islands, not from earnings
+   *  (logic/prestige.ts); missing on saves from before the two bonuses were one. */
+  isleGems?: number;
   /** Buildaroo: each business's building paint (logic/paint.ts), and the paints owned. */
   paint: Record<string, string>;
   paints: string[];
@@ -299,6 +303,7 @@ export function defaultSave(): SaveData {
     packsFirst: [],
     islands: 0,
     isle: newIsle(),
+    isleGems: 0,
     chapters: { done: 0, seen: -1, v: 2 },
     friendCode: "",
     giftsSent: {},
@@ -559,6 +564,8 @@ export function normalize(raw: unknown): SaveData {
     for (const [f, n] of Object.entries(OLD_FEATURE_TOWERS)) if (save.profile.towers >= (n ?? Infinity) && !save.seenFeatures.includes(f)) save.seenFeatures.push(f);
     save.unlocksV = 3;
   }
+  // The island bonus became Sky Gems (2026-11): finished islands are converted once.
+  mergeIslandBonus(save, r.isleGems);
   return save;
 }
 
