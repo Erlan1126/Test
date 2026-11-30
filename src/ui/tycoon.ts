@@ -58,6 +58,7 @@ import { track } from "../stats";
 import { adsReady, showRewarded } from "../ads";
 import { ALBUM_CRYSTALS, sightInfo, SIGHT_PEOPLE } from "../data/sights";
 import { HAS_CITY, playerStarted } from "../edition";
+import { CITY_BUILD_ICON } from "./shopcity";
 import { buyEventPass, cityEvent, cityEventEndsAt, claimEventStep, eventPoints, eventPrize, eventReady, eventTheme, EVENT_PASS_CRYSTALS, EVENT_POINTS, EVENT_STEPS, type EventAction } from "../logic/cityevent";
 import { buildOf, buildPrice, builderCount, BUILDER_PRICES, busyBuilders, completeBuilds, finishNow, finishPrice, jobFinishPrice, hireBuilder, hqPrice, MAX_HIRED, startBuild, TERRACE_PRICE, buildTime, type BuildJob, type BuildKind } from "../logic/builds";
 import { claimTerrace, FLOWER_WIDE, PLAY_FLOORS, projectsOpen, seatingNeed, WIDE_SHARE, type ProjectId } from "../logic/cafe";
@@ -393,6 +394,8 @@ export class TycoonUI {
     });
     $("tcy-builds").addEventListener("click", e => { e.stopPropagation(); this.host.sound.click(); this.openBuild(); });
     $("tcy-gems").addEventListener("click", e => { e.stopPropagation(); this.host.sound.click(); if (this.currentTab() !== "shop") this.openTab("shop"); });
+    // (The city game builds a town, not a tower: its Build tab shows a crane. Skyrise keeps its tower.)
+    if (HAS_CITY) { const ic = $("tcy-bar").querySelector('[data-open="build"] svg'); if (ic) ic.outerHTML = CITY_BUILD_ICON; }
     $("tcy-bar").querySelectorAll<HTMLButtonElement>("button").forEach(b => b.addEventListener("click", e => {
       e.stopPropagation();
       this.host.sound.click();
@@ -2774,6 +2777,8 @@ export class TycoonUI {
     };
   }
   private lastPage: Record<string, string> = {};
+  /** A tab whose intro is showing and goes away for good once the tab closes. */
+  private introShown = "";
   currentTab(): string {
     for (const [k, pages] of Object.entries(this.tabDefs())) if (pages.some(p => !$(p.id).hidden)) return k;
     return "";
@@ -2793,6 +2798,13 @@ export class TycoonUI {
     const defs = this.tabDefs();
     const sync = () => {
       const k = this.currentTab();
+      // The city shop's one-line intro shows on the first visit only: once the shop has been
+      // closed it's taken as read, "Got it" or not (the Island page says the same thing).
+      if (this.introShown && this.introShown !== k) {
+        const key = `intro-${this.introShown}`;
+        if (!this.save.seenFeatures.includes(key)) { this.save.seenFeatures.push(key); this.host.persist(); }
+        this.introShown = "";
+      }
       document.body.classList.toggle("tabs-open", !!k && this.inCity);
       $("tcy-bar").querySelectorAll<HTMLElement>("[data-open]").forEach(b => b.classList.toggle("on", b.dataset.open === k));
       if (!k) return;
@@ -2824,6 +2836,7 @@ export class TycoonUI {
           intro.querySelector("button")!.onclick = () => { this.save.seenFeatures.push(introKey); this.host.persist(); for (const p of pages) $(p.id).querySelector(".page-intro")?.remove(); };
         }
         (sub ?? head).after(intro);
+        if (HAS_CITY && k === "shop") this.introShown = k;
       } else intro?.remove();
       let seg = head.querySelector<HTMLElement>(".tab-seg");
       if (pages.length < 2) seg?.remove();
@@ -3739,7 +3752,7 @@ export class TycoonUI {
   private boostsHtml(): string {
     const s = this.save, ty = s.tycoon, rate = perSecond(s, Date.now(), false);
     const card = (act: string, icon: string, title: string, text: string, price: string, disabled: boolean) =>
-      `<div class="ty-boost"><span class="ty-bico">${iconSvg(icon)}</span><span><b>${esc(title)}</b><small>${esc(text)}</small></span><button type="button" class="buy" data-boost="${act}"${disabled ? " disabled" : ""}>${price}</button></div>`;
+      `<div class="ty-boost b-${act}"><span class="ty-bico">${iconSvg(icon)}</span><span><b>${esc(title)}</b><small>${esc(text)}</small></span><button type="button" class="buy" data-boost="${act}"${disabled ? " disabled" : ""}>${price}</button></div>`;
     const left = speedupsLeft(s);
     const warp = (act: string, icon: string, h: 1 | 8, title: string) => card(act, icon, title,
       rate <= 0 ? t("Hire a manager first") : left <= 0 ? t("No more speed-ups today. Come back tomorrow!") : t("Get {n} right now", { n: coins(warpGain(s, h)) }),
@@ -3747,8 +3760,9 @@ export class TycoonUI {
     return (
       card("boost", "bolt", t("Cash booster ×2"), ty.boost ? t("Active forever. Every dollar counts twice") : t("Double all the cash you earn, forever"), ty.boost ? esc(t("✓ Owned")) : `💎 ${fmt(COIN_BOOST_CRYSTALS)}`, ty.boost)
       + (vaultCost(s) !== undefined ? card("vault", "lock", t("Bigger vault"), t("Managers earn {n} more hours while you're away (now {h}h)", { n: VAULT_HOURS, h: offlineHours(s) }), `${COIN_SVG}${esc(coins(vaultCost(s)!))}`, s.tycoon.coins < vaultCost(s)!) : "")
-      + warp("warp1", "clock", 1, t("Time warp: 1 hour"))
-      + warp("warp8", "rocket", 8, t("Time warp: 8 hours"))
+      // (The city's warps show a stopwatch and an hourglass: the clock icon is a clock tower.)
+      + warp("warp1", HAS_CITY ? "stopwatch" : "clock", 1, t("Time warp: 1 hour"))
+      + warp("warp8", HAS_CITY ? "hourglass" : "rocket", 8, t("Time warp: 8 hours"))
       + `<p class="ty-speedups">${esc(t("Crystal speed-ups left today: {n} of {max}", { n: left, max: SPEEDUPS_PER_DAY }))}</p>`);
   }
 

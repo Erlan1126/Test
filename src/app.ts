@@ -498,8 +498,9 @@ export class App implements DailyHost {
   reschedule(): void { void scheduleReminders(this.reminderInfo()); }
   openShop(tab: "town" | "towers" | "crystals" | "boosts"): void {
     // (Short of crystals while packs aren't sold yet: the toast says so, and the player stays
-    // where they were instead of landing on a shelf of "coming soon".)
-    if (tab === "crystals" && !this.payments) return;
+    // where they were instead of landing on a shelf of "coming soon". The city game's Crystals
+    // page says how to earn them instead, so it opens.)
+    if (tab === "crystals" && !this.payments && !HAS_CITY) return;
     this.sheets.openShop(tab);
   }
 

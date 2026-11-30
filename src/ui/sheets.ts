@@ -14,6 +14,7 @@ import { coins } from "../data/tycoon";
 import { hallLevel } from "../logic/tycoon";
 import { COIN_SVG } from "./tycoon";
 import { buyDecor } from "../logic/decor";
+import { decorPicture, earnHtml, featuredDecor, featureHtml } from "./shopcity";
 import { formatRecoveryCode } from "../online";
 import { fmt } from "../core/util";
 import { getLang, t, tn, type LangSetting } from "../i18n";
@@ -310,16 +311,21 @@ export class Sheets {
     $("crystal-balance").textContent = fmt(save.crystals);
     const note = $("premium-note");
     note.textContent = !pay ? (HAS_CITY ? t("Crystal packs are coming soon. You can still earn crystals from goals, milestones and events.") : t("Crystal packs are coming soon. You can still earn crystals from levels and the Sky Pass."))
-      : pay.live ? t("Everything here is cosmetic: it never helps you score.")
+      : pay.live ? (HAS_CITY ? t("Crystals buy decorations, boosts and time warps.") : t("Everything here is cosmetic: it never helps you score."))
       : t("Test mode: packs are added instantly and nothing is charged.");
     note.classList.toggle("test", !!pay && !pay.live);
+    // The city game: the real ways to earn crystals. While packs can't be bought, this panel is
+    // the whole page (under the wallet), so the note above steps aside for its heading.
+    note.hidden = HAS_CITY && !pay;
+    $("shop-earn").innerHTML = HAS_CITY ? earnHtml(save, !!pay?.buyVip, pay ? t("More ways to earn crystals") : t("How to earn crystals"), pay ? "" : t("Crystal packs are coming soon. Until then, your town earns them:")) : "";
+    $("wallet-sub").textContent = HAS_CITY ? t("Spend them on decorations, boosts and time warps") : "";
 
     this.renderVip();
     // The Starter Pack, while its offer lasts.
     const sc = $("starter-card"), left = starterLeft(save);
     sc.hidden = !left || !pay;
     if (!sc.hidden) {
-      sc.innerHTML = `<span style="font-size:30px" aria-hidden="true">☀️</span><span><b>${esc(t("Starter Pack"))}</b><small>${esc(t("300 💎, the Sunrise skin and boosts · ends in {time}", { time: duration(left) }))}</small></span><button type="button" class="buy">${esc(t("See offer"))}</button>`;
+      sc.innerHTML = `<span style="font-size:30px" aria-hidden="true">☀️</span><span><b>${esc(t("Starter Pack"))}</b><small>${esc(HAS_CITY ? t("300 💎, the Sunrise paint and a Fountain plaza · ends in {time}", { time: duration(left) }) : t("300 💎, the Sunrise skin and boosts · ends in {time}", { time: duration(left) }))}</small></span><button type="button" class="buy">${esc(t("See offer"))}</button>`;
       sc.querySelector("button")!.addEventListener("click", () => this.host.openStarter());
     }
     const packs = $("pack-list");
@@ -465,39 +471,61 @@ export class Sheets {
     }
   }
 
-  /** The Town tab: decorations for the island (crystals) and the business boosts. */
+  /** The Town tab: the next decoration to get, every decoration (crystals), the island
+   *  upgrades (cash) and the business boosts. Each decoration shows its picture. */
   private renderTown(): void {
     const save = this.save;
-    $("town-hero-ico").innerHTML = iconSvg("island");
-    $("town-hero-text").textContent = t("Every decoration shows up in your town and brings more visitors: +{pct}% to every business.", { pct: Math.round(DECOR_BONUS * 100) });
+    const buy = (d: Decor, btn: HTMLElement) => {
+      const own = save.decor.includes(d.id), cash = d.cash !== undefined;
+      if (own) { closeModal($("shop")); this.host.showDecor(d.id); return; }
+      if (cash ? save.tycoon.coins < d.cash! : save.crystals < (d.crystals ?? Infinity)) {
+        if (cash) this.nope(btn, t("You need {n} more cash. Your businesses are earning it!", { n: coins(d.cash! - save.tycoon.coins) }));
+        // (The Crystals page says how to earn them, with or without packs to buy.)
+        else { this.nope(btn, t("You need {n} more Sky Crystals", { n: (d.crystals ?? 0) - save.crystals })); showTab($("shop"), "crystals"); this.scrollTop(); }
+        return;
+      }
+      if (buyDecor(save, d.id) !== "ok") return;
+      this.bought(t("{name} added to {city}!", { name: t(d.name), city: t(CITY_NAME) }));
+      closeModal($("shop"));
+      this.host.showDecor(d.id);
+    };
+    const sold = DECOR.filter(d => !d.seasonal), owned = sold.filter(d => save.decor.includes(d.id)).length;
+    // The next thing for the town, big, at the top.
+    const pick = featuredDecor(save), fe = $("shop-feature");
+    fe.innerHTML = featureHtml(save, pick, owned, sold.length);
+    const fb = fe.querySelector<HTMLButtonElement>(".buy");
+    if (fb && pick) {
+      fb.setAttribute("aria-label", t("Buy {name} for {n} Sky Crystals", { name: t(pick.name), n: pick.crystals ?? 0 }));
+      fb.addEventListener("click", () => buy(pick, fb));
+    }
+    fe.querySelector(".sf-earn")?.addEventListener("click", () => { this.click(); showTab($("shop"), "crystals"); this.scrollTop(); });
+    $("decor-count").textContent = t("{n} of {total} in town", { n: owned, total: sold.length });
+    $("town-hero-text").textContent = t("Each one shows up in your town and brings more visitors: +{pct}% to every business.", { pct: Math.round(DECOR_BONUS * 100) });
     const card = (d: Decor, list: HTMLElement) => {
       const own = save.decor.includes(d.id), cash = d.cash !== undefined;
       const price = cash ? `${COIN_SVG}${esc(coins(d.cash!))}` : `💎 ${d.crystals}`;
       const el = document.createElement("div");
-      el.className = "decor-card" + (own ? " own" : "") + (cash ? " cash" : "");
-      el.innerHTML = `<span class="decor-ico">${iconSvg(d.icon)}</span><b>${esc(t(d.name))}</b><small>${esc(t(d.text))}</small>`
-        + `<button type="button" class="buy${own ? " owned" : ""}">${own ? `✓ ${esc(t("See it"))}` : price}</button>`;
+      el.className = "decor-card" + (own ? " own" : "") + (cash ? " cash" : "") + (pick?.id === d.id ? " next" : "");
+      el.innerHTML = `${decorPicture(d)}${own ? `<span class="dc-own">${esc(t("✓ In your town"))}</span>` : d.seasonal ? `<span class="dc-own season">${esc(t("Event prize"))}</span>` : ""}<b>${esc(t(d.name))}</b><small>${esc(t(d.text))}</small>`
+        + `<button type="button" class="buy ${own ? "owned" : cash ? "p-cash" : "p-gem"}">${own ? esc(t("See it")) : price}</button>`;
       const btn = el.querySelector<HTMLButtonElement>(".buy")!;
       btn.setAttribute("aria-label", own ? t("{name}, owned", { name: t(d.name) }) : cash ? t("Buy {name} for {n}", { name: t(d.name), n: coins(d.cash!) }) : t("Buy {name} for {n} Sky Crystals", { name: t(d.name), n: d.crystals ?? 0 }));
-      btn.addEventListener("click", () => {
-        if (own) { closeModal($("shop")); this.host.showDecor(d.id); return; }
-        if (cash ? save.tycoon.coins < d.cash! : save.crystals < (d.crystals ?? Infinity)) {
-          if (cash) this.nope(btn, t("You need {n} more cash. Your businesses are earning it!", { n: coins(d.cash! - save.tycoon.coins) }));
-          else { this.nope(btn, t("You need {n} more Sky Crystals", { n: (d.crystals ?? 0) - save.crystals })); if (this.host.payments) showTab($("shop"), "crystals"); }
-          return;
-        }
-        if (buyDecor(save, d.id) !== "ok") return;
-        this.bought(t("{name} added to {city}!", { name: t(d.name), city: t(CITY_NAME) }));
-        closeModal($("shop"));
-        this.host.showDecor(d.id);
-      });
+      btn.addEventListener("click", () => buy(d, btn));
       list.appendChild(el);
     };
     const ul = $("upg-list"), dl = $("decor-list");
     ul.innerHTML = ""; dl.innerHTML = "";
     for (const d of UPGRADES_CASH) card(d, ul);
-    for (const d of DECOR) if (!d.seasonal || this.save.decor.includes(d.id)) card(d, dl);
+    // (What the town doesn't have yet first, then what it has; seasonal prizes only once won.)
+    const shown = DECOR.filter(d => !d.seasonal || save.decor.includes(d.id));
+    for (const d of [...shown.filter(d => !save.decor.includes(d.id)), ...shown.filter(d => save.decor.includes(d.id))]) card(d, dl);
     this.host.townBoosts($("shop-boosts"), () => this.renderShop());
+  }
+
+  /** The shop page back at its top (after switching shelves from a button). */
+  private scrollTop(): void {
+    const sh = $("shop").querySelector<HTMLElement>(".sheet");
+    if (sh) sh.scrollTop = 0;
   }
 
   private renderShop(): void {
