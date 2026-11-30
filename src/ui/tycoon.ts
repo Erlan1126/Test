@@ -65,7 +65,9 @@ import { titleFor } from "../data/titles";
 import { xpNeeded } from "../logic/rules";
 import { missionText } from "../data/missions";
 import { bonusTags, homeNeighborLine, neighborChip, offerChoice } from "./choices";
-import { cityComplete, islandMult } from "../logic/island";
+import { cityComplete } from "../logic/island";
+import { gemPct, movePlan, movesMade } from "../logic/prestige";
+import { ISLAND_BONUS } from "../data/story";
 import { cityBanner, hallTitle, MAYOR_SVG, mayorAsk, mayorChoice, mayorList, mayorNote, mayorSvg, neighbourNote, setGoalTap } from "./mayor";
 import { formatRecoveryCode, type TeamMate } from "../online";
 import { annexBuilt, annexOpen, annexPrice, buildAnnex, type AnnexPick } from "../logic/annex";
@@ -2968,7 +2970,8 @@ export class TycoonUI {
 
   render(): void {
     const s = this.save, ty = s.tycoon, now = Date.now();
-    $("ty-era").textContent = t("Era {n}", { n: ty.eras + 1 });
+    // (The city game counts islands: a move to a new island is its one way to start over.)
+    $("ty-era").textContent = HAS_CITY ? t("Island {n}", { n: movesMade(s) + 1 }) : t("Era {n}", { n: ty.eras + 1 });
     if (this.shownCoins < 0) $("ty-coins").textContent = coins(ty.coins);
     { const ps = perSecond(s, now); $("ty-rate").textContent = ps > 0 ? t("{n} a second", { n: coins(ps) }) : t("Tap a business to sell"); }
     $("ty-mult").textContent = t("×{n} earnings", { n: multiplier(s, now).toFixed(2) });
@@ -3682,8 +3685,7 @@ export class TycoonUI {
     if (vipActive(s, now)) bon.push(["crown", t("VIP"), "×1.25"]);
     const rk = townRank(s);
     if (rk > 0) bon.push([RANKS[rk].icon, t("Town rank: {name}", { name: t(RANKS[rk].name) }), pct(1 + rk * RANK_BONUS)]);
-    if (ty.gems > 0) bon.push(["gem", t("Investors"), pct(1 + ty.gems * GEM_BONUS)]);
-    if (s.islands) bon.push(["island", t("Islands completed: {n}", { n: s.islands }), pct(islandMult(s))]);
+    if (ty.gems > 0) bon.push(["gem", HAS_CITY ? t("{n} Sky Gems", { n: fmt(ty.gems) }) : t("Investors"), pct(1 + ty.gems * GEM_BONUS)]);
     if (workerBonus(s) > 1.001) bon.push(["city", t("Your sky city's workers"), pct(workerBonus(s))]);
     if (s.decor.length) bon.push(["island", t("Island decorations"), pct(decorMult(s))]);
     if (s.cafe.terrace === 2 || s.cafe.done.length) bon.push(["coffee", t("Café block (Coffee Cart)"), pct(cafeMult(s.cafe))]);
@@ -3765,6 +3767,17 @@ export class TycoonUI {
     const s = this.save, g = eraGems(s);
     // (The page's note spoke of the tower game's sky city and its towers.)
     if (HAS_CITY) $("ty-boosts-note").textContent = t("Managers keep your businesses running even while the game is closed (up to {h} hours).", { h: offlineHours(s) });
+    if (HAS_CITY) {
+      // One way to start over: a move to a new island, early for the gems the earnings are
+      // worth, or after the finale with a finishing bonus on top (logic/prestige.ts).
+      const done = cityComplete(s), p = movePlan(s, done), bonus = Math.round(ISLAND_BONUS * 100);
+      const head = $("ty-era-card").previousElementSibling;
+      if (head) head.textContent = t("New islands");
+      this.put($("ty-era-card"), `<span class="ty-gem">${iconSvg("island")}</span>
+      <span><b>${esc(t("Move to a new island"))}</b><small>${esc(s.tycoon.gems > 0 ? t("{n} Sky Gems: every business earns +{pct}% for good.", { n: fmt(s.tycoon.gems), pct: gemPct(s.tycoon.gems) }) : t("Start your town over for Sky Gems. Each gem adds 2% to all earnings, for good."))}</small><small>${esc(done ? t("Your city is complete: moving now adds a finishing bonus of +{pct}%.", { pct: bonus }) : t("Move early for the gems your earnings are worth, or finish City Hall's story for +{pct}% more.", { pct: bonus }))}</small></span>
+      <button type="button" class="buy era-go"${p.gems > 0 ? "" : " disabled"}>${p.gems > 0 ? esc(done ? t("Move: +{n}", { n: fmt(p.gems) }) : t("Move early: +{n}", { n: fmt(p.gems) })) : esc(t("Keep earning"))}</button>`);
+      return;
+    }
     this.put($("ty-era-card"), `<span class="ty-gem">${iconSvg("sparkle")}</span>
       <span><b>${esc(t("{n} Sky Gems", { n: fmt(s.tycoon.gems) }))}</b><small>${esc(t("Each gem adds 2% to all earnings, for good. A New Era collects them and starts your whole city over, from a little hamlet."))}</small></span>
       <button type="button" class="buy era-go"${g > 0 ? "" : " disabled"}>${g > 0 ? esc(t("New Era: +{n}", { n: fmt(g) })) : esc(t("Keep earning"))}</button>`);
@@ -3775,10 +3788,17 @@ export class TycoonUI {
     // (A New Era can't be undone, and it starts the whole city over, not just the businesses:
     // Pip says plainly what goes and what stays before anything happens. A second tap on the
     // same button used to do it, even long after the first.)
+    // (After the finale, the full move is Pip's, at the City Hall: the complete card and its offer.)
+    if (HAS_CITY && cityComplete(this.save)) { this.closeTabs(); this.host.openStory(); return; }
     const g = eraGems(this.save);
     if (g <= 0) return;
     this.host.sound.click();
     const pct = Math.round((this.save.tycoon.gems + g) * GEM_BONUS * 100);
+    if (HAS_CITY) {
+      mayorNote(t("Move to a new island early?"), t("Your businesses, managers, districts, homes and headquarters start over, from a little hamlet. City Hall's level, your town's name, Sky Crystals and decorations come with you. You get {n} Sky Gems: +{pct}% on all earnings, for good.", { n: fmt(g), pct }),
+        t("Move early"), () => this.startEra(), t("Not yet"));
+      return;
+    }
     mayorNote(t("Start a New Era?"), t("Your businesses, managers, City Hall rank, districts, homes and headquarters start over, from a little hamlet. You keep your Sky Crystals, decorations and story, and get {n} Sky Gems: +{pct}% on all earnings, for good.", { n: fmt(g), pct }),
       t("Start a New Era"), () => this.startEra(), t("Not yet"));
   }
@@ -3787,7 +3807,7 @@ export class TycoonUI {
     const got = newEra(this.save);
     if (!got) return;
     this.host.sound.purchase(); confetti(); fireworks(5, () => this.host.sound.firework());
-    toast(t("A New Era begins! +{n} Sky Gems", { n: fmt(got) }));
+    toast(HAS_CITY ? t("Welcome to your new island! +{n} Sky Gems", { n: fmt(got) }) : t("A New Era begins! +{n} Sky Gems", { n: fmt(got) }));
     this.shownCoins = -1;
     this.showTab("company");
     this.done();
@@ -3921,10 +3941,10 @@ export class TycoonUI {
     if (!n || busy || (el.hidden && !popupFree())) { if (!el.hidden) el.hidden = true; return; }
     const mult = (x: number) => `×${x.toFixed(2).replace(/\.?0+$/, "")}`;
     this.put(el, `<span class="en-ico">${iconSvg("sparkle")}</span>
-      <div class="en-text"><b>${esc(t("Ready for a New Era?"))}</b>
-      <p>${esc(t("Nothing new has opened for a while. A New Era gives you {g} Sky Gems: everything earns {pct}% more, for good ({a} → {b}).", { g: fmt(n.gems), pct: fmt(n.pct), a: mult(n.before), b: mult(n.after) }))}</p>
+      <div class="en-text"><b>${esc(HAS_CITY ? t("Ready for a new island?") : t("Ready for a New Era?"))}</b>
+      <p>${esc(HAS_CITY ? t("Nothing new has opened for a while. Moving to a new island gives you {g} Sky Gems: everything earns {pct}% more, for good ({a} → {b}).", { g: fmt(n.gems), pct: fmt(n.pct), a: mult(n.before), b: mult(n.after) }) : t("Nothing new has opened for a while. A New Era gives you {g} Sky Gems: everything earns {pct}% more, for good ({a} → {b}).", { g: fmt(n.gems), pct: fmt(n.pct), a: mult(n.before), b: mult(n.after) }))}</p>
       <small>${esc(t("Your city starts over from a hamlet, and grows back faster."))}</small>
-      <div class="en-btns"><button type="button" class="btn btn-primary" data-en="go">${esc(t("See New Era"))}</button><button type="button" class="btn btn-secondary" data-en="later">${esc(t("Not now"))}</button></div></div>`);
+      <div class="en-btns"><button type="button" class="btn btn-primary" data-en="go">${esc(HAS_CITY ? t("See the move") : t("See New Era"))}</button><button type="button" class="btn btn-secondary" data-en="later">${esc(t("Not now"))}</button></div></div>`);
     if (el.hidden) { el.hidden = false; track("era_nudge", { gems: n.gems }, false); }
   }
 
@@ -4071,7 +4091,7 @@ export class TycoonUI {
     $("land-perks").innerHTML = [
       ["📈", t("Every business earns +{pct}%, for good", { pct })],
       ["🌉", t("A new island joins your town by a bridge")],
-      ["🔒", t("Stays yours, even after a New Era")],
+      ["🔒", t("Yours until you move to a new island")],
       ["🗺️", t("Piece {n} of {all}", { n: k + 1, all: LAND.length })],
     ].map(([i2, tx]) => `<li><span>${i2}</span>${esc(tx)}</li>`).join("");
     $("land-price").textContent = coins(price);

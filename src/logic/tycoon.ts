@@ -2,11 +2,11 @@
 // New Era reset. All pure functions over the save, so they're easy to test.
 import { HAS_CITY } from "../edition";
 import { ANNEX_BONUS, RANK_BONUS, RANKS } from "../data/ranks";
-import { ISLAND_BONUS } from "../data/story";
+import { moveGems } from "./prestige";
 import { LAND_BONUS } from "../data/land";
 import { PROP_BONUS } from "../data/props";
 import { decorMult } from "./decor";
-import { ADVISORS, BOOM_MINUTES, BOOM_MULT, CRATE_CRYSTALS, FESTIVAL_MULT, HQ_FLOORS, STAGE_MULT, UPGRADES, VAULT_COST, VAULT_HOURS, type Advisor, BUSINESSES, RUSH_MULT, RUSH_SECONDS, STAGE_AT, STAGE_NAMES, COIN_BOOST_CRYSTALS, COST_K, ERA_SCALE, PAY_K, GEM_BONUS, MILESTONES_AT, OFFLINE_HOURS, OFFLINE_HOURS_VIP, OFFLINE_HALL_HOURS, OFFLINE_HALL_MAX, SPEEDUPS_PER_DAY, DOUBLE_CRYSTALS_PER_HOUR, WARP_1H_CRYSTALS, WARP_8H_CRYSTALS, type Business, DAILY_REWARDS } from "../data/tycoon";
+import { ADVISORS, BOOM_MINUTES, BOOM_MULT, CRATE_CRYSTALS, FESTIVAL_MULT, HQ_FLOORS, STAGE_MULT, UPGRADES, VAULT_COST, VAULT_HOURS, type Advisor, BUSINESSES, RUSH_MULT, RUSH_SECONDS, STAGE_AT, STAGE_NAMES, COIN_BOOST_CRYSTALS, COST_K, PAY_K, GEM_BONUS, MILESTONES_AT, OFFLINE_HOURS, OFFLINE_HOURS_VIP, OFFLINE_HALL_HOURS, OFFLINE_HALL_MAX, SPEEDUPS_PER_DAY, DOUBLE_CRYSTALS_PER_HOUR, WARP_1H_CRYSTALS, WARP_8H_CRYSTALS, type Business, DAILY_REWARDS } from "../data/tycoon";
 import type { SaveData } from "./save";
 import { placedBonus } from "./placedecor";
 import { cafeMult } from "./cafe";
@@ -102,8 +102,7 @@ export function multiplier(s: SaveData, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === "all" && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "all").reduce((m, a) => m * a.n, 1);
   return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * Object.values(s.props ?? {}).reduce((a, l) => a + Math.max(0, Math.min(5, l) - 1), 0)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s)
-    // (Each island finished before this one: see logic/island.ts.)
-    * (1 + ISLAND_BONUS * Math.max(0, s.islands ?? 0))
+    // (Finished islands pay in Sky Gems too, counted above: see logic/prestige.ts.)
     * (live && s.tycoon.boom > now ? BOOM_MULT : 1) * (live && s.tycoon.opening > now ? OPENING_MULT : 1);
 }
 
@@ -544,9 +543,8 @@ export function towerBonus(s: SaveData, floors: number, now = Date.now()): numbe
   return n;
 }
 
-/** Sky Gems a New Era would give now. */
-export const eraGems = (s: SaveData): number =>
-  Math.max(0, Math.floor(10 * Math.sqrt(s.tycoon.lifetime / ERA_SCALE)) - s.tycoon.gems);
+/** Sky Gems a New Era (in the city game, an early move to a new island) would give now. */
+export const eraGems = (s: SaveData): number => moveGems(s);
 
 /** Starts a New Era: businesses and coins reset, gems are kept and grow. */
 export function newEra(s: SaveData, now = Date.now()): number {
