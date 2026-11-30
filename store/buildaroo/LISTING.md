@@ -105,8 +105,13 @@ Agreement** (Business → Agreements) with bank and tax details, or purchases wo
 - **6.9" iPhone** (1290 × 2796): `app-store-6.9/1-town.png` … `6-hall.png`, in order.
 - **6.3" iPhone** (1206 × 2622): `app-store-6.3/`, same order. Upload both; Apple scales
   them for the other iPhone sizes.
-- **App preview video** (optional, 886 × 1920, 15–30 s): `preview-886x1920.mp4` in this
-  folder when it's there (see the README).
+- **App preview video** (886 × 1920, 23.4 s, 30 fps, H.264, silent stereo track):
+  `preview-886x1920.mp4`. Re-recorded 2026-11-30 from the current build, real gameplay only:
+  day one (tap the Coffee Cart, the Grand opening), a cut to the same kind of town 12 days of
+  play later (Maple Bay, a simulated player's save) easing in from the bay, the Coffee House
+  card, the streets up close, Winter Lights under snow, and the City Hall level 5 banner.
+  Poster frame: about 0:06 (the wide shot of the bay).
+- **Logo** (transparent PNG, press and social): `logo.png`.
 
 ---
 
