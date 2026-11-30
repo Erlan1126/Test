@@ -1,0 +1,278 @@
+# Builds Google Play bundles for all three Big Bruce Studios games in one go.
+#
+#   Skyrise     com.bigbrucestudios.skyrise     from branch skyrise-app
+#   Buildaroo   com.bigbrucestudios.buildaroo   from branch claude/new-session-klw8t6
+#   Lumen Rush  com.bigbrucestudios.lumenrush   from branch main
+#
+# For each game it:
+#   1. builds the game and the Android project,
+#   2. makes a signed release .aab (for Google Play) and a debug .apk (to sideload),
+#   3. checks the .aab: right app id, right app name, right web build inside, signed, valid,
+#   4. opens the debug app on an Android emulator and fails if it crashes,
+#   5. (only when started by hand with "Upload to Google Play" ticked, and the
+#      PLAY_SERVICE_ACCOUNT_JSON secret is set) sends the .aab to the Play internal test track.
+#
+# Start it: GitHub → Actions → "Android: all three games for Google Play" → Run workflow.
+# Setup and the steps only the account owner can do: ANDROID-PLAY.md.
+name: "Android: all three games for Google Play"
+
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: Which games to build
+        type: choice
+        default: all
+        options: [all, skyrise, buildaroo, lumen-rush]
+      upload:
+        description: Upload to Google Play (internal test track)
+        type: boolean
+        default: false
+      release_status:
+        description: "Play release status. Use draft until each app's first internal release has been rolled out by hand."
+        type: choice
+        default: completed
+        options: [completed, draft]
+      version_name:
+        description: Version name players see (leave empty to keep each app's own)
+        type: string
+        default: ""
+      skyrise_ref:
+        description: Skyrise branch
+        type: string
+        default: skyrise-app
+      buildaroo_ref:
+        description: Buildaroo branch
+        type: string
+        default: claude/new-session-klw8t6
+      lumen_ref:
+        description: Lumen Rush branch
+        type: string
+        default: main
+  # Any change to this pipeline is tested on its pull request (build + checks + emulator, never an upload).
+  pull_request:
+    paths: [".github/workflows/android-play.yml"]
+
+concurrency:
+  group: android-play-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      version_code: ${{ steps.plan.outputs.version_code }}
+      can_upload: ${{ steps.plan.outputs.can_upload }}
+    steps:
+      - id: plan
+        env:
+          GAMES: ${{ inputs.games || 'all' }}
+          SKYRISE_REF: ${{ inputs.skyrise_ref || 'skyrise-app' }}
+          BUILDAROO_REF: ${{ inputs.buildaroo_ref || 'claude/new-session-klw8t6' }}
+          LUMEN_REF: ${{ inputs.lumen_ref || (github.event_name == 'pull_request' && github.head_ref || 'main') }}
+          HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          WANT_UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
+        run: |
+          # One version code for the whole run: minutes since 2025-01-01 UTC. It always goes up,
+          # never repeats, and is far above the run numbers older builds used (Play rejects a
+          # code that isn't higher than every earlier upload of that app).
+          CODE=$(( ( $(date -u +%s) - $(date -u -d 2025-01-01 +%s) ) / 60 ))
+          echo "version_code=$CODE" >> "$GITHUB_OUTPUT"
+          jq -nc \
+            --arg games "$GAMES" --arg sky "$SKYRISE_REF" --arg bld "$BUILDAROO_REF" --arg lum "$LUMEN_REF" '
+            [
+              {game:"skyrise", name:"Skyrise", app_id:"com.bigbrucestudios.skyrise", ref:$sky,
+               build:"npm ci && npm test && npm run build"},
+              {game:"buildaroo", name:"Buildaroo", app_id:"com.bigbrucestudios.buildaroo", ref:$bld,
+               build:"npm ci && npm test && npm run build"},
+              {game:"lumen-rush", name:"Lumen Rush", app_id:"com.bigbrucestudios.lumenrush", ref:$lum,
+               build:"npm ci && npm run build:app"}
+            ] | map(select($games == "all" or .game == $games)) | {include: .}' > matrix.json
+          echo "matrix=$(cat matrix.json)" >> "$GITHUB_OUTPUT"
+          if [ "$WANT_UPLOAD" = "true" ] && [ "$HAS_PLAY" = "true" ]; then echo "can_upload=true" >> "$GITHUB_OUTPUT"; else echo "can_upload=false" >> "$GITHUB_OUTPUT"; fi
+          if [ "$WANT_UPLOAD" = "true" ] && [ "$HAS_PLAY" != "true" ]; then
+            echo "::warning::Upload was ticked but the PLAY_SERVICE_ACCOUNT_JSON secret is not set, so nothing goes to Google Play. The .aab files are still in this run's Artifacts. See ANDROID-PLAY.md."
+          fi
+          {
+            echo "### Android builds"
+            echo "Version code: \`$CODE\`"
+            echo
+            jq -r '.include[] | "- **\(.name)** `\(.app_id)` from `\(.ref)`"' matrix.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: plan
+    name: build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      VERSION_CODE: ${{ needs.plan.outputs.version_code }}
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check this branch is the right game
+        run: |
+          set -e
+          grep -q "applicationId \"${{ matrix.app_id }}\"" android/app/build.gradle \
+            || { echo "::error::Branch ${{ matrix.ref }} does not build ${{ matrix.app_id }}"; grep -n applicationId android/app/build.gradle; exit 1; }
+
+      - name: Build the game
+        run: |
+          ${{ matrix.build }}
+          npx cap sync android
+
+      - name: Check the right game went into the app
+        run: |
+          set -e
+          HTML=android/app/src/main/assets/public/index.html
+          TITLE=$(grep -o '<title>[^<]*</title>' "$HTML" | head -1)
+          echo "Web build title: $TITLE"
+          [ "$TITLE" = "<title>${{ matrix.name }}</title>" ] || { echo "::error::The app would ship '$TITLE', expected ${{ matrix.name }}"; exit 1; }
+          du -sh android/app/src/main/assets/public
+
+      - name: Version name
+        if: ${{ inputs.version_name != '' }}
+        run: echo "VERSION_NAME=${{ inputs.version_name }}" >> "$GITHUB_ENV"
+
+      - name: Build the debug APK and the signed release bundle
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          if [ "$HAS_KEY" = "true" ]; then
+            # Pasted secrets often pick up a stray space or line break; strip them.
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/upload.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
+            export ANDROID_KEYSTORE_PASSWORD="$(printf '%s' "$ANDROID_KEYSTORE_PASSWORD" | tr -d '[:space:]')"
+            export ANDROID_KEY_PASSWORD="$(printf '%s' "$ANDROID_KEY_PASSWORD" | tr -d '[:space:]')"
+            export ANDROID_KEY_ALIAS="$(printf '%s' "$ANDROID_KEY_ALIAS" | tr -d '[:space:]')"
+          else
+            echo "::warning::No upload key secrets: the .aab will be unsigned and Google Play will refuse it. See ANDROID-PLAY.md."
+          fi
+          ./gradlew assembleDebug bundleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/upload.jks"
+          mkdir -p "$RUNNER_TEMP/out"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/${{ matrix.game }}-$VERSION_CODE.aab"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/out/${{ matrix.game }}-$VERSION_CODE-debug.apk"
+
+      - name: Check the bundle
+        run: |
+          set -e
+          AAB="$RUNNER_TEMP/out/${{ matrix.game }}-$VERSION_CODE.aab"
+          curl -sSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          BT="java -jar $RUNNER_TEMP/bundletool.jar"
+          $BT validate --bundle="$AAB" > /dev/null
+          PKG=$($BT dump manifest --bundle="$AAB" --xpath=/manifest/@package)
+          CODE=$($BT dump manifest --bundle="$AAB" --xpath=/manifest/@android:versionCode)
+          NAME=$($BT dump manifest --bundle="$AAB" --xpath=/manifest/@android:versionName)
+          TARGET=$($BT dump manifest --bundle="$AAB" --xpath=/manifest/uses-sdk/@android:targetSdkVersion)
+          LABEL=$($BT dump resources --bundle="$AAB" --resource=string/app_name --values | grep -o '"[^"]*"' | head -1 | tr -d '"')
+          echo "package=$PKG versionCode=$CODE versionName=$NAME targetSdk=$TARGET label=$LABEL"
+          [ "$PKG" = "${{ matrix.app_id }}" ] || { echo "::error::Bundle package is $PKG, expected ${{ matrix.app_id }}"; exit 1; }
+          [ "$CODE" = "$VERSION_CODE" ] || { echo "::error::Bundle versionCode is $CODE, expected $VERSION_CODE"; exit 1; }
+          [ "$LABEL" = "${{ matrix.name }}" ] || { echo "::error::App name is '$LABEL', expected ${{ matrix.name }}"; exit 1; }
+          # Google Play needs a recent target SDK for new apps and updates.
+          [ "$TARGET" -ge 35 ] || { echo "::error::targetSdk $TARGET is too old for Google Play"; exit 1; }
+          SIGNED=no; CERT="(unsigned)"
+          if jarsigner -verify "$AAB" | grep -q "jar verified"; then
+            SIGNED=yes
+            CERT=$(keytool -printcert -jarfile "$AAB" | grep -m1 'SHA256:' | sed 's/.*SHA256: //')
+          fi
+          [ "$HAS_KEY" != "true" ] || [ "$SIGNED" = "yes" ] || { echo "::error::Release bundle is not signed"; exit 1; }
+          SIZE=$(du -h "$AAB" | cut -f1)
+          {
+            echo "### ${{ matrix.name }}"
+            echo "| | |"
+            echo "|---|---|"
+            echo "| App id | \`$PKG\` |"
+            echo "| Version | $NAME ($CODE) |"
+            echo "| Target SDK | $TARGET |"
+            echo "| Bundle size | $SIZE |"
+            echo "| Signed | $SIGNED |"
+            echo "| Upload key SHA-256 | \`$CERT\` |"
+            echo "| Source | \`${{ matrix.ref }}\` @ \`$(git rev-parse --short HEAD)\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.game }}-release-aab
+          path: ${{ runner.temp }}/out/${{ matrix.game }}-${{ env.VERSION_CODE }}.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.game }}-debug-apk
+          path: ${{ runner.temp }}/out/${{ matrix.game }}-${{ env.VERSION_CODE }}-debug.apk
+          if-no-files-found: error
+
+  # Opens each debug app on an Android emulator; fails if it crashes or quits.
+  emulator:
+    needs: [plan, build]
+    name: emulator ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.game }}-debug-apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash -c 'set -e; APK=$(ls *-debug.apk | head -1); adb install -r "$APK"; adb logcat -c; adb shell monkey -p ${{ matrix.app_id }} -c android.intent.category.LAUNCHER 1; sleep 40; adb exec-out screencap -p > home.png; adb logcat -d > logcat.txt; if grep -q "FATAL EXCEPTION" logcat.txt; then echo "::error::${{ matrix.name }} crashed on launch"; grep -A20 "FATAL EXCEPTION" logcat.txt; exit 1; fi; adb shell pidof ${{ matrix.app_id }} || { echo "::error::${{ matrix.name }} is not running 40 s after launch"; exit 1; }; grep -E "Capacitor/Console|chromium" logcat.txt | grep -iE "error|uncaught" | tail -20 > js-errors.txt || true; echo "JS errors logged:"; cat js-errors.txt'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.game }}-emulator
+          path: |
+            home.png
+            logcat.txt
+            js-errors.txt
+
+  upload:
+    needs: [plan, build, emulator]
+    if: ${{ needs.plan.outputs.can_upload == 'true' }}
+    name: upload ${{ matrix.name }} to Play internal testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.game }}-release-aab
+      - uses: r0adkll/upload-google-play@v1.1.3
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: ${{ matrix.app_id }}
+          releaseFiles: ${{ matrix.game }}-${{ needs.plan.outputs.version_code }}.aab
+          track: internal
+          status: ${{ inputs.release_status }}
+          releaseName: ${{ matrix.name }} build ${{ needs.plan.outputs.version_code }}
