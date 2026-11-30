@@ -121,7 +121,7 @@ function start(): void {
       }, () => res());
     } catch { res(); }
   }));
-  void Promise.all(jobs).then(() => { if (models.size) version = 1; });
+  void Promise.all(jobs).then(() => { if (models.size) version = 1; try { performance.mark("kit-ready"); } catch { /* old browser */ } });
 }
 
 /** Changes once the models are ready (part of the town's rebuild key). */

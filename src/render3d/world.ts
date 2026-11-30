@@ -10,7 +10,7 @@ import { NEIGHBOR_LOOK } from "../data/skins";
 import { BALLOONS, CARS, EXTRA_NEIGHBORS, FOUNTAIN, NEIGHBORS, POND, TREES, WHEEL } from "../render/scenery";
 import { BEDS, BUILD_SPOTS, HOUSE_ROOFS, HOUSE_WALLS, HOUSES, LAKE, ROCKS } from "../render/details";
 import { facadeFor } from "./facade";
-import { boxFoot, FH, prism } from "./geom";
+import { boxFoot, FH, placedCopy, prism } from "./geom";
 import { addCityLife } from "./citylife";
 import { addIslandDetail } from "./islanddetail";
 
@@ -518,6 +518,8 @@ export function slimGeometry(geo: THREE.BufferGeometry, keepUv: boolean): void {
   }
 }
 
+const MERGE_KEEP = ["position", "normal", "uv"] as const;
+
 export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
   root.updateMatrixWorld(true);
   const toLocal = root.matrixWorld.clone().invert(), rel = new THREE.Matrix4();
@@ -537,8 +539,7 @@ export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
       const key = mat.userData.nature ? `nature|${mat.uuid}|${m.castShadow}` : `merged|${mat.userData.mergedKey}`;
       let gr = groups.get(key);
       if (!gr) { gr = { mat, geos: [], cast: m.castShadow, tint: false, rough: mat.roughness, metal: 0 }; groups.set(key, gr); }
-      let geo = m.geometry.clone().applyMatrix4(rel.multiplyMatrices(toLocal, m.matrixWorld));
-      if (geo.index) geo = geo.toNonIndexed();
+      const geo = placedCopy(m.geometry, rel.multiplyMatrices(toLocal, m.matrixWorld));
       // (The same attributes in the same form on every piece, so they can be merged.)
       slimGeometry(geo, !!(mat.map || mat.userData.nature));
       gr.geos.push(geo);
@@ -563,9 +564,7 @@ export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
       : `d|${mat.uuid}|${m.castShadow}`;
     let gr = groups.get(key);
     if (!gr) { gr = { mat, geos: [], cast: m.castShadow, tint, rough, metal }; groups.set(key, gr); }
-    let geo = m.geometry.clone().applyMatrix4(rel.multiplyMatrices(toLocal, m.matrixWorld));
-    if (geo.index) geo = geo.toNonIndexed();
-    for (const name of Object.keys(geo.attributes)) if (!["position", "normal", "uv"].includes(name)) geo.deleteAttribute(name);
+    const geo = placedCopy(m.geometry, rel.multiplyMatrices(toLocal, m.matrixWorld), MERGE_KEEP);
     // (Paving laid out in world units, so the slabs are the same size everywhere and line up.)
     if (mat.userData.planar) {
       const sc = mat.userData.planar as number, pos = geo.attributes.position, uv = new Float32Array(pos.count * 2);

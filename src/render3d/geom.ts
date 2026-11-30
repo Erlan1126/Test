@@ -64,3 +64,58 @@ function norm2(x: number, z: number): number[] {
 /** A box footprint, counter-clockwise. */
 export const boxFoot = (b: { x0: number; x1: number; z0: number; z1: number }): XZ[] =>
   [[b.x1, b.z0], [b.x1, b.z1], [b.x0, b.z1], [b.x0, b.z0]];
+
+const placeN = new THREE.Matrix3();
+/** A piece's geometry moved by `m` and without an index, ready to merge: the same numbers as
+ *  `geo.clone().applyMatrix4(m).toNonIndexed()`, made in one pass over the plain arrays instead
+ *  of three (copy, move, unpack) and without working out bounds nobody reads. A big town merges
+ *  tens of thousands of pieces, and this was a good part of the wait while it was built.
+ *  `keep` limits which attributes come along (the rest are left out, not copied then dropped).
+ *  Anything unusual (packed or interleaved data, morphs, tangents) takes the general route. */
+export function placedCopy(geo: THREE.BufferGeometry, m: THREE.Matrix4, keep?: readonly string[]): THREE.BufferGeometry {
+  const attrs = geo.attributes, pos = attrs.position as THREE.BufferAttribute | undefined, nor = attrs.normal as THREE.BufferAttribute | undefined;
+  const plainF = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined) => !a || (!(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && a.array instanceof Float32Array && !a.normalized && a.itemSize === 3);
+  const simple = !!pos && plainF(pos) && plainF(nor) && !attrs.tangent && !Object.keys(geo.morphAttributes).length
+    && Object.values(attrs).every(a => !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute);
+  if (!simple) {
+    let g = geo.clone().applyMatrix4(m);
+    if (g.index) g = g.toNonIndexed();
+    if (keep) for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
+    return g;
+  }
+  const idx = geo.index?.array ?? null, out = new THREE.BufferGeometry();
+  for (const name of Object.keys(attrs)) {
+    if (keep && !keep.includes(name)) continue;
+    const a = attrs[name] as THREE.BufferAttribute, k = a.itemSize, src = a.array;
+    let arr: typeof src;
+    if (idx) {
+      arr = new (src.constructor as new (n: number) => typeof src)(idx.length * k);
+      for (let i = 0, o = 0; i < idx.length; i++) for (let j = 0, b = idx[i] * k; j < k; j++) arr[o++] = src[b + j];
+    } else arr = src.slice() as typeof src;
+    out.setAttribute(name, new THREE.BufferAttribute(arr, k, a.normalized));
+  }
+  // Positions: as Vector3.applyMatrix4 (with the divide, for any matrix).
+  const e = m.elements, p = out.attributes.position.array as Float32Array;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2];
+    const w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+    p[i] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w;
+    p[i + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
+    p[i + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
+  }
+  // Normals: the normal matrix, then normalized (as Vector3.applyNormalMatrix).
+  const na = out.attributes.normal as THREE.BufferAttribute | undefined;
+  if (na) {
+    const n = placeN.getNormalMatrix(m).elements, q = na.array as Float32Array;
+    for (let i = 0; i < q.length; i += 3) {
+      const x = q[i], y = q[i + 1], z = q[i + 2];
+      let nx = n[0] * x + n[3] * y + n[6] * z, ny = n[1] * x + n[4] * y + n[7] * z, nz = n[2] * x + n[5] * y + n[8] * z;
+      const s = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      nx *= s; ny *= s; nz *= s;
+      q[i] = nx; q[i + 1] = ny; q[i + 2] = nz;
+    }
+  }
+  for (const g of geo.groups) out.addGroup(g.start, g.count, g.materialIndex);
+  if (!idx) { out.name = geo.name; out.setDrawRange(geo.drawRange.start, geo.drawRange.count); }
+  return out;
+}
