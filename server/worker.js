@@ -57,7 +57,7 @@ export default {
     // The rankings are open to any game copy (the apps, the website); posting needs the
     // player's token instead.
     const open = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type" };
-    const ranked = ["/players", "/runs", "/board", "/ghost", "/save", "/recovery", "/restore", "/report", "/diag", "/stats", "/stats/report", "/city", "/cities", "/cityboard", "/cityweek", "/cityweek/claim", "/gift", "/gifts", "/spire"].includes(url.pathname)
+    const ranked = ["/players", "/runs", "/board", "/ghost", "/save", "/recovery", "/restore", "/report", "/diag", "/diag/report", "/stats", "/stats/report", "/city", "/cities", "/cityboard", "/cityweek", "/cityweek/claim", "/gift", "/gifts", "/spire"].includes(url.pathname)
       || url.pathname === "/challenge" || url.pathname.startsWith("/challenge/") || url.pathname.startsWith("/c/") || url.pathname.startsWith("/v/");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: ranked ? open : cors });
 
@@ -372,6 +372,28 @@ async function rankings(request, url, env, now) {
     if (stmts.length) await db.batch(stmts);
     if (Math.random() < 0.02) await db.prepare("DELETE FROM diag WHERE id <= (SELECT MAX(id) - 20000 FROM diag)").run();
     return json({ ok: true });
+  }
+
+  // The studio's view of those reports, for the daily fix list (scripts/fix-list.mjs):
+  // each distinct error per game and version, how often, on how many kinds of phone, and
+  // when it was first and last seen. Same studio key as /stats/report; without one it's off.
+  if (url.pathname === "/diag/report" && request.method === "GET") {
+    const key = env.STATS_KEY, given = request.headers.get("x-stats-key") ?? "";
+    if (!key || given.length !== key.length || !(await sha256(given) === await sha256(key))) return json({ error: "not found" }, 404);
+    const days = Math.max(1, Math.min(30, Number(url.searchParams.get("days")) || 7));
+    const since = now - days * 864e5;
+    const { results } = await db.prepare(
+      "SELECT kind, v, msg, json_extract(data, '$.at') AS at_where, COUNT(*) AS n, COUNT(DISTINCT dev) AS devices, MIN(at) AS first, MAX(at) AS last " +
+      "FROM diag WHERE kind = 'error' AND at >= ? GROUP BY kind, v, msg, at_where ORDER BY n DESC LIMIT 200").bind(since).all();
+    const perf = (await db.prepare(
+      "SELECT v, COUNT(*) AS n, AVG(json_extract(data, '$.fps')) AS fps, SUM(CASE WHEN json_extract(data, '$.fps') < 45 THEN 1 ELSE 0 END) AS slow " +
+      "FROM diag WHERE kind = 'perf' AND at >= ? GROUP BY v ORDER BY n DESC LIMIT 50").bind(since).all()).results ?? [];
+    const game = v => String(v).split(" ")[0];
+    return json({
+      days,
+      errors: (results ?? []).map(r => ({ game: game(r.v), v: r.v, kind: r.kind, msg: r.msg, where: r.at_where ?? "", n: r.n, devices: r.devices, first: new Date(r.first).toISOString(), last: new Date(r.last).toISOString() })),
+      perf: perf.map(r => ({ game: game(r.v), v: r.v, n: r.n, fps: r.fps == null ? null : Math.round(r.fps), slow: r.slow })),
+    });
   }
 
   // ---------- "Beat my tower" challenges ----------
