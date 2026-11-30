@@ -65,6 +65,7 @@ const ICONS: Record<string, string> = {
   ghost: `<path d="M5 20.5V10a7 7 0 0 1 14 0v10.5l-2.4-1.7-2.3 1.7-2.3-1.7-2.3 1.7-2.3-1.7z" fill="url(#g-violet)" ${S}/><circle cx="9.5" cy="10.5" r="1.5" fill="#fff"/><circle cx="14.5" cy="10.5" r="1.5" fill="#fff"/>`,
   target: `<circle cx="12" cy="12" r="9.5" fill="#fff" ${S}/><circle cx="12" cy="12" r="6.3" fill="url(#g-pink)" ${S}/><circle cx="12" cy="12" r="3" fill="#fff" ${S}/><circle cx="12" cy="12" r="1.1" fill="#2a1270"/>`,
   brick: `<rect x="3" y="5" width="18" height="14" rx="2" fill="url(#g-bronze)" ${S}/><path d="M3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19" stroke="#2a1270" stroke-width="1" opacity=".6"/>`,
+  hammer: `<path d="M11.2 10.4l2.4 2.4-7.4 7.6a1.7 1.7 0 0 1-2.4-2.4z" fill="url(#g-bronze)" ${S}/><path d="M9.3 5.6l4.3-2.6c1.6-.5 3.3-.1 4.5 1l2.2 2.2-1.6 1.6-1.2-.4-4.6 4.6-3.6-3.6.9-1z" fill="url(#g-silver)" ${S}/>`,
   sun: `<circle cx="12" cy="12" r="4.8" fill="url(#g-gold)" ${S}/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="#f08c00" stroke-width="2" stroke-linecap="round"/>`,
   sparkle: `<path d="M12 2.5l2 7.5 7.5 2-7.5 2-2 7.5-2-7.5-7.5-2 7.5-2z" fill="url(#g-gold)" ${S}/>`,
   magnet: `<path d="M5 4h4.5v8a2.5 2.5 0 0 0 5 0V4H19v8a7 7 0 0 1-14 0z" fill="url(#g-pink)" ${S}/><path d="M5 4h4.5v3H5zM14.5 4H19v3h-4.5z" fill="url(#g-silver)" ${S}/>`,
@@ -130,7 +131,7 @@ const EMOJI: Record<string, string> = {
   "☁": "cloud", "📲": "phone", "📮": "mail", "📭": "mail", "👆": "pointer", "🏅": "medal", "🥇": "medal1", "🥈": "medal2", "🥉": "medal3", "🧊": "ice",
   "🏁": "flag", "⚑": "flag", "🏰": "building", "🏛": "building", "🕌": "building", "⛩": "pagoda", "🎡": "wheel", "☕": "coffee", "🛝": "slide", "🗽": "statue",
   "🌾": "windmill", "🔭": "telescope", "🎠": "carousel", "🕰": "clock", "📡": "dish", "🎈": "balloon", "🏟": "stadium", "🚀": "rocket", "🛸": "airship",
-  "🏝": "island", "📍": "mapPin", "📖": "bulb", "🧭": "map", "🔨": "brick", "👷": "crown",
+  "🏝": "island", "📍": "mapPin", "📖": "bulb", "🧭": "map", "🔨": "hammer", "👷": "crown",
   "🌤": "sun", "🌟": "sparkle", "📐": "map", "🔷": "gem", "❄": "ice",
   "💨": "wind", "🌿": "leaf", "🔋": "battery", "🌗": "moon", "🎨": "palette", "🔠": "text", "👍": "thumb", "🐞": "bug",
 };

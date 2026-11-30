@@ -32,7 +32,7 @@ import { LANDMARK, SEAFRONT_PARK, districtAt, landmarkCells, shoreCell, type Cit
 import { DISTRICT_WALK, districtLot, mergeKitModel } from "./districtdecor";
 import { lotsFor } from "../logic/props";
 import { hallNeed } from "../logic/tycoon";
-import { gfxLow } from "./quality";
+import { gfxLow, lowPts, lowSeg } from "./quality";
 
 /** One lot: its business, colors, stage and whether it's open, for lease or still locked. */
 export interface BizLot {
@@ -104,13 +104,16 @@ function roundSlab(w: number, d: number, r: number, h: number): THREE.BufferGeom
   const sh = new THREE.Shape();
   // (The straight sides have points along them too, so a slab can be bent to follow a
   // curving street.)
-  const line = (ax: number, az: number, bx: number, bz: number) => { for (let i = 1; i <= 8; i++) sh.lineTo(ax + ((bx - ax) * i) / 8, az + ((bz - az) * i) / 8); };
+  // (Low graphics: fewer of them and rounder corners in fewer steps. There are hundreds of
+  // these slabs, curbs and sidewalks round every block, and they were the town's most triangles.)
+  const N = gfxLow() ? 3 : 8;
+  const line = (ax: number, az: number, bx: number, bz: number) => { for (let i = 1; i <= N; i++) sh.lineTo(ax + ((bx - ax) * i) / N, az + ((bz - az) * i) / N); };
   sh.moveTo(-x + rr, -z);
   line(-x + rr, -z, x - rr, -z); sh.absarc(x - rr, -z + rr, rr, -Math.PI / 2, 0, false);
   line(x, -z + rr, x, z - rr); sh.absarc(x - rr, z - rr, rr, 0, Math.PI / 2, false);
   line(x - rr, z, -x + rr, z); sh.absarc(-x + rr, z - rr, rr, Math.PI / 2, Math.PI, false);
   line(-x, z - rr, -x, -z + rr); sh.absarc(-x + rr, -z + rr, rr, Math.PI, Math.PI * 1.5, false);
-  return new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 12 }).rotateX(Math.PI / 2).translate(0, h, 0);
+  return new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: lowSeg(12) }).rotateX(Math.PI / 2).translate(0, h, 0);
 }
 
 /** A curving path (a flat ribbon) through points, w wide, at height y. */
@@ -602,7 +605,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // One island under the whole town: a verge round the streets, layered rock below.
   const hull = islandOutline();
   const slab = (pts: [number, number][], depth: number, top: number, m: THREE.Material) => {
-    const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+    // (Low graphics: the coastline in fewer, longer steps (it was 1,500 points round, ten
+    // layers deep), the rock below in fewer still.)
+    const shape = new THREE.Shape(lowPts(pts, top >= -0.12 ? 2 : 4).map(([x, z]) => new THREE.Vector2(x, -z)));
     add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, top - depth, 0), m);
   };
   // The edge, in layers like a real cliff: a lip of grass that hangs a little over the edge,
@@ -2802,7 +2807,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     if (g2.attributes.uv) g2.deleteAttribute("uv");
     return g2;
   };
-  const KIT_PEOPLE = ["mini_male_a", "mini_female_a", "mini_male_b", "mini_female_b", "mini_male_c", "mini_female_c", "mini_male_d", "mini_female_d", "mini_male_e", "mini_female_e", "mini_male_f", "mini_female_f"];
+  // (Low graphics: six of the twelve. Each kind of person is a batch of its own, one draw
+  // each, and from the town's camera six kinds still read as a varied crowd.)
+  const KIT_PEOPLE = ["mini_male_a", "mini_female_a", "mini_male_b", "mini_female_b", "mini_male_c", "mini_female_c", "mini_male_d", "mini_female_d", "mini_male_e", "mini_female_e", "mini_male_f", "mini_female_f"].slice(0, gfxLow() ? 6 : 12);
   let kitPersonN = 0;
   const makePerson = (c: string) => {
     // (From the model kit once it's loaded: twelve different people, men and women.)
@@ -2836,7 +2843,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const townPeople = Object.values(cafe?.props ?? {}).reduce((a, l) => a + (PROP_PEOPLE[Math.max(0, Math.min(5, l))] ?? 0), 0);
   const busy = Math.max(0, Math.min(1, townPeople / 1500));
   // (Smooth graphics: half as many people about, see quality.ts.)
-  const lessLife = gfxLow() ? 0.5 : 1;
+  const lessLife = gfxLow() ? 0.4 : 1;
   const walkers = Array.from({ length: Math.round((8 + busy * 22) * lessLife) }, (_, k) => { const p = makePerson(shirts[k % shirts.length]); life.add(p); return { p, u: (k * 0.618) % 1, v: (k % 2 ? 1 : -1) * (0.012 + (k % 5) * 0.003) }; });
   const crowd = Array.from({ length: 10 }, (_, k) => { const p = makePerson(shirts[(k + 3) % shirts.length]); p.visible = false; life.add(p); return p; });
   // A queue at the door of the busiest businesses: longer the bigger the business and the
@@ -2956,8 +2963,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   let coffeeSale = 0;
   // The town's traffic: everyday cars mostly, with taxis, vans, delivery trucks, a bin lorry,
   // and now and then an ambulance or a fire engine (Kenney Car Kit, see kit/NOTICE.md).
-  const KIT_CARS = ["sedan", "taxi", "suv", "van", "sedan_sports", "delivery_flat", "hatchback_sports", "police_car", "suv_luxury", "garbage_truck",
+  // (Low graphics: the six everyday kinds only. Each kind is three batches (body, windows,
+  // wheels), so fifteen kinds of car were about forty-five draws.)
+  const KIT_CARS_ALL = ["sedan", "taxi", "suv", "van", "sedan_sports", "delivery_flat", "hatchback_sports", "police_car", "suv_luxury", "garbage_truck",
     "sedan", "taxi", "delivery_van", "truck", "suv", "ambulance", "sedan_sports", "truck_flat", "taxi", "firetruck"];
+  const KIT_CARS = gfxLow() ? KIT_CARS_ALL.filter(n => ["sedan", "taxi", "suv", "van", "delivery_van", "truck"].includes(n)) : KIT_CARS_ALL;
   const BIG_CARS = new Set(["truck", "truck_flat", "garbage_truck", "firetruck", "delivery_flat", "ambulance"]);
   let carN = 0;
   const makeCar = (c: string, van: boolean) => {
@@ -3028,7 +3038,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   for (const [x, z] of ALL) for (const [i, j] of [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]] as [number, number][]) if (exits(i, j).length && !nodes.some(n => n[0] === i && n[1] === j)) nodes.push([i, j]);
   const starts: { i: number; j: number; d: [number, number] }[] = [];
   for (const [i, j] of nodes) for (const d of exits(i, j)) starts.push({ i, j, d });
-  const nCars = Math.min(Math.round(5 + busy * 11), starts.length);
+  // (Low graphics: a third fewer cars on the streets.)
+  const nCars = Math.min(Math.round((5 + busy * 11) * (gfxLow() ? 0.67 : 1)), starts.length);
   // (At rush hour a few more cars join in: they wait, hidden, the rest of the day.)
   const nRush = HAS_CITY ? Math.min(Math.round(3 + busy * 5), Math.max(0, starts.length - nCars)) : 0;
   const traffic = starts.length ? Array.from({ length: nCars + nRush }, (_, k) => {
@@ -3791,7 +3802,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
           for (let sp5 = 0; sp5 < 4; sp5++) Q(new THREE.BoxGeometry(rr * 2, 0.06, 0.08).rotateY((sp5 * Math.PI) / 4).translate(0, ry, 0), metal);
           for (let w5 = 0; w5 < 10; w5++) { const an = (w5 / 10) * Math.PI * 2; Q(new THREE.BoxGeometry(0.12, 0.08, 0.02).rotateY(-an + Math.PI / 2).translate(Math.cos(an) * (rr + 0.2), ry, Math.sin(an) * (rr + 0.2)), winMat); }
         }
-        Q(new THREE.SphereGeometry(0.5, 14, 10).translate(0, 0.35 + hP, 0), glass);
+        Q(new THREE.SphereGeometry(0.5, lowSeg(14), lowSeg(10)).translate(0, 0.35 + hP, 0), glass);
         return 0.35 + hP + 0.8;
       }
       if (ov === 5) {

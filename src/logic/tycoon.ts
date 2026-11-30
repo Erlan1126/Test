@@ -13,7 +13,7 @@ import { cafeMult } from "./cafe";
 import { orderMult } from "./orders";
 import { vipActive } from "./vip";
 import { snowDayMult, snowDaySpan } from "./weather";
-import { dayKey, giftAmount } from "./rules";
+import { dayKey, giftAmount, streakDay } from "./rules";
 import { choiceAllMult, choiceAwayHours, choiceBizMult, choiceTipMult } from "./choices";
 import { neighborMult } from "./neighbors";
 import { bigBoost } from "./bigevents";
@@ -725,7 +725,7 @@ export function goalStep(s: SaveData, kind: GoalType, by = 1, now = Date.now()):
 
 /** What day `streak` of the daily calendar pays (1-based; the week repeats). */
 export function dailyReward(s: SaveData, streak: number, now = Date.now()): { cash: number; gems: number; advisor: boolean; stars: number } {
-  const r = DAILY_REWARDS[(Math.max(1, streak) - 1) % DAILY_REWARDS.length];
+  const r = DAILY_REWARDS[streakDay(streak, DAILY_REWARDS.length)];
   // Skyrise has no company: its calendar pays the day's stars (the daily gift, paid with the
   // claim) and the crystals; never cash or an advisor it could not use.
   if (!HAS_CITY) return { cash: 0, gems: r.gems ?? 0, advisor: false, stars: giftAmount(streak) };

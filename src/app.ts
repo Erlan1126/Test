@@ -54,6 +54,7 @@ import type { StarterTower } from "./logic/cafe";
 import { cafeRun, claimTerrace, startingBuilding, FLOWER_WIDE, isWide, PLAY_FLOORS, projectGoal, projectProgress, projectsOpen, TERRACE_FLOORS, TERRACE_MULT, WIDE_SHARE, type ProjectId } from "./logic/cafe";
 import type { BizCafe } from "./render3d/bizcity";
 import { adsReady, showRewarded } from "./ads";
+import { startAds } from "./admob";
 import { gameCenterAvailable, gameCenterCityScores, gameCenterSignIn, gameCenterSync, GC_CITY_BOARDS, showGameCenter } from "./gamecenter";
 import { checkContest, cityGcBoard, contestMocked } from "./ui/contest";
 import { versusCard } from "./ui/versus";
@@ -306,6 +307,8 @@ export class App implements DailyHost {
     // Game Center (iPhone): sign in quietly a moment after launch, then send what's earned.
     if (gameCenterAvailable()) setTimeout(() => void gameCenterSignIn().then(ok => { if (ok) void gameCenterSync(this.save, 0, 0); }), 2500);
     setTimeout(() => void flushStats(getLang()), 8000);
+    // Rewarded ads (AdMob), once switched on in src/monetization.ts: nothing runs until then.
+    setTimeout(() => void startAds(), 6000);
     this.sound = new Sound(() => this.save.settings);
     // Real 3D on the graphics chip when the device can; the old 2D drawing otherwise.
     // Phones switched to flat graphics automatically (after one slow tower) get the 3D
