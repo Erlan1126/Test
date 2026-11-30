@@ -119,3 +119,72 @@ export function placedCopy(geo: THREE.BufferGeometry, m: THREE.Matrix4, keep?: r
   if (!idx) { out.name = geo.name; out.setDrawRange(geo.drawRange.start, geo.drawRange.count); }
   return out;
 }
+
+/** Merged meshes are cut up to about this many triangles. One mesh as wide as the whole town
+ *  can't be skipped when most of it is off screen (the town is zoomed in: about a fifth of it
+ *  shows), so every frame drew all of it, twice with shadows. In pieces of this size the
+ *  phone draws only the neighbourhoods in view, for a few more draws. */
+export const CHUNK_TRIS = 12000;
+/** A piece wider than this many 8 m squares is cut further, if it has a fair share of triangles. */
+const WIDE_CELLS = 5;
+
+/** A merged (unindexed) geometry cut into neighbourhoods of about `max` triangles: the ground
+ *  is cut into 8 m squares, and the squares are grouped by halving the area along its wider
+ *  side, at the middle by triangles, until each group is small enough. Every triangle keeps
+ *  its exact numbers and, within its piece, its order. Small or unusual geometry stays whole. */
+export function splitByArea(geo: THREE.BufferGeometry, max = CHUNK_TRIS): THREE.BufferGeometry[] {
+  const pos = geo.attributes.position as THREE.BufferAttribute | undefined;
+  if (!pos || geo.index || geo.groups.length || Object.keys(geo.morphAttributes).length) return [geo];
+  const tris = Math.floor(pos.count / 3);
+  if (tris <= max / 6 || tris * 3 !== pos.count) return [geo];
+  if (Object.values(geo.attributes).some(a => (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute)) return [geo];
+  const S = 8, cellOf = new Int32Array(tris), cells = new Map<string, { x: number; z: number; n: number; id: number; chunk: number }>(), list: { x: number; z: number; n: number; id: number; chunk: number }[] = [];
+  for (let t = 0; t < tris; t++) {
+    const v = t * 3;
+    const cx = (pos.getX(v) + pos.getX(v + 1) + pos.getX(v + 2)) / 3, cz = (pos.getZ(v) + pos.getZ(v + 1) + pos.getZ(v + 2)) / 3;
+    const gx = Math.floor(cx / S), gz = Math.floor(cz / S), key = gx + "," + gz;
+    let c = cells.get(key);
+    if (!c) { c = { x: gx, z: gz, n: 0, id: list.length, chunk: 0 }; cells.set(key, c); list.push(c); }
+    c.n++; cellOf[t] = c.id;
+  }
+  let chunks = 0;
+  const split = (l: typeof list): void => {
+    const n = l.reduce((s, c) => s + c.n, 0);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const c of l) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); }
+    // (Small enough, unless it's a thin spread over a wide area, which is cut further.)
+    const wide = Math.max(x1 - x0, z1 - z0) + 1 > WIDE_CELLS && n > max / 6;
+    if ((n <= max && !wide) || l.length < 2) { const id = chunks++; for (const c of l) c.chunk = id; return; }
+    const ax = x1 - x0 >= z1 - z0 ? "x" : "z";
+    const sorted = l.slice().sort((a, b) => a[ax] - b[ax] || a.id - b.id);
+    let acc = 0, k = 0;
+    for (; k < sorted.length - 2; k++) { acc += sorted[k].n; if (acc >= n / 2) break; }
+    split(sorted.slice(0, k + 1));
+    split(sorted.slice(k + 1));
+  };
+  split(list);
+  if (chunks < 2) return [geo];
+  const count = new Int32Array(chunks);
+  for (let t = 0; t < tris; t++) count[list[cellOf[t]].chunk]++;
+  const out: THREE.BufferGeometry[] = [];
+  for (let c = 0; c < chunks; c++) out.push(new THREE.BufferGeometry());
+  for (const name of Object.keys(geo.attributes)) {
+    const a = geo.attributes[name] as THREE.BufferAttribute, k = a.itemSize * 3, src = a.array;
+    const arrs = Array.from(count, n => new (src.constructor as new (n: number) => typeof src)(n * k)), at = new Int32Array(chunks);
+    for (let t = 0; t < tris; t++) {
+      const c = list[cellOf[t]].chunk, dst = arrs[c], o = at[c];
+      for (let j = 0, b = t * k; j < k; j++) dst[o + j] = src[b + j];
+      at[c] = o + k;
+    }
+    arrs.forEach((arr, c) => out[c].setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized)));
+  }
+  return out;
+}
+
+/** How tall a geometry is, top to bottom. */
+export function heightOf(geo: THREE.BufferGeometry): number {
+  const p = geo.attributes.position as THREE.BufferAttribute;
+  let y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return y1 - y0;
+}

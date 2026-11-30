@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { placedCopy } from "../src/render3d/geom";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { placedCopy, splitByArea } from "../src/render3d/geom";
 import { insidePoly } from "../src/render3d/townplan";
 
 // The performance pass sped these up; they must give exactly the same numbers as before, so
@@ -73,5 +74,31 @@ describe("insidePoly", () => {
     let n = 0;
     for (let x = -15; x <= 15; x += 0.37) for (let z = -15; z <= 15; z += 0.41) for (const m of [0, 0.3, 0.45, 1, 2.5]) { expect(insidePoly(blob, x, z, m)).toBe(before(blob, x, z, m)); n++; }
     expect(n).toBeGreaterThan(20000);
+  });
+});
+
+describe("splitByArea", () => {
+  it("cuts a wide mesh into neighbourhoods without changing a single triangle", () => {
+    const parts: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 900; i++) parts.push(placedCopy(new THREE.BoxGeometry(0.8, 1 + (i % 5), 0.8), new THREE.Matrix4().makeTranslation((i % 30) * 3 - 45, 0, Math.floor(i / 30) * 3 - 45)));
+    const whole = mergeGeometries(parts)!;
+    const tri = (g: THREE.BufferGeometry, t: number) => Object.keys(g.attributes).sort().map(k => { const a = g.attributes[k]; return Array.from(a.array.slice(t * 3 * a.itemSize, (t + 1) * 3 * a.itemSize)).join(","); }).join("|");
+    const pieces = splitByArea(whole, 1000);
+    expect(pieces.length).toBeGreaterThan(5);
+    const all = new Map<string, number>();
+    for (let t = 0; t < whole.attributes.position.count / 3; t++) { const k = tri(whole, t); all.set(k, (all.get(k) ?? 0) + 1); }
+    let n = 0;
+    for (const p of pieces) {
+      expect(p.attributes.position.count / 3).toBeLessThanOrEqual(1000 * 1.5 + 12);
+      for (let t = 0; t < p.attributes.position.count / 3; t++) { const k = tri(p, t); expect(all.get(k)).toBeGreaterThan(0); all.set(k, all.get(k)! - 1); n++; }
+      // Each piece covers a small part of the area, so it can be skipped off screen.
+      p.computeBoundingSphere();
+      expect(p.boundingSphere!.radius).toBeLessThan(40);
+    }
+    expect(n).toBe(whole.attributes.position.count / 3);
+  });
+  it("leaves a small mesh whole", () => {
+    const g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    expect(splitByArea(g)).toEqual([g]);
   });
 });
