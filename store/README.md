@@ -12,13 +12,17 @@ Everything the App Store and Google Play ask for, per game, ready to paste and u
 | iPhone 6.3" screenshots | 6 × 1206 × 2622 | 6 × 1206 × 2622 | 6 × 1206 × 2622 |
 | Google Play phone screenshots | 6 × 1080 × 1920 | 6 × 1080 × 1920 | 6 × 1080 × 1920 |
 | Feature graphic 1024 × 500, icon 512 × 512 | yes | yes (Nov 14 art) | yes |
-| Preview video | `preview-886x1920.mp4` | `app-preview-886x1920.mp4` (Nov 27, 23.8 s) | none |
+| Preview video | `preview-886x1920.mp4` (Nov 30) | `app-preview-886x1920.mp4` (Nov 27, 23.8 s) | `app-preview-886x1920.mp4` (Nov 30, 25.5 s) |
+| Logo (transparent PNG) | `logo.png` | `logo.png` | `logo-dark.png`, `logo-light.png` |
 | Expected age rating | 4+ / Everyone / PEGI 3 | 4+ / Everyone / PEGI 3 | 4+ / Everyone / PEGI 3 |
 | Privacy label | 4 linked + 4 not-linked types, no tracking | same | 2 not-linked types (crash and diagnostics), no tracking |
 | Store name | Buildaroo: City Tycoon | Skyrise: Tower Stack | Lumen Rush (name not final) |
 
 - **Age rating, App Privacy, IARC, Data safety and target audience answers** for all three,
   with the reason for each: [RATINGS-AND-PRIVACY.md](RATINGS-AND-PRIVACY.md).
+- **Press kit** at bigbrucestudios.com/press/ (facts, trailers, screenshots, logos, ZIP
+  downloads per game): `site/press/`. Launch social posts are in the project's shared folder,
+  `marketing/LAUNCH-SOCIAL-POSTS.md`.
 - **Privacy, support and studio pages** for bigbrucestudios.com, ready to upload to
   Cloudflare Pages: [site/](site/README.md).
 

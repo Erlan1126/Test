@@ -7,9 +7,19 @@ A plain static site (no build step) for the studio's three store-required pages:
 | https://www.bigbrucestudios.com/ | `index.html` | Marketing URL on both stores |
 | https://www.bigbrucestudios.com/privacy/ | `privacy/index.html` | Privacy policy URL (all three games, both stores) |
 | https://www.bigbrucestudios.com/support/ | `support/index.html` | Support URL (App Store), website (Google Play), data deletion |
+| https://www.bigbrucestudios.com/press/ | `press/index.html` | Press kit: facts, trailers, screenshots, logos, ZIP per game |
 
 The games already link to `/privacy/` (Buildaroo and Skyrise Settings, PR #30) and Lumen Rush has
 its own copy in `lumen-rush-privacy.html` (PR #28); this page includes the same Lumen Rush text.
+
+## Press kit downloads
+
+The press page links a ZIP per game (logo, icon, store banner, full-size screenshots) and a
+full-size trailer. They're too big for git, so they're built from `store/` with
+`bash store/site/press/make-downloads.sh` (needs `zip` and `ffmpeg`). A ready-to-upload copy
+of the whole site, downloads included, is in the project's shared folder (`site-upload/`):
+upload that folder's contents in step 2 below. Each file stays under Cloudflare Pages' 25 MB
+limit.
 
 ## Putting it online (Cloudflare Pages, free, about 10 minutes)
 
