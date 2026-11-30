@@ -8,10 +8,12 @@ import type { SaveData } from "./save";
 import { BUSINESSES } from "../data/tycoon";
 import { costOf, hallLevel, levelOf } from "./tycoon";
 
-export type Gate = "daily" | "golden" | "quests" | "visitors" | "event" | "team" | "album" | "season" | "contest" | "big";
+export type Gate = "daily" | "golden" | "quests" | "visitors" | "event" | "team" | "album" | "season" | "contest" | "big" | "arts" | "rare" | "tower";
 
 /** The City Hall level each extra opens at. */
-export const GATE_HALL: Record<Gate, number> = { daily: 2, golden: 2, quests: 2, visitors: 2, event: 3, team: 3, album: 3, season: 3, contest: 3, big: 2 };
+/** (The mid-game, from level 7 on, when the levels take a day or more each: the Arts Quarter
+ *  and its businesses, rare visitors and the Rainbow Tower going up: see logic/skytower.ts.) */
+export const GATE_HALL: Record<Gate, number> = { daily: 2, golden: 2, quests: 2, visitors: 2, event: 3, team: 3, album: 3, season: 3, contest: 3, big: 2, arts: 7, rare: 7, tower: 7 };
 
 export const gateOpen = (s: SaveData, g: Gate): boolean => !HAS_CITY || hallLevel(s) >= GATE_HALL[g];
 
@@ -41,7 +43,7 @@ export const ISLAND_HALL = 11;
 export const islandOpen = (s: SaveData): boolean => HAS_CITY && hallLevel(s) >= ISLAND_HALL;
 
 /** What each extra is called (the City Hall level-up card lists the ones it opens). */
-export const GATE_NAME: Record<Gate, string> = { daily: "Daily rewards", golden: "Golden customers", quests: "Daily quests", visitors: "VIP visitors", event: "Weekly events", team: "Friend team", album: "City album", season: "Season Pass", contest: "Weekly contest", big: "Big town events" };
+export const GATE_NAME: Record<Gate, string> = { daily: "Daily rewards", golden: "Golden customers", quests: "Daily quests", visitors: "VIP visitors", event: "Weekly events", team: "Friend team", album: "City album", season: "Season Pass", contest: "Weekly contest", big: "Big town events", arts: "Arts Quarter", rare: "Rare visitors", tower: "Rainbow Tower" };
 /** The extras a City Hall level opens. */
 export const gatesAt = (level: number): Gate[] => (HAS_CITY ? (Object.keys(GATE_HALL) as Gate[]).filter(g => GATE_HALL[g] === level) : []);
 

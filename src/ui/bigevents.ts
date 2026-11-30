@@ -2,19 +2,21 @@
 // play-time clock (once a second), a one-line banner with a countdown while one is on, the tap
 // bubbles over what can be tapped (a stall, the star, a broken roof, the bus), the reward with
 // the usual coins and float, and a short goodbye line at the end. Missing one is fine.
+// From City Hall level 7 a rare visitor (a balloon, a circus, a UFO) now and then takes the
+// place of one: its gift pays crystals too, with confetti and a fanfare.
 import { t } from "../i18n";
 import { BUSINESSES, coins } from "../data/tycoon";
 import { gateOpen } from "../logic/gates";
 import { earn, levelOf, perSecond } from "../logic/tycoon";
 import {
-  bigOver, bigTap, bigTapOpen, bigTick, countdown, endBig, newBig, pickBig, smallHold, startBig, BUS_MULT, FEST_MULT, STORM_RAIN_MS,
+  bigOver, bigTap, bigTapOpen, bigTick, countdown, endBig, isRare, newBig, pickBig, pickRare, rareDue, rareTick, smallHold, startBig, BUS_MULT, FEST_MULT, RARE_CRYSTALS, STORM_RAIN_MS,
   type BigKind, type BigRun, type BigTown,
 } from "../logic/bigevents";
 import type { SaveData } from "../logic/save";
 import type { Sound } from "../sound";
 import { track } from "../stats";
 import { $, openModalEl, toast, vibrate } from "./dom";
-import { burst, coinBurst, floatLabel } from "./fx";
+import { burst, coinBurst, confetti, floatLabel } from "./fx";
 import { holdPopups, popupFree } from "./popupqueue";
 
 /** What the town's 3D view does for the big events (Renderer3D). */
@@ -45,7 +47,7 @@ export interface BigHost {
 }
 
 /** The bubble on each kind's tap targets. */
-const PIN_ICON: Record<BigKind, string[]> = { festival: ["🌮", "🍕", "🧁", "🍦"], celebrity: ["⭐"], storm: ["🔨"], bus: ["🎟️"] };
+const PIN_ICON: Record<BigKind, string[]> = { festival: ["🌮", "🍕", "🧁", "🍦"], celebrity: ["⭐"], storm: ["🔨"], bus: ["🎟️"], balloon: ["🎁"], circus: ["🎪"], ufo: ["👽"] };
 /** How long the goodbye line stays. */
 const BYE_MS = 3500;
 /** When the bus's tourists reach their shops (render3d/bigevents.ts: they set off after the
@@ -96,6 +98,8 @@ export class BigEventsUI {
     }
     // (Play time counts while the town is on screen and the app is in front.)
     const playing = inCity && document.visibilityState !== "hidden";
+    // (The rare visitors' own clock, from City Hall level 7.)
+    rareTick(s.bigEvents, playing ? dt : 0, gateOpen(s, "rare"));
     if (bigTick(s.bigEvents, playing ? dt : 0, { open, calm, now, busyAt: this.busyAt })) { this.start(); return; }
     if (playing && now - this.saveAt > 20000) { this.saveAt = now; h.persist(); }
   }
@@ -105,13 +109,14 @@ export class BigEventsUI {
     const h = this.host(), s = h.save, view = h.view();
     if (this.run || !view) return false;
     const b = (s.bigEvents ??= newBig()), town = this.town();
-    const kind = want ?? pickBig(b, town);
+    const kind = want ?? (rareDue(b, gateOpen(s, "rare")) ? pickRare(b, town) : pickBig(b, town));
     if (!kind) { b.wait = 60e3; return false; }
     const now = Date.now(), run = startBig(b, kind, town, now);
     this.run = run;
     const idx = (id: string) => BUSINESSES.findIndex(x => x.id === id);
-    view.bigStart(kind, kind === "celebrity" ? run.targets.map(idx) : kind === "bus" ? run.shops.map(idx) : [], kind === "storm" ? run.targets.map(Number) : []);
-    if (kind === "storm") { h.rain(STORM_RAIN_MS + 1500); h.sound.wind(); window.setTimeout(() => h.sound.thunder(), 1200); }
+    view.bigStart(kind, kind === "celebrity" || kind === "ufo" ? run.targets.map(idx).filter(i => i >= 0) : kind === "bus" ? run.shops.map(idx) : [], kind === "storm" ? run.targets.map(Number) : []);
+    if (isRare(kind)) { h.sound.unlock(); window.setTimeout(() => h.sound.whoosh(), 400); }
+    else if (kind === "storm") { h.rain(STORM_RAIN_MS + 1500); h.sound.wind(); window.setTimeout(() => h.sound.thunder(), 1200); }
     else if (kind === "celebrity") h.sound.golden();
     else if (kind === "festival") h.sound.cheer();
     else h.sound.whoosh();
@@ -141,8 +146,8 @@ export class BigEventsUI {
       const el = document.createElement("button");
       el.type = "button";
       el.className = `big-pin big-${run.kind}`;
-      el.innerHTML = `<span aria-hidden="true">${icons[k % icons.length]}</span>${run.kind === "celebrity" || run.kind === "bus" ? `<b>${t("Tap!")}</b>` : ""}`;
-      el.setAttribute("aria-label", run.kind === "celebrity" ? t("Tap the celebrity for a tip") : run.kind === "storm" ? t("Fix this roof") : run.kind === "bus" ? t("Tap the bus for a bonus") : t("Taste the festival food"));
+      el.innerHTML = `<span aria-hidden="true">${icons[k % icons.length]}</span>${run.kind === "celebrity" || run.kind === "bus" || isRare(run.kind) ? `<b>${t("Tap!")}</b>` : ""}`;
+      el.setAttribute("aria-label", isRare(run.kind) ? t("Tap the rare visitor for a gift") : run.kind === "celebrity" ? t("Tap the celebrity for a tip") : run.kind === "storm" ? t("Fix this roof") : run.kind === "bus" ? t("Tap the bus for a bonus") : t("Taste the festival food"));
       el.hidden = true;
       el.addEventListener("click", e => { e.stopPropagation(); this.tap(k, el); });
       $("tycity").appendChild(el);
@@ -169,12 +174,14 @@ export class BigEventsUI {
     const n = bigTap(run, k, perSecond(s, now, false), now);
     if (!n) return false;
     earn(s, n);
+    const rare = isRare(run.kind);
+    if (rare) s.crystals += RARE_CRYSTALS;
     h.view()?.bigDone(k);
     h.sound.coins();
     vibrate(s.settings.vibrate, [10, 20, 10]);
     const r = (el ?? this.pins[k])?.getBoundingClientRect(), x = r ? r.left + r.width / 2 : innerWidth / 2, y = r ? r.top + r.height / 2 : innerHeight / 2;
-    coinBurst(x, y, run.kind === "celebrity" ? 10 : 6, h.coinHtml);
-    floatLabel(x, y - 36, `+${coins(n)}`, "speed");
+    coinBurst(x, y, run.kind === "celebrity" || rare ? 12 : 6, h.coinHtml);
+    floatLabel(x, y - 36, rare ? `+${coins(n)} · +${RARE_CRYSTALS} 💎` : `+${coins(n)}`, "speed");
     if (this.pins[k]) this.pins[k].hidden = true;
     if (run.kind === "celebrity") {
       // (A photo with the star: the screen flashes like a camera.)
@@ -185,6 +192,16 @@ export class BigEventsUI {
       window.setTimeout(() => f.remove(), 500);
       toast(t("📸 A selfie with the star! +{n}", { n: coins(n) }));
     } else if (run.kind === "bus") toast(t("🚌 The tour guide tips you +{n}!", { n: coins(n) }));
+    else if (rare) {
+      // (A rare one: confetti and a fanfare, and the gift said in full.)
+      confetti();
+      window.setTimeout(() => h.sound.tada(), 150);
+      vibrate(s.settings.vibrate, [20, 40, 20, 40, 30]);
+      toast(run.kind === "balloon" ? t("🎈 A gift from the balloon! +{n} and {c} crystals", { n: coins(n), c: RARE_CRYSTALS })
+        : run.kind === "circus" ? t("🎪 Front-row seats! +{n} and {c} crystals", { n: coins(n), c: RARE_CRYSTALS })
+          : t("👽 The visitors loved your city! +{n} and {c} crystals", { n: coins(n), c: RARE_CRYSTALS }));
+      track("rare_visitor", { kind: run.kind }, false);
+    }
     if (el) burst(el, 12);
     track("big_tap", { kind: run.kind }, false);
     h.persist();
@@ -208,7 +225,10 @@ export class BigEventsUI {
     const bye = run.kind === "festival" ? t("🎪 That's a wrap! See you at the next festival")
       : run.kind === "celebrity" ? (all ? t("⭐ What a photo! The star waves goodbye") : t("⭐ The star has left town"))
         : run.kind === "storm" ? (all ? t("☀️ All fixed! The town shines again") : t("☀️ The storm has passed"))
-          : t("🚌 The tourists wave goodbye!");
+            : run.kind === "balloon" ? t("🎈 The balloon drifts away over the sea")
+              : run.kind === "circus" ? t("🎪 The circus packs up for the next town")
+                : run.kind === "ufo" ? t("👽 Whoosh! The UFO zooms off to the stars")
+                  : t("🚌 The tourists wave goodbye!");
     this.setBanner(bye);
     clearTimeout(this.byeTimer);
     this.byeTimer = window.setTimeout(() => this.hideBanner(), BYE_MS);
@@ -221,6 +241,9 @@ export class BigEventsUI {
     if (run.kind === "festival") return t("🎪 Food festival! Food ×{n} · {time}", { n: FEST_MULT, time: left });
     if (run.kind === "celebrity") return t("⭐ A celebrity is in town! Tap them · {time}", { time: left });
     if (run.kind === "storm") return now < run.at + STORM_RAIN_MS ? t("🌧️ A storm is blowing through!") : t("🔨 Storm damage! Tap the roofs · {time}", { time: left });
+    if (run.kind === "balloon") return t("🎈 Rare visitor! A hot-air balloon · tap it · {time}", { time: left });
+    if (run.kind === "circus") return t("🎪 Rare visitor! The circus is in town · tap the tent · {time}", { time: left });
+    if (run.kind === "ufo") return t("👽 Rare visitor! A UFO is hovering · tap it · {time}", { time: left });
     return t("🚌 Tourists are here! Shops ×{n} · {time}", { n: BUS_MULT, time: left });
   }
   private showBanner(now: number): void { this.setBanner(this.bannerText(now)); }

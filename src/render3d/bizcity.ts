@@ -28,7 +28,9 @@ import { bandstand, blossomArch, blossomTree, festivalUmbrellas, holidayTree, la
 import { seasonInfo } from "../data/season";
 import { buildPlaced, type PlaceKit } from "./placemodels";
 import { fillLot, fillerAt, type FillKind, type FillKit } from "./lotfill";
-import { LANDMARK, SEAFRONT_PARK, districtAt, landmarkCells, shoreCell, type CityDistrict } from "./citydistricts";
+import { LANDMARK, LANDMARK_HALL, SEAFRONT_PARK, artsCells, districtAt, landmarkCells, shoreCell, type CityDistrict } from "./citydistricts";
+import { buildSkyTower, TOWER_LANDMARK } from "./skytower3d";
+import { TOWER_FLOORS } from "../logic/skytower";
 import { DISTRICT_WALK, districtLot, mergeKitModel } from "./districtdecor";
 import { lotsFor } from "../logic/props";
 import { hallNeed } from "../logic/tycoon";
@@ -465,6 +467,9 @@ export interface BizCafe {
   land?: { id: LandId; bought: boolean; sale: boolean }[];
   /** The town's properties' levels (data/props.ts), by key. */
   props?: Record<string, number>;
+  /** The Rainbow Tower in the Arts Quarter (logic/skytower.ts): floors built, a stage going
+   *  up now, finished. */
+  tower?: { floors: number; building: boolean; done: boolean };
 }
 /** A tower the player built, as the town draws it. */
 export type BizTower = NonNullable<BizCafe["starter"]>;
@@ -563,7 +568,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // (The same granite, tinted for a quarter's built lots: dark in Midtown, sandy on the
   // Seafront. It merges with the plain granite, so it costs no extra draws.)
   const plazaD: Partial<Record<CityDistrict, THREE.MeshStandardMaterial>> = {};
-  for (const [d, c] of [["midtown", "#8c919b"], ["seafront", "#f7e2b6"]] as const) { const m = own(std(c, { roughness: 0.82, map: plazaM.map })); m.userData.planar = 1 / 3.2; plazaD[d] = m; }
+  for (const [d, c] of [["midtown", "#8c919b"], ["seafront", "#f7e2b6"], ["arts", "#d9a088"]] as const) { const m = own(std(c, { roughness: 0.82, map: plazaM.map })); m.userData.planar = 1 / 3.2; plazaD[d] = m; }
   // Sidewalks: concrete slabs about 0.6 across.
   const walkTex = concreteTex();
   const walk = own(std("#ffffff", { roughness: 0.88, map: walkTex }));
@@ -2475,6 +2480,20 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     mergeStatic(ng, 0.2);
   }
   let growSpot: { x: number; z: number; zoom: number } | null = null;
+  // The Arts Quarter's own blocks (citydistricts.ts artsCells): the Rainbow Tower's, one for
+  // each of its businesses (drawn further down, with the districts' businesses) and its opera
+  // house's (a building site until City Hall level 8).
+  const artsBiz = BUSINESSES.map((b, bi) => (b.quarter === "arts" ? bi : -1)).filter(bi => bi >= 0);
+  const artsRole = new Map<string, { role: "tower" | "opera" } | { role: "biz"; bi: number }>();
+  {
+    const free = (gx: number, gz: number) => (cafe.props?.[`g:${gx},${gz}`] ?? 0) < 1 && !cafe.placed?.[`g:${gx},${gz}`];
+    const ac = artsCells(outer, hallLv, free, artsBiz.length);
+    if (ac.tower) artsRole.set(`${ac.tower[0]},${ac.tower[1]}`, { role: "tower" });
+    ac.biz.forEach((c, q) => artsRole.set(`${c[0]},${c[1]}`, { role: "biz", bi: artsBiz[q] }));
+    if (ac.opera) artsRole.set(`${ac.opera[0]},${ac.opera[1]}`, { role: "opera" });
+  }
+  const artsLots: { bi: number; x: number; z: number; rot: number; n: number }[] = [];
+  let towerSpot: { x: number; z: number } | null = null;
   // The city grid's blocks: a building on each (rising with the city's rank, tallest nearest
   // the middle) and a little park now and then (the City Hall keeps its own square).
   if (outer.length) {
@@ -2488,7 +2507,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const emptyRank = new Map<string, number>();
     for (const cell of outer) {
       const key = `g:${cell[0]},${cell[1]}`;
-      if (Math.abs(cell[0] * 73856093 ^ cell[1] * 19349663) % 6 === 0 || (cafe.props?.[key] ?? 0) >= 1 || cafe.placed?.[key]) continue;
+      if (Math.abs(cell[0] * 73856093 ^ cell[1] * 19349663) % 6 === 0 || (cafe.props?.[key] ?? 0) >= 1 || cafe.placed?.[key] || artsRole.has(`${cell[0]},${cell[1]}`)) continue;
       emptyRank.set(key, emptyRank.size);
     }
     outer.forEach((cell, k) => {
@@ -2519,6 +2538,30 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         // (The kit model's parts folded together: a few draws, not one per part.)
         for (const ch of lg.children) if (ch.userData.dynamic) mergeKitModel(ch);
         sightAt(x, z, top, lm.sight, `g${cell[0]},${cell[1]}`);
+        return;
+      }
+      const art = artsRole.get(`${cell[0]},${cell[1]}`);
+      if (art) {
+        // (Its sidewalk dressed like the rest of the Arts Quarter's.)
+        districtLot(P, "arts", h, 1, distKit);
+        if (art.role === "biz") { artsLots.push({ bi: art.bi, x, z, rot: lg.rotation.y, n: h }); return; }
+        if (art.role === "opera") {
+          if (hallLv >= LANDMARK_HALL.arts) { const top = buildPlaced(lg, "opera", placeKit, h); sightAt(x, z, top, LANDMARK.arts.sight, `g${cell[0]},${cell[1]}`); }
+          else fillLot(P, "site", h, fillKit);
+          return;
+        }
+        // The Rainbow Tower: its own group (the crane moves), its static parts folded together.
+        const tw = cafe.tower ?? { floors: 0, building: true, done: false }, tg = new THREE.Group();
+        tg.position.set(x, 0.2, z);
+        g.add(tg);
+        const built = buildSkyTower(tg, tw.floors, tw.building, tw.done, TOWER_FLOORS, { c: (c, r = 0.7, m = 0) => mats.c(c, r, m), glass: winMat, lamp: lampMat });
+        const dyn = tg.children.filter(o => o.userData.dynamic);
+        for (const o of dyn) tg.remove(o);
+        mergeKitModel(tg);
+        for (const o of dyn) tg.add(o);
+        if (built.tick) { const f = built.tick; townTicks.push(t => f(t)); }
+        sightAt(x, z, built.top, "skytower", "skytower");
+        towerSpot = { x, z };
         return;
       }
       if (h % 6 === 0 && (h >> 3) % 3 !== 0) {
@@ -3188,6 +3231,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const rank = cafe.rank ?? 0;
   const landmarks: Record<number, () => { x: number; z: number; zoom?: number }> = {};
   if (growSpot) { const gs = growSpot; landmarks[50] = () => gs; }
+  { const ts = towerSpot as { x: number; z: number } | null; if (ts) landmarks[TOWER_LANDMARK] = () => ({ x: ts.x, z: ts.z, zoom: 1.5 }); }
   const outward = (u: number, out: THREE.Vector3, d: THREE.Vector3) => {
     carPath.at(u, out, d);
     const nx = d.z, nz = -d.x, sgn = (out.x - cx) * nx + (out.z - cz) * nz > 0 ? 1 : -1;
@@ -3473,6 +3517,18 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     void n;
     return top;
   };
+  // The Arts Quarter's businesses on their blocks of the city grid (a lot for lease once one
+  // can be opened, a building site before then).
+  for (const al of artsLots) {
+    const lot = lots[al.bi], bz = BUSINESSES[al.bi], lg = new THREE.Group();
+    lg.position.set(al.x, 0.2, al.z);
+    lg.rotation.y = al.rot;
+    g.add(lg);
+    // (A site still has its spot: the lock over it says which City Hall level opens it.)
+    if (!lot || lot.state === "locked") { fillLot((geo, m) => lg.add(new THREE.Mesh(geo, m)), "site", al.n, fillKit); bizSpots[al.bi] = { x: al.x, z: al.z, y: 0, top: 1.0 }; continue; }
+    const top = districtBiz(lg, lot, bz.id, lot.c || bz.color[0], al.n);
+    bizSpots[al.bi] = { x: al.x, z: al.z, y: 0, top };
+  }
   const townC = (() => { const h = islandOutline(ISLAND_PAD, true); return { x: h.reduce((a, p) => a + p[0], 0) / h.length, z: h.reduce((a, p) => a + p[1], 0) / h.length }; })();
   let resortSea: THREE.Material | null = null, canalWater: THREE.Material | null = null;
   (cafe.land ?? []).forEach(({ id, bought, sale }) => {

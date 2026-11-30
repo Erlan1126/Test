@@ -17,6 +17,7 @@ import { normalizePlaced, type PlacedState } from "./placedecor";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
 import { normalizeBig, type BigSave } from "./bigevents";
+import { normalizeTower, type TowerSave } from "./skytower";
 import { OLD_FEATURE_TOWERS } from "./features";
 import { newIsle, normalizeIsle, normalizeIslands, type IsleState } from "./island";
 import { ECONOMY, newTycoon, stageOf, type CompanyGoal, type TycoonState } from "./tycoon";
@@ -163,6 +164,8 @@ export interface SaveData {
   contestPaid?: number[];
   /** Buildaroo: the big town events' timer and boost (logic/bigevents.ts); undefined before the first. */
   bigEvents?: BigSave;
+  /** Buildaroo: the Rainbow Tower going up from City Hall level 7 (logic/skytower.ts); undefined before. */
+  skytower?: TowerSave;
   /** Buildaroo: islands finished and started over (logic/island.ts); missing on older saves (0). */
   islands?: number;
   /** Buildaroo: this island's own record (logic/island.ts); missing on older saves. */
@@ -457,6 +460,7 @@ export function normalize(raw: unknown): SaveData {
     advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
     bigEvents: normalizeBig(r.bigEvents),
+    skytower: normalizeTower(r.skytower),
     islands: normalizeIslands(r.islands),
     isle: normalizeIsle(r.isle, num(obj(r.tycoon).lifetime, 0, 0, 1e300)),
     bonusMarks: Array.isArray(r.bonusMarks) ? strList(r.bonusMarks).filter(k => /^(g:\d{1,2}:\d|d:[a-z]{1,16})$/.test(k)).slice(0, 40) : undefined,
