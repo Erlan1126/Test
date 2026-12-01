@@ -18,7 +18,9 @@ import { genBuilding, type GenKit } from "./propgen";
 import { HAS_CITY } from "../edition";
 import { PROP_PEOPLE } from "../data/props";
 import { hydrant, mailbox, plazaPiece, roundCenter, seatPiece, type DecoKit } from "./streetdecor";
-import { NatureBatch, gardenGeometry, natureMaterial, treeGeo, type TreeKind } from "./trees";
+import { NatureBatch, gardenGeometry, natureMaterial, setTreeSwap, treeGeo, type TreeKind } from "./trees";
+import { isleSpot } from "./islelook";
+import type { IsleNow } from "../data/isles";
 import { buildCityHall } from "./cityhall";
 import { ALL, BEACH, C, CELLS, CITY_LOTS, DIST_GAP, DIST_H, DIST_N, CIVIC, CIVIC_IN, HALL_PLAZA, HALL_SCALE, ISLAND_PAD, NEIGH, NEIGH_PARK, OFF, PARKS, PLAZA, PLOT, cellXZ, distEdge, grow, hallSpot, insidePoly, isCivic, onHall, growGrid, landJoin, landPrev, landSpot, makeOutline } from "./townplan";
 export { CITY_LOTS, landJoin, landPrev, landSpot };
@@ -473,6 +475,9 @@ export interface BizCafe {
   /** The Rainbow Tower in the Arts Quarter (logic/skytower.ts): floors built, a stage going
    *  up now, finished. */
   tower?: { floors: number; building: boolean; done: boolean };
+  /** A later island's look (data/isles.ts): its ground, trees, water and signature spot.
+   *  Null on the first island, which looks as it always has. */
+  isle?: IsleNow | null;
 }
 /** A tower the player built, as the town draws it. */
 export type BizTower = NonNullable<BizCafe["starter"]>;
@@ -523,6 +528,12 @@ export interface Sight { x: number; z: number; y: number; top: number; kind: str
 export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown: string[] = [], cafe: BizCafe = { starter: null, terrace: 0, contract: 0 }): BizCity {
   setLand((cafe.land ?? []).filter(l => l.bought).map(l => LAND.findIndex(x => x.id === l.id)).filter(k => k >= 0), cafe.grow ?? 0,
     (cafe.land ?? []).filter(l => l.sale && !l.bought).map(l => LAND.findIndex(x => x.id === l.id)).filter(k => k >= 0));
+  // A later island's own colours and trees (none on the first island).
+  const isle = cafe.isle ?? null;
+  setTreeSwap(isle?.trees ?? null);
+  if (isle) st = { ...st, lawn: isle.lawn, rock: isle.rock, dirt: isle.dirt, leaf: isle.leaf, trunk: isle.trunk };
+  /** Water tinted toward the island's own (a later island). */
+  const isleWater = <M extends THREE.MeshStandardMaterial>(m: M): M => { if (isle) { m.color.lerp(new THREE.Color(isle.water), 0.6); m.emissive.lerp(new THREE.Color(isle.water).multiplyScalar(0.35), 0.5); } return m; };
   const g = new THREE.Group();
   const sightSpots: Sight[] = [];
   const sightAt = (x: number, z: number, top: number, kind: string, key: string, y = 0) => { sightSpots.push({ x, z, y, top, kind, key }); };
@@ -588,18 +599,18 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const bendPts = new Set<THREE.Material>([curb, walk, ...Object.values(walkD)]);
   // The same real lawn as the tower's island: sunny and lush patches, mowing stripes and
   // thousands of blades, laid flat in world units so it never stretches.
-  const lawnTex = lawnTexture({ id: "meadow", lawn: st.lawn } as unknown as Parameters<typeof lawnTexture>[0]);
+  const lawnTex = lawnTexture({ id: isle?.ground === "snow" ? "snow" : isle?.ground === "sand" ? "desert" : "meadow", lawn: st.lawn } as unknown as Parameters<typeof lawnTexture>[0]);
   lawnTex.wrapS = lawnTex.wrapT = THREE.RepeatWrapping; lawnTex.userData.own = true;
   const verge = own(std("#ffffff", { roughness: 0.95, map: lawnTex }));
   // (A touch deeper and less saturated than the lawn's own colour: a real, kept lawn.)
-  const grass = own(std("#c2d4b4", { roughness: 0.95, map: lawnTex }));
-  const grass2 = own(std("#b6c9a8", { roughness: 0.95, map: lawnTex }));
+  const grass = own(std(isle?.grass[0] ?? "#c2d4b4", { roughness: 0.95, map: lawnTex }));
+  const grass2 = own(std(isle?.grass[1] ?? "#b6c9a8", { roughness: 0.95, map: lawnTex }));
   streetUV.set(verge, 1 / 14).set(grass, 1 / 14).set(grass2, 1 / 14);
   // Garden paths and yards: the same stone, a little warmer.
   const pave = own(std("#f4ece0", { roughness: 0.78, map: plazaTex() }));
   pave.userData.planar = 1 / 2.4;
   streetUV.set(pave, 1 / 2.4);
-  const water = own(std("#5fc2ff", { roughness: 0.14, metalness: 0.0, emissive: 0x2a6fbf, emissiveIntensity: 0.06 }));
+  const water = isleWater(own(std("#5fc2ff", { roughness: 0.14, metalness: 0.0, emissive: 0x2a6fbf, emissiveIntensity: 0.06 })));
   fx.ground(verge); fx.ground(grass); fx.ground(grass2); fx.ground(earth, 0.6); fx.water(water);
   fx.street(road); fx.street(walk); fx.street(pave); fx.street(curb);
   for (const m of Object.values(walkD)) fx.street(m);
@@ -1186,6 +1197,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         const tx = hx + sx * (LAWN / 2 - 0.75), tz = hz + sz * (LAWN / 2 - 0.75);
         tree(tx, tz, 0.95, 0.26);
       }
+      // A later island's signature spot on the lawn in front (islelook.ts).
+      if (isle) {
+        const tk = isleSpot(isle.id, g, hx + LAWN / 4 + 0.15, 0.26, hz + LAWN / 2 - 0.62, own, (kind, x, z, s, seed) => { blob(x, z, 0.5 * s, 0.26); nature.tree(kind, x, 0.26, z, s, seed); }, water);
+        if (tk) townTicksEarly.push(tk);
+      }
     }
     const goldM = mats.gold;
     // The building itself: real architecture, growing with the hall's level (cityhall.ts).
@@ -1517,11 +1533,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const shoreIn = grow(hull, -0.22);
   const sandPoly = clipZ(clipZ(shoreIn, beachZ - 0.05, true), zShore - 0.4, false);
   const seaPoly = clipZ(shoreIn, zShore, true);
-  const sandM = own(std("#f3dca4", { roughness: 1 }));
-  const wetSandM = own(std("#dcc28a", { roughness: 0.9 }));
-  const seaM = own(std("#2aa6e6", { roughness: 0.12, metalness: 0.05, emissive: 0x0a4a8a, emissiveIntensity: 0.05 }));
+  const sandM = own(std(isle?.sand ?? "#f3dca4", { roughness: 1 }));
+  const wetSandM = own(std(isle ? new THREE.Color(isle.sand).multiplyScalar(0.88) : "#dcc28a", { roughness: 0.9 }));
+  const seaM = isleWater(own(std("#2aa6e6", { roughness: 0.12, metalness: 0.05, emissive: 0x0a4a8a, emissiveIntensity: 0.05 })));
   seaM.userData.dynamic = true;
-  const shallowM = own(std("#8fd6f5", { roughness: 0.12, metalness: 0.05, emissive: 0x1a5a9a, emissiveIntensity: 0.05 }));
+  const shallowM = isleWater(own(std("#8fd6f5", { roughness: 0.12, metalness: 0.05, emissive: 0x1a5a9a, emissiveIntensity: 0.05 })));
   shallowM.userData.dynamic = true;
   fx.water(seaM, true); fx.water(shallowM, true); fx.ground(sandM, 0.5); fx.ground(wetSandM, 0.4);
   let beachLive = (_t: number, _night: number, _live?: BizLive) => {};
@@ -1533,7 +1549,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     slab(seaPoly, 0.08, 0.035, seaM);
     slab(clipZ(seaPoly, zShore - 0.9, false), 0.02, 0.045, shallowM);
     // Deeper water further out, and glints of light on the waves.
-    const deepM = own(std("#1a7fd0", { roughness: 0.1, metalness: 0.05, emissive: 0x062a5a, emissiveIntensity: 0.05 }));
+    const deepM = isleWater(own(std("#1a7fd0", { roughness: 0.1, metalness: 0.05, emissive: 0x062a5a, emissiveIntensity: 0.05 })));
     fx.water(deepM, true);
     slab(clipZ(grow(seaPoly, -0.6), zShore - 3.2, true), 0.02, 0.042, deepM);
     const glintM = own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));

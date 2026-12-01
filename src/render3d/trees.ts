@@ -7,7 +7,18 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { slimGeometry } from "./world";
 
-export type TreeKind = "oak" | "pine" | "cypress" | "birch" | "cherry" | "maple" | "palm" | "apple";
+export type TreeKind = "oak" | "pine" | "cypress" | "birch" | "cherry" | "maple" | "palm" | "apple" | "cactus" | "aspen";
+
+// ---- An island's own trees (data/isles.ts): every tree the town asks for can be swapped for
+// one that suits the island (pines in the snow, cacti in the canyon). Set before the town is
+// built; null on the first island. ----
+let swap: Partial<Record<TreeKind, TreeKind[]>> | null = null;
+export function setTreeSwap(s: Partial<Record<TreeKind, TreeKind[]>> | null): void { swap = s; }
+/** The tree that stands in for `kind` on this island (picked steadily by `seed`). */
+export function swapTree(kind: TreeKind, seed: number): TreeKind {
+  const list = swap?.[kind];
+  return list?.length ? list[Math.abs(Math.round(seed * 7 + seed * seed * 3)) % list.length] : kind;
+}
 export type GardenKind = "bush" | "flowerbush" | "hedge" | "bed" | "topiary" | "lamp" | "bench" | "pot";
 
 /** A small, steady random (the same tree always looks the same). */
@@ -216,6 +227,21 @@ export function treeGeometry(kind: TreeKind, seed = 1, s = 1, lite = false): THR
   switch (kind) {
     case "oak": broadleaf(0.75, 0.1, 4, 0.5, 0.75, 0.85, 0.36, 16, 0.42, "#24521f", "#8fc456"); break;
     case "maple": broadleaf(0.8, 0.09, 4, 0.48, 0.7, 0.8, 0.34, 16, 0.4, "#8a2a12", "#ffa236"); break;
+    // (Autumn gold: an aspen's yellow crown on a pale trunk.)
+    case "aspen": broadleaf(0.85, 0.08, 4, 0.44, 0.6, 0.75, 0.32, 15, 0.38, "#a06a10", "#ffd84a", ["#b8b0a0", "#e8e2d4"]); break;
+    case "cactus": {
+      // A saguaro: a ribbed trunk and two arms, in a few simple capsules.
+      const green: [string, string] = ["#2f6a34", "#6aaa52"];
+      const cap = (rad: number, len: number, x: number, y: number, rz = 0) => parts.push(finish(new THREE.CapsuleGeometry(rad, len, 3, 8).rotateZ(rz).translate(x, y, 0), R_PLAIN, green[0], green[1], r, 0.05));
+      const h = 1.3 + r() * 0.4;
+      cap(0.13, h, 0, h / 2 + 0.1);
+      const a1 = 0.55 + r() * 0.3, a2 = 0.75 + r() * 0.3;
+      cap(0.085, 0.22, 0.17, a1, Math.PI / 2); cap(0.085, 0.4, 0.3, a1 + 0.22);
+      cap(0.08, 0.2, -0.16, a2, Math.PI / 2); cap(0.08, 0.32, -0.28, a2 + 0.18);
+      // A pink flower on top.
+      parts.push(finish(new THREE.IcosahedronGeometry(0.06, 0).translate(0, h + 0.27, 0), R_PLAIN, "#ff6fae", "#ffb0d0", r, 0.03));
+      break;
+    }
     case "cherry": {
       broadleaf(0.6, 0.08, 4, 0.55, 0.95, 0.85, 0.32, 15, 0.38, "#e0709c", "#ffd8e8", ["#3a2420", "#6a443a"]);
       // Petals on the grass round it.
@@ -404,6 +430,7 @@ const shapeCache = new Map<string, THREE.BufferGeometry>();
 
 /** One tree's geometry, placed (for code that adds meshes its own way). */
 export function treeGeo(kind: TreeKind, x: number, y: number, z: number, s: number, seed: number): THREE.BufferGeometry {
+  kind = swapTree(kind, seed);
   const v = Math.abs(Math.round(seed)) % 4, key = `tl|${kind}|${v}`;
   let base = shapeCache.get(key);
   if (!base) { base = treeGeometry(kind, 3 + v * 11, 1, true); shapeCache.set(key, base); }
@@ -414,6 +441,7 @@ export function treeGeo(kind: TreeKind, x: number, y: number, z: number, s: numb
 /** One tree as its own mesh (with the given shared material): for groups that mergeStatic
  *  later merges, so a whole block of them still draws once. */
 export function treeMesh(kind: TreeKind, x: number, y: number, z: number, s: number, seed: number, mat: THREE.Material): THREE.Mesh {
+  kind = swapTree(kind, seed);
   const v = Math.abs(Math.round(seed)) % 4, key = `t|${kind}|${v}`;
   let base = shapeCache.get(key);
   if (!base) { base = treeGeometry(kind, 3 + v * 11); shapeCache.set(key, base); }
@@ -431,6 +459,7 @@ export class NatureBatch {
     this.geos.push(base.clone().rotateY(ry).scale(s, s, s).translate(x, y, z));
   }
   tree(kind: TreeKind, x: number, y: number, z: number, s: number, seed: number, lite = true): void {
+    kind = swapTree(kind, seed);
     const v = Math.abs(Math.round(seed)) % 4, key = `${lite ? "tl" : "t"}|${kind}|${v}`;
     let base = shapeCache.get(key);
     if (!base) { base = treeGeometry(kind, 3 + v * 11, 1, lite); shapeCache.set(key, base); }

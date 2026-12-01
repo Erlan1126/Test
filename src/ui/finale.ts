@@ -14,6 +14,7 @@ import { HALL_TITLES, LAST_HALL } from "../data/story";
 import { addPlay, cityComplete, cityStats, newIsland } from "../logic/island";
 import { gemPct, movePlan, movesMade } from "../logic/prestige";
 import { islandOpen } from "../logic/gates";
+import { isleNext, isleNow } from "../logic/isles";
 import type { SaveData } from "../logic/save";
 import type { Sound } from "../sound";
 import { track } from "../stats";
@@ -112,8 +113,10 @@ export function offerIsland(host: FinaleHost): void {
   const s = host.save;
   if (!islandOpen(s)) return;
   host.sound.click();
-  const p = movePlan(s, true);
-  const rows = `<li class="fin-bonus"><span>${badgeHtml(s, s.tycoon.gems + p.gems, 1)}</span><div><b>${esc(t("+{n} Sky Gems", { n: fmt(p.gems) }))}</b><small>${esc(t("{a} for your earnings, {b} for finishing the story", { a: fmt(p.earned), b: fmt(p.bonus) }))}</small><small>${esc(p.before ? t("Every business: +{pct}% for good (+{now}% now)", { pct: p.after, now: p.before }) : t("Every business: +{pct}% for good", { pct: p.after }))}</small></div></li>
+  const p = movePlan(s, true), next = isleNext(s);
+  // (Where the ship goes: the next island's name, look and what's special there.)
+  const where = next ? `<li class="fin-next" data-isle="${next.id}"><i aria-hidden="true">${next.icon}</i><div><b>${esc(t("Next: {name}", { name: `${t(next.name)} ${next.icon}` }))}</b><small>${esc(t(next.tag))}</small></div></li>` : "";
+  const rows = `${where}<li class="fin-bonus"><span>${badgeHtml(s, s.tycoon.gems + p.gems, 1)}</span><div><b>${esc(t("+{n} Sky Gems", { n: fmt(p.gems) }))}</b><small>${esc(t("{a} for your earnings, {b} for finishing the story", { a: fmt(p.earned), b: fmt(p.bonus) }))}</small><small>${esc(p.before ? t("Every business: +{pct}% for good (+{now}% now)", { pct: p.after, now: p.before }) : t("Every business: +{pct}% for good", { pct: p.after }))}</small></div></li>
     <li class="fin-keep"><b>${esc(t("You keep"))}</b><span>${esc(t("Sky Crystals and gems, decorations, trophies, the building book and album, advisors and settings"))}</span></li>
     <li class="fin-reset"><b>${esc(t("Starts over"))}</b><span>${esc(t("Cash, businesses, managers, homes, districts and the City Hall, from a little hamlet"))}</span></li>`;
   mayorPanel(t("Sail to a new island?"), t("A fresh town, a new name and my whole story again, only faster this time."), rows, t("Set sail!"), () => sail(host), t("Not yet"), "fin-card");
@@ -130,7 +133,8 @@ function sail(host: FinaleHost): void {
   host.sound.unlock();
   if (!stillMotion()) { confetti(); fireworks(2, () => host.sound.firework()); }
   window.setTimeout(() => {
-    mayorPanel(t("Welcome to your new island!"), hallBeat(s, 1), `<li class="fin-badge-row">${badgeHtml(s)}<span>${esc(t("Every business earns +{pct}% for good", { pct }))}</span></li>`, t("Let's build!"), () => host.refresh(), "", "fin-card");
+    const isle = isleNow(s);
+    mayorPanel(isle ? t("Welcome to {name}!", { name: t(isle.name) }) : t("Welcome to your new island!"), hallBeat(s, 1), `<li class="fin-badge-row">${badgeHtml(s)}<span>${esc(t("Every business earns +{pct}% for good", { pct }))}</span></li>`, t("Let's build!"), () => host.refresh(), "", "fin-card");
   }, 900);
 }
 
