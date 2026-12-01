@@ -235,6 +235,45 @@ export function onAppHidden(fn: () => void): void {
   void CapApp.addListener("pause", fn);
 }
 
+/** Runs `fn` each time the app comes back from the background. */
+export function onAppShown(fn: () => void): void {
+  if (!isNative()) return;
+  void CapApp.addListener("resume", fn);
+}
+
+// ---------- Buildaroo's reminders (planned in logic/notify.ts, worded in ui/reminders.ts) ----------
+
+/** Whether the phone lets the game show notifications ("prompt": not asked yet). */
+export async function notifyPermission(): Promise<"granted" | "denied" | "prompt" | "web"> {
+  if (!isNative()) return "web";
+  try {
+    const p = await LocalNotifications.checkPermissions();
+    return p.display === "granted" ? "granted" : p.display === "denied" ? "denied" : "prompt";
+  } catch { return "denied"; }
+}
+
+/** Asks the phone for permission (the system dialog; on Android 13+ the POST_NOTIFICATIONS one). */
+export async function askNotifyPermission(): Promise<boolean> {
+  if (!isNative()) return false;
+  const p = await LocalNotifications.requestPermissions().catch(() => ({ display: "denied" }));
+  return p.display === "granted";
+}
+
+/** Cancels every reminder waiting on the phone (the tower game's too), then plans `list`. */
+export async function replaceNotifications(list: { id: number; title: string; body: string; at: number }[]): Promise<void> {
+  if (!isNative()) return;
+  try {
+    const pending = await LocalNotifications.getPending();
+    const ids = new Set([...pending.notifications.map(n => Number(n.id)), ...REMINDER_IDS, ...EXTRA_IDS]);
+    await LocalNotifications.cancel({ notifications: [...ids].map(id => ({ id })) });
+    if (!list.length || (await notifyPermission()) !== "granted") return;
+    // Android 8+: its own "Reminders" channel, so the phone's settings say what it is.
+    const android = platform() === "android";
+    if (android) await LocalNotifications.createChannel({ id: "reminders", name: t("Reminders"), importance: 3 }).catch(() => {});
+    await LocalNotifications.schedule({ notifications: list.map(n => ({ id: n.id, title: n.title, body: n.body, channelId: android ? "reminders" : undefined, schedule: { at: new Date(n.at), allowWhileIdle: true } })) });
+  } catch { /* notifications unavailable */ }
+}
+
 // ---------- Save backup ----------
 
 // Phones can clear a web view's storage when space runs low, so the apps keep a second

@@ -40,4 +40,12 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Buildaroo's reminders (local notifications, see launch/NOTIFICATIONS.md). The
+         notifications plugin's own manifest already merges these in; they're listed here so
+         it's plain what the app asks for. POST_NOTIFICATIONS is the Android 13+ runtime
+         permission, asked only after the in-game "Want a heads-up?" card. No
+         SCHEDULE_EXACT_ALARM: reminders don't need to be exact (Play allows it only for
+         alarm and calendar apps), so they're planned with a margin before the quiet hours. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 </manifest>

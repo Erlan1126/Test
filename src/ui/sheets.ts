@@ -1,4 +1,5 @@
 // The pop-up sheets: skins, star shop, challenges, profile, settings and the daily gift.
+import { renderReminderSettings } from "./reminders";
 import { setSkyMode } from "../render/scenery";
 import { GAME_NAME, HAS_CITY, playerStarted } from "../edition";
 import { townPeople } from "../logic/props";
@@ -833,6 +834,7 @@ export class Sheets {
     document.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.lang === st.lang)));
     $("restore-purchases").hidden = !this.host.payments?.restore;
     $("terms-link").hidden = platform() !== "ios";
+    renderReminderSettings(this.save);
   }
 
   openSettings(): void {
