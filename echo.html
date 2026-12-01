@@ -13,10 +13,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Lumen Rush">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@1,500&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="echo/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* Inter (SIL Open Font License, echo/fonts/OFL.txt), served with the game so it works offline and
+     nothing is fetched from other sites. One variable file covers every weight. */
+  @font-face { font-family: "Inter"; font-style: normal; font-weight: 300 800; font-display: swap; src: url(echo/fonts/inter-latin.woff2) format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: "Inter"; font-style: normal; font-weight: 300 800; font-display: swap; src: url(echo/fonts/inter-latin-ext.woff2) format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
   :root {
     --ink: #e9f3ff;
     --dim: #8ea3c8;
@@ -130,6 +134,17 @@
   .set-group h3 { margin: 10px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan); opacity: 0.8; }
   .set-group .set:last-of-type { border-bottom: 0; }
   details.backup { padding: 10px 0; }
+  .about p { margin: 8px 2px 10px; font-size: 14px; line-height: 1.45; color: var(--dim); }
+  .about p b { color: var(--ink); font-weight: 600; }
+  .about a { color: var(--acc, #8be9ff); }
+  .about .credits { font-size: 12px; opacity: 0.8; }
+  /* The ending: dawn over the whole city after the last stage. */
+  .chap-intro.dawn { background: linear-gradient(180deg, #2b2a5e 0%, #a75d7a 42%, #ffb27a 72%, #ffe3a8 100%); }
+  .chap-intro.dawn .ci-card h2 { text-shadow: 0 0 40px rgba(255,240,200,0.9); }
+  .chap-intro.dawn .ci-card p, .chap-intro.dawn .ci-card small { color: rgba(30,18,40,0.85); text-shadow: none; }
+  .chap-intro.dawn .ci-homes { color: #4a2440; }
+  .ci-credits { font-size: 12px; line-height: 1.5; color: rgba(30,18,40,0.7); }
+  .ci-credits[hidden] { display: none; }
   details.backup summary { cursor: pointer; font-size: 16px; list-style: none; display: flex; justify-content: space-between; }
   details.backup summary::after { content: "›"; color: var(--dim); transition: transform 0.2s; }
   details.backup[open] summary::after { transform: rotate(90deg); }
@@ -143,6 +158,15 @@
   .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
   .toggle[aria-pressed=true] { background: #4fc4ee; }
   .toggle[aria-pressed=true]::after { transform: translateX(22px); }
+  .lk-try { margin-top: 8px; padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(139,233,255,0.45); background: rgba(139,233,255,0.1); color: #bff4ff; font: 700 13px/1 inherit; font-family: inherit; }
+  .chip-set { flex: none; min-width: 64px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font: 700 14px/1 inherit; font-family: inherit; font-variant-numeric: tabular-nums; }
+  /* Larger text (Settings > Accessibility): the small print grows; nothing goes below 14 px. */
+  body.bigtext .set small, body.bigtext .hero-text span, body.bigtext .hero-text small, body.bigtext .home-meta, body.bigtext .tile small, body.bigtext .list2 li small, body.bigtext .sh-sub,
+  body.bigtext .ro-stats span, body.bigtext .ro-daily, body.bigtext .card2 .info, body.bigtext .about p, body.bigtext .pz-goals li, body.bigtext .st-person small, body.bigtext .home-best span,
+  body.bigtext #shopList .lk-tile small, body.bigtext .dist-head span, body.bigtext .season p, body.bigtext .cal div, body.bigtext .chip2 { font-size: 15px; }
+  body.bigtext .run-hud .sub { font-size: 16px; }
+  body.bigtext .st-person span, body.bigtext .ci-card p { font-size: 19px; }
+  body.bigtext .op-cap { font-size: 23px; }
   [hidden] { display: none !important; }
   .tabs { display: flex; gap: 6px; justify-content: center; margin-bottom: 4px; }
   .backup { display: flex; flex-direction: column; gap: 8px; padding: 12px 2px; border-bottom: 1px solid rgba(126, 232, 255, 0.08); text-align: left; }
@@ -219,7 +243,11 @@
   .wordmark { font-weight: 800; font-size: 17px; letter-spacing: 0.42em; padding-left: 2px; background: linear-gradient(90deg, #fff 0%, #fff 40%, #8be9ff 50%, #fff 60%, #fff 100%); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 5s linear infinite; filter: drop-shadow(0 0 12px rgba(139,233,255,0.35)); }
   .wordmark b { font-weight: 800; color: transparent; }
   @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -200% 0; } }
-  .home-chips { display: flex; gap: 6px; align-items: center; }
+  .home-chips { display: flex; gap: 6px; align-items: center; flex: none; }
+  /* Narrow phones: the wordmark gives way so the chips and Settings always fit. */
+  .home-top { gap: 8px; } .home-top .wordmark { min-width: 0; white-space: nowrap; overflow: hidden; }
+  @media (max-width: 430px) { .home-top .wordmark { font-size: 15px; letter-spacing: 0.17em; } .home-chips { gap: 5px; } .home-chips .chip2 { padding: 0 9px; } }
+  @media (max-width: 370px) { .home-top .wordmark { font-size: 13px; letter-spacing: 0.1em; } .home-chips .icon2 { width: 34px; height: 34px; } #looksBtn { display: none; } /* (the Locker is in the tab bar too) */ }
   .chip2 { height: 34px; padding: 0 12px; border-radius: 99px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--txt); font-variant-numeric: tabular-nums; }
   .chip2 .ic { color: var(--gold2); }
   .icon2 { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--txt); position: relative; }
@@ -235,7 +263,7 @@
   .hero-win::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 60%, rgba(255,200,120,0.35), transparent 60%); animation: flicker 3.2s ease-in-out infinite; }
   @keyframes flicker { 0%,100% { opacity: 0.15; } 45% { opacity: 0.6; } 50% { opacity: 0.25; } 55% { opacity: 0.55; } }
   .hero-text { display: flex; flex-direction: column; min-width: 0; text-align: left; }
-  .hero-text small { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,217,138,0.8); }
+  .hero-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255,217,138,0.8); }
   .hero-text b { font-size: 18px; font-weight: 800; color: #fff; margin: 2px 0; }
   .hero-text span { font-size: 12px; color: var(--mut); font-style: italic; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .hero-ring { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#ffd98a calc(var(--p) * 1%), rgba(255,255,255,0.08) 0); box-shadow: 0 0 22px rgba(255,190,90,0.25); }
@@ -253,7 +281,7 @@
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
   .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 10px 12px 11px; border-radius: 18px; border: 1px solid var(--edge); background: rgba(18,21,32,0.88); color: var(--txt); font: inherit; text-align: left; overflow: hidden; transition: transform 0.12s; }
   .tile:active { transform: scale(0.95); }
-  .tile.locked { opacity: 0.55; filter: grayscale(0.6); } .tile.locked b::after { content: " 🔒"; font-size: 11px; }
+  .tile.locked { opacity: 0.55; filter: grayscale(0.6); } #hardBtn.free { opacity: 1; filter: none; } #hardBtn.free b::after { content: none; } .tile.locked b::after { content: ""; display: inline-block; width: 11px; height: 11px; margin-left: 5px; vertical-align: 0; background: currentColor; opacity: 0.75; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2.5' fill='black'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2.5' fill='black'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/contain no-repeat; }
   .tile b { font-size: 15px; font-weight: 800; } .tile small { font-size: 11px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .tile-art { height: 34px; width: 100%; display: flex; align-items: flex-end; gap: 3px; margin-bottom: 6px; }
   .t-city { background: linear-gradient(180deg, rgba(255,190,100,0.16), rgba(18,21,32,0.9)); }
@@ -341,7 +369,7 @@
   .op-skip { position: absolute; top: calc(16px + var(--top)); right: 16px; padding: 8px 14px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.3); color: rgba(255,255,255,0.75); font: inherit; font-size: 13px; }
   .op-go { position: relative; width: min(320px, 100%); animation: rise 0.6s ease both; }
   .shop-upg { display: grid !important; grid-template-columns: 44px 1fr auto; gap: 12px; }
-  .shop-upg .ui { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.25), rgba(255,255,255,0.04)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+  .shop-upg .ui { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; color: var(--acc); background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.25), rgba(255,255,255,0.04)); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
   .shop-upg .lv { display: flex; gap: 4px; margin-top: 6px; } .shop-upg .lv i { width: 22px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12); } .shop-upg .lv i.on { background: linear-gradient(90deg, #ffd98a, #ffb84d); box-shadow: 0 0 6px rgba(255,184,77,0.6); }
   .shop-upg small b { color: #8dff9a; font-weight: 700; }
   #shopList li.dawn { flex-direction: column; align-items: stretch; gap: 8px; background: linear-gradient(135deg, rgba(255,190,90,0.10), rgba(139,233,255,0.06)); }
@@ -421,10 +449,15 @@
   .run-hud .sub { justify-content: center; gap: 8px; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--gold2); }
   .run-hud .sub span { padding: 2px 8px; border-radius: 99px; background: rgba(0, 0, 0, 0.3); }
   .run-hud .sub span:empty { display: none; }
+  .run-hud .sub { flex-wrap: wrap; row-gap: 4px; } .run-hud .sub span { white-space: nowrap; } .run-hud .hud-mid { min-width: 0; }
+  @media (max-width: 400px) { .run-hud .sub { gap: 5px; font-size: 12px; } .run-hud .sub span { padding: 2px 6px; } }
   #runLights { color: var(--gold2); } #runMult { color: var(--acc); } #runPower { color: #ffb3d6; }
   body.inrun .run-hud { padding-top: calc(40px + var(--top)); }
   .hearts { display: flex; gap: 6px; margin-top: 10px; font-size: 0; }
   .hearts i { width: 10px; height: 10px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
+  .hearts i.broke { animation: heartBreak 0.6s ease-out; } @keyframes heartBreak { 0% { transform: scale(1.8); background: #ff7aa8 !important; filter: drop-shadow(0 0 10px #ff4d7a); } 40% { transform: scale(0.7) rotate(-12deg); } 100% { transform: none; } }
+  .hearts i.back { animation: heartBack 0.5s cubic-bezier(.2,1.8,.4,1); } @keyframes heartBack { 0% { transform: scale(0); } 100% { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .hearts i.broke, .hearts i.back { animation: none; } }
   .hearts i.on { background: #fff; box-shadow: 0 0 10px rgba(139, 233, 255, 0.8); }
   #runPauseBtn { pointer-events: auto; }
   .card2 { position: absolute; left: 50%; width: min(380px, calc(100% - 28px)); border-radius: 24px; padding: 22px 18px 18px; text-align: center; color: var(--txt); background: rgba(16, 18, 26, 0.84); }
@@ -484,7 +517,7 @@
     <div class="tiles">
       <button class="tile t-city" id="stagesBtn"><span class="tile-art" aria-hidden="true"><i style="height:45%"></i><i style="height:75%"></i><i style="height:55%"></i><i style="height:95%"></i><i style="height:60%"></i></span><b>City</b><small id="tileCity">0/60 lit</small></button>
       <button class="tile t-daily" id="dailyRunBtn"><span class="tile-art" aria-hidden="true"><em></em></span><b>Daily</b><small id="tileDaily">New neighbour</small></button>
-      <button class="tile t-endless" id="hardBtn"><span class="tile-art" aria-hidden="true"><u></u></span><b>Night shift</b><small id="tileEndless">How far?</small></button>
+      <button class="tile t-endless" id="hardBtn"><span class="tile-art" aria-hidden="true"><u></u></span><b id="tileEndlessName">Night shift</b><small id="tileEndless">How far?</small></button>
     </div>
   </div>
 </div>
@@ -497,7 +530,7 @@
   <button class="primary fn-go" id="fnGo" hidden>Back to the city</button>
 </div>
 <div class="chap-intro" id="chapIntro" hidden>
-  <div class="ci-card"><small id="ciNum">Chapter 2 of 6</small><h2 id="ciName">The Markets</h2><p id="ciLine"></p><span class="ci-homes">10 homes waiting in the dark</span><button class="primary" id="ciGo">Bring the light</button></div>
+  <div class="ci-card"><small id="ciNum">Chapter 2 of 6</small><h2 id="ciName">The Markets</h2><p id="ciLine"></p><span class="ci-homes" id="ciHomes">10 homes waiting in the dark</span><span class="ci-credits" id="ciCredits" hidden></span><button class="primary" id="ciGo">Bring the light</button></div>
 </div>
 <div class="opening" id="opening" hidden>
   <canvas id="openingCanvas" aria-hidden="true"></canvas>
@@ -512,7 +545,7 @@
     <div class="stage-prog" id="stageProg" hidden><i id="stageProgFill"></i><em class="jbest" id="jBest" hidden>BEST</em><span class="jfig" id="jFig"></span><b class="jhome"></b><small class="jname" id="jName"></small></div><div class="hud-mid"><div class="score" id="runScore">0</div><div class="sub"><span class="hud-stars" id="runStars" hidden><i></i><i></i><i></i></span><span id="runLights">0</span><span id="runMult">×1</span><span id="runPower"></span></div><div class="flow" id="flowBar" hidden><i id="flowFill"></i><b id="flowDash"></b><span id="flowText">FLOW</span></div></div>
     <div class="hud-side right"><button class="icon2" id="runPauseBtn" aria-label="Pause"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button></div>
   </div>
-  <div class="card2 mid" id="runPause" hidden><h2>Paused</h2><p class="pz-who" id="pzWho"></p><ul class="pz-goals" id="pzGoals"></ul><p class="info">Hold to grab the ringed light · keep holding to reel in · let go to fly</p><div class="row2"><button class="ghost" id="runQuit">Quit</button><button class="primary" id="runResume">Resume</button></div></div>
+  <div class="card2 mid" id="runPause" hidden><h2>Paused</h2><p class="pz-who" id="pzWho"></p><ul class="pz-goals" id="pzGoals"></ul><p class="info" id="pzHow">Hold to grab the ringed light · keep holding to reel in · let go to fly</p><div class="row2"><button class="ghost" id="runQuit">Quit</button><button class="primary" id="runResume">Resume</button></div></div>
   <div class="card2 mid" id="runContinue" hidden><h2>Keep going?</h2><div class="ring" id="runContinueTime">5</div><p class="info">Spend lights to carry on</p><div class="row2"><button class="ghost" id="runContinueNo">Rest</button><button class="primary" id="runContinueGo"><svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="currentColor" stroke="none"/></svg> <span id="runContinueCost">25</span></button></div></div>
   <div class="card2 bottom" id="stageCard" hidden>
     <div class="ro-head"><span id="stTitle">Stage 1</span><span class="badge" id="stBadge"></span></div>
@@ -584,6 +617,11 @@
       <div class="set"><label>Reduce motion<small>No screen shake, flashes or speed streaks</small></label><button class="toggle" id="setCalm" aria-label="Reduce motion"></button></div>
       <div class="set"><label>Show FPS<small>A small frame-rate counter while you play</small></label><button class="toggle" id="setFps" aria-label="Show FPS"></button></div>
       </section>
+      <section class="set-group"><h3>Accessibility</h3>
+      <div class="set"><label>Tap to grab and let go<small>No holding: tap once to grab, tap again to let go. Easier with one hand.</small></label><button class="toggle" id="setTapMode" aria-label="Tap to grab and let go"></button></div>
+      <div class="set"><label>Game speed<small>Slower gives you more time to react. Stars still count.</small></label><button class="chip-set" id="setSpeed" aria-label="Game speed">100%</button></div>
+      <div class="set"><label>Larger text<small>Bigger words while you play and in the menus</small></label><button class="toggle" id="setBig" aria-label="Larger text"></button></div>
+      </section>
       <section class="set-group"><h3>Your progress</h3>
       <details class="backup"><summary>Back up or move your progress</summary>
         <label for="saveCode">Back up progress<small>Copy this code somewhere safe. Paste it here on any phone to bring your stars back.</small></label>
@@ -592,11 +630,20 @@
       </details>
       <button class="btn danger" id="setReset">Erase all progress</button>
       </section>
+      <section class="set-group about"><h3>About</h3>
+      <p><b>Lumen Rush</b> <span id="aboutVersion"></span><br>Made by Big Bruce Studios LLC.</p>
+      <p><b>Privacy.</b> No account, no ads, no tracking. Your progress is saved only on this device. If the game hits an error, an anonymous crash report (what went wrong, the game version and the phone model, nothing about you) is sent so it can be fixed. <a href="lumen-rush-privacy.html">Privacy policy</a></p>
+      <div class="set"><label>Send crash reports<small>Anonymous, only when something goes wrong</small></label><button class="toggle" id="setDiag" aria-label="Send crash reports"></button></div>
+      <button class="btn" id="copyDiag">Copy error report</button>
+      <p><b>Help or ideas?</b> <a href="mailto:support@bigbrucestudios.com?subject=Lumen%20Rush">support@bigbrucestudios.com</a></p>
+      <p class="credits">Text in Inter by Rasmus Andersson (SIL Open Font License). Music and sounds are made live by the game.</p>
+      </section>
     </div>
     <button class="btn main" id="settingsBack">Done</button>
   </div>
 </div>
 
+<script src="echo/diag.js"></script>
 <script src="echo/core.js"></script>
 <script src="echo/save.js"></script>
 <script src="echo/audio.js"></script>

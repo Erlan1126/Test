@@ -2,7 +2,10 @@
 // weekly event, awards, the monthly season, challenge links for friends and a score card to share.
 "use strict";
 
-const today = () => dayNumber();
+// Your own calendar day (it turns at your midnight, not at midnight in London): the gift
+// calendar, the streak and the missions. The daily stage stays on the shared UTC day so
+// everyone gets the same one.
+const today = () => localDayNumber();
 const gain = n => { save.glow = (save.glow || 0) + n; };
 
 // ---------- The calendar: open the game each day for a gift ----------
@@ -10,7 +13,8 @@ const CAL = [20, 30, 40, 60, 80, 100, 200];
 function calState() {
   save.cal = save.cal || { last: -1, day: 0 };
   const c = save.cal, t = today();
-  if (c.last === t) return { day: c.day, claimed: true };
+  // (A day from later than today, from a clock set back or a flight west, counts as today.)
+  if (c.last >= t) return { day: c.day, claimed: true };
   return { day: c.last === t - 1 ? (c.day % 7) + 1 : 1, claimed: false };
 }
 function calClaim() {
@@ -25,11 +29,11 @@ function calClaim() {
 function streakTouch() {
   save.streak = save.streak || { last: -1, n: 0, best: 0 };
   const s = save.streak, t = today();
-  if (s.last === t) return s.n;
+  if (s.last >= t) return s.n;
   s.n = s.last === t - 1 ? s.n + 1 : 1; s.last = t; s.best = Math.max(s.best, s.n);
   return s.n;
 }
-const streakNow = () => { const s = save.streak; return s && (s.last === today() || s.last === today() - 1) ? s.n : 0; };
+const streakNow = () => { const s = save.streak; return s && s.last >= today() - 1 ? s.n : 0; };
 // Each day of the streak adds 5% to the lights you bring home (up to +50%).
 const streakBonus = () => Math.min(0.5, streakNow() * 0.05);
 
@@ -40,7 +44,7 @@ const DM_POOL = [
   { k: "perfect", goal: 30, text: n => `Land ${n} Perfects today` },
   { k: "pchain", goal: 5, text: n => `Chain ${n} Perfects in a row`, max: true },
   { k: "lights", goal: 250, text: n => `Catch ${n} lights today` },
-  { k: "free", goal: 40, text: n => `Light up ${n} buildings today` },
+  { k: "free", goal: 40, text: n => `Light up ${n} windows today` },
   { k: "stars", goal: 3, text: () => "Earn 3 stars on any stage", max: true },
   { k: "daily", goal: 1, text: () => "Bring light to today's neighbour" },
   { k: "nightlit", goal: 15, text: n => `Light ${n} windows in one Night shift`, max: true },
@@ -49,7 +53,7 @@ const DM_POOL = [
 const DM_REWARD = 30, DM_ALL = 50;
 function dailyMissions() {
   const t = today();
-  if (!save.dm || save.dm.day !== t || save.dm.v !== 2 || save.dm.list.some(m => !DM_POOL[m.i])) {
+  if (!save.dm || !(save.dm.day >= t) || save.dm.v !== 2 || save.dm.list.some(m => !DM_POOL[m.i])) {
     const r = seeded(t * 31 + 5), pool = DM_POOL.map((_, i) => i), list = [];
     while (list.length < 3) list.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
     save.dm = { v: 2, day: t, list: list.map(i => ({ i, prog: 0, done: false })), all: false };
@@ -58,7 +62,7 @@ function dailyMissions() {
 }
 // Something happened in a run: count it toward today's missions and the achievements.
 function progressEvent(k, v = 1) {
-  if (run && run.attract) return;
+  if (run && (run.attract || run.free)) return;
   const dm = dailyMissions();
   for (const m of dm.list) {
     const def = DM_POOL[m.i];
@@ -78,7 +82,7 @@ const WEEK_EVENTS = [
   { id: "frost", name: "Gold Rush Week", text: "Gold anchors everywhere" },
   { id: "shadow", name: "Dark Week", text: "The dark is faster, ×1.5 score" },
   { id: "rush", name: "Overdrive Week", text: "Flow fills twice as fast" },
-  { id: "spring", name: "Spring Week", text: "Spring anchors everywhere" },
+  { id: "spring", name: "Bounce Week", text: "Springy lights fling you up" },
 ];
 const weekEvent = () => WEEK_EVENTS[weekNumber() % WEEK_EVENTS.length];
 
@@ -142,15 +146,14 @@ async function shareRun(score, metres, combo, seed) {
   for (let q = 0; q < 40; q++) glowAt(Math.random() * 720, Math.random() * 900, 6, "255,215,130");
   glowAt(360, 560, 160, "150,235,255");
   g.fillStyle = "#fff"; g.beginPath(); g.arc(360, 560, 46, 0, Math.PI * 2); g.fill();
-  g.fillStyle = "#123049"; g.beginPath(); g.ellipse(344, 556, 6, 9, 0, 0, Math.PI * 2); g.ellipse(376, 556, 6, 9, 0, 0, Math.PI * 2); g.fill();
-  g.textAlign = "center"; g.fillStyle = "#eef8ff"; g.font = "500 64px Cinzel, Georgia, serif"; g.fillText("E C H O", 360, 120);
-  g.font = "600 110px system-ui, sans-serif"; g.fillText(score.toLocaleString(), 360, 300);
-  g.font = "34px system-ui, sans-serif"; g.fillStyle = "#ffd98a"; g.fillText(`${metres} m  ·  ${combo} combo`, 360, 370);
-  g.font = "italic 34px Georgia, serif"; g.fillStyle = "#c8d6ee"; g.fillText("Can you glide further?", 360, 780);
+  g.textAlign = "center"; g.fillStyle = "#eef8ff"; g.font = "800 60px Inter, system-ui, sans-serif"; g.fillText("LUMEN RUSH", 360, 120);
+  g.font = "800 110px Inter, system-ui, sans-serif"; g.fillText(score.toLocaleString(), 360, 300);
+  g.font = "600 34px Inter, system-ui, sans-serif"; g.fillStyle = "#ffd98a"; g.fillText(`${metres} m  ·  ${combo} combo`, 360, 370);
+  g.font = "italic 500 34px Inter, system-ui, sans-serif"; g.fillStyle = "#c8d6ee"; g.fillText("Can you light more of the city?", 360, 780);
   const url = challengeLink(seed, score), text = `I scored ${score.toLocaleString()} in Lumen Rush (${metres} m). Run my street and beat me: ${url}`;
   try {
     const blob = await new Promise(res => c.toBlob(res, "image/png"));
-    const file = new File([blob], "echo-run.png", { type: "image/png" });
+    const file = new File([blob], "lumen-rush.png", { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     if (navigator.share) { await navigator.share({ text }); return; }
   } catch (e) { if (e && e.name === "AbortError") return; }

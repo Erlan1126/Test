@@ -11,15 +11,15 @@ const RUN = {
   missions: [
     { kind: "lights", goal: 40, text: n => `Gather ${n} lights in one run` },
     { kind: "dist", goal: 400, text: n => `Reach ${n} m` },
-    { kind: "free", goal: 6, text: n => `Light up ${n} buildings in one run` },
+    { kind: "free", goal: 6, text: n => `Light up ${n} windows in one run` },
     { kind: "nohit", goal: 300, text: n => `Reach ${n} m without being touched` },
     { kind: "trail", goal: 3, text: n => `Make ${n} perfect releases in one run` },
     { kind: "biome", goal: 2, text: n => `Reach district ${n}` },
   ],
   upgrades: [
     { id: "magnet", name: "Light magnet", tiers: [40, 90, 160], tip: lv => `Lights fly to you from ${9 + lv * 2} m` },
-    { id: "song", name: "Longer power-ups", tiers: [50, 110, 190], tip: lv => `Power-ups last ${100 + lv * 20}% as long` },
-    { id: "heart", name: "Extra heart", tiers: [120], tip: lv => `Start every stage with ${3 + lv} hearts` },
+    { id: "song", name: "Longer power-ups", tiers: [50, 110, 190], tip: lv => `Power-ups last longer: ${100 + lv * 20}%` },
+    { id: "heart", name: "Extra heart", tiers: [120], tip: lv => `Hearts at the start of every stage: ${3 + lv}` },
   ],
 };
 const runUpg = id => ((save.run || {}).upg || {})[id] || 0;
@@ -33,11 +33,11 @@ function runSave() {
 
 let run = null;
 function startRun(opts = {}) {
-  audio();
+  if (!opts.attract) audio();   // the swinging city behind the home screen waits for a first touch (browsers block sound before one)
   const r = runSave();
   const daily = !!opts.daily;
   run = {
-    daily, rng: opts.challenge ? seeded(opts.challenge.seed) : daily ? seeded(dayNumber() * 7919 + 13) : null, attract: !!opts.attract,
+    daily, free: !!opts.free, rng: opts.challenge ? seeded(opts.challenge.seed) : daily ? seeded(dayNumber() * 7919 + 13) : null, attract: !!opts.attract,
     seed: opts.challenge ? opts.challenge.seed : daily ? dayNumber() * 7919 + 13 : 0, challenge: opts.challenge || null, hard: !opts.attract && !!(save.run || {}).hardOn, boss: null, forks: 0,
     combo: 0, comboBest: 0, comboT: 0, boost: 0, dashCd: 0, dashT: 0, power: null, event: null, nextEvent: 250, hunterGap: 1, pops: [], msgs: [], friendSpawned: false, continues: 0, slow: 1, tut: 0, tutText: '',
     dist: 0, speed: 170, x: 200, tx: 200, vx: 0, hearts: 3 + runUpg("heart"), inv: 0, over: 0,
@@ -48,16 +48,17 @@ function startRun(opts = {}) {
   if (opts.stage != null) { const si = stageInfo(opts.stage); Object.assign(run, { stage: opts.stage, stageInfo: si, rng: seeded(si.seed), seed: si.seed, ghostTrace: opts.ghost || null, ghostLabel: opts.ghostLabel || "", raceTime: opts.raceTime || 0 }); }
   runnerStart(run);
   if (opts.attract) { run.hearts = 1e9; return run; }
-  if (!r.tutDone && !daily) run.tut = 1;
+  if (!r.tutDone && !daily && !run.free) run.tut = 1;
   if (run.hard) run.hearts = 1;
   // Without a seed, pick one now, so the run can be shared as a challenge.
   if (!run.rng) { run.seed = 1 + Math.floor(Math.random() * 1e9); run.rng = seeded(run.seed); }
-  progressEvent("runs");
+  if (!run.free) progressEvent("runs");
   for (const m of r.missions) m.run = 0;
   musicStart(4242, 2);
   // Each district has its own groove: key, chords and tempo; the Night shift keeps the first one.
   { const dn = run.stageInfo && !run.stageInfo.daily ? Math.min(5, Math.floor((run.stageInfo.n - 1) / 10)) : -1; music.district = [{ base: 110, prog: [0, 5, 2, 6], bpm: 116 , amb: 0 }, { base: 146.83, prog: [0, 3, 4, 0], bpm: 108 , amb: 1 }, { base: 98, prog: [0, 5, 3, 4], bpm: 100 , amb: 2 }, { base: 123.47, prog: [0, 6, 5, 4], bpm: 126 , amb: 3 }, { base: 130.81, prog: [0, 4, 5, 3], bpm: 104 , amb: 4 }, { base: 110, prog: [0, 2, 5, 6], bpm: 120 , amb: 5 }][dn] || null; }
   show("run");
+  if (runHud.c) runHud.c.hn = null;   // a new run's hearts don't animate in
   $("runOver").hidden = true; $("runPause").hidden = true; if ($("stageCard")) $("stageCard").hidden = true;
   { const sp = $("stageProg"); if (sp) delete sp.dataset.n; }   // (the journey bar re-reads your best for this attempt)
   runHud();
@@ -75,13 +76,15 @@ function runHit() {
   if (run.hearts <= 0) { if (!run.hard && run.continues < 2 && (save.glow || 0) + run.lights >= continueCost()) runOfferContinue(); else runEnd(); }
 }
 function runMission(kind, value) {
-  if (run.attract || run.cleared) return;
+  if (run.attract || run.cleared || run.free) return;
+  // The first three stages are for learning to swing: no mission pop-ups on top of the lessons.
+  if (run.stageInfo && !run.stageInfo.daily && run.stageInfo.n <= 3) return;
   const r = save.run;
   for (const m of r.missions) {
     const def = RUN.missions[m.k];
     if (def.kind !== kind || m.done || value < m.goal) continue;
     m.done = true; r.mult = Math.min(10, r.mult + 1); run.mult = r.mult;
-    runMsg("Mission done!", `Score multiplier ×${r.mult}`, 2.2, true); sfx.unlock(); buzz([10, 30, 10]);
+    runMsg("Mission done!", `${run.stageInfo ? "Night shift score" : "Score multiplier"} ×${r.mult}`, 2.2, true); sfx.unlock(); buzz([10, 30, 10]);
     // A new, a little harder, mission takes its place.
     const k = Math.floor(Math.random() * RUN.missions.length);
     Object.assign(m, { k, goal: Math.round(RUN.missions[k].goal * (1 + 0.5 * (r.mult - 1))), done: false });
@@ -119,8 +122,9 @@ function runEnd() {
   persist();
   checkAchievements();
   musicStop(); sfx.fail();
+  const ended = run;
   setTimeout(() => {
-    if (!run) return;
+    if (!run || run !== ended) return;   // a new run started meanwhile: its card isn't this one's
     // The score counts up; a new best glows.
     const t0 = performance.now(), el = $("runOverScore");
     const tick = () => { const k = Math.min(1, (performance.now() - t0) / 900); el.textContent = Math.round(score * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1 && run) requestAnimationFrame(tick); };
@@ -130,7 +134,7 @@ function runEnd() {
     $("roDist").textContent = runMetres().toLocaleString(); $("roLights").textContent = (run.lights + (run.streakBonus || 0)).toLocaleString(); $("roCombo").textContent = run.comboBest;
     const li = run.levelInfo;
     $("runLevel").textContent = `Level ${li.after.lv}` + (li.after.lv > li.before.lv ? " · Level up!" : "") + ` · +${li.gained} xp`;
-    if (run.mode3) $("runLevel").textContent += ` · ${run.lit} relit · City ${cityPct()}%` + (run.cityTiers ? ` · +${run.cityTiers * 50} ✦` : "") + (run.gotCapsule ? " · Light capsule!" : "");
+    if (run.mode3) $("runLevel").textContent += `${cityPct() ? ` · City ${cityPct()}%` : ""}` + (run.cityTiers ? ` · +${run.cityTiers * 50} ✦` : "") + (run.gotCapsule ? " · Light capsule!" : "");
     $("runLevelBar").style.width = `${Math.round(li.after.into / li.after.need * 100)}%`;
     if (best) { sfx.win(); buzz([20, 40, 20, 40]); }
     $("runOverInfo").textContent = `${runMetres()} m · ✦ ${run.lights} lights · best combo ${run.comboBest}`;
@@ -142,7 +146,7 @@ function runEnd() {
       $("runOverTitle").textContent = "Night shift over"; $("roCombo").textContent = lit; $("roCombo").nextElementSibling.textContent = "windows lit";
       $("runOverBest").textContent = nb ? "Week's best" : best ? "New best" : `Best ${r.best.toLocaleString()}`;
     } else if ($("roCombo").nextElementSibling) $("roCombo").nextElementSibling.textContent = "best combo";
-    $("runOverDaily").textContent = (run.mode3 && !run.stageInfo && !run.challenge && !run.daily ? `This week's best: ${(r.night || {}).best || 0} windows · ` : "") + `Daily missions ${dm.list.filter(m => m.done).length}/3` + (streakNow() ? ` · ${streakNow()}-day streak` : "") + (run.streakBonus ? ` · +${run.streakBonus} streak lights` : "") + (run.seasonPaid ? ` · season +${run.seasonPaid}` : "");
+    $("runOverDaily").textContent = (run.mode3 && !run.stageInfo && !run.challenge && !run.daily ? `This week's best: ${(r.night || {}).best || 0} windows · ` : "") + `Daily missions ${dm.list.filter(m => m.done).length}/3` + (streakNow() ? ` · ${streakNow()}‑day streak` : "") + (run.streakBonus ? ` · +${run.streakBonus} streak lights` : "") + (run.seasonPaid ? ` · season +${run.seasonPaid}` : "");
     runMissions($("runOverMissions")); runShop();
     $("runOver").hidden = false;
   }, 900);
@@ -162,7 +166,8 @@ function runHud() {
     const sh = (run.motesGot || 0) / Math.max(1, run.motesTotal || 1), s2 = sh >= 0.4, s3ok = !run.hitsTaken && run.stageT <= par, s3 = sh >= 0.7 && s3ok;
     $("runStars").hidden = false;   /* (a Night shift run hides them; the cached key below may not change) */
     set("stars", `${s2}${s3}${s3ok}${!!run.cleared}`, () => { const st = $("runStars"); st.hidden = false; const is = st.children; is[0].className = run.cleared ? "on" : ""; is[1].className = s2 ? "on" : ""; is[2].className = s3 ? "on" : s3ok ? "" : "lost"; });
-  } else {
+  } else if (run.free) { set("tm", `${runMetres().toLocaleString()} m`, v => { $("runScore").textContent = v; }); set("tcls", "free", () => { $("runScore").className = "score"; $("runStars").hidden = true; }); }
+  else {
     // The Night shift: windows lit is the score; this week's best underneath.
     set("tm", `${run.lit || 0}/${run.weekBest || 0}`, () => { $("runScore").innerHTML = `${run.lit || 0}<small>windows · week best ${Math.max(run.weekBest || 0, run.lit || 0)}</small>`; });
     set("tcls", "", () => { $("runScore").className = "score"; $("runStars").hidden = true; });
@@ -170,8 +175,10 @@ function runHud() {
   set("li", run.lights, v => { const el = $("runLights"); el.textContent = `✦ ${v}`; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); });
   { const sp = $("stageProg"); if (sp) { const on = !!run.stageInfo; if (sp.hidden === on) sp.hidden = !on; if (on) { const k = Math.max(0, Math.min(1, (run.px || 0) / (run.stageLen || 1))), w = (k * 100).toFixed(1) + "%"; { const bf = $("jBest"); if (run.bestFlash > 0) { bf.style.transform = `translateX(-50%) scale(${1 + run.bestFlash * 0.8})`; bf.style.color = "#fff"; } else if (bf.style.color) { bf.style.transform = ""; bf.style.color = ""; } } if (sp.dataset.w !== w) { sp.dataset.w = w; $("stageProgFill").style.width = w; $("jFig").style.left = w; } if (sp.dataset.n !== String(run.stage)) { sp.dataset.n = String(run.stage); $("jName").textContent = typeof stagePerson === "function" ? stagePerson(run.stage)[0] : ""; const bp = run.stageInfo.daily ? 0 : ((stageSave().pct || {})[run.stage] || 0); $("jBest").hidden = !(bp > 0); $("jBest").style.left = bp + "%"; } } } }
   const maxH = Math.max(run.hearts, run.hard ? 1 : 3 + runUpg("heart"));
-  set("hearts", `${run.hearts}/${maxH}`, () => { $("runHearts").innerHTML = Array.from({ length: maxH }, (_, q) => `<i class="${q < run.hearts ? "on" : ""}"></i>`).join(""); });
-  set("mult", run.stageInfo ? `${run.stageInfo.daily ? "Daily" : `Stage ${run.stageInfo.n}`} · ${Math.max(0, Math.min(100, Math.floor((run.px || 0) / (run.stageLen || 1) * 100)))}%` : runnerTheme(run.px || 0).name, v => { $("runMult").textContent = v; });   /* Night shift: the district you're crossing */
+  // A lost heart breaks with a little pop; a heart won back pops in.
+  if (run.free) set("hearts", "free", () => { $("runHearts").innerHTML = ""; });
+  else set("hearts", `${run.hearts}/${maxH}`, () => { const prev = H.hn; H.hn = run.hearts; $("runHearts").innerHTML = Array.from({ length: maxH }, (_, q) => `<i class="${q < run.hearts ? "on" : ""}${prev != null && q === run.hearts && prev > run.hearts ? " broke" : ""}${prev != null && q === run.hearts - 1 && prev < run.hearts ? " back" : ""}"></i>`).join(""); });
+  set("mult", run.free ? "Free swing" : run.stageInfo ? `${run.stageInfo.daily ? "Daily" : `Stage ${run.stageInfo.n}`} · ${Math.max(0, Math.min(100, Math.floor(Math.max(run.pxHi || 0, run.px || 0) / (run.stageLen || 1) * 100)))}%` : runnerTheme(run.px || 0).name, v => { $("runMult").textContent = v; });   /* Night shift: the district you're crossing */
   $("runPower").textContent = run.power ? `${RUNNER_POWERS[run.power.kind].name} ${Math.ceil(run.power.t)}` : "";
 }
 
@@ -205,11 +212,13 @@ function runOfferContinue() {
   $("runContinue").hidden = false;
   let left = 5; $("runContinueTime").textContent = left;
   clearInterval(continueTimer);
-  continueTimer = setInterval(() => { left--; $("runContinueTime").textContent = left; if (left <= 0) runDecline(); }, 1000);
+  continueTimer = setInterval(() => { if (document.hidden) return; left--; $("runContinueTime").textContent = left; if (left <= 0) runDecline(); }, 1000);
 }
 function runDecline() { clearInterval(continueTimer); $("runContinue").hidden = true; if (run) { run.paused = false; run.last = 0; runEnd(); } }
 function runContinue() {
-  if (run) { run.shatter = null; run.slow = 1; run.hold = false; run.grabBuf = 0; }
+  // (Only while the offer is up: a second tap, or one landing as the countdown ran out, does nothing.)
+  if (!run || $("runContinue").hidden || !run.paused) return;
+  run.shatter = null; run.slow = 1; run.hold = false; run.grabBuf = 0;
   clearInterval(continueTimer);
   let cost = continueCost();
   const fromRun = Math.min(run.lights, cost); run.lights -= fromRun; cost -= fromRun; save.glow = Math.max(0, (save.glow || 0) - cost);
@@ -251,6 +260,10 @@ const stageSky = si => 7 - (si.daily ? [6, 5, 4, 7, 3][dayNumber() % 5] : si.n =
 
 function runDraw(ctx, W, H) {
   const R = run;
+  // Text and rings are sized to the phone in portrait; on a wide screen (landscape, a computer) they
+  // follow the height instead, so they never fill the view.
+  const U = Math.min(W, Math.max(H * 0.56, 300)), top = Math.max(H * 0.26, 152);   // (top: under the HUD)
+  const TS = save.settings.bigText ? 1.22 : 1;   // Larger text (Settings > Accessibility)
   // Each district has its own sky and colours; in the Night shift they blend into the next.
   const m = R.dist / RUN.M, b = R.stageInfo ? stageSky(R.stageInfo) : R.forceSky != null ? R.forceSky : Math.floor(m / RUN.BIOME_M), f = R.stageInfo ? 0 : Math.max(0, (m % RUN.BIOME_M - (RUN.BIOME_M - 60)) / 60);
   const w1 = runWorld(7 - (b % 8)), w2 = runWorld(7 - ((b + 1) % 8)), mixW = k => mixC(w1[k], w2[k], f);
@@ -261,30 +274,30 @@ function runDraw(ctx, W, H) {
   if (!P2) { ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H); return; }
   // Touched: a flash of violet.
   if (R.flash > 0 && !(save.settings && save.settings.calm)) { ctx.fillStyle = `rgba(120,40,160,${R.flash * 0.3})`; ctx.fillRect(0, 0, W, H); }
-  if (R.flash < 0) { ctx.fillStyle = `rgba(255,230,170,${-R.flash * 0.35})`; ctx.fillRect(0, 0, W, H); R.flash = Math.min(0, R.flash + 0.03); }
+  if (R.flash < 0) { if (!(save.settings && save.settings.calm)) { ctx.fillStyle = `rgba(255,230,170,${-R.flash * 0.35})`; ctx.fillRect(0, 0, W, H); } R.flash = Math.min(0, R.flash + 0.03); }
 
   // One message at a time in the middle, sliding in and fading out.
-  const msg = R.msgs[0];
+  const msg = R.paused ? null : R.msgs[0];   // a paused picture shows only the pause card
   if (msg && !R.banner) {
-    const age = msg.dur - msg.t, y = H * 0.19 + Math.max(0, 0.2 - age) * 40;
+    const age = msg.dur - msg.t, y = Math.max(H * 0.19, 160) + ($("toasts") && $("toasts").childElementCount ? 52 : 0) + Math.max(0, 0.2 - age) * 40;   // under a toast, not behind it
     ctx.globalAlpha = Math.min(1, msg.t * 2.5, age * 5); ctx.textAlign = "center";
-    ctx.font = `700 ${Math.round(W * 0.042)}px Inter, system-ui, sans-serif`;
-    const t1 = msg.text, t2 = msg.sub || "", w1 = ctx.measureText(t1).width; ctx.font = `500 ${Math.round(W * 0.034)}px Inter, system-ui, sans-serif`; const w2 = ctx.measureText(t2).width;
-    const pw = Math.max(w1, w2) + W * 0.1, ph = t2 ? W * 0.15 : W * 0.1;
+    ctx.font = `700 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`;
+    const t1 = msg.text, t2 = msg.sub || "", w1 = ctx.measureText(t1).width; ctx.font = `500 ${Math.round(U * 0.034 * TS)}px Inter, system-ui, sans-serif`; const w2 = ctx.measureText(t2).width;
+    const pw = Math.max(w1, w2) + U * 0.1, ph = (t2 ? U * 0.15 : U * 0.1) * TS;
     ctx.fillStyle = "rgba(14,16,24,0.72)"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(W / 2 - pw / 2, y - ph / 2, pw, ph, ph / 2); else ctx.rect(W / 2 - pw / 2, y - ph / 2, pw, ph); ctx.fill();
     ctx.strokeStyle = msg.gold ? "rgba(255,217,138,0.5)" : "rgba(255,255,255,0.12)"; ctx.lineWidth = 1; ctx.stroke();
-    ctx.font = `700 ${Math.round(W * 0.042)}px Inter, system-ui, sans-serif`; ctx.fillStyle = msg.gold ? "#ffd98a" : "#ffffff"; ctx.fillText(t1, W / 2, y + (t2 ? -W * 0.008 : W * 0.014));
-    if (t2) { ctx.font = `500 ${Math.round(W * 0.034)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText(t2, W / 2, y + W * 0.045); }
+    ctx.font = `700 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = msg.gold ? "#ffd98a" : "#ffffff"; ctx.fillText(t1, W / 2, y + (t2 ? -U * 0.008 : U * 0.014) * TS);
+    if (t2) { ctx.font = `500 ${Math.round(U * 0.034 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText(t2, W / 2, y + U * 0.045 * TS); }
     ctx.globalAlpha = 1;
   }
   // The first run teaches by doing.
   if (R.tutText) {
-    const cx = W / 2, cy = H * 0.78, rr = W * 0.07, held = R.hold || !!R.teth, pulse = 1 + 0.12 * Math.sin(R.t * 6);
+    const cx = W / 2, cy = H * 0.78, rr = U * 0.07, held = R.hold || !!R.teth, pulse = 1 + 0.12 * Math.sin(R.t * 6);
     ctx.strokeStyle = "rgba(191,244,255,0.9)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, Math.PI * 2); ctx.stroke();
     if (held) { ctx.fillStyle = "rgba(191,244,255,0.35)"; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = "#eaf6ff"; ctx.beginPath(); ctx.arc(cx, cy, rr * 0.28, 0, Math.PI * 2); ctx.fill();
   }
-  if (R.tutText) { ctx.globalAlpha = 0.65 + 0.35 * Math.sin(R.t * 4); ctx.textAlign = "center"; ctx.fillStyle = "#eaf6ff"; ctx.font = `600 ${Math.round(W * 0.055)}px Inter, system-ui, sans-serif`; ctx.fillText(R.tutText, W / 2, H * 0.86); ctx.globalAlpha = 1; }
+  if (R.tutText && !R.paused) { ctx.globalAlpha = 0.65 + 0.35 * Math.sin(R.t * 4); ctx.textAlign = "center"; ctx.fillStyle = "#eaf6ff"; ctx.font = `600 ${Math.round(U * 0.055 * TS)}px Inter, system-ui, sans-serif`; ctx.fillText(R.tutText, W / 2, H * 0.86); ctx.globalAlpha = 1; }
   // Speed: streaks rushing out from the middle when the runner is flying.
   const calmFx = !!(save.settings && save.settings.calm);
   if (R.od > 0 && (R.v || 0) > 16 && !R.over && !R.attract && !calmFx) {
@@ -295,7 +308,7 @@ function runDraw(ctx, W, H) {
   // The swing: an arrow to the next anchor when it's off screen, and the darkness creeping in.
   if (!R.attract && !R.over) {
     // A Perfect: a white flash and a ring around the figure.
-    if (R.perfT > 0 && !calmFx) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); if (!R.pChain || R.pChain === 1 || R.pChain % 5 === 0) { ctx.fillStyle = `rgba(255,255,255,${0.12 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q[0], q[1] + W * 0.05, W * (0.05 + k * 0.3), 0, Math.PI * 2); ctx.stroke(); }
+    if (R.perfT > 0 && !calmFx) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); if (!R.pChain || R.pChain === 1 || R.pChain % 5 === 0) { ctx.fillStyle = `rgba(255,255,255,${0.12 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.05 + k * 0.3), 0, Math.PI * 2); ctx.stroke(); }
     if (R.od > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, "rgba(255,190,60,0)"); g.addColorStop(1, `rgba(255,190,60,${0.18 + 0.06 * Math.sin(R.t * 8)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     if (R.scrDark != null && R.scrDark > -W * 0.6) { const k = Math.max(0, Math.min(1, (R.scrDark + W * 0.6) / (W * 0.8))), g = ctx.createLinearGradient(0, 0, W * (0.15 + 0.35 * k), 0); g.addColorStop(0, `rgba(10,3,24,${0.85 * k})`); g.addColorStop(1, "rgba(10,3,24,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     const a = R.scrAim;
@@ -307,14 +320,14 @@ function runDraw(ctx, W, H) {
   }
   // Floating "+3" when a shadow is sung free.
   ctx.textAlign = "center";
-  for (const p of R.attract ? [] : R.pops || []) { const k = p.t / 1.2; ctx.globalAlpha = 1 - k; ctx.fillStyle = "#ffe2a0"; ctx.font = `600 ${Math.round(W * 0.045)}px Inter, system-ui, sans-serif`; const q = P2(p.x, p.at); ctx.fillText(p.text, q[0], q[1] - k * 40 * pxU); }
+  for (const p of R.attract ? [] : R.pops || []) { const k = p.t / 1.2; ctx.globalAlpha = 1 - k; ctx.fillStyle = "#ffe2a0"; ctx.font = `600 ${Math.round(U * 0.045 * TS)}px Inter, system-ui, sans-serif`; const q = P2(p.x, p.at); ctx.fillText(p.text, q[0], q[1] - k * 40 * pxU); }
   ctx.globalAlpha = 1;
   // The world's name as you enter it; mission messages.
   if (R.banner > 0 && !R.attract) {
     ctx.globalAlpha = Math.min(1, R.banner, (3 - R.banner) * 2); ctx.textAlign = "center";
-    ctx.font = `600 ${Math.round(W * 0.03)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText((R.stageInfo ? (!R.stageInfo.daily ? stageChapter(R.stageInfo.n) : runnerTheme(0).name).toUpperCase() : runWorld(7 - (R.biome % 8)).name.toUpperCase()).split("").join(String.fromCharCode(8202)), W / 2, H * 0.26);
-    ctx.font = `700 ${Math.round(W * 0.07)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffffff"; ctx.fillText(R.stageInfo ? (R.stageInfo.daily ? "Daily stage" : R.stageInfo.boss ? `Boss · Stage ${R.stageInfo.n}` : `Stage ${R.stageInfo.n}`) : runnerTheme(R.biome * RUN.BIOME_M).name, W / 2, H * 0.26 + W * 0.08);
-    if (R.stageInfo) { ctx.font = `600 ${Math.round(W * 0.042)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffd98a"; ctx.fillText(`${stageWaiting(R.stageInfo.n)} in the dark`, W / 2, H * 0.26 + W * 0.15); if (R.attempt > 1) { ctx.font = `700 ${Math.round(W * 0.036)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.fillText(`Attempt ${R.attempt}`, W / 2, H * 0.26 + W * 0.22); } }
+    ctx.font = `600 ${Math.round(U * 0.03 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText((R.stageInfo ? (!R.stageInfo.daily ? stageChapter(R.stageInfo.n) : runnerTheme(0).name).toUpperCase() : runWorld(7 - (R.biome % 8)).name.toUpperCase()).split("").join(String.fromCharCode(8202)), W / 2, top);
+    ctx.font = `700 ${Math.round(U * 0.07 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffffff"; ctx.fillText(R.stageInfo ? (R.stageInfo.daily ? "Daily stage" : R.stageInfo.boss ? `Boss · Stage ${R.stageInfo.n}` : `Stage ${R.stageInfo.n}`) : runnerTheme(R.biome * RUN.BIOME_M).name, W / 2, top + U * 0.08);
+    if (R.stageInfo) { ctx.font = `600 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffd98a"; ctx.fillText(`${stageWaiting(R.stageInfo.n)} in the dark`, W / 2, top + U * 0.15); if (R.attempt > 1) { ctx.font = `700 ${Math.round(U * 0.036 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.fillText(`Attempt ${R.attempt}${R.extraHeart ? " · +1 heart, the dark is slower" : R.assist ? " · the dark is slower" : ""}`, W / 2, top + U * 0.22); } }
     ctx.globalAlpha = 1;
   }
 
@@ -341,11 +354,15 @@ function runLoop(now) {
   const c0 = $("runCanvas"), c = smoothCanvas(c0, true), d = canvasD(), W = c0.clientWidth, H = c0.clientHeight;
   if (c.width !== Math.round(W * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
   const dt = Math.min(0.05, (now - (run.last || now)) / 1000); run.last = now; paceTick((now - (pace.last || now)) / 1000); pace.last = now;
-  // A split-second freeze on a grab or a Perfect makes it land (the picture still draws).
-  if (run.hitstop > 0 && !run.paused) run.hitstop -= dt; else if (!run.paused) runUpdate(dt * (run.slow || 1));
-  const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
-  // While paused, the picture stands still: draw it once, then rest (saves battery and heat).
-  if (!run.paused || !run.drawnPaused) { runDraw(ctx, W, H); run.drawnPaused = run.paused; }
+  // One bad frame is reported and skipped, never a frozen game (an error here used to stop the loop).
+  try {
+    // A split-second freeze on a grab or a Perfect makes it land (the picture still draws).
+    if (run.hitstop > 0 && !run.paused) run.hitstop -= dt; else if (!run.paused) runUpdate(dt * (run.slow || 1) * (run.attract ? 1 : save.settings.speed || 1));
+    const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
+    // While paused, the picture stands still: draw it once, then rest (saves battery and heat).
+    if (run && (!run.paused || !run.drawnPaused)) { runDraw(ctx, W, H); run.drawnPaused = run.paused; }
+  } catch (e) { diag.report(e, "caught"); }
+  if (!run) { runLoop.on = false; return; }
   // The best moment of the run, kept as a picture to share.
   if (run && run.wantShot) { run.wantShot = false; try { run.moment = c.toDataURL("image/jpeg", 0.72); } catch (e) {} run.shotAt = run.t; }
   requestAnimationFrame(runLoop);
@@ -355,30 +372,50 @@ function runLoop(now) {
 {
   const c = document.getElementById("runCanvas");
   let p = null; const downs = new Set();
-  c.addEventListener("pointerdown", e => { audio(); downs.add(e.pointerId); if (run) swingHold(true); p = { x: e.clientX, y: e.clientY, sx: e.clientX }; try { c.setPointerCapture(e.pointerId); } catch (err) {} });
+  // Tap mode (Settings > Accessibility): a tap grabs, the next tap lets go, so nothing has to be held.
+  const tapMode = () => !!save.settings.tapMode && run && !run.attract;
+  c.addEventListener("pointerdown", e => { audio(); downs.add(e.pointerId); if (run) { if (tapMode() && run.teth) swingHold(false); else swingHold(true); } p = { x: e.clientX, y: e.clientY, sx: e.clientX }; try { c.setPointerCapture(e.pointerId); } catch (err) {} });
   c.addEventListener("pointermove", e => {
     if (!p || !run) return;
     if (!p.dashed && e.clientX - p.sx > 45 && Math.abs(e.clientY - p.y) < 70) { p.dashed = true; swingDash(); }
   });
-  const end = e => { downs.delete(e.pointerId); if (downs.size) return; if (run) swingHold(false); p = null; };
+  const end = e => { downs.delete(e.pointerId); if (downs.size) return; if (run && !tapMode()) swingHold(false); p = null; };
   c.addEventListener("pointerup", end);
   c.addEventListener("pointercancel", end);
   // Leaving the page or pausing forgets any finger that was down.
-  window.addEventListener("blur", () => { downs.clear(); if (run) swingHold(false); p = null; });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) { downs.clear(); if (run) swingHold(false); p = null; } });
+  // A run in play pauses first and keeps hold of its light (letting go here used to drop you mid-swing,
+  // so you came back falling); anything else just lets go.
+  const away = () => { downs.clear(); p = null; if (!run) return; if (runAutoPause()) { run.hold = false; run.grabBuf = 0; run.kHold = false; } else swingHold(false); };
+  window.addEventListener("blur", away);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) away(); });
   window.addEventListener("keydown", e => { if (screen === "run" && e.key === " ") e.preventDefault(); });
+  // On a computer: Esc or P pauses and resumes; Enter (or Space on a card) takes the card's main button.
+  window.addEventListener("keydown", e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key, open = id => { const el = $(id); return el && !el.hidden; }, go = id => { e.preventDefault(); keys[k.toLowerCase()] = false; $(id).click(); };
+    if (open("chapIntro")) { if (k === "Enter" || k === " ") go("ciGo"); return; }
+    if (screen === "title") { if (k === "Enter" && $("sheet").hidden && $("todayPanel").hidden && document.activeElement === document.body) go("playBtn"); return; }
+    if (screen !== "run" || !run) return;
+    const card = k === "Enter" || k === " ";
+    if (open("runContinue")) { if (k === "Enter") go("runContinueGo"); else if (k === "Escape") go("runContinueNo"); return; }
+    if (open("runPause")) { if (k === "Escape" || k === "p" || k === "P" || card) go("runResume"); return; }
+    if (open("stageCard")) { if (card) go("stNext"); else if (k === "Escape") go("stStages"); return; }
+    if (open("runOver")) { if (card) go("runAgain"); else if (k === "Escape") go("runCity"); return; }
+    if (k === "Escape" || k === "p" || k === "P") go("runPauseBtn");
+  });
 }
 // The pause card: who is waiting, and how each star is going so far.
 function runPauseInfo() {
   const R = run, who = $("pzWho"), ul = $("pzGoals"); if (!who || !ul) return;
+  if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the ringed light · stay on to reel in · tap again to fly" : "Hold to grab the ringed light · keep holding to reel in · let go to fly";
   if (!R || !R.stageInfo) { who.textContent = ""; ul.innerHTML = ""; return; }
-  const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(R.px / R.stageLen * 100)));
+  const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
   who.textContent = `${stageWaiting(R.stageInfo.n)} · ${pct}% of the way`;
   const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
   ul.innerHTML = g("★", "Reach their home", `${pct}%`, false) + g("★★", "Catch 40% of the lights", `${Math.round(share * 100)}%`, share >= 0.4) +
-    g("★★★", `70% lights, no hits, under ${par.toFixed(1)} s`, `${Math.round(share * 100)}% · ${R.hitsTaken || 0} hit${R.hitsTaken === 1 ? "" : "s"} · ${(R.stageT || 0).toFixed(1)} s`, false, !R.hitsTaken && (R.stageT || 0) < par);
+    g("★★★", `70% lights · no hits · ${par.toFixed(1)}\u00a0s`, `${Math.round(share * 100)}% · ${R.hitsTaken || 0}\u00a0hit${R.hitsTaken === 1 ? "" : "s"} · ${(R.stageT || 0).toFixed(1)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
 }
-document.getElementById("runPauseBtn").addEventListener("click", e => { e.stopPropagation(); if (!run || run.over || run.paused || run.cleared) return; run.paused = true; runPauseInfo(); $("runPause").hidden = false; musicStop(); });
+document.getElementById("runPauseBtn").addEventListener("click", e => { e.stopPropagation(); if (!run || run.over || run.paused || run.cleared || !$("runContinue").hidden) return; run.paused = true; runPauseInfo(); $("runPause").hidden = false; musicStop(); });
 document.getElementById("runResume").addEventListener("click", () => { run.paused = false; run.hold = false; run.grabBuf = 0; run.last = 0; $("runPause").hidden = true; musicStart(4242, 2); });
 document.getElementById("runQuit").addEventListener("click", () => { run = null; showTitle(); });
 document.getElementById("runAgain").addEventListener("click", () => startRun({ daily: run && run.daily, challenge: run && run.challenge }));
@@ -407,12 +444,14 @@ function titleLoop(now) {
   const keep = run; run = titleRun;
   const dt = Math.min(0.05, (now - (titleRun.last || now)) / 1000); titleRun.last = now;
   // It swings by itself.
-  runnerAuto(); titleRun.inv = Math.max(titleRun.inv, 0);
-  runUpdate(dt);
-  if (titleRun.dist > 60000) { titleRun = null; run = keep; startTitleRun(); return; }
-  const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
-  if (W) runDraw(ctx, W, H);
-  run = keep;
+  try {
+    runnerAuto(); titleRun.inv = Math.max(titleRun.inv, 0);
+    runUpdate(dt);
+    if (titleRun.dist > 60000) { titleRun = null; run = keep; startTitleRun(); return; }
+    const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
+    if (W) runDraw(ctx, W, H);
+  } catch (e) { diag.report(e, "caught"); }
+  finally { if (run === titleRun) run = keep; }   // the real run is always given back
   titleRaf = requestAnimationFrame(titleLoop);
 }
 // Tapping the city behind the title plays (a challenge link starts the friend's run).
@@ -424,10 +463,12 @@ function runBuy(id) {
   save.glow -= cost; r.upg[u.id] = lv + 1; persist(); sfx.unlock(); buzz(20); return true;
 }
 function runShopHtml() {
-  const icons = { magnet: "🧲", song: "⏳", heart: "❤" };
+  // Line icons in the same style as the rest of the menus (emoji looked different on every phone).
+  const ic = d => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const icons = { magnet: ic('<path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 8h4M14 8h4"/><path d="M10 4v8a2 2 0 0 0 4 0V4"/>'), song: ic('<path d="M7 3h10M7 21h10"/><path d="M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9"/>'), heart: ic('<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="currentColor" fill-opacity="0.25"/>') };
   return RUN.upgrades.map(u => {
     const lv = runUpg(u.id), next = u.tiers[lv], afford = next != null && (save.glow || 0) >= next;
-    return `<li class="shop-upg"><span class="ui">${icons[u.id] || "✦"}</span><span><b>${u.name}</b><small>${u.tip(lv)}${next != null ? ` → <b>${u.tip(lv + 1).replace(/^.*?(\d+[^ ]*).*$/, "$1")}</b>` : ""}</small><span class="lv">${u.tiers.map((_, q) => `<i class="${q < lv ? "on" : ""}"></i>`).join("")}</span></span>` +
+    return `<li class="shop-upg"><span class="ui">${icons[u.id] || "✦"}</span><span><b>${u.name}</b><small>${u.tip(lv)}${next != null ? ` → <b>${u.tip(lv + 1).replace(/^.*?(\d+(?: m|%)?)$/, "$1")}</b>` : ""}</small><span class="lv">${u.tiers.map((_, q) => `<i class="${q < lv ? "on" : ""}"></i>`).join("")}</span></span>` +
       (next == null ? `<em>Maxed</em>` : `<button data-run="${u.id}" ${afford ? "" : "disabled"}>✦ ${next}</button>`) + "</li>";
   }).join("");
 }
@@ -437,6 +478,9 @@ function runShop() {
 }
 
 // Leaving the app mid-run pauses it.
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && screen === "run" && run && !run.over && !run.paused && !run.attract && !run.cleared) { run.paused = true; run.drawnPaused = false; runPauseInfo(); $("runPause").hidden = false; musicStop(); }
-});
+function runAutoPause() {
+  if (screen !== "run" || !run || run.over || run.cleared || run.attract || !$("runContinue").hidden) return false;
+  if (!run.paused) { run.paused = true; run.drawnPaused = false; runPauseInfo(); $("runPause").hidden = false; musicStop(); }
+  return true;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) runAutoPause(); });

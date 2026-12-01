@@ -8,8 +8,13 @@
 const STAGES_N = 60;
 function stageInfo(n) {
   const daily = n === 0, k = daily ? 8 + (dayNumber() % 12) : n;
-  const len = Math.min(980, 400 + k * 20), hard = Math.min(1, (k - 1) / 18);
-  return { n, daily, len, hard, boss: !daily && n % 10 === 0, wind: !daily && n >= 7 && n % 3 === 1, par: len / (25 + hard * 5), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  // Par (for ★★★) is set from a frame-perfect, dashing test run: about 5–13% slower than it, since a
+  // player also has to gather 70% of the lights. (It used to be faster than even that run could go
+  // after the first district, so ★★★ was out of reach.)
+  // Difficulty climbs the whole way: to 0.75 by stage 19, then slowly to the full 1 at stage 55
+  // (it used to stop climbing at stage 19, so the second half of the game felt the same throughout).
+  const len = Math.min(980, 400 + k * 20), hard = k <= 19 ? (k - 1) / 18 * 0.75 : Math.min(1, 0.75 + (k - 19) / 36 * 0.25);
+  return { n, daily, len, hard, boss: !daily && n % 10 === 0, wind: !daily && n >= 7 && n % 3 === 1, par: len / (21 + hard * 2), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
@@ -71,6 +76,8 @@ const dailyMod = () => DAILY_MODS[dayNumber() % DAILY_MODS.length];
 const DAILY_PEOPLE = [["Felix", "He'd been holding a candle for hours."], ["Hana", "Her cat finally came out from under the bed."], ["Mr. Duarte", "He reads the letter he'd been saving."], ["Priya", "She can see her plants are okay."], ["Gus", "His model train circles the window again."], ["Odette", "She plays one more song on the piano."], ["Tariq", "He finds his daughter's lost earring."], ["Lou", "The kettle's on. Stay a minute?"], ["Ayla", "She writes the last page of her diary."], ["Bram", "His telescope points at you now."], ["Cleo", "She paints the sunrise from memory."], ["Nico", "His aquarium shimmers blue again."], ["Saoirse", "She reads her grandmother's recipe."], ["Wes", "He finally finds the light switch. It works."]];
 const stagePerson = n => n === 0 ? DAILY_PEOPLE[dayNumber() % DAILY_PEOPLE.length] : STAGE_PEOPLE[(n - 1) % STAGE_PEOPLE.length];
 const stageChapter = n => STAGE_CHAPTERS[Math.min(STAGE_CHAPTERS.length - 1, Math.floor((n - 1) / 10))];
+// A name inside a sentence: "You brought light to the twins", not "to The twins".
+const midName = w => w.replace(/^The /, "the ");
 const stageWaiting = n => { const w = stagePerson(n)[0]; return `${w} ${/^(The twins|The night nurses|The harbour crews|Mo and Ari)$/.test(w) ? "are" : "is"} waiting`; };
 // The weekly outage: one district a week flickers (some anchors go dark for moments) but every light there counts double.
 // Each district's chapter of the story, shown the first time you arrive there.
@@ -93,6 +100,7 @@ function grantChapterRewards(loud) {
 function showChapterIntro(c, go) {
   const el = $("chapIntro"); if (!el) { go(); return; }
   $("ciName").textContent = STAGE_CHAPTERS[c]; $("ciLine").textContent = CHAPTER_STORY[c]; $("ciNum").textContent = `Chapter ${c + 1} of ${STAGE_CHAPTERS.length}`;
+  $("ciHomes").textContent = "10 homes waiting in the dark"; $("ciCredits").hidden = true; $("ciGo").textContent = "Bring the light";
   el.className = "chap-intro d" + c; el.hidden = false; sfx.unlock();
   $("ciGo").onclick = e => { e.stopPropagation(); el.hidden = true; save.chapSeen = save.chapSeen || {}; save.chapSeen[c] = 1; persist(); go(); };
 }
@@ -128,17 +136,22 @@ const stageLink = (n, time, trace) => `${location.origin}${location.pathname}?st
 // ---------- Playing a stage ----------
 function startStage(n, opts = {}) {
   const S = stageSave(), info = stageInfo(n);
-  if (!info.daily && n > S.unlocked && !opts.race) return;
+  if (!info.daily && n > S.unlocked && !opts.race && !opts.rush) return;
   const own = !info.daily && S.ghosts[n] && S.ghosts[n].v === 3 ? ghostDecode(S.ghosts[n].g) : info.daily && save.dailyStage && save.dailyStage.day === dayNumber() && save.dailyStage.g ? ghostDecode(save.dailyStage.g) : null;
   const race = opts.race || null;
   // Arriving in a new district: its chapter card first.
-  { const c = Math.floor((n - 1) / 10); if (!info.daily && !opts.cp && !opts.chapOk && n % 10 === 1 && n > 1 && !((save.chapSeen || {})[c])) { showChapterIntro(c, () => startStage(n, Object.assign({}, opts, { chapOk: true }))); return; } }
+  { const c = Math.floor((n - 1) / 10); if (!info.daily && !opts.cp && !opts.chapOk && !opts.rush && n % 10 === 1 && n > 1 && !((save.chapSeen || {})[c])) { showChapterIntro(c, () => startStage(n, Object.assign({}, opts, { chapOk: true }))); return; } }
   // Attempts, like a level counter in a rhythm game: every try counts.
-  if (!info.daily && !opts.race) { S.att = S.att || {}; S.att[n] = (S.att[n] || 0) + 1; persist(); }
+  if (!info.daily && !opts.race && !opts.rush) { S.att = S.att || {}; S.att[n] = (S.att[n] || 0) + 1; persist(); }
   $("stageCard").hidden = true;
   const attempt = !info.daily && S.att ? S.att[n] : 0;
   startRun({ stage: n, ghost: opts.cp ? null : race ? race.trace : own, ghostLabel: race ? "FRIEND" : own ? "BEST" : "", raceTime: race ? race.time : 0 });
   if (run && run.stage === n) { run.attempt = attempt; run.race = race; }
+  // A helping hand: each time in a row you run out of light on a stage, the dark comes a little
+  // slower on your next try (up to 28% after four; 40% on a boss). Clearing the stage resets it.
+  // After three misses in a row, an extra heart too.
+  if (run && run.stage === n && opts.rush) { const Q = opts.rush; run.rush = Q; run.hearts = Q.hearts; run.banner = 2.2; runMsg(`Boss rush · ${Q.i + 1} of ${Q.list.length}`, Q.i ? `${Q.hearts} heart${Q.hearts === 1 ? "" : "s"} left · ${Q.time.toFixed(1)} s so far` : "One set of hearts for every boss you've beaten", 2.6, true); }
+  else if (run && run.stage === n && !info.daily && !race) { const f = (S.fails || {})[n] || 0; run.assist = Math.min(info.boss ? 0.4 : 0.28, f * 0.07); if (f >= 3) { run.hearts++; run.extraHeart = true; } }
   // Starting again from the halfway lantern: swing in from the anchor there, with the time you had.
   if (opts.cp && run && run.stage === n) {
     const R = run, cp = opts.cp; swingGen(R, cp.x + 220);
@@ -155,6 +168,7 @@ function stageClear(R) {
   const stars = R.cpUsed ? 1 : 1 + (share >= 0.4 ? 1 : 0) + (share >= 0.7 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
   R.stageStars = stars; R.stageTime = time;
   if (R.attract) return;
+  if (R.rush) { rushCleared(R); return; }
   const S = stageSave(), n = R.stage, info = R.stageInfo;
   R.hadStars = !!(S.best[n] && S.best[n].stars); if (!R.hadStars && !info.daily) save.newLit = n;   // the city map celebrates it next time
   let newBest = false;
@@ -169,8 +183,10 @@ function stageClear(R) {
     // (v3: the course as built from sections; an older ghost or best time doesn't block saving a v3 ghost.)
     if (!R.cpUsed && (!b.time || time < b.time || !(S.ghosts[n] && S.ghosts[n].v === 3))) { S.ghosts[n] = { v: 3, g: ghostEncode(R.trace), t: time }; newBest = true; }
     S.unlocked = Math.max(S.unlocked, Math.min(STAGES_N, n + 1));
+    if (S.fails) delete S.fails[n];
   }
   R.newBest = newBest;
+  if (!info.daily && n % 10 === 0 && !R.hadStars && rushBosses().length === 2) setTimeout(() => toast("<b>Boss rush</b> is open: every boss you've beaten, back to back. Find it in the City.", true), 2600);
   starRewards();
   save.glow = (save.glow || 0) + R.lights + stars * 10;
   const r = save.run || runSave(); r.xp = (r.xp || 0) + Math.round(R.lights + stars * 20);
@@ -181,24 +197,36 @@ function stageClear(R) {
   R.wantShotAt = R.t + 1.3;   // the picture to share: their window lit, them waving
   sfx.unlock(); buzz([20, 40, 20]);
   if (!info.daily && n % 10 === 0) runMsg(`${stageChapter(n)} shines again!`, n === STAGES_N ? "Dawn has come back to the city" : `On to ${stageChapter(n + 1)}`, 2.6, true);
-  else runMsg(stars === 3 ? "Perfect stage!" : `Light brought home to ${stagePerson(info.n)[0]}`, starText(stars), 2, true);
+  else runMsg(stars === 3 ? "Perfect stage!" : `Light brought home to ${midName(stagePerson(info.n)[0])}`, starText(stars), 2, true);
   R.cardTO = setTimeout(() => { R.cardTO = null; if (run === R) showStageCard(true); }, 1900);   /* only for this run, not one you started since */
 }
 function stageFail() {
-  const R = run; if (!R || R.cleared) return; R.over = 0.001; R.failed = true; musicStop(); sfx.fail();
+  const R = run; if (!R || R.cleared) return; R.over = 0.001; R.failed = true; R.msgs.length = 0; musicStop(); sfx.fail();
   // How far you got, and your best on this stage.
-  if (!R.stageInfo.daily && !R.cpUsed && !R.raceTime) { const S = stageSave(), pct = Math.max(0, Math.min(99, Math.floor(R.px / R.stageLen * 100))); S.pct = S.pct || {}; R.failPct = pct; R.newBestPct = pct > (S.pct[R.stage] || 0); if (R.newBestPct) S.pct[R.stage] = pct; R.bestPct = S.pct[R.stage]; persist(); }
+  if (!R.stageInfo.daily && !R.cpUsed && !R.raceTime && !R.rush) { const S = stageSave(), pct = Math.max(0, Math.min(99, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100))); S.pct = S.pct || {}; R.failPct = pct; R.newBestPct = pct >= 10 && pct > (S.pct[R.stage] || 0); if (R.newBestPct) S.pct[R.stage] = pct; R.bestPct = S.pct[R.stage]; persist(); }
+  if (!R.stageInfo.daily && !R.raceTime && !R.attract && !R.rush) { const S = stageSave(); S.fails = S.fails || {}; S.fails[R.stage] = (S.fails[R.stage] || 0) + 1; persist(); }
+  if (R.rush) { R.rush.time += R.stageT || 0; R.rush.lights += R.lights; R.rush.perfects += R.perfects; setTimeout(() => { if (run === R) showRushCard(false); }, 650); return; }
   setTimeout(() => { if (run === R) showStageCard(false); }, 650);
 }
+// What to try next, by what took your last heart.
+const FAIL_TIPS = {
+  "The dark caught you!": "Keep your speed up: let go on the gold arc, and tap in mid-air for a dash to outrun the dark.",
+  "Drone!": "Drones patrol between anchors. Wait a beat for one to pass, or swing above it.",
+  "Zap!": "Live wires spark between rooftops. Let go a little later to fly over them.",
+  "Keep off the street!": "Grab the next ringed light before you fall too low.",
+  "": "Grab anchors early, let go on the gold arc.",
+};
 function showStageCard(won) {
   const R = run; if (!R || !R.stage && R.stage !== 0) return;
   const info = R.stageInfo, el = $("stageCard");
   $("stTitle").textContent = info.daily ? "Daily stage" : `Stage ${info.n}`;
   // Who you brought the light to (or who is still waiting).
-  { const [who, line] = stagePerson(info.n), pe = $("stPerson"); if (pe) { pe.hidden = false; pe.innerHTML = won ? `<b>You brought light to ${who}.</b><span>“${line}”</span><small>${info.daily ? "Back tomorrow: someone new will be waiting" : `${homesLit()} of ${STAGES_N} homes relit`}</small>` : `<b>${stageWaiting(info.n).replace("waiting", "still waiting")} in the dark.</b><span>Try again. They're counting on you.</span>`; } }
+  { const [who, line] = stagePerson(info.n), pe = $("stPerson"); if (pe) { pe.hidden = false; pe.innerHTML = won ? `<b>You brought light to ${midName(who)}.</b><span>“${line}”</span><small>${info.daily ? "Back tomorrow: someone new will be waiting" : `${homesLit()} of ${STAGES_N} homes relit${(() => { const nr = nextStarReward(), have = stageTotalStars(); return nr ? ` · ${nr[0] - have} ★ to the ${rewardName(nr)}` : ""; })()}`}</small>` : `<b>${stageWaiting(info.n).replace("waiting", "still waiting")} in the dark.</b><span>Try again. They're counting on you.</span>`; } }
   $("stBadge").textContent = won ? (R.newBest ? "New best" : "") : R.failPct != null ? `${R.failPct}%${R.newBestPct ? " · New best!" : ""}` : "Out of light";
   $("stStars").innerHTML = [0, 1, 2].map(q => `<span class="${won && q < R.stageStars ? "" : "off"}">★</span>`).join("");
   $("stStars").classList.toggle("lost", !won);
+  // Show the card first: the count-up below only animates while the card is showing.
+  el.hidden = false;
   // The numbers count up; each star lands with its own chime.
   const count = (id, to, fmt, ms = 700) => { const el = $(id), t0 = performance.now(); const f = now => { const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e); if (k < 1 && !(now > t0 && $("stageCard").hidden)) requestAnimationFrame(f); }; f(t0); };   /* (the first frame runs before the card is shown) */
   if (won) count("stTime", R.stageTime, v => v.toFixed(1)); else $("stTime").textContent = "–";
@@ -206,7 +234,7 @@ function showStageCard(won) {
   if (won) for (let q = 0; q < R.stageStars; q++) setTimeout(() => { if (!$("stageCard").hidden) { sfx.star(q); buzz(q === 2 ? [20, 30, 40] : 10); } }, 120 + q * 180);
   const raceNote = R.raceTime ? (won ? (R.stageTime < R.raceTime ? `You beat your friend by ${(R.raceTime - R.stageTime).toFixed(1)} s!` : `Your friend was ${(R.stageTime - R.raceTime).toFixed(1)} s faster`) : "Your friend's ghost made it. Try again!") : "";
   const attNote = won && R.attempt && !R.hadStars ? `Cleared on attempt ${R.attempt}${R.attempt === 1 ? ". First try!" : ""} · ` : !won && R.bestPct != null && !R.newBestPct ? `Your best: ${R.bestPct}% · ` : "";
-  $("stNote").textContent = attNote + (raceNote || (won ? (R.stageStars < 3 ? (R.stageStars < 2 ? "Catch 40% of the lights for ★★" : `★★★: 70% of the lights, no hits, under ${R.stageInfo.par.toFixed(1)} s`) : "Flawless.") : "Grab anchors early, let go on the gold arc."));
+  $("stNote").textContent = attNote + (raceNote || (won ? (R.stageStars < 3 ? (R.stageStars < 2 ? "Catch 40% of the lights for ★★" : `★★★: 70% of the lights, no hits, under ${R.stageInfo.par.toFixed(1)} s`) : "Flawless.") : (FAIL_TIPS[R.lastWhy] || FAIL_TIPS[""])));
   const dawn = won && !info.daily && info.n === STAGES_N;
   const next = $("stNext"); next.textContent = dawn ? "Watch the dawn" : won && !info.daily && info.n < STAGES_N ? `Next: ${stagePerson(info.n + 1)[0]}` : "Retry";
   next.dataset.go = dawn ? "dawn" : won && !info.daily && info.n < STAGES_N ? String(info.n + 1) : String(info.n);
@@ -221,13 +249,13 @@ function showStageCard(won) {
   $("stRetry").hidden = !(won && !info.daily && info.n < STAGES_N);
   $("stShare").hidden = !won;
   { const cb = $("stFromCp"); if (cb) cb.hidden = !!(won || !R.cp); }
-  el.hidden = false; runHud();
+  runHud();
 }
 // Share: the best moment of the run as a picture, plus a link to race your ghost.
 async function stageShare() {
   const R = run; if (!R) return;
   const info = R.stageInfo, url = R.trace && R.trace.length ? stageLink(info.n, R.stageTime || 0, R.trace) : location.href;
-  const text = `I brought the light back to ${stagePerson(info.n)[0]} in ${info.daily ? "today's Lumen Rush daily stage" : `Lumen Rush · Stage ${info.n}`}: ${starText(R.stageStars || 0)} in ${(R.stageTime || 0).toFixed(1)} s. Race my ghost:`;
+  const text = `I brought the light back to ${midName(stagePerson(info.n)[0])} in ${info.daily ? "today's Lumen Rush daily stage" : `Lumen Rush · Stage ${info.n}`}: ${starText(R.stageStars || 0)} in ${(R.stageTime || 0).toFixed(1)} s. Race my ghost:`;
   try {
     if (R.moment && navigator.canShare) {
       const img = new Image(); img.src = R.moment; await img.decode();
@@ -236,7 +264,7 @@ async function stageShare() {
       const gr = g.createLinearGradient(0, 860, 0, 1280); gr.addColorStop(0, "rgba(6,7,11,0)"); gr.addColorStop(1, "rgba(6,7,11,0.92)"); g.fillStyle = gr; g.fillRect(0, 860, 720, 420);
       g.fillStyle = "#fff"; g.font = "800 64px Inter, system-ui, sans-serif"; g.textAlign = "center"; g.fillText(info.daily ? "Daily stage" : `Stage ${info.n}`, 360, 1080);
       g.fillStyle = "#ffd98a"; g.font = "700 60px Inter, system-ui, sans-serif"; g.fillText(`${starText(R.stageStars || 0)}  ${(R.stageTime || 0).toFixed(1)} s`, 360, 1160);
-      g.fillStyle = "#ffffff"; g.font = "700 32px Inter, system-ui, sans-serif"; g.fillText(`Light brought home to ${stagePerson(info.n)[0]}`, 360, 990);
+      g.fillStyle = "#ffffff"; g.font = "700 32px Inter, system-ui, sans-serif"; g.fillText(`Light brought home to ${midName(stagePerson(info.n)[0])}`, 360, 990);
       g.fillStyle = "rgba(255,255,255,0.75)"; g.font = "italic 500 26px Inter, system-ui, sans-serif"; g.fillText(`“${stagePerson(info.n)[1]}”`, 360, 1032, 660);
       g.fillStyle = "#8be9ff"; g.font = "800 34px Inter, system-ui, sans-serif"; g.fillText("LUMEN RUSH", 360, 1230);
       const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.85)), file = new File([blob], "lumen-rush.jpg", { type: "image/jpeg" });
@@ -244,7 +272,11 @@ async function stageShare() {
     }
     if (navigator.share) { await navigator.share({ title: "Lumen Rush", text, url }); return; }
     await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied: send it to a friend");
-  } catch (e) {}
+  } catch (e) {
+    // Closing the share sheet is fine; anything else falls back to copying the link.
+    if (e && e.name === "AbortError") return;
+    try { await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied: send it to a friend"); } catch (e2) { toast("Sharing isn't available in this browser"); }
+  }
 }
 // ---------- The stage map ----------
 // ---------- The city map: six districts, ten homes each; a window lights up for everyone you reach ----------
@@ -261,18 +293,21 @@ function stagesHtml() {
   for (let c = 0; c < STAGE_CHAPTERS.length; c++) {
     let got = 0; for (let n = c * 10 + 1; n <= c * 10 + 10; n++) if (S.best[n] && S.best[n].stars) got++;
     const open = c * 10 + 1 <= S.unlocked;
-    h += `<li class="district ${got === 10 ? "full" : ""} ${open ? "" : "shut"} ${c === outageDistrict() ? "outage" : ""}"><div class="dist-head"><b>${STAGE_CHAPTERS[c]}${c === outageDistrict() ? ` <em class="out-badge">⚡ Outage week · ×2 lights</em>` : ""}</b><span>${open ? `${got}/10 lit` : "Locked"}</span></div><div class="skyline">`;
+    h += `<li class="district ${got === 10 ? "full" : ""} ${open ? "" : "shut"} ${c === outageDistrict() ? "outage" : ""}"><div class="dist-head"><b>${STAGE_CHAPTERS[c]}${c === outageDistrict() && open ? ` <em class="out-badge">⚡ Outage week · ×2 lights</em>` : ""}</b><span>${open ? `${got}/10 lit` : "Locked"}</span></div><div class="skyline">`;
     for (let n = c * 10 + 1; n <= c * 10 + 10; n++) {
       const b = S.best[n], locked = n > S.unlocked, r = seeded(n * 131)(), ht = n % 10 === 0 ? 100 : 46 + Math.round(r * 40);
       h += `<button class="bld${b && b.stars ? " lit" : ""}${locked ? " lock" : ""}${n === nx && !locked ? " next" : ""}${n === mapPick ? " sel" : ""}${n % 10 === 0 ? " boss" : ""}${n === save.newLit ? " fresh" : ""}" style="height:${ht}%" data-pick="${n}" ${locked ? "disabled" : ""} aria-label="Stage ${n}"><i></i><i></i><small>${n}</small></button>`;
     }
     h += `</div></li>`;
   }
+  { const rb = rushBosses(), bt = rushBest(rb.length);
+    h += `<li class="sec">Boss rush</li><li class="${rb.length >= 2 ? "" : "locked"}"><span><b>Every boss, back to back</b><small>${rb.length >= 2 ? `${rb.length} bosses · one set of hearts${bt ? ` · best ${bt.toFixed(1)} s` : ""}` : "Opens when you've beaten two bosses (stage 20)"}</small></span>${rb.length >= 2 ? `<button data-rush="1">Play</button>` : ""}</li>`; }
   h += `<li class="sec">Daily neighbour</li><li class="${d ? "won" : ""}"><span><b>${stageWaiting(0).replace(" waiting", d ? " got their light" : " waiting today")}</b><small>${d ? `${starText(d.stars || 0)} · ${d.time.toFixed(1)} s · race your ghost` : "The same stage for everyone today"}</small></span><button data-stage="0">${d ? "Again" : "Play"}</button></li>`;
   if (save.newLit) setTimeout(() => { save.newLit = 0; persist(); }, 4000);
   return h;
 }
 document.getElementById("shopList").addEventListener("click", e => {
+  if (e.target.closest("button[data-rush]")) { $("sheet").hidden = true; if (screen === "title") { $("titleScreen").classList.add("launch"); setTimeout(startRush, 200); } else startRush(); return; }
   if (e.target.closest("button[data-dawn]")) { $("sheet").hidden = true; playFinale(() => openSheet("stages")); return; }
   const pb = e.target.closest("button[data-pick]"); if (!pb) return;
   mapPick = Number(pb.dataset.pick); $("shopList").innerHTML = stagesHtml();
@@ -282,14 +317,55 @@ document.getElementById("shopList").addEventListener("click", e => {
   $("sheet").hidden = true; const n = Number(b.dataset.stage);
   if (screen === "title") { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(n), 200); } else startStage(n);
 });
-document.getElementById("stNext").addEventListener("click", () => { const go = $("stNext").dataset.go; if (go === "dawn") { $("stageCard").hidden = true; playFinale(() => { run = null; showTitle(); openSheet("stages"); }); return; } startStage(Number(go), run && run.race && go === String(run.stage) ? { race: run.race } : {}); });
+document.getElementById("stNext").addEventListener("click", () => {
+  const go = $("stNext").dataset.go;
+  if (go === "rush") { startRush(); return; }
+  if (go === "dawn") { $("stageCard").hidden = true; playFinale(() => { run = null; showTitle(); openSheet("stages"); }); return; }
+  startStage(Number(go), run && run.race && go === String(run.stage) ? { race: run.race } : {});
+});
 document.getElementById("stRetry").addEventListener("click", () => run && startStage(run.stage, run.race ? { race: run.race } : {}));
 document.getElementById("stStages").addEventListener("click", () => { $("stageCard").hidden = true; run = null; showTitle(); openSheet("stages"); });
 document.getElementById("stShare").addEventListener("click", stageShare);
 document.getElementById("stFromCp").addEventListener("click", () => { if (run && run.cp) startStage(run.stage, { cp: run.cp }); });
 
+// ---------- Boss rush: every boss you've beaten, back to back, on one set of hearts ----------
+// Opens once two bosses are down. Each boss you beat gives one heart back (up to three); your
+// best total time for each number of bosses is kept. No stars, ghosts or unlocks change here.
+const rushBosses = () => { const S = stageSave(), l = []; for (let n = 10; n <= STAGES_N; n += 10) if (S.best[n] && S.best[n].stars) l.push(n); return l; };
+const rushBest = k => ((save.rush || {}).best || {})[k] || 0;
+function startRush() {
+  const list = rushBosses(); if (list.length < 2) return;
+  $("stageCard").hidden = true;
+  startStage(list[0], { rush: { list, i: 0, hearts: 3, time: 0, lights: 0, perfects: 0 } });
+}
+function rushCleared(R) {
+  const Q = R.rush; Q.time += R.stageTime; Q.lights += R.lights; Q.perfects += R.perfects; Q.i++; Q.hearts = Math.max(R.hearts, Math.min(3, R.hearts + 1));
+  sfx.unlock(); buzz([20, 40, 20]);
+  if (Q.i >= Q.list.length) { runMsg("Every boss down!", `${Q.time.toFixed(1)} s`, 2.4, true); setTimeout(() => { if (run === R) showRushCard(true); }, 1300); return; }
+  runMsg(`Boss down! ${Q.i} of ${Q.list.length}`, Q.hearts > R.hearts ? "+1 heart · next boss coming" : "Next boss coming", 1.8, true);
+  setTimeout(() => { if (run === R && screen === "run") startStage(Q.list[Q.i], { rush: Q }); }, 1700);
+}
+function showRushCard(won) {
+  const R = run; if (!R || !R.rush) return;
+  const Q = R.rush, n = Q.list.length, el = $("stageCard"), best = rushBest(n);
+  let newBest = false, gift = 0;
+  if (won) { save.rush = save.rush || { best: {} }; save.rush.best = save.rush.best || {}; if (!best || Q.time < best) { save.rush.best[n] = Q.time; newBest = true; } }
+  gift = Q.i * 20 + Q.lights; save.glow = (save.glow || 0) + gift; save.rush = save.rush || { best: {} }; save.rush.most = Math.max(save.rush.most || 0, Q.i); persist();
+  $("stTitle").textContent = "Boss rush";
+  $("stBadge").textContent = won ? (newBest ? "New best" : "") : `${Q.i} of ${n}`;
+  $("stStars").innerHTML = Q.list.map((b, q) => `<span class="${q < Q.i ? "" : "off"}">★</span>`).join(""); $("stStars").classList.toggle("lost", !won);
+  { const pe = $("stPerson"); pe.hidden = false; pe.innerHTML = won ? `<b>All ${n} bosses beaten in a row.</b><span>“The Hush has nowhere left to hide.”</span><small>+${gift} ✦</small>` : `<b>${BOSSES[Math.min(5, Math.floor((Q.list[Q.i] - 1) / 10))][0]} stopped you.</b><span>${Q.i} of ${n} bosses beaten</span>${gift ? `<small>+${gift} ✦</small>` : ""}`; }
+  el.hidden = false;
+  $("stTime").textContent = won ? Q.time.toFixed(1) : "–"; $("stLights").textContent = String(Q.lights); $("stPerf").textContent = String(Q.perfects);
+  $("stNote").textContent = won ? (newBest && best ? `${(best - Q.time).toFixed(1)} s faster than your best` : best ? `Your best: ${best.toFixed(1)} s` : "Your first full boss rush!") : best ? `Your best for all ${n}: ${best.toFixed(1)} s` : "Each boss you beat gives a heart back.";
+  const next = $("stNext"); next.textContent = "Again"; next.dataset.go = "rush";
+  $("stRetry").hidden = true; $("stShare").hidden = true; { const cb = $("stFromCp"); if (cb) cb.hidden = true; }
+  if (won) sfx.star(2);
+  runHud();
+}
+
 // What's new on a stage: a short line the first time something appears.
-const STAGE_NEW = { 11: ["The Markets", "Lantern strings sway in the breeze: time your grab"], 21: ["The Harbour", "Fall in the water and you splash: it slows you down"], 31: ["The Arcade", "Neon pads on the rooftops bounce you sky-high"], 41: ["The Park", "Grab the glowing treetops for low, fast swings"], 51: ["The Tower", "Updrafts between the towers lift you up"], 7: ["New: wind", "Gusts push you sideways. Watch the streaks"], 2: ["New: live wires", "Don't touch the sparks between rooftops"], 3: ["New: drones and crumbling anchors", "Let go of orange anchors quickly"], 4: ["New: drifting anchors", "They slide; time your grab"], 5: ["The street bites now", "Every touch costs a heart"], 10: ["Boss: the Heart of the Dark", "Grab its 3 shards before it catches you"] };
+const STAGE_NEW = { 11: ["The Markets", "Lantern strings sway in the breeze: time your grab"], 21: ["The Harbour", "Fall in the water and you splash: it slows you down"], 31: ["The Arcade", "Neon pads on the rooftops bounce you sky-high"], 41: ["The Park", "Grab the glowing treetops for low, fast swings"], 51: ["The Tower", "Updrafts between the towers lift you up"], 7: ["New: wind", "Gusts push you sideways. Watch the streaks"], 2: ["New: live wires", "Don't touch the sparks between rooftops"], 3: ["New: drones and crumbling anchors", "Let go of orange anchors quickly"], 4: ["New: drifting anchors", "They slide; time your grab"], 5: ["The street bites now", "Every touch costs a heart"] };
 
 // Star rewards: stars from stages unlock looks for free.
 const STAR_REWARDS = [[6, "s", 1], [12, "t", 2], [20, "b", 1], [30, "c", 1], [42, "s", 2], [55, "t", 6], [70, "b", 2], [85, "c", 2], [100, "s", 3], [120, "t", 7], [140, "b", 4], [160, "c", 3], [180, "s", 5]];
