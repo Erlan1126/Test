@@ -122,6 +122,12 @@ function ghostDecode(str) {
   } catch (e) { return null; }
 }
 // Where a ghost is at time t (seconds into the stage).
+/* When the ghost first got to x (seconds), for racing splits; null if it never did. */
+function stageGhostTimeAt(tr, x) {
+  if (!tr || tr.length < 2) return null;
+  for (let i = 1; i < tr.length; i++) if (tr[i][0] >= x) { const a = tr[i - 1][0], b = tr[i][0]; return (i - 1 + (b > a ? Math.max(0, Math.min(1, (x - a) / (b - a))) : 0)) * 0.1; }
+  return null;
+}
 function stageGhostAt(tr, t) {
   if (!tr || !tr.length) return null;
   const f = t / 0.1, i = Math.floor(f); if (i >= tr.length - 1) return null;

@@ -162,6 +162,10 @@ function runHud() {
     // The clock, green while you're under par.
     const tm = (run.stageT || 0).toFixed(1), par = run.stageInfo.par, cls = run.stageT <= par ? "under" : "over";
     set("tm", tm, v => { $("runScore").textContent = v; }); set("tcls", cls, v => { $("runScore").className = "score " + v; });
+    /* The latest split against the ghost: green ahead, red behind, for a couple of seconds. */
+    { const sp = run.split && run.t - run.split.t < 2.2 && !run.cleared ? run.split : null;
+      set("split", sp ? `${sp.n}${sp.d.toFixed(1)}` : "", () => { const el = $("runSplit"); if (!el) return; el.hidden = !sp; if (!sp) return; const ahead = sp.d < 0;
+        el.className = "run-split " + (ahead ? "ahead" : "behind"); el.innerHTML = `<b>${ahead ? "−" : "+"}${Math.abs(sp.d).toFixed(1)}s</b><small>${run.ghostLabel === "FRIEND" ? "vs friend" : "vs best"} · ${sp.n * 20}%</small>`; }); }
     // Stars as you earn them: 40% of the lights, then 70% with no hits under par (dims once it's out of reach).
     const sh = (run.motesGot || 0) / Math.max(1, run.motesTotal || 1), s2 = sh >= 0.4, s3ok = !run.hitsTaken && run.stageT <= par, s3 = sh >= 0.7 && s3ok;
     $("runStars").hidden = false;   /* (a Night shift run hides them; the cached key below may not change) */

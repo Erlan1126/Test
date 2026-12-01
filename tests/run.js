@@ -314,6 +314,9 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
           for (let q = 0; q < 120 && R.px < z.x + 4; q++) { R.py = y; R.vy = 0; R.vx = 12; runUpdate(1 / 60); } return [R.nearN || 0, R.hitsTaken || 0]; };
         const hit = flyPast(0), skim = flyPast(2.6); o.hittingADroneIsNotACloseCall = hit[1] === 1 && hit[0] === 0; o.skimmingADroneIsACloseCall = skim[0] === 1 && skim[1] === 0;
         const race = { n: 25, time: 30, trace: [[0, 30], [5, 31], [10, 32]] }; startStage(25, { race }); $("stNext").dataset.go = "25"; $("stNext").click(); o.retryKeepsTheFriendsGhost = run.stage === 25 && run.race === race && run.raceTime === 30; $("stageCard").hidden = true;
+        startStage(6); { const R = run; R.ghostTrace = Array.from({ length: 4000 }, (_, i) => [i * 0.5, 30]); R.ghostLabel = "BEST"; R.teth = null; R.inv = 9; R.stageT = 3; R.px = R.stageLen * 0.21; runUpdate(1 / 60); runHud(); const el = $("runSplit");
+          o.aSplitShowsYouAheadOfYourGhost = R.splitN === 1 && R.split && R.split.d < 0 && !el.hidden && el.classList.contains("ahead") && el.textContent.includes("vs best") && el.textContent.includes("20%");
+          o.ghostTimeAtADistance = Math.abs(stageGhostTimeAt([[0, 0], [1, 0], [3, 0]], 2) - 0.15) < 1e-9 && stageGhostTimeAt([[0, 0], [1, 0]], 5) === null; }
         o.dailyLinksSayWhichDay = stageLink(0, 10, [[0, 0], [1, 1]]).includes(`&d=${dayNumber()}`) && !stageLink(5, 10, [[0, 0], [1, 1]]).includes("&d=");
         run = null; showTitle(); return o;
       });
