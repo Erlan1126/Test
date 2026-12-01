@@ -39,7 +39,7 @@ The tower game (Skyrise) keeps its old behaviour unchanged (`scheduleReminders()
 | Kind | When | Text (3 wordings each, through `t()`, es/de/fr/pt) |
 | --- | --- | --- |
 | Vault is full | When the last managed business hits the away cap: its last sale + `offlineHours(save)` | "Your businesses earned **$4.2B** while you were away. The vault is full!" The amount is the real one: `tick()` run on a copy of the save up to that moment, the same sum the welcome-back card pays. |
-| Builder finished | The next build in `save.tycoon.builds` to finish (homes, offices, land, headquarters) | "Your builders finished the Pizza Palace headquarters in Pipton..." |
+| Builder finished | The next 3 builds in `save.tycoon.builds` to finish (homes, offices, land, headquarters), each when it's done | "Your builders finished the Pizza Palace headquarters in Pipton..." |
 | Daily gift / streak | 18:00 local, once a day, for the next 3 days (skips today once claimed), from City Hall 2 | "🔥 Keep your 5-day streak going" while the streak is alive, otherwise "🎁 Your daily gift is ready" |
 | Weekly contest | Sunday 18:00 local before the week ends (or 2 h before the end where it ends Sunday afternoon), only if this week's board has the player on it | "🏆 The weekly contest ends soon: 6 hours left..." |
 | Rainbow Tower | When the stage going up tops out (`stageEnds()` in `logic/skytower.ts`), from City Hall 7 | "🌈 Rainbow Tower: stage 2 topped out!" |
@@ -70,6 +70,12 @@ Rules (all in `src/logic/notify.ts`, tested in `tests/notify.test.ts`):
 
 Testing on the website: `?debug&notify=1` shows the card and the Settings switches, and
 `__app.reminders()` lists what would be planned for the current save.
+
+Example (a City Hall 8 save, New York time, planned on a Monday at 20:30 when the app went to
+the background): Tue 09:00 vault ("$52.4T is waiting in your vault..."), Tue 11:00 Rainbow
+Tower stage 1, Wed 09:00 a new home finished, Wed 18:00 and Thu 18:00 daily gift, Sun 17:00
+contest ends in 2 hours. The headquarters build finishing at 01:30 and Tuesday's gift reminder
+were left out: Tuesday already had its two.
 
 ## Native configuration
 
