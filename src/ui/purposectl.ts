@@ -28,6 +28,7 @@ export interface PurposeHost {
 }
 
 const pct = (x: number) => `+${Math.round(x * 100)}%`;
+const bizShort = (id: string) => t(BUSINESSES.find(b => b.id === id)?.name ?? id);
 
 export class PurposeCtl {
   /** The role picked on the empty lot whose card is open. */
@@ -59,7 +60,7 @@ export class PurposeCtl {
   /** What the lines show for a role on an empty lot. */
   private targets(key: string, role: LotRole): LinkTarget[] {
     const p = lotPreview(this.h.save, key)[role];
-    if (role === "home") return [...p.biz.map(b => ({ key: b.id, label: pct(b.pct) })), ...p.shops.map(x => ({ key: x.key, label: "🛍️" }))];
+    if (role === "home") return [...p.biz.map(b => ({ key: b.id, label: `${pct(b.pct)} ${bizShort(b.id)}` })), ...p.shops.map(x => ({ key: x.key, label: "🛍️" }))];
     if (role === "park") return p.homes.map(x => ({ key: x.key, label: pct(x.pct) }));
     return townModel(this.h.save).homes.filter(x => { const c = /^[a-z]:(-?\d+),(-?\d+)$/.exec(key); return c && dist(x.cell, [Number(c[1]), Number(c[2])]) <= ROLE_RANGE; }).map(x => ({ key: x.key, label: "🛍️" }));
   }
@@ -91,7 +92,7 @@ export class PurposeCtl {
   /** Something was just built on a lot (or a lot started building): lines to what it boosts. */
   placed(key: string): void {
     const s = this.h.save, role = roleOf(s, key), links = propLevel(s, key) >= 1 ? placementLinks(s, key) : null;
-    const targets: LinkTarget[] = links ? links.map(l => ({ key: l.target, label: l.pct > 0 ? pct(l.pct) : "🛍️" })) : this.targets(key, role);
+    const targets: LinkTarget[] = links ? links.map(l => ({ key: l.target, label: l.pct > 0 ? (l.kind === "biz" ? `${pct(l.pct)} ${bizShort(l.target)}` : pct(l.pct)) : "🛍️" })) : this.targets(key, role);
     const walks: [string, string][] = role === "home" ? targets.map(x => [key, x.key] as [string, string]) : role === "shop" ? targets.map(x => [x.key, key] as [string, string]) : [];
     this.links.show(key, targets, role, "burst", walks);
   }

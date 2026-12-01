@@ -81,7 +81,9 @@ export class LinkFx {
           const draw = r.mode === "preview" || still ? 1 : Math.max(0, Math.min(1, (e - i * 90) / 650));
           svg += `<path class="lk-arc ${r.tone}${r.mode === "preview" ? " pv" : ""}" d="M${a[0].toFixed(1)} ${a[1].toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}" pathLength="1" stroke-dasharray="${r.mode === "preview" ? "0.04 0.03" : `${draw} 1`}" style="opacity:${fade.toFixed(2)}"/>`;
           svg += `<circle class="lk-dot ${r.tone}" cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="5" style="opacity:${(draw >= 1 ? fade : 0).toFixed(2)}"/>`;
-          if (tg.label && draw >= 0.98) html += `<span class="lk-bub ${r.tone}" style="left:${b[0].toFixed(0)}px;top:${(b[1] - 14).toFixed(0)}px;opacity:${fade.toFixed(2)}">${esc(tg.label)}</span>`;
+          // (A target off screen keeps its bubble at the screen's edge, on its line's side.)
+          const vw = window.innerWidth, vh = window.innerHeight, bx = Math.max(72, Math.min(vw - 72, b[0])), by = Math.max(70, Math.min(vh - 120, b[1] - 14));
+          if (tg.label && draw >= 0.98) html += `<span class="lk-bub ${r.tone}${bx !== b[0] || by !== b[1] - 14 ? " edge" : ""}" style="left:${bx.toFixed(0)}px;top:${(by + i * (bx !== b[0] ? 26 : 0)).toFixed(0)}px;opacity:${fade.toFixed(2)}">${esc(tg.label)}</span>`;
         });
         svg += `<circle class="lk-src ${r.tone}" cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="7" style="opacity:${fade.toFixed(2)}"/>`;
       }
