@@ -9,6 +9,7 @@ import { CITY_NAME } from "../logic/city";
 import { layerForMeters, SKY_LAYERS } from "../data/layers";
 import { applyAccess } from "./access";
 import { errorReport } from "../diag";
+import { Feedback } from "./feedback";
 import { DECOR, DECOR_BONUS, UPGRADES_CASH, type Decor } from "../data/decor";
 import { coins } from "../data/tycoon";
 import { hallLevel } from "../logic/tycoon";
@@ -107,7 +108,10 @@ export class Sheets {
     $("my-avatar").addEventListener("click", () => { $("avatar-picker").hidden = !$("avatar-picker").hidden; this.click(); });
     wireModal($("settings"), () => this.closeSettings());
     this.wireSettings();
+    this.feedback = new Feedback({ get save() { return host.save; }, click: () => this.click() });
   }
+  /** "Send feedback": the first row of Settings and a button in Me ▸ Profile (./feedback.ts). */
+  private readonly feedback: Feedback;
 
   /** Redraws the shop if it's open (the store's prices arrive a moment after start). */
   refreshShop(): void {
@@ -122,6 +126,7 @@ export class Sheets {
     if (!$("challenges").hidden) this.renderChallenges();
     if (!$("profile").hidden) this.renderProfile();
     if (!$("settings").hidden) { this.renderSettings(); this.resetLabels(); }
+    this.feedback.labels();
   }
 
   private seen(f: Feature): void {

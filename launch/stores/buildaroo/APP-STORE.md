@@ -119,7 +119,7 @@ text):
 | 5 | 5-album | FILL YOUR CITY ALBUM | Collect postcards from every corner |
 | 6 | 6-contest | WIN THE WEEKLY CONTEST | Grow fastest, win crystals |
 | 7 | 7-parade | FINISH WITH A PARADE | Your whole city comes out to party |
-| 8 | 8-new-island | THEN BUILD A NEW ISLAND | Start fresh with a bonus that lasts |
+| 8 | 8-new-island | THEN BUILD A NEW ISLAND | Start fresh and earn Sky Gems for good |
 
 The preview video shows, in order (each with a short caption): the first tap in motion
 ("ONE TAP TO START"), the busy town ("WATCH IT GROW"), the three districts' landmarks

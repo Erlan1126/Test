@@ -7,7 +7,9 @@
 //   --inbox <dir>    more CSVs: Google Form "Link to Sheets" exports (File > Download > CSV),
 //                    TestFlight feedback copied into the bug-log columns, etc.
 //   --diag <file|url> the error server's summary (GET /diag/report, see server/worker.js);
-//                    a URL needs --key (the STATS_KEY secret)
+//                    a URL needs --key (the STATS_KEY secret). It also carries the notes
+//                    testers send from the game (Settings > Send feedback, src/feedback.ts),
+//                    which are ranked like bug-log rows, with the game's state attached.
 // Output:
 //   --out <dir>      writes fix-list-YYYY-MM-DD.md and LATEST.md there
 //   --state <json>   remembers what was already reported, so "New since last run" is honest
@@ -69,6 +71,7 @@ const COLUMNS = {
   hasErr: [/has error report/i],
   status: [/^status$/i],
   notes: [/^notes$/i],
+  context: [/^context$/i],
 };
 
 function pick(row, key) {
@@ -115,6 +118,28 @@ export function parseErrorReport(text) {
   return out;
 }
 
+/** Errors count as part of an in-game note only when they came shortly before it: a note
+ *  carries the phone's last errors whatever it's about, and older ones would join unrelated
+ *  notes from the same phone into one bug. */
+export const NOTE_ERROR_WINDOW_MS = 15 * 60e3;
+
+/** A note sent from the game (Settings > Send feedback), as a bug-log row. The tester is the
+ *  name they typed, or the install's random id, so three notes from one phone count once. */
+export function feedbackRow(f) {
+  const sent = Date.parse(f.at ?? "");
+  const errors = (Array.isArray(f.errors) ? f.errors : []).filter(l => {
+    const t = Date.parse(String(l).split(/\s/)[0]);
+    return Number.isFinite(sent) && Number.isFinite(t) && t <= sent + 60e3 && sent - t <= NOTE_ERROR_WINDOW_MS;
+  });
+  const where = [f.hall && `City Hall ${f.hall}`, f.island && `island ${f.island}`, f.graphics && `graphics ${f.graphics}`, f.screen && `screen: ${f.screen}`, f.lang && `language ${f.lang}`].filter(Boolean).join(" · ");
+  return {
+    Date: String(f.at ?? "").slice(0, 16).replace("T", " "), Game: f.game ?? f.v ?? "", Tester: f.name || (f.tester ? `in-game ${f.tester}` : "in-game"),
+    Phone: [f.device || f.dev, f.os].filter(Boolean).join(" · "), "Game version": String(f.app || f.v || "").replace(/^\S+\s*/, ""),
+    Kind: "In-game feedback", "How bad": f.bad ?? "", "What happened": f.text || f.msg || "",
+    "Error report": errors.join("\n"), Context: where,
+  };
+}
+
 const CLOSED = /^(fixed|done|closed|won.?t fix|wontfix|duplicate|dupe|not a bug|can.?t reproduce|ignored?)\b/i;
 
 export function normalize(row, source) {
@@ -129,7 +154,7 @@ export function normalize(row, source) {
     source, id: pick(row, "id"), date: pick(row, "date"), game: gameOf(pick(row, "game")),
     tester: tester || "anonymous", phone: pick(row, "phone"), ios: pick(row, "ios"), version: pick(row, "version"),
     kind, severity: sev.level, weight: sev.weight, often: pick(row, "often"), what, steps: pick(row, "steps"),
-    errors: parseErrorReport(errText), status, notes,
+    errors: parseErrorReport(errText), status, notes, context: pick(row, "context"),
   };
   r.example = /example/i.test(tester) || /example row/i.test(notes) || /example row/i.test(status);
   r.closed = CLOSED.test(status);
@@ -250,6 +275,8 @@ export function render(groups, { date, newKeys, sources }) {
       L.push(`Score ${g.score} · ${evidence(g)}`, "");
       const steps = g.reports.map(r => r.steps).find(Boolean);
       if (steps) L.push(`Steps: ${esc(steps)}`, "");
+      const ctx = [...new Set(g.reports.map(r => r.context).filter(Boolean))];
+      if (ctx.length) L.push(`In the game: ${ctx.slice(0, 3).map(esc).join("; ")}`, "");
       const errs = [...new Set([...g.reports.flatMap(r => r.errors.map(e => `${e.msg}${e.where ? ` (${e.where})` : ""}`)), ...g.server.map(d => `${d.msg}${d.where ? ` (${d.where})` : ""}`)])];
       if (errs.length) L.push("Errors:", "", ...errs.slice(0, 4).map(e => `- \`${e.replace(/`/g, "'")}\``), "");
       const ids = g.reports.map(r => r.id ? `#${r.id}` : r.date).filter(Boolean);
@@ -275,14 +302,14 @@ function args(argv) {
 }
 
 async function loadDiag(src, key) {
-  if (!src) return [];
+  if (!src) return { errors: [], feedback: [] };
   let body;
   if (/^https?:/.test(src)) {
     const res = await fetch(src, { headers: key ? { "x-stats-key": key } : {} });
     if (!res.ok) throw new Error(`error server answered ${res.status}`);
     body = await res.json();
   } else body = JSON.parse(readFileSync(src, "utf8"));
-  return Array.isArray(body?.errors) ? body.errors : [];
+  return { errors: Array.isArray(body?.errors) ? body.errors : [], feedback: Array.isArray(body?.feedback) ? body.feedback : [] };
 }
 
 export async function main(argv = process.argv.slice(2)) {
@@ -301,8 +328,11 @@ export async function main(argv = process.argv.slice(2)) {
   }
   let diag = [];
   try {
-    diag = await loadDiag(a.diag, a.key || process.env.STATS_KEY);
-    if (a.diag) sources.push(`error server (${diag.length} distinct error${diag.length === 1 ? "" : "s"})`);
+    const got = await loadDiag(a.diag, a.key || process.env.STATS_KEY);
+    diag = got.errors;
+    const notes = got.feedback.map(f => normalize(feedbackRow(f), "in-game feedback")).filter(r => r.what);
+    reports.push(...notes);
+    if (a.diag) sources.push(`error server (${diag.length} distinct error${diag.length === 1 ? "" : "s"}, ${notes.length} in-game feedback note${notes.length === 1 ? "" : "s"})`);
   } catch (e) { sources.push(`error server not reachable: ${e.message}`); }
 
   const state = a.state && existsSync(a.state) ? JSON.parse(readFileSync(a.state, "utf8")) : { seen: [], diag: {} };

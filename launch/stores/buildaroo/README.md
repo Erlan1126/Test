@@ -14,7 +14,7 @@ build, captions added on top). Upload these; the first set below is kept for ref
 | 5 | 5-album | FILL YOUR CITY ALBUM | Collect postcards from every corner |
 | 6 | 6-contest | WIN THE WEEKLY CONTEST | Grow fastest, win crystals |
 | 7 | 7-parade | FINISH WITH A PARADE | Your whole city comes out to party |
-| 8 | 8-new-island | THEN BUILD A NEW ISLAND | Start fresh with a bonus that lasts |
+| 8 | 8-new-island | THEN BUILD A NEW ISLAND | Start fresh and earn Sky Gems for good |
 
 - `v2/app-store-6.9/` (1320 × 2868): App Store Connect, "iPhone 6.9" Display".
 - `v2/app-store-6.3/` (1206 × 2622): "iPhone 6.3" Display", if it asks for it.
