@@ -2,6 +2,7 @@
 // home screen shows the current chapter's next goal; Pip pops up to start each chapter and to
 // celebrate finishing one. Skyrise has no mayor (Pip belongs to Buildaroo): its guide is
 // Zephyr, a swift in an aviator cap who tells the Sky City plan's chapters.
+import { hallPurpose } from "./purposeui";
 import { playerStarted } from "../edition";
 import { CHAPTERS, GOAL_HOW, chapterIndex, chapterReady, claimChapter, goalDone, goalName, type Chapter, type ChapterGoal } from "../data/chapters";
 import { CITY_NAME } from "../logic/city";
@@ -244,7 +245,8 @@ export function openMayor(save: SaveData, persist: () => void, celebrate: () => 
       () => { if (next) { introduce(save, persist); } after(); });
     return;
   }
-  show(head(i, c.title), introText(save, i, c), goalsHtml(save, c), "", t("Let's build!"), after);
+  // (The city game: what the City Hall itself does, under its goals.)
+  show(head(i, c.title), introText(save, i, c), goalsHtml(save, c) + (HAS_CITY ? `<p class="pp-purpose lm">🏛️ ${esc(hallPurpose(save))}</p>` : ""), "", t("Let's build!"), after);
 }
 
 /** The City Hall's level-up card, after its celebration: one card with everything. The town's

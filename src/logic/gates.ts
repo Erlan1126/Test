@@ -7,13 +7,16 @@ import { HAS_CITY } from "../edition";
 import type { SaveData } from "./save";
 import { BUSINESSES } from "../data/tycoon";
 import { costOf, hallLevel, levelOf } from "./tycoon";
+import { visitGapMult } from "./lotroles";
 
-export type Gate = "daily" | "golden" | "quests" | "visitors" | "event" | "team" | "album" | "season" | "contest" | "big" | "arts" | "rare" | "tower";
+export type Gate = "daily" | "golden" | "quests" | "visitors" | "event" | "team" | "album" | "season" | "contest" | "big" | "arts" | "rare" | "tower" | "roles";
 
 /** The City Hall level each extra opens at. */
 /** (The mid-game, from level 7 on, when the levels take a day or more each: the Arts Quarter
  *  and its businesses, rare visitors and the Rainbow Tower going up: see logic/skytower.ts.) */
-export const GATE_HALL: Record<Gate, number> = { daily: 2, golden: 2, quests: 2, visitors: 2, event: 3, team: 3, album: 3, season: 3, contest: 3, big: 2, arts: 7, rare: 7, tower: 7 };
+export const GATE_HALL: Record<Gate, number> = { daily: 2, golden: 2, quests: 2, visitors: 2, event: 3, team: 3, album: 3, season: 3, contest: 3, big: 2, arts: 7, rare: 7, tower: 7, roles: 2 };
+// (roles: choosing what goes on a lot, homes, a park or a shop, and the town's Needs chip:
+// logic/lotroles.ts. The first lot is always homes, with a word on what homes do.)
 
 export const gateOpen = (s: SaveData, g: Gate): boolean => !HAS_CITY || hallLevel(s) >= GATE_HALL[g];
 
@@ -48,7 +51,7 @@ export const REMINDER_HALL = 2;
 export const remindersOpen = (s: SaveData): boolean => HAS_CITY && hallLevel(s) >= REMINDER_HALL;
 
 /** What each extra is called (the City Hall level-up card lists the ones it opens). */
-export const GATE_NAME: Record<Gate, string> = { daily: "Daily rewards", golden: "Golden customers", quests: "Daily quests", visitors: "VIP visitors", event: "Weekly events", team: "Friend team", album: "City album", season: "Season Pass", contest: "Weekly contest", big: "Big town events", arts: "Arts Quarter", rare: "Rare visitors", tower: "Rainbow Tower" };
+export const GATE_NAME: Record<Gate, string> = { daily: "Daily rewards", golden: "Golden customers", quests: "Daily quests", visitors: "VIP visitors", event: "Weekly events", team: "Friend team", album: "City album", season: "Season Pass", contest: "Weekly contest", big: "Big town events", arts: "Arts Quarter", rare: "Rare visitors", tower: "Rainbow Tower", roles: "Parks and shops on lots" };
 /** The extras a City Hall level opens. */
 export const gatesAt = (level: number): Gate[] => (HAS_CITY ? (Object.keys(GATE_HALL) as Gate[]).filter(g => GATE_HALL[g] === level) : []);
 
@@ -61,7 +64,8 @@ export const VIP_STAY_MS = 20e3;
 /** May a visitor turn up now? From City Hall level 2, once the first steps are done, and at
  *  most one every few minutes (`lastAt`: when the last one came, 0 for none yet). */
 export function visitorMayCome(s: SaveData, lastAt: number, now = Date.now()): boolean {
-  return gateOpen(s, "visitors") && s.tycoon.tips >= 3 && (!lastAt || now - lastAt >= VISITOR_GAP_MS);
+  // (Parks the player built make the town happier: visitors come a little more often.)
+  return gateOpen(s, "visitors") && s.tycoon.tips >= 3 && (!lastAt || now - lastAt >= VISITOR_GAP_MS * visitGapMult(s));
 }
 
 /** The best business level the player can buy right now (the biggest earner whose next level

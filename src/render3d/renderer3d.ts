@@ -1154,7 +1154,9 @@ export class Renderer3D {
     }
     // A tapped property: the camera glides to it too (a higher island's shows further back).
     const hk = f.bizLive?.selHome, home = hk && si < 0 ? this.biz.homes().find(h => h.key === hk) : undefined;
-    if (home) { this.bizLook.tx = home.x - home.y + 1.2; this.bizLook.tz = home.z - home.y + 1.2; this.bizLook.tzoom = SEL_ZOOM; }
+    // (An empty lot is shown from a little further back: its card shows what each building
+    // there would do for the blocks round it, and the lines reach them.)
+    if (home) { this.bizLook.tx = home.x - home.y + 1.2; this.bizLook.tz = home.z - home.y + 1.2; this.bizLook.tzoom = home.top < 1.5 ? SEL_ZOOM * 0.6 : SEL_ZOOM; }
     // A tapped sight (a city block, a park, a landmark): the camera glides there as well
     // (a little further back: some of them are big).
     const sk = f.bizLive?.selSight, sight = sk && si < 0 && !home ? this.biz.sights().find(s => s.key === sk) : undefined;

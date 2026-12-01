@@ -60,6 +60,9 @@ export const GUIDE: GuideSection[] = [
     rows: [
       { icon: "target", title: "Pick one", text: "From City Hall level 2, Mayor Pip offers a choice at every level: cash now, or a bonus that lasts for good. Decide later brings it back after a while." },
       { icon: "home", title: "Neighbors", text: "Where a business stands matters. Homes and a park next door help it earn; a noisy one bothers the homes. A business's card shows its tags." },
+      { icon: "home", title: "Homes, parks and shops", text: "From City Hall level 2, tap an empty lot and pick: homes bring customers, a park raises nearby rent, a shop earns on its own. The card shows that lot's numbers." },
+      { icon: "target", title: "Town needs", text: "The line under the top bar says what the town wants most: customers, homes for a shop, a park. Tap it to go to the best lot." },
+      { icon: "city", title: "Landmarks", text: "Each landmark helps its part of town: the clock tower Maple Grove, the stadium Midtown, the lighthouse the Harbor District, the opera house the Arts Quarter." },
       { icon: "bolt", title: "Big town events", text: "Every 10 to 20 minutes of play: a food festival, a celebrity, a storm or a tour bus. Tap the bubbles for extra cash. Missing one is fine." },
       { icon: "city", title: "The Arts Quarter", text: "At City Hall level 7 the city's far front rows become the Arts Quarter: murals, string lights, and a business of its own with each City Hall level up to 10. Its opera house opens at level 8." },
       { icon: "sparkle", title: "Rare visitors", text: "From City Hall level 7, every couple of hours of play: a hot-air balloon, a travelling circus or a UFO. Tap it for a gift of cash and crystals." },

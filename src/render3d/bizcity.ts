@@ -22,7 +22,7 @@ import { NatureBatch, gardenGeometry, natureMaterial, setTreeSwap, treeGeo, type
 import { isleSpot } from "./islelook";
 import type { IsleNow } from "../data/isles";
 import { buildCityHall } from "./cityhall";
-import { ALL, BEACH, C, CELLS, CITY_LOTS, DIST_GAP, DIST_H, DIST_N, CIVIC, CIVIC_IN, HALL_PLAZA, HALL_SCALE, ISLAND_PAD, NEIGH, NEIGH_PARK, OFF, PARKS, PLAZA, PLOT, cellXZ, distEdge, grow, hallSpot, insidePoly, isCivic, onHall, growGrid, landJoin, landPrev, landSpot, makeOutline } from "./townplan";
+import { ALL, BEACH, C, CELLS, CITY_LOTS, DIST_GAP, DIST_H, DIST_N, CIVIC, CIVIC_IN, HALL_PLAZA, HALL_SCALE, ISLAND_PAD, NEIGH, NEIGH_PARK, OFF, PARKS, PLAZA, PLOT, cellXZ, distEdge, grow, hallSpot, insidePoly, isCivic, onHall, landJoin, landPrev, landSpot, makeOutline, cityLand } from "./townplan";
 export { CITY_LOTS, landJoin, landPrev, landSpot };
 import { buildHouse, houseDesign, type HouseKit } from "./houses";
 import { isRushHour, isWeekendNight } from "../data/season";
@@ -472,6 +472,8 @@ export interface BizCafe {
   land?: { id: LandId; bought: boolean; sale: boolean }[];
   /** The town's properties' levels (data/props.ts), by key. */
   props?: Record<string, number>;
+  /** What the player built each city lot as (logic/lotroles.ts): a park or a shop; none is homes. */
+  roles?: Record<string, string>;
   /** The Rainbow Tower in the Arts Quarter (logic/skytower.ts): floors built, a stage going
    *  up now, finished. */
   tower?: { floors: number; building: boolean; done: boolean };
@@ -2620,6 +2622,22 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         const rank = emptyRank.get(gkey) ?? 0, kind: FillKind = rank < lotsFree ? "sale" : rank < lotsFree + 2 ? "site" : fillerAt(cell[0], cell[1]);
         homeAt(x, z, kind === "sale" ? 1.0 : 0.5, gkey);
         fillLot(P, kind, h, fillKit);
+      }
+      // A lot built as a park or a shop (logic/lotroles.ts): a park that grows from a pocket
+      // park to a grand park with a statue, or a shop that grows into offices.
+      const role = level && !deco ? cafe.roles?.[gkey] : undefined;
+      if (role === "park") {
+        const top = level === 3 ? fillLot(P, "court", h, fillKit) : buildPlaced(lg, ["", "pocketpark", "garden", "", "fountain", "statue"][level], placeKit, h);
+        homeAt(x, z, top, gkey);
+        if (dist) districtLot(P, dist, h, 0, distKit);
+        return;
+      }
+      if (role === "shop") {
+        const pal = [["#ff8a5c", "#e0533a"], ["#4fb0ff", "#2f6fe0"], ["#ffd23a", "#e0a020"], ["#5ee0a0", "#19a87a"], ["#b48cff", "#6a3cff"]][h % 5];
+        const top = districtShop(lg, `lot${h % 7}`, level - 1, pal[0], pal[1], mats, lotSlab(), plazaM, stone, leaf, metal, false);
+        homeAt(x, z, top, gkey);
+        if (dist) districtLot(P, dist, h, level, distKit);
+        return;
       }
       const btop = level ? kitBuilding(lg, h, level, [cell[0], cell[1]], dist) : null;
       if (level) homeAt(x, z, btop ?? 1.6 + level * 0.8, gkey);
@@ -5036,30 +5054,11 @@ let landKey = "";
 let landPts: [number, number][] = [];
 function setLand(bought: number[], grow = 0, sale: number[] = []): void {
   landKey = bought.join(",") + "|" + grow + "|" + sale.join(",");
-  landPts = [];
-  // The ground districts are part of the town's own land: its coast takes in their corners,
-  // so the city is one island with one coastline, one cliff and one railing all round.
-  for (const k of bought) {
-    if (landJoin(k) !== "ground") continue;
-    const sp = landSpot(k, true);
-    for (let a = 0; a < 24; a++) { const an = (a / 24) * Math.PI * 2, c = Math.cos(an), s2 = Math.sin(an), r = distEdge(c, s2) - 2.2; landPts.push([sp.x + c * r, sp.z + s2 * r]); }
-  }
-  // (Then round the whole thing off: a soft rounded square round everything, so the island
-  // is a full, rounded shape, never a long point or a wedge.)
-  if (landPts.length) {
-    const all = [...landPts, ...makeOutline(ISLAND_PAD, [])];
-    const x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), z0 = Math.min(...all.map(p => p[1])), z1 = Math.max(...all.map(p => p[1]));
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rx = (x1 - x0) / 2, rz = (z1 - z0) / 2;
-    for (let a = 0; a < 64; a++) { const an = (a / 64) * Math.PI * 2, c = Math.cos(an), s2 = Math.sin(an), k = Math.pow(Math.pow(Math.abs(c), 3) + Math.pow(Math.abs(s2), 3), -1 / 3); landPts.push([mx + c * rx * k * 0.97, mz + s2 * rz * k * 0.97]); }
-  }
-  // The city grid: the island's land past the town and its districts is laid out in whole
-  // blocks of the town's own street grid, grown street by street out from the town (so every
-  // street joins up), and the coast is drawn round those blocks (never through one).
-  gridOut = [];
-  if (grow > 0) {
-    gridOut = growGrid(landPts, [...bought, ...sale], grow);
-    for (const c of gridOut) { const { x, z } = cellXZ(c); for (const dx of [-1, 1]) for (const dz of [-1, 1]) landPts.push([x + dx * C / 2, z + dz * C / 2]); }
-  }
+  // (The land and the city grid are worked out in townplan.ts cityLand, pure, so the game's
+  // logic sees the same blocks the town draws: logic/lotroles.ts.)
+  const cl = cityLand(bought, grow, sale);
+  landPts = [...cl.pts];
+  gridOut = cl.grid;
 }
 /** How many grid blocks the last build showed (newer ones rise up when the city grows). */
 let gridShown = 0;

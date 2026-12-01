@@ -12,6 +12,7 @@ import { CELLS, NEIGH, NEIGH_PARK, PARKS, PLAZA, cellXZ } from "../render3d/town
 import type { SaveData } from "./save";
 import { levelOf, townHomes } from "./tycoon";
 import { quietStreets } from "./choices";
+import { bizCustomers } from "./lotroles";
 
 export type NeighborStyle = "cozy" | "shop" | "noisy";
 /** Each town business's style (the others have no neighbor rules). */
@@ -61,8 +62,9 @@ export function homeLevel(s: SaveData, c: readonly [number, number], bump = "", 
 }
 
 export interface NeighborPart {
-  /** What it is: homes next door (cozy or noise), a park, busy shops. */
-  kind: "homes" | "noise" | "park" | "shops";
+  /** What it is: homes next door (cozy or noise), a park, busy shops, or the customers from
+   *  the homes built on lots within reach (logic/lotroles.ts). */
+  kind: "homes" | "noise" | "park" | "shops" | "customers";
   /** How many of them. */
   n: number;
   /** What it adds (negative: takes off). */
@@ -75,7 +77,11 @@ export interface NeighborView { total: number; parts: NeighborPart[] }
 export function neighborView(s: SaveData, id: string, bump = ""): NeighborView {
   const cell = bizCell(id), style = NEIGHBOR_STYLE[id];
   const out: NeighborView = { total: 0, parts: [] };
-  if (!HAS_CITY || !cell || !style) return out;
+  if (!HAS_CITY) return out;
+  // (Homes built on lots within reach are customers of any business standing on a block.)
+  const cu = bizCustomers(s, id);
+  if (cu.pct > 0) out.parts.push({ kind: "customers", n: cu.homes.length, pct: cu.pct });
+  if (!cell || !style) { out.total = out.parts.reduce((a, p) => a + p.pct, 0); return out; }
   const around: [number, number][] = [];
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (dx || dz) around.push([cell[0] + dx, cell[1] + dz]);
   const built = townHomes(s), homes = around.map(c => homeLevel(s, c, bump, built)).filter(l => l > 0);

@@ -19,9 +19,11 @@ import { CHAPTERS, chapterIndex, chapterReady, claimChapter, goalDone, goalName,
 import { defaultSave, type SaveData } from "../src/logic/save";
 import { BUSINESSES, UPGRADES, coins, STAGE_NAMES } from "../src/data/tycoon";
 import { LAND } from "../src/data/land";
-import { PLACE_ITEMS, buyPlace, lotFree } from "../src/logic/placedecor";
+import { PLACE_ITEMS, buyPlace, lotFree, movePlace } from "../src/logic/placedecor";
 import { buildOf, buildPrice, completeBuilds, freeBuilders, hqPrice, startBuild, type BuildKind } from "../src/logic/builds";
-import { isLot, propBlock, propLevel, propPrice } from "../src/logic/props";
+import { isLot, lotsAllowed, lotsBuilt, propBlock, propLevel, propPrice } from "../src/logic/props";
+import { PARK_DECOS, setRole, type LotRole } from "../src/logic/lotroles";
+import { freeLots, lotPreview, rolesOpen, unitsCash } from "../src/logic/purpose";
 import { landOnSale } from "../src/logic/land";
 import { claimTerrace, projectsOpen } from "../src/logic/cafe";
 import { PROP_TIERS } from "../src/data/props";
@@ -30,7 +32,7 @@ import { checkCityBonus } from "../src/logic/milestones";
 import { RARE_FIRST_MS, RARE_GAP_MAX_MS, RARE_GAP_MIN_MS, bigReward } from "../src/logic/bigevents";
 import { GATE_HALL } from "../src/logic/gates";
 import { towerTick, TOWER_FLOORS, TOWER_STEPS } from "../src/logic/skytower";
-import { earn, townHomes, newEra, payStars, buyLevels, buyUpgrade, costOf, cycleOf, goldenArrives, goldenTip, hallLevel, hireManager, levelOf, perSecond, readyStage, runOnce, startOpening, tick, unlockedBusiness, upgradesOnOffer, usedFloors } from "../src/logic/tycoon";
+import { basePay, earn, townHomes, newEra, payStars, buyLevels, buyUpgrade, costOf, cycleOf, goldenArrives, goldenTip, hallLevel, hireManager, levelOf, perSecond, readyStage, runOnce, startOpening, tick, unlockedBusiness, upgradesOnOffer, usedFloors } from "../src/logic/tycoon";
 
 export interface PaceEvent {
   /** Minutes since the very first launch. */
@@ -70,9 +72,11 @@ export function sessions(days: number, first = 180): [number, number][] {
 }
 
 /** Home keys: the neighbourhood's homes (start at level 1; the town has more of them as the
- *  businesses grow, as in the game) and the city's lots (start empty). */
-const LOTS = Array.from({ length: 30 }, (_, i) => `g:${i % 6},${Math.floor(i / 6)}`);
-const homeKeys = (s: SaveData): string[] => [...Array.from({ length: Math.min(80, townHomes(s)) }, (_, i) => `t:${i},0`), ...LOTS];
+ *  businesses grow, as in the game) and the city's lots built so far (homes, parks, shops: they
+ *  all grow the same way). New lots are chosen by lotWant: where, and as what. */
+const homeKeys = (s: SaveData): string[] => [...Array.from({ length: Math.min(80, townHomes(s)) }, (_, i) => `t:${i},0`), ...Object.keys(s.props).filter(k => isLot(k) && s.props[k] >= 1)];
+/** Lots for before the city grid has grown (off the grid: homes, as the model always had). */
+const SPARE_LOTS = Array.from({ length: 30 }, (_, i) => `g:${60 + (i % 6)},${60 + Math.floor(i / 6)}`);
 /** Lots kept for decorations (never built on). */
 const DECOR_LOTS = Array.from({ length: 12 }, (_, i) => `g:9,${i}`);
 
@@ -120,7 +124,50 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     const b = id ? BUSINESSES.find(x => x.id === id && readyStage(s, x.id)) : BUSINESSES.filter(x => readyStage(s, x.id) && !buildOf(s, "hq", x.id)).sort((x, y) => hqPrice(s, x.id) - hqPrice(s, y.id))[0];
     return b ? build("hq", b.id, `hq ${b.id}`) : null;
   };
-  const homeWant = (): Want | null => { const h = cheapestHome(); return h ? build("home", h.k, "home") : null; };
+  // A new lot: the role and the spot worth the most now (a sensible greedy player: a shop
+  // where it has its customers, a park among grown homes, else homes, best beside a business),
+  // or what a goal asks for ("park": a park beside the most homes; "home": homes by a business).
+  const share = (id: string) => { const b = BUSINESSES.find(x => x.id === id)!, lv = levelOf(s, id), ps = perSecond(s, now, false); return lv > 0 && ps > 0 && s.tycoon.managers.includes(id) ? basePay(s, b, now, false) / cycleOf(b, lv) / ps : 0; };
+  const lotPick = (want?: LotRole): { k: string; role: LotRole; val: number } | null => {
+    if (lotsBuilt(s) + lotsBuilding() >= lotsAllowed(s)) return null;
+    const ps = perSecond(s, now, false), open = rolesOpen(s), free = freeLots(s).slice(0, 24);
+    // (Before the city grid has grown out, the game's lots are the ones nearest the town: the
+    // model keeps a few spare keys for them, homes only, as it always did.)
+    if (!free.length) { const k = SPARE_LOTS.find(l => !(s.props[l] >= 1) && !buildOf(s, "home", l)); return k && (!want || want === "home") ? { k, role: "home", val: 0 } : null; }
+    let best: { k: string; role: LotRole; val: number } | null = null;
+    for (const k of free) {
+      if (buildOf(s, "home", k)) continue;
+      const pv = lotPreview(s, k, now);
+      const vals: [LotRole, number][] = [
+        ["home", unitsCash(s, 0.6, now) + pv.home.biz.reduce((a, b) => a + b.pct * share(b.id) * ps, 0) + (want === "home" ? ps * (pv.home.biz.length ? 1 : 0) : 0)],
+        ["park", pv.park.cash + (want === "park" ? ps * pv.park.homes.length : 0)],
+        ["shop", want ? -1 : pv.shop.cash],
+      ];
+      // (The chooser opens at City Hall level 2: before that every lot is homes.)
+      for (const [role, val] of vals) if ((!want || role === want) && (open || role === "home") && (!best || val > best.val)) best = { k, role, val };
+    }
+    return best;
+  };
+  const lotWant = (want?: LotRole): Want | null => {
+    const p = lotPick(want);
+    if (!p) return null;
+    const w = build("home", p.k, `lot ${p.role}`);
+    return w ? { ...w, go: () => { setRole(s, p.k, p.role); if (startBuild(s, "home", p.k, now) === "ok") { log("home", `lot built as ${p.role}`); return true; } return false; } } : null;
+  };
+  // (No lot left to build on: a park decoration beside the most homes does it too.)
+  const parkDecorWant = (): Want | null => {
+    // (One already placed elsewhere is moved there for free, as its card offers.)
+    const mine = PARK_DECOS.find(id => id in s.placed), it = PLACE_ITEMS.filter(p => PARK_DECOS.includes(p.id) && hallLevel(s) >= p.hall).sort((a, b) => a.cash - b.cash)[0];
+    const pick = mine || it ? freeLots(s).map(k => ({ k, n: lotPreview(s, k, now).park.homes.length })).sort((a, b) => b.n - a.n)[0] : undefined;
+    if (!pick) return null;
+    if (mine) return { price: 0, label: `park ${mine} moved`, go: () => movePlace(s, mine, pick.k) };
+    return it ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, pick.k) === "ok" } : null;
+  };
+  const homeWant = (): Want | null => {
+    const h = cheapestHome(), lot = lotWant();
+    if (lot && (!h || lot.price <= h.p)) return lot;
+    return h ? build("home", h.k, "home") : null;
+  };
   const upgradeWant = (): Want | null => {
     const u = upgradesOnOffer(s).sort((a, b) => a.cost - b.cost)[0];
     return u ? { price: u.cost, label: `upgrade ${u.id}`, go: () => buyUpgrade(s, u.id) } : null;
@@ -151,6 +198,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
           if (k === "biz" && g.biz) out.push(openWant(BUSINESSES.findIndex((b, i) => b.id === g.biz && unlockedBusiness(s, i))));
           else if (k === "hq") out.push(hqWant(g.biz));
           else if (k === "homes") out.push(homeWant());
+          else if (k === "park") out.push(lotWant("park") ?? parkDecorWant());
           else if (k === "decor") out.push(decorWant());
         }
       }
