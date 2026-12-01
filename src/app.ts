@@ -790,7 +790,8 @@ export class App implements DailyHost {
     this.renderer.rainbow = !this.save.settings.saver && rainbowNow();
     // Winter Lights: said once a year, when the player is settled in the town.
     const se = seasonInfo(citySeason()), wk = seasonKey();
-    if (se && playerStarted(this.save) && !this.save.seenFeatures.includes(wk) && this.tycoon.inCity && !openModalEl()) {
+    // (Not in a brand-new player's first minutes: from City Hall level 2.)
+    if (se && playerStarted(this.save) && hallLevel(this.save) >= 2 && !this.save.seenFeatures.includes(wk) && this.tycoon.inCity && !openModalEl()) {
       this.save.seenFeatures.push(wk);
       this.persist();
       toast(t(se.hello, { n: seasonDaysLeft() }));

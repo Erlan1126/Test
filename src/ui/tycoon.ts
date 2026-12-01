@@ -641,7 +641,6 @@ export class TycoonUI {
   private quickStart(): void {
     const s = this.save, c = s.cafe;
     this.quick = true;
-    this.handAt = Date.now() + 1100;
     this.quietUntil = Date.now() + 45000;
     if (!s.seenFeatures.includes("ty-city")) s.seenFeatures.push("ty-city");
     // (The moving truck is skipped: the neighbor walks out of their front door at once.)
@@ -649,6 +648,17 @@ export class TycoonUI {
     if (!c.moved) { c.moved = true; track("neighbor_moved_in"); }
     this.host.persist();
     this.stage("home");
+    // A quick first look at the town's City Hall, then back to the cart, where the hand points.
+    // (Skipped with reduced motion: the hand shows at once.)
+    // (The town may still be loading: the look waits for it, a few seconds at most, and the
+    // hand waits for the camera to come back.)
+    const tour = !stillMotion(), give = Date.now() + 6000;
+    this.handAt = tour ? Date.now() + 7000 : Date.now() + 1100;
+    const look = () => {
+      if (this.host.visitLandmark(-4, 2400)) { this.handAt = Date.now() + 3300; return; }
+      if (Date.now() < give) this.later(250, look); else this.handAt = Date.now();
+    };
+    if (tour) this.later(500, look);
     this.later(300, () => this.walkToCart());
   }
 
@@ -980,7 +990,7 @@ export class TycoonUI {
     for (const id of ["ty-coins", "tcy-coins"]) { const el = $(id); if (el.textContent !== shown) el.textContent = shown; }
     if (!$("earnings").hidden && now - this.earnAt > 900) { this.earnAt = now; this.renderEarnings(); }
     this.reactions(now);
-    if (HAS_CITY) { this.weather.tick(now, this.inCity); this.bigUI.tick(now, this.inCity); if (!this.bigUI.run) this.paradeUI.tick(now, this.inCity); this.towerUI.tick(now, this.inCity); }
+    if (HAS_CITY) { this.weather.tick(now, this.inCity); this.bigUI.tick(now, this.inCity); if (!this.bigUI.run && hallLevel(this.save) >= 2) this.paradeUI.tick(now, this.inCity); this.towerUI.tick(now, this.inCity); }
     for (const b of BUSINESSES) {
       if (levelOf(s, b.id) === 0) continue;
       const id = b.id, p = progressOf(s, id, now);
