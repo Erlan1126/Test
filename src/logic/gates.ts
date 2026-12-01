@@ -42,6 +42,11 @@ export function dailyMayOpen(s: SaveData, o: { busy: boolean; freshSince: number
 export const ISLAND_HALL = 11;
 export const islandOpen = (s: SaveData): boolean => HAS_CITY && hallLevel(s) >= ISLAND_HALL;
 
+/** "Come back" reminders (logic/notify.ts): offered after the first City Hall level-up, and
+ *  their Settings switch shows from then on. Not one of the extras above: nothing to unlock. */
+export const REMINDER_HALL = 2;
+export const remindersOpen = (s: SaveData): boolean => HAS_CITY && hallLevel(s) >= REMINDER_HALL;
+
 /** What each extra is called (the City Hall level-up card lists the ones it opens). */
 export const GATE_NAME: Record<Gate, string> = { daily: "Daily rewards", golden: "Golden customers", quests: "Daily quests", visitors: "VIP visitors", event: "Weekly events", team: "Friend team", album: "City album", season: "Season Pass", contest: "Weekly contest", big: "Big town events", arts: "Arts Quarter", rare: "Rare visitors", tower: "Rainbow Tower" };
 /** The extras a City Hall level opens. */

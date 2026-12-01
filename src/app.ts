@@ -116,6 +116,7 @@ import type { PackPurchase } from "./payments";
 import { chestReady, claimChest, collectRent, lateChest, refreshMissions, rentFullIn, rentPerHour, rentWaiting, streakView } from "./logic/daily";
 import { CHEST } from "./data/daily";
 import { getLang, resolveLang, setLang, t, tn, translateDom } from "./i18n";
+import { offerRemindersSoon, reminderList, rescheduleReminders, startReminders } from "./ui/reminders";
 import { askForReview, backupSave, backupSaveNow, isNative, nativeReady, nativeShare, onAppHidden, onBackButton, onOpenUrl, readBackup, scheduleReminders, type ReminderInfo } from "./native";
 import { maybeOfferStarter, starterLeft } from "./logic/starter";
 import { formatPrice, packById, STARTER_PACK, STARTER_SKIN } from "./data/premium";
@@ -418,8 +419,10 @@ export class App implements DailyHost {
       if (challengeIdFrom(location.search)) this.openChallengeLink(location.search);
       setTimeout(() => void this.checkTries(), 6000);
     }
+    // (Buildaroo plans its own reminders: ui/reminders.ts.)
+    if (HAS_CITY) startReminders(() => this.save);
     onAppHidden(() => {
-      void scheduleReminders(this.reminderInfo());
+      if (!HAS_CITY) void scheduleReminders(this.reminderInfo());
       this.scheduleBackup(0);
     });
     document.addEventListener("visibilitychange", () => {
@@ -495,7 +498,9 @@ export class App implements DailyHost {
   }
 
   /** Plans the reminders again (a build started or finished). */
-  reschedule(): void { void scheduleReminders(this.reminderInfo()); }
+  reschedule(): void { if (HAS_CITY) rescheduleReminders(this.save, true); else void scheduleReminders(this.reminderInfo()); }
+  /** (Testing, ?debug: Buildaroo's reminders as they'd be planned on going to the background.) */
+  reminders(now = Date.now()): ReturnType<typeof reminderList> { return reminderList(this.save, now); }
   openShop(tab: "town" | "towers" | "crystals" | "boosts"): void {
     // (Short of crystals while packs aren't sold yet: the toast says so, and the player stays
     // where they were instead of landing on a shelf of "coming soon". The city game's Crystals
@@ -1491,7 +1496,7 @@ export class App implements DailyHost {
     $("over-world").hidden = true;
     $("over-world").dataset.ok = "";
     void this.submitRun();
-    void scheduleReminders(this.reminderInfo());
+    this.reschedule();
     if (run.challengeWon) this.sound.win();
     else if (!silent) { this.sound.fail(); vibrate(this.save.settings.vibrate, [40, 40, 90]); }
   }
@@ -3153,6 +3158,8 @@ export class App implements DailyHost {
         this.refresh();
         // (The last level: the finale follows the card.)
         if (HAS_CITY && cityComplete(s) && !s.isle?.seen) window.setTimeout(() => runFinale(this.finaleHost()), 700);
+        // (A good moment to offer reminders: once, after the first level-up.)
+        else if (HAS_CITY) window.setTimeout(() => offerRemindersSoon(s), 1500);
       }, () => this.tycoon.shareMyCity("hall"));
       this.persist();
       this.cityScores();
