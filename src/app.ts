@@ -1,4 +1,6 @@
 // The game controller: screens, input, the frame loop, and turning drops into effects.
+import { isleNow } from "./logic/isles";
+import { setIsleSkin } from "./data/isles";
 import { LAND } from "./data/land";
 import { landOnSale } from "./logic/land";
 import { claimChapter, migrateChapters } from "./data/chapters";
@@ -2136,7 +2138,10 @@ export class App implements DailyHost {
   private cafeCache: { key: string; val: BizCafe | null } = { key: "", val: null };
   /** The café loop's pieces for the 3D town (the same object until something changes). */
   private bizCafe(): BizCafe | null {
-    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
+    // (A later island's look and its first business's name: data/isles.ts.)
+    const isle = isleNow(this.save);
+    setIsleSkin(isle?.skin ?? null);
+    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
     if (key !== this.cafeCache.key) {
       const sk = c.starter ? skinById(c.starter.s) : null;
       const look = (tw: StarterTower) => { const k = skinById(tw.s); return { b: tw.b, floors: k.floors, glass: k.glass, slab: k.slab, lit: k.lit[0] ?? "#ffd99a", pts: shapeById(tw.h).pts }; };
@@ -2161,6 +2166,7 @@ export class App implements DailyHost {
           props: { ...this.save.props },
           land: LAND.map(l => ({ id: l.id, bought: this.save.land.includes(l.id), sale: landOnSale(this.save)?.id === l.id })),
           tower: towerLook(this.save),
+          isle,
         },
       };
     }

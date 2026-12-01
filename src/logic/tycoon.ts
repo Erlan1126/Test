@@ -8,6 +8,7 @@ import { PROP_BONUS } from "../data/props";
 import { decorMult } from "./decor";
 import { ADVISORS, BOOM_MINUTES, BOOM_MULT, CRATE_CRYSTALS, FESTIVAL_MULT, HQ_FLOORS, STAGE_MULT, UPGRADES, VAULT_COST, VAULT_HOURS, type Advisor, BUSINESSES, RUSH_MULT, RUSH_SECONDS, STAGE_AT, STAGE_NAMES, COIN_BOOST_CRYSTALS, COST_K, PAY_K, GEM_BONUS, MILESTONES_AT, OFFLINE_HOURS, OFFLINE_HOURS_VIP, OFFLINE_HALL_HOURS, OFFLINE_HALL_MAX, SPEEDUPS_PER_DAY, DOUBLE_CRYSTALS_PER_HOUR, WARP_1H_CRYSTALS, WARP_8H_CRYSTALS, type Business, DAILY_REWARDS } from "../data/tycoon";
 import type { SaveData } from "./save";
+import { isleSkinName } from "../data/isles";
 import { placedBonus } from "./placedecor";
 import { cafeMult } from "./cafe";
 import { orderMult } from "./orders";
@@ -171,7 +172,8 @@ export function startRush(s: SaveData, now = Date.now(), rnd = Math.random): str
 export const stageOf = (level: number): number => Math.max(0, STAGE_AT.filter(a => level >= a).length - 1);
 /** The stage a business is at now: as big as its level allows and its headquarters built. */
 export const stageNow = (s: SaveData, id: string): number => Math.min(stageOf(levelOf(s, id)), s.tycoon.evolved[id] ?? 0);
-export const stageName = (id: string, stage: number): string => STAGE_NAMES[id]?.[Math.max(0, Math.min(STAGE_AT.length - 1, stage))] ?? id;
+/** (On a later island the first business can have the island's own name: data/isles.ts.) */
+export const stageName = (id: string, stage: number): string => isleSkinName(id, stage) || (STAGE_NAMES[id]?.[Math.max(0, Math.min(STAGE_AT.length - 1, stage))] ?? id);
 /** The stage a business is ready to grow into (its level is big enough), or 0. */
 export function readyStage(s: SaveData, id: string): number {
   const now = s.tycoon.evolved[id] ?? 0;
