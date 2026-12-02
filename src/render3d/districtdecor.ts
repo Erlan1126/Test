@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { treeGeo, type TreeKind } from "./trees";
+import { placedCopy } from "./geom";
 import type { CityDistrict } from "./citydistricts";
 
 export interface DistrictKit {
@@ -135,10 +136,8 @@ export function mergeKitModel(root: THREE.Object3D): void {
   for (const m of meshes) {
     const mat = m.material as THREE.MeshStandardMaterial, vc = !!mat.vertexColors && !!m.geometry.attributes.color;
     const key = [mat.color?.getHexString(), mat.emissive?.getHexString(), mat.emissiveIntensity, vc, vc ? m.geometry.attributes.color.itemSize : 0, mat.roughness, mat.metalness, mat.map?.uuid ?? ""].join("|");
-    let geo = m.geometry.clone().applyMatrix4(rel.multiplyMatrices(toLocal, m.matrixWorld));
-    if (geo.index) geo = geo.toNonIndexed();
     const keep = ["position", "normal", ...(vc ? ["color"] : []), ...(mat.map ? ["uv"] : [])];
-    for (const name of Object.keys(geo.attributes)) if (!keep.includes(name)) geo.deleteAttribute(name);
+    const geo = placedCopy(m.geometry, rel.multiplyMatrices(toLocal, m.matrixWorld), keep);
     if (!geo.attributes.normal) geo.computeVertexNormals();
     let gr = groups.get(key);
     if (!gr) { gr = { mat, geos: [] }; groups.set(key, gr); }
