@@ -89,6 +89,7 @@ is a theatre, not a casino; keep it that way in art and text.
 | User Content → **Other User Content** | Yes | App Functionality | nickname; Buildaroo also city name, city snapshot, gifts; challenge links |
 | Purchases → **Purchase History** | Yes | App Functionality | which packs were bought, kept in the backup and (web) the Stripe record |
 | Usage Data → **Product Interaction** | No | Analytics | anonymous play statistics |
+| User Content → **Customer Support** | No | App Functionality | notes players send from Settings → Send feedback (with app version, phone model, recent errors; a separate random id, not the player id) |
 | Diagnostics → **Crash Data** | No | App Functionality | error text when the game crashes |
 | Diagnostics → **Performance Data** | No | App Functionality | frames per second after each tower |
 | Diagnostics → **Other Diagnostic Data** | No | App Functionality | app version, phone model, graphics chip |
@@ -179,7 +180,7 @@ Expected: **ESRB Everyone, PEGI 3, USK 0**, with interactive elements "Users Int
 | Personal info → **User IDs** (random player id) | Yes | No | Required | App functionality |
 | Financial info → **Purchase history** | Yes | No | Required | App functionality |
 | App activity → **App interactions** (anonymous statistics) | Yes | No | Required | Analytics |
-| App activity → **Other user-generated content** (city name, city snapshot, gifts, challenge links) | Yes | No | Required | App functionality |
+| App activity → **Other user-generated content** (city name, city snapshot, gifts, challenge links; notes sent from Settings → Send feedback) | Yes | No | Required | App functionality |
 | App activity → **Other actions** (scores, tap timings, save backup) | Yes | No | Required | App functionality |
 | App info and performance → **Crash logs** | Yes | No | Required | Analytics |
 | App info and performance → **Diagnostics** (frame rate, phone model) | Yes | No | Required | Analytics |

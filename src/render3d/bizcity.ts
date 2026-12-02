@@ -18,13 +18,25 @@ import { genBuilding, type GenKit } from "./propgen";
 import { HAS_CITY } from "../edition";
 import { PROP_PEOPLE } from "../data/props";
 import { hydrant, mailbox, plazaPiece, roundCenter, seatPiece, type DecoKit } from "./streetdecor";
-import { NatureBatch, gardenGeometry, natureMaterial, treeGeo, type TreeKind } from "./trees";
+import { NatureBatch, gardenGeometry, natureMaterial, setTreeSwap, treeGeo, type TreeKind } from "./trees";
+import { isleSpot } from "./islelook";
+import type { IsleNow } from "../data/isles";
 import { buildCityHall } from "./cityhall";
+import { ALL, BEACH, C, CELLS, CITY_LOTS, DIST_GAP, DIST_H, DIST_N, CIVIC, CIVIC_IN, HALL_PLAZA, HALL_SCALE, ISLAND_PAD, NEIGH, NEIGH_PARK, OFF, PARKS, PLAZA, PLOT, cellXZ, distEdge, grow, hallSpot, insidePoly, isCivic, onHall, landJoin, landPrev, landSpot, makeOutline, cityLand } from "./townplan";
+export { CITY_LOTS, landJoin, landPrev, landSpot };
 import { buildHouse, houseDesign, type HouseKit } from "./houses";
 import { isRushHour, isWeekendNight } from "../data/season";
 import { bandstand, blossomArch, blossomTree, festivalUmbrellas, holidayTree, lampLights, nightMarket, pumpkins, snowmen } from "./winter";
 import { seasonInfo } from "../data/season";
 import { buildPlaced, type PlaceKit } from "./placemodels";
+import { fillLot, fillerAt, type FillKind, type FillKit } from "./lotfill";
+import { LANDMARK, LANDMARK_HALL, SEAFRONT_PARK, artsCells, districtAt, landmarkCells, shoreCell, type CityDistrict } from "./citydistricts";
+import { buildSkyTower, TOWER_LANDMARK } from "./skytower3d";
+import { TOWER_FLOORS } from "../logic/skytower";
+import { DISTRICT_WALK, districtLot, mergeKitModel } from "./districtdecor";
+import { lotsFor } from "../logic/props";
+import { hallNeed } from "../logic/tycoon";
+import { gfxLow, lowPts, lowSeg } from "./quality";
 
 /** One lot: its business, colors, stage and whether it's open, for lease or still locked. */
 export interface BizLot {
@@ -59,6 +71,10 @@ export interface BizLive {
   /** A building that just sold or grew (it bounces), and when. */
   pulse?: string;
   pulseAt?: number;
+  /** A business just levelled up (sparkles rise round it), and when; big for a milestone. */
+  boost?: string;
+  boostAt?: number;
+  boostBig?: boolean;
   rush: string;
   /** A golden customer waiting outside this business. */
   golden?: string;
@@ -77,7 +93,6 @@ export interface BizLive {
  *  the camera sees two faces of every building). The blocks run in a band toward you: the
  *  first business at the far end, the next ones fanning out, a plaza at the entrance. The
  *  oldest (tallest) buildings stand at the back, so they never hide the newer ones. */
-const C = 7.6;
 /** Half a street's width (each block's own side of it): streets are 2.4 wide. */
 const ROAD = 1.2;
 /** Every block's curb corner radius; the sidewalk's is 0.1 less, and a lot's lawn sits an even
@@ -93,13 +108,16 @@ function roundSlab(w: number, d: number, r: number, h: number): THREE.BufferGeom
   const sh = new THREE.Shape();
   // (The straight sides have points along them too, so a slab can be bent to follow a
   // curving street.)
-  const line = (ax: number, az: number, bx: number, bz: number) => { for (let i = 1; i <= 8; i++) sh.lineTo(ax + ((bx - ax) * i) / 8, az + ((bz - az) * i) / 8); };
+  // (Low graphics: fewer of them and rounder corners in fewer steps. There are hundreds of
+  // these slabs, curbs and sidewalks round every block, and they were the town's most triangles.)
+  const N = gfxLow() ? 3 : 8;
+  const line = (ax: number, az: number, bx: number, bz: number) => { for (let i = 1; i <= N; i++) sh.lineTo(ax + ((bx - ax) * i) / N, az + ((bz - az) * i) / N); };
   sh.moveTo(-x + rr, -z);
   line(-x + rr, -z, x - rr, -z); sh.absarc(x - rr, -z + rr, rr, -Math.PI / 2, 0, false);
   line(x, -z + rr, x, z - rr); sh.absarc(x - rr, z - rr, rr, 0, Math.PI / 2, false);
   line(x - rr, z, -x + rr, z); sh.absarc(-x + rr, z - rr, rr, Math.PI / 2, Math.PI, false);
   line(-x, z - rr, -x, -z + rr); sh.absarc(-x + rr, -z + rr, rr, Math.PI, Math.PI * 1.5, false);
-  return new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 12 }).rotateX(Math.PI / 2).translate(0, h, 0);
+  return new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: lowSeg(12) }).rotateX(Math.PI / 2).translate(0, h, 0);
 }
 
 /** A curving path (a flat ribbon) through points, w wide, at height y. */
@@ -127,19 +145,6 @@ const sPath = (h: number, flip = false): [number, number][] => {
   const f = flip ? -1 : 1;
   return [[-h * f, -h], [-h * 0.2 * f, -h * 0.45], [h * 0.25 * f, h * 0.05], [-h * 0.05 * f, h * 0.55], [h * 0.6 * f, h]];
 };
-const CELLS: [number, number][] = [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [2, 3], [3, 3]];
-/** How many businesses stand in the town itself (the rest are the districts'). */
-export const CITY_LOTS = CELLS.length;
-const PARKS: [number, number][] = [[4, 3], [3, 4]];
-const PLAZA: [number, number] = [4, 4];
-/** The plot beside the Coffee Cart where the player's first tower stands. */
-const PLOT: [number, number] = [-1, 0];
-/** The neighborhoods round the business district: blocks of homes, flats and corner shops
- *  (and a park or two), so the town is a real city with downtown in the middle. */
-const NEIGH: [number, number][] = [[2, 0], [0, 2], [3, 1], [1, 3], [4, 2], [2, 4], [5, 3], [3, 5], [5, 4], [4, 5], [3, 0], [0, 3], [-1, 1], [5, 2]];
-/** Which of those are little parks instead of homes. */
-const NEIGH_PARK = new Set(["3,0", "0,3", "5,4"]);
-const ALL = [...CELLS, ...PARKS, PLAZA, PLOT, ...NEIGH];
 /** Neighbouring blocks joined into one longer block (no street between them, a walking
  *  street with trees and benches instead), so the town isn't a plain checkerboard: the two
  *  parks and the plaza make one big central park, and some homes share a block with a park. */
@@ -383,16 +388,12 @@ function softBlob(): THREE.Texture {
 const ANNEX_S = 2.0;
 /** Cottage walls and roofs on the island's outskirts. */
 const COTTAGE: [string, string][] = [["#fff4e0", "#e2453c"], ["#e8f4ff", "#3f6fd0"], ["#fff0f5", "#ff7aa8"], ["#f4fff0", "#3fae5a"], ["#fffbe0", "#b8583a"]];
-/** The back of the island: a beach and a stretch of sea (no streets). */
-const BEACH: [number, number][] = [[-1, -1], [0, -1], [-1, -2]];
 /** The starter tower's spot (local to the district), for the camera and its bubble. */
 export function plotPos(): { x: number; z: number } { const c = cellXZ(PLOT); return { x: c.x + TOWER_AT.x, z: c.z + TOWER_AT.z }; }
 /** The starter tower's spot in its plot (the back corner: the front is for the neighborhood),
  *  and how far its front door is from the plot's center. */
 const TOWER_AT = { x: -0.55, z: -0.55 }, TOWER_S = 1.15;
 const doorZ = TOWER_AT.z + TOWER_S * 1.02 + 0.02;
-const OFF = 2 * C;
-const cellXZ = ([gx, gz]: [number, number]) => ({ x: gx * C - OFF, z: gz * C - OFF });
 const U = new THREE.Vector3(Math.SQRT1_2, 0, Math.SQRT1_2);
 
 /** Where each lot stands (local to the district) and which way its front faces. */
@@ -409,54 +410,6 @@ const landSeen = new Set<string>();
 /** Each property's level as last built (so an upgrade animates once). */
 const propsSeen: Record<string, number> = {};
 let landBuiltOnce = false;
-/** Land next to the island (data/land.ts): its middle and size, on sale (floating a little way
- *  off the edge) or bought (joined to the island, overlapping its edge). */
-const DIST_N = 4, DIST_H = (DIST_N / 2) * C + 3.2, DIST_GAP = 6;
-/** How far a district's (rounded-square) coast is from its middle in direction (dx, dz). */
-const distEdge = (dx: number, dz: number) => DIST_H / Math.pow(Math.pow(Math.abs(dx), 4) + Math.pow(Math.abs(dz), 4), 0.25);
-const LAND_R = DIST_H;
-const landCache = new Map<string, { x: number; z: number; r: number; y: number }>();
-/** The sky city's first island (the first district above the ground), in LAND's order. */
-const SKY0 = LAND.findIndex(l => l.y > 0);
-/** What a district joins (-1: the town): the sky city's later islands join its first. */
-export const landPrev = (k: number) => (k <= SKY0 || LAND[k]?.y === 0 ? -1 : SKY0);
-export function landSpot(k: number, bought: boolean): { x: number; z: number; r: number; y: number } {
-  const key = `${k}|${bought}`;
-  let v = landCache.get(key);
-  if (!v) {
-    // One city: the Harbor District, Garden Hills, Downtown and the Beach Resort join the
-    // town's own land on its sides and its front corner (overlapping its edge, no gap and no
-    // bridge); the sky districts
-    // float together as one sky city above and behind the town, side by side, the first
-    // straight behind it (reached by a sky lift), the next two beside it.
-    void bought;
-    const hull = islandOutline(ISLAND_PAD, true), cx = hull.reduce((a, p) => a + p[0], 0) / hull.length, cz = hull.reduce((a, p) => a + p[1], 0) / hull.length;
-    const exit = (dx: number, dz: number) => { let t = 0; while (t < 300 && insidePoly(hull, cx + dx * t, cz + dz * t)) t += 0.25; return t; };
-    if (LAND[k].y === 0) {
-      // (On the town's own street grid: its blocks line up with the town's, so the streets run
-      // straight on from one to the other; pushed out a block at a time until it's clear of
-      // the town's blocks. A corner district, set off diagonally, goes out by its corner.)
-      const [dx0, dz0] = LAND[k].dir, dl = Math.hypot(dx0, dz0) || 1, dx = dx0 / dl, dz = dz0 / dl, out = exit(dx, dz) + distEdge(dx, dz) - 4.5;
-      const snap = (q: number) => (Math.round((q + OFF) / C - 0.5) + 0.5) * C - OFF;
-      let x = snap(cx + dx * out), z = snap(cz + dz * out);
-      // (Clear of the town's blocks and of the ground districts before it, a street apart.)
-      const hits = () => [...ALL, ...BEACH].some(c => { const p = cellXZ(c); return Math.abs(p.x - x) < 2 * C - 0.1 && Math.abs(p.z - z) < 2 * C - 0.1; })
-        || LAND.some((l2, k2) => k2 < k && l2.y === 0 && (() => { const o = landSpot(k2, true); return Math.abs(o.x - x) < 5 * C - 0.1 && Math.abs(o.z - z) < 5 * C - 0.1; })());
-      for (let q = 0; q < 12 && hits(); q++) { x += Math.sign(dx) * C; z += Math.sign(dz) * C; }
-      v = { x, z, r: LAND_R, y: LAND[k].y };
-    } else {
-      const bx = -Math.SQRT1_2, bz = -Math.SQRT1_2, out = exit(bx, bz) + DIST_H * 1.35 + 6;
-      const sx = cx + bx * out, sz = cz + bz * out, step = 2 * DIST_H * 0.97;
-      const [dx, dz] = k === SKY0 ? [0, 0] : LAND[k].dir;
-      v = { x: sx + dx * step, z: sz + dz * step, r: LAND_R, y: LAND[k].y };
-    }
-    landCache.set(key, v);
-  }
-  return v;
-}
-/** How a district joins the city: "ground" (on the town's land), "lift" (the sky city's
- *  first island, a sky lift up from the town) or "sky" (beside the sky city's first island). */
-export const landJoin = (k: number): "ground" | "lift" | "sky" => (LAND[k]?.y === 0 ? "ground" : k === SKY0 ? "lift" : "sky");
 /** How far the island reaches on screen: across (t, screen x) and into the screen (s), local
  *  units. `core`: just the town and its verge (what the camera frames), not the countryside. */
 const boundsCache = new Map<boolean, { tMin: number; tMax: number; sMin: number; sMax: number }>();
@@ -519,6 +472,14 @@ export interface BizCafe {
   land?: { id: LandId; bought: boolean; sale: boolean }[];
   /** The town's properties' levels (data/props.ts), by key. */
   props?: Record<string, number>;
+  /** What the player built each city lot as (logic/lotroles.ts): a park or a shop; none is homes. */
+  roles?: Record<string, string>;
+  /** The Rainbow Tower in the Arts Quarter (logic/skytower.ts): floors built, a stage going
+   *  up now, finished. */
+  tower?: { floors: number; building: boolean; done: boolean };
+  /** A later island's look (data/isles.ts): its ground, trees, water and signature spot.
+   *  Null on the first island, which looks as it always has. */
+  isle?: IsleNow | null;
 }
 /** A tower the player built, as the town draws it. */
 export type BizTower = NonNullable<BizCafe["starter"]>;
@@ -545,12 +506,21 @@ export interface BizCity {
   homes(): { x: number; z: number; top: number; key: string; y: number }[];
   /** Where a district business stands (its building or its lot for lease), or null. */
   bizAt(i: number): { x: number; z: number; y: number; top: number } | null;
+  /** A town business's own building group (for a bounce when it's bought), if it has one. */
+  lotGroup(id: string): THREE.Group | undefined;
+  /** The City Hall's group (its building on the square), for its level-up, or null. */
+  hall(): THREE.Group | null;
   /** Everything else worth a tap: city blocks, parks, landmarks, district sights. */
   sights(): Sight[];
   /** The building designs standing in the town ("level:design"). */
   designs(): string[];
   /** Where walker k is now (for a resident's speech bubble), or null. */
   walker(k: number): THREE.Vector3 | null;
+  /** The holiday parade's route along the streets (points about 0.3 apart, town space), up
+   *  to `want` long; empty when the town has no streets yet. */
+  paradeRoute(want: number): THREE.Vector3[];
+  /** Closes the streets to traffic (the parade is on) or opens them again. */
+  paradeQuiet(on: boolean): void;
 }
 
 /** A building or place in the city the player can tap to see what it is. `kind` says what
@@ -560,6 +530,12 @@ export interface Sight { x: number; z: number; y: number; top: number; kind: str
 export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown: string[] = [], cafe: BizCafe = { starter: null, terrace: 0, contract: 0 }): BizCity {
   setLand((cafe.land ?? []).filter(l => l.bought).map(l => LAND.findIndex(x => x.id === l.id)).filter(k => k >= 0), cafe.grow ?? 0,
     (cafe.land ?? []).filter(l => l.sale && !l.bought).map(l => LAND.findIndex(x => x.id === l.id)).filter(k => k >= 0));
+  // A later island's own colours and trees (none on the first island).
+  const isle = cafe.isle ?? null;
+  setTreeSwap(isle?.trees ?? null);
+  if (isle) st = { ...st, lawn: isle.lawn, rock: isle.rock, dirt: isle.dirt, leaf: isle.leaf, trunk: isle.trunk };
+  /** Water tinted toward the island's own (a later island). */
+  const isleWater = <M extends THREE.MeshStandardMaterial>(m: M): M => { if (isle) { m.color.lerp(new THREE.Color(isle.water), 0.6); m.emissive.lerp(new THREE.Color(isle.water).multiplyScalar(0.35), 0.5); } return m; };
   const g = new THREE.Group();
   const sightSpots: Sight[] = [];
   const sightAt = (x: number, z: number, top: number, kind: string, key: string, y = 0) => { sightSpots.push({ x, z, y, top, kind, key }); };
@@ -605,34 +581,41 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // Squares and lot paving: granite slabs (tiles laid out in world units, see planarUV).
   const plazaM = own(std("#ffffff", { roughness: 0.82, map: plazaTex() }));
   plazaM.userData.planar = 1 / 3.2;
+  // (The same granite, tinted for a quarter's built lots: dark in Midtown, sandy on the
+  // Seafront. It merges with the plain granite, so it costs no extra draws.)
+  const plazaD: Partial<Record<CityDistrict, THREE.MeshStandardMaterial>> = {};
+  for (const [d, c] of [["midtown", "#8c919b"], ["seafront", "#f7e2b6"], ["arts", "#d9a088"]] as const) { const m = own(std(c, { roughness: 0.82, map: plazaM.map })); m.userData.planar = 1 / 3.2; plazaD[d] = m; }
   // Sidewalks: concrete slabs about 0.6 across.
   const walkTex = concreteTex();
   const walk = own(std("#ffffff", { roughness: 0.88, map: walkTex }));
+  // (The city grid's quarters pave their sidewalks in their own colour: citydistricts.ts.)
+  const walkD = Object.fromEntries(Object.entries(DISTRICT_WALK).map(([d, c]) => [d, own(std(c, { roughness: 0.88, map: walkTex }))])) as Record<CityDistrict, THREE.MeshStandardMaterial>;
   const cobbleTex = paverTex().clone(); cobbleTex.needsUpdate = true;
   const cobbleM = own(std("#d9b48c", { roughness: 0.9, map: cobbleTex }));
-  const streetUV = new Map<THREE.Material, number>([[road, 1 / 3], [walk, 1 / 1.2], [cobbleM, 1.5], [plazaM, 1 / 3.2]]);
+  const streetUV = new Map<THREE.Material, number>([[road, 1 / 3], [walk, 1 / 1.2], [cobbleM, 1.5], [plazaM, 1 / 3.2], ...Object.values(plazaD).map(m => [m, 1 / 3.2] as [THREE.Material, number]), ...Object.values(walkD).map(m => [m, 1 / 1.2] as [THREE.Material, number])]);
   // (Grey concrete curbs, like a real street's.)
   const curb = own(std("#cfccc6", { roughness: 0.8 }));
   // The gutter along every curb: a darker band of road where the water and grit collect.
   const gutterM = own(std("#3e4148", { roughness: 0.95 }));
   // (What bends point by point to follow the curving streets; the road paint joins it below.)
-  const bendPts = new Set<THREE.Material>([curb, walk]);
+  const bendPts = new Set<THREE.Material>([curb, walk, ...Object.values(walkD)]);
   // The same real lawn as the tower's island: sunny and lush patches, mowing stripes and
   // thousands of blades, laid flat in world units so it never stretches.
-  const lawnTex = lawnTexture({ id: "meadow", lawn: st.lawn } as unknown as Parameters<typeof lawnTexture>[0]);
+  const lawnTex = lawnTexture({ id: isle?.ground === "snow" ? "snow" : isle?.ground === "sand" ? "desert" : "meadow", lawn: st.lawn } as unknown as Parameters<typeof lawnTexture>[0]);
   lawnTex.wrapS = lawnTex.wrapT = THREE.RepeatWrapping; lawnTex.userData.own = true;
   const verge = own(std("#ffffff", { roughness: 0.95, map: lawnTex }));
   // (A touch deeper and less saturated than the lawn's own colour: a real, kept lawn.)
-  const grass = own(std("#c2d4b4", { roughness: 0.95, map: lawnTex }));
-  const grass2 = own(std("#b6c9a8", { roughness: 0.95, map: lawnTex }));
+  const grass = own(std(isle?.grass[0] ?? "#c2d4b4", { roughness: 0.95, map: lawnTex }));
+  const grass2 = own(std(isle?.grass[1] ?? "#b6c9a8", { roughness: 0.95, map: lawnTex }));
   streetUV.set(verge, 1 / 14).set(grass, 1 / 14).set(grass2, 1 / 14);
   // Garden paths and yards: the same stone, a little warmer.
   const pave = own(std("#f4ece0", { roughness: 0.78, map: plazaTex() }));
   pave.userData.planar = 1 / 2.4;
   streetUV.set(pave, 1 / 2.4);
-  const water = own(std("#5fc2ff", { roughness: 0.14, metalness: 0.0, emissive: 0x2a6fbf, emissiveIntensity: 0.06 }));
+  const water = isleWater(own(std("#5fc2ff", { roughness: 0.14, metalness: 0.0, emissive: 0x2a6fbf, emissiveIntensity: 0.06 })));
   fx.ground(verge); fx.ground(grass); fx.ground(grass2); fx.ground(earth, 0.6); fx.water(water);
   fx.street(road); fx.street(walk); fx.street(pave); fx.street(curb);
+  for (const m of Object.values(walkD)) fx.street(m);
   const stone = own(std("#d9d2e6", { roughness: 0.6 }));
   const wood = own(std("#b07a4a", { roughness: 0.8 }));
   const metal = own(std("#4a4f7a", { metalness: 0.4, roughness: 0.5 }));
@@ -640,7 +623,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // One island under the whole town: a verge round the streets, layered rock below.
   const hull = islandOutline();
   const slab = (pts: [number, number][], depth: number, top: number, m: THREE.Material) => {
-    const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+    // (Low graphics: the coastline in fewer, longer steps (it was 1,500 points round, ten
+    // layers deep), the rock below in fewer still.)
+    const shape = new THREE.Shape(lowPts(pts, top >= -0.12 ? 2 : 4).map(([x, z]) => new THREE.Vector2(x, -z)));
     add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, top - depth, 0), m);
   };
   // The edge, in layers like a real cliff: a lip of grass that hangs a little over the edge,
@@ -717,9 +702,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   flock.visible = false;
   g.add(flock);
   const fl = (() => { const xs = hull.map(q => q[0]), zz = hull.map(q => q[1]); return { x0: Math.min(...xs) - 4, x1: Math.max(...xs) + 4, z0: Math.min(...zz) - 4, z1: Math.max(...zz) + 4 }; })();
+  const noFlock = gfxLow();
   const flockLive = (t: number) => {
     const per = 38, k = (t % per) / 22; // 22 s across, then 16 s of open sky
-    flock.visible = k < 1;
+    // (Not in smooth graphics: an extra the town looks fine without.)
+    flock.visible = k < 1 && !noFlock;
     if (!flock.visible) return;
     const lap = Math.floor(t / per), dir = lap % 2 ? 1 : -1;
     const ax = dir > 0 ? fl.x0 : fl.x1, bx = dir > 0 ? fl.x1 : fl.x0;
@@ -755,6 +742,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const yellowM = own(new THREE.MeshBasicMaterial({ color: 0xf2c230, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   bendPts.add(paintM); bendPts.add(yellowM);
   const paintAll: THREE.BufferGeometry[] = [], yellowAll: THREE.BufferGeometry[] = [];
+  let paintTo: { w: THREE.BufferGeometry[]; y: THREE.BufferGeometry[] } | null = null;
   /** The markings on one street: centred at (cx, cz), running along x or z, `run` long. */
   const markStreet = (par: (geo: THREE.BufferGeometry, m: THREE.Material) => unknown, cx: number, cz: number, along: "x" | "z", run: number, y = 0.062) => {
     // (All of one street's paint is one mesh: a few hundred streets, not thousands of bars.)
@@ -769,6 +757,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     for (const end of [-1, 1]) { const side = along === "z" ? -end : end; P(0.98, 0.08, side * 0.55, end * (cw - 0.45)); }
     const len = 2 * (cw - 0.5);
     if (len > 0) for (const o of [-0.05, 0.05]) P(0.035, len, o, 0, yparts);
+    if (paintTo) { paintTo.w.push(...parts); paintTo.y.push(...yparts); return; }
     // (Gathered for the whole town and drawn as two meshes at the end: white and yellow.)
     if (par === add) { paintAll.push(...parts); yellowAll.push(...yparts); return; }
     const merged = mergeGeometries(parts); parts.forEach(q => q.dispose());
@@ -838,6 +827,13 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const kind = kinds[sd % kinds.length];
     return treeGeo(kind, x, y, z, s * (kind === "palm" ? 0.92 : 1), sd);
   };
+  // What stands on the lots nobody has built on yet (lotfill.ts): lots for sale, building
+  // sites, parks, car parks, markets, gardens and courts. The glow under a lot for sale
+  // breathes gently (one material for all of them).
+  const saleGlow = own(std("#fff0a8", { roughness: 0.9, emissive: 0xffd23a, emissiveIntensity: 0.35 }));
+  saleGlow.userData.dynamic = true;
+  saleGlow.polygonOffset = true; saleGlow.polygonOffsetFactor = -1; saleGlow.polygonOffsetUnits = -2;
+  const fillKit: FillKit = { c: (c, r = 0.7, m = 0) => mats.c(c, r, m), slab: lotSlab, grass: grass2, pave, earth, water, wood, metal, stone, tree: (x, z, s, seed) => parkTree(x, z, s, seed), natureM, saleGlow };
   const tree = (x: number, z: number, s = 1, y = 0.2) => {
     blob(x, z, 0.62 * s, y);
     const tk = Math.abs(Math.round(x * 7 + z * 13));
@@ -944,32 +940,38 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const inDist = (x: number, z: number, m = 0) => groundDist.some(sp => Math.abs(x - sp.x) < 2 * C + m && Math.abs(z - sp.z) < 2 * C + m);
   const outer = gridOut;
   const outerSet = new Set(outer.map(c => `${c[0]},${c[1]}`));
+  // The quarters of the city grid (citydistricts.ts): which one each block is in, once the
+  // City Hall has opened it, and where their landmarks stand.
+  const hallLv = cafe.hall ?? 1;
+  const distOf = (c: [number, number]): CityDistrict | "" => districtAt(c[0], c[1], hallLv);
   /** Whether a point is on the city grid's blocks or a district (not countryside). */
-  const inGrid = (x: number, z: number, m = 0.4) => inDist(x, z, m) || outer.some(c => { const p = cellXZ(c); return Math.abs(x - p.x) < C / 2 + m && Math.abs(z - p.z) < C / 2 + m; });
+  const inGrid = (x: number, z: number, m = 0.4) => inDist(x, z, m) || onHall(x, z, 0, m) || outer.some(c => { const p = cellXZ(c); return Math.abs(x - p.x) < C / 2 + m && Math.abs(z - p.z) < C / 2 + m; });
   // The grid's streets: the same asphalt, curb and sidewalk as the town's, with markings on
   // every street between two blocks.
   {
     const inAllO = (gx: number, gz: number) => ALL.some(c => c[0] === gx && c[1] === gz);
     for (const cell of outer) {
-      const { x, z } = cellXZ(cell);
+      const { x, z } = cellXZ(cell), dc = distOf(cell), cw = dc ? walkD[dc] : walk;
       add(new THREE.BoxGeometry(C, 0.1, C).translate(x, 0.0, z), road);
       add(roundSlab(C - ROAD * 2, C - ROAD * 2, BLOCK_R, 0.18).translate(x, 0, z), curb);
-      add(roundSlab(C - ROAD * 2 - 0.16, C - ROAD * 2 - 0.16, BLOCK_R - 0.1, 0.2).translate(x, 0, z), walk);
+      add(roundSlab(C - ROAD * 2 - 0.16, C - ROAD * 2 - 0.16, BLOCK_R - 0.1, 0.2).translate(x, 0, z), cw);
       const distAt = (gx: number, gz: number) => { const p = cellXZ([gx, gz]); return inDist(p.x, p.z, -0.1); };
       for (const [a, b, along] of [[1, 0, "z"], [0, 1, "x"]] as const) {
         const n = `${cell[0] + a},${cell[1] + b}`;
-        if (outerSet.has(n) || inAllO(cell[0] + a, cell[1] + b) || distAt(cell[0] + a, cell[1] + b)) markStreet(add, x + a * q, z + b * q, along, C - 0.6);
+        if (outerSet.has(n) || inAllO(cell[0] + a, cell[1] + b) || isCivic(cell[0] + a, cell[1] + b) || distAt(cell[0] + a, cell[1] + b)) markStreet(add, x + a * q, z + b * q, along, C - 0.6);
       }
-      for (const [a, b, along] of [[-1, 0, "z"], [0, -1, "x"]] as const) if (inAllO(cell[0] + a, cell[1] + b) || distAt(cell[0] + a, cell[1] + b)) markStreet(add, x + a * q, z + b * q, along, C - 0.6);
+      for (const [a, b, along] of [[-1, 0, "z"], [0, -1, "x"]] as const) if (inAllO(cell[0] + a, cell[1] + b) || isCivic(cell[0] + a, cell[1] + b) || distAt(cell[0] + a, cell[1] + b)) markStreet(add, x + a * q, z + b * q, along, C - 0.6);
       // Where the city ends (no street beyond): the last half street is a sidewalk with a curb,
       // not asphalt running out onto the grass.
       const beachSet = BEACH.some(c => c[0] === cell[0] && c[1] === cell[1] - 1);
       for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const nx2 = cell[0] + a, nz2 = cell[1] + b;
-        if (outerSet.has(`${nx2},${nz2}`) || inAllO(nx2, nz2) || distAt(nx2, nz2) || (b === -1 && beachSet)) continue;
-        const ex = x + a * (C / 2 - ROAD / 2), ez = z + b * (C / 2 - ROAD / 2), w = a ? ROAD : C, d = a ? C : ROAD;
-        add(new THREE.BoxGeometry(w, 0.2, d).translate(ex, 0.1, ez), walk);
-        add(new THREE.BoxGeometry(a ? 0.14 : C, 0.22, a ? C : 0.14).translate(x + a * (C / 2 - 0.07), 0.11, z + b * (C / 2 - 0.07)), curb);
+        if (outerSet.has(`${nx2},${nz2}`) || inAllO(nx2, nz2) || isCivic(nx2, nz2) || distAt(nx2, nz2) || (b === -1 && beachSet)) continue;
+        // (The sidewalk stops at the curb, and the curb stands a hair proud of the asphalt: no
+        // two faces share a plane, so the city's edge never flickers as the view moves.)
+        const W2 = ROAD - 0.14, ex = x + a * (C / 2 - 0.14 - W2 / 2), ez = z + b * (C / 2 - 0.14 - W2 / 2), w = a ? W2 : C, d = a ? C : W2;
+        add(new THREE.BoxGeometry(w, 0.2, d).translate(ex, 0.1, ez), cw);
+        add(new THREE.BoxGeometry(a ? 0.15 : C + 0.02, 0.22, a ? C + 0.02 : 0.15).translate(x + a * (C / 2 - 0.065), 0.11, z + b * (C / 2 - 0.065)), curb);
       }
     }
   }
@@ -1047,7 +1049,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // Parks with a lake on the big open stretches of the island (between the town and the
   // districts): found by looking for the spots furthest from any street, district or shore.
   const parks: { x: number; z: number; r: number }[] = [];
-  let hallAt: { x: number; z: number } | null = null, hallTop = 3;
+  let hallAt: { x: number; z: number } | null = null, hallTop = 3, hallG: THREE.Group | null = null;
   {
     const clear = (x: number, z: number) => {
       let d = Infinity;
@@ -1057,22 +1059,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       for (let m = 1; m < d && m < 14; m += 1) if (!insidePoly(hull, x, z, m)) { d = Math.min(d, m - 1); break; }
       return d;
     };
-    // The City Hall's square: on the grid, the block nearest the middle of town; otherwise
-    // the open spot nearest the middle of town with room round it.
-    if (outer.length) {
-      const tcx = ALL.reduce((a, c) => a + cellXZ(c).x, 0) / ALL.length, tcz = ALL.reduce((a, c) => a + cellXZ(c).z, 0) / ALL.length;
-      let bestD = Infinity;
-      for (const c of outer) { const p = cellXZ(c), d = Math.hypot(p.x - tcx, p.z - tcz); if (d < bestD) { bestD = d; hallAt = { x: p.x, z: p.z }; } }
-    } else {
-      const tcx = ALL.reduce((a, c) => a + cellXZ(c).x, 0) / ALL.length, tcz = ALL.reduce((a, c) => a + cellXZ(c).z, 0) / ALL.length;
-      const hx0 = Math.min(...hull.map(p => p[0])), hx1 = Math.max(...hull.map(p => p[0])), hz0 = Math.min(...hull.map(p => p[1])), hz1 = Math.max(...hull.map(p => p[1]));
-      let bestD = Infinity;
-      for (let x = hx0; x <= hx1; x += 1) for (let z = hz0; z <= hz1; z += 1) {
-        if (!insidePoly(hull, x, z) || clear(x, z) < 3.4) continue;
-        const d = Math.hypot(x - tcx, z - tcz);
-        if (d < bestD) { bestD = d; hallAt = { x, z }; }
-      }
-    }
+    // The City Hall's square: one fixed spot for the whole game (townplan.ts), so it never
+    // moves as the city grows; the grid, the districts and the countryside keep clear of it.
+    hallAt = { x: hallSpot().x, z: hallSpot().z };
     if (false as boolean) {
       const hx0 = Math.min(...hull.map(p => p[0])), hx1 = Math.max(...hull.map(p => p[0])), hz0 = Math.min(...hull.map(p => p[1])), hz1 = Math.max(...hull.map(p => p[1]));
       const cand: { x: number; z: number; r: number }[] = [];
@@ -1081,7 +1070,26 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       for (const c of cand) { if (parks.length >= 3) break; if (hallAt && Math.hypot(hallAt.x - c.x, hallAt.z - c.z) < c.r + 4) continue; if (parks.every(p => Math.hypot(p.x - c.x, p.z - c.z) > p.r + c.r + 2)) parks.push({ ...c, r: Math.min(c.r, 11) }); }
     }
   }
-  const inPark = (x: number, z: number) => parks.some(p => Math.hypot(x - p.x, z - p.z) < p.r) || (!!hallAt && Math.hypot(x - hallAt.x, z - hallAt.z) < 3.4);
+  // The Seafront's landmark: a lighthouse out on the shore beside its block nearest the town's
+  // beach (citydistricts.ts), between the grid and the coast.
+  const seaLight = (() => {
+    const sc = shoreCell(outer, hallLv);
+    if (!sc) return null;
+    const p = cellXZ(sc);
+    // (Never on one of the old town's blocks or the civic block either.)
+    const onTown = (x: number, z: number) => [...ALL, ...CIVIC].some(c => { const q = cellXZ(c); return Math.abs(x - q.x) < C / 2 + 1.0 && Math.abs(z - q.z) < C / 2 + 1.0; });
+    for (const [ux, uz] of [[-0.6, -1], [0, -1], [-1, -0.5], [-1, 0], [-1, 0.5]]) {
+      const l = Math.hypot(ux, uz);
+      for (let t = C / 2 + 0.9; t < C / 2 + 5; t += 0.3) {
+        const lx = p.x + (ux / l) * t, lz = p.z + (uz / l) * t;
+        if (insidePoly(hull, lx, lz, 1.25) && !inGrid(lx, lz, 1.0) && !onTown(lx, lz)) return { x: lx, z: lz };
+      }
+    }
+    return null;
+  })();
+  const inPark = (x: number, z: number) => parks.some(p => Math.hypot(x - p.x, z - p.z) < p.r) || onHall(x, z, 0, 0.3) || (!!seaLight && Math.hypot(x - seaLight.x, z - seaLight.z) < 1.7);
+  // (The landmarks on the quarters' parks; the Seafront's too when its shore has no room.)
+  const lmCells = landmarkCells(outer, hallLv, !seaLight);
   // (Nothing of the countryside's goes on the land the player bought: that's for its own build.)
   const onLand = (x: number, z: number) => landBuilt.some(sp => Math.abs(x - sp.x) < DIST_H + 0.6 && Math.abs(z - sp.z) < DIST_H + 0.6) || nearLink(x, z) || inPark(x, z);
   // The road from the town's streets out to the first island's bridge (once it's for sale or
@@ -1125,7 +1133,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     // (Even steps, about 1.1 apart, so the curve reads as one smooth road.)
     const even: [number, number][] = [];
     for (let i = 0; i < ringR.length; i++) { const a = ringR[i], b = ringR[(i + 1) % ringR.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d < L; d += 1.1) even.push([a[0] + ((b[0] - a[0]) * d) / L, a[1] + ((b[1] - a[1]) * d) / L]); }
-    const okAt = (x: number, z: number) => insidePoly(hull, x, z, 1.6) && z > beachZ + 1.2 && !landBuilt.some(sp => Math.abs(x - sp.x) < DIST_H + 0.8 && Math.abs(z - sp.z) < DIST_H + 0.8) && !parks.some(p => Math.hypot(x - p.x, z - p.z) < p.r) && !(hallAt && Math.hypot(x - hallAt.x, z - hallAt.z) < 3.6) && !ALL.some(c => { const q = cellXZ(c); return Math.abs(x - q.x) < C / 2 + 1.4 && Math.abs(z - q.z) < C / 2 + 1.4; });
+    const okAt = (x: number, z: number) => insidePoly(hull, x, z, 1.6) && z > beachZ + 1.2 && !landBuilt.some(sp => Math.abs(x - sp.x) < DIST_H + 0.8 && Math.abs(z - sp.z) < DIST_H + 0.8) && !parks.some(p => Math.hypot(x - p.x, z - p.z) < p.r) && !onHall(x, z, 0, 0.3) && !ALL.some(c => { const q = cellXZ(c); return Math.abs(x - q.x) < C / 2 + 1.4 && Math.abs(z - q.z) < C / 2 + 1.4; });
     for (let i = 0; i < even.length; i++) {
       const a = even[i], b = even[(i + 1) % even.length];
       if (!okAt(a[0], a[1]) || !okAt(b[0], b[1])) continue;
@@ -1141,18 +1149,69 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // dome and statue, and at last a grand capitol with a beacon). Tap it for Mayor Pip's story.
   if (hallAt) {
     const { x: hx, z: hz } = hallAt, rk = cafe.hall ? Math.min(6, Math.round((cafe.hall - 1) * 0.6)) : cafe.rank ?? 0, H = new THREE.Group();
-    const T = (geo: THREE.BufferGeometry, m: THREE.Material) => H.add(new THREE.Mesh(geo, m));
+    // ---- The civic block: a whole 2 by 2 block of the grid, the hall's own square ----
+    // Streets round it like any block's (half a street on its side of the line) where there
+    // is a block across the street; where the city hasn't reached yet, a sidewalk and a curb
+    // to the grass (the streets grow round it later). Never a street through it.
+    {
+      const blockAt = (gx: number, gz: number) => ALL.some(c => c[0] === gx && c[1] === gz) || outerSet.has(`${gx},${gz}`) || (() => { const p = cellXZ([gx, gz]); return inDist(p.x, p.z, -0.1); })();
+      for (const cell of CIVIC) {
+        const { x, z } = cellXZ(cell);
+        add(new THREE.BoxGeometry(C, 0.1, C).translate(x, 0.0, z), road);
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const nx2 = cell[0] + a, nz2 = cell[1] + b;
+          if (isCivic(nx2, nz2)) continue;
+          // (A town or grid block across the street: the street between them, its markings
+          // drawn once, here for the town's blocks, by the grid's own blocks for theirs.)
+          if (blockAt(nx2, nz2)) {
+            if (ALL.some(c => c[0] === nx2 && c[1] === nz2)) markStreet(add, x + a * q, z + b * q, a ? "z" : "x", C - 0.6);
+            continue;
+          }
+          const ex = x + a * (C / 2 - ROAD / 2), ez = z + b * (C / 2 - ROAD / 2), w = a ? ROAD : C, d = a ? C : ROAD;
+          add(new THREE.BoxGeometry(w, 0.2, d).translate(ex, 0.1, ez), walk);
+          add(new THREE.BoxGeometry(a ? 0.14 : C, 0.22, a ? C : 0.14).translate(x + a * (C / 2 - 0.07), 0.11, z + b * (C / 2 - 0.07)), curb);
+        }
+      }
+      // The block itself: a curb and a sidewalk all round, the same as every block's.
+      const B = CIVIC_IN * 2;
+      add(roundSlab(B + 0.24, B + 0.24, BLOCK_R + 0.12, 0.056).translate(hx, 0, hz), gutterM);
+      add(roundSlab(B, B, BLOCK_R, 0.18).translate(hx, 0, hz), curb);
+      add(roundSlab(B - 0.16, B - 0.16, BLOCK_R - 0.1, 0.2).translate(hx, 0, hz), walk);
+      // Inside the sidewalk a lawn; on it the square: paving with a stone border, walks in
+      // from the middle of each side, and the hall in the middle.
+      const LAWN = B - 1.0, PL = HALL_PLAZA * 2, W2 = 1.3;
+      add(roundSlab(LAWN, LAWN, 0.5, 0.06).translate(hx, 0.2, hz), grass);
+      add(roundSlab(PL + 0.3, PL + 0.3, 1.25, 0.07).translate(hx, 0.2, hz), stone);
+      add(roundSlab(PL, PL, 1.1, 0.09).translate(hx, 0.2, hz), plazaM);
+      const len = (LAWN - PL) / 2 + 0.1, mid = PL / 2 + len / 2 - 0.05;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        add(new THREE.BoxGeometry(a ? len : W2, 0.085, a ? W2 : len).translate(hx + a * mid, 0.2 + 0.0425, hz + b * mid), plazaM);
+        // Low hedges either side of each walk, and lamps where the walk meets the square.
+        for (const sd of [-1, 1]) {
+          const along = mid, across = sd * (W2 / 2 + 0.75);
+          nature.garden("hedge", hx + (a ? a * along : across), 0.26, hz + (b ? b * along : across), 1.0, 3, a ? 0 : Math.PI / 2);
+          const lAlong = PL / 2 + 0.2, lAcross = sd * (W2 / 2 + 0.2);
+          nature.garden("lamp", hx + (a ? a * lAlong : lAcross), 0.26, hz + (b ? b * lAlong : lAcross), 1.0, 5, 0);
+        }
+      }
+      // Trees in the lawn's four corners, flower beds beside them.
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const tx = hx + sx * (LAWN / 2 - 0.75), tz = hz + sz * (LAWN / 2 - 0.75);
+        tree(tx, tz, 0.95, 0.26);
+      }
+      // A later island's signature spot on the lawn in front (islelook.ts).
+      if (isle) {
+        const tk = isleSpot(isle.id, g, hx + LAWN / 4 + 0.15, 0.26, hz + LAWN / 2 - 0.62, own, (kind, x, z, s, seed) => { blob(x, z, 0.5 * s, 0.26); nature.tree(kind, x, 0.26, z, s, seed); }, water);
+        if (tk) townTicksEarly.push(tk);
+      }
+    }
     const goldM = mats.gold;
-    // The square: paving, steps and planters.
-    T(new THREE.CylinderGeometry(3.3, 3.35, 0.08, 32).translate(0, 0.04, 0), plazaM);
-    T(new THREE.RingGeometry(3.0, 3.25, 32).rotateX(-Math.PI / 2).translate(0, 0.085, 0), mats.c("#d9cfbd", 0.8));
     // The building itself: real architecture, growing with the hall's level (cityhall.ts).
     const built = buildCityHall(H, rk, {
       c: (c, r = 0.7, m = 0) => mats.c(c, r, m), win: winMat, gold: goldM,
       beacon: () => { const bm = own(std("#fff3c0", { emissive: 0xffd27a, emissiveIntensity: 1.2 })); bm.userData.dynamic = true; townTicksEarly.push(t => { bm.emissiveIntensity = 0.8 + Math.sin(t * 2.5) * 0.5; }); return bm; },
     });
     const top = built.top, D = built.D;
-    // Winter Lights: a holiday tree in the square, beside the steps.
     // Each season has its own piece in the square, beside the steps.
     const sqx = 1.75, sqz = Math.min(D / 2 + 1.45, 2.3);
     if (cafe.season === "winter") townTicksEarly.push(holidayTree(H, sqx, 0.08, sqz, 2.1, own));
@@ -1161,17 +1220,21 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     else if (cafe.season === "halloween") { const tk = pumpkins(H, sqx, 0.08, sqz, 1.4, own); townTicksEarly.push(tk); }
     // The night market opens on the other side of the steps after dark.
     if (HAS_CITY && (cafe.hall ?? 0) >= 2) townTicksEarly.push(nightMarket(H, -sqx - 0.1, 0.08, sqz, 1.5, own));
-    // Clipped trees in stone planters at the square's corners.
+    // Clipped trees in stone planters at the corners of the hall.
     for (const [px, pz] of [[-2.5, D / 2 + 0.9], [2.5, D / 2 + 0.9], [-2.6, -1.4], [2.6, -1.4]]) H.add(new THREE.Mesh(gardenGeometry("topiary", 3).scale(1.5, 1.5, 1.5).translate(px, 0.08, pz), natureM));
-    // Facing the town's middle.
-    const tcx = ALL.reduce((a, c) => a + cellXZ(c).x, 0) / ALL.length, tcz = ALL.reduce((a, c) => a + cellXZ(c).z, 0) / ALL.length;
-    H.rotation.y = Math.atan2(tcx - hx, tcz - hz);
-    // (On the city grid it stands square to the streets and fits inside its block.)
-    const hs = outer.length ? 0.72 : 1;
-    if (outer.length) { H.rotation.y = Math.round(H.rotation.y / (Math.PI / 2)) * (Math.PI / 2); H.scale.setScalar(hs); }
-    H.position.set(hx, outer.length ? 0.2 : 0, hz);
+    // Square on its block, sideways to the town's camera (its front and a side), a touch bigger
+    // than its first design (one spot at every level: it never moves or shrinks).
+    const hs = HALL_SCALE;
+    H.rotation.y = hallSpot().rot;
+    H.scale.setScalar(hs);
+    H.position.set(hx, 0.2, hz);
     g.add(H);
-    hallTop = (top + 0.3) * hs;
+    // (Merged on its own and kept out of the town's merge: its level-up sinks the old hall
+    // and raises the new one, so it has to move as a whole.)
+    mergeStatic(H, 0.08);
+    H.userData.dynamic = true;
+    hallG = H;
+    hallTop = (top + 0.3) * hs + 0.2;
   }
   // The parks: a lake with a sandy shore, a path all round it with benches facing the water,
   // a wooden jetty with a rowboat, a white gazebo, flower beds, and trees in a ring.
@@ -1300,9 +1363,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       const blade = (a: number) => new THREE.ConeGeometry(0.03, 0.2, 3).translate(0, 0.1, 0).rotateZ(0.35).rotateY(a);
       const tg = mergeGeometries([blade(0), blade(2.1), blade(4.2)].map(gg => gg.toNonIndexed()))!;
       const tm = own(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }));
-      const n = Math.min(2500, tufts.length), im = new THREE.InstancedMesh(tg, tm, n), mm = new THREE.Matrix4(), tc = new THREE.Color(), base = new THREE.Color(st.lawn);
+      // (Smooth graphics: every third tuft, spread over the same lawns.)
+      const tf = gfxLow() ? tufts.filter((_, i) => i % 3 === 0) : tufts;
+      const n = Math.min(2500, tf.length), im = new THREE.InstancedMesh(tg, tm, n), mm = new THREE.Matrix4(), tc = new THREE.Color(), base = new THREE.Color(st.lawn);
       for (let i = 0; i < n; i++) {
-        const [tx, tz] = tufts[i], sc = 0.7 + Math.abs(Math.sin(i * 7.7)) * 0.7;
+        const [tx, tz] = tf[i], sc = 0.7 + Math.abs(Math.sin(i * 7.7)) * 0.7;
         mm.compose(new THREE.Vector3(tx, 0.1, tz), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.4), new THREE.Vector3(sc, sc, sc));
         im.setMatrixAt(i, mm);
         im.setColorAt(i, tc.copy(base).offsetHSL(((i * 37) % 10) / 300 - 0.015, 0.05, -0.08 - ((i * 13) % 7) / 70));
@@ -1378,6 +1443,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // Island upgrades bought with cash (data/decor.ts): each appears in the town for good.
   const townTicks: ((t: number, night: number) => void)[] = [];
   townTicks.push((t, night) => { for (const f of townTicksEarly) f(t, night); });
+  townTicks.push(t => { saleGlow.emissiveIntensity = 0.3 + 0.25 * Math.sin(t * 2.4); });
   const glowDecor = own(std("#fff2b0", { emissive: 0xffd27a, emissiveIntensity: 0.2 }));
   glowDecor.userData.dynamic = true;
   townTicks.push((_t, night) => { glowDecor.emissiveIntensity = 0.2 + night * 2.2; });
@@ -1469,11 +1535,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const shoreIn = grow(hull, -0.22);
   const sandPoly = clipZ(clipZ(shoreIn, beachZ - 0.05, true), zShore - 0.4, false);
   const seaPoly = clipZ(shoreIn, zShore, true);
-  const sandM = own(std("#f3dca4", { roughness: 1 }));
-  const wetSandM = own(std("#dcc28a", { roughness: 0.9 }));
-  const seaM = own(std("#2aa6e6", { roughness: 0.12, metalness: 0.05, emissive: 0x0a4a8a, emissiveIntensity: 0.05 }));
+  const sandM = own(std(isle?.sand ?? "#f3dca4", { roughness: 1 }));
+  const wetSandM = own(std(isle ? new THREE.Color(isle.sand).multiplyScalar(0.88) : "#dcc28a", { roughness: 0.9 }));
+  const seaM = isleWater(own(std("#2aa6e6", { roughness: 0.12, metalness: 0.05, emissive: 0x0a4a8a, emissiveIntensity: 0.05 })));
   seaM.userData.dynamic = true;
-  const shallowM = own(std("#8fd6f5", { roughness: 0.12, metalness: 0.05, emissive: 0x1a5a9a, emissiveIntensity: 0.05 }));
+  const shallowM = isleWater(own(std("#8fd6f5", { roughness: 0.12, metalness: 0.05, emissive: 0x1a5a9a, emissiveIntensity: 0.05 })));
   shallowM.userData.dynamic = true;
   fx.water(seaM, true); fx.water(shallowM, true); fx.ground(sandM, 0.5); fx.ground(wetSandM, 0.4);
   let beachLive = (_t: number, _night: number, _live?: BizLive) => {};
@@ -1485,7 +1551,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     slab(seaPoly, 0.08, 0.035, seaM);
     slab(clipZ(seaPoly, zShore - 0.9, false), 0.02, 0.045, shallowM);
     // Deeper water further out, and glints of light on the waves.
-    const deepM = own(std("#1a7fd0", { roughness: 0.1, metalness: 0.05, emissive: 0x062a5a, emissiveIntensity: 0.05 }));
+    const deepM = isleWater(own(std("#1a7fd0", { roughness: 0.1, metalness: 0.05, emissive: 0x062a5a, emissiveIntensity: 0.05 })));
     fx.water(deepM, true);
     slab(clipZ(grow(seaPoly, -0.6), zShore - 3.2, true), 0.02, 0.042, deepM);
     const glintM = own(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
@@ -2136,6 +2202,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const rising: { lg: THREE.Group; puff: THREE.MeshBasicMaterial; glow: THREE.MeshBasicMaterial; puffMesh: THREE.Mesh; at: number }[] = [];
   const doors = new Map<string, THREE.Vector3>();
   const lotGroups = new Map<string, THREE.Group>();
+  // (The level-up sparkles: shared shapes, one short-lived group per level-up.)
+  const boostRingGeo = new THREE.RingGeometry(0.95, 1.2, 40).rotateX(-Math.PI / 2);
+  const sparkGeo = new THREE.OctahedronGeometry(0.12, 0);
+  const boostFx: { o: THREE.Group; rings: THREE.Mesh[]; sparks: THREE.Mesh[]; mats: THREE.MeshBasicMaterial[]; at: number; big: boolean; par: THREE.Group }[] = [];
+  let boostSeen = 0;
   const tops: number[] = [];
   // ---- Cars: each one a single mesh with painted colors (one draw per car) ----
   const carM = own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 }));
@@ -2189,27 +2260,34 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const houseKit: HouseKit = { c: (c, r = 0.7, m = 0) => mats.c(c, r, m), win: winMat };
   /** A building on a lot, drawn in code (houses.ts), sized by level: a house at first, then a
    *  shop or terrace, flats, an office block, then a skyscraper. Its height. */
-  const kitBuilding = (lg: THREE.Group, seed: number, level: number, at?: [number, number]): number | null => {
+  const kitBuilding = (lg: THREE.Group, seed: number, level: number, at?: [number, number], dist: CityDistrict | "" = ""): number | null => {
     const sv = Math.abs(seed) >>> 0;
     const K = (geo: THREE.BufferGeometry, m: THREE.Material) => lg.add(new THREE.Mesh(geo, m));
-    K(lotSlab(), level <= 2 ? grass2 : plazaM);
+    K(lotSlab(), level <= 2 ? grass2 : (dist && plazaD[dist]) || plazaM);
     K(new THREE.BoxGeometry(4.0, 0.03, 0.8).translate(0, 0.07, 1.6), pave);
     const nb = new NatureBatch();
     if (level <= 2) {
       // A garden: a tree at the back, bushes and a flower bed (drawn in code, one mesh).
-      const tk = (["oak", "maple", "cherry", "apple"] as TreeKind[])[sv % 4];
+      const tk = dist === "seafront" ? "palm" : (["oak", "maple", "cherry", "apple"] as TreeKind[])[sv % 4];
       nb.tree(tk, sv % 2 ? -1.55 : 1.55, 0.06, -1.5, 0.66, sv, false);
       nb.garden(sv % 3 ? "bush" : "flowerbush", sv % 2 ? 1.6 : -1.6, 0.06, -1.25, 1.3, sv);
       nb.garden("bush", sv % 2 ? 1.6 : -1.6, 0.06, 0.95, 1.4, sv + 1);
       nb.garden("hedge", 0, 0.06, 1.85, 1.0, sv, 0);
+      // (Maple Grove's gardens are fuller: a second flowering bush by the door.)
+      if (dist === "grove") nb.garden("flowerbush", sv % 2 ? -0.9 : 0.9, 0.06, 1.25, 1.1, sv + 2);
     } else for (const tx of [-1.75, 1.75]) nb.garden("topiary", tx, 0.06, 1.75, 1.3, sv);
     const nm = nb.mesh(); if (nm) lg.add(nm);
     const hg = new THREE.Group();
-    const h = buildHouse(hg, sv, level, houseKit, 0.06, at);
+    // (Midtown's towers wear glass and stand taller; the Seafront's wear seafoam glass or
+    // rose stone: houses.ts TOWER_SKINS.)
+    const skin = level < 4 ? undefined : dist === "midtown" ? [0, 4, 1][sv % 3] : dist === "seafront" ? [2, 3][sv % 2] : undefined;
+    const h = buildHouse(hg, sv, level, houseKit, 0.06, at, skin);
     if (level >= 1 && level <= 5) designsSeen.add(`${level}:${houseDesign(sv, level, at)}`);
     hg.rotation.y = level <= 2 ? 0 : ((sv >> 3) % 4) * (Math.PI / 2);
+    const tall = dist === "midtown" ? (level >= 4 ? 1.35 : level === 3 ? 1.15 : 1) : 1;
+    hg.scale.y = tall;
     lg.add(hg);
-    return h + 0.1;
+    return h * tall + 0.1;
   };
   const propBuilding = (lg: THREE.Group, seed: number, level: number, key: string): number => {
     // (Every property has a design of its own for every size: see propgen.ts.)
@@ -2381,14 +2459,13 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         const key = `t:${cell[0]},${cell[1]}`;
         homeAt(x, z, propBuilding(lg, 20 + k, propLv(key), key), key);
       } else {
-        // Not built yet: an empty lot of grass with a couple of young trees, waiting for the
-        // town to grow out to it.
+        // Not built yet: the next homes to come are building sites; the blocks further off
+        // are a park, a car park, a market, a garden or a court until the town grows out to
+        // them (see lotfill.ts).
         const P = (geo: THREE.BufferGeometry, m: THREE.Material) => lg.add(new THREE.Mesh(geo, m));
-        P(lotSlab(), grass2);
-        snowSpots.push([x + 0.2, 0.26, z - 0.2]);
-        for (const [tx, tz] of [[-1.3, -1.1], [1.2, 1.3]]) {
-          P(parkTree(tx, tz, 0.45, tx * 5 + tz * 11 + k), natureM);
-        }
+        const next = homeOrder.get(k)! - (cafe.homes ?? 0), kind: FillKind = next < 2 ? "site" : fillerAt(cell[0], cell[1]);
+        if (kind === "park") snowSpots.push([x + 0.2, 0.26, z - 0.2]);
+        fillLot(P, kind, k * 31 + 7, fillKit);
       }
       // Street furniture on the corners: traffic lights, a street sign, now and then a bus
       // stop, and a manhole cover in the street.
@@ -2426,12 +2503,36 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     mergeStatic(ng, 0.2);
   }
   let growSpot: { x: number; z: number; zoom: number } | null = null;
+  // The Arts Quarter's own blocks (citydistricts.ts artsCells): the Rainbow Tower's, one for
+  // each of its businesses (drawn further down, with the districts' businesses) and its opera
+  // house's (a building site until City Hall level 8).
+  const artsBiz = BUSINESSES.map((b, bi) => (b.quarter === "arts" ? bi : -1)).filter(bi => bi >= 0);
+  const artsRole = new Map<string, { role: "tower" | "opera" } | { role: "biz"; bi: number }>();
+  {
+    const free = (gx: number, gz: number) => (cafe.props?.[`g:${gx},${gz}`] ?? 0) < 1 && !cafe.placed?.[`g:${gx},${gz}`];
+    const ac = artsCells(outer, hallLv, free, artsBiz.length);
+    if (ac.tower) artsRole.set(`${ac.tower[0]},${ac.tower[1]}`, { role: "tower" });
+    ac.biz.forEach((c, q) => artsRole.set(`${c[0]},${c[1]}`, { role: "biz", bi: artsBiz[q] }));
+    if (ac.opera) artsRole.set(`${ac.opera[0]},${ac.opera[1]}`, { role: "opera" });
+  }
+  const artsLots: { bi: number; x: number; z: number; rot: number; n: number }[] = [];
+  let towerSpot: { x: number; z: number } | null = null;
   // The city grid's blocks: a building on each (rising with the city's rank, tallest nearest
-  // the middle), a little park now and then, and the City Hall's square.
+  // the middle) and a little park now and then (the City Hall keeps its own square).
   if (outer.length) {
     const og = new THREE.Group();
     g.add(og);
     const fresh = gridShown > 0 && outer.length > gridShown ? gridShown : outer.length, t0g = performance.now();
+    const distKit = { c: (c: string, r = 0.7, m = 0) => mats.c(c, r, m), natureM, lamp: lampMat };
+    // (How many more lots City Hall lets you build on now, and the empty lots in the order the
+    // city grows: the nearest ones go on sale first.)
+    const lotsFree = Math.max(0, lotsFor(cafe.hall ?? 1) - Object.entries(cafe.props ?? {}).filter(([k2, l]) => k2.startsWith("g:") && l >= 1).length);
+    const emptyRank = new Map<string, number>();
+    for (const cell of outer) {
+      const key = `g:${cell[0]},${cell[1]}`;
+      if (Math.abs(cell[0] * 73856093 ^ cell[1] * 19349663) % 6 === 0 || (cafe.props?.[key] ?? 0) >= 1 || cafe.placed?.[key] || artsRole.has(`${cell[0]},${cell[1]}`)) continue;
+      emptyRank.set(key, emptyRank.size);
+    }
     outer.forEach((cell, k) => {
       const { x, z } = cellXZ(cell), lg = new THREE.Group();
       lg.position.set(x, 0.2, z);
@@ -2449,9 +2550,50 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
           lg.scale.y = Math.max(0.001, 1 - Math.pow(1 - e, 3) + Math.sin(e * Math.PI) * 0.12);
         });
       }
-      if (hallAt && Math.abs(hallAt.x - x) < 0.1 && Math.abs(hallAt.z - z) < 0.1) return;
       const h = Math.abs(cell[0] * 73856093 ^ cell[1] * 19349663);
       const P = (geo: THREE.BufferGeometry, m: THREE.Material) => lg.add(new THREE.Mesh(geo, m));
+      const dist = distOf(cell), lmd = lmCells.get(`${cell[0]},${cell[1]}`);
+      if (lmd) {
+        // A quarter's landmark on its first park: Midtown's stadium, Maple Grove's clock tower.
+        // (The Seafront's, when it has to stand on a park: a big wheel, not a second lighthouse.)
+        const lm = lmd === "seafront" ? SEAFRONT_PARK : LANDMARK[lmd];
+        const top = buildPlaced(lg, lm.model, placeKit, h);
+        // (The kit model's parts folded together: a few draws, not one per part.)
+        for (const ch of lg.children) if (ch.userData.dynamic) mergeKitModel(ch);
+        sightAt(x, z, top, lm.sight, `g${cell[0]},${cell[1]}`);
+        return;
+      }
+      const art = artsRole.get(`${cell[0]},${cell[1]}`);
+      if (art) {
+        // (Its sidewalk dressed like the rest of the Arts Quarter's.)
+        districtLot(P, "arts", h, 1, distKit);
+        if (art.role === "biz") { artsLots.push({ bi: art.bi, x, z, rot: lg.rotation.y, n: h }); return; }
+        if (art.role === "opera") {
+          if (hallLv >= LANDMARK_HALL.arts) { const top = buildPlaced(lg, "opera", placeKit, h); sightAt(x, z, top, LANDMARK.arts.sight, `g${cell[0]},${cell[1]}`); }
+          else fillLot(P, "site", h, fillKit);
+          return;
+        }
+        // The Rainbow Tower: its own group (the crane moves), its static parts folded together.
+        const tw = cafe.tower ?? { floors: 0, building: true, done: false }, tg = new THREE.Group();
+        tg.position.set(x, 0.2, z);
+        g.add(tg);
+        const built = buildSkyTower(tg, tw.floors, tw.building, tw.done, TOWER_FLOORS, { c: (c, r = 0.7, m = 0) => mats.c(c, r, m), glass: winMat, lamp: lampMat });
+        const dyn = tg.children.filter(o => o.userData.dynamic);
+        for (const o of dyn) tg.remove(o);
+        mergeKitModel(tg);
+        for (const o of dyn) tg.add(o);
+        if (built.tick) { const f = built.tick; townTicks.push(t => f(t)); }
+        sightAt(x, z, built.top, "skytower", "skytower");
+        towerSpot = { x, z };
+        return;
+      }
+      if (h % 6 === 0 && (h >> 3) % 3 !== 0) {
+        // (Most of the city's parks are a pocket park of their own, a fountain, a pond or a
+        // bandstand in it, or now and then a sports court: lotfill.ts.)
+        fillLot(P, (h >> 3) % 5 === 4 ? "court" : "park", h >> 5, fillKit);
+        sightAt(x, z, 1.4, "park", `g${cell[0]},${cell[1]}`);
+        return;
+      }
       if (h % 6 === 0) {
         P(lotSlab(), k % 2 ? grass : grass2);
         P(ribbon(sPath(1.9, k % 2 === 1), 0.55, 0.075), pave);
@@ -2474,25 +2616,42 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       if (deco) {
         homeAt(x, z, buildPlaced(lg, deco, placeKit, h), gkey);
       } else if (level === 0) {
-        P(lotSlab(), grass2);
-        P(new THREE.BoxGeometry(1.6, 0.03, 1.6).translate(0, 0.07, 0), mats.c("#c9b48e", 0.95));
-        P(new THREE.BoxGeometry(0.05, 0.55, 0.05).translate(-0.9, 0.33, 0.9), wood);
-        P(new THREE.BoxGeometry(0.42, 0.26, 0.03).translate(-0.9, 0.62, 0.92), mats.c("#ffffff", 0.7));
-        P(new THREE.BoxGeometry(0.36, 0.06, 0.035).translate(-0.9, 0.66, 0.925), mats.c("#3fae6a", 0.7));
-        P(parkTree(1.3, -1.2, 0.45, h), natureM);
-        homeAt(x, z, 0.5, gkey);
+        // Not built on yet: a lot for sale if City Hall lets you build one more, a building
+        // site if it's one of the next to open, else a park, a car park, a market, a garden
+        // or a court until then (see lotfill.ts).
+        const rank = emptyRank.get(gkey) ?? 0, kind: FillKind = rank < lotsFree ? "sale" : rank < lotsFree + 2 ? "site" : fillerAt(cell[0], cell[1]);
+        homeAt(x, z, kind === "sale" ? 1.0 : 0.5, gkey);
+        fillLot(P, kind, h, fillKit);
       }
-      const btop = level ? kitBuilding(lg, h, level, [cell[0], cell[1]]) : null;
+      // A lot built as a park or a shop (logic/lotroles.ts): a park that grows from a pocket
+      // park to a grand park with a statue, or a shop that grows into offices.
+      const role = level && !deco ? cafe.roles?.[gkey] : undefined;
+      if (role === "park") {
+        const top = level === 3 ? fillLot(P, "court", h, fillKit) : buildPlaced(lg, ["", "pocketpark", "garden", "", "fountain", "statue"][level], placeKit, h);
+        homeAt(x, z, top, gkey);
+        if (dist) districtLot(P, dist, h, 0, distKit);
+        return;
+      }
+      if (role === "shop") {
+        const pal = [["#ff8a5c", "#e0533a"], ["#4fb0ff", "#2f6fe0"], ["#ffd23a", "#e0a020"], ["#5ee0a0", "#19a87a"], ["#b48cff", "#6a3cff"]][h % 5];
+        const top = districtShop(lg, `lot${h % 7}`, level - 1, pal[0], pal[1], mats, lotSlab(), plazaM, stone, leaf, metal, false);
+        homeAt(x, z, top, gkey);
+        if (dist) districtLot(P, dist, h, level, distKit);
+        return;
+      }
+      const btop = level ? kitBuilding(lg, h, level, [cell[0], cell[1]], dist) : null;
       if (level) homeAt(x, z, btop ?? 1.6 + level * 0.8, gkey);
       if (btop !== null || !level) { /* built above */ }
       else { P(lotSlab(), grass2); P(new THREE.BoxGeometry(2.6, 1.6 + level * 0.8, 2.6).translate(0, 0.8 + level * 0.4, 0), mats.c(["#f2e6d0", "#e8d8f0", "#d8ecf6", "#f6dcd0"][h % 4], 0.7)); }
       // Street life on its sidewalks: trees along the curb, lamps on two corners, a bench
-      // and a bin, and now and then a bus stop or a phone box.
-      for (const [sx, sz] of [[1, 1], [-1, -1]]) {
+      // and a bin, and now and then a bus stop or a phone box. (A quarter has its own trees,
+      // lamps and dressing instead: districtdecor.ts.)
+      if (dist) districtLot(P, dist, h, deco ? 0 : level, distKit);
+      else for (const [sx, sz] of [[1, 1], [-1, -1]]) {
         const tx = sx * 2.33, tz = sz * 1.2;
         P(parkTree(tx, tz, 0.55, sx * 3 + sz * 5 + h, 0.05), natureM);
       }
-      for (const [sx, sz] of [[1, 1], [-1, -1]]) {
+      if (!dist) for (const [sx, sz] of [[1, 1], [-1, -1]]) {
         P(new THREE.CylinderGeometry(0.035, 0.045, 1.4, 6).translate(sx * 2.3, 0.7, sz * 2.3), metal);
         P(new THREE.BoxGeometry(0.06, 0.05, 0.36).translate(sx * 2.3, 1.4, sz * 2.3 - sz * 0.15), metal);
         P(new THREE.SphereGeometry(0.1, 8, 6).translate(sx * 2.3, 1.36, sz * 2.3 - sz * 0.3), lampMat);
@@ -2519,6 +2678,24 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     }
   }
   gridShown = outer.length;
+  // The Seafront's lighthouse on the shore (the model kit's, kept whole; a simple white tower
+  // with a red lamp room until the kit has loaded).
+  if (seaLight) {
+    const lh = new THREE.Group();
+    lh.position.set(seaLight.x, 0, seaLight.z);
+    lh.rotation.y = Math.PI / 4;
+    g.add(lh);
+    add(new THREE.CylinderGeometry(1.25, 1.4, 0.16, 14).translate(seaLight.x, 0.08, seaLight.z), stone);
+    const m = placeKit.kit("bl_lighthouse", 2.6);
+    let top = 4.0;
+    if (m) { m.obj.position.y = 0.16; lh.add(m.obj); mergeKitModel(m.obj); top = m.h + 0.2; }
+    else {
+      lh.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 2.8, 12).translate(0, 1.56, 0), mats.c("#ffffff", 0.6)));
+      lh.add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 12).translate(0, 3.2, 0), mats.c("#e2463a", 0.6)));
+    }
+    blob(seaLight.x, seaLight.z, 1.3, 0.02);
+    sightAt(seaLight.x, seaLight.z, top, LANDMARK.seafront.sight, "seafront-light");
+  }
 
   lots.forEach((lot, i) => {
     if (i >= CELLS.length) return;
@@ -2544,15 +2721,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         K(new THREE.BoxGeometry(0.9, 0.3, 0.5).translate(0.9, 0.15, 0.4), mats.c("#c86a4a"));
         tops[i] = 1.9;
       } else if (HAS_CITY) {
-        // Buildaroo: the city starts from almost nothing. A business's lot waits as a mown,
-        // empty lot with a little sign until City Hall opens that business.
-        K(lotSlab(), grass2);
-        K(new THREE.BoxGeometry(2.2, 0.03, 2.2).translate(0, 0.07, -0.2), mats.c("#c9b48e", 0.95));
-        K(new THREE.BoxGeometry(0.06, 0.7, 0.06).translate(-1.2, 0.4, 1.3), wood);
-        K(new THREE.BoxGeometry(0.6, 0.34, 0.04).translate(-1.2, 0.78, 1.32), mats.c("#ffffff", 0.7));
-        K(new THREE.BoxGeometry(0.5, 0.08, 0.045).translate(-1.2, 0.82, 1.33), mats.c("#ff8a3b", 0.7));
-        for (const [tx, tz] of [[1.3, -1.3], [1.4, 1.2]]) K(parkTree(tx, tz, 0.45, tx * 5 + tz * 11 + i), natureM);
-        tops[i] = 0.9;
+        // Buildaroo: the city starts from almost nothing. A business's lot is a building site
+        // when City Hall's next level opens that business, and until then something the town
+        // uses meanwhile: a park, a car park, a market, a garden or a court (lotfill.ts).
+        const soon = hallNeed(lot.id) <= (cafe.hall ?? 1) + 1;
+        tops[i] = Math.min(1.6, fillLot(K, soon ? "site" : fillerAt(CELLS[i][0], CELLS[i][1]), i * 17 + 3, fillKit));
       } else if (i % 4 !== 3) {
         // Until the business comes, ordinary neighbors live here: town houses, a block of
         // flats or a corner shop with flats above, so the town looks lived in, like a real city.
@@ -2711,7 +2884,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     if (g2.attributes.uv) g2.deleteAttribute("uv");
     return g2;
   };
-  const KIT_PEOPLE = ["mini_male_a", "mini_female_a", "mini_male_b", "mini_female_b", "mini_male_c", "mini_female_c", "mini_male_d", "mini_female_d", "mini_male_e", "mini_female_e", "mini_male_f", "mini_female_f"];
+  // (Low graphics: six of the twelve. Each kind of person is a batch of its own, one draw
+  // each, and from the town's camera six kinds still read as a varied crowd.)
+  const KIT_PEOPLE = ["mini_male_a", "mini_female_a", "mini_male_b", "mini_female_b", "mini_male_c", "mini_female_c", "mini_male_d", "mini_female_d", "mini_male_e", "mini_female_e", "mini_male_f", "mini_female_f"].slice(0, gfxLow() ? 6 : 12);
   let kitPersonN = 0;
   const makePerson = (c: string) => {
     // (From the model kit once it's loaded: twelve different people, men and women.)
@@ -2744,7 +2919,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // and grow brings more): 0 in an empty town, 1 once a couple of thousand live here.
   const townPeople = Object.values(cafe?.props ?? {}).reduce((a, l) => a + (PROP_PEOPLE[Math.max(0, Math.min(5, l))] ?? 0), 0);
   const busy = Math.max(0, Math.min(1, townPeople / 1500));
-  const walkers = Array.from({ length: Math.round(8 + busy * 22) }, (_, k) => { const p = makePerson(shirts[k % shirts.length]); life.add(p); return { p, u: (k * 0.618) % 1, v: (k % 2 ? 1 : -1) * (0.012 + (k % 5) * 0.003) }; });
+  // (Smooth graphics: half as many people about, see quality.ts.)
+  const lessLife = gfxLow() ? 0.4 : 1;
+  const walkers = Array.from({ length: Math.round((8 + busy * 22) * lessLife) }, (_, k) => { const p = makePerson(shirts[k % shirts.length]); life.add(p); return { p, u: (k * 0.618) % 1, v: (k % 2 ? 1 : -1) * (0.012 + (k % 5) * 0.003) }; });
   const crowd = Array.from({ length: 10 }, (_, k) => { const p = makePerson(shirts[(k + 3) % shirts.length]); p.visible = false; life.add(p); return p; });
   // A queue at the door of the busiest businesses: longer the bigger the business and the
   // more people live in town.
@@ -2792,7 +2969,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     if (n < 1) continue;
     queues.push({ id: l.id, i, ps: Array.from({ length: n }, (_, k) => { const p = makePerson(shirts[(k * 2 + i) % shirts.length]); life.add(p); return p; }) });
   }
-  const shoppers: Shopper[] = Array.from({ length: Math.min(Math.round(12 + busy * 16), shopLots.length * 5) }, (_, k) => {
+  const shoppers: Shopper[] = Array.from({ length: Math.min(Math.round((12 + busy * 16) * lessLife), shopLots.length * 5) }, (_, k) => {
     const p = makePerson(shirts[(k + 5) % shirts.length]);
     const bag = new THREE.Mesh(bagGeo, mats.c("#ffffff"));
     bag.visible = false;
@@ -2863,8 +3040,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   let coffeeSale = 0;
   // The town's traffic: everyday cars mostly, with taxis, vans, delivery trucks, a bin lorry,
   // and now and then an ambulance or a fire engine (Kenney Car Kit, see kit/NOTICE.md).
-  const KIT_CARS = ["sedan", "taxi", "suv", "van", "sedan_sports", "delivery_flat", "hatchback_sports", "police_car", "suv_luxury", "garbage_truck",
+  // (Low graphics: the six everyday kinds only. Each kind is three batches (body, windows,
+  // wheels), so fifteen kinds of car were about forty-five draws.)
+  const KIT_CARS_ALL = ["sedan", "taxi", "suv", "van", "sedan_sports", "delivery_flat", "hatchback_sports", "police_car", "suv_luxury", "garbage_truck",
     "sedan", "taxi", "delivery_van", "truck", "suv", "ambulance", "sedan_sports", "truck_flat", "taxi", "firetruck"];
+  const KIT_CARS = gfxLow() ? KIT_CARS_ALL.filter(n => ["sedan", "taxi", "suv", "van", "delivery_van", "truck"].includes(n)) : KIT_CARS_ALL;
   const BIG_CARS = new Set(["truck", "truck_flat", "garbage_truck", "firetruck", "delivery_flat", "ambulance"]);
   let carN = 0;
   const makeCar = (c: string, van: boolean) => {
@@ -2935,7 +3115,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   for (const [x, z] of ALL) for (const [i, j] of [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]] as [number, number][]) if (exits(i, j).length && !nodes.some(n => n[0] === i && n[1] === j)) nodes.push([i, j]);
   const starts: { i: number; j: number; d: [number, number] }[] = [];
   for (const [i, j] of nodes) for (const d of exits(i, j)) starts.push({ i, j, d });
-  const nCars = Math.min(Math.round(5 + busy * 11), starts.length);
+  // (Low graphics: a third fewer cars on the streets.)
+  const nCars = Math.min(Math.round((5 + busy * 11) * (gfxLow() ? 0.67 : 1)), starts.length);
   // (At rush hour a few more cars join in: they wait, hidden, the rest of the day.)
   const nRush = HAS_CITY ? Math.min(Math.round(3 + busy * 5), Math.max(0, starts.length - nCars)) : 0;
   const traffic = starts.length ? Array.from({ length: nCars + nRush }, (_, k) => {
@@ -2957,13 +3138,13 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   };
   /** At the end of a street: pick the next one (never back the way it came unless it must,
    *  and only right or straight on at a roundabout), and the curve through the crossing. */
-  const nextLeg = (c: (typeof traffic)[number]) => {
+  const nextLeg = (c: { i: number; j: number; d: [number, number]; lane: number }, choose?: (opts: [number, number][], i: number, j: number) => [number, number] | undefined) => {
     const L = c.lane, E = L > 0.6 ? L : END, foot = L > 0.6;
     const i = c.i + c.d[0], j = c.j + c.d[1], back: [number, number] = [-c.d[0], -c.d[1]];
     const r = rightOf(c.d);
     let opts = exits(i, j).filter(e => !(e[0] === back[0] && e[1] === back[1]));
     if (!foot && isRound(i, j)) opts = opts.filter(e => !(e[0] === -r.x && e[1] === -r.z));
-    const d2 = opts.length ? opts[Math.floor(Math.random() * opts.length)] : back;
+    const d2 = (choose ? choose(opts, i, j) : undefined) ?? (opts.length ? opts[Math.floor(Math.random() * opts.length)] : back);
     const B = nodeXZ(i, j), r2 = rightOf(d2);
     const a = B.clone().sub(dv(c.d).multiplyScalar(E)).add(r.clone().multiplyScalar(L));
     const b = B.clone().add(dv(d2).multiplyScalar(E)).add(r2.clone().multiplyScalar(L));
@@ -2983,13 +3164,78 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     life.add(p);
     return { p, i: st0.i, j: st0.j, d: st0.d, seg: street(st0.i, st0.j, st0.d, FOOT), turn: false, u: (k % 5) * 0.2, sp: 0.32 + (k % 4) * 0.05, lane: FOOT, ph: k * 1.7 };
   }) : [];
+  // The holiday parade's route (render3d/parade.ts): a long walk through the town's streets,
+  // near the middle of the road, straight on where it can, never down the same street twice.
+  // Tried from every street end: of the walks long enough, the one that keeps nearest the
+  // middle of town wins (where the player looks), else the longest.
+  const PARADE_LANE = 0.32;
+  const paradeRoute = (want: number): THREE.Vector3[] => {
+    let best: THREE.Vector3[] = [], bestLen = 0, bestFar = Infinity;
+    let mx = 0, mz = 0;
+    for (const [i, j] of nodes) { const v = nodeXZ(i, j); mx += v.x / nodes.length; mz += v.z / nodes.length; }
+    const sample = (sg: Seg, out: THREE.Vector3[]) => {
+      const n = Math.max(3, Math.ceil(sg.len / 0.3)), p = new THREE.Vector3(), d = new THREE.Vector3();
+      for (let k = out.length ? 1 : 0; k <= n; k++) { segAt(sg, k / n, p, d); out.push(p.clone()); }
+    };
+    for (const st0 of starts) {
+      const c = { i: st0.i, j: st0.j, d: st0.d, lane: PARADE_LANE }, used = new Set<string>(), pts: THREE.Vector3[] = [];
+      const key = (i: number, j: number, d: [number, number]) => { const i2 = i + d[0], j2 = j + d[1]; return i < i2 || (i === i2 && j < j2) ? `${i},${j},${i2},${j2}` : `${i2},${j2},${i},${j}`; };
+      let len = 0, ok = true;
+      while (ok && len < want) {
+        used.add(key(c.i, c.j, c.d));
+        const sg = street(c.i, c.j, c.d, PARADE_LANE);
+        sample(sg, pts); len += sg.len;
+        if (len >= want) break;
+        // (Straight on first, then right, then left: only onto streets not walked yet.)
+        const d0 = c.d;
+        const pick = (opts: [number, number][], i: number, j: number) => {
+          const free = opts.filter(e => !used.has(key(i, j, e)));
+          const rank = (e: [number, number]) => (e[0] === d0[0] && e[1] === d0[1] ? 0 : e[0] === -d0[1] && e[1] === d0[0] ? 1 : 2);
+          free.sort((a, b) => rank(a) - rank(b));
+          if (!free.length) ok = false;
+          return free[0] ?? opts[0];
+        };
+        const ni = c.i + d0[0], nj = c.j + d0[1], round = isRound(ni, nj);
+        const turn = nextLeg(c, pick);
+        if (!ok) break;
+        if (!round) { sample(turn, pts); len += turn.len; continue; }
+        // (A roundabout: the floats are wide, so they go right round its island on a circle
+        // instead of cutting across it.)
+        const B = nodeXZ(ni, nj), R = 1.4, d2 = c.d;
+        const a = B.clone().sub(dv(d0).multiplyScalar(END)).add(rightOf(d0).multiplyScalar(PARADE_LANE));
+        const b = B.clone().add(dv(d2).multiplyScalar(END)).add(rightOf(d2).multiplyScalar(PARADE_LANE));
+        const ta = Math.atan2(a.z - B.z, a.x - B.x);
+        let tb = Math.atan2(b.z - B.z, b.x - B.x);
+        // (Round the way the traffic goes: the circle's direction at the entry matches the street's.)
+        const ccw = -Math.sin(ta) * d0[0] + Math.cos(ta) * d0[1] > 0;
+        if (ccw) { while (tb <= ta) tb += Math.PI * 2; } else { while (tb >= ta) tb -= Math.PI * 2; }
+        const steps = Math.max(4, Math.ceil((Math.abs(tb - ta) * R) / 0.3));
+        let prev = pts[pts.length - 1];
+        for (let k = 0; k <= steps; k++) {
+          const th = ta + ((tb - ta) * k) / steps, q = new THREE.Vector3(B.x + Math.cos(th) * R, 0.04, B.z + Math.sin(th) * R);
+          bendV(q);
+          len += prev ? prev.distanceTo(q) : 0;
+          pts.push(q); prev = q;
+        }
+      }
+      const enough = len >= want * 0.8;
+      let far = 0;
+      for (const q of pts) far += Math.hypot(q.x - mx, q.z - mz) / pts.length;
+      if (enough ? bestLen < want * 0.8 || far < bestFar : len > bestLen && bestLen < want * 0.8) { bestLen = len; best = pts; bestFar = enough ? far : Infinity; }
+    }
+    return best;
+  };
+  let paradeQuiet = false;
   const tPos = new THREE.Vector3(), tDir = new THREE.Vector3(), tGap = new THREE.Vector3();
   let rushNow = isRushHour(), rushAt = 0;
   const trafficLive = (dt: number) => {
     const now = performance.now();
     if (now - rushAt > 30e3) { rushAt = now; rushNow = isRushHour(); }
     for (const c of traffic) {
+      // (The streets are closed to traffic while the holiday parade goes by.)
+      if (paradeQuiet) { c.v.visible = false; continue; }
       if (c.rush) { c.v.visible = rushNow; if (!rushNow) continue; }
+      if (!c.v.visible) c.v.visible = true;
       // Wait for the car in front (but never forever, so two cars can't block each other).
       let blocked = false;
       for (const o of traffic) {
@@ -3017,7 +3263,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       while (w.u >= 1) {
         w.u -= 1;
         if (w.turn) { w.seg = street(w.i, w.j, w.d, FOOT); w.turn = false; }
-        else { w.seg = nextLeg(w as unknown as (typeof traffic)[number]); w.turn = true; }
+        else { w.seg = nextLeg(w); w.turn = true; }
       }
       segAt(w.seg, w.u, tPos, tDir);
       const sw = Math.sin(t * 9 + w.ph);
@@ -3030,6 +3276,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const rank = cafe.rank ?? 0;
   const landmarks: Record<number, () => { x: number; z: number; zoom?: number }> = {};
   if (growSpot) { const gs = growSpot; landmarks[50] = () => gs; }
+  { const ts = towerSpot as { x: number; z: number } | null; if (ts) landmarks[TOWER_LANDMARK] = () => ({ x: ts.x, z: ts.z, zoom: 1.5 }); }
   const outward = (u: number, out: THREE.Vector3, d: THREE.Vector3) => {
     carPath.at(u, out, d);
     const nx = d.z, nz = -d.x, sgn = (out.x - cx) * nx + (out.z - cz) * nz > 0 ? 1 : -1;
@@ -3315,8 +3562,20 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     void n;
     return top;
   };
+  // The Arts Quarter's businesses on their blocks of the city grid (a lot for lease once one
+  // can be opened, a building site before then).
+  for (const al of artsLots) {
+    const lot = lots[al.bi], bz = BUSINESSES[al.bi], lg = new THREE.Group();
+    lg.position.set(al.x, 0.2, al.z);
+    lg.rotation.y = al.rot;
+    g.add(lg);
+    // (A site still has its spot: the lock over it says which City Hall level opens it.)
+    if (!lot || lot.state === "locked") { fillLot((geo, m) => lg.add(new THREE.Mesh(geo, m)), "site", al.n, fillKit); bizSpots[al.bi] = { x: al.x, z: al.z, y: 0, top: 1.0 }; continue; }
+    const top = districtBiz(lg, lot, bz.id, lot.c || bz.color[0], al.n);
+    bizSpots[al.bi] = { x: al.x, z: al.z, y: 0, top };
+  }
   const townC = (() => { const h = islandOutline(ISLAND_PAD, true); return { x: h.reduce((a, p) => a + p[0], 0) / h.length, z: h.reduce((a, p) => a + p[1], 0) / h.length }; })();
-  let resortSea: THREE.Material | null = null;
+  let resortSea: THREE.Material | null = null, canalWater: THREE.Material | null = null;
   (cafe.land ?? []).forEach(({ id, bought, sale }) => {
     const k = LAND.findIndex(l => l.id === id);
     if (k < 0 || (!bought && !sale)) return;
@@ -3361,7 +3620,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const roadD = tc ? own(std(tc.road, { roughness: 0.7, metalness: theme === "orbit" ? 0.3 : 0 })) : road;
     // (Each ground district has its own paving: sandy harbor stone, soft garden stone,
     // downtown granite.)
-    const groundWalk: Record<string, string> = { meadow: "#f3dfb6", lakeside: "#e2ecd2", hills: "#cfd2dc", resort: "#f8e8cc" };
+    const groundWalk: Record<string, string> = { meadow: "#f3dfb6", lakeside: "#e2ecd2", hills: "#cfd2dc", resort: "#f8e8cc", canal: "#e6c2a0" };
     const walkD = tc ? own(std(tc.walk, { roughness: 0.7 })) : groundWalk[id] ? own(std(groundWalk[id], { roughness: 0.85, map: walk.map })) : walk;
     if (!tc && groundWalk[id]) streetUV.set(walkD, 1.0);
     const curbD = tc ? own(std(tc.curbC, { roughness: 0.5, metalness: theme === "cloud" ? 0.6 : 0.2, emissive: new THREE.Color(theme === "cloud" ? "#000000" : tc.curbC), emissiveIntensity: theme === "cloud" ? 0 : 0.35 })) : curb;
@@ -3408,6 +3667,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     // cobbled crossings.
     const cellC = (i: number, j: number) => ({ x: (i - (DIST_N - 1) / 2) * C, z: (j - (DIST_N - 1) / 2) * C });
     const qd = C / 2;
+    // (The district's road paint is gathered and drawn as two meshes, white and yellow, not two
+    // per street: the same markings for a few hundred fewer draws.)
+    paintTo = { w: [], y: [] };
     for (let i = 0; i < DIST_N; i++) for (let j = 0; j < DIST_N; j++) {
       const { x, z } = cellC(i, j);
       L(new THREE.BoxGeometry(C, 0.1, C).translate(x, 0, z), roadD);
@@ -3430,6 +3692,13 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
           L(new THREE.CylinderGeometry(0.26, 0.22, 0.26, 10).translate(cx2, 0.33, cz2), mats.c("#b8704a", 0.8));
           L(new THREE.IcosahedronGeometry(0.22, 0).translate(cx2, 0.55, cz2), leaf);
           for (let f = 0; f < 4; f++) L(new THREE.SphereGeometry(0.06, 6, 4).translate(cx2 + Math.cos(f * 1.6) * 0.15, 0.66, cz2 + Math.sin(f * 1.6) * 0.15), mats.c(["#ff6fa0", "#ffe27a", "#b48cff", "#ff8a5c"][f], 0.8));
+        } else if (id === "canal") {
+          // (Iron lanterns with a hanging basket of flowers on the canal's corners.)
+          L(new THREE.CylinderGeometry(0.035, 0.05, 1.15, 6).translate(cx2, 0.78, cz2), mats.c("#2a2f45", 0.5, 0.4));
+          L(new THREE.BoxGeometry(0.16, 0.2, 0.16).translate(cx2, 1.42, cz2), lampMat);
+          L(new THREE.ConeGeometry(0.14, 0.12, 4).rotateY(Math.PI / 4).translate(cx2, 1.58, cz2), mats.c("#2a2f45", 0.5, 0.4));
+          L(new THREE.SphereGeometry(0.14, 8, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(cx2 + a2 * 0.2, 1.08, cz2), mats.c("#8a5a30", 0.8));
+          for (let f = 0; f < 4; f++) L(new THREE.SphereGeometry(0.055, 6, 4).translate(cx2 + a2 * 0.2 + Math.cos(f * 1.6) * 0.09, 1.12, cz2 + Math.sin(f * 1.6) * 0.09), mats.c(["#ff6fa0", "#ffe27a", "#ff8a5c", "#ffffff"][f], 0.8));
         } else if (id === "resort") {
           // (Striped beach posts with a life ring on the resort's corners.)
           L(new THREE.CylinderGeometry(0.05, 0.06, 0.7, 8).translate(cx2, 0.55, cz2), mats.c("#ffffff", 0.5));
@@ -3442,6 +3711,15 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       // The same road markings on the streets between blocks.
       if (i + 1 < DIST_N) markStreet(L, x + qd, z, "z", C - 0.6);
       if (j + 1 < DIST_N) markStreet(L, x, z + qd, "x", C - 0.6);
+    }
+    {
+      const pt = paintTo;
+      paintTo = null;
+      for (const [list, m] of [[pt.w, paintM], [pt.y, yellowM]] as [THREE.BufferGeometry[], THREE.Material][]) {
+        const mg = list.length ? mergeGeometries(list) : null;
+        list.forEach(q => q.dispose());
+        if (mg) L(mg, m);
+      }
     }
     // A low railing round the edge.
     for (let a = 0; a < (ground ? 0 : outlineD.length); a += 2) {
@@ -3489,6 +3767,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       // them, a palm garden toward the town and the beach on the far side, with the lagoon
       // and its pier at the far corner.)
       if (id === "resort") return key === "1,1" || key === "2,1" ? "hotel" : key === "2,2" ? "pool" : key === "1,2" ? "cabanas" : key === "0,0" ? "palms" : key === "3,3" ? "lagoon" : key === "3,2" || key === "2,3" ? "beach" : "home";
+      // (The Canal Quarter: the clock tower's piazza in the middle, canals with bridges and
+      // gondolas round it, the old gate on the corner toward the town (it lies off the town's
+      // front-left), painted townhouses everywhere else.)
+      if (id === "canal") return key === "1,1" ? "clocktower" : key === "2,1" || key === "1,2" || key === "2,2" ? "canal" : key === "3,0" ? "gate" : "home";
       if (id === "cloud") return key === "1,1" ? "palace" : key === "2,2" ? "skygarden" : "villa";
       if (id === "crystal") return key === "1,1" ? "spire" : "crystal";
       return key === "1,1" ? "rocket" : key === "2,2" ? "dish" : "dome";
@@ -3610,7 +3892,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
           for (let sp5 = 0; sp5 < 4; sp5++) Q(new THREE.BoxGeometry(rr * 2, 0.06, 0.08).rotateY((sp5 * Math.PI) / 4).translate(0, ry, 0), metal);
           for (let w5 = 0; w5 < 10; w5++) { const an = (w5 / 10) * Math.PI * 2; Q(new THREE.BoxGeometry(0.12, 0.08, 0.02).rotateY(-an + Math.PI / 2).translate(Math.cos(an) * (rr + 0.2), ry, Math.sin(an) * (rr + 0.2)), winMat); }
         }
-        Q(new THREE.SphereGeometry(0.5, 14, 10).translate(0, 0.35 + hP, 0), glass);
+        Q(new THREE.SphereGeometry(0.5, lowSeg(14), lowSeg(10)).translate(0, 0.35 + hP, 0), glass);
         return 0.35 + hP + 0.8;
       }
       if (ov === 5) {
@@ -3656,10 +3938,13 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         continue;
       }
       if (!bought) {
-        // For sale: open ground with a tree or two, waiting to be built on.
-        P(lotSlab(), tc ? topM : n % 2 ? grass : grass2);
-        if (tc) continue;
-        if (n % 3 === 0) { P(new THREE.CylinderGeometry(0.06, 0.1, 0.6, 6).translate(-1, 0.3, 0.8), trunk); P(new THREE.IcosahedronGeometry(0.5, 0).translate(-1, 0.95, 0.8), leaf); }
+        // For sale: in the sky, open ground waiting to be built on. On the ground (often
+        // inside the grown city, for a long while) its blocks are in use meanwhile, never rows
+        // of bare lawn: what suits the district (lotfill.ts), its streets already busy.
+        if (tc) { P(lotSlab(), topM); continue; }
+        const uses: FillKind[] = theme === "resort" ? ["park", "market", "court", "park"] : theme === "harbor" ? ["market", "parking", "park", "market"]
+          : theme === "garden" ? ["garden", "park", "garden", "court"] : ["parking", "market", "court", "park"];
+        fillLot(P, uses[(i * 3 + j * 2 + ks) % uses.length], n * 7 + 3, fillKit);
         continue;
       }
       if (th !== "home" && th !== "tower" && th !== "villa" && th !== "crystal" && th !== "dome") sightAt(sp.x + x, sp.z + z, tc ? 3 : 1.8, `th-${th}`, `d${ks}:${i},${j}`, sp.y);
@@ -3749,6 +4034,119 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
           for (const [tx, tz] of [[-1.4, 1.2], [1.4, 1.2]]) Q(new THREE.BoxGeometry(1.0, 0.04, 0.6).rotateX(-0.5).translate(tx, 0.6, tz), m2("#2a3f8a", 0.2, 0.6));
         }
         continue;
+      }
+      if (id === "canal") {
+        // The Canal Quarter's blocks: brick paving, canals, painted townhouses.
+        const water = canalWater ??= own(std("#2f9fc0", { roughness: 0.15, metalness: 0.1, emissive: 0x0d4a60, emissiveIntensity: 0.12 }));
+        const stone = mats.c("#d9c8b0", 0.85), brick = mats.c("#c8704a", 0.85), iron = mats.c("#2a2f45", 0.5, 0.4), white = mats.c("#ffffff", 0.5);
+        const paint = ["#f2b84a", "#e8735a", "#f4d6a0", "#7fb0c8", "#d9876a", "#f0e2c0", "#b8c87a"];
+        type Put = (geo: THREE.BufferGeometry, m: THREE.Material) => unknown;
+        // (A tall narrow townhouse: painted front, white windows, a red-tiled roof.)
+        const townhouse = (Q: Put, hx: number, hz: number, w5: number, h5: number, c: string, face: number) => {
+          Q(new THREE.BoxGeometry(w5, h5, 0.9).translate(hx, h5 / 2 + 0.06, hz), mats.c(c, 0.8));
+          Q(new THREE.ConeGeometry(w5 * 0.75, 0.5, 4).rotateY(Math.PI / 4).scale(1, 1, 0.9 / w5).translate(hx, h5 + 0.31, hz), mats.c("#b8503a", 0.8));
+          for (let f = 0; f < Math.floor(h5 / 0.6); f++) for (const wx of w5 > 0.8 ? [-0.2, 0.2] : [0]) Q(new THREE.BoxGeometry(0.18, 0.28, 0.04).translate(hx + wx, 0.55 + f * 0.6, hz + face * 0.46), f === 0 && wx <= 0 ? mats.c("#6a3a20", 0.7) : winMat);
+        };
+        // (A gondola: black, curled at both ends, with a gondolier in a striped shirt.)
+        const gondolaAt = (Q2: THREE.Object3D) => {
+          const gd = new THREE.Group(), dark = mats.c("#1c1a28", 0.4);
+          gd.add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.3).translate(0, 0.1, 0), dark));
+          for (const sx of [-1, 1]) gd.add(new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.04, 6, 10, Math.PI).rotateZ(sx > 0 ? -Math.PI / 2 : Math.PI / 2).translate(sx * 0.65, 0.2, 0), dark));
+          gd.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, 0.26).translate(0.1, 0.2, 0), mats.c("#c8303a", 0.7)));
+          gd.add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.32, 8).translate(-0.4, 0.38, 0), mats.c("#ffffff", 0.6)));
+          gd.add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 8).translate(-0.4, 0.4, 0), mats.c("#c8303a", 0.6)));
+          gd.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6).translate(-0.4, 0.6, 0), mats.c("#f2c39a", 0.7)));
+          gd.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 10).translate(-0.4, 0.67, 0), mats.c("#f4d6a0", 0.7)));
+          gd.add(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.0, 5).rotateZ(0.5).translate(-0.6, 0.45, 0), mats.c("#8a5a30", 0.7)));
+          gd.userData.dynamic = true;
+          Q2.add(gd);
+          return gd;
+        };
+        if (th === "canal") {
+          // A canal across the block between stone edges, an arched brick bridge over it,
+          // painted townhouses on both banks and a gondola gliding up and down.
+          P(lotSlab(), pave);
+          P(new THREE.BoxGeometry(LOT_W, 0.03, 1.5).translate(0, 0.075, 0), water);
+          for (const sz of [-1, 1]) P(new THREE.BoxGeometry(LOT_W, 0.12, 0.16).translate(0, 0.12, sz * 0.83), stone);
+          P(new THREE.TorusGeometry(0.85, 0.13, 6, 14, Math.PI).scale(1, 0.7, 1).rotateY(Math.PI / 2).translate(0.6, 0.08, 0), brick);
+          for (const sx of [-0.12, 0.12]) P(new THREE.BoxGeometry(0.03, 0.18, 1.9).translate(0.6 + sx, 0.74, 0), iron);
+          const right = (i + j) % 2;
+          for (let q = 0; q < 4; q++) {
+            const hx = -1.65 + q * 1.1, w5 = q % 2 ? 0.95 : 0.8;
+            townhouse(P, hx, 1.7, w5, 1.6 + ((n + q) % 3) * 0.45, paint[(n + q) % paint.length], -1);
+            if (q !== 1 || right) townhouse(P, hx, -1.7, w5, 1.5 + ((n + q * 2) % 3) * 0.5, paint[(n + q + 3) % paint.length], 1);
+          }
+          // (Striped mooring poles.)
+          for (const px of [-1.7, -1.35]) { P(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6).translate(px, 0.45, -0.6), white); for (let k5 = 0; k5 < 3; k5++) P(new THREE.CylinderGeometry(0.042, 0.042, 0.1, 6).translate(px, 0.25 + k5 * 0.25, -0.6), mats.c("#3a8dff", 0.5)); }
+          const gd = gondolaAt(lg), ph5 = n * 1.7;
+          townTicks.push(t => { const u = Math.sin(t * 0.12 + ph5); gd.position.set(u * 1.7, 0.02 + Math.sin(t * 1.3 + ph5) * 0.015, 0.1); gd.rotation.y = Math.cos(t * 0.12 + ph5) >= 0 ? 0 : Math.PI; });
+          continue;
+        }
+        if (th === "clocktower") {
+          // The piazza: a tall brick clock tower with a clock on two sides (its hands keep
+          // the real time), a green copper roof, café tables and a well.
+          P(lotSlab(), plazaM);
+          const tx = -0.95, tz = -0.95, hh = 5.6;
+          P(new THREE.BoxGeometry(1.35, hh, 1.35).translate(tx, hh / 2 + 0.06, tz), brick);
+          for (const y5 of [1.2, 3.0, hh - 0.2]) P(new THREE.BoxGeometry(1.45, 0.12, 1.45).translate(tx, y5, tz), stone);
+          // (The belfry: open arches, a bell inside.)
+          P(new THREE.BoxGeometry(1.2, 1.0, 1.2).translate(tx, hh + 0.56, tz), stone);
+          for (const [ox, oz, ry] of [[0, 0.61, 0], [0.61, 0, Math.PI / 2], [0, -0.61, 0], [-0.61, 0, Math.PI / 2]]) P(new THREE.BoxGeometry(0.5, 0.7, 0.04).rotateY(ry).translate(tx + ox, hh + 0.5, tz + oz), mats.c("#2a2030", 0.8));
+          P(new THREE.ConeGeometry(0.22, 0.3, 10).translate(tx, hh + 0.55, tz), mats.c("#e8b020", 0.3, 0.7));
+          P(new THREE.ConeGeometry(0.98, 1.5, 4).rotateY(Math.PI / 4).translate(tx, hh + 1.8, tz), mats.c("#5fa890", 0.6, 0.3));
+          P(new THREE.SphereGeometry(0.1, 8, 6).translate(tx, hh + 2.62, tz), mats.c("#e8b020", 0.3, 0.7));
+          // (Clock faces toward the street on two sides.)
+          const hands: THREE.Object3D[][] = [];
+          for (const [fx, fz, ry] of [[0, 1, 0], [1, 0, Math.PI / 2]] as const) {
+            const face = new THREE.Group();
+            face.position.set(tx + fx * 0.69, hh - 1.0, tz + fz * 0.69); face.rotation.y = ry;
+            face.add(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.04, 24).rotateX(Math.PI / 2), white));
+            face.add(new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.04, 6, 24), mats.c("#e8b020", 0.3, 0.7)));
+            for (let k5 = 0; k5 < 12; k5++) face.add(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.02).translate(0, 0.37, 0.03).rotateZ((k5 / 12) * Math.PI * 2), iron));
+            const hr = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.02).translate(0, 0.1, 0.05), iron), mn = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.36, 0.02).translate(0, 0.16, 0.06), iron);
+            hr.userData.dynamic = true; mn.userData.dynamic = true;
+            face.add(hr, mn); hands.push([hr, mn]);
+            lg.add(face);
+          }
+          townTicks.push(() => { const d = new Date(), m5 = d.getMinutes() + d.getSeconds() / 60, h5 = (d.getHours() % 12) + m5 / 60; for (const [hr, mn] of hands) { hr.rotation.z = -(h5 / 12) * Math.PI * 2; mn.rotation.z = -(m5 / 60) * Math.PI * 2; } });
+          // Café tables under umbrellas, and a stone well.
+          for (const [cx5, cz5, c5] of [[0.9, -1.2, "#e8735a"], [1.3, 0.2, "#3a8dff"], [0.2, 1.3, "#f2b84a"]] as const) {
+            P(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 12).translate(cx5, 0.46, cz5), white);
+            P(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 6).translate(cx5, 0.25, cz5), iron);
+            for (let k5 = 0; k5 < 2; k5++) P(new THREE.BoxGeometry(0.18, 0.3, 0.18).translate(cx5 + (k5 ? 0.38 : -0.38), 0.2, cz5), iron);
+            P(new THREE.CylinderGeometry(0.02, 0.02, 1.2, 5).translate(cx5, 0.66, cz5), white);
+            P(new THREE.ConeGeometry(0.55, 0.25, 8).translate(cx5, 1.3, cz5), mats.c(c5, 0.6));
+          }
+          P(new THREE.CylinderGeometry(0.42, 0.46, 0.4, 14).translate(-1.2, 0.26, 1.2), stone);
+          P(new THREE.CylinderGeometry(0.34, 0.34, 0.03, 14).translate(-1.2, 0.45, 1.2), water);
+          for (const sx of [-0.36, 0.36]) P(new THREE.BoxGeometry(0.05, 0.7, 0.05).translate(-1.2 + sx, 0.75, 1.2), wood);
+          P(new THREE.BoxGeometry(0.8, 0.06, 0.12).translate(-1.2, 1.1, 1.2), wood);
+          continue;
+        }
+        if (th === "gate") {
+          // The old town gate (turned to face the street the camera looks down): a brick arch with a clock-face crest, its name
+          // on a banner, flower boxes and benches.
+          P(lotSlab(), pave);
+          const Q = (() => { const h = new THREE.Group(); h.rotation.y = Math.atan2(1, 1) - lg.rotation.y; lg.add(h); return (geo: THREE.BufferGeometry, m: THREE.Material) => h.add(new THREE.Mesh(geo, m)); })();
+          for (const sx of [-1, 1]) { Q(new THREE.BoxGeometry(0.6, 2.4, 0.7).translate(sx * 1.05, 1.26, 0), brick); Q(new THREE.BoxGeometry(0.7, 0.12, 0.8).translate(sx * 1.05, 2.5, 0), stone); }
+          Q(new THREE.TorusGeometry(0.75, 0.16, 6, 14, Math.PI).translate(0, 1.85, 0), brick);
+          Q(new THREE.BoxGeometry(2.7, 0.55, 0.7).translate(0, 2.85, 0), brick);
+          Q(new THREE.BoxGeometry(2.85, 0.12, 0.8).translate(0, 3.18, 0), stone);
+          Q(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 18).rotateX(Math.PI / 2).translate(0, 2.85, 0.37), white);
+          Q(new THREE.TorusGeometry(0.28, 0.035, 6, 18).translate(0, 2.85, 0.39), mats.c("#e8b020", 0.3, 0.7));
+          const bc = document.createElement("canvas"); bc.width = 512; bc.height = 80;
+          const bx = bc.getContext("2d");
+          if (bx) { bx.fillStyle = "#2f6fb0"; bx.fillRect(0, 0, 512, 80); bx.fillStyle = "#ffe8b0"; bx.font = "bold 44px Arial Black, sans-serif"; bx.textAlign = "center"; bx.textBaseline = "middle"; bx.fillText(LAND[k].name.toUpperCase(), 256, 42); }
+          const btex = new THREE.CanvasTexture(bc); btex.colorSpace = THREE.SRGBColorSpace;
+          Q(new THREE.PlaneGeometry(1.9, 0.3).translate(0, 2.4, 0.36), own(new THREE.MeshBasicMaterial({ map: btex })));
+          for (const sx of [-1, 1]) {
+            Q(new THREE.BoxGeometry(0.7, 0.3, 0.35).translate(sx * 1.7, 0.21, 0.9), mats.c("#8a5a30", 0.8));
+            for (let f = 0; f < 5; f++) Q(new THREE.SphereGeometry(0.08, 6, 4).translate(sx * 1.7 - 0.26 + f * 0.13, 0.42, 0.9), mats.c(["#ff6fa0", "#ffe27a", "#ff8a5c", "#ffffff", "#b48cff"][f], 0.8));
+            Q(new THREE.BoxGeometry(0.9, 0.06, 0.3).translate(sx * 1.6, 0.38, -1.3), wood);
+            for (const ox of [-0.35, 0.35]) Q(new THREE.BoxGeometry(0.05, 0.32, 0.25).translate(sx * 1.6 + ox, 0.2, -1.3), iron);
+          }
+          continue;
+        }
       }
       if (id === "resort") {
         // The Beach Resort's blocks, each on warm sand (or a pool deck).
@@ -4194,6 +4592,16 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         const fl: THREE.Mesh[] = [];
         for (let c6 = 0; c6 < 8; c6++) { const cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.6, 0).scale(1, 1.8, 1), own(std(["#9a7aff", "#7ad0ff", "#ff8ae0"][c6 % 3], { roughness: 0.1, emissive: new THREE.Color(["#9a7aff", "#7ad0ff", "#ff8ae0"][c6 % 3]), emissiveIntensity: 0.7, flatShading: true }))); cr.userData.dynamic = true; G.add(cr); fl.push(cr); }
         townTicks.push(t => fl.forEach((cr, c6) => { const a = t * 0.15 + (c6 / 8) * Math.PI * 2; cr.position.set(Math.cos(a) * DIST_H * 0.75, 7 + Math.sin(t + c6) * 0.6, Math.sin(a) * DIST_H * 0.75); cr.rotation.y = t + c6; }));
+      } else if (id === "canal") {
+        // A striped hot-air balloon drifting slowly over the rooftops.
+        const bal = new THREE.Group(), cols5 = ["#ff5f6d", "#ffd23a", "#3a8dff", "#ffffff"];
+        for (let q = 0; q < 8; q++) bal.add(new THREE.Mesh(new THREE.SphereGeometry(1.1, 6, 12, (q / 8) * Math.PI * 2, Math.PI / 4).scale(1, 1.15, 1), mats.c(cols5[q % cols5.length], 0.6)));
+        bal.add(new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.7, 12, 1, true).rotateX(Math.PI).translate(0, -1.2, 0), mats.c("#ff5f6d", 0.6)));
+        for (const [ox, oz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) bal.add(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.6, 4).translate(ox, -1.75, oz), metal));
+        bal.add(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.42).translate(0, -2.15, 0), mats.c("#8a5a30", 0.8)));
+        bal.userData.dynamic = true;
+        G.add(bal);
+        townTicks.push(t => { const a = t * 0.035; bal.position.set(Math.cos(a) * DIST_H * 0.55, 14 + Math.sin(t * 0.3) * 0.8, Math.sin(a) * DIST_H * 0.55); bal.rotation.y = t * 0.1; });
       } else if (id === "resort") {
         // A little seaplane round the resort, towing a banner with its name.
         const plane = new THREE.Group(), red = mats.c("#ff5f6d", 0.5), wht = mats.c("#ffffff", 0.45);
@@ -4297,6 +4705,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       // Vines hanging down the district's cliff.
       for (let a = 0; a < (ground ? 0 : outlineD.length); a += 15) { const [vx, vz] = outlineD[a], len = 0.4 + Math.abs(Math.sin(a * 2.7 + ks)) * 0.9; L(new THREE.BoxGeometry(0.08, len, 0.08).translate(vx * 0.99, -len / 2 - 0.02, vz * 0.99), leaf); }
     }
+    // A district on sale bobs, so the town's final merge leaves it alone: its streets, lamps
+    // and corner props were each a draw of their own (a few hundred). They're merged here,
+    // inside it (paving laid out first, no ground shading, as before), and bob together.
+    if (G.userData.dynamic) { planarUV(G, streetUV); mergeStatic(G); }
     landSeen.add(id);
     // (The camera looks a little further back for a higher island: that's where it shows.)
     landmarks[100 + k] = () => ({ x: sp.x - sp.y, z: sp.z - sp.y, zoom: 0.8 });
@@ -4332,6 +4744,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const look: Partial<TownLook> = {};
   const tmpV = new THREE.Vector3();
   const lampW = lampAt.map(() => new THREE.Vector3());
+  let spinners: THREE.Object3D[] | null = null, spinKids = 0;
   // Winter Lights: strings of bulbs on the street lamps.
   // The season's string lights on the street lamps (bunting colours in summer).
   const se = cafe.season ? seasonInfo(cafe.season) : undefined;
@@ -4366,6 +4779,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       return out;
     },
     bizAt: i => bizSpots[i] ?? null,
+    lotGroup: id => lotGroups.get(id),
+    hall: () => hallG,
+    paradeRoute: want => paradeRoute(want),
+    paradeQuiet: on => { paradeQuiet = on; },
     look(l) { fx.look(l); Object.assign(look, l); },
     beach: () => beachSpot,
     update(t, night, live) {
@@ -4404,7 +4821,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       }
       fallM.opacity = 0.65 + Math.sin(t * 10) * 0.1;
       fall.scale.x = 1 + Math.sin(t * 7) * 0.04;
-      g.traverse(o => { if (o.userData.spin) o.rotation.y = t * 0.6; });
+      // (The spinning props are found once, not by walking the whole town every frame.)
+      if (!spinners || spinKids !== g.children.length) { spinners = []; spinKids = g.children.length; g.traverse(o => { if (o.userData.spin) spinners!.push(o); }); }
+      for (const o of spinners) o.rotation.y = t * 0.6;
       for (const a of arrows) { a.rotation.y = t * 2; a.position.y += (Math.sin(t * 3) * 0.004); }
       // A building that just grew rises from the ground, with dust and a burst of light.
       const risingNow = new Set<THREE.Group>();
@@ -4419,12 +4838,43 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         r.puffMesh.scale.setScalar(1 + k * 0.8);
         r.glow.opacity = Math.max(0, Math.sin(Math.min(1, k / 1.4) * Math.PI) * 0.35);
       }
+      // A business that just levelled up: a ring of light spreads round it and sparkles spiral
+      // up (gold; a milestone or a new business gets two rings and twice the sparkles).
+      if (live.boostAt && live.boostAt !== boostSeen) {
+        boostSeen = live.boostAt;
+        const lg = lotGroups.get(live.boost ?? "");
+        if (lg && Date.now() - live.boostAt < 1000) {
+          const big = !!live.boostBig, o = new THREE.Group(), mats: THREE.MeshBasicMaterial[] = [];
+          const mk = (c: number) => { const m = new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); mats.push(m); return m; };
+          const rings = (big ? [0xffd23f, 0xb48cff] : [0xffd23f]).map((c, i) => { const r = new THREE.Mesh(boostRingGeo, mk(c)); r.position.y = 0.28 + i * 0.02; o.add(r); return r; });
+          const sm = mk(big ? 0xfff0a0 : 0xffe27a), sm2 = big ? mk(0xd8c0ff) : sm;
+          const sparks = Array.from({ length: big ? 16 : 8 }, (_, i) => { const sp = new THREE.Mesh(sparkGeo, i % 2 ? sm2 : sm); o.add(sp); return sp; });
+          lg.add(o);
+          boostFx.push({ o, rings, sparks, mats, at: t, big, par: lg });
+        }
+      }
+      for (let i = boostFx.length - 1; i >= 0; i--) {
+        const f = boostFx[i], k = (t - f.at) / (f.big ? 1.3 : 0.9);
+        if (k >= 1) { f.par.remove(f.o); f.mats.forEach(m => m.dispose()); boostFx.splice(i, 1); continue; }
+        g.userData.moving = true;
+        f.rings.forEach((r, j) => { const kk = Math.max(0, k * 1.25 - j * 0.25); r.scale.setScalar(0.6 + kk * 2.6); (r.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 * (1 - kk)); });
+        // (The parent squashes as it bounces; undo it so the sparkles keep their shape.)
+        const sy = 1 / (f.par.scale.y || 1);
+        f.sparks.forEach((sp, j) => {
+          const n = f.sparks.length, a = (j / n) * Math.PI * 2 + k * 3.2, rad = 1.1 + (j % 3) * 0.35 + k * 0.6, h = 0.4 + k * (2.2 + (j % 4) * 0.45);
+          sp.position.set(Math.cos(a) * rad, h * sy, Math.sin(a) * rad);
+          sp.rotation.y = t * 6 + j;
+          sp.scale.setScalar(Math.max(0.01, (1 - k) * (1 + Math.sin(k * 9 + j) * 0.3)));
+        });
+        f.mats.forEach(m => { if (!f.rings.some(r => r.material === m)) m.opacity = Math.min(1, (1 - k) * 1.6); });
+      }
       // A building that just sold bounces.
       const now = Date.now();
       for (const [id, lg] of lotGroups) {
         if (risingNow.has(lg)) continue;
-        const k = id === live.pulse ? (now - (live.pulseAt ?? 0)) / 450 : 1;
-        if (k >= 0 && k < 1) { g.userData.moving = true; const b = Math.sin(k * Math.PI) * (1 - k); lg.scale.set(1 - b * 0.06, 1 + b * 0.14, 1 - b * 0.06); }
+        // (A springy squash and stretch: up tall, a little squash on the way down, settle.)
+        const k = id === live.pulse ? (now - (live.pulseAt ?? 0)) / 560 : 1;
+        if (k >= 0 && k < 1) { g.userData.moving = true; const b = Math.sin(k * Math.PI * 2.2) * Math.pow(1 - k, 1.6); lg.scale.set(1 - b * 0.08, 1 + b * 0.2, 1 - b * 0.08); }
         else lg.scale.set(1, 1, 1);
       }
       shopperLive(dt);
@@ -4598,66 +5048,17 @@ export function roofProp(id: string, c1: THREE.Color, c2: THREE.Color): THREE.Gr
 /** The island's edge: the town's blocks wrapped in one smooth, convex outline with a verge. */
 /** How far the island reaches past the town's streets: a countryside ring of farms, cottages,
  *  a windmill and a winding lane (more to explore now that you can drag the town around). */
-const ISLAND_PAD = 3.4;
 const outlineCache = new Map<string, [number, number][]>();
 /** The island's coast takes in the land the player has bought (set by each town build). */
 let landKey = "";
 let landPts: [number, number][] = [];
 function setLand(bought: number[], grow = 0, sale: number[] = []): void {
   landKey = bought.join(",") + "|" + grow + "|" + sale.join(",");
-  landPts = [];
-  // The ground districts are part of the town's own land: its coast takes in their corners,
-  // so the city is one island with one coastline, one cliff and one railing all round.
-  for (const k of bought) {
-    if (landJoin(k) !== "ground") continue;
-    const sp = landSpot(k, true);
-    for (let a = 0; a < 24; a++) { const an = (a / 24) * Math.PI * 2, c = Math.cos(an), s2 = Math.sin(an), r = distEdge(c, s2) - 2.2; landPts.push([sp.x + c * r, sp.z + s2 * r]); }
-  }
-  // (Then round the whole thing off: a soft rounded square round everything, so the island
-  // is a full, rounded shape, never a long point or a wedge.)
-  if (landPts.length) {
-    const all = [...landPts, ...makeOutline(ISLAND_PAD, [])];
-    const x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), z0 = Math.min(...all.map(p => p[1])), z1 = Math.max(...all.map(p => p[1]));
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rx = (x1 - x0) / 2, rz = (z1 - z0) / 2;
-    for (let a = 0; a < 64; a++) { const an = (a / 64) * Math.PI * 2, c = Math.cos(an), s2 = Math.sin(an), k = Math.pow(Math.pow(Math.abs(c), 3) + Math.pow(Math.abs(s2), 3), -1 / 3); landPts.push([mx + c * rx * k * 0.97, mz + s2 * rz * k * 0.97]); }
-  }
-  // The city grid: the island's land past the town and its districts is laid out in whole
-  // blocks of the town's own street grid, grown street by street out from the town (so every
-  // street joins up), and the coast is drawn round those blocks (never through one).
-  gridOut = [];
-  if (grow > 0) {
-    // Where the city can spread: the land round the town and its districts and a few blocks
-    // further out; the island grows with it.
-    const shape = makeOutline(ISLAND_PAD + 2.5 * C, landPts);
-    // (Ground districts on sale too: the grid leaves their spot for them.)
-    const dists = [...bought, ...sale].filter(k => landJoin(k) === "ground").map(k => landSpot(k, true));
-    const inDist = (x: number, z: number) => dists.some(sp => Math.abs(x - sp.x) < 2 * C - 0.1 && Math.abs(z - sp.z) < 2 * C - 0.1);
-    const taken = new Set([...ALL, ...BEACH].map(c => `${c[0]},${c[1]}`));
-    const back = cellXZ([0, 0]).z - C / 2;
-    const fits = (gx: number, gz: number) => {
-      if (taken.has(`${gx},${gz}`)) return false;
-      const { x, z } = cellXZ([gx, gz]);
-      return !inDist(x, z) && z - C / 2 >= back - 0.01 && insidePoly(shape, x, z, C * 0.3);
-    };
-    const road = (gx: number, gz: number) => taken.has(`${gx},${gz}`) || (() => { const { x, z } = cellXZ([gx, gz]); return inDist(x, z); })();
-    const xs = shape.map(p => p[0]), zs = shape.map(p => p[1]);
-    const gx0 = Math.floor((Math.min(...xs) + OFF) / C) - 1, gx1 = Math.ceil((Math.max(...xs) + OFF) / C) + 1, gz0 = Math.floor((Math.min(...zs) + OFF) / C) - 1, gz1 = Math.ceil((Math.max(...zs) + OFF) / C) + 1;
-    const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    // (The city spreads out from the middle of town, block by block, nearest first: every new
-    // block joins a street that's already there.)
-    const tc = ALL.reduce((a, c) => { const p = cellXZ(c); return [a[0] + p.x / ALL.length, a[1] + p.z / ALL.length]; }, [0, 0]);
-    const dist = (gx: number, gz: number) => { const p = cellXZ([gx, gz]); return Math.hypot(p.x - tc[0], (p.z - tc[1]) * 1.1) + ((gx * 7 + gz * 13) % 5) * 0.35; };
-    const frontier = new Map<string, [number, number]>(), seen = new Set<string>();
-    for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) if (fits(gx, gz) && N4.some(([a, b]) => road(gx + a, gz + b))) { frontier.set(`${gx},${gz}`, [gx, gz]); seen.add(`${gx},${gz}`); }
-    while (frontier.size && gridOut.length < grow) {
-      let best: [number, number] | null = null, bk = "", bd = Infinity;
-      for (const [k, c] of frontier) { const d = dist(c[0], c[1]); if (d < bd) { bd = d; best = c; bk = k; } }
-      frontier.delete(bk);
-      gridOut.push(best!);
-      for (const [a, b] of N4) { const n: [number, number] = [best![0] + a, best![1] + b], key = `${n[0]},${n[1]}`; if (!seen.has(key) && fits(n[0], n[1])) { seen.add(key); frontier.set(key, n); } }
-    }
-    for (const c of gridOut) { const { x, z } = cellXZ(c); for (const dx of [-1, 1]) for (const dz of [-1, 1]) landPts.push([x + dx * C / 2, z + dz * C / 2]); }
-  }
+  // (The land and the city grid are worked out in townplan.ts cityLand, pure, so the game's
+  // logic sees the same blocks the town draws: logic/lotroles.ts.)
+  const cl = cityLand(bought, grow, sale);
+  landPts = [...cl.pts];
+  gridOut = cl.grid;
 }
 /** How many grid blocks the last build showed (newer ones rise up when the city grows). */
 let gridShown = 0;
@@ -4672,70 +5073,4 @@ function islandOutline(pad = ISLAND_PAD, base = false): [number, number][] {
   const r = makeOutline(pad, withLand ? landPts : []);
   outlineCache.set(key, r);
   return r;
-}
-function makeOutline(pad: number, extra: [number, number][]): [number, number][] {
-  const pts: [number, number][] = [...extra];
-  for (const c of [...ALL, ...BEACH]) { const { x, z } = cellXZ(c); for (const dx of [-1, 1]) for (const dz of [-1, 1]) pts.push([x + dx * C / 2, z + dz * C / 2]); }
-  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lower: [number, number][] = [], upper: [number, number][] = [];
-  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
-  for (const p of [...pts].reverse()) { while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
-  const hull = grow([...lower.slice(0, -1), ...upper.slice(0, -1)], pad);
-  // A natural coastline instead of a cut shape: walk round the outline and push each point
-  // out by a smooth, uneven amount (bays and headlands), then round it off. It never comes
-  // in past the streets.
-  const pts2: [number, number][] = [];
-  let dist = 0;
-  for (let i = 0; i < hull.length; i++) {
-    const a = hull[i], b = hull[(i + 1) % hull.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const nx = (b[1] - a[1]) / len, nz = -(b[0] - a[0]) / len;
-    const steps = Math.max(1, Math.ceil(len / 0.8));
-    for (let j = 0; j < steps; j++) {
-      const f = j / steps, d = dist + f * len;
-      const out = 0.6 + 0.8 * Math.sin(d * 0.21 + 0.6) + 0.7 * Math.sin(d * 0.47 + 2.1) + 0.25 * Math.sin(d * 1.31 + 0.3);
-      const o = Math.max(0.12, out);
-      pts2.push([a[0] + (b[0] - a[0]) * f + nx * o, a[1] + (b[1] - a[1]) * f + nz * o]);
-    }
-    dist += len;
-  }
-  // Two rounds of corner-cutting: soft curves, no sharp points.
-  let ring = pts2;
-  for (let r = 0; r < 2; r++) {
-    const next: [number, number][] = [];
-    for (let i = 0; i < ring.length; i++) {
-      const a = ring[i], b = ring[(i + 1) % ring.length];
-      next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
-    }
-    ring = next;
-  }
-  return ring;
-}
-
-/** Whether a point is inside an outline (any shape), at least `m` from its edge. */
-function insidePoly(poly: [number, number][], x: number, z: number, m = 0): boolean {
-  let inn = false, near = Infinity;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inn = !inn;
-    if (m > 0) {
-      const ex = xj - xi, ez = zj - zi, L = ex * ex + ez * ez || 1;
-      const t = Math.max(0, Math.min(1, ((x - xi) * ex + (z - zi) * ez) / L));
-      near = Math.min(near, Math.hypot(x - (xi + ex * t), z - (zi + ez * t)));
-    }
-  }
-  return inn && (m <= 0 || near >= m);
-}
-
-/** Pushes a convex, counter-clockwise outline out (or in, when negative) by d. */
-function grow(pts: [number, number][], d: number): [number, number][] {
-  const n = pts.length;
-  return pts.map((p, i) => {
-    const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
-    const e1 = [p[0] - a[0], p[1] - a[1]], e2 = [b[0] - p[0], b[1] - p[1]];
-    const l1 = Math.hypot(e1[0], e1[1]) || 1, l2 = Math.hypot(e2[0], e2[1]) || 1;
-    const n1 = [e1[1] / l1, -e1[0] / l1], n2 = [e2[1] / l2, -e2[0] / l2];
-    const k = 1 + n1[0] * n2[0] + n1[1] * n2[1];
-    return [p[0] + ((n1[0] + n2[0]) / k) * d, p[1] + ((n1[1] + n2[1]) / k) * d];
-  });
 }

@@ -102,15 +102,53 @@ Agreement** (Business → Agreements) with bank and tax details, or purchases wo
 
 ## 7. Screenshots and preview
 
-- **6.9" iPhone** (1290 × 2796): `app-store-6.9/1-town.png` … `6-hall.png`, in order.
-- **6.3" iPhone** (1206 × 2622): `app-store-6.3/`, same order. Upload both; Apple scales
-  them for the other iPhone sizes.
-- **App preview video** (886 × 1920, 23.4 s, 30 fps, H.264, silent stereo track):
-  `preview-886x1920.mp4`. Re-recorded 2026-11-30 from the current build, real gameplay only:
-  day one (tap the Coffee Cart, the Grand opening), a cut to the same kind of town 12 days of
-  play later (Maple Bay, a simulated player's save) easing in from the bay, the Coffee House card with four levels bought (249 to 253),
-  a parade passing through the streets, Winter Lights under snow, and the City Hall level 5 banner.
-  Poster frame: about 0:06 (the wide shot of the bay).
+**Use the new set in `v2/`** (made from the current game: districts, big events, the City
+Album, the weekly contest, the finale and new islands). The first set (below) is kept for
+reference.
+
+| Store slot | Size | Files (upload in this order) |
+|---|---|---|
+| App Store, iPhone 6.9" Display | 1320 × 2868 | `v2/app-store-6.9/1-first-tap.png` … `8-new-island.png` |
+| App Store, iPhone 6.3" Display (if asked) | 1206 × 2622 | `v2/app-store-6.3/` (same eight names) |
+| Google Play, Phone screenshots | 1080 × 1920 | `v2/google-play/` (same eight names) |
+| App preview video (App Store, optional) | 886 × 1920, 30 fps, H.264, 21.7 s | `v2/preview-886x1920.mp4` |
+
+Captions on the v2 screenshots (already drawn on the images; reuse them if a store asks for
+text):
+
+| # | File | Caption | Subtitle |
+|---|------|---------|----------|
+| 1 | 1-first-tap | ONE TAP. YOUR CITY BEGINS | Every sale pops with coins |
+| 2 | 2-busy-town | YOUR TOWN COMES ALIVE | Cars, crowds and 10 businesses |
+| 3 | 3-districts | OPEN NEW DISTRICTS | Each one with its own landmark (Maple Grove clock tower; insets: the Seafront Ferris wheel, the Midtown stadium) |
+| 4 | 4-festival | THROW A FOOD FESTIVAL | Big events, big crowds, big bonuses |
+| 5 | 5-album | FILL YOUR CITY ALBUM | Collect postcards from every corner |
+| 6 | 6-contest | WIN THE WEEKLY CONTEST | Grow fastest, win crystals |
+| 7 | 7-parade | FINISH WITH A PARADE | Your whole city comes out to party |
+| 8 | 8-new-island | THEN BUILD A NEW ISLAND | Start fresh and earn Sky Gems for good |
+
+The preview video shows, in order (each with a short caption): the first tap in motion
+("ONE TAP TO START"), the busy town ("WATCH IT GROW"), the three districts' landmarks
+("NEW DISTRICTS": Maple Grove clock tower, Seafront Ferris wheel, Midtown stadium), the
+camera flying to a food festival ("BIG TOWN EVENTS"), a City Album postcard ("COLLECT
+POSTCARDS"), the weekly contest ("WEEKLY CONTEST"), the finale banner and parade ("FINALE
+PARADE") and the new island offer ("THEN A NEW ISLAND"). The first tap, the festival and the
+finale are frame-by-frame game captures; the other parts are game screenshots with a slow
+push-in. The audio track is silent (App Store Connect wants previews to carry one). Poster
+frame: about 0:03 (the busy town).
+
+First set (kept): `app-store-6.9/` (1290 × 2796, also accepted for the 6.9" slot),
+`app-store-6.3/` (1206 × 2622), `google-play/` (1080 × 1920); see `SCREENSHOTS.md` for its
+captions.
+
+Second preview video (spare, also used for the press kit trailer): `preview-886x1920.mp4`
+(886 × 1920, 23.4 s, 30 fps, H.264, silent stereo track), recorded 2026-11-30 from the build
+of that day, real gameplay only: day one (tap the Coffee Cart, the Grand opening), a cut to the
+same kind of town 12 days of play later (Maple Bay) easing in from the bay, the Coffee House
+card with four levels bought, a parade, Winter Lights under snow, and the City Hall level 5
+banner. Poster frame: about 0:06. Apple takes up to three previews per size, so it can go
+second, after the v2 one.
+
 - **Logo** (transparent PNG, press and social): `logo.png`.
 
 ---

@@ -4,6 +4,7 @@
 // picnic tables and trees in grates; hydrants and mailboxes; and roundabout centres (a tree
 // bed, a fountain, a statue or a clock). Everything is plain geometry, merged with the town.
 import * as THREE from "three";
+import { lowSeg } from "./quality";
 
 export interface DecoKit {
   /** Adds a piece to the town (merged later). */
@@ -21,7 +22,7 @@ export interface DecoKit {
 
 /** Small shape helpers that place things standing on y (their base). */
 function shapes(k: DecoKit) {
-  const cyl = (rt: number, rb: number, h: number, x: number, y: number, z: number, m: THREE.Material, seg = 12) => k.put(new THREE.CylinderGeometry(rt, rb, h, seg).translate(x, y + h / 2, z), m);
+  const cyl = (rt: number, rb: number, h: number, x: number, y: number, z: number, m: THREE.Material, seg = 12) => k.put(new THREE.CylinderGeometry(rt, rb, h, lowSeg(seg)).translate(x, y + h / 2, z), m);
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, ry = 0, cx = 0, cz = 0) => k.put(new THREE.BoxGeometry(w, h, d).translate(cx, h / 2, cz).rotateY(ry).translate(x, y, z), m);
   const ball = (r: number, x: number, y: number, z: number, m: THREE.Material, detail = 1) => k.put(new THREE.IcosahedronGeometry(r, detail).translate(x, y, z), m);
   const dot = (r: number, x: number, y: number, z: number, m: THREE.Material) => k.put(new THREE.SphereGeometry(r, 6, 4).translate(x, y, z), m);

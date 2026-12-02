@@ -2,11 +2,11 @@
 // on: 50 Sky Crystals and a free Extra rewind every day, and the Platinum skin.
 import { MAX_BOOSTS } from "../data/shop";
 import type { SaveData } from "./save";
+import { STORE_IDS } from "../monetization";
 
-export const VIP_ID = "vip_monthly";
-/** The App Store's VIP id. ("vip_monthly" was taken there by a one-time purchase made by
- *  mistake, and Apple never lets a product id be used again.) */
-export const VIP_ID_IOS = "skyrise_vip_monthly";
+/** VIP's store ids (Google Play, App Store): pasted in src/monetization.ts. */
+export const VIP_ID = STORE_IDS.vip.android;
+export const VIP_ID_IOS = STORE_IDS.vip.ios;
 export const VIP_CENTS = 499;
 export const VIP_DAILY_CRYSTALS = 50;
 export const VIP_SKIN = "platinum";
