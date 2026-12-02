@@ -38,10 +38,10 @@ Things only you can do, or decide:
 
 Code work this package found:
 
-4. **Skyrise app ids are settled** (iPhone `com.erlanstudios.skyrise`, the existing App Store
-   app; Android `com.bigbrucestudios.skyrise`), and the Skyrise build now asks the App Store for
+4. **Skyrise app ids are settled** (`com.bigbrucestudios.skyrise` on iPhone and Android; the
+   App Store Connect app for it still has to be created), and the Skyrise build now asks the App Store for
    its own `skyrise.`-prefixed product ids (`SKYRISE_IOS_PREFIX` in `src/monetization.ts`).
-5. **Lumen Rush's phone app** is PR #34 (Capacitor, `com.bigbrucestudios.lumenrush`).
+5. **Lumen Rush's phone app** (Capacitor, `com.bigbrucestudios.lumenrush`) is on `main` (PR #34, merged with PR #47).
 6. **Skyrise preview video** was re-recorded on November 27 from the current build (Zephyr,
    Cloudreach and all five sky layers).
 
