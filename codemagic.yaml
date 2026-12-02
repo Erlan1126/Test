@@ -29,6 +29,8 @@ workflows:
           npm test
           npm run build
           npx cap sync ios
+          # AdMob App IDs from src/monetization.ts (does nothing while ads are off)
+          node scripts/admob-native.mjs
       - name: Set up code signing
         script: xcode-project use-profiles
       - name: Give each build a new number

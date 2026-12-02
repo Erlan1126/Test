@@ -1,0 +1,21 @@
+/* "Send feedback": its row at the top of Settings, its button in Me > Profile, and its sheet. */
+.fb-group #feedback-btn { background: linear-gradient(135deg, rgba(138, 92, 255, 0.12), rgba(255, 107, 154, 0.12)); }
+.modal .fb-group #feedback-btn .set-ico { background: linear-gradient(135deg, #8a5cff, #ff6b9a); }
+.fb-me { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 24px); margin: 14px 12px 4px; padding: 12px 14px; border: 1.5px dashed rgba(138, 92, 255, 0.45); border-radius: 16px; background: none; color: #6a43e0; font: 800 14px var(--ui); cursor: pointer; }
+.fb-me:active { transform: scale(0.98); }
+
+.fb-sheet { display: flex; flex-direction: column; gap: 8px; padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+/* (Opened from a Me tab page, the city's tab bar stays on top: Send scrolls clear of it.) */
+body:is(.tabs-open, .tabs-closing, .city-home) .fb-sheet { padding-bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
+.fb-sheet .fb-q { margin: 6px 2px 0; font-size: 14px; font-weight: 800; color: var(--text); }
+.fb-bad { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-bad button { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card, #fff); color: var(--text); font: 800 13.5px var(--ui); cursor: pointer; }
+.fb-bad button[aria-checked="true"] { border-color: transparent; background: linear-gradient(135deg, #8a5cff, #ff6b9a); color: #fff; box-shadow: 0 3px 10px rgba(138, 92, 255, 0.3); }
+.fb-sheet textarea, .fb-sheet input[type="text"] { box-sizing: border-box; width: 100%; padding: 11px 12px; border-radius: 12px; font: 600 15px/1.4 var(--ui); resize: vertical; user-select: text; -webkit-user-select: text; }
+.fb-ctx { padding: 10px 12px; border-radius: 12px; background: var(--soft, rgba(27, 31, 74, 0.05)); font-size: 12.5px; color: var(--muted); }
+.fb-ctx summary { font-weight: 800; cursor: pointer; }
+.fb-ctx ul { margin: 6px 0 0; padding-left: 18px; font-weight: 600; }
+.fb-ctx li { margin: 2px 0; overflow-wrap: anywhere; }
+.fb-sheet #fb-send { margin-top: 6px; }
+.fb-sheet #fb-send:disabled { opacity: 0.5; }
+#fb-msg .link-btn { border: 0; background: none; padding: 0; font: inherit; color: #6a43e0; text-decoration: underline; cursor: pointer; }

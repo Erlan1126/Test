@@ -65,6 +65,15 @@ never shared or sold. If no connection is available, a few recent errors wait on
 device until they can be sent; Settings has a "Copy error report" button if you want to send
 one to support yourself.
 
+## Feedback you send
+
+Settings → Send feedback (also in Me → Profile) sends us a note you write. With it go how
+bad you said the problem was, the app version, the phone model and system version, your City
+Hall level and island number, the graphics setting, the language, the screen that was open
+and the last few errors on this device. A name goes with it only if you type one. A random
+id made for this purpose (not your player id) lets us tell notes from different phones
+apart. Notes are kept on our server until we've dealt with them, and never shared or sold.
+
 ## Anonymous play statistics
 
 To balance the game (how hard towers are, how fast rewards come), it sends anonymous play

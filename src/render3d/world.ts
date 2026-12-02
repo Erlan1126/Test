@@ -10,7 +10,7 @@ import { NEIGHBOR_LOOK } from "../data/skins";
 import { BALLOONS, CARS, EXTRA_NEIGHBORS, FOUNTAIN, NEIGHBORS, POND, TREES, WHEEL } from "../render/scenery";
 import { BEDS, BUILD_SPOTS, HOUSE_ROOFS, HOUSE_WALLS, HOUSES, LAKE, ROCKS } from "../render/details";
 import { facadeFor } from "./facade";
-import { boxFoot, FH, prism } from "./geom";
+import { boxFoot, FH, heightOf, placedCopy, prism, splitByArea } from "./geom";
 import { addCityLife } from "./citylife";
 import { addIslandDetail } from "./islanddetail";
 import { HAS_CITY } from "../edition";
@@ -507,7 +507,8 @@ export function castShadows(root: THREE.Object3D): void {
     if (!mat || mat.transparent) return;
     if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
     const bb = m.geometry.boundingBox!;
-    if (bb.max.y - bb.min.y > 0.45) m.castShadow = true;
+    // (A piece of a bigger merged mesh goes by the height of the whole, see mergeStatic.)
+    if ((m.userData.spanY ?? bb.max.y - bb.min.y) > 0.45) m.castShadow = true;
   });
 }
 
@@ -523,6 +524,8 @@ export function slimGeometry(geo: THREE.BufferGeometry, keepUv: boolean): void {
     geo.setAttribute("color", new THREE.BufferAttribute(out, 3, true));
   }
 }
+
+const MERGE_KEEP = ["position", "normal", "uv"] as const;
 
 export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
   root.updateMatrixWorld(true);
@@ -543,8 +546,7 @@ export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
       const key = mat.userData.nature ? `nature|${mat.uuid}|${m.castShadow}` : `merged|${mat.userData.mergedKey}`;
       let gr = groups.get(key);
       if (!gr) { gr = { mat, geos: [], cast: m.castShadow, tint: false, rough: mat.roughness, metal: 0 }; groups.set(key, gr); }
-      let geo = m.geometry.clone().applyMatrix4(rel.multiplyMatrices(toLocal, m.matrixWorld));
-      if (geo.index) geo = geo.toNonIndexed();
+      const geo = placedCopy(m.geometry, rel.multiplyMatrices(toLocal, m.matrixWorld));
       // (The same attributes in the same form on every piece, so they can be merged.)
       slimGeometry(geo, !!(mat.map || mat.userData.nature));
       gr.geos.push(geo);
@@ -557,7 +559,7 @@ export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
     if (!m.castShadow && !m.userData.noShadow) {
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
       const bb = m.geometry.boundingBox!;
-      if (bb.max.y - bb.min.y > 0.45) m.castShadow = true;
+      if ((m.userData.spanY ?? bb.max.y - bb.min.y) > 0.45) m.castShadow = true;
     }
     // Materials that animate keep their identity; the rest group by surface, not color.
     const tint = !mat.userData.dynamic;
@@ -569,9 +571,7 @@ export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
       : `d|${mat.uuid}|${m.castShadow}`;
     let gr = groups.get(key);
     if (!gr) { gr = { mat, geos: [], cast: m.castShadow, tint, rough, metal }; groups.set(key, gr); }
-    let geo = m.geometry.clone().applyMatrix4(rel.multiplyMatrices(toLocal, m.matrixWorld));
-    if (geo.index) geo = geo.toNonIndexed();
-    for (const name of Object.keys(geo.attributes)) if (!["position", "normal", "uv"].includes(name)) geo.deleteAttribute(name);
+    const geo = placedCopy(m.geometry, rel.multiplyMatrices(toLocal, m.matrixWorld), MERGE_KEEP);
     // (Paving laid out in world units, so the slabs are the same size everywhere and line up.)
     if (mat.userData.planar) {
       const sc = mat.userData.planar as number, pos = geo.attributes.position, uv = new Float32Array(pos.count * 2);
@@ -615,7 +615,13 @@ export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
     // (Pieces that can't be merged stay as they are rather than vanish.)
     if (!merged) { geos.forEach(put); continue; }
     if (merged !== geos[0]) geos.forEach(x => x.dispose());
-    put(merged);
+    // A big mesh is cut into neighbourhoods (see splitByArea). Each piece keeps the height of
+    // the whole, so castShadows decides for all of them as it did for the one mesh.
+    const parts = splitByArea(merged);
+    if (parts.length === 1) { put(merged); continue; }
+    const spanY = heightOf(merged);
+    merged.dispose();
+    for (const part of parts) { put(part); root.children[root.children.length - 1].userData.spanY = spanY; }
   }
 }
 

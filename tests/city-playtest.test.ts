@@ -8,8 +8,10 @@ import { buildPrice, completeBuilds, freeBuilders, startBuild, type BuildKind } 
 import { landOnSale } from "../src/logic/land";
 import { PROJECTS, projectsOpen } from "../src/logic/cafe";
 import { propBlock, propLevel } from "../src/logic/props";
-import { PLACE_ITEMS, buyPlace, lotFree } from "../src/logic/placedecor";
+import { PLACE_ITEMS, buyPlace, lotFree, movePlace } from "../src/logic/placedecor";
 import { goldenArrives, goldenTip } from "../src/logic/tycoon";
+import { PARK_DECOS, setRole } from "../src/logic/lotroles";
+import { freeLots, lotPreview } from "../src/logic/purpose";
 
 /** A simulated Buildaroo player: follows Mayor Pip's goals the way the Next step card leads,
  *  taps what's idle (`tapEvery` seconds between taps), buys the best level, hires managers and
@@ -46,6 +48,19 @@ export function cityPlaytest(days = 3, opts: { sessions?: number; sessionMin?: n
     if (goal?.kind === "decor") {
       const lot = DECOR_LOTS.find(l => lotFree(s, l)), it = PLACE_ITEMS.filter(p => !p.won && !(p.id in s.placed) && p.hall <= hallLevel(s)).sort((a, b) => a.cash - b.cash)[0];
       if (lot && it && s.tycoon.coins >= it.cash && buyPlace(s, it.id, lot) === "ok") mark(`decor ${it.id}`);
+    }
+    // A park beside some homes when Pip asks: on a lot if City Hall allows one more (the lot
+    // chooser's Park), else a park decoration there (logic/lotroles.ts PARK_DECOS).
+    if (goal?.kind === "park") {
+      const best = freeLots(s).map(k => ({ k, n: lotPreview(s, k, now).park.homes.length })).sort((a, b) => b.n - a.n)[0];
+      if (best && !propBlock(s, best.k) && setRole(s, best.k, "park") && build("home", best.k)) mark(`park ${best.k}`);
+      else if (best) {
+        // (One already placed is moved there for free, as the decoration's card offers.)
+        const mine = PARK_DECOS.find(id => id in s.placed);
+        const it = PLACE_ITEMS.filter(p => PARK_DECOS.includes(p.id) && p.hall <= hallLevel(s)).sort((a, b) => a.cash - b.cash)[0];
+        if (mine && movePlace(s, mine, best.k)) mark(`decor ${mine} moved (park)`);
+        else if (it && s.tycoon.coins >= it.cash && buyPlace(s, it.id, best.k) === "ok") mark(`decor ${it.id} (park)`);
+      }
     }
     // Builders first (what Pip's goals ask for most), then managers, then levels.
     if (s.cafe.terrace === 0) build("terrace");

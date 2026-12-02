@@ -147,3 +147,19 @@ CREATE TABLE IF NOT EXISTS spire (
   floors INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (week, player)
 );
+
+-- Buildaroo's weekly contest ("Most grown this week", weeks start Monday 00:00 UTC): per
+-- week and player, the people gained this week (score), the people the town had at its last
+-- share (last) and when (at), and whether the week's prize was collected. New table only, so
+-- running this file again on an existing database is safe.
+CREATE TABLE IF NOT EXISTS city_weeks (
+  week INTEGER NOT NULL,
+  player TEXT NOT NULL,
+  score INTEGER NOT NULL DEFAULT 0,
+  last INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL,
+  claimed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (week, player)
+);
+CREATE INDEX IF NOT EXISTS city_weeks_by_score ON city_weeks (week, score);
+CREATE INDEX IF NOT EXISTS city_weeks_by_player ON city_weeks (player, week);

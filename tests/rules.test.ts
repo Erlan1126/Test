@@ -1,6 +1,6 @@
 import { msAt } from "../src/data/constants";
 import { describe, expect, it } from "vitest";
-import { addXp, dayKey, floorSpeed, giftAmount, giftState, landmarkIndex, perfectWindow, runXp, windAt, xpNeeded } from "../src/logic/rules";
+import { addXp, dayKey, floorSpeed, GIFTS, giftAmount, giftState, landmarkIndex, perfectWindow, runXp, windAt, xpNeeded } from "../src/logic/rules";
 import type { RunSummary } from "../src/logic/types";
 
 const run = (over: Partial<RunSummary> = {}): RunSummary => ({
@@ -91,6 +91,20 @@ describe("daily gift streak", () => {
     expect(giftAmount(1)).toBe(1);
     expect(giftAmount(7)).toBe(5);
     expect(giftAmount(8)).toBe(1);
+  });
+
+  it("caps the daily gift however long the streak runs, and survives a broken streak", () => {
+    const top = Math.max(...GIFTS);
+    for (const n of [1, 7, 14, 365, 1000, 123456789, 2 ** 31, Number.MAX_SAFE_INTEGER, 1e300]) {
+      expect(giftAmount(n)).toBeLessThanOrEqual(top);
+      expect(GIFTS).toContain(giftAmount(n));
+    }
+    for (const bad of [NaN, Infinity, -Infinity, -3, 0, 2.5]) expect(GIFTS).toContain(giftAmount(bad));
+    // A streak lost to a damaged save starts again instead of staying broken.
+    const now = new Date(2026, 9, 10, 12).getTime();
+    expect(giftState({ last: dayKey(-1, now), streak: NaN }, now)).toEqual({ ready: true, streak: 1 });
+    expect(giftState({ last: dayKey(-1, now), streak: 6.7 }, now)).toEqual({ ready: true, streak: 7 });
+    expect(giftState({ last: dayKey(0, now), streak: NaN }, now)).toEqual({ ready: false, streak: 0 });
   });
 });
 

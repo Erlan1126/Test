@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { skyTower, type ModelMats } from "./bizmodels";
 import { kitPlace } from "./kitmodels";
+import { lowSeg } from "./quality";
 
 type Mats = ModelMats;
 
@@ -14,9 +15,9 @@ export function bizEmblem(id: string, c1: string, c2: string, m: Mats, stage = -
   const A = (geo: THREE.BufferGeometry, mat: THREE.Material) => { const me = new THREE.Mesh(geo, mat); g.add(me); return me; };
   // (Glossy, toy-like finishes: they catch the light like the town's signs.)
   const p = m.c(c1, 0.28, 0.08), q = m.c(c2, 0.3, 0.08), w = m.c("#ffffff", 0.35), dk = m.c("#2a2f45", 0.35), gold = m.gold;
-  const ph = (r: number, x = 0, y = 0, z = 0, mat = p, sx = 1, sy = 1, sz = 1) => A(new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz).translate(x, y, z), mat);
+  const ph = (r: number, x = 0, y = 0, z = 0, mat = p, sx = 1, sy = 1, sz = 1) => A(new THREE.SphereGeometry(r, lowSeg(14), lowSeg(10)).scale(sx, sy, sz).translate(x, y, z), mat);
   const box = (x: number, y: number, z: number, px: number, py: number, pz: number, mat = p) => A(new THREE.BoxGeometry(x, y, z).translate(px, py, pz), mat);
-  const cyl = (rt: number, rb: number, h: number, px: number, py: number, pz: number, mat = p, seg = 16) => A(new THREE.CylinderGeometry(rt, rb, h, seg).translate(px, py, pz), mat);
+  const cyl = (rt: number, rb: number, h: number, px: number, py: number, pz: number, mat = p, seg = 16) => A(new THREE.CylinderGeometry(rt, rb, h, lowSeg(seg)).translate(px, py, pz), mat);
   switch (id) {
     // ---- Harbor District ----
     case "fishmarket": ph(0.32, 0, 0.5, 0, p, 1.5, 0.8, 0.6); A(new THREE.ConeGeometry(0.22, 0.32, 4).rotateZ(Math.PI / 2).translate(-0.6, 0.5, 0), q); ph(0.05, 0.32, 0.56, 0.17, dk); break;

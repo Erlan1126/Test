@@ -51,4 +51,14 @@ describe("town bubbles", () => {
     const items = [tag("grow", 200, 470, { was: true }), tag("grow", 200, 420)];
     expect(pick(items, { ...mid, cap: 1 })).toEqual([true, false]);
   });
+
+  it("lift a bubble once at most: four grow bubbles on one spot never stack into a tower", () => {
+    // (City Hall level 8: four buildings ready to grow, close together on screen.)
+    const items = [tag("grow", 200, 400, { urgent: 4 }), tag("grow", 205, 402, { urgent: 3 }), tag("grow", 210, 404, { urgent: 2 }), tag("grow", 215, 406, { urgent: 1 })];
+    const r = pickTags(items, mid);
+    expect(r.show).toEqual([true, true, false, false]);
+    // The lifted one sits just above the first, not two bubbles up.
+    expect(r.y[1]).toBeGreaterThan(400 - 2 * 40);
+    expect(r.show.filter(Boolean).length).toBeLessThanOrEqual(TAG_CAP);
+  });
 });

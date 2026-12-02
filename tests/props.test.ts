@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultSave, normalize } from "../src/logic/save";
 import { multiplier } from "../src/logic/tycoon";
+import { CITY_PARK_RENT } from "../src/logic/lotroles";
 import { lotsAllowed, propBlock, propLevel, propPrice, propUpgrades, upgradeProp } from "../src/logic/props";
 import { BUSINESSES } from "../src/data/tycoon";
 import { PROP_BONUS } from "../src/data/props";
@@ -24,7 +25,8 @@ describe("town properties", () => {
     s.tycoon.coins = price;
     expect(upgradeProp(s, "t:0,2", now)).toBe("ok");
     expect(s.tycoon.coins).toBe(0);
-    expect(multiplier(s, now, false) / before).toBeCloseTo(1 + PROP_BONUS, 6);
+    // (Its rent: one level, and a little more for the town park next door: logic/lotroles.ts.)
+    expect(multiplier(s, now, false) / before).toBeCloseTo(1 + PROP_BONUS * (1 + CITY_PARK_RENT), 6);
     expect(propPrice(s, "t:0,2", now)).toBeGreaterThan(price);
   });
   it("city lots start empty, are built for cash, and City Hall sets how many and how tall", () => {

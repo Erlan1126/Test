@@ -5,6 +5,7 @@
 // market or food trucks, a community garden or a sports court. All drawn in code from a few
 // shared materials (world.ts mergeStatic merges them by surface, so they cost no extra draws).
 import * as THREE from "three";
+import { lowSeg } from "./quality";
 
 export type FillKind = "sale" | "site" | "park" | "parking" | "market" | "garden" | "court";
 /** The things a lot can be while it waits (not "sale" or "site"). */
@@ -39,7 +40,7 @@ export function fillLot(put: (geo: THREE.BufferGeometry, m: THREE.Material) => v
   const r = () => { rs ^= rs << 13; rs >>>= 0; rs ^= rs >>> 17; rs ^= rs << 5; rs >>>= 0; return (rs % 10000) / 10000; };
   const Y = 0.06;
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material, ry = 0) => put(new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, Y + y + h / 2, z), m);
-  const cyl = (rt: number, rb: number, h: number, x: number, y: number, z: number, m: THREE.Material, seg = 10) => put(new THREE.CylinderGeometry(rt, rb, h, seg).translate(x, Y + y + h / 2, z), m);
+  const cyl = (rt: number, rb: number, h: number, x: number, y: number, z: number, m: THREE.Material, seg = 10) => put(new THREE.CylinderGeometry(rt, rb, h, lowSeg(seg)).translate(x, Y + y + h / 2, z), m);
   const tree = (x: number, z: number, s: number) => put(k.tree(x, z, s, sd * 7 + Math.round(x * 13 + z * 29)), k.natureM);
   // (Every piece in one surface, matte, so a lot merges into as few draws as it can.)
   const C = (c: string, _r?: number, _m?: number): THREE.Material => k.c(c, 0.75, 0);

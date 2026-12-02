@@ -108,10 +108,18 @@ export function duration(ms: number): string {
 
 /** Stars for each day of a 7-day streak; the cycle repeats after day 7. */
 export const GIFTS = [1, 1, 2, 2, 3, 3, 5];
-export const giftAmount = (streak: number): number => GIFTS[(Math.max(1, streak) - 1) % GIFTS.length];
+/** Where `streak` falls in a repeating calendar of `len` days (0-based). Any streak, however
+ *  long (or broken: NaN, fractions, below 1, from an edited or damaged save) lands on a real
+ *  day, so a reward read from it is always one of the calendar's own amounts. */
+export const streakDay = (streak: number, len: number): number =>
+  Number.isFinite(streak) && streak >= 1 ? (Math.floor(streak) - 1) % len : 0;
+/** Never more than the calendar's biggest day (5 stars), however long the streak runs. */
+export const giftAmount = (streak: number): number => GIFTS[streakDay(streak, GIFTS.length)];
 
 /** Whether today's gift is waiting, and the streak it would count toward. */
 export function giftState(gift: { last: string; streak: number }, now = Date.now()) {
-  if (gift.last === dayKey(0, now)) return { ready: false, streak: gift.streak };
-  return { ready: true, streak: gift.last === dayKey(-1, now) ? gift.streak + 1 : 1 };
+  // (A broken streak in the save, NaN or a fraction, counts as none rather than sticking.)
+  const streak = Number.isFinite(gift.streak) && gift.streak > 0 ? Math.floor(gift.streak) : 0;
+  if (gift.last === dayKey(0, now)) return { ready: false, streak };
+  return { ready: true, streak: gift.last === dayKey(-1, now) ? streak + 1 : 1 };
 }
