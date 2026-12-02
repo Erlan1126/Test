@@ -1,4 +1,5 @@
 import type { SpireNow } from "./logic/spire";
+import type { ContestBoard, ContestReward } from "./logic/contest";
 // Leaderboards. Two kinds:
 //
 // - Worldwide (the apps and the website, once SERVER_URL is set): each Classic or Daily
@@ -91,6 +92,19 @@ export function newRecoveryCode(): string {
 }
 
 export const formatRecoveryCode = (c: string): string => c.replace(/(.{4})(?=.)/g, "$1-");
+
+/** Retries that wait longer after each failure: 20 s, 40 s, 80 s... up to `cap` (10 min). */
+export class Backoff {
+  private fails = 0;
+  private until = 0;
+  constructor(private readonly base = 20e3, private readonly cap = 10 * 60e3, private readonly clock = () => Date.now()) {}
+  /** May we try now? */
+  ready(): boolean { return this.clock() >= this.until; }
+  /** The wait after `n` failures in a row (ms). */
+  delay(n = this.fails): number { return n <= 0 ? 0 : Math.min(this.cap, this.base * 2 ** (n - 1)); }
+  fail(): void { this.fails++; this.until = this.clock() + this.delay(); }
+  ok(): void { this.fails = 0; this.until = 0; }
+}
 
 export class Online {
   /** The leaderboard can be shown. */
@@ -199,10 +213,38 @@ export class Online {
       if (!(await this.ensureAccount(save, persist))) return "";
       const res = await fetch(`${API}/city`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId, token: save.onlineToken, city }) });
       if (!res.ok) return "";
-      const code = String((await res.json() as { code?: string }).code ?? "");
+      const got = await res.json() as { code?: string; week?: { week?: number; score?: number } };
+      const code = String(got.code ?? "");
       if (code && code !== save.friendCode) { save.friendCode = code; persist(); }
+      if (got.week && Number.isFinite(got.week.week) && Number.isFinite(got.week.score)) this.cityWeekScore = { week: Number(got.week.week), score: Math.max(0, Math.floor(Number(got.week.score))) };
       return code;
     } catch { return ""; }
+  }
+
+  /** This week's contest score, as the server counted it at the last share (logic/contest.ts). */
+  cityWeekScore: { week: number; score: number } | null = null;
+
+  /** Buildaroo's weekly contest board (undefined when offline). */
+  async cityWeek(player: string): Promise<ContestBoard | undefined> {
+    if (this.kind !== "global") return undefined;
+    try {
+      const res = await fetch(`${API}/cityweek${player ? `?player=${encodeURIComponent(player)}` : ""}`);
+      if (!res.ok) return undefined;
+      const b = await res.json() as Partial<ContestBoard>;
+      return { week: Number(b.week) || 0, endsIn: Number(b.endsIn) || 0, total: Number(b.total) || 0, rows: Array.isArray(b.rows) ? b.rows : [], me: b.me ?? null };
+    } catch { return undefined; }
+  }
+
+  /** The weekly contest's prizes for finished weeks (each paid once by the server; undefined offline). */
+  async claimCityWeek(save: SaveData, persist: () => void): Promise<ContestReward[] | undefined> {
+    if (this.kind !== "global" || !save.playerId) return undefined;
+    try {
+      if (!(await this.ensureAccount(save, persist))) return undefined;
+      const res = await fetch(`${API}/cityweek/claim`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId, token: save.onlineToken }) });
+      if (!res.ok) return undefined;
+      const list = ((await res.json()) as { rewards?: ContestReward[] }).rewards;
+      return Array.isArray(list) ? list.filter(r => Number.isInteger(r?.week)) : [];
+    } catch { return undefined; }
   }
 
   /** Buildaroo's city board: the biggest shared cities (undefined when offline). */
@@ -273,27 +315,38 @@ export class Online {
    *  Returns false if the server can't be reached. */
   private async ensureAccount(save: SaveData, persist: () => void): Promise<boolean> {
     if (!save.onlineToken) {
-      let res = await fetch(`${API}/players`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId }) });
-      if (res.status === 409) {
-        // This id was registered but the reply never arrived (or another device took it
-        // over). Start over with a fresh id instead of being locked out for good.
-        save.playerId = newPlayerId();
-        save.recoveryCode = "";
-        res = await fetch(`${API}/players`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId }) });
-      }
-      if (!res.ok) return false;
-      save.onlineToken = String((await res.json() as { token?: string }).token ?? "");
+      // (Offline, or the server is down: wait longer after each failure, up to ten minutes,
+      // instead of asking again every few seconds.)
+      if (!this.signUp.ready()) return false;
+      try {
+        let res = await fetch(`${API}/players`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId }) });
+        if (res.status === 409) {
+          // This id was registered but the reply never arrived (or another device took it
+          // over). Start over with a fresh id instead of being locked out for good.
+          save.playerId = newPlayerId();
+          save.recoveryCode = "";
+          res = await fetch(`${API}/players`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId }) });
+        }
+        if (!res.ok) { this.signUp.fail(); return false; }
+        save.onlineToken = String((await res.json() as { token?: string }).token ?? "");
+      } catch (e) { this.signUp.fail(); throw e; }
+      this.signUp.ok();
       persist();
     }
-    if (!save.recoveryCode) {
+    if (!save.recoveryCode && this.recovery.ready()) {
       const code = newRecoveryCode();
-      const res = await fetch(`${API}/recovery`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId, token: save.onlineToken, code }) });
-      if (!res.ok) return true;
+      try {
+        const res = await fetch(`${API}/recovery`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId, token: save.onlineToken, code }) });
+        if (!res.ok) { this.recovery.fail(); return true; }
+      } catch { this.recovery.fail(); return true; }
+      this.recovery.ok();
       save.recoveryCode = code;
       persist();
     }
     return true;
   }
+  private readonly signUp = new Backoff();
+  private readonly recovery = new Backoff();
 
   /** Worldwide board: sends a finished Classic or Daily tower, or keeps it for later if
    *  there's no connection. */

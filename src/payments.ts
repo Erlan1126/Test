@@ -10,11 +10,9 @@
 //
 // Every completed purchase has a transaction id; the save remembers those ids so a pack
 // is never counted twice (see grantPack in logic/premium.ts).
-import { VIP_ID as VIP_ANDROID, VIP_ID_IOS } from "./logic/vip";
-
-/** VIP's store id on this phone (it differs between the two stores). */
-const VIP_ID = platform() === "ios" ? VIP_ID_IOS : VIP_ANDROID;
+// The store product ids (and the switch for store purchases) are in src/monetization.ts.
 import { CRYSTAL_PACKS, PAYMENTS_API, STARTER_PACK, type CrystalPack } from "./data/premium";
+import { packForStoreId, STORE_PURCHASES, storeId, type StorePlatform } from "./monetization";
 import { isNative, platform } from "./native";
 import { approvalHandler } from "./logic/purchase-flow";
 
@@ -43,6 +41,9 @@ export interface PaymentProvider {
   vipPrice?(): string | null;
   /** Called with whether VIP is on, whenever the store knows. */
   onVip?: (active: boolean) => void;
+  /** Asks the store again for the player's purchases (Apple requires a Restore button for
+   *  subscriptions): VIP comes back after reinstalling or on a new phone. */
+  restore?(): Promise<BuyResult>;
 }
 
 /** Test mode: adds crystals instantly and charges nothing. */
@@ -52,6 +53,9 @@ class TestProvider implements PaymentProvider {
   onVip?: (active: boolean) => void;
   async buyVip(): Promise<BuyResult> {
     this.onVip?.(true);
+    return "ok";
+  }
+  async restore(): Promise<BuyResult> {
     return "ok";
   }
   async buy(pack: CrystalPack): Promise<BuyResult> {
@@ -118,6 +122,7 @@ interface CdvStore {
   get(id: string, platform?: string): CdvProduct | undefined;
   when(): CdvWhen;
   owned(id: string): boolean;
+  restorePurchases(): Promise<{ code: number; message: string } | undefined>;
   error(cb: (e: { code: number; message: string }) => void): void;
 }
 interface Cdv {
@@ -139,7 +144,13 @@ function purchasePlugin(): Promise<Cdv | null> {
   });
 }
 
-/** Crystal packs through the App Store or Google Play. Store product ids match ours. */
+/** This phone's store, for the product ids. */
+const storePlat = (): StorePlatform => (platform() === "ios" ? "ios" : "android");
+/** Our name for VIP (its store id differs between the stores: see src/monetization.ts). */
+const VIP = "vip";
+
+/** Crystal packs through the App Store or Google Play. The store's product ids are pasted
+ *  in src/monetization.ts (by default the same as our pack ids). */
 class StoreProvider implements PaymentProvider {
   readonly live = true;
   readonly store = true;
@@ -155,18 +166,20 @@ class StoreProvider implements PaymentProvider {
     const cdv = await purchasePlugin();
     if (!cdv) return null;
     const plat = platform() === "ios" ? cdv.Platform.APPLE_APPSTORE : cdv.Platform.GOOGLE_PLAY;
-    cdv.store.register([...CRYSTAL_PACKS, STARTER_PACK].map(p => ({ id: p.id, type: cdv.ProductType.CONSUMABLE, platform: plat })));
-    cdv.store.register([{ id: VIP_ID, type: cdv.ProductType.PAID_SUBSCRIPTION, platform: plat }]);
+    const sp = storePlat();
+    cdv.store.register([...CRYSTAL_PACKS, STARTER_PACK].map(p => ({ id: storeId(p.id, sp), type: cdv.ProductType.CONSUMABLE, platform: plat })));
+    cdv.store.register([{ id: storeId(VIP, sp), type: cdv.ProductType.PAID_SUBSCRIPTION, platform: plat }]);
     cdv.store.when()
       // The crystals and the transaction id are saved durably first; only then is the
       // store told the purchase is done (see logic/purchase-flow.ts). If saving fails or
       // the app closes in between, the store hands the purchase over again, and the saved
       // transaction id stops it counting twice.
-      .approved(t => void this.onApproved({ id: t.transactionId, products: t.products.map(p => p.id), finish: () => t.finish() }))
+      // (The store's product ids are turned back into our pack names here.)
+      .approved(t => void this.onApproved({ id: t.transactionId, products: t.products.map(p => packForStoreId(p.id, sp) ?? p.id), finish: () => t.finish() }))
       .productUpdated(() => this.onPrices())
       // Once the store has loaded the player's purchases, it knows whether VIP is still on
       // (renewed or cancelled).
-      .receiptsReady(() => this.onVip?.(cdv.store.owned(VIP_ID)));
+      .receiptsReady(() => this.onVip?.(cdv.store.owned(storeId(VIP, sp))));
     cdv.store.error(() => { /* shown per purchase instead */ });
     try { await cdv.store.initialize([plat]); } catch { return null; }
     this.onPrices();
@@ -177,22 +190,37 @@ class StoreProvider implements PaymentProvider {
 
   private readonly onApproved = approvalHandler({
     isPack: id => [...CRYSTAL_PACKS, STARTER_PACK].some(x => x.id === id),
-    isVip: id => id === VIP_ID,
+    isVip: id => id === VIP,
     vip: () => this.onVip?.(true),
     credit: async (pack, tx) => (await this.onPurchase?.({ pack, tx })) === true,
     delivered: id => { if (this.waiting?.id === id) { this.waiting.done("ok"); this.waiting = null; } },
   }, platform() === "ios" ? "ios-appstore" : "android-playstore");
 
+  async restore(): Promise<BuyResult> {
+    const cdv = await this.ready;
+    if (!cdv) return "error";
+    try {
+      const err = await cdv.store.restorePurchases();
+      if (err) return err.code === cdv.ErrorCode.PAYMENT_CANCELLED ? "cancelled" : "error";
+    } catch {
+      return "error";
+    }
+    // Any purchase the store hands back goes through approved() as usual (a saved
+    // transaction id is never counted twice); VIP is read from the refreshed receipts.
+    this.onVip?.(cdv.store.owned(storeId(VIP, storePlat())));
+    return "ok";
+  }
+
   vipPrice(): string | null {
     const cdv = (window as unknown as { CdvPurchase?: Cdv }).CdvPurchase;
-    return cdv?.store.get(VIP_ID)?.pricing?.price ?? null;
+    return cdv?.store.get(storeId(VIP, storePlat()))?.pricing?.price ?? null;
   }
 
   async buyVip(): Promise<BuyResult> {
     const cdv = await this.ready;
-    const offer = cdv?.store.get(VIP_ID)?.getOffer();
+    const offer = cdv?.store.get(storeId(VIP, storePlat()))?.getOffer();
     if (!cdv || !offer) return "error";
-    const done = new Promise<BuyResult>(resolve => { this.waiting = { id: VIP_ID, done: resolve }; });
+    const done = new Promise<BuyResult>(resolve => { this.waiting = { id: VIP, done: resolve }; });
     const err = await offer.order();
     if (err) {
       this.waiting = null;
@@ -203,12 +231,12 @@ class StoreProvider implements PaymentProvider {
 
   price(pack: CrystalPack): string | null {
     const cdv = (window as unknown as { CdvPurchase?: Cdv }).CdvPurchase;
-    return cdv?.store.get(pack.id)?.pricing?.price ?? null;
+    return cdv?.store.get(storeId(pack.id, storePlat()))?.pricing?.price ?? null;
   }
 
   async buy(pack: CrystalPack): Promise<BuyResult> {
     const cdv = await this.ready;
-    const offer = cdv?.store.get(pack.id)?.getOffer();
+    const offer = cdv?.store.get(storeId(pack.id, storePlat()))?.getOffer();
     if (!cdv || !offer) return "error";
     const done = new Promise<BuyResult>(resolve => { this.waiting = { id: pack.id, done: resolve }; });
     const err = await offer.order();
@@ -224,8 +252,9 @@ class StoreProvider implements PaymentProvider {
 /** The provider for this page, or null when purchases aren't available here.
  *  `onPrices` is called when the store's prices load, so the shop can redraw. */
 export function choosePayments(onPrices: () => void = () => {}): PaymentProvider | null {
-  // The phone apps always use the store's own billing.
-  if (isNative()) return new StoreProvider(onPrices);
+  // The phone apps use the store's own billing (switched in src/monetization.ts; on, as
+  // always, unless STORE_PURCHASES is turned off).
+  if (isNative()) return STORE_PURCHASES ? new StoreProvider(onPrices) : null;
   const params = new URLSearchParams(location.search);
   const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
   // Test mode never runs on a live site with real payments, or anyone could get crystals free.

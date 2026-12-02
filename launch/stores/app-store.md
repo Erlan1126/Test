@@ -35,6 +35,8 @@ Copy each part into the matching field in App Store Connect (appstoreconnect.app
   - **Identifiers → User ID** (a random player id the game makes; not an Apple or device id)
   - **User Content → Other User Content** (the leaderboard nickname the player types)
   - **Usage Data → Product Interaction** (scores and the taps of ranked towers, to check them)
+  - **User Content → Customer Support** (the notes players send from Settings → Send
+    feedback, with the app version, phone model and recent errors; see `../TESTERS.md`)
   Progress stays on the phone. Apple handles purchases. There are no ads or analytics.
   (If the leaderboard server isn't switched on yet, nothing is sent; you can still declare
   it now so you don't have to change the answers later.)

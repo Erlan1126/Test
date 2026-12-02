@@ -106,3 +106,27 @@ server. To turn it on, from this folder: `npx wrangler deploy`.
 `curl -H "x-stats-key: YOUR-PASSWORD" https://<your worker>/stats/report?days=30`:
 new installs, day-1 and day-7 returns, first-session steps, purchases per pack and ads
 watched per spot. Without the secret the address answers "not found". (See docs/GROWTH_PLAN.md.)
+
+The same key also opens `GET /diag/report?days=7`: every distinct error the games sent from
+players' phones in that time (per game and version, how many times, on how many kinds of
+phone, first and last seen) plus frame-rate summaries. The daily fix list
+(`scripts/fix-list.mjs --diag https://<your worker>/diag/report --key YOUR-PASSWORD`) ranks
+those errors together with the testers' bug reports. Needs a redeploy.
+
+## Buildaroo: the weekly contest (new, needs the table and a redeploy)
+
+"Most grown this week": every shared town's score is the people it gained since Monday
+00:00 UTC. Each `POST /city` adds the growth since that town's previous share, clamped to
+what a city can really grow in that time (`contestDelta` in `src/logic/contest.ts`), so an
+impossible jump only counts as far as real play could go. `GET /cityweek` gives the top 50,
+the number of cities and your rank; after the week ends, `POST /cityweek/claim` pays the top
+10% 10 💎 and the top half 4 💎, once per week (the game asks the next time it opens).
+
+To turn it on:
+
+1. Run `schema.sql` again (`npx wrangler d1 execute skyrise --remote --file=schema.sql`):
+   it adds the `city_weeks` table and leaves every other table as it is.
+2. Deploy the worker again.
+
+Until then the game shows the contest's prizes and time left and says it can't reach the
+server; nothing breaks.

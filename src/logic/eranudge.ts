@@ -1,13 +1,14 @@
 // The New Era nudge: when a player has unlocked nothing new for about a day (no business
 // opened or grown, no City Hall level, no new home, land, upgrade or manager) and a New Era
 // would pay Sky Gems, the town suggests one, once a day at most.
-import { ERA_SCALE, GEM_BONUS } from "../data/tycoon";
+import { GEM_BONUS } from "../data/tycoon";
+import { moveGems } from "./prestige";
 import type { SaveData } from "./save";
 
 // (The same sums as logic/tycoon.ts, written here so the save code can load this file early
 // without pulling the whole economy in with it; a test checks they agree.)
 const hallLevel = (s: SaveData) => 1 + Math.max(0, s.chapters?.done ?? 0);
-export const nudgeGems = (s: SaveData): number => Math.max(0, Math.floor(10 * Math.sqrt(s.tycoon.lifetime / ERA_SCALE)) - s.tycoon.gems);
+export const nudgeGems = (s: SaveData): number => moveGems(s);
 
 export interface EraNudgeState { sig: string; at: number; off: number }
 export const newEraNudge = (): EraNudgeState => ({ sig: "", at: 0, off: 0 });

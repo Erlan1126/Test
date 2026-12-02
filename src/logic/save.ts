@@ -3,17 +3,25 @@
 import { normalizePaint, normalizePaints } from "./paint";
 import { newTeam, normalizeTeam, type TeamState } from "./team";
 import { newSpin, normalizeSpin, type SpinState } from "./spin";
+import { newAdvent, normalizeAdvent, type AdventState } from "./advent";
 import { newSeasonPass, normalizeSeasonPass, type SeasonPassState } from "./seasonpass";
 import { newAsks, normalizeAsks, type AskState } from "./asks";
 import { LAND, type LandId } from "../data/land";
 import { normalizeDecor } from "./decor";
 import { newCollection, normalizeCollection, type CollectionState } from "./collection";
+import { normalizeCityAlbum, type CityAlbumState } from "./cityalbum";
 import { normalizeCityTrophies } from "./cityach";
 import { newEraNudge, normalizeEraNudge, type EraNudgeState } from "./eranudge";
+import { newChoices, normalizeChoices, type ChoiceState } from "./choices";
 import { normalizePlaced, type PlacedState } from "./placedecor";
+import { normalizeLotRoles, type LotRole } from "./lotroles";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
+import { normalizeBig, type BigSave } from "./bigevents";
+import { normalizeTower, type TowerSave } from "./skytower";
 import { OLD_FEATURE_TOWERS } from "./features";
+import { newIsle, normalizeIsle, normalizeIslands, type IsleState } from "./island";
+import { mergeIslandBonus } from "./prestige";
 import { ECONOMY, newTycoon, stageOf, type CompanyGoal, type TycoonState } from "./tycoon";
 import { ADVISORS, BUSINESSES, UPGRADES, VAULT_COST } from "../data/tycoon";
 import { addXp, xpNeeded } from "./rules";
@@ -33,6 +41,7 @@ import { ISLAND_THEMES, OLD_DISTRICT_PEOPLE, OLD_UPGRADE_HEIGHTS } from "../data
 import { CITY } from "../data/daily";
 import { PRODUCTS } from "../data/premium";
 import type { Mode } from "./types";
+import { normalizeContestPaid } from "./contest";
 
 /** Graphics version: when the graphics change a lot, every device tests its speed again
  *  instead of keeping "smooth mode" picked for the old graphics. */
@@ -55,6 +64,13 @@ export interface Settings {
   sky: "auto" | "day" | "night";
   /** Battery saver: 30 frames a second in the town, simpler graphics, no weather. */
   saver: boolean;
+  /** Accessibility: colorblind-friendly special floors, bigger text, one-handed play (the
+   *  pause button, or the town's zoom buttons, by the thumb) and less motion (no bouncing,
+   *  sliding or shaking, on top of the phone's own setting). */
+  colorblind: boolean;
+  bigText: boolean;
+  oneHand: boolean;
+  still: boolean;
 }
 
 export interface RunRecord {
@@ -101,18 +117,25 @@ export interface SaveData {
   land: LandId[];
   /** The town's properties (data/props.ts): their level, by key (missing means level 1). */
   props: Record<string, number>;
-  /** Neighbour requests (logic/asks.ts). */
+  /** Neighbor requests (logic/asks.ts). */
   asks: AskState;
   /** The name the player gave their city (empty: not named yet). */
   cityName: string;
   /** The building collection book (logic/collection.ts). */
   collection: CollectionState;
+  /** The City Album's own pages (logic/cityalbum.ts); undefined until it's first needed. */
+  calbum?: CityAlbumState;
   /** The city's trophies earned (logic/cityach.ts). */
   cityTrophies: string[];
   /** When the player last unlocked something new (logic/eranudge.ts). */
   eraNudge: EraNudgeState;
   /** Decorations the player placed in the city: id → lot key ("" when put away). */
   placed: PlacedState;
+  /** What each city lot was built as (logic/lotroles.ts): a park or a shop. A lot with none is
+   *  Homes (every lot built before roles), so old saves keep what they had. */
+  lotRoles?: Record<string, LotRole>;
+  /** Mayor Pip's "pick one" offers decided so far (logic/choices.ts). */
+  choices: ChoiceState;
   /** The town scrapbook: when each town rank was first reached (ms, by rank). */
   scrapbook: Record<string, number>;
   /** Your tallest towers, standing on their district's island. */
@@ -139,6 +162,22 @@ export interface SaveData {
   giftsSent: Record<string, string>;
   /** Buildaroo: population milestones celebrated (logic/milestones.ts); -1 before the first check. */
   peopleMilestone: number;
+  /** Buildaroo: the mini milestones between City Hall levels already paid (logic/milestones.ts);
+   *  undefined before the first check. */
+  bonusMarks?: string[];
+  /** Buildaroo: the weekly contest's weeks whose prize was added (logic/contest.ts). */
+  contestPaid?: number[];
+  /** Buildaroo: the big town events' timer and boost (logic/bigevents.ts); undefined before the first. */
+  bigEvents?: BigSave;
+  /** Buildaroo: the Rainbow Tower going up from City Hall level 7 (logic/skytower.ts); undefined before. */
+  skytower?: TowerSave;
+  /** Buildaroo: islands finished and started over (logic/island.ts); missing on older saves (0). */
+  islands?: number;
+  /** Buildaroo: this island's own record (logic/island.ts); missing on older saves. */
+  isle?: IsleState;
+  /** Buildaroo: the Sky Gems that came from finishing islands, not from earnings
+   *  (logic/prestige.ts); missing on saves from before the two bonuses were one. */
+  isleGems?: number;
   /** Buildaroo: each business's building paint (logic/paint.ts), and the paints owned. */
   paint: Record<string, string>;
   paints: string[];
@@ -148,6 +187,8 @@ export interface SaveData {
   team: TeamState;
   /** Buildaroo: the daily spin wheel (logic/spin.ts). */
   spin: SpinState;
+  /** Buildaroo: this December's Advent calendar doors (logic/advent.ts). */
+  advent: AdventState;
   friends: string[];
   /** The story (see chapters.ts): chapters finished, and the last chapter Mayor Pip introduced. */
   chapters: { done: number; seen: number; v?: number };
@@ -257,6 +298,7 @@ export function defaultSave(): SaveData {
     cityTrophies: [],
     eraNudge: newEraNudge(),
     placed: {},
+    choices: newChoices(),
     scrapbook: {},
     skyline: [],
     population: 0,
@@ -266,6 +308,9 @@ export function defaultSave(): SaveData {
     holiday: { key: "", towers: 0 },
     vip: { until: 0, claimed: 0, gift: 0 },
     packsFirst: [],
+    islands: 0,
+    isle: newIsle(),
+    isleGems: 0,
     chapters: { done: 0, seen: -1, v: 2 },
     friendCode: "",
     giftsSent: {},
@@ -275,6 +320,7 @@ export function defaultSave(): SaveData {
     seasonPass: newSeasonPass(),
     team: newTeam(),
     spin: newSpin(),
+    advent: newAdvent(),
     friends: [],
     tycoon: newTycoon(),
     boosts: { rewind: 0, xp: 0, gold: 0 },
@@ -294,7 +340,7 @@ export function defaultSave(): SaveData {
     orders: newOrders(),
     spire: newSpire(),
     history: [],
-    settings: { sound: true, music: true, vibrate: true, quality: "auto", autoLow: false, gfx: GFX, flat: false, lang: "auto", sky: "auto", saver: false },
+    settings: { sound: true, music: true, vibrate: true, quality: "auto", autoLow: false, gfx: GFX, flat: false, lang: "auto", sky: "auto", saver: false, colorblind: false, bigText: false, oneHand: false, still: false },
     tutorialDone: false,
     seenFeatures: [],
     streak: { count: 0, best: 0, last: "", freezes: 0, freezeWeek: -1, claimed: [] },
@@ -393,9 +439,12 @@ export function normalize(raw: unknown): SaveData {
     asks: normalizeAsks(r.asks),
     cityName: cleanCityName(r.cityName),
     collection: normalizeCollection(r.collection),
+    calbum: normalizeCityAlbum(r.calbum),
     cityTrophies: normalizeCityTrophies(r.cityTrophies),
     eraNudge: normalizeEraNudge(r.eraNudge),
     placed: normalizePlaced(r.placed),
+    ...(r.lotRoles ? { lotRoles: normalizeLotRoles(r.lotRoles) } : {}),
+    choices: normalizeChoices(r.choices),
     props: Object.fromEntries(Object.entries((r.props && typeof r.props === "object" ? r.props : {}) as Record<string, unknown>).filter(([k, v]) => /^[a-z0-9]{1,4}:-?\d{1,2},-?\d{1,2}$/.test(k) && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5).slice(0, 400)) as Record<string, number>,
     land: (Array.isArray(r.land) ? r.land : []).filter((x, i, a): x is LandId => LAND.some(l => l.id === x) && a.indexOf(x) === i),
     annex: { pick: ((p: unknown) => (p === "greenhouse" || p === "lookout" ? p : ""))((r.annex as { pick?: unknown } | undefined)?.pick) },
@@ -418,7 +467,14 @@ export function normalize(raw: unknown): SaveData {
     seasonPass: normalizeSeasonPass(r.seasonPass),
     team: normalizeTeam(r.team),
     spin: normalizeSpin(r.spin),
+    advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
+    bigEvents: normalizeBig(r.bigEvents),
+    skytower: normalizeTower(r.skytower),
+    islands: normalizeIslands(r.islands),
+    isle: normalizeIsle(r.isle, num(obj(r.tycoon).lifetime, 0, 0, 1e300)),
+    bonusMarks: Array.isArray(r.bonusMarks) ? strList(r.bonusMarks).filter(k => /^(g:\d{1,2}:\d|d:[a-z]{1,16})$/.test(k)).slice(0, 40) : undefined,
+    contestPaid: normalizeContestPaid(r.contestPaid),
     giftsSent: Object.fromEntries(Object.entries(r.giftsSent && typeof r.giftsSent === "object" ? r.giftsSent as Record<string, unknown> : {})
       .filter(([k, v]) => /^[A-Z0-9]{4,8}$/.test(k) && typeof v === "string" && /^\d{4}-\d{1,2}-\d{1,2}$/.test(v)).slice(-60)) as Record<string, string>,
     friends: strList(r.friends).filter(c => /^[A-Z2-9]{6}$/.test(c)).slice(0, 30),
@@ -454,6 +510,10 @@ export function normalize(raw: unknown): SaveData {
       lang: (["auto", ...LANGS].includes(set.lang as string) ? set.lang : "auto") as Settings["lang"],
       sky: (["auto", "day", "night"].includes(set.sky as string) ? set.sky : "auto") as Settings["sky"],
       saver: bool(set.saver, false),
+      colorblind: bool(set.colorblind, false),
+      bigText: bool(set.bigText, false),
+      oneHand: bool(set.oneHand, false),
+      still: bool(set.still, false),
     },
     tutorialDone: bool(r.tutorialDone, false),
     seenFeatures: strList(r.seenFeatures),
@@ -513,6 +573,8 @@ export function normalize(raw: unknown): SaveData {
     for (const [f, n] of Object.entries(OLD_FEATURE_TOWERS)) if (save.profile.towers >= (n ?? Infinity) && !save.seenFeatures.includes(f)) save.seenFeatures.push(f);
     save.unlocksV = 3;
   }
+  // The island bonus became Sky Gems (2026-11): finished islands are converted once.
+  mergeIslandBonus(save, r.isleGems);
   return save;
 }
 
@@ -557,14 +619,33 @@ export function migrateLegacy(get: (key: string) => string | null): SaveData | n
   return save;
 }
 
-export function loadSave(storage: Pick<Storage, "getItem"> | null): SaveData {
+/** Where a save that couldn't be read is kept (once), instead of being written over. */
+export const BROKEN_KEY = "skyrise.save.broken";
+
+export function loadSave(storage: (Pick<Storage, "getItem"> & Partial<Pick<Storage, "setItem">>) | null): SaveData {
   if (!storage) return defaultSave();
   const get = (k: string) => { try { return storage.getItem(k); } catch { return null; } };
   const raw = get(SAVE_KEY);
   if (raw) {
-    try { return normalize(JSON.parse(raw)); } catch { /* fall through */ }
+    try { return normalize(JSON.parse(raw)); } catch {
+      // A save cut off half-written (a full phone, the app killed mid-write) isn't thrown
+      // away: the game starts fresh, but the old text is kept so it can still be recovered.
+      try { if (get(BROKEN_KEY) === null) storage.setItem?.(BROKEN_KEY, raw.slice(0, 2e6)); } catch { /* storage full */ }
+    }
   }
   return migrateLegacy(get) ?? defaultSave();
+}
+
+/** The phone's native backup of the save holds more progress than the save the web view
+ *  loaded (the system cleared the web copy): towers for the tower game, and the company's
+ *  lifetime earnings for the city game, whose players build no towers. */
+export function backupIsAhead(backup: unknown, current: SaveData): boolean {
+  if (!backup || typeof backup !== "object") return false;
+  const b = backup as { profile?: { towers?: unknown }; tycoon?: { lifetime?: unknown } };
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  const towers = num(b.profile?.towers), lifetime = num(b.tycoon?.lifetime);
+  if (towers !== current.profile.towers) return towers > current.profile.towers;
+  return lifetime > (current.tycoon?.lifetime ?? 0);
 }
 
 export function writeSave(storage: Pick<Storage, "setItem"> | null, save: SaveData): void {
@@ -708,6 +789,7 @@ function normalizeTycoon(v: unknown, floorsBefore = 0): TycoonState {
     builds: normalizeBuilds(o.builds),
     builders: Math.min(2, Math.floor(big(o.builders))),
     built: Math.min(1e6, Math.floor(big(o.built))),
+    goldenAll: Math.min(1e6, Math.floor(big(o.goldenAll))),
     golden: { day: typeof (o.golden as { day?: unknown })?.day === "string" ? String((o.golden as { day: string }).day).slice(0, 12) : "", n: Math.floor(big((o.golden as { n?: unknown })?.n)) },
     tips: managers0.length ? 3 : Math.min(3, Math.floor(big(o.tips))),
     goals: normalizeGoals(o.goals),
