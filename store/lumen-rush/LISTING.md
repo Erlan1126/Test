@@ -96,6 +96,15 @@ privacy parts are simple.
 | Google Play phone | 1080 × 1920 | `google-play/` |
 | Google Play feature graphic | 1024 × 500 | `feature-graphic.png` |
 | Google Play icon | 512 × 512 | `play-icon-512.png` (the game's own icon) |
+| App Store preview video (6.9" slot) | 886 × 1920, 25.5 s | `app-preview-886x1920.mp4` |
+| Logos (press, social) | transparent PNG | `logo-dark.png` (for light backgrounds), `logo-light.png` (for dark) |
+
+**Preview video** (recorded 2026-11-30 from 0.13.1 on `main`, real gameplay only): the home
+screen, Bring the light into stage 15 (The Markets), mid-run in The Harbour and The Park, the
+end of stage 15 with Little Juno's window lighting up and the stage card, then the city map with
+33 of 60 homes relit. 30 fps, H.264, silent stereo AAC track (Apple wants an audio track).
+Poster frame: about 0:21 (the stage card). Google Play takes a YouTube link: upload the same
+file as unlisted.
 
 Captions, in order:
 

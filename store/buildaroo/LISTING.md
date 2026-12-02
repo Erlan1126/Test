@@ -138,8 +138,18 @@ push-in. The audio track is silent (App Store Connect wants previews to carry on
 frame: about 0:03 (the busy town).
 
 First set (kept): `app-store-6.9/` (1290 × 2796, also accepted for the 6.9" slot),
-`app-store-6.3/` (1206 × 2622), `google-play/` (1080 × 1920), `preview-886x1920.mp4`; see
-`SCREENSHOTS.md` for its captions.
+`app-store-6.3/` (1206 × 2622), `google-play/` (1080 × 1920); see `SCREENSHOTS.md` for its
+captions.
+
+Second preview video (spare, also used for the press kit trailer): `preview-886x1920.mp4`
+(886 × 1920, 23.4 s, 30 fps, H.264, silent stereo track), recorded 2026-11-30 from the build
+of that day, real gameplay only: day one (tap the Coffee Cart, the Grand opening), a cut to the
+same kind of town 12 days of play later (Maple Bay) easing in from the bay, the Coffee House
+card with four levels bought, a parade, Winter Lights under snow, and the City Hall level 5
+banner. Poster frame: about 0:06. Apple takes up to three previews per size, so it can go
+second, after the v2 one.
+
+- **Logo** (transparent PNG, press and social): `logo.png`.
 
 ---
 
