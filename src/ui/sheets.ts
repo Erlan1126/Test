@@ -1,15 +1,22 @@
 // The pop-up sheets: skins, star shop, challenges, profile, settings and the daily gift.
+import { renderReminderSettings } from "./reminders";
 import { setSkyMode } from "../render/scenery";
-import { HAS_CITY, playerStarted } from "../edition";
+import { GAME_NAME, HAS_CITY, playerStarted } from "../edition";
 import { townPeople } from "../logic/props";
 import { VIP_SPEED } from "../logic/builds";
 import { track } from "../stats";
-import { GUIDE } from "../data/guide";
+import { GUIDE, TOWER_GUIDE } from "../data/guide";
+import { CITY_NAME } from "../logic/city";
+import { layerForMeters, SKY_LAYERS } from "../data/layers";
+import { applyAccess } from "./access";
+import { errorReport } from "../diag";
+import { Feedback } from "./feedback";
 import { DECOR, DECOR_BONUS, UPGRADES_CASH, type Decor } from "../data/decor";
 import { coins } from "../data/tycoon";
 import { hallLevel } from "../logic/tycoon";
 import { COIN_SVG } from "./tycoon";
 import { buyDecor } from "../logic/decor";
+import { decorPicture, earnHtml, featuredDecor, featureHtml } from "./shopcity";
 import { formatRecoveryCode } from "../online";
 import { fmt } from "../core/util";
 import { getLang, t, tn, type LangSetting } from "../i18n";
@@ -21,7 +28,7 @@ import { skinById, SKINS, type Skin } from "../data/skins";
 import { TROPHIES } from "../data/trophies";
 import { markSeen, type Feature } from "../logic/features";
 import { addStars, awardStandingTrophies, challengeOpen, journeyStars, stageGoal, stageName, currentTheme, isSkinUnlocked, skinUnlockText, themeUnlocked, unlockedSkinCount } from "../logic/progress";
-import { dayKey, giftAmount, giftState, GIFTS, xpNeeded } from "../logic/rules";
+import { dayKey, giftAmount, giftState, GIFTS, streakDay, xpNeeded } from "../logic/rules";
 import { exportCode, importCode, type SaveData } from "../logic/save";
 import { buyBoost, buySkin } from "../logic/shop";
 import { itemPrice, ownsProduct } from "../logic/premium";
@@ -43,8 +50,8 @@ import { iconSvg } from "./icons";
 import { towerName } from "../data/towernames";
 import { AVATAR_COLORS, AVATARS, avatarBadge, FRAMES } from "../data/avatars";
 import type { FriendCity, Online } from "../online";
-import { $, closeModal, esc, showTab, LOCK_ICON, openModal, replay, toast, TROPHY_ICON, vibrate, wireModal } from "./dom";
-import { isNative } from "../native";
+import { $, applyA11y, closeModal, esc, showTab, LOCK_ICON, openModal, replay, toast, TROPHY_ICON, vibrate, wireModal } from "./dom";
+import { isNative, platform } from "../native";
 
 export interface Host {
   readonly save: SaveData;
@@ -70,6 +77,7 @@ export interface Host {
   /** Buys a crystal pack with real money. */
   buyPack(pack: CrystalPack): Promise<void>;
   buyVip(): Promise<void>;
+  restorePurchases(): Promise<void>;
   /** Fills the business boosts (cash booster, vault, time warps) into the shop. */
   townBoosts(el: HTMLElement, after: () => void): void;
   /** A decoration was bought: show it in the town. */
@@ -101,7 +109,10 @@ export class Sheets {
     $("my-avatar").addEventListener("click", () => { $("avatar-picker").hidden = !$("avatar-picker").hidden; this.click(); });
     wireModal($("settings"), () => this.closeSettings());
     this.wireSettings();
+    this.feedback = new Feedback({ get save() { return host.save; }, click: () => this.click() });
   }
+  /** "Send feedback": the first row of Settings and a button in Me ▸ Profile (./feedback.ts). */
+  private readonly feedback: Feedback;
 
   /** Redraws the shop if it's open (the store's prices arrive a moment after start). */
   refreshShop(): void {
@@ -116,6 +127,7 @@ export class Sheets {
     if (!$("challenges").hidden) this.renderChallenges();
     if (!$("profile").hidden) this.renderProfile();
     if (!$("settings").hidden) { this.renderSettings(); this.resetLabels(); }
+    this.feedback.labels();
   }
 
   private seen(f: Feature): void {
@@ -160,7 +172,8 @@ export class Sheets {
         : pass ? `<span class="premium-tag">Sky Pass</span>`
         : st.unlock && "streak" in st.unlock ? esc(t("🔥 {n}-day streak", { n: st.unlock.streak }))
         : st.unlock && "vip" in st.unlock ? `<span class="premium-tag">VIP</span>`
-        : st.unlock && "event" in st.unlock ? `<span class="premium-tag">${esc(st.unlock.event === "starter" ? t("Starter Pack") : t("Holiday event"))}</span>` : esc(t("Over {n} m", { n: MILESTONES[(st.unlock as { at: number }).at].m })));
+        : st.unlock && "event" in st.unlock ? `<span class="premium-tag">${esc(st.unlock.event === "starter" ? t("Starter Pack") : t("Holiday event"))}</span>`
+        : st.unlock && "layer" in st.unlock ? esc(`${SKY_LAYERS[st.unlock.layer].icon} ${t(SKY_LAYERS[st.unlock.layer].name)}`) : esc(t("Over {n} m", { n: MILESTONES[(st.unlock as { at: number }).at].m })));
       b.setAttribute("aria-label", open ? (on ? t("{name}, equipped", { name }) : name) : t("{name}, locked. {how}", { name, how: skinUnlockText(st) }));
       b.addEventListener("click", () => {
         if (!open) {
@@ -280,8 +293,11 @@ export class Sheets {
 
   // ---------- Star shop ----------
 
-  /** The shop opens on the town (decorations and business boosts) unless asked otherwise. */
-  openShop(tab: "town" | "towers" | "crystals" | "boosts" = "town"): void {
+  /** The shop opens on the town (decorations and business boosts) unless asked otherwise.
+   *  Skyrise opens on its towers: its island has no town, so it has no Island page (the town's
+   *  decorations would never show there). */
+  openShop(tab: "town" | "towers" | "crystals" | "boosts" = HAS_CITY ? "town" : "towers"): void {
+    if (!HAS_CITY && tab === "town") tab = "towers";
     this.click();
     this.seen("shop");
     this.seen("skins");
@@ -301,21 +317,38 @@ export class Sheets {
     $("crystal-balance").textContent = fmt(save.crystals);
     const note = $("premium-note");
     note.textContent = !pay ? (HAS_CITY ? t("Crystal packs are coming soon. You can still earn crystals from goals, milestones and events.") : t("Crystal packs are coming soon. You can still earn crystals from levels and the Sky Pass."))
-      : pay.live ? t("Everything here is cosmetic: it never helps you score.")
+      : pay.live ? (HAS_CITY ? t("Crystals buy decorations, boosts and time warps.") : t("Everything here is cosmetic: it never helps you score."))
       : t("Test mode: packs are added instantly and nothing is charged.");
     note.classList.toggle("test", !!pay && !pay.live);
+    // The city game: the real ways to earn crystals. While packs can't be bought, this panel is
+    // the whole page (under the wallet), so the note above steps aside for its heading.
+    note.hidden = HAS_CITY && !pay;
+    $("shop-earn").innerHTML = HAS_CITY ? earnHtml(save, !!pay?.buyVip, pay ? t("More ways to earn crystals") : t("How to earn crystals"), pay ? "" : t("Crystal packs are coming soon. Until then, your town earns them:")) : "";
+    $("wallet-sub").textContent = HAS_CITY ? t("Spend them on decorations, boosts and time warps") : "";
 
     this.renderVip();
     // The Starter Pack, while its offer lasts.
     const sc = $("starter-card"), left = starterLeft(save);
     sc.hidden = !left || !pay;
     if (!sc.hidden) {
-      sc.innerHTML = `<span style="font-size:30px" aria-hidden="true">☀️</span><span><b>${esc(t("Starter Pack"))}</b><small>${esc(t("300 💎, the Sunrise skin and boosts · ends in {time}", { time: duration(left) }))}</small></span><button type="button" class="buy">${esc(t("See offer"))}</button>`;
+      sc.innerHTML = `<span style="font-size:30px" aria-hidden="true">☀️</span><span><b>${esc(t("Starter Pack"))}</b><small>${esc(HAS_CITY ? t("300 💎, the Sunrise paint and a Fountain plaza · ends in {time}", { time: duration(left) }) : t("300 💎, the Sunrise skin and boosts · ends in {time}", { time: duration(left) }))}</small></span><button type="button" class="buy">${esc(t("See offer"))}</button>`;
       sc.querySelector("button")!.addEventListener("click", () => this.host.openStarter());
     }
     const packs = $("pack-list");
     packs.innerHTML = "";
     const shown = CRYSTAL_PACKS.filter(pk => !pk.retired);
+    // One "2× first time" tag on the section, not one on every pack (the struck-out amount on
+    // each pack still shows which ones double).
+    const head = packs.previousElementSibling as HTMLElement | null;
+    // (While purchases are off the city game shows no packs at all: a shelf of greyed-out
+    // "Soon" cards only looked broken. The note above says how to earn crystals.)
+    const noPacks = HAS_CITY && !pay;
+    packs.hidden = noPacks;
+    if (head) head.hidden = noPacks;
+    if (head?.classList.contains("sheet-sub")) {
+      head.querySelector(".first-x2")?.remove();
+      if (shown.some(pk => !save.packsFirst.includes(pk.id))) head.insertAdjacentHTML("beforeend", ` <span class="first-x2">${esc(t("2× first time"))}</span>`);
+    }
     for (const pk of shown) {
       const price = pay?.price?.(pk) ?? formatPrice(pk.cents);
       const first = !save.packsFirst.includes(pk.id);
@@ -323,19 +356,20 @@ export class Sheets {
       card.type = "button";
       card.className = `pack-card${pk.value ? " best" : ""}${pk.extras ? " hero" : ""}`;
       card.disabled = !pay;
+      // (Tower skins are the tower game's: the city game's packs leave them out.)
+      const skins = HAS_CITY ? [] : pk.extras?.skins ?? [];
       const extras = [
-        ...(pk.extras?.skins ?? []).map(id => t("{name} skin (only here)", { name: t(skinById(id).name) })),
+        ...skins.map(id => t("{name} skin (only here)", { name: t(skinById(id).name) })),
         pk.extras?.vipDays ? t("{n} days of VIP", { n: pk.extras.vipDays }) : "",
       ].filter(Boolean);
       card.innerHTML = `${pk.value ? `<span class="best-value">${esc(t("Best value"))}</span>` : ""}
-        ${first ? `<span class="first-x2">${esc(t("2× first time"))}</span>` : ""}
-        ${pk.extras?.skins?.length ? `<canvas class="pack-skin" aria-hidden="true"></canvas>` : ""}
+        ${skins.length ? `<canvas class="pack-skin" aria-hidden="true"></canvas>` : ""}
         <span class="pack-gems" aria-hidden="true">${"💎".repeat(Math.min(3, 1 + shown.indexOf(pk) / 2 | 0))}</span>
         <b>${fmt(first ? pk.crystals * 2 : pk.crystals)}</b>${first ? `<s class="was">${fmt(pk.crystals)}</s>` : ""}${pk.bonus ? `<small class="bonus">${esc(t("{n} bonus", { n: pk.bonus }))}</small>` : "<small>&nbsp;</small>"}
         ${extras.length ? `<span class="pack-extras">+ ${esc(extras.join(" · "))}</span>` : ""}
         <span class="buy">${pay ? esc(price) : esc(t("Soon"))}</span>`;
       const ps = card.querySelector<HTMLCanvasElement>(".pack-skin");
-      if (ps && pk.extras?.skins?.[0]) drawSkinPreview(ps, skinById(pk.extras.skins[0]));
+      if (ps && skins[0]) drawSkinPreview(ps, skinById(skins[0]));
       card.setAttribute("aria-label", pay ? t("Buy {n} Sky Crystals for {price}", { n: pk.crystals, price }) : t("{n} Sky Crystals, coming soon", { n: pk.crystals }));
       card.addEventListener("click", async () => {
         card.disabled = true;
@@ -387,10 +421,12 @@ export class Sheets {
     if (box.hidden) return;
     const price = pay?.vipPrice?.() ?? formatPrice(VIP_CENTS);
     const ready = vipClaimReady(save, day);
-    box.innerHTML = `<div class="vip-head"><b>👑 Skyrise VIP</b>${on ? `<span class="vip-on">${esc(t("Active"))}</span>` : ""}</div>
+    box.innerHTML = `<div class="vip-head"><b>👑 ${esc(GAME_NAME)} VIP</b>${on ? `<span class="vip-on">${esc(t("Active"))}</span>` : ""}</div>
       <ul><li>${esc(t("{n} 💎 every day", { n: VIP_DAILY_CRYSTALS }))}</li>${HAS_CITY ? `<li>${esc(t("An extra builder: build one more thing at once"))}</li><li>${esc(t("Everything builds {pct}% faster", { pct: Math.round((1 - VIP_SPEED) * 100) }))}</li>` : `<li>${esc(t("A free Extra rewind every day"))}</li>`}${HAS_CITY ? "" : `<li>${esc(t("The Platinum tower skin"))}</li>`}</ul>
       <button type="button" class="btn btn-primary wide" id="vip-btn"${on && !ready ? " disabled" : ""}>${on ? (ready ? esc(t("Collect today's VIP gift")) : esc(t("✓ Collected today"))) : esc(t("Join for {price} a month", { price }))}</button>
-      <small>${on ? esc(t("Manage or cancel it any time in your store's subscriptions.")) : esc(t("Renews every month until you cancel. Cancel any time in your store's subscriptions."))}</small>`;
+      <small>${on ? esc(t("Manage or cancel it any time in your store's subscriptions.")) : esc(t("Renews every month until you cancel. Cancel any time in your store's subscriptions."))}</small>
+      <small class="vip-legal"><a href="https://www.bigbrucestudios.com/privacy/" target="_blank" rel="noopener">${esc(t("Privacy policy"))}</a>${platform() === "ios" ? ` · <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noopener">${esc(t("Terms of use"))}</a>` : ""}${pay?.restore && !on ? ` · <button type="button" class="vip-restore">${esc(t("Restore purchases"))}</button>` : ""}</small>`;
+    box.querySelector(".vip-restore")?.addEventListener("click", () => { this.click(); void this.host.restorePurchases(); });
     $("vip-btn").addEventListener("click", () => {
       if (on) {
         if (claimVip(save, day)) this.bought(HAS_CITY ? t("+{n} 💎. See you tomorrow!", { n: VIP_DAILY_CRYSTALS }) : t("+{n} 💎 and an Extra rewind. See you tomorrow!", { n: VIP_DAILY_CRYSTALS }));
@@ -441,39 +477,61 @@ export class Sheets {
     }
   }
 
-  /** The Town tab: decorations for the island (crystals) and the business boosts. */
+  /** The Town tab: the next decoration to get, every decoration (crystals), the island
+   *  upgrades (cash) and the business boosts. Each decoration shows its picture. */
   private renderTown(): void {
     const save = this.save;
-    $("town-hero-ico").innerHTML = iconSvg("island");
-    $("town-hero-text").textContent = t("Every decoration shows up in your town and brings more visitors: +{pct}% to every business.", { pct: Math.round(DECOR_BONUS * 100) });
+    const buy = (d: Decor, btn: HTMLElement) => {
+      const own = save.decor.includes(d.id), cash = d.cash !== undefined;
+      if (own) { closeModal($("shop")); this.host.showDecor(d.id); return; }
+      if (cash ? save.tycoon.coins < d.cash! : save.crystals < (d.crystals ?? Infinity)) {
+        if (cash) this.nope(btn, t("You need {n} more cash. Your businesses are earning it!", { n: coins(d.cash! - save.tycoon.coins) }));
+        // (The Crystals page says how to earn them, with or without packs to buy.)
+        else { this.nope(btn, t("You need {n} more Sky Crystals", { n: (d.crystals ?? 0) - save.crystals })); showTab($("shop"), "crystals"); this.scrollTop(); }
+        return;
+      }
+      if (buyDecor(save, d.id) !== "ok") return;
+      this.bought(t("{name} added to {city}!", { name: t(d.name), city: t(CITY_NAME) }));
+      closeModal($("shop"));
+      this.host.showDecor(d.id);
+    };
+    const sold = DECOR.filter(d => !d.seasonal), owned = sold.filter(d => save.decor.includes(d.id)).length;
+    // The next thing for the town, big, at the top.
+    const pick = featuredDecor(save), fe = $("shop-feature");
+    fe.innerHTML = featureHtml(save, pick, owned, sold.length);
+    const fb = fe.querySelector<HTMLButtonElement>(".buy");
+    if (fb && pick) {
+      fb.setAttribute("aria-label", t("Buy {name} for {n} Sky Crystals", { name: t(pick.name), n: pick.crystals ?? 0 }));
+      fb.addEventListener("click", () => buy(pick, fb));
+    }
+    fe.querySelector(".sf-earn")?.addEventListener("click", () => { this.click(); showTab($("shop"), "crystals"); this.scrollTop(); });
+    $("decor-count").textContent = t("{n} of {total} in town", { n: owned, total: sold.length });
+    $("town-hero-text").textContent = t("Each one shows up in your town and brings more visitors: +{pct}% to every business.", { pct: Math.round(DECOR_BONUS * 100) });
     const card = (d: Decor, list: HTMLElement) => {
       const own = save.decor.includes(d.id), cash = d.cash !== undefined;
       const price = cash ? `${COIN_SVG}${esc(coins(d.cash!))}` : `💎 ${d.crystals}`;
       const el = document.createElement("div");
-      el.className = "decor-card" + (own ? " own" : "") + (cash ? " cash" : "");
-      el.innerHTML = `<span class="decor-ico">${iconSvg(d.icon)}</span><b>${esc(t(d.name))}</b><small>${esc(t(d.text))}</small>`
-        + `<button type="button" class="buy${own ? " owned" : ""}">${own ? `✓ ${esc(t("See it"))}` : price}</button>`;
+      el.className = "decor-card" + (own ? " own" : "") + (cash ? " cash" : "") + (pick?.id === d.id ? " next" : "");
+      el.innerHTML = `${decorPicture(d)}${own ? `<span class="dc-own">${esc(t("✓ In your town"))}</span>` : d.seasonal ? `<span class="dc-own season">${esc(t("Event prize"))}</span>` : ""}<b>${esc(t(d.name))}</b><small>${esc(t(d.text))}</small>`
+        + `<button type="button" class="buy ${own ? "owned" : cash ? "p-cash" : "p-gem"}">${own ? esc(t("See it")) : price}</button>`;
       const btn = el.querySelector<HTMLButtonElement>(".buy")!;
       btn.setAttribute("aria-label", own ? t("{name}, owned", { name: t(d.name) }) : cash ? t("Buy {name} for {n}", { name: t(d.name), n: coins(d.cash!) }) : t("Buy {name} for {n} Sky Crystals", { name: t(d.name), n: d.crystals ?? 0 }));
-      btn.addEventListener("click", () => {
-        if (own) { closeModal($("shop")); this.host.showDecor(d.id); return; }
-        if (cash ? save.tycoon.coins < d.cash! : save.crystals < (d.crystals ?? Infinity)) {
-          if (cash) this.nope(btn, t("You need {n} more cash. Your businesses are earning it!", { n: coins(d.cash! - save.tycoon.coins) }));
-          else { this.nope(btn, t("You need {n} more Sky Crystals", { n: (d.crystals ?? 0) - save.crystals })); showTab($("shop"), "crystals"); }
-          return;
-        }
-        if (buyDecor(save, d.id) !== "ok") return;
-        this.bought(t("{name} added to Skyhaven!", { name: t(d.name) }));
-        closeModal($("shop"));
-        this.host.showDecor(d.id);
-      });
+      btn.addEventListener("click", () => buy(d, btn));
       list.appendChild(el);
     };
     const ul = $("upg-list"), dl = $("decor-list");
     ul.innerHTML = ""; dl.innerHTML = "";
     for (const d of UPGRADES_CASH) card(d, ul);
-    for (const d of DECOR) if (!d.seasonal || this.save.decor.includes(d.id)) card(d, dl);
+    // (What the town doesn't have yet first, then what it has; seasonal prizes only once won.)
+    const shown = DECOR.filter(d => !d.seasonal || save.decor.includes(d.id));
+    for (const d of [...shown.filter(d => !save.decor.includes(d.id)), ...shown.filter(d => save.decor.includes(d.id))]) card(d, dl);
     this.host.townBoosts($("shop-boosts"), () => this.renderShop());
+  }
+
+  /** The shop page back at its top (after switching shelves from a button). */
+  private scrollTop(): void {
+    const sh = $("shop").querySelector<HTMLElement>(".sheet");
+    if (sh) sh.scrollTop = 0;
   }
 
   private renderShop(): void {
@@ -609,9 +667,11 @@ export class Sheets {
   openHelp(): void {
     this.click();
     // Everything in the game, by topic: the goal, money, crystals and gems, towers.
-    // (The city game leaves out the tower game's rows and uses its own words.)
-    $("help-list").innerHTML = GUIDE.filter(sec => !(HAS_CITY && sec.tower)).map(sec => `<h3 class="sheet-sub help-sec">${esc(t((HAS_CITY && sec.cityTitle) || sec.title))}</h3>`
-      + sec.rows.filter(r => !(HAS_CITY && r.tower)).map(r => `<div class="help-row"><span class="help-ico">${iconSvg(r.icon)}</span><span><b>${esc(t((HAS_CITY && r.cityTitle) || r.title))}</b><small>${esc(t((HAS_CITY && r.city) || r.text))}</small></span></div>`).join("")).join("");
+    // (The city game leaves out the tower game's rows and uses its own words; Skyrise has
+    // its own guide, with no businesses or mayor.)
+    $("help-title").textContent = t("How to play");
+    $("help-list").innerHTML = (HAS_CITY ? GUIDE : TOWER_GUIDE).filter(sec => (HAS_CITY ? !sec.tower : !sec.city)).map(sec => `<h3 class="sheet-sub help-sec">${esc(t((HAS_CITY && sec.cityTitle) || sec.title))}</h3>`
+      + sec.rows.filter(r => !(HAS_CITY && r.tower)).map(r => `<div class="help-row"><span class="help-ico">${iconSvg(r.icon)}</span><span><b>${esc(t((HAS_CITY && r.cityTitle) || r.title))}</b><small>${esc(t((HAS_CITY && r.city) || r.text, { city: t(CITY_NAME) }))}</small></span></div>`).join("")).join("");
     closeModal($("settings"));
     openModal($("help"));
   }
@@ -699,12 +759,14 @@ export class Sheets {
       [fmt(save.best), t("best people")], [`${fmt(save.bestMeters)} m`, t("tallest")], [fmt(p.towers), t("towers")],
       [p.bestStreak, t("best streak")], [fmt(p.perfects), t("perfects")], [`${save.challenges.length}/${CHALLENGES.length}`, t("landmarks")],
     ];
+    // Skyrise: the highest sky layer your towers have reached takes the best streak's place.
+    if (!HAS_CITY) { const L = SKY_LAYERS[layerForMeters(save.bestMeters)]; stats[3] = [`${L.icon} ${t(L.name)}`, t("highest sky layer")]; }
     if (HAS_CITY) {
       // The city game's own numbers (its trophies are on the Buildings page).
       stats.length = 0;
       const opened = Object.values(save.tycoon.levels).filter(l => l > 0).length;
       stats.push([fmt(townPeople(save)), t("people")], [1 + Math.max(0, save.chapters.done), t("City Hall level")], [opened, t("businesses")],
-        [Object.values(save.placed).filter(Boolean).length, t("decorations")], [save.cityTrophies.length, t("trophies")], [p.bestStreak, t("best streak")]);
+        [Object.values(save.placed).filter(Boolean).length, t("decorations")], [save.cityTrophies.length, t("trophies")], [save.tycoon.managers.length, t("managers")]);
       // The header is the city, not the tower game's builder title and XP.
       $("profile-title").textContent = save.cityName || t("My city");
       $("profile-xp").textContent = `${t("City Hall level {n}", { n: hallLevel(save) })} · ${t("{n} people", { n: fmt(townPeople(save)) })}`;
@@ -746,15 +808,33 @@ export class Sheets {
     $<HTMLInputElement>("set-music").checked = st.music;
     $<HTMLInputElement>("set-vibrate").checked = st.vibrate;
     $<HTMLInputElement>("set-saver").checked = st.saver;
+    $("copy-errors-note").textContent = t("For testers: paste it into a message to us");
+    $<HTMLInputElement>("set-colorblind").checked = st.colorblind;
+    $<HTMLInputElement>("set-bigtext").checked = st.bigText;
+    $<HTMLInputElement>("set-onehand").checked = st.oneHand;
+    $<HTMLInputElement>("set-still").checked = st.still;
+    $("set-onehand-note").textContent = HAS_CITY ? t("Zoom buttons by your thumb") : t("Pause button at the bottom, by your thumb");
     $("vibrate-row").hidden = !("vibrate" in navigator) && !isNative();
     document.querySelectorAll<HTMLButtonElement>("[data-q]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.q === st.quality)));
+    // (Auto on a phone it found slow, or battery saver: the town is drawn in Smooth mode, and
+    // the Auto button says so.)
+    const smooth = st.saver || (st.quality === "auto" && st.autoLow);
+    const auto = document.querySelector<HTMLButtonElement>('[data-q="auto"]');
+    if (auto) auto.textContent = st.quality === "auto" && smooth ? `${t("Auto")} · ${t("Smooth")}` : t("Auto");
+    // (The tower game's settings: special floors' colors and its beginner tips. The city
+    // game has neither.)
+    for (const id of ["set-colorblind", "replay-tips"]) { const row = $(id).closest<HTMLElement>(".setting"); if (row) row.hidden = HAS_CITY; }
     document.querySelectorAll<HTMLButtonElement>("[data-sky]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.sky === st.sky)));
     $("sky-note").textContent = st.sky === "day" ? t("Always sunny in your town") : st.sky === "night" ? t("Always night: city lights on") : t("Follows your phone's clock: sunsets and city lights at night");
-    $("quality-note").textContent = st.quality === "auto" && st.autoLow ? t("Smooth mode was picked for this device")
+    $("quality-note").textContent = st.saver && st.quality !== "low" ? t("Battery saver is on: the town uses Smooth graphics")
+      : st.quality === "auto" && st.autoLow ? t("Smooth mode was picked for this device")
       : st.quality === "low" ? t("Simpler graphics, easier on the battery")
       : st.quality === "high" ? t("Glow and light effects always on (uses more battery)")
       : t("Sharp graphics that adapt to your device");
     document.querySelectorAll<HTMLButtonElement>("[data-lang]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.lang === st.lang)));
+    $("restore-purchases").hidden = !this.host.payments?.restore;
+    $("terms-link").hidden = platform() !== "ios";
+    renderReminderSettings(this.save);
   }
 
   openSettings(): void {
@@ -821,10 +901,20 @@ export class Sheets {
       this.host.persist();
       vibrate(st().vibrate, 20);
     });
+    for (const [id, key] of [["set-colorblind", "colorblind"], ["set-bigtext", "bigText"], ["set-onehand", "oneHand"], ["set-still", "still"]] as const) {
+      $<HTMLInputElement>(id).addEventListener("change", e => {
+        st()[key] = (e.target as HTMLInputElement).checked;
+        this.host.persist();
+        this.click();
+        applyAccess(st());
+        applyA11y(st());
+      });
+    }
     $<HTMLInputElement>("set-saver").addEventListener("change", e => {
       st().saver = (e.target as HTMLInputElement).checked;
       this.host.persist();
       this.click();
+      this.renderSettings();
       this.host.applyQuality();
     });
     document.querySelectorAll<HTMLButtonElement>("[data-q]").forEach(b => b.addEventListener("click", () => {
@@ -848,11 +938,22 @@ export class Sheets {
       this.renderSettings();
       this.host.applyLang();
     }));
+    $("restore-purchases").addEventListener("click", () => { this.click(); void this.host.restorePurchases(); });
     $("replay-tips").addEventListener("click", () => {
       this.host.replayTips();
       toast(t("Tips will show on your next tower"));
     });
 
+    $("copy-errors").addEventListener("click", async () => {
+      this.click();
+      const note = $("copy-errors-note");
+      try {
+        await navigator.clipboard.writeText(errorReport());
+        note.textContent = t("Copied! Paste it into a message to us.");
+      } catch {
+        note.textContent = t("Couldn't copy here. Take a screenshot of Settings instead.");
+      }
+    });
     $("copy-recovery").addEventListener("click", async () => {
       const code = this.host.cloudCode();
       if (!code) return;
@@ -952,7 +1053,7 @@ export class Sheets {
     addStars(save, n);
     const trophies = awardStandingTrophies(save);
     // The week's gift track, with today highlighted.
-    const slot = (g.streak - 1) % GIFTS.length;
+    const slot = streakDay(g.streak, GIFTS.length);
     $("gift-track").innerHTML = GIFTS.map((x, i) => `
       <div class="gift-day${i < slot ? " done" : ""}${i === slot ? " today" : ""}"><b>${x}★</b>${esc(t("Day {n}", { n: i + 1 }))}</div>`).join("");
     return { stars: n, day: g.streak, trophies };

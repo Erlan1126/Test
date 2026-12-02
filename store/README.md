@@ -36,7 +36,7 @@ Code work this package found:
 
 4. **Skyrise app ids are settled** (iPhone `com.erlanstudios.skyrise`, the existing App Store
    app; Android `com.bigbrucestudios.skyrise`), and the Skyrise build now asks the App Store for
-   its own `skyrise.`-prefixed product ids (`src/data/storeids.ts`, in this PR).
+   its own `skyrise.`-prefixed product ids (`SKYRISE_IOS_PREFIX` in `src/monetization.ts`).
 5. **Lumen Rush's phone app** is PR #34 (Capacitor, `com.bigbrucestudios.lumenrush`).
 6. **Skyrise preview video** was re-recorded on November 27 from the current build (Zephyr,
    Cloudreach and all five sky layers).

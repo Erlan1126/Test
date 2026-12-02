@@ -3,13 +3,18 @@ import { PROP_BONUS, PROP_MAX, PROP_PEOPLE } from "../data/props";
 import type { SaveData } from "./save";
 import { hallLevel, perSecond, levelOf } from "./tycoon";
 import { BUSINESSES } from "../data/tycoon";
+import { rentUnits, unitsOf } from "./lotroles";
 
 /** A city block ("g:" keys) starts as an empty lot (level 0) that you build on; the
- *  neighbourhood's homes and the districts' buildings start at level 1. */
+ *  neighborhood's homes and the districts' buildings start at level 1. */
 export const isLot = (key: string): boolean => key.startsWith("g:");
 export const propLevel = (s: SaveData, key: string): number => { const lo = isLot(key) ? 0 : 1; return Math.max(lo, Math.min(PROP_MAX, s.props[key] ?? lo)); };
 /** How many city lots City Hall lets you build on: a few to start, more every level. */
-export const lotsAllowed = (s: SaveData): number => 1 + 2 * hallLevel(s);
+export const lotsAllowed = (s: SaveData): number => lotsFor(hallLevel(s));
+/** How many city lots a City Hall of this level lets you build on (the town draws the ones
+ *  still open as lots for sale, and the next two as building sites). A few, so each one is a
+ *  choice: homes, a park or a shop (logic/lotroles.ts), and where it goes matters. */
+export const lotsFor = (hall: number): number => 2 + hall;
 export const lotsBuilt = (s: SaveData): number => Object.entries(s.props).filter(([k, l]) => isLot(k) && l >= 1).length;
 /** The tallest a building can grow at this City Hall level (Apartments at Lv 1, a glass
  *  skyscraper from Lv 4). */
@@ -29,7 +34,7 @@ export function propBlock(s: SaveData, key: string, building = 0): "" | "max" | 
 export function propHallNeed(s: SaveData, key: string): number {
   const l = propLevel(s, key);
   if (l >= 1) return l;
-  let h = hallLevel(s); while (1 + 2 * h <= lotsBuilt(s)) h++;
+  let h = hallLevel(s); while (lotsFor(h) <= lotsBuilt(s)) h++;
   return h;
 }
 
@@ -46,10 +51,11 @@ export function propPrice(s: SaveData, key: string, now = Date.now()): number {
   return Math.round(Math.max(floor, perSecond(s, now, false) * 60 * mins) * (1 + 0.02 * propUpgrades(s)));
 }
 
-/** What a property adds to earnings now (a share of the company's earnings a second). */
+/** What a property adds to earnings now (a share of the company's earnings a second): its
+ *  rent, with the parks round it (or, for a shop on a lot, what the shop earns). */
 export function propRent(s: SaveData, key: string, now = Date.now(), level = propLevel(s, key)): number {
-  const total = 1 + PROP_BONUS * propUpgrades(s);
-  return (perSecond(s, now, false) * PROP_BONUS * Math.max(0, level - 1)) / total;
+  const total = 1 + PROP_BONUS * rentUnits(s);
+  return (perSecond(s, now, false) * PROP_BONUS * unitsOf(s, key, level)) / total;
 }
 
 export function upgradeProp(s: SaveData, key: string, now = Date.now()): "ok" | "max" | "short" | "locked" {

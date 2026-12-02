@@ -17,7 +17,7 @@ Cloudreach, sky layers, no city business screens). Age rating and privacy answer
 
 **App Store product ids.** Apple product ids are unique across the whole developer account,
 so Buildaroo and Skyrise can't both use `crystals_200`. The Skyrise build asks the App Store
-for `skyrise.`-prefixed ids (`src/data/storeids.ts`, PR #33). Google Play ids are per app,
+for `skyrise.`-prefixed ids (`SKYRISE_IOS_PREFIX` in `src/monetization.ts`). Google Play ids are per app,
 so Android keeps the plain ids. If the existing Skyrise App Store app already has products
 with the plain ids, tell Claude: then Skyrise keeps the plain ids and Buildaroo takes the
 prefix instead.

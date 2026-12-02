@@ -1,6 +1,7 @@
 // Small DOM helpers shared by the screens.
 import { haptic } from "../native";
 import { t } from "../i18n";
+import { HAS_CITY } from "../edition";
 
 export function $<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -43,6 +44,20 @@ function toastKind(msg: string): { kind: string; ico: string } {
 }
 /** A message pop-up: a coloured card with an icon, the amounts picked out in gold, a short
  *  slide-in with a bounce, and a bar showing how long it stays. Tap it to dismiss. */
+/** Shrinks a one-line title until it fits its box (never below `min` px), instead of
+ *  cutting it off with "...". */
+export function fitText(el: HTMLElement | null, min = 11): void {
+  if (!el) return;
+  el.style.fontSize = "";
+  // (The text's own width, to the fraction of a pixel: even half a pixel too wide makes the
+  // browser cut the end off for the "...", and scrollWidth rounds that away.)
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const over = () => range.getBoundingClientRect().width > el.clientWidth + 0.01;
+  let size = parseFloat(getComputedStyle(el).fontSize) || 16;
+  while (over() && size > min) { size -= 0.5; el.style.fontSize = `${size}px`; }
+}
+
 export function toast(msg: string): void {
   const el = $("toast");
   // A leading emoji or symbol becomes the icon; otherwise one is picked for the kind.
@@ -69,12 +84,27 @@ const openers = new Map<HTMLElement, Element | null>();
 // closed at once), and going from one menu straight to another crossfades instead of
 // dropping one and sliding the other up.
 let lastClose = 0, ghost: HTMLElement | null = null;
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Less motion: the phone's own setting, or the game's (Settings → Less motion). */
+const stillMq = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+export const stillMotion = (): boolean =>
+  !!stillMq?.matches || (typeof document !== "undefined" && document.documentElement.classList.contains("still"));
+const reduced = stillMotion;
+
+/** The accessibility settings, as classes on the page (the styles do the rest). */
+export function applyA11y(st: { bigText: boolean; oneHand: boolean; still: boolean }): void {
+  const h = document.documentElement.classList;
+  // (Buildaroo's bigger text and one-handed play; Skyrise has its own, in applyAccess.)
+  h.toggle("big-text", st.bigText && HAS_CITY);
+  h.toggle("one-hand", st.oneHand && HAS_CITY);
+  h.toggle("still", st.still);
+}
 function ghostOut(el: HTMLElement): void {
   if (reduced() || typeof document === "undefined") return;
   ghost?.remove();
   const g = el.cloneNode(true) as HTMLElement;
-  g.removeAttribute("id");
+  // (The copy keeps the menu's own id, so it keeps the menu's look while it slides away: the
+  // real menu comes first in the page, so looking the id up still finds the real one. Only the
+  // ids inside it are dropped.)
   g.querySelectorAll("[id]").forEach(n => n.removeAttribute("id"));
   g.classList.add("modal-ghost");
   g.setAttribute("aria-hidden", "true");
@@ -83,11 +113,23 @@ function ghostOut(el: HTMLElement): void {
   el.parentElement?.appendChild(g);
   if (gs && sheet) gs.scrollTop = sheet.scrollTop;
   ghost = g;
-  window.setTimeout(() => { g.remove(); if (ghost === g) ghost = null; }, 260);
+  // A tab page (Shop, Company, Goals, Me) is styled while a tab is open: that look stays on
+  // until its copy has slid away, or the page flashes its old design on the way out.
+  const tabs = typeof document !== "undefined" && document.body.classList.contains("tabs-open");
+  if (tabs) document.body.classList.add("tabs-closing");
+  window.setTimeout(() => {
+    g.remove();
+    if (ghost === g) ghost = null;
+    if (tabs && !document.querySelector(".modal-ghost")) document.body.classList.remove("tabs-closing");
+  }, 260);
 }
 
 export function openModal(el: HTMLElement, focusEl?: HTMLElement | null): void {
   if (el.hidden) {
+    // Sheets never stack on the Build sheet: a tab or any other sheet opening closes it
+    // (else it stays underneath with its old prices).
+    const build = document.getElementById("tcy-buildsheet");
+    if (build && build !== el && !build.hidden) closeModal(build);
     openers.set(el, document.activeElement);
     window.dispatchEvent(new Event("skyrise:sheet"));
     // (Straight from another menu: swap in place, no second slide.)
@@ -113,7 +155,7 @@ export function wireModal(el: HTMLElement, onClose: () => void = () => closeModa
   el.querySelector(".close-btn")?.addEventListener("click", onClose);
 }
 
-export const MODAL_IDS = ["spin-sheet", "shop", "challenges", "profile", "missions", "settings", "streak", "city", "ranks", "pass", "goals", "modes", "starter", "help", "tycoon", "daily-rewards", "tcy-buildsheet", "tcy-goalsheet", "tcy-moresheet", "earnings", "scrapbook", "collection", "land-buy"] as const;
+export const MODAL_IDS = ["spin-sheet", "advent-sheet", "shop", "challenges", "profile", "missions", "settings", "streak", "city", "ranks", "pass", "goals", "modes", "starter", "help", "tycoon", "daily-rewards", "tcy-buildsheet", "tcy-goalsheet", "tcy-moresheet", "earnings", "scrapbook", "collection", "land-buy"] as const;
 export const openModalEl = (): HTMLElement | undefined =>
   MODAL_IDS.map(id => $(id)).find(el => !el.hidden);
 

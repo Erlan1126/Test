@@ -1,6 +1,7 @@
 // Game Center on iPhone: the player is signed in at launch (Apple shows its own banner),
 // each tower's people and height go to two leaderboards, and every trophy is reported as
-// a Game Center achievement. The native side is ios/App/App/GameCenterPlugin.swift.
+// a Game Center achievement. Buildaroo (the city game) has its own three boards
+// (GC_CITY_BOARDS): its City Hall level, its people and the weekly contest. The native side is ios/App/App/GameCenterPlugin.swift.
 // Everywhere else (Android, the website) these do nothing.
 //
 // The ids must match what's set up in App Store Connect (see launch/GAMECENTER.md).
@@ -16,6 +17,10 @@ interface GameCenterPlugin {
 }
 
 export const GC_BOARDS = { people: "skyrise.best_people", height: "skyrise.tallest_tower" } as const;
+/** Buildaroo's leaderboards: the City Hall's level, the town's people, and this week's
+ *  contest growth (a weekly recurring leaderboard in App Store Connect). */
+export const GC_CITY_BOARDS = { hall: "buildaroo.hall_level", people: "buildaroo.population", weekly: "buildaroo.weekly_growth" } as const;
+export type CityBoard = keyof typeof GC_CITY_BOARDS;
 /** Achievement id for a trophy id. */
 export const gcAchievement = (trophy: string): string => `skyrise.trophy.${trophy}`;
 
@@ -59,8 +64,36 @@ export async function gameCenterCity(ids: string[]): Promise<void> {
   } catch { /* Game Center unavailable */ }
 }
 
-export async function showGameCenter(): Promise<boolean> {
+/** The scores of a city's boards that changed since they were last sent (pure). */
+export function cityScoresToSend(now: Partial<Record<CityBoard, number>>, sent: Partial<Record<string, number>>): [string, number][] {
+  const out: [string, number][] = [];
+  for (const k of Object.keys(GC_CITY_BOARDS) as CityBoard[]) {
+    const v = now[k];
+    if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) continue;
+    const id = GC_CITY_BOARDS[k], score = Math.min(2 ** 31 - 1, Math.round(v));
+    if (sent[id] !== score) out.push([id, score]);
+  }
+  return out;
+}
+
+/** The city game: posts the City Hall's level, the town's people and (with `week`) this
+ *  week's contest growth, each only when it changed. */
+export async function gameCenterCityScores(now: Partial<Record<CityBoard, number>>, week = -1): Promise<void> {
+  if (!GC || !signedIn) return;
+  const key = SENT_KEY + ".cityScores";
+  let sent: Record<string, number> = {};
+  try { sent = JSON.parse(localStorage.getItem(key) ?? "{}") ?? {}; } catch { /* none yet */ }
+  // A new week: the weekly board starts again, so its score is sent again from scratch.
+  if (week >= 0 && sent.week !== week) { delete sent[GC_CITY_BOARDS.weekly]; sent.week = week; }
+  try {
+    for (const [id, score] of cityScoresToSend(now, sent)) if ((await GC.submitScore({ leaderboard: id, score })).ok) sent[id] = score;
+    try { localStorage.setItem(key, JSON.stringify(sent)); } catch { /* private mode */ }
+  } catch { /* Game Center unavailable */ }
+}
+
+/** Game Center's leaderboards: one board, or (none given) the game's list of boards. */
+export async function showGameCenter(board = ""): Promise<boolean> {
   if (!GC) return false;
   if (!signedIn && !(await gameCenterSignIn())) return false;
-  try { return (await GC.showLeaderboard({})).ok; } catch { return false; }
+  try { return (await GC.showLeaderboard(board ? { leaderboard: board } : {})).ok; } catch { return false; }
 }
