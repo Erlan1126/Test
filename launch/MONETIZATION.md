@@ -77,7 +77,15 @@ plan that renews monthly.
 For Apple, add a **review screenshot** to every product (Shop → Crystals on a TestFlight
 build; one picture can serve them all), then tick them all under **In-App Purchases and
 Subscriptions** on the version page, so they're reviewed with the app. The store text,
-translations and review notes are in `launch/stores/buildaroo/APP-STORE.md`.
+translations and review notes are in `store/buildaroo/LISTING.md`.
+
+### The Skyrise app
+
+The tables above are Buildaroo's. Skyrise is a separate app in the same Apple account, and
+Apple IDs are unique across the account, so on the **App Store** the Skyrise app uses
+`skyrise.` + the Google Play ID: `skyrise.crystals_200` … `skyrise.starter_pack` and
+`skyrise.vip_monthly`. On **Google Play** Skyrise uses the same IDs as Buildaroo (Play IDs are
+per app). The game adds the prefix itself (`SKYRISE_IOS_PREFIX` in `src/monetization.ts`).
 
 ### If a store won't take an ID
 
@@ -175,7 +183,7 @@ nothing.
 - [ ] **App Store Connect → App Privacy:** add *Identifiers → Device ID*, *Usage Data →
       Advertising Data* and *Diagnostics*, used for **Third-Party Advertising** (and "used for
       tracking" only if `ADS_ASK_TRACKING` is on). Remove the line "There is no tracking and
-      no third-party SDK" from your notes in `launch/stores/buildaroo/APP-STORE.md`.
+      no third-party SDK" from your notes in `store/buildaroo/LISTING.md`.
 - [ ] **app-ads.txt** on bigbrucestudios.com (AdMob → Apps → app-ads.txt shows the one line),
       and that website listed in both store listings.
 - [ ] Privacy policy (`launch/privacy.md`): add a paragraph on AdMob.
@@ -190,4 +198,4 @@ nothing.
 | Store purchases (App Store, Google Play) | `src/payments.ts` (uses `cordova-plugin-purchase`, already in the apps) |
 | Rewarded ads (AdMob) | `src/admob.ts`, and `src/ads.ts` (the 5-a-day limit and the buttons) |
 | App IDs into the native projects | `scripts/admob-native.mjs` (run by `codemagic.yaml` and `.github/workflows/*.yml`) |
-| Store texts, screenshots, review notes | `launch/stores/buildaroo/` |
+| Store texts, screenshots, review notes | `store/buildaroo/` |
