@@ -1,19 +1,20 @@
 // The end of the story and a reason to play again (Buildaroo). When the last chapter is done
 // (City Hall level 11, the capital of the sky) the town throws a finale, a "your city is
 // complete!" card sums up the island, and Mayor Pip offers a new island: a fresh town from a
-// little hamlet, with every business earning ISLAND_BONUS more for each island finished.
+// little hamlet. This is the full move to a new island (logic/prestige.ts): the Sky Gems the
+// earnings are worth, and a finishing bonus of gems worth ISLAND_BONUS more on everything.
 //
 // What a new island starts over: cash, businesses and their levels, managers, headquarters,
 // cash upgrades and the vault, homes, districts, the floating island, the City Hall and its
 // chapters (so Pip's story is told again), the café terrace and the mini milestones; the
 // town gets a new name, and a new grand opening.
 // What stays: Sky Crystals and everything bought with them (the ×2 booster, builders, island
-// decorations, paints), Sky Gems and their New Era bonus, advisors, the decorations owned (put
+// decorations, paints), Sky Gems and their bonus, advisors, the decorations owned (put
 // away, ready to place again), Mayor Pip's choices, the building book, the city album,
 // trophies, memories, postcards, passes, settings and the player's profile.
 import { HAS_CITY } from "../edition";
 import { CHAPTERS, CHAPTERS_V, homeBuilds } from "../data/chapters";
-import { ISLAND_BONUS } from "../data/story";
+import { movePlan } from "./prestige";
 import { newEraNudge } from "./eranudge";
 import { newTycoon, OPENING_MINUTES } from "./tycoon";
 import type { SaveData } from "./save";
@@ -49,10 +50,6 @@ export const normalizeIslands = (v: unknown): number => (typeof v === "number" &
 /** Every chapter done: the city is complete (the city game only). */
 export const cityComplete = (s: SaveData): boolean => HAS_CITY && (s.chapters?.done ?? 0) >= CHAPTERS.length;
 
-/** What the finished islands add to every business's earnings (×). */
-export const islandMult = (s: SaveData): number => 1 + ISLAND_BONUS * Math.max(0, s.islands ?? 0);
-/** The same, as a whole percentage (+25, +50...); 0 before the first island is done. */
-export const islandPct = (islands: number): number => Math.round(ISLAND_BONUS * Math.max(0, islands) * 100);
 
 /** The longest a single tick of the play clock counts (a phone asleep is not play). */
 export const PLAY_STEP_MAX = 60e3;
@@ -89,14 +86,15 @@ export function cityStats(s: SaveData): CityStats {
 }
 
 /** Starts a new island, once the city is complete: see the top of this file for what starts
- *  over and what stays. Returns false (and changes nothing) before the last chapter. */
-export function newIsland(s: SaveData, now = Date.now()): boolean {
-  if (!cityComplete(s)) return false;
-  const old = s.tycoon;
-  // (What was earned on this island, kept for good: the New Era's gems come from it.)
+ *  over and what stays. Returns the Sky Gems it gave (at least the finishing bonus), or 0
+ *  (and changes nothing) before the last chapter. */
+export function newIsland(s: SaveData, now = Date.now()): number {
+  if (!cityComplete(s)) return 0;
+  const old = s.tycoon, plan = movePlan(s, true);
+  // (What was earned on every island, kept for good: the gems a move gives come from it.)
   s.tycoon = {
     ...newTycoon(),
-    lifetime: old.lifetime, gems: old.gems, eras: old.eras, boost: old.boost,
+    lifetime: old.lifetime, gems: old.gems + plan.gems, eras: old.eras, boost: old.boost,
     advisors: [...old.advisors], picks: old.picks, builders: old.builders,
     econ: old.econ, speedups: old.speedups, goals: old.goals, golden: old.golden,
     // (The first steps were learned on the first island.)
@@ -119,5 +117,6 @@ export function newIsland(s: SaveData, now = Date.now()): boolean {
   s.seenFeatures = s.seenFeatures.filter(f => f !== "name-city");
   // (And a grand opening, as the first island had: everything earns double for a while.)
   s.tycoon.opening = now + OPENING_MINUTES * 60e3;
-  return true;
+  s.isleGems = Math.max(0, s.isleGems ?? 0) + plan.bonus;
+  return plan.gems;
 }

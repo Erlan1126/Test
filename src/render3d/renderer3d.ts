@@ -31,7 +31,7 @@ import { facadeFor } from "./facade";
 import { boxFoot, FH, prism } from "./geom";
 import { buildIsland, type IslandAnim } from "./world";
 import { kitVersion } from "./kitmodels";
-import { gfxVersion, setGfxLow } from "./quality";
+import { gfxLow, gfxVersion, setGfxLow } from "./quality";
 import { buildParade, type Parade, type ParadeTheme } from "./parade";
 import { buildBigScene, type BigPlace, type BigScene } from "./bigevents";
 import type { BigKind } from "../logic/bigevents";
@@ -40,6 +40,8 @@ import { buildRoof, roofFor, type RoofKind } from "./rooftops";
 import { TownRainbow } from "./rainbow";
 import { SkyLife } from "./skylife";
 import { BizJuice } from "./bizjuice";
+import { IsleFallFx } from "./islefall";
+import type { IsleNow } from "../data/isles";
 import { HAS_CITY } from "../edition";
 import { reportError } from "../diag";
 
@@ -139,6 +141,9 @@ export class Renderer3D {
   private envKey = "";
   /** The island whose sky colors are showing (each island has its own sky). */
   private skyTheme = "";
+  /** A later island's look (data/isles.ts): its sky, light, lying snow and what drifts by. */
+  private isle: IsleNow | null = null;
+  private readonly isleFall = new IsleFallFx();
   private skyExtra = "";
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
@@ -742,6 +747,13 @@ export class Renderer3D {
     const dawn = this.introDone || f.shot !== "menu" || skyN > 30 ? 0 : clamp(1 - this.menuTime / DAWN, 0, 1);
     // What else colours the sky right now, so the glass reflection follows it too.
     this.skyExtra = `${dawn > 0 ? Math.round(dawn * 4) : ""}|${f.shot === "over" ? "o" : ""}|${f.tint ? f.tint.join(",") : ""}`;
+    // A later island's own sky: cool over the snow, warm over the canyon and the autumn.
+    this.isle = HAS_CITY ? f.bizCafe?.isle ?? null : null;
+    if (this.isle) {
+      env.skyTop = mixRgb(env.skyTop, this.isle.sky, this.isle.skyK);
+      env.skyBot = mixRgb(env.skyBot, this.isle.sky, Math.min(1, this.isle.skyK * 1.3));
+      this.skyExtra += `|${this.isle.id}${this.isle.round % 2}`;
+    }
     if (dawn > 0) {
       const k = dawn * dawn * (3 - 2 * dawn);
       env.skyTop = mixRgb(env.skyTop, [255, 170, 120], 0.55 * k);
@@ -889,6 +901,7 @@ export class Renderer3D {
     // Over the business district night is softer, so the town stays bright and readable.
     const nf = this.env.nf * (1 - 0.55 * this.bizK), sunset = Math.max(clamp((n - 18) / 30, 0, 1) * (1 - nf), this.townDusk * this.bizK * 0.8);
     this.sun.color.setRGB(1, 0.97, 0.9).lerp(this.tmpC.setRGB(1, 0.62, 0.38), sunset).lerp(this.tmpC.setRGB(0.55, 0.65, 1), nf);
+    if (this.isle && this.bizK > 0.01) { const [r, g, b] = this.isle.sun, k = this.bizK * (1 - nf); this.sun.color.multiply(this.tmpC.setRGB(lerp(1, r, k), lerp(1, g, k), lerp(1, b, k))); }
     this.sun.intensity = lerp(2.4, 0.95, nf);   // moonlight, not darkness
     const top = this.env.skyTop;
     this.hemi.color.setRGB(top[0] / 255, top[1] / 255, top[2] / 255).lerp(this.tmpC.setRGB(1, 1, 1), 0.5);
@@ -1093,7 +1106,7 @@ export class Renderer3D {
       this.bizCafeIn = f.bizCafe;
       this.bizStyleKey = styleKey;
       const cafe = f.bizCafe ?? null;
-      const key = JSON.stringify(lots) + styleKey + JSON.stringify(cafe ? { b: cafe.starter?.b, f: cafe.starter?.floors, t: cafe.terrace, c: cafe.contract, d: cafe.done, o: cafe.offered, gt: cafe.ghostTerrace, dc: cafe.decor, rk: cafe.rank, hl: cafe.hall, sn: cafe.season, pl: cafe.placed, ax: cafe.annex, ld: cafe.land, pp: cafe.props, h: cafe.hq ? Object.entries(cafe.hq).map(([k, v]) => [k, v.b.length, v.glass, v.b[0]]) : null } : null);
+      const key = JSON.stringify(lots) + styleKey + JSON.stringify(cafe ? { b: cafe.starter?.b, f: cafe.starter?.floors, t: cafe.terrace, c: cafe.contract, d: cafe.done, o: cafe.offered, gt: cafe.ghostTerrace, dc: cafe.decor, rk: cafe.rank, hl: cafe.hall, sn: cafe.season, pl: cafe.placed, ax: cafe.annex, ld: cafe.land, pp: cafe.props, tw: cafe.tower, h: cafe.hq ? Object.entries(cafe.hq).map(([k, v]) => [k, v.b.length, v.glass, v.b[0]]) : null } : null);
       if (key !== this.bizKey) {
         this.bizKey = key;
         // (The old town is let go only after the new one is in the scene: its materials keep
@@ -1156,7 +1169,9 @@ export class Renderer3D {
     }
     // A tapped property: the camera glides to it too (a higher island's shows further back).
     const hk = f.bizLive?.selHome, home = hk && si < 0 ? this.biz.homes().find(h => h.key === hk) : undefined;
-    if (home) { this.bizLook.tx = home.x - home.y + 1.2; this.bizLook.tz = home.z - home.y + 1.2; this.bizLook.tzoom = SEL_ZOOM; }
+    // (An empty lot is shown from a little further back: its card shows what each building
+    // there would do for the blocks round it, and the lines reach them.)
+    if (home) { this.bizLook.tx = home.x - home.y + 1.2; this.bizLook.tz = home.z - home.y + 1.2; this.bizLook.tzoom = home.top < 1.5 ? SEL_ZOOM * 0.6 : SEL_ZOOM; }
     // A tapped sight (a city block, a park, a landmark): the camera glides there as well
     // (a little further back: some of them are big).
     const sk = f.bizLive?.selSight, sight = sk && si < 0 && !home ? this.biz.sights().find(s => s.key === sk) : undefined;
@@ -1261,9 +1276,11 @@ export class Renderer3D {
       const L = this.townLook, st = this.env.skyTop, sb = this.env.skyBot;
       L.night = nf; L.dusk = this.townDusk; L.wet = wet;
       // Snow builds up slowly while it snows, and a light cover stays all Winter Lights.
-      const snowTo = this.weather.kind === "snow" ? 1 : f.bizCafe?.season === "winter" ? 0.55 : 0;
+      // (A snowy island keeps a cover of its own all year.)
+      const lying = Math.max(f.bizCafe?.season === "winter" ? 0.55 : 0, this.isle?.snow ?? 0);
+      const snowTo = this.weather.kind === "snow" ? 1 : lying;
       // (Opening the game in winter: the snow is already there, it doesn't fall in first.)
-      if (!this.snowShown) { this.snowShown = true; this.townSnow.value = f.bizCafe?.season === "winter" ? 0.55 : 0; }
+      if (!this.snowShown) { this.snowShown = true; this.townSnow.value = lying; }
       this.townSnow.value += (snowTo - this.townSnow.value) * Math.min(1, dt * 0.5);
       if (Math.abs(snowTo - this.townSnow.value) < 0.002) this.townSnow.value = snowTo;
       L.snow = this.townSnow.value;
@@ -2031,6 +2048,8 @@ export class Renderer3D {
     fx.drawFlash(p, top, f.shape);
     fx.drawParticles(p);
     this.weather.draw(p, dt, f.showMover && m ? sim.windFor(m.y) : 0, f.shot === "play");
+    // (A later island's snow, leaves or dust, only in clear weather and full graphics.)
+    if (this.isle && !f.low && !gfxLow() && !this.calmMotion) this.isleFall.draw(p, dt, this.weather.kind === "clear" ? this.isle.fall : "", this.bizK);
     if (f.shot === "play" && f.bestFloors > 2) this.drawBestLine(f);
     if (f.shot === "play" && f.ghost) this.drawGhost(f, f.ghost);
     if (f.shot === "play") drawLandmarkLabel(p, landmarkIndex(sim.meters) + 1, 1, f.hudBottom);

@@ -1,4 +1,6 @@
 // The game controller: screens, input, the frame loop, and turning drops into effects.
+import { isleNow } from "./logic/isles";
+import { setIsleSkin } from "./data/isles";
 import { LAND } from "./data/land";
 import { landOnSale } from "./logic/land";
 import { claimChapter, migrateChapters } from "./data/chapters";
@@ -54,6 +56,7 @@ import type { StarterTower } from "./logic/cafe";
 import { cafeRun, claimTerrace, startingBuilding, FLOWER_WIDE, isWide, PLAY_FLOORS, projectGoal, projectProgress, projectsOpen, TERRACE_FLOORS, TERRACE_MULT, WIDE_SHARE, type ProjectId } from "./logic/cafe";
 import type { BizCafe } from "./render3d/bizcity";
 import { adsReady, showRewarded } from "./ads";
+import { startAds } from "./admob";
 import { gameCenterAvailable, gameCenterCityScores, gameCenterSignIn, gameCenterSync, GC_CITY_BOARDS, showGameCenter } from "./gamecenter";
 import { checkContest, cityGcBoard, contestMocked } from "./ui/contest";
 import { versusCard } from "./ui/versus";
@@ -94,6 +97,7 @@ import { dailyMayOpen, gateOpen } from "./logic/gates";
 import { saveMemory } from "./ui/memories";
 import { hallLevel, claimDaily, dailyReward, evolve as evolveBiz, hqFloors, offlineHours, readyStage, stageNow, startBoom, tick as tickTycoon, towerBonus, townRank, unlockedBusiness, cityGrow, townHomes } from "./logic/tycoon";
 import type { BizLot } from "./render3d/bizcity";
+import { towerLook } from "./logic/skytower";
 const NO_LOTS: BizLot[] = [];
 import { BOOM_MINUTES, BOOM_STREAK, BUSINESSES, DAILY_REWARDS, STAGE_NAMES, coins as tycoonCoins } from "./data/tycoon";
 import { inviteCodeFrom, openGifts } from "./logic/gifts";
@@ -114,6 +118,7 @@ import type { PackPurchase } from "./payments";
 import { chestReady, claimChest, collectRent, lateChest, refreshMissions, rentFullIn, rentPerHour, rentWaiting, streakView } from "./logic/daily";
 import { CHEST } from "./data/daily";
 import { getLang, resolveLang, setLang, t, tn, translateDom } from "./i18n";
+import { offerRemindersSoon, reminderList, rescheduleReminders, startReminders } from "./ui/reminders";
 import { askForReview, backupSave, backupSaveNow, isNative, nativeReady, nativeShare, onAppHidden, onBackButton, onOpenUrl, readBackup, scheduleReminders, type ReminderInfo } from "./native";
 import { maybeOfferStarter, starterLeft } from "./logic/starter";
 import { formatPrice, packById, STARTER_PACK, STARTER_SKIN } from "./data/premium";
@@ -306,6 +311,8 @@ export class App implements DailyHost {
     // Game Center (iPhone): sign in quietly a moment after launch, then send what's earned.
     if (gameCenterAvailable()) setTimeout(() => void gameCenterSignIn().then(ok => { if (ok) void gameCenterSync(this.save, 0, 0); }), 2500);
     setTimeout(() => void flushStats(getLang()), 8000);
+    // Rewarded ads (AdMob), once switched on in src/monetization.ts: nothing runs until then.
+    setTimeout(() => void startAds(), 6000);
     this.sound = new Sound(() => this.save.settings);
     // Real 3D on the graphics chip when the device can; the old 2D drawing otherwise.
     // Phones switched to flat graphics automatically (after one slow tower) get the 3D
@@ -414,8 +421,10 @@ export class App implements DailyHost {
       if (challengeIdFrom(location.search)) this.openChallengeLink(location.search);
       setTimeout(() => void this.checkTries(), 6000);
     }
+    // (Buildaroo plans its own reminders: ui/reminders.ts.)
+    if (HAS_CITY) startReminders(() => this.save);
     onAppHidden(() => {
-      void scheduleReminders(this.reminderInfo());
+      if (!HAS_CITY) void scheduleReminders(this.reminderInfo());
       this.scheduleBackup(0);
     });
     document.addEventListener("visibilitychange", () => {
@@ -491,11 +500,14 @@ export class App implements DailyHost {
   }
 
   /** Plans the reminders again (a build started or finished). */
-  reschedule(): void { void scheduleReminders(this.reminderInfo()); }
+  reschedule(): void { if (HAS_CITY) rescheduleReminders(this.save, true); else void scheduleReminders(this.reminderInfo()); }
+  /** (Testing, ?debug: Buildaroo's reminders as they'd be planned on going to the background.) */
+  reminders(now = Date.now()): ReturnType<typeof reminderList> { return reminderList(this.save, now); }
   openShop(tab: "town" | "towers" | "crystals" | "boosts"): void {
     // (Short of crystals while packs aren't sold yet: the toast says so, and the player stays
-    // where they were instead of landing on a shelf of "coming soon".)
-    if (tab === "crystals" && !this.payments) return;
+    // where they were instead of landing on a shelf of "coming soon". The city game's Crystals
+    // page says how to earn them instead, so it opens.)
+    if (tab === "crystals" && !this.payments && !HAS_CITY) return;
     this.sheets.openShop(tab);
   }
 
@@ -778,7 +790,8 @@ export class App implements DailyHost {
     this.renderer.rainbow = !this.save.settings.saver && rainbowNow();
     // Winter Lights: said once a year, when the player is settled in the town.
     const se = seasonInfo(citySeason()), wk = seasonKey();
-    if (se && playerStarted(this.save) && !this.save.seenFeatures.includes(wk) && this.tycoon.inCity && !openModalEl()) {
+    // (Not in a brand-new player's first minutes: from City Hall level 2.)
+    if (se && playerStarted(this.save) && hallLevel(this.save) >= 2 && !this.save.seenFeatures.includes(wk) && this.tycoon.inCity && !openModalEl()) {
       this.save.seenFeatures.push(wk);
       this.persist();
       toast(t(se.hello, { n: seasonDaysLeft() }));
@@ -1486,7 +1499,7 @@ export class App implements DailyHost {
     $("over-world").hidden = true;
     $("over-world").dataset.ok = "";
     void this.submitRun();
-    void scheduleReminders(this.reminderInfo());
+    this.reschedule();
     if (run.challengeWon) this.sound.win();
     else if (!silent) { this.sound.fail(); vibrate(this.save.settings.vibrate, [40, 40, 90]); }
   }
@@ -2131,7 +2144,10 @@ export class App implements DailyHost {
   private cafeCache: { key: string; val: BizCafe | null } = { key: "", val: null };
   /** The café loop's pieces for the 3D town (the same object until something changes). */
   private bizCafe(): BizCafe | null {
-    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed]);
+    // (A later island's look and its first business's name: data/isles.ts.)
+    const isle = isleNow(this.save);
+    setIsleSkin(isle?.skin ?? null);
+    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
     if (key !== this.cafeCache.key) {
       const sk = c.starter ? skinById(c.starter.s) : null;
       const look = (tw: StarterTower) => { const k = skinById(tw.s); return { b: tw.b, floors: k.floors, glass: k.glass, slab: k.slab, lit: k.lit[0] ?? "#ffd99a", pts: shapeById(tw.h).pts }; };
@@ -2154,7 +2170,10 @@ export class App implements DailyHost {
           annex: this.save.annex.pick || (townRank(this.save) >= ANNEX_RANK ? "ghost" : ""),
           hq: Object.fromEntries(Object.entries(hqs).map(([id, tw]) => [id, look(tw)])),
           props: { ...this.save.props },
+          roles: { ...(this.save.lotRoles ?? {}) },
           land: LAND.map(l => ({ id: l.id, bought: this.save.land.includes(l.id), sale: landOnSale(this.save)?.id === l.id })),
+          tower: towerLook(this.save),
+          isle,
         },
       };
     }
@@ -3147,6 +3166,8 @@ export class App implements DailyHost {
         this.refresh();
         // (The last level: the finale follows the card.)
         if (HAS_CITY && cityComplete(s) && !s.isle?.seen) window.setTimeout(() => runFinale(this.finaleHost()), 700);
+        // (A good moment to offer reminders: once, after the first level-up.)
+        else if (HAS_CITY) window.setTimeout(() => offerRemindersSoon(s), 1500);
       }, () => this.tycoon.shareMyCity("hall"));
       this.persist();
       this.cityScores();

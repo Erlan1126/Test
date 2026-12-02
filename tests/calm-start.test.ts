@@ -28,14 +28,20 @@ describe("features open one City Hall level at a time", () => {
     expect(nextGateHall(s)).toBe(2);
   });
 
-  it("opens daily rewards, golden customers and quests at level 2, the rest at level 3", () => {
+  it("opens daily rewards, golden customers and quests at level 2, the rest of the early extras at level 3", () => {
     const s = at(2);
     expect(["daily", "golden", "quests"].every(g => gateOpen(s, g as "daily"))).toBe(true);
     expect(["event", "team", "album", "season"].some(g => gateOpen(s, g as "event"))).toBe(false);
     expect(nextGateHall(s)).toBe(3);
     const s3 = at(3);
-    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s3, g)).toBe(true);
-    expect(nextGateHall(s3)).toBeUndefined();
+    // (The mid-game's surprises wait for level 7, where the levels start taking a day or more:
+    // the Arts Quarter, the rare visitors and the Rainbow Tower.)
+    const mid = ["arts", "rare", "tower"];
+    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s3, g)).toBe(!mid.includes(g));
+    expect(nextGateHall(s3)).toBe(7);
+    const s7 = at(7);
+    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s7, g)).toBe(true);
+    expect(nextGateHall(s7)).toBeUndefined();
   });
 });
 

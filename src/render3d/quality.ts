@@ -12,6 +12,17 @@ let version = 0;
 export function gfxLow(): boolean { return low; }
 /** Goes up each time the quality changes (part of the town's rebuild key). */
 export function gfxVersion(): number { return version; }
+/** How many sides a round piece gets: `n` normally, about half (never under `min`) in low
+ *  graphics. Round props are most of the town's triangles, and from the town's camera a
+ *  lamp post or a dome with 8 sides reads the same as one with 16. */
+export function lowSeg(n: number, min = 4): number {
+  return low ? Math.max(Math.min(n, min), Math.round(n / 2)) : n;
+}
+/** Every `step`th point of a long, smooth outline in low graphics (all of them otherwise). */
+export function lowPts<T>(pts: T[], step: number): T[] {
+  if (!low || step <= 1 || pts.length < step * 8) return pts;
+  return pts.filter((_, i) => i % step === 0);
+}
 export function setGfxLow(on: boolean): void {
   if (on === low) return;
   low = on;

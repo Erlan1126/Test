@@ -6,6 +6,7 @@ import { payLevelUp, perSecond, stageName } from "../logic/tycoon";
 import { HAS_CITY } from "../edition";
 import { townRank, usedFloors } from "../logic/tycoon";
 import { isLot } from "../logic/props";
+import { homesNear, townModel } from "../logic/lotroles";
 import { RANKS } from "./ranks";
 import { BUSINESSES } from "./tycoon";
 import type { LandId } from "./land";
@@ -19,7 +20,7 @@ export interface ChapterGoal {
   have: (s: SaveData) => number;
   /** What kind of step it is (what the Next step card sends the player to do). */
   kind?: "towers" | "height" | "terrace" | "levels" | "projects" | "managers" | "grown" | "open" | "land" | "landOpen" | "builds" | "offices"
-    | "income" | "milestone" | "hq" | "biz" | "homes" | "decor" | "golden";
+    | "income" | "milestone" | "hq" | "biz" | "homes" | "decor" | "golden" | "park";
   /** The district a "land" or "landOpen" goal is about. */
   land?: LandId;
   /** The business a "biz" (open it) or "hq" (build its headquarters) goal is about. */
@@ -86,6 +87,14 @@ const openBiz = (id: string): ChapterGoal => ({ text: "Open the {name}", need: 1
 /** Every home built on a lot or made bigger: the levels the city's homes have grown. */
 export const homeBuilds = (s: SaveData): number => Object.entries(s.props).reduce((a, [k, l]) => a + Math.max(0, l - (isLot(k) ? 0 : 1)), 0);
 const homes = (need: number): ChapterGoal => ({ text: "Build or upgrade {n} homes", need, have: homeBuilds, kind: "homes" });
+/** The most homes round one of the player's parks (logic/lotroles.ts: within its reach): a
+ *  park built on a lot, or a park decoration (a pocket park, a fountain, a flower garden),
+ *  which needs no free lot, so this goal can always be met. */
+export const parkHomes = (s: SaveData): number => {
+  const m = townModel(s);
+  return Math.max(0, ...m.parks.filter(p => !p.city).map(p => homesNear(m, p.cell).length));
+};
+const parkGoal = (need: number): ChapterGoal => ({ text: "Put a park next to {n} homes", need, have: parkHomes, kind: "park" });
 /** Decorations standing in the city now. */
 const decor = (need: number): ChapterGoal => ({ text: "Place {n} decorations", need, have: s => Object.values(s.placed).filter(Boolean).length, kind: "decor" });
 /** Golden customers caught, all time. */
@@ -137,7 +146,8 @@ const CITY_CHAPTERS: Chapter[] = [
     intro: "The whole sky is noticing us. Open more businesses and finish the block, and the airships will start coming to Skyhaven.",
     outro: "Airships over Skyhaven! Visitors from every island. We're a big city now.",
     goals: city(
-      [openBiz("mall"), homes(30), income(5e5)],
+      // (Where it goes matters: a park beside the homes, not just more homes.)
+      [openBiz("mall"), homes(24), parkGoal(3), income(6e5)],
       [open(6), { text: "Finish both block projects", need: 2, have: projects, kind: "projects" }, lv(500)],
     ),
     reward: { stars: 30, crystals: 60 },
@@ -342,4 +352,5 @@ export const GOAL_HOW: Record<NonNullable<ChapterGoal["kind"]>, string> = {
   homes: "Tap Build to build on an empty lot or upgrade a home.",
   decor: "Tap an empty lot and choose a decoration.",
   golden: "Golden customers sparkle at your businesses now and then. Tap them before they leave!",
+  park: "Tap an empty lot beside some homes and choose Park (or place a park decoration there): they pay more rent.",
 };

@@ -8,12 +8,31 @@
 // - a STORM: a short burst of rain and wind, then 3-5 roofs need fixing, each a tap for coins;
 // - a TOURIST BUS: a bus pulls in, tourists head for a few shops (those earn ×2 for two
 //   minutes), and tapping the bus pays a bonus.
+// From City Hall level 7, now and then (every couple of hours of play) a RARE VISITOR comes
+// in place of one of them: a hot-air balloon drifting over the rooftops, a travelling circus
+// pitching its tent on the hall's square, or a UFO hovering over a business. One tap pays a
+// small gift (a few minutes of earnings and a few crystals).
 // Missing one costs nothing. This is the pure part: the timer (counted in minutes of play,
 // kept in the save so short sessions still get there), which event comes, the targets, the
 // rewards and the boost. ui/bigevents.ts shows them, render3d/bigevents.ts draws them.
 
-export type BigKind = "festival" | "celebrity" | "storm" | "bus";
+export type RareKind = "balloon" | "circus" | "ufo";
+export type BigKind = "festival" | "celebrity" | "storm" | "bus" | RareKind;
+/** The everyday big events (the rare visitors come on a clock of their own). */
 export const BIG_KINDS: readonly BigKind[] = ["festival", "celebrity", "storm", "bus"];
+export const RARE_KINDS: readonly RareKind[] = ["balloon", "circus", "ufo"];
+export const isRare = (k: string): k is RareKind => (RARE_KINDS as readonly string[]).includes(k);
+
+/** The play time between two rare visitors (from City Hall level 7), and before the first. */
+export const RARE_GAP_MIN_MS = 90 * 60e3;
+export const RARE_GAP_MAX_MS = 150 * 60e3;
+export const RARE_FIRST_MS = 20 * 60e3;
+/** How long a rare visitor stays to be tapped, and its gift: a few minutes of earnings and a
+ *  few crystals. */
+export const RARE_MS = 60e3;
+export const RARE_TIP_SECONDS = 240;
+export const RARE_TIP_MIN = 1000;
+export const RARE_CRYSTALS = 5;
 
 /** The play time between two big events (counted from the end of the last one). */
 export const BIG_GAP_MIN_MS = 10 * 60e3;
@@ -61,6 +80,10 @@ export interface BigSave {
   wait: number;
   n: number;
   last: BigKind | "";
+  /** The play time left until the next rare visitor (from City Hall level 7; missing until
+   *  the first one is on its way), and the last one who came (the next is someone else). */
+  rare?: number;
+  lastRare?: RareKind;
   boost?: { ids: string[]; mult: number; until: number };
 }
 
@@ -74,8 +97,10 @@ export function normalizeBig(raw: unknown): BigSave | undefined {
   const r = raw as Record<string, unknown>;
   const wait = typeof r.wait === "number" && Number.isFinite(r.wait) ? Math.max(0, Math.min(BIG_GAP_MAX_MS, r.wait)) : BIG_GAP_MIN_MS;
   const n = typeof r.n === "number" && Number.isInteger(r.n) ? Math.max(0, Math.min(1e6, r.n)) : 0;
-  const last = BIG_KINDS.includes(r.last as BigKind) ? (r.last as BigKind) : "";
+  const last = BIG_KINDS.includes(r.last as BigKind) || isRare(String(r.last)) ? (r.last as BigKind) : "";
   const out: BigSave = { wait, n, last };
+  if (typeof r.rare === "number" && Number.isFinite(r.rare)) out.rare = Math.max(0, Math.min(RARE_GAP_MAX_MS, r.rare));
+  if (isRare(String(r.lastRare))) out.lastRare = r.lastRare as RareKind;
   const b = r.boost as Record<string, unknown> | undefined;
   if (b && typeof b === "object" && Array.isArray(b.ids) && typeof b.mult === "number" && typeof b.until === "number" && Number.isFinite(b.until)) {
     const ids = b.ids.filter((x): x is string => typeof x === "string" && x.length < 30).slice(0, 12);
@@ -102,6 +127,25 @@ export function bigTick(b: BigSave, dt: number, c: BigClock): boolean {
   if (!c.open) return false;
   b.wait = Math.max(0, b.wait - Math.max(0, Math.min(MAX_STEP_MS, Number.isFinite(dt) ? dt : 0)));
   return b.wait <= 0 && c.calm && (!c.busyAt || c.now - c.busyAt >= BIG_CLEAR_MS);
+}
+
+/** A gap between two rare visitors (90-150 minutes of play). */
+export const rareGap = (rnd = Math.random): number => Math.round(RARE_GAP_MIN_MS + Math.max(0, Math.min(1, rnd())) * (RARE_GAP_MAX_MS - RARE_GAP_MIN_MS));
+
+/** Counts `dt` of play off the rare visitors' clock (only once they're open: City Hall level
+ *  7). The first one is a short while away. */
+export function rareTick(b: BigSave, dt: number, open: boolean): void {
+  if (!open) return;
+  b.rare = Math.max(0, (b.rare ?? RARE_FIRST_MS) - Math.max(0, Math.min(MAX_STEP_MS, Number.isFinite(dt) ? dt : 0)));
+}
+/** A rare visitor is due: the next big event is one. */
+export const rareDue = (b: BigSave | undefined, open: boolean): boolean => open && !!b && b.rare !== undefined && b.rare <= 0;
+
+/** Which rare visitor comes: one that fits the town (the UFO needs a business to hover over),
+ *  not the same as the last one. */
+export function pickRare(b: BigSave, town: BigTown, rnd = Math.random): RareKind {
+  const all = RARE_KINDS.filter(k => k !== "ufo" || town.owned.length >= 1), fresh = all.filter(k => k !== b.lastRare), pool = fresh.length ? fresh : all;
+  return pool[Math.min(pool.length - 1, Math.floor(rnd() * pool.length))] ?? "balloon";
 }
 
 /** Should the small events hold off? Yes while a big event is on, just after one, and in the
@@ -171,6 +215,11 @@ export function startBig(b: BigSave, kind: BigKind, town: BigTown, now: number, 
     run.until = now + STORM_RAIN_MS + STORM_FIX_MS;
     const n = Math.min(town.homes, STORM_ROOFS_MIN + Math.floor(rnd() * (STORM_ROOFS_MAX - STORM_ROOFS_MIN + 1)));
     run.targets = pickN(Array.from({ length: town.homes }, (_, k) => String(k)), n, rnd);
+  } else if (isRare(kind)) {
+    // (One thing to tap: the balloon's basket, the circus tent, the UFO over its business.)
+    run.until = now + RARE_MS;
+    run.targets = kind === "ufo" ? pickN(town.owned, 1, rnd) : [kind];
+    if (!run.targets.length) run.targets = [kind];
   } else {
     run.until = now + BUS_MS;
     run.targets = ["bus"];
@@ -191,7 +240,7 @@ export function bigTapOpen(run: BigRun, k: number, now: number): boolean {
 export function bigReward(kind: BigKind, rate: number): number {
   const r = Number.isFinite(rate) && rate > 0 ? rate : 0;
   const [sec, min] = kind === "festival" ? [FEST_TASTE_SECONDS, FEST_TASTE_MIN] : kind === "celebrity" ? [CELEB_TIP_SECONDS, CELEB_TIP_MIN]
-    : kind === "storm" ? [STORM_FIX_SECONDS, STORM_FIX_MIN] : [BUS_TAP_SECONDS, BUS_TAP_MIN];
+    : kind === "storm" ? [STORM_FIX_SECONDS, STORM_FIX_MIN] : isRare(kind) ? [RARE_TIP_SECONDS, RARE_TIP_MIN] : [BUS_TAP_SECONDS, BUS_TAP_MIN];
   return Math.round(Math.max(min, r * sec));
 }
 
@@ -207,14 +256,16 @@ export function bigTap(run: BigRun, k: number, rate: number, now: number): numbe
  *  festival and the bus stay their time, tapped or not: their boost lasts that long.) */
 export function bigOver(run: BigRun, now: number): boolean {
   if (now >= run.until) return true;
-  return (run.kind === "celebrity" || run.kind === "storm") && run.done.length > 0 && run.done.every(Boolean);
+  return (run.kind === "celebrity" || run.kind === "storm" || isRare(run.kind)) && run.done.length > 0 && run.done.every(Boolean);
 }
 
-/** A big event ended: the next one is a fresh 10-20 minutes of play away. */
+/** A big event ended: the next one is a fresh 10-20 minutes of play away (and after a rare
+ *  visitor, the next rare one a couple of hours). */
 export function endBig(b: BigSave, run: BigRun, rnd = Math.random): void {
   b.n += 1;
   b.last = run.kind;
   b.wait = bigGap(rnd);
+  if (isRare(run.kind)) { b.rare = rareGap(rnd); b.lastRare = run.kind; }
 }
 
 /** What the big event's boost multiplies business `id`'s pay by now (1 when none). */

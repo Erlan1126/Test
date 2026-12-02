@@ -44,6 +44,7 @@ const partLabel = (p: NeighborPart): string =>
   p.kind === "homes" ? `🏠 ${t("Homes next door {pct}", { pct: pct(p.pct) })}`
     : p.kind === "noise" ? `🔊 ${t("Noisy for homes {pct}", { pct: pct(p.pct) })}`
     : p.kind === "park" ? `🌳 ${t("Park next door {pct}", { pct: pct(p.pct) })}`
+    : p.kind === "customers" ? `🏡 ${t("Customers from {n} homes nearby {pct}", { n: p.n, pct: pct(p.pct) })}`
     : `🛍️ ${t("Busy street {pct}", { pct: pct(p.pct) })}`;
 
 /** The tags on a business's card: what its neighbors add (one tag, with the reasons in its

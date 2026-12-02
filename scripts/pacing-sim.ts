@@ -12,4 +12,6 @@ const argv = (globalThis as { process?: { argv: string[] } }).process?.argv ?? [
   console.log("\nCity Hall levels:", r.hall.map((m, i) => (i >= 2 && m !== undefined ? `L${i} ${fmtMin(m)}` : "")).filter(Boolean).join(" · "));
   const g1 = longestGap(r.events, 0, 180), g2 = longestGap(r.events, 180, days * DAY);
   console.log(`Longest wait for something new: ${fmtMin(g1.gap)} in the first 3 hours (from ${fmtMin(g1.at)}), ${fmtMin(g2.gap)} after (from ${fmtMin(g2.at)})`);
+  // (The mid-game: from City Hall level 6 on, where the levels start taking a day or more.)
+  if (r.hall[6] !== undefined) { const g3 = longestGap(r.events, r.hall[6], days * DAY); console.log(`Longest wait after City Hall 6 (minutes played): ${fmtMin(g3.gap)} (from ${fmtMin(g3.at)})`); }
 }

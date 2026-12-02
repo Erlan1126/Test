@@ -2,20 +2,22 @@
 // New Era reset. All pure functions over the save, so they're easy to test.
 import { HAS_CITY } from "../edition";
 import { ANNEX_BONUS, RANK_BONUS, RANKS } from "../data/ranks";
-import { ISLAND_BONUS } from "../data/story";
+import { moveGems } from "./prestige";
 import { LAND_BONUS } from "../data/land";
 import { PROP_BONUS } from "../data/props";
 import { decorMult } from "./decor";
-import { ADVISORS, BOOM_MINUTES, BOOM_MULT, CRATE_CRYSTALS, FESTIVAL_MULT, HQ_FLOORS, STAGE_MULT, UPGRADES, VAULT_COST, VAULT_HOURS, type Advisor, BUSINESSES, RUSH_MULT, RUSH_SECONDS, STAGE_AT, STAGE_NAMES, COIN_BOOST_CRYSTALS, COST_K, ERA_SCALE, PAY_K, GEM_BONUS, MILESTONES_AT, OFFLINE_HOURS, OFFLINE_HOURS_VIP, OFFLINE_HALL_HOURS, OFFLINE_HALL_MAX, SPEEDUPS_PER_DAY, DOUBLE_CRYSTALS_PER_HOUR, WARP_1H_CRYSTALS, WARP_8H_CRYSTALS, type Business, DAILY_REWARDS } from "../data/tycoon";
+import { ADVISORS, BOOM_MINUTES, BOOM_MULT, CRATE_CRYSTALS, FESTIVAL_MULT, HQ_FLOORS, STAGE_MULT, UPGRADES, VAULT_COST, VAULT_HOURS, type Advisor, BUSINESSES, RUSH_MULT, RUSH_SECONDS, STAGE_AT, STAGE_NAMES, COIN_BOOST_CRYSTALS, COST_K, PAY_K, GEM_BONUS, MILESTONES_AT, OFFLINE_HOURS, OFFLINE_HOURS_VIP, OFFLINE_HALL_HOURS, OFFLINE_HALL_MAX, SPEEDUPS_PER_DAY, DOUBLE_CRYSTALS_PER_HOUR, WARP_1H_CRYSTALS, WARP_8H_CRYSTALS, type Business, DAILY_REWARDS } from "../data/tycoon";
 import type { SaveData } from "./save";
+import { isleSkinName } from "../data/isles";
 import { placedBonus } from "./placedecor";
 import { cafeMult } from "./cafe";
 import { orderMult } from "./orders";
 import { vipActive } from "./vip";
 import { snowDayMult, snowDaySpan } from "./weather";
-import { dayKey, giftAmount } from "./rules";
+import { dayKey, giftAmount, streakDay } from "./rules";
 import { choiceAllMult, choiceAwayHours, choiceBizMult, choiceTipMult } from "./choices";
 import { neighborMult } from "./neighbors";
+import { landmarkBizMult, rentUnits } from "./lotroles";
 import { bigBoost } from "./bigevents";
 
 export interface TycoonState {
@@ -101,9 +103,8 @@ const perkOf = (s: SaveData, perk: Advisor["perk"]): Advisor[] => ADVISORS.filte
 export function multiplier(s: SaveData, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === "all" && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "all").reduce((m, a) => m * a.n, 1);
-  return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * Object.values(s.props ?? {}).reduce((a, l) => a + Math.max(0, Math.min(5, l) - 1), 0)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s)
-    // (Each island finished before this one: see logic/island.ts.)
-    * (1 + ISLAND_BONUS * Math.max(0, s.islands ?? 0))
+  return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * rentUnits(s)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s)
+    // (Finished islands pay in Sky Gems too, counted above: see logic/prestige.ts.)
     * (live && s.tycoon.boom > now ? BOOM_MULT : 1) * (live && s.tycoon.opening > now ? OPENING_MULT : 1);
 }
 
@@ -120,8 +121,10 @@ export function startOpening(s: SaveData, now = Date.now()): boolean {
 /** This week's festival business (it earns more all week). */
 export function festivalBiz(now = Date.now()): string {
   const week = Math.floor((Math.floor(now / 864e5) + 3) / 7);
-  return BUSINESSES[((week % BUSINESSES.length) + BUSINESSES.length) % BUSINESSES.length].id;
+  // (Round the businesses there were before the Arts Quarter's, so no week changed hands.)
+  return FEST_LIST[((week % FEST_LIST.length) + FEST_LIST.length) % FEST_LIST.length].id;
 }
+const FEST_LIST = BUSINESSES.filter(b => !b.quarter);
 
 /** What multiplies one business: its evolved stage, its upgrades, advisors, the festival,
  *  a snow day (cozy businesses), its neighbors (logic/neighbors.ts), Mayor Pip's offers
@@ -129,7 +132,7 @@ export function festivalBiz(now = Date.now()): string {
 export function bizMult(s: SaveData, b: Business, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === b.id && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "biz").filter(a => a.biz?.includes(b.id)).reduce((m, a) => m * a.n, 1);
-  return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now) * neighborMult(s, b.id) * choiceBizMult(s, b.id)
+  return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now) * neighborMult(s, b.id) * landmarkBizMult(s, b.id) * choiceBizMult(s, b.id)
     * (live && (s.tycoon.reviews[b.id] ?? 0) > now ? 2 : 1) * (live ? bigBoost(s.bigEvents, b.id, now) : 1);
 }
 
@@ -170,7 +173,8 @@ export function startRush(s: SaveData, now = Date.now(), rnd = Math.random): str
 export const stageOf = (level: number): number => Math.max(0, STAGE_AT.filter(a => level >= a).length - 1);
 /** The stage a business is at now: as big as its level allows and its headquarters built. */
 export const stageNow = (s: SaveData, id: string): number => Math.min(stageOf(levelOf(s, id)), s.tycoon.evolved[id] ?? 0);
-export const stageName = (id: string, stage: number): string => STAGE_NAMES[id]?.[Math.max(0, Math.min(STAGE_AT.length - 1, stage))] ?? id;
+/** (On a later island the first business can have the island's own name: data/isles.ts.) */
+export const stageName = (id: string, stage: number): string => isleSkinName(id, stage) || (STAGE_NAMES[id]?.[Math.max(0, Math.min(STAGE_AT.length - 1, stage))] ?? id);
 /** The stage a business is ready to grow into (its level is big enough), or 0. */
 export function readyStage(s: SaveData, id: string): number {
   const now = s.tycoon.evolved[id] ?? 0;
@@ -239,6 +243,8 @@ export function hireAdvisor(s: SaveData, id: string): Advisor | undefined {
 /** VIPs come this many times as often; their tips are this many times bigger. */
 export const vipRate = (s: SaveData): number => perkOf(s, "vip").reduce((m, a) => m * a.n, 1);
 export const tipMult = (s: SaveData): number => perkOf(s, "tips").reduce((m, a) => m * a.n, 1) * choiceTipMult(s);
+/** The town lighthouse guides the ferries in: golden customers tip this much more (the city game). */
+export const LIGHTHOUSE_TIPS = 1.1;
 
 export const vaultCost = (s: SaveData): number | undefined => VAULT_COST[s.tycoon.vault];
 export function buyVault(s: SaveData): boolean {
@@ -348,7 +354,10 @@ export const freeFloors = (s: SaveData): number => FLOOR_LIMIT ? Math.max(0, off
  *  Mayor Pip's story finished (level 1 at the start), and each level opens new businesses. */
 export const hallLevel = (s: SaveData): number => 1 + Math.max(0, s.chapters?.done ?? 0);
 /** The City Hall level each town business opens at (the city game only). */
-export const HALL_UNLOCK: Record<string, number> = { coffee: 1, flowers: 1, bakery: 2, pizza: 2, cinema: 3, hotel: 3, mall: 4, airport: 4, casino: 5, spaceport: 6 };
+export const HALL_UNLOCK: Record<string, number> = { coffee: 1, flowers: 1, bakery: 2, pizza: 2, cinema: 3, hotel: 3, mall: 4, airport: 4, casino: 5, spaceport: 6,
+  // (The Arts Quarter's: one more with each City Hall level from 7 to 10, so every one of
+  // those long levels opens a business of its own.)
+  artstudio: 7, jazzclub: 8, dancehall: 9, theater: 10 };
 /** The City Hall level each district goes on sale at, in the order of data/land.ts (the Beach
  *  Resort opens with Downtown, at level 7: it goes on sale once Downtown is bought). */
 export const LAND_HALL = [5, 6, 7, 7, 8, 8, 9, 10];
@@ -361,8 +370,8 @@ export const hallOpens = (level: number): Business[] => (HAS_CITY ? BUSINESSES.f
 /** A business is offered once the one before it has been bought. */
 /** The business opened just before this one in its own place (the town, or its district), or -1. */
 export const prevBusiness = (i: number): number => {
-  const land = BUSINESSES[i]?.land;
-  for (let j = i - 1; j >= 0; j--) if (BUSINESSES[j].land === land) return j;
+  const land = BUSINESSES[i]?.land, q = BUSINESSES[i]?.quarter;
+  for (let j = i - 1; j >= 0; j--) if (BUSINESSES[j].land === land && BUSINESSES[j].quarter === q) return j;
   return -1;
 };
 /** Whether business i can be opened: the town's one after another; a district's once the
@@ -371,6 +380,8 @@ export const unlockedBusiness = (s: SaveData, i: number): boolean => {
   const b = BUSINESSES[i];
   if (!b) return false;
   if (b.land && !s.land.includes(b.land)) return false;
+  // (The Arts Quarter is part of the city game's grid: the tower game has none.)
+  if (b.quarter && !HAS_CITY) return false;
   if (hallLocked(s, b.id)) return false;
   const p = prevBusiness(i);
   return p < 0 || levelOf(s, BUSINESSES[p].id) > 0;
@@ -544,9 +555,8 @@ export function towerBonus(s: SaveData, floors: number, now = Date.now()): numbe
   return n;
 }
 
-/** Sky Gems a New Era would give now. */
-export const eraGems = (s: SaveData): number =>
-  Math.max(0, Math.floor(10 * Math.sqrt(s.tycoon.lifetime / ERA_SCALE)) - s.tycoon.gems);
+/** Sky Gems a New Era (in the city game, an early move to a new island) would give now. */
+export const eraGems = (s: SaveData): number => moveGems(s);
 
 /** Starts a New Era: businesses and coins reset, gems are kept and grow. */
 export function newEra(s: SaveData, now = Date.now()): number {
@@ -727,7 +737,7 @@ export function goalStep(s: SaveData, kind: GoalType, by = 1, now = Date.now()):
 
 /** What day `streak` of the daily calendar pays (1-based; the week repeats). */
 export function dailyReward(s: SaveData, streak: number, now = Date.now()): { cash: number; gems: number; advisor: boolean; stars: number } {
-  const r = DAILY_REWARDS[(Math.max(1, streak) - 1) % DAILY_REWARDS.length];
+  const r = DAILY_REWARDS[streakDay(streak, DAILY_REWARDS.length)];
   // Skyrise has no company: its calendar pays the day's stars (the daily gift, paid with the
   // claim) and the crystals; never cash or an advisor it could not use.
   if (!HAS_CITY) return { cash: 0, gems: r.gems ?? 0, advisor: false, stars: giftAmount(streak) };
@@ -774,7 +784,7 @@ export function goldenTip(s: SaveData, now = Date.now()): number {
   const owned = BUSINESSES.filter(x => levelOf(s, x.id) > 0);
   if (!owned.length) return 0;
   const cheapest = Math.min(...owned.map(x => costOf(x, levelOf(s, x.id), 1)));
-  const n = Math.max(perSecond(s, now, false) * 300, cheapest * 0.4, 250) * tipMult(s);
+  const n = Math.max(perSecond(s, now, false) * 300, cheapest * 0.4, 250) * tipMult(s) * (HAS_CITY ? LIGHTHOUSE_TIPS : 1);
   earn(s, n);
   s.tycoon.goldenAll = (s.tycoon.goldenAll ?? 0) + 1;
   return n;

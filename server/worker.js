@@ -42,6 +42,8 @@ import { CONTEST_KEEP_WEEKS, CONTEST_TOP, contestDelta, contestPrize, contestWee
 // Must match CRYSTAL_PACKS in src/data/premium.ts.
 const PRODUCTS = ["crystals_200", "crystals_650", "crystals_1250", "crystals_2600", "crystals_8000", "crystals_14000"];
 const PLAYER = /^[A-Za-z0-9-]{8,64}$/;
+/** What /diag keeps: errors, frame rates, and testers' notes from "Send feedback". */
+const DIAG_KINDS = ["error", "perf", "feedback"];
 
 export default {
   async fetch(request, env) {
@@ -57,7 +59,7 @@ export default {
     // The rankings are open to any game copy (the apps, the website); posting needs the
     // player's token instead.
     const open = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type" };
-    const ranked = ["/players", "/runs", "/board", "/ghost", "/save", "/recovery", "/restore", "/report", "/diag", "/stats", "/stats/report", "/city", "/cities", "/cityboard", "/cityweek", "/cityweek/claim", "/gift", "/gifts", "/spire"].includes(url.pathname)
+    const ranked = ["/players", "/runs", "/board", "/ghost", "/save", "/recovery", "/restore", "/report", "/diag", "/diag/report", "/stats", "/stats/report", "/city", "/cities", "/cityboard", "/cityweek", "/cityweek/claim", "/gift", "/gifts", "/spire"].includes(url.pathname)
       || url.pathname === "/challenge" || url.pathname.startsWith("/challenge/") || url.pathname.startsWith("/c/") || url.pathname.startsWith("/v/");
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: ranked ? open : cors });
 
@@ -363,15 +365,48 @@ async function rankings(request, url, env, now) {
   }
 
   // Anonymous crash and frame-rate reports. No player id, name or token is taken.
+  // "feedback" is a tester's own note from Settings > Send feedback (src/feedback.ts): what
+  // they wrote, how bad it was, and the game's state (version, City Hall level, graphics, the
+  // last errors). It's the same anonymous table; a name is only there if the tester typed one.
   if (url.pathname === "/diag" && request.method === "POST") {
     const body = await request.json().catch(() => null);
     const items = Array.isArray(body?.items) ? body.items.slice(0, 10) : [];
     const v = String(body?.v ?? "").slice(0, 24), dev = String(body?.dev ?? "").slice(0, 160);
     const stmts = items.map(it => db.prepare("INSERT INTO diag (at, kind, v, dev, msg, data) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(now, it?.kind === "perf" ? "perf" : "error", v, dev, String(it?.msg ?? "").slice(0, 300), JSON.stringify(it?.data ?? {}).slice(0, 1500)));
+      .bind(now, DIAG_KINDS.includes(it?.kind) ? it.kind : "error", v, dev, String(it?.msg ?? "").slice(0, 300), JSON.stringify(it?.data ?? {}).slice(0, it?.kind === "feedback" ? 4000 : 1500)));
     if (stmts.length) await db.batch(stmts);
-    if (Math.random() < 0.02) await db.prepare("DELETE FROM diag WHERE id <= (SELECT MAX(id) - 20000 FROM diag)").run();
+    // (Testers' own notes from "Send feedback" are kept; only machine reports are trimmed.)
+    if (Math.random() < 0.02) await db.prepare("DELETE FROM diag WHERE kind != 'feedback' AND id <= (SELECT MAX(id) - 20000 FROM diag)").run();
     return json({ ok: true });
+  }
+
+  // The studio's view of those reports, for the daily fix list (scripts/fix-list.mjs):
+  // each distinct error per game and version, how often, on how many kinds of phone, and
+  // when it was first and last seen. Same studio key as /stats/report; without one it's off.
+  if (url.pathname === "/diag/report" && request.method === "GET") {
+    const key = env.STATS_KEY, given = request.headers.get("x-stats-key") ?? "";
+    if (!key || given.length !== key.length || !(await sha256(given) === await sha256(key))) return json({ error: "not found" }, 404);
+    const days = Math.max(1, Math.min(30, Number(url.searchParams.get("days")) || 7));
+    const since = now - days * 864e5;
+    const { results } = await db.prepare(
+      "SELECT kind, v, msg, json_extract(data, '$.at') AS at_where, COUNT(*) AS n, COUNT(DISTINCT dev) AS devices, MIN(at) AS first, MAX(at) AS last " +
+      "FROM diag WHERE kind = 'error' AND at >= ? GROUP BY kind, v, msg, at_where ORDER BY n DESC LIMIT 200").bind(since).all();
+    const perf = (await db.prepare(
+      "SELECT v, COUNT(*) AS n, AVG(json_extract(data, '$.fps')) AS fps, SUM(CASE WHEN json_extract(data, '$.fps') < 45 THEN 1 ELSE 0 END) AS slow " +
+      "FROM diag WHERE kind = 'perf' AND at >= ? GROUP BY v ORDER BY n DESC LIMIT 50").bind(since).all()).results ?? [];
+    const feedback = (await db.prepare(
+      "SELECT at, v, dev, msg, data FROM diag WHERE kind = 'feedback' AND at >= ? ORDER BY at DESC LIMIT 500").bind(since).all()).results ?? [];
+    const game = v => String(v).split(" ")[0];
+    return json({
+      days,
+      errors: (results ?? []).map(r => ({ game: game(r.v), v: r.v, kind: r.kind, msg: r.msg, where: r.at_where ?? "", n: r.n, devices: r.devices, first: new Date(r.first).toISOString(), last: new Date(r.last).toISOString() })),
+      perf: perf.map(r => ({ game: game(r.v), v: r.v, n: r.n, fps: r.fps == null ? null : Math.round(r.fps), slow: r.slow })),
+      feedback: feedback.map(r => {
+        let data = {};
+        try { data = JSON.parse(r.data); } catch { /* kept as sent */ }
+        return { game: game(r.v), v: r.v, dev: r.dev, at: new Date(r.at).toISOString(), msg: r.msg, ...data };
+      }),
+    });
   }
 
   // ---------- "Beat my tower" challenges ----------

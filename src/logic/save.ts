@@ -14,11 +14,14 @@ import { normalizeCityTrophies } from "./cityach";
 import { newEraNudge, normalizeEraNudge, type EraNudgeState } from "./eranudge";
 import { newChoices, normalizeChoices, type ChoiceState } from "./choices";
 import { normalizePlaced, type PlacedState } from "./placedecor";
+import { normalizeLotRoles, type LotRole } from "./lotroles";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
 import { normalizeBig, type BigSave } from "./bigevents";
+import { normalizeTower, type TowerSave } from "./skytower";
 import { OLD_FEATURE_TOWERS } from "./features";
 import { newIsle, normalizeIsle, normalizeIslands, type IsleState } from "./island";
+import { mergeIslandBonus } from "./prestige";
 import { ECONOMY, newTycoon, stageOf, type CompanyGoal, type TycoonState } from "./tycoon";
 import { ADVISORS, BUSINESSES, UPGRADES, VAULT_COST } from "../data/tycoon";
 import { addXp, xpNeeded } from "./rules";
@@ -128,6 +131,9 @@ export interface SaveData {
   eraNudge: EraNudgeState;
   /** Decorations the player placed in the city: id → lot key ("" when put away). */
   placed: PlacedState;
+  /** What each city lot was built as (logic/lotroles.ts): a park or a shop. A lot with none is
+   *  Homes (every lot built before roles), so old saves keep what they had. */
+  lotRoles?: Record<string, LotRole>;
   /** Mayor Pip's "pick one" offers decided so far (logic/choices.ts). */
   choices: ChoiceState;
   /** The town scrapbook: when each town rank was first reached (ms, by rank). */
@@ -163,10 +169,15 @@ export interface SaveData {
   contestPaid?: number[];
   /** Buildaroo: the big town events' timer and boost (logic/bigevents.ts); undefined before the first. */
   bigEvents?: BigSave;
+  /** Buildaroo: the Rainbow Tower going up from City Hall level 7 (logic/skytower.ts); undefined before. */
+  skytower?: TowerSave;
   /** Buildaroo: islands finished and started over (logic/island.ts); missing on older saves (0). */
   islands?: number;
   /** Buildaroo: this island's own record (logic/island.ts); missing on older saves. */
   isle?: IsleState;
+  /** Buildaroo: the Sky Gems that came from finishing islands, not from earnings
+   *  (logic/prestige.ts); missing on saves from before the two bonuses were one. */
+  isleGems?: number;
   /** Buildaroo: each business's building paint (logic/paint.ts), and the paints owned. */
   paint: Record<string, string>;
   paints: string[];
@@ -299,6 +310,7 @@ export function defaultSave(): SaveData {
     packsFirst: [],
     islands: 0,
     isle: newIsle(),
+    isleGems: 0,
     chapters: { done: 0, seen: -1, v: 2 },
     friendCode: "",
     giftsSent: {},
@@ -431,6 +443,7 @@ export function normalize(raw: unknown): SaveData {
     cityTrophies: normalizeCityTrophies(r.cityTrophies),
     eraNudge: normalizeEraNudge(r.eraNudge),
     placed: normalizePlaced(r.placed),
+    ...(r.lotRoles ? { lotRoles: normalizeLotRoles(r.lotRoles) } : {}),
     choices: normalizeChoices(r.choices),
     props: Object.fromEntries(Object.entries((r.props && typeof r.props === "object" ? r.props : {}) as Record<string, unknown>).filter(([k, v]) => /^[a-z0-9]{1,4}:-?\d{1,2},-?\d{1,2}$/.test(k) && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5).slice(0, 400)) as Record<string, number>,
     land: (Array.isArray(r.land) ? r.land : []).filter((x, i, a): x is LandId => LAND.some(l => l.id === x) && a.indexOf(x) === i),
@@ -457,6 +470,7 @@ export function normalize(raw: unknown): SaveData {
     advent: normalizeAdvent(r.advent),
     peopleMilestone: typeof r.peopleMilestone === "number" && Number.isInteger(r.peopleMilestone) ? Math.max(-1, Math.min(50, r.peopleMilestone)) : -1,
     bigEvents: normalizeBig(r.bigEvents),
+    skytower: normalizeTower(r.skytower),
     islands: normalizeIslands(r.islands),
     isle: normalizeIsle(r.isle, num(obj(r.tycoon).lifetime, 0, 0, 1e300)),
     bonusMarks: Array.isArray(r.bonusMarks) ? strList(r.bonusMarks).filter(k => /^(g:\d{1,2}:\d|d:[a-z]{1,16})$/.test(k)).slice(0, 40) : undefined,
@@ -559,6 +573,8 @@ export function normalize(raw: unknown): SaveData {
     for (const [f, n] of Object.entries(OLD_FEATURE_TOWERS)) if (save.profile.towers >= (n ?? Infinity) && !save.seenFeatures.includes(f)) save.seenFeatures.push(f);
     save.unlocksV = 3;
   }
+  // The island bonus became Sky Gems (2026-11): finished islands are converted once.
+  mergeIslandBonus(save, r.isleGems);
   return save;
 }
 

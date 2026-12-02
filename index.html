@@ -169,6 +169,7 @@
   </div>
   <div class="tcy-events" id="tcy-events"></div>
   <button type="button" class="tcy-builds" id="tcy-builds" hidden aria-label="Builders"></button>
+  <button type="button" class="tcy-needs" id="tcy-needs" hidden></button>
   <button type="button" class="tcy-next" id="tcy-next"></button>
   <div class="tcy-zoom" id="tcy-zoom"><button type="button" data-zoom="in" aria-label="Zoom in">+</button><button type="button" data-zoom="out" aria-label="Zoom out">−</button></div>
   <div class="era-nudge" id="era-nudge" hidden role="status"></div>
@@ -340,8 +341,9 @@
       <div class="seg tabs" role="tablist" aria-label="Shop" data-tabs><button type="button" role="tab" data-tab="town">Island</button><button type="button" role="tab" data-tab="crystals">Crystals</button><button type="button" role="tab" data-tab="towers">Towers</button><button type="button" role="tab" data-tab="boosts">Deals</button></div>
     </div>
     <div data-panel="town">
-      <div class="town-hero"><span class="town-hero-ico" id="town-hero-ico"></span><div><b>Make Skyhaven yours</b><small id="town-hero-text"></small></div></div>
-      <h3 class="sheet-sub">Island decorations</h3>
+      <div class="shop-feature" id="shop-feature"></div>
+      <h3 class="sheet-sub">Island decorations <span class="sub-count" id="decor-count"></span></h3>
+      <p class="sheet-note" id="town-hero-text"></p>
       <div class="decor-grid" id="decor-list"></div>
       <h3 class="sheet-sub city-only">Island upgrades</h3>
       <p class="sheet-note city-only">Bought with your company's cash.</p>
@@ -367,12 +369,13 @@
       <div class="shop-list" id="boost-list"></div>
     </div>
     <div data-panel="crystals">
-      <div class="wallet-card"><span class="gem-big" aria-hidden="true">💎</span><div><b id="crystal-balance">0</b><small>Sky Crystals</small></div></div>
+      <div class="wallet-card"><span class="gem-big" aria-hidden="true">💎</span><div><b id="crystal-balance">0</b><small>Sky Crystals</small><small class="wallet-sub" id="wallet-sub"></small></div></div>
       <div class="starter-card" id="starter-card" hidden></div>
       <div class="vip-card" id="vip-card" hidden></div>
       <p class="premium-note" id="premium-note"></p>
       <h3 class="sheet-sub">Get Sky Crystals</h3>
       <div class="pack-grid" id="pack-list"></div>
+      <div class="city-only" id="shop-earn"></div>
       <h3 class="sheet-sub tower-only">Premium skins and islands</h3>
       <div class="premium-grid tower-only" id="premium-list"></div>
     </div>

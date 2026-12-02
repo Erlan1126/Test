@@ -1,7 +1,8 @@
 // What each quarter of the city grid (citydistricts.ts) puts on its blocks' sidewalks, in place
 // of the plain street trees and lamps: palms, white globe lamps and bright striped awnings on
 // the Seafront; tall twin-headed streetlights, granite planters and bollards in Midtown; and
-// picket fences, garden trees and flower beds in Maple Grove. Plain shapes in shared materials:
+// picket fences, garden trees and flower beds in Maple Grove; string lights, painted murals,
+// bright bollards and a sculpture now and then in the Arts Quarter. Plain shapes in shared materials:
 // world.ts mergeStatic folds them into the block's meshes by surface (colour is free), so a
 // quarter costs triangles but no extra draw calls.
 import * as THREE from "three";
@@ -20,10 +21,12 @@ export interface DistrictKit {
 }
 
 /** Each quarter's sidewalk paving colour (over the town's concrete texture). */
-export const DISTRICT_WALK: Record<CityDistrict, string> = { seafront: "#f6dfae", midtown: "#7a7f89", grove: "#e8cfa6" };
+export const DISTRICT_WALK: Record<CityDistrict, string> = { seafront: "#f6dfae", midtown: "#7a7f89", grove: "#e8cfa6", arts: "#e3a587" };
 
 const AWNINGS = ["#ff6b5a", "#22c1c3", "#ffc23a", "#ff7eb6", "#3fa9ff"];
 const FLOWERS = ["#ff5a7a", "#ffd23a", "#b48cff", "#ff8a3b", "#ffffff"];
+const BULBS = ["#ff5f6d", "#ffd23a", "#3fd1ff", "#7dff8a", "#ff8ae0", "#ffa84a"];
+const MURAL = ["#ff4f8b", "#ffb13b", "#2ec4a0", "#3f7bff", "#9a5cff", "#ffe04a"];
 
 /** Dresses a city block of quarter `d` (lot-local: front toward +z, the lot 4.4 across, its
  *  sidewalk out to about 2.5). `level` is what's built on it (0: nothing yet). */
@@ -50,6 +53,38 @@ export function districtLot(P: (geo: THREE.BufferGeometry, m: THREE.Material) =>
       P(new THREE.ConeGeometry(0.5, 0.22, 8).translate(1.4, 1.12, 2.3), k.c(a, 0.6));
       P(new THREE.ConeGeometry(0.51, 0.225, 8, 1, true, 0, Math.PI / 4).translate(1.4, 1.12, 2.3), k.c("#ffffff", 0.6));
       P(new THREE.BoxGeometry(0.28, 0.04, 0.55).rotateX(-0.35).translate(0.75, 0.22, 2.3), k.c(b, 0.6));
+    }
+    return;
+  }
+  if (d === "arts") {
+    // String lights across the front walk, between two black poles, the bulbs in every colour
+    // (a few of them glow at night).
+    const black = k.c("#2a2830", 0.5, 0.3);
+    for (const sx of [-1, 1]) cyl(0.03, 0.04, 1.55, sx * 2.3, 0.06, 2.3, black);
+    for (let i = 0; i <= 10; i++) {
+      const f = i / 10, x = -2.3 + f * 4.6, y = 1.55 - Math.sin(Math.PI * f) * 0.32;
+      P(new THREE.SphereGeometry(0.065, 6, 4).translate(x, y, 2.3), i % 3 === 0 ? k.lamp : k.c(BULBS[(i + h) % BULBS.length], 0.4));
+    }
+    for (let i = 0; i < 10; i++) {
+      const f0 = i / 10, f1 = (i + 1) / 10, y0 = 1.6 - Math.sin(Math.PI * f0) * 0.32, y1 = 1.6 - Math.sin(Math.PI * f1) * 0.32;
+      const seg = new THREE.CylinderGeometry(0.008, 0.008, Math.hypot(0.46, y1 - y0), 3).rotateZ(Math.PI / 2 - Math.atan2(y1 - y0, 0.46));
+      P(seg.translate(-2.3 + (f0 + f1) * 2.3, (y0 + y1) / 2, 2.3), black);
+    }
+    // Painted bollards along the front, each its own colour.
+    for (let i = 0; i < 4; i++) cyl(0.07, 0.07, 0.36, -1.5 + i * 1.0, 0.06, 2.45, k.c(BULBS[(h + i * 2) % BULBS.length], 0.6), 8);
+    // A mural along the side walk: a low wall with bands of colour and a big painted circle.
+    const wallX = h % 2 ? 2.3 : -2.3, sgn = h % 2 ? 1 : -1;
+    box(0.12, 0.9, 2.6, wallX, 0.06, -0.6, k.c("#f4ece0", 0.8));
+    for (let j = 0; j < 5; j++) box(0.03, 0.9, 0.5, wallX + sgn * 0.075, 0.06, -1.6 + j * 0.5, k.c(MURAL[(h + j) % MURAL.length], 0.7));
+    P(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 16).rotateZ(Math.PI / 2).translate(wallX + sgn * 0.1, 0.52, -0.6), k.c(MURAL[(h + 3) % MURAL.length], 0.6));
+    // Now and then a sculpture on the corner: a bright ring on a plinth.
+    if (h % 3 === 0) {
+      box(0.36, 0.3, 0.36, -wallX, 0.06, -2.1, k.c("#ece6dc", 0.7));
+      P(new THREE.TorusGeometry(0.26, 0.07, 8, 20).translate(-wallX, 0.66, -2.1), k.c(MURAL[h % MURAL.length], 0.35, 0.3));
+    } else {
+      // (Or a painted planter with a small tree.)
+      box(0.4, 0.28, 0.4, -wallX, 0.06, -2.1, k.c(MURAL[(h + 1) % MURAL.length], 0.7));
+      tree("cherry", -wallX, -2.1, 0.5, h);
     }
     return;
   }

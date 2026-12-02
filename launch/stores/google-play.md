@@ -60,6 +60,8 @@ Use these in sequence on both stores when the screenshot artwork is next regener
   - **App info and performance → Crash logs** and **→ Diagnostics** (anonymous error
     reports and frame rate, to fix bugs). Collected **Yes**, shared **No**, required,
     purpose **Analytics**, not linked to a person
+  - **App activity → Other user-generated content** (the notes players send from Settings →
+    Send feedback). Collected **Yes**, shared **No**, **Optional**, purpose **App functionality**
   For each: collected **Yes**, shared **No**, processed ephemerally **No**, collection
   **Required** (Classic and Daily towers are posted automatically), purpose **App functionality**. Encrypted in transit → **Yes**. Users can request deletion →
   **Yes** (by emailing support@bigbrucestudios.com). Google Play handles purchases. No ads or analytics.

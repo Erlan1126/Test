@@ -65,6 +65,7 @@ const QUARTERS: { q: CityDistrict; icon: string; name: string; caption: string; 
   { q: "grove", icon: "🕰️", name: "Maple Grove clock tower", caption: "Greetings from Maple Grove! The clock tower chimes over the gardens.", sights: ["th-grove"] },
   { q: "seafront", icon: "🗼", name: "The Seafront", caption: "Greetings from the Seafront! Palms, awnings and the sea breeze.", sights: ["th-seafront", "th-seawheel"] },
   { q: "midtown", icon: "🏟️", name: "Midtown stadium", caption: "Greetings from Midtown! Floodlights on for the big match.", sights: ["th-midtown"] },
+  { q: "arts", icon: "🎭", name: "Arts Quarter opera house", caption: "Greetings from the Arts Quarter! Murals, string lights and a night at the opera.", sights: ["th-arts"] },
 ];
 export const CARD_SUBJECTS: CardSubject[] = [
   ...LAND.map(l => ({ id: `d:${l.id}`, icon: l.icon, name: l.name, caption: CAPTIONS[l.id], sights: DISTRICT_SIGHTS[l.id], unlocked: (s: SaveData) => s.land.includes(l.id) || !!s.calbum?.dist.includes(l.id) })),

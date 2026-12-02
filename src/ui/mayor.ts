@@ -2,6 +2,7 @@
 // home screen shows the current chapter's next goal; Pip pops up to start each chapter and to
 // celebrate finishing one. Skyrise has no mayor (Pip belongs to Buildaroo): its guide is
 // Zephyr, a swift in an aviator cap who tells the Sky City plan's chapters.
+import { hallPurpose } from "./purposeui";
 import { playerStarted } from "../edition";
 import { CHAPTERS, GOAL_HOW, chapterIndex, chapterReady, claimChapter, goalDone, goalName, type Chapter, type ChapterGoal } from "../data/chapters";
 import { CITY_NAME } from "../logic/city";
@@ -22,6 +23,7 @@ import { askForReviewIf } from "../native";
 import { confetti, fireworks } from "./fx";
 import { HALL_BEATS, HALL_TITLES } from "../data/story";
 import { cityComplete } from "../logic/island";
+import { isleHello, isleLine } from "../logic/isles";
 
 /** Mayor Pip, drawn: a round, kind face with shading, grey sideburns and a curled
  *  moustache, a navy suit with a gold mayor's sash and a red bow tie, and a glossy top hat.
@@ -167,7 +169,9 @@ export const hallTitle = (level: number): string => HAS_CITY
 /** The City Hall's last level. */
 const hallMax = () => CHAPTERS.length + 1;
 /** Pip's story beat for a City Hall level (one short line). */
-export const hallBeat = (save: SaveData, level: number): string => (HAS_CITY && HALL_BEATS[level] ? say(HALL_BEATS[level], save) : "");
+export const hallBeat = (save: SaveData, level: number): string => (HAS_CITY && HALL_BEATS[level] ? say((level === 1 && isleHello(save)) || HALL_BEATS[level], save) : "");
+/** A chapter's introduction, with this island's own line after it (data/isles.ts). */
+const introText = (save: SaveData, i: number, c: Chapter): string => { const extra = HAS_CITY ? isleLine(save, i) : ""; return extra ? `${say(c.intro, save)} ${say(extra, save)}` : say(c.intro, save); };
 /** What the City Hall's next level opens, as a line for the goal list ("" if nothing). */
 function opensHtml(level: number): string {
   if (!HAS_CITY) return "";
@@ -241,7 +245,8 @@ export function openMayor(save: SaveData, persist: () => void, celebrate: () => 
       () => { if (next) { introduce(save, persist); } after(); });
     return;
   }
-  show(head(i, c.title), say(c.intro, save), goalsHtml(save, c), "", t("Let's build!"), after);
+  // (The city game: what the City Hall itself does, under its goals.)
+  show(head(i, c.title), introText(save, i, c), goalsHtml(save, c) + (HAS_CITY ? `<p class="pp-purpose lm">🏛️ ${esc(hallPurpose(save))}</p>` : ""), "", t("Let's build!"), after);
 }
 
 /** The City Hall's level-up card, after its celebration: one card with everything. The town's
@@ -292,7 +297,7 @@ export function introduce(save: SaveData, persist: () => void): boolean {
   persist();
   // Its goals are already done: no introduction, the strip says "Chapter complete!" instead.
   if (chapterReady(save)) return false;
-  show(head(i, c.title), say(c.intro, save), goalsHtml(save, c), "", t("Let's build!"), () => {});
+  show(head(i, c.title), introText(save, i, c), goalsHtml(save, c), "", t("Let's build!"), () => {});
   return true;
 }
 
