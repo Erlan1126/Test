@@ -8,11 +8,12 @@ Skyrise when it still had Buildaroo's business city.
 The game text matches the Skyrise build after PR #29 (Zephyr the swift, the city of
 Cloudreach, sky layers, no city business screens). Age rating and privacy answers: `../RATINGS-AND-PRIVACY.md`.
 
-**App ids (confirmed 2026-11-26 by the Skyrise app-split work, branch `skyrise-app`):**
+**App ids (Big Bruce Studios on both stores since 2026-11-27, branch `skyrise-app`):**
 
-- **iPhone:** `com.erlanstudios.skyrise`, the existing Skyrise app in App Store Connect,
-  which already has TestFlight builds and a Codemagic signing profile. Use that app record;
-  don't create a new one.
+- **iPhone:** `com.bigbrucestudios.skyrise`. Register the App ID in the Apple Developer site
+  and create a new App Store Connect app for it (Apps → + → New App, fields below). The old
+  Erlan Studios TestFlight app (`com.erlanstudios.skyrise`) is no longer built; if the name
+  is refused as taken, rename or remove that old app first.
 - **Android:** `com.bigbrucestudios.skyrise`.
 
 **App Store product ids.** Apple product ids are unique across the whole developer account,
@@ -30,8 +31,8 @@ prefix instead.
 |---|---|
 | Name (30 max) | `Skyrise: Tower Stack` (20). If taken: `Skyrise: Build the Sky` |
 | Primary language | English (U.S.) |
-| Bundle ID | iPhone `com.erlanstudios.skyrise` (existing app record) · Android `com.bigbrucestudios.skyrise` |
-| SKU | already set on the existing app record |
+| Bundle ID | `com.bigbrucestudios.skyrise` (iPhone and Android) |
+| SKU | `skyrise-ios-1` |
 | Platform | iPhone only (no iPad), like Buildaroo |
 
 ## 2. App information
