@@ -4,6 +4,7 @@
 // a terraced garden tower; a launch pad becomes a space center and a galaxy gate.
 // Buildings face local +z, stand on y = 0 and fit a lot of about 4.4 × 4.4.
 import * as THREE from "three";
+import { gfxLow, lowSeg } from "./quality";
 
 export interface ModelMats {
   /** A plain colored surface (cached per color). */
@@ -34,10 +35,10 @@ function kit(m: ModelMats) {
   };
   const K = {
     box: (g: G, mat: THREE.Material, w: number, h: number, d: number, x = 0, y = 0, z = 0, ry = 0) => add(g, new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), mat, x, y, z, ry),
-    cyl: (g: G, mat: THREE.Material, rt: number, rb: number, h: number, x = 0, y = 0, z = 0, seg = 16) => add(g, new THREE.CylinderGeometry(rt, rb, h, seg).translate(0, h / 2, 0), mat, x, y, z),
-    cone: (g: G, mat: THREE.Material, r: number, h: number, x = 0, y = 0, z = 0, seg = 12, ry = 0) => add(g, new THREE.ConeGeometry(r, h, seg).translate(0, h / 2, 0), mat, x, y, z, ry),
-    sph: (g: G, mat: THREE.Material, r: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => add(g, new THREE.SphereGeometry(r, 14, 10).scale(sx, sy, sz), mat, x, y, z),
-    dome: (g: G, mat: THREE.Material, r: number, x = 0, y = 0, z = 0, sy = 1) => add(g, new THREE.SphereGeometry(r, 20, 10, 0, PI * 2, 0, PI / 2).scale(1, sy, 1), mat, x, y, z),
+    cyl: (g: G, mat: THREE.Material, rt: number, rb: number, h: number, x = 0, y = 0, z = 0, seg = 16) => add(g, new THREE.CylinderGeometry(rt, rb, h, lowSeg(seg)).translate(0, h / 2, 0), mat, x, y, z),
+    cone: (g: G, mat: THREE.Material, r: number, h: number, x = 0, y = 0, z = 0, seg = 12, ry = 0) => add(g, new THREE.ConeGeometry(r, h, lowSeg(seg)).translate(0, h / 2, 0), mat, x, y, z, ry),
+    sph: (g: G, mat: THREE.Material, r: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => add(g, new THREE.SphereGeometry(r, lowSeg(14), lowSeg(10)).scale(sx, sy, sz), mat, x, y, z),
+    dome: (g: G, mat: THREE.Material, r: number, x = 0, y = 0, z = 0, sy = 1) => add(g, new THREE.SphereGeometry(r, lowSeg(20), lowSeg(10), 0, PI * 2, 0, PI / 2).scale(1, sy, 1), mat, x, y, z),
     /** A pitched roof running along x. */
     gable: (g: G, mat: THREE.Material, w: number, h: number, d: number, x = 0, y = 0, z = 0, ry = 0) => {
       const s = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, h)]);
@@ -60,17 +61,19 @@ function kit(m: ModelMats) {
       // floor and a cornice along the top (all merged into the town's few meshes).
       const frame = m.c("#fbf8ff", 0.6), ledge = m.c("#ffffff", 0.7);
       const isGlass = mat === m.win;
+      // (Low graphics: the windows without their frames, two boxes fewer per window.)
+      const framed = !isGlass && !gfxLow();
       let floorN = 0;
       for (let y = y0 + (opts.ground === false ? 0.45 : 1.15); y + 0.6 < y0 + h; y += fh) {
         for (let k = 0; k < cols; k++) {
           const wx = x - w / 2 + (k + 0.5) * (w / cols), ww = (w / cols) * 0.55;
           K.box(g, m.win, ww, 0.55, 0.04, wx, y, z + d / 2 + 0.01);
-          if (!isGlass) { K.box(g, frame, ww + 0.1, 0.65, 0.025, wx, y - 0.05, z + d / 2 + 0.005); K.box(g, frame, ww + 0.16, 0.05, 0.08, wx, y - 0.06, z + d / 2 + 0.03); }
+          if (framed) { K.box(g, frame, ww + 0.1, 0.65, 0.025, wx, y - 0.05, z + d / 2 + 0.005); K.box(g, frame, ww + 0.16, 0.05, 0.08, wx, y - 0.06, z + d / 2 + 0.03); }
         }
         for (const sd of [-1, 1]) for (let k = 0; k < sc; k++) {
           const wz = z - d / 2 + (k + 0.5) * (d / sc), wd = (d / sc) * 0.55;
           K.box(g, m.win, 0.04, 0.55, wd, x + sd * (w / 2 + 0.01), y, wz);
-          if (!isGlass) K.box(g, frame, 0.025, 0.65, wd + 0.1, x + sd * (w / 2 + 0.005), y - 0.05, wz);
+          if (framed) K.box(g, frame, 0.025, 0.65, wd + 0.1, x + sd * (w / 2 + 0.005), y - 0.05, wz);
         }
         if (!isGlass && floorN > 0) K.box(g, ledge, w + 0.06, 0.05, d + 0.06, x, y - 0.24, z);
         floorN++;

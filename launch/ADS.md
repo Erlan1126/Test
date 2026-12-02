@@ -1,3 +1,7 @@
+> **Now set up in one place:** the IDs and the on/off switch live in `src/monetization.ts`,
+> and the step-by-step checklist (what to create in AdMob, App Store Connect and Play
+> Console, and where to paste it) is `launch/MONETIZATION.md`. This page is the background.
+
 # Rewarded ads (optional)
 
 > **Buildaroo (the city game):** the one ad is on the welcome-back screen: "Watch a short

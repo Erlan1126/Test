@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { KIT_GLB } from "./kitdata";
+import { KIT_GLB, KIT_TEX } from "./kitdata";
 import { KIT_GLB_CITY } from "./kitdata-city";
 import { HAS_CITY } from "../edition";
 
@@ -64,45 +63,25 @@ function prep(root: THREE.Object3D, blender = false): void {
   });
 }
 
-/** Rigged characters, posed once (their standing pose) and frozen into one plain mesh: a
- *  person then costs the town one draw and no animation work, however many walk about. */
-function bakePose(root: THREE.Object3D, clips: THREE.AnimationClip[]): void {
-  const skinned: THREE.SkinnedMesh[] = [];
-  root.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skinned.push(o as THREE.SkinnedMesh); });
-  if (!skinned.length) return;
-  const clip = clips.find(c => c.name === "idle") ?? clips[0];
-  const mixer = new THREE.AnimationMixer(root);
-  mixer.clipAction(clip).play();
-  mixer.update(0.25);
-  root.updateMatrixWorld(true);
-  const geos: THREE.BufferGeometry[] = [], v = new THREE.Vector3();
-  let mat: THREE.Material | null = null;
-  for (const sm of skinned) {
-    sm.skeleton.update();
-    const src = sm.geometry, n = src.attributes.position.count, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { sm.getVertexPosition(i, v); v.applyMatrix4(sm.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
-    let ng = new THREE.BufferGeometry();
-    ng.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    if (src.attributes.uv) ng.setAttribute("uv", src.attributes.uv.clone());
-    if (src.index) ng.setIndex(src.index.clone());
-    ng = ng.toNonIndexed();
-    ng.computeVertexNormals();
-    geos.push(ng);
-    mat = mat ?? (sm.material as THREE.Material);
-  }
-  mixer.stopAllAction();
-  const merged = mergeGeometries(geos);
-  if (!merged || !mat) return;
-  for (const c of [...root.children]) root.remove(c);
-  const mesh = new THREE.Mesh(merged, mat);
-  mesh.castShadow = true;
-  root.add(mesh);
-}
-
 function start(): void {
   started = true;
   if (typeof atob !== "function" || typeof WebAssembly === "undefined") return;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  // (Pictures several models share are stored once, in KIT_TEX: the models name them, and
+  // the name is pointed at one copy of the picture here.)
+  const manager = new THREE.LoadingManager(), tex = new Map<string, string>();
+  manager.setURLModifier(url => {
+    const name = url.slice(url.lastIndexOf("/") + 1), b64 = KIT_TEX[name];
+    if (!b64) return url;
+    let u = tex.get(name);
+    if (!u) {
+      const bin = atob(b64), buf = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+      u = URL.createObjectURL(new Blob([buf], { type: "image/png" }));
+      tex.set(name, u);
+    }
+    return u;
+  });
+  const loader = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
   // (Only the builds with the city use these models: its town, districts and landmarks.
   // Skyrise's island is drawn without them and never builds the town, so its build leaves
   // all of them out: a much smaller download, and nothing to unpack at startup.)
@@ -113,7 +92,9 @@ function start(): void {
       for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
       loader.parse(buf.buffer, "", gl => {
         prep(gl.scene, name.startsWith("bl_"));
-        if (gl.animations.length) bakePose(gl.scene, gl.animations);
+        // (The people come frozen in their standing pose, one plain mesh each: see
+        // scripts/kit-bake-people.mjs. They cast a shadow, as before.)
+        if (name.startsWith("mini_")) gl.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
         gl.scene.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(gl.scene);
         models.set(name, { obj: gl.scene, size: box.getSize(new THREE.Vector3()), min: box.min.clone() });
@@ -121,7 +102,7 @@ function start(): void {
       }, () => res());
     } catch { res(); }
   }));
-  void Promise.all(jobs).then(() => { if (models.size) version = 1; });
+  void Promise.all(jobs).then(() => { if (models.size) version = 1; try { performance.mark("kit-ready"); } catch { /* old browser */ } });
 }
 
 /** Changes once the models are ready (part of the town's rebuild key). */

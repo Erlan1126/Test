@@ -165,3 +165,9 @@ export function errorReport(): string {
   const head = `${GAME === "skyrise" ? "Skyrise" : "Buildaroo"} ${version} · ${device || describeDevice()} · ${navigator.userAgent}`;
   return recent.length ? [head, ...recent.map(r => `${r.at}  ${r.msg}${r.where ? `  (${r.where})` : ""}`)].join("\n") : `${head}\nNo errors on this device so far.`;
 }
+
+/** What a tester's "Send feedback" note carries along (src/feedback.ts): the game, its
+ *  version, the phone, what's on screen and the last errors on this device. */
+export function diagInfo(): { game: string; version: string; device: string; ua: string; screen: string; recent: { at: string; msg: string; where: string }[] } {
+  return { game: GAME, version, device: device || describeDevice(), ua: navigator.userAgent, screen: screen(), recent: [...recent] };
+}

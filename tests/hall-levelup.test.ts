@@ -1,12 +1,12 @@
 // The City Hall's level-up: it leads the Next card once its goals are done, its cash is
-// capped at a few minutes of earnings, and claiming it twice pays once.
+// capped at a few minutes of earnings and at half the bank, and claiming it twice pays once.
 import { describe, expect, it } from "vitest";
 import { CHAPTERS, chapterReady, claimChapter } from "../src/data/chapters";
 import { BUSINESSES } from "../src/data/tycoon";
 import { HAS_CITY } from "../src/edition";
 import { hallUnlocks, hallUpgradeReady, nextStepLead } from "../src/logic/levelup";
 import { defaultSave } from "../src/logic/save";
-import { hallLevel, LEVELUP_FLOOR, LEVELUP_MINUTES, levelUpCash, rateView, starCash } from "../src/logic/tycoon";
+import { hallLevel, LEVELUP_BANK, LEVELUP_BANK_MIN, LEVELUP_FLOOR, LEVELUP_MINUTES, levelUpCash, rateView, starCash } from "../src/logic/tycoon";
 
 const T0 = 1_800_000_000_000;
 
@@ -49,8 +49,20 @@ describe.runIf(HAS_CITY)("the City Hall's level-up", () => {
     expect(nextStepLead(u)).toBeNull();
   });
 
+  it("caps the cash at half the bank", () => {
+    // The playtest: +$996M on $305M in the bank, and +$1.56K on $192 at Hall 2.
+    const s = ready3();
+    s.tycoon.coins = 305e6;
+    expect(levelUpCash(s, CHAPTERS[2].reward.stars, T0)).toBe(Math.round(305e6 * LEVELUP_BANK));
+    s.tycoon.coins = 192;
+    expect(levelUpCash(s, CHAPTERS[2].reward.stars, T0)).toBe(LEVELUP_BANK_MIN);
+    s.tycoon.coins = NaN;
+    expect(levelUpCash(s, CHAPTERS[2].reward.stars, T0)).toBe(LEVELUP_BANK_MIN);
+  });
+
   it("caps the cash at about 12 minutes of base earnings", () => {
     const s = ready3();
+    s.tycoon.coins = 1e15; // (a big bank: the earnings cap is the one that counts)
     const base = rateView(s, T0).base;
     expect(base).toBeGreaterThan(0);
     const stars = CHAPTERS[2].reward.stars;
@@ -63,6 +75,7 @@ describe.runIf(HAS_CITY)("the City Hall's level-up", () => {
 
   it("pays a small level-up in full, and never less than the floor", () => {
     const s = defaultSave();
+    s.tycoon.coins = 1e6;
     // No managers yet: no base earnings at all.
     expect(rateView(s, T0).base).toBe(0);
     expect(levelUpCash(s, 10, T0)).toBe(Math.min(starCash(s, 10, T0), LEVELUP_FLOOR));

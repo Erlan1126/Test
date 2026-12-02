@@ -2,6 +2,7 @@
 // home screen shows the current chapter's next goal; Pip pops up to start each chapter and to
 // celebrate finishing one. Skyrise has no mayor (Pip belongs to Buildaroo): its guide is
 // Zephyr, a swift in an aviator cap who tells the Sky City plan's chapters.
+import { hallPurpose } from "./purposeui";
 import { playerStarted } from "../edition";
 import { CHAPTERS, GOAL_HOW, chapterIndex, chapterReady, claimChapter, goalDone, goalName, type Chapter, type ChapterGoal } from "../data/chapters";
 import { CITY_NAME } from "../logic/city";
@@ -20,6 +21,9 @@ import type { SaveData } from "../logic/save";
 import { $, esc } from "./dom";
 import { askForReviewIf } from "../native";
 import { confetti, fireworks } from "./fx";
+import { HALL_BEATS, HALL_TITLES } from "../data/story";
+import { cityComplete } from "../logic/island";
+import { isleHello, isleLine } from "../logic/isles";
 
 /** Mayor Pip, drawn: a round, kind face with shading, grey sideburns and a curled
  *  moustache, a navy suit with a gold mayor's sash and a red bow tie, and a glossy top hat.
@@ -125,9 +129,18 @@ const say = (line: string, save: SaveData) => townText(save, t(line, { city: sav
 /** The home screen strip: the next goal of the current chapter, or "complete!". */
 export function renderMayorStrip(save: SaveData, onTap: () => void): void {
   const el = $("mayor-strip"), i = chapterIndex(save), c = CHAPTERS[i];
-  // New players meet the mayor after their first tower; after the last chapter Pip retires.
-  el.hidden = !playerStarted(save) || !c;
+  // New players meet the mayor after their first tower; after the last chapter Pip retires
+  // (in the city game the strip stays: the city is complete, and a new island waits).
+  el.hidden = !playerStarted(save) || (!c && !cityComplete(save));
   if (el.hidden) return;
+  if (!c) {
+    el.classList.add("ready");
+    el.innerHTML = `<span class="mayor-mini">${storyFace("happy")}</span>
+    <span class="mayor-goal"><small>${esc(t(hallTitle(hallMax())))}</small><b>${esc(t("Your city is complete! Tap here"))}</b>
+    <i class="mayor-bar"><i style="width:100%"></i></i></span>`;
+    el.onclick = onTap;
+    return;
+  }
   const ready = chapterReady(save);
   const next = c.goals.find(g => !goalDone(save, g)) ?? c.goals[0];
   const pct = ready ? 100 : Math.min(100, (next.have(save) / next.need) * 100);
@@ -146,11 +159,19 @@ const arrowHtml = (text: string): string =>
 
 /** In the city game the story is the City Hall's levels: chapter i takes it to level i + 2. */
 const head = (i: number, title: string) => HAS_CITY
-  ? t("Now: {now} (Lv {n}) → Next: {next} (Lv {m})", { now: t(hallTitle(i + 1)), n: i + 1, next: t(title), m: i + 2 })
+  ? t("Now: {now} (Lv {n}) → Next: {next} (Lv {m})", { now: t(hallTitle(i + 1)), n: i + 1, next: t(hallTitle(i + 2)), m: i + 2 })
   : t("Chapter {n}: {title}", { n: i + 1, title: t(title) });
-/** What the town is called at a City Hall level: chapter k's title is what level k + 2 makes
- *  it (the first level is the hamlet it starts as). */
-export const hallTitle = (level: number): string => level <= 1 ? "Hamlet" : (CHAPTERS[level - 2] ?? CHAPTERS[CHAPTERS.length - 1]).title;
+/** What the town is called at a City Hall level (data/story.ts; the first level is the hamlet
+ *  it starts as). Skyrise has no City Hall: its chapter titles stand in. */
+export const hallTitle = (level: number): string => HAS_CITY
+  ? HALL_TITLES[Math.max(1, Math.min(HALL_TITLES.length - 1, level))]
+  : level <= 1 ? "Hamlet" : (CHAPTERS[level - 2] ?? CHAPTERS[CHAPTERS.length - 1]).title;
+/** The City Hall's last level. */
+const hallMax = () => CHAPTERS.length + 1;
+/** Pip's story beat for a City Hall level (one short line). */
+export const hallBeat = (save: SaveData, level: number): string => (HAS_CITY && HALL_BEATS[level] ? say((level === 1 && isleHello(save)) || HALL_BEATS[level], save) : "");
+/** A chapter's introduction, with this island's own line after it (data/isles.ts). */
+const introText = (save: SaveData, i: number, c: Chapter): string => { const extra = HAS_CITY ? isleLine(save, i) : ""; return extra ? `${say(c.intro, save)} ${say(extra, save)}` : say(c.intro, save); };
 /** What the City Hall's next level opens, as a line for the goal list ("" if nothing). */
 function opensHtml(level: number): string {
   if (!HAS_CITY) return "";
@@ -188,7 +209,7 @@ function show(chapter: string, text: string, goals: string, reward: string, butt
   $("mayor-face").innerHTML = storyFace(reward ? "happy" : "talk");
   // (Pip's name back, after a neighbour spoke; Skyrise's card is the Sky City plan.)
   $("mayor-name").textContent = HAS_CITY ? t("Mayor Pip") : t("Zephyr");
-  $("mayor").classList.remove("neighbour", "hall-up");
+  $("mayor").classList.remove("neighbour", "hall-up", "fin-card");
   $("mayor-chapter").innerHTML = arrowHtml(chapter);
   $("mayor-text").textContent = text;
   $("mayor-goals").innerHTML = goals;
@@ -224,14 +245,15 @@ export function openMayor(save: SaveData, persist: () => void, celebrate: () => 
       () => { if (next) { introduce(save, persist); } after(); });
     return;
   }
-  show(head(i, c.title), say(c.intro, save), goalsHtml(save, c), "", t("Let's build!"), after);
+  // (The city game: what the City Hall itself does, under its goals.)
+  show(head(i, c.title), introText(save, i, c), goalsHtml(save, c) + (HAS_CITY ? `<p class="pp-purpose lm">🏛️ ${esc(hallPurpose(save))}</p>` : ""), "", t("Let's build!"), after);
 }
 
 /** The City Hall's level-up card, after its celebration: one card with everything. The town's
  *  new title, the reward, what the level opens, and the next level's three goals; Pip says
  *  one line. One button. (It replaces the old chapter-done card and the next chapter's
  *  introduction, which came one after the other.) `level` is the hall's new level. */
-export function hallReward(save: SaveData, level: number, r: { cash: number; crystals: number }, onOk: () => void): void {
+export function hallReward(save: SaveData, level: number, r: { cash: number; crystals: number }, onOk: () => void, onShare?: () => void): void {
   const done = CHAPTERS[level - 2], next = CHAPTERS[level - 1], u = hallUnlocks(level);
   const title = t(hallTitle(level));
   const chips: string[] = [
@@ -245,11 +267,13 @@ export function hallReward(save: SaveData, level: number, r: { cash: number; cry
     const ok = goalDone(save, g);
     return `<li class="${ok ? "done" : "todo"}"><span>${ok ? "✓" : ""}</span><div class="g-txt">${esc(goalText(g))}</div><em>${ok ? "" : `${num(Math.min(g.have(save), g.need), g.cash)} / ${num(g.need, g.cash)}`}</em></li>`;
   }).join("") : "";
+  // (The last level: the finale comes next, and with it a new island.)
+  if (!next && HAS_CITY) chips.push(`<i class="hu-chip wide">🏝️ ${esc(t("New island"))}</i>`);
   const html = `<li class="hu-hero"><small>${esc(save.cityName ? t("{city} is now", { city: save.cityName }) : t("Welcome to"))}</small><b>${esc(title)}</b>
-      <div class="hu-pay"><i>+${esc(coins(r.cash))}</i><i>+${r.crystals} 💎</i></div></li>`
+      <div class="hu-pay"><i>+${esc(coins(r.cash))}</i><i>+${r.crystals} 💎</i></div>${onShare ? `<button type="button" class="hu-share" id="hu-share"><span aria-hidden="true">📮</span> ${esc(t("Share my city"))}</button>` : ""}</li>`
     + (chips.length ? `<li class="hu-head">${esc(t("Now open"))}</li><li class="hu-chips">${chips.join("")}</li>` : "")
     + (next ? `<li class="hu-head">${esc(t("Next: City Hall level {n}", { n: level + 1 }))}</li>${goals}` : "");
-  show(t("City Hall level {n}!", { n: level }), done ? say(done.outro, save) : "", html, "", next ? t("Let's build!") : t("Thanks, Mayor!"), () => {
+  show(t("City Hall level {n}!", { n: level }), hallBeat(save, level) || (done ? say(done.outro, save) : ""), html, "", next ? t("Let's build!") : t("Let's celebrate!"), () => {
     onOk();
     // (Buildaroo has no towers, so the tower game's rating ask never comes: a City Hall
     // level-up, just celebrated and rewarded, is the city's happy moment to ask.)
@@ -258,6 +282,9 @@ export function hallReward(save: SaveData, level: number, r: { cash: number; cry
   $("mayor-face").innerHTML = mayorSvg("happy");
   $("mayor").classList.add("hall-up");
   $("mayor-goals").scrollTop = 0;
+  // (Sharing keeps the card open: it's still the moment to celebrate.)
+  const share = document.getElementById("hu-share");
+  if (share && onShare) share.onclick = e => { e.stopPropagation(); onShare(); };
   // (This card was the next chapter's introduction too: Pip doesn't introduce it again.)
   if (next && save.chapters.seen < level - 1) save.chapters.seen = level - 1;
 }
@@ -270,7 +297,7 @@ export function introduce(save: SaveData, persist: () => void): boolean {
   persist();
   // Its goals are already done: no introduction, the strip says "Chapter complete!" instead.
   if (chapterReady(save)) return false;
-  show(head(i, c.title), say(c.intro, save), goalsHtml(save, c), "", t("Let's build!"), () => {});
+  show(head(i, c.title), introText(save, i, c), goalsHtml(save, c), "", t("Let's build!"), () => {});
   return true;
 }
 
@@ -285,6 +312,15 @@ export function mayorChoice(title: string, text: string, options: { label: strin
 /** Pip with a checklist (the same list as a chapter's goals). */
 export function mayorList(title: string, text: string, items: { done: boolean; text: string; note: string }[], button: string, onOk: () => void = () => {}): void {
   show(title, text, items.map(x => `<li class="${x.done ? "done" : ""}"><span>${x.done ? "✓" : ""}</span>${esc(x.text)}<em>${esc(x.note)}</em></li>`).join(""), "", button, onOk);
+}
+
+/** Pip's card with any list of rows (the finale's stats, the new island's offer): `rows` is
+ *  the list's HTML; one main button and an optional second one. */
+export function mayorPanel(title: string, text: string, rows: string, button: string, onOk: () => void, cancel = "", cls = ""): void {
+  show(title, text, rows, "", button, onOk, cancel, true);
+  $("mayor-face").innerHTML = storyFace("happy");
+  if (cls) $("mayor").classList.add(cls);
+  $("mayor-goals").scrollTop = 0;
 }
 
 export function mayorNote(title: string, text: string, button: string, onOk: () => void = () => {}, cancel = ""): void {

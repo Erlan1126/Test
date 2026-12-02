@@ -110,17 +110,21 @@ export function makeOutline(pad: number, extra: [number, number][], civic = true
 
 /** Whether a point is inside an outline (any shape), at least `m` from its edge. */
 export function insidePoly(poly: [number, number][], x: number, z: number, m = 0): boolean {
-  let inn = false, near = Infinity;
+  // (Called tens of thousands of times while a town is built, on outlines of hundreds of
+  // points: an edge closer than `m` settles it at once, and distances stay squared.)
+  let inn = false;
+  const m2 = m * m;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    const pi = poly[i], pj = poly[j], xi = pi[0], zi = pi[1], xj = pj[0], zj = pj[1];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inn = !inn;
     if (m > 0) {
       const ex = xj - xi, ez = zj - zi, L = ex * ex + ez * ez || 1;
       const t = Math.max(0, Math.min(1, ((x - xi) * ex + (z - zi) * ez) / L));
-      near = Math.min(near, Math.hypot(x - (xi + ex * t), z - (zi + ez * t)));
+      const dx = x - (xi + ex * t), dz = z - (zi + ez * t);
+      if (dx * dx + dz * dz < m2) return false;
     }
   }
-  return inn && (m <= 0 || near >= m);
+  return inn;
 }
 
 /** Pushes a convex, counter-clockwise outline out (or in, when negative) by d. */
@@ -232,4 +236,43 @@ export function growGrid(landPts: [number, number][], land: number[], grow: numb
     for (const [a, b] of N4) { const n: [number, number] = [best![0] + a, best![1] + b], key = `${n[0]},${n[1]}`; if (!seen.has(key) && fits(n[0], n[1])) { seen.add(key); frontier.set(key, n); } }
   }
   return out;
+}
+
+const cityLandCache = new Map<string, { pts: [number, number][]; grid: [number, number][] }>();
+/** The island's land and the city grid, from the districts bought (`bought`) and on sale
+ *  (`sale`, by index in LAND) and how many grid blocks the city has grown (`grow`): the points
+ *  its coast takes in, and the grid's blocks in the order the city grew them. Pure (the town
+ *  draws these, and the game's logic reads the same blocks: logic/lotroles.ts). */
+export function cityLand(bought: number[], grow = 0, sale: number[] = []): { pts: [number, number][]; grid: [number, number][] } {
+  const key = bought.join(",") + "|" + grow + "|" + sale.join(",");
+  const hit = cityLandCache.get(key);
+  if (hit) return hit;
+  const pts: [number, number][] = [];
+  // The ground districts are part of the town's own land: its coast takes in their corners,
+  // so the city is one island with one coastline, one cliff and one railing all round.
+  for (const k of bought) {
+    if (landJoin(k) !== "ground") continue;
+    const sp = landSpot(k, true);
+    for (let a = 0; a < 24; a++) { const an = (a / 24) * Math.PI * 2, c = Math.cos(an), s2 = Math.sin(an), r = distEdge(c, s2) - 2.2; pts.push([sp.x + c * r, sp.z + s2 * r]); }
+  }
+  // (Then round the whole thing off: a soft rounded square round everything, so the island
+  // is a full, rounded shape, never a long point or a wedge.)
+  if (pts.length) {
+    const all = [...pts, ...makeOutline(ISLAND_PAD, [])];
+    const x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), z0 = Math.min(...all.map(p => p[1])), z1 = Math.max(...all.map(p => p[1]));
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, rx = (x1 - x0) / 2, rz = (z1 - z0) / 2;
+    for (let a = 0; a < 64; a++) { const an = (a / 64) * Math.PI * 2, c = Math.cos(an), s2 = Math.sin(an), k = Math.pow(Math.pow(Math.abs(c), 3) + Math.pow(Math.abs(s2), 3), -1 / 3); pts.push([mx + c * rx * k * 0.97, mz + s2 * rz * k * 0.97]); }
+  }
+  // The city grid: the island's land past the town and its districts is laid out in whole
+  // blocks of the town's own street grid, grown street by street out from the town (so every
+  // street joins up), and the coast is drawn round those blocks (never through one).
+  let grid: [number, number][] = [];
+  if (grow > 0) {
+    grid = growGrid(pts, [...bought, ...sale], grow);
+    for (const c of grid) { const { x, z } = cellXZ(c); for (const dx of [-1, 1]) for (const dz of [-1, 1]) pts.push([x + dx * C / 2, z + dz * C / 2]); }
+  }
+  const v = { pts, grid };
+  if (cityLandCache.size > 32) cityLandCache.clear();
+  cityLandCache.set(key, v);
+  return v;
 }

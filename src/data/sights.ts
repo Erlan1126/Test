@@ -18,6 +18,14 @@ const PLACES: Record<string, [string, string, string]> = {
   "th-marina": ["⛵", "Harbor marina", "Sailboats moored along the pier. The Harbor's heart."],
   "th-market": ["🧺", "Harbor market", "Fresh fish and fruit under striped awnings."],
   "th-lighthouse": ["🗼", "Harbor lighthouse", "Red and white, on the Harbor's corner, lit every night."],
+  // (The city grid's quarters' landmarks: render3d/citydistricts.ts.)
+  "th-seafront": ["🗼", "Seafront lighthouse", "Striped red and white on the Seafront's shore, its lamp lit every night."],
+  "th-midtown": ["🏟️", "Midtown stadium", "Floodlights over Midtown's towers: the whole city comes for the big match."],
+  "th-seawheel": ["🎡", "Seafront wheel", "A big wheel by the sea, turning slowly over the beach and the boats."],
+  "th-arts": ["🎭", "Arts Quarter opera house", "White shells like sails over the Arts Quarter: on show nights the whole city dresses up."],
+  // (The Rainbow Tower going up in the Arts Quarter: logic/skytower.ts.)
+  skytower: ["🌈", "Rainbow Tower", "The city's newest tower, going up a few floors at a time."],
+  "th-grove": ["🕰️", "Maple Grove clock tower", "It keeps Maple Grove on time, chiming over the gardens and picket fences."],
   "th-park": ["🌳", "District park", "Lawns, trees and a winding path."],
   "th-lake": ["🦢", "Garden lake", "Rowing boats and swans. Garden Hills is built around it."],
   "th-wheel": ["🎡", "Big wheel", "Turns slowly all day: the best view of Garden Hills."],

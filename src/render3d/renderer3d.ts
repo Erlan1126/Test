@@ -31,12 +31,17 @@ import { facadeFor } from "./facade";
 import { boxFoot, FH, prism } from "./geom";
 import { buildIsland, type IslandAnim } from "./world";
 import { kitVersion } from "./kitmodels";
-import { buildParade, type Parade } from "./parade";
+import { gfxLow, gfxVersion, setGfxLow } from "./quality";
+import { buildParade, type Parade, type ParadeTheme } from "./parade";
+import { buildBigScene, type BigPlace, type BigScene } from "./bigevents";
+import type { BigKind } from "../logic/bigevents";
 import { CITY_LOTS, buildBizCity, lotPos, plotPos, streetFocus, townBounds, type BizCity, type BizStyle } from "./bizcity";
 import { buildRoof, roofFor, type RoofKind } from "./rooftops";
 import { TownRainbow } from "./rainbow";
 import { SkyLife } from "./skylife";
 import { BizJuice } from "./bizjuice";
+import { IsleFallFx } from "./islefall";
+import type { IsleNow } from "../data/isles";
 import { HAS_CITY } from "../edition";
 import { reportError } from "../diag";
 
@@ -136,6 +141,9 @@ export class Renderer3D {
   private envKey = "";
   /** The island whose sky colors are showing (each island has its own sky). */
   private skyTheme = "";
+  /** A later island's look (data/isles.ts): its sky, light, lying snow and what drifts by. */
+  private isle: IsleNow | null = null;
+  private readonly isleFall = new IsleFallFx();
   private skyExtra = "";
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
@@ -210,6 +218,9 @@ export class Renderer3D {
   /** Getting the first island's shaders ready before showing it (see updateIsland). */
   private compiling = false;
   private precompiled = false;
+  /** Buildaroo at launch: the town waits (until this time) for the artist-made models. */
+  private kitWaitUntil = 0;
+  private kitWaiting = false;
   private readonly clouds: THREE.Sprite[] = [];
   /** Birds, balloons and planes passing behind a growing tower. */
   readonly sky = new SkyLife();
@@ -319,6 +330,8 @@ export class Renderer3D {
         "gl_FragColor = vec4(c, 1.0); }",
     }));
     this.envScene.add(this.envSky);
+    // Buildaroo: start unpacking the town's models now, while the rest of the game starts up.
+    if (HAS_CITY) kitVersion();
     // A soft glow on the brightest things (sun glints on glass, lit windows at night).
     // The glow pass draws the scene off screen first; give that image edge smoothing
     // (multisampling) too, or edges turn jagged whenever the glow is on.
@@ -426,6 +439,7 @@ export class Renderer3D {
   resize(low: boolean, scale = 1): void {
     const v = this.view;
     this.low = low;
+    setGfxLow(low);
     // Up to 2x: on a phone it looks the same as 3x for less than half the pixels. The game
     // lowers `scale` by itself if the phone can't keep a smooth frame rate.
     this.dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, low ? 1.5 : 2) * scale);
@@ -733,6 +747,13 @@ export class Renderer3D {
     const dawn = this.introDone || f.shot !== "menu" || skyN > 30 ? 0 : clamp(1 - this.menuTime / DAWN, 0, 1);
     // What else colours the sky right now, so the glass reflection follows it too.
     this.skyExtra = `${dawn > 0 ? Math.round(dawn * 4) : ""}|${f.shot === "over" ? "o" : ""}|${f.tint ? f.tint.join(",") : ""}`;
+    // A later island's own sky: cool over the snow, warm over the canyon and the autumn.
+    this.isle = HAS_CITY ? f.bizCafe?.isle ?? null : null;
+    if (this.isle) {
+      env.skyTop = mixRgb(env.skyTop, this.isle.sky, this.isle.skyK);
+      env.skyBot = mixRgb(env.skyBot, this.isle.sky, Math.min(1, this.isle.skyK * 1.3));
+      this.skyExtra += `|${this.isle.id}${this.isle.round % 2}`;
+    }
     if (dawn > 0) {
       const k = dawn * dawn * (3 - 2 * dawn);
       env.skyTop = mixRgb(env.skyTop, [255, 170, 120], 0.55 * k);
@@ -806,7 +827,7 @@ export class Renderer3D {
     this.placeCamera(fx.shake > 0 && !this.calm ? fx.shake : 0);
     this.updateEnvironment(n);
     // Still preparing the first island's shaders: wait (the scene isn't shown yet).
-    if (this.compiling && !this.shown) return;
+    if ((this.compiling || this.kitWaiting) && !this.shown) return;
     // By day the glow barely shows, so it's skipped there: a cheaper frame.
     if (this.low || env.nf < 0.12) this.gl.render(this.scene, this.cam);
     else {
@@ -880,6 +901,7 @@ export class Renderer3D {
     // Over the business district night is softer, so the town stays bright and readable.
     const nf = this.env.nf * (1 - 0.55 * this.bizK), sunset = Math.max(clamp((n - 18) / 30, 0, 1) * (1 - nf), this.townDusk * this.bizK * 0.8);
     this.sun.color.setRGB(1, 0.97, 0.9).lerp(this.tmpC.setRGB(1, 0.62, 0.38), sunset).lerp(this.tmpC.setRGB(0.55, 0.65, 1), nf);
+    if (this.isle && this.bizK > 0.01) { const [r, g, b] = this.isle.sun, k = this.bizK * (1 - nf); this.sun.color.multiply(this.tmpC.setRGB(lerp(1, r, k), lerp(1, g, k), lerp(1, b, k))); }
     this.sun.intensity = lerp(2.4, 0.95, nf);   // moonlight, not darkness
     const top = this.env.skyTop;
     this.hemi.color.setRGB(top[0] / 255, top[1] / 255, top[2] / 255).lerp(this.tmpC.setRGB(1, 1, 1), 0.5);
@@ -1068,13 +1090,23 @@ export class Renderer3D {
     const lots = f.bizLots ?? [];
     const look = lookFor(f.skin, "normal"), th = f.theme;
     const style: BizStyle = { lawn: th.lawn, rock: th.rockL, dirt: th.dirtL, plaza: th.plaza, road: th.road, leaf: th.leaf[0], trunk: th.trunk, tree: th.tree, glass: look.glass, lit: look.lit[0] ?? "#ffd99a" };
-    const styleKey = `${th.id}|${f.skin.id}|${kitVersion()}`;
+    const styleKey = `${th.id}|${f.skin.id}|${kitVersion()}|${gfxVersion()}`;
+    // At launch the town waits a moment for the artist-made models to unpack, so it is built
+    // once, with them. (It used to be built first from stand-in shapes and then all over again
+    // when the models arrived: on a big town that second build froze the screen for seconds
+    // and briefly held two towns in memory.) If they take too long, it's built without them.
+    if (HAS_CITY && !this.biz && lots.length && kitVersion() === 0) {
+      if (!this.kitWaitUntil) this.kitWaitUntil = performance.now() + 5000;
+      this.kitWaiting = performance.now() < this.kitWaitUntil;
+      if (this.kitWaiting) return;
+    }
+    this.kitWaiting = false;
     if (lots !== this.bizIn || styleKey !== this.bizStyleKey || f.bizCafe !== this.bizCafeIn) {
       this.bizIn = lots;
       this.bizCafeIn = f.bizCafe;
       this.bizStyleKey = styleKey;
       const cafe = f.bizCafe ?? null;
-      const key = JSON.stringify(lots) + styleKey + JSON.stringify(cafe ? { b: cafe.starter?.b, f: cafe.starter?.floors, t: cafe.terrace, c: cafe.contract, d: cafe.done, o: cafe.offered, gt: cafe.ghostTerrace, dc: cafe.decor, rk: cafe.rank, hl: cafe.hall, sn: cafe.season, pl: cafe.placed, ax: cafe.annex, ld: cafe.land, pp: cafe.props, h: cafe.hq ? Object.entries(cafe.hq).map(([k, v]) => [k, v.b.length, v.glass, v.b[0]]) : null } : null);
+      const key = JSON.stringify(lots) + styleKey + JSON.stringify(cafe ? { b: cafe.starter?.b, f: cafe.starter?.floors, t: cafe.terrace, c: cafe.contract, d: cafe.done, o: cafe.offered, gt: cafe.ghostTerrace, dc: cafe.decor, rk: cafe.rank, hl: cafe.hall, sn: cafe.season, pl: cafe.placed, ax: cafe.annex, ld: cafe.land, pp: cafe.props, tw: cafe.tower, h: cafe.hq ? Object.entries(cafe.hq).map(([k, v]) => [k, v.b.length, v.glass, v.b[0]]) : null } : null);
       if (key !== this.bizKey) {
         this.bizKey = key;
         // (The old town is let go only after the new one is in the scene: its materials keep
@@ -1115,6 +1147,7 @@ export class Renderer3D {
     }
     if (!this.biz) return;
     this.paradeLive(dt);
+    this.bigLive(dt);
     const fo = streetFocus(lots);
     this.bizLook.tx = fo.x; this.bizLook.tz = fo.z; this.bizLook.tzoom = fo.zoom;
     // The first visit: a close look at the player's first tower and the Coffee Cart together.
@@ -1124,7 +1157,7 @@ export class Renderer3D {
     // (Rank -4: the City Hall itself, for its level-up celebration.)
     // (Rank -5: a fly-over of the whole town, end to end, for a population milestone.)
     // (Watching the holiday parade: the camera follows the lead float for a few seconds.)
-    const lm = this.paradeLook() ?? (this.bizVisit && performance.now() < this.bizVisit.until ? (this.bizVisit.rank === -4 ? { ...this.biz.spot("hall"), zoom: 2.0 } : this.bizVisit.rank === -5 ? this.flyOver() : this.biz.landmark(this.bizVisit.rank)) : null);
+    const lm = this.paradeLook() ?? this.bigLookAt() ?? (this.bizVisit && performance.now() < this.bizVisit.until ? (this.bizVisit.rank === -4 ? { ...this.biz.spot("hall"), zoom: 2.0 } : this.bizVisit.rank === -5 ? this.flyOver() : this.biz.landmark(this.bizVisit.rank)) : null);
     if (lm) { this.bizLook.tx = lm.x + 0.4; this.bizLook.tz = lm.z + 0.4; this.bizLook.tzoom = lm.zoom ?? 1.8; }
     // A tapped building: the camera comes in close (as close as the first visit's look) and
     // holds it in the open sky above the card, wherever the building is.
@@ -1136,7 +1169,9 @@ export class Renderer3D {
     }
     // A tapped property: the camera glides to it too (a higher island's shows further back).
     const hk = f.bizLive?.selHome, home = hk && si < 0 ? this.biz.homes().find(h => h.key === hk) : undefined;
-    if (home) { this.bizLook.tx = home.x - home.y + 1.2; this.bizLook.tz = home.z - home.y + 1.2; this.bizLook.tzoom = SEL_ZOOM; }
+    // (An empty lot is shown from a little further back: its card shows what each building
+    // there would do for the blocks round it, and the lines reach them.)
+    if (home) { this.bizLook.tx = home.x - home.y + 1.2; this.bizLook.tz = home.z - home.y + 1.2; this.bizLook.tzoom = home.top < 1.5 ? SEL_ZOOM * 0.6 : SEL_ZOOM; }
     // A tapped sight (a city block, a park, a landmark): the camera glides there as well
     // (a little further back: some of them are big).
     const sk = f.bizLive?.selSight, sight = sk && si < 0 && !home ? this.biz.sights().find(s => s.key === sk) : undefined;
@@ -1241,9 +1276,11 @@ export class Renderer3D {
       const L = this.townLook, st = this.env.skyTop, sb = this.env.skyBot;
       L.night = nf; L.dusk = this.townDusk; L.wet = wet;
       // Snow builds up slowly while it snows, and a light cover stays all Winter Lights.
-      const snowTo = this.weather.kind === "snow" ? 1 : f.bizCafe?.season === "winter" ? 0.55 : 0;
+      // (A snowy island keeps a cover of its own all year.)
+      const lying = Math.max(f.bizCafe?.season === "winter" ? 0.55 : 0, this.isle?.snow ?? 0);
+      const snowTo = this.weather.kind === "snow" ? 1 : lying;
       // (Opening the game in winter: the snow is already there, it doesn't fall in first.)
-      if (!this.snowShown) { this.snowShown = true; this.townSnow.value = f.bizCafe?.season === "winter" ? 0.55 : 0; }
+      if (!this.snowShown) { this.snowShown = true; this.townSnow.value = lying; }
       this.townSnow.value += (snowTo - this.townSnow.value) * Math.min(1, dt * 0.5);
       if (Math.abs(snowTo - this.townSnow.value) < 0.002) this.townSnow.value = snowTo;
       L.snow = this.townSnow.value;
@@ -1358,13 +1395,15 @@ export class Renderer3D {
   /** A moment at a business in the town: `buy` a quick squash-and-stretch, `speed` (a speed
    *  milestone) a big bounce with a golden ring and sparkles, `hire` its new manager popping
    *  up by the door. */
-  bizPulse(id: string, kind: "buy" | "speed" | "hire" = "buy"): void {
+  bizPulse(id: string, kind: "buy" | "speed" | "hire" | "first" = "buy"): void {
     const at = this.bizSpot(id);
     if (!this.biz || !at || this.bizK < 0.5) return;
     if (!this.juice) { this.juice = new BizJuice(this.gl.getPixelRatio()); this.scene.add(this.juice.group); }
     const j = this.juice;
     if (kind === "buy") { j.pulse(id); return; }
-    if (kind === "speed") {
+    // (A new game's first sale: the speed milestone's bounce and sparkles, and a little camera kick.)
+    if (kind === "first") this.fx.shake = Math.max(this.fx.shake, 0.45);
+    if (kind === "speed" || kind === "first") {
       j.pulse(id, true);
       j.ringAt3(at.x, at.y + 0.3, at.z);
       j.burst("sparkle", at.x, at.y + at.top * 0.6, at.z, 30);
@@ -1486,7 +1525,8 @@ export class Renderer3D {
   private readonly paradeV = new THREE.Vector3();
   private readonly paradeLookAt = { x: 0, z: 0, zoom: 1.9 };
   /** Starts a parade down the town's streets (once the town is there). */
-  startParade(): void { this.paradeAsk = true; }
+  startParade(theme: ParadeTheme = "holiday"): void { this.paradeAsk = true; this.paradeTheme = theme; }
+  private paradeTheme: ParadeTheme = "holiday";
   /** A parade is on its way (asked for, or going by). */
   paradeOn(): boolean { return this.paradeAsk || !!this.parade; }
   /** The camera follows the lead float for `ms`, then the player has it back. */
@@ -1502,7 +1542,7 @@ export class Renderer3D {
       this.paradeAsk = false;
       if (this.parade) this.parade.dispose();
       const route = biz.paradeRoute(44);
-      this.parade = route.length > 1 ? buildParade(route) : null;
+      this.parade = route.length > 1 ? buildParade(route, this.paradeTheme) : null;
     }
     const p = this.parade;
     if (!p) return;
@@ -1513,6 +1553,78 @@ export class Renderer3D {
       this.paradeFollow = 0;
       biz.paradeQuiet(false);
     }
+  }
+  // ---- The big town events (render3d/bigevents.ts, logic/bigevents.ts) ----
+  private big: BigScene | null = null;
+  private bigAsk: { kind: BigKind; biz: number[]; roofs: number[] } | null = null;
+  /** Puts a big event in the town: `biz` are the businesses involved (indices, as bizScreen
+   *  takes them), `roofs` the properties the storm damaged (indices into bigRoofs()). */
+  bigStart(kind: BigKind, biz: number[], roofs: number[]): void { this.bigAsk = { kind, biz, roofs }; }
+  /** Target k was tapped. */
+  bigDone(k: number): void { this.big?.done(k); }
+  /** The event is over: it packs up and goes. */
+  bigEnd(): void { this.bigAsk = null; this.big?.leave(); this.bigFollow = 0; }
+  /** The camera goes to the event for `ms`, then the player has it back. */
+  bigLook(ms: number): void { this.bigFollow = performance.now() + ms; }
+  private bigFollow = 0;
+  private readonly bigLookV = { x: 0, z: 0, zoom: 1.8 };
+  private bigLookAt(): { x: number; z: number; zoom: number } | null {
+    if (!this.big || performance.now() > this.bigFollow || !this.big.focus(this.bigV)) return null;
+    this.bigLookV.x = this.bigV.x; this.bigLookV.z = this.bigV.z;
+    return this.bigLookV;
+  }
+  /** The properties on the main island (the storm picks its roofs from these). */
+  /** The properties nearest the City Hall on the main island (the storm picks its roofs from
+   *  these, so the damage is together where the camera can show it). */
+  private roofList(): ReturnType<BizCity["homes"]> {
+    if (!this.biz) return [];
+    const h = this.biz.spot("hall");
+    return this.biz.homes().filter(p => Math.abs(p.y) < 0.01).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z)).slice(0, 7);
+  }
+  bigRoofs(): number { return this.roofList().length; }
+  private readonly bigV = new THREE.Vector3();
+  /** Where each target's bubble goes on screen (page px), or null when it isn't showing. */
+  bigPins(n: number): ([number, number] | null)[] {
+    const out: ([number, number] | null)[] = [];
+    const r = this.canvasRect(), v = this.bigV;
+    for (let k = 0; k < n; k++) {
+      if (!this.big || this.bizK < 0.5 || !this.big.anchor(k, v)) { out.push(null); continue; }
+      v.set(BIZ_SLOT.x + v.x, BIZ_SLOT.y + v.y, BIZ_SLOT.z + v.z).project(this.cam);
+      out.push(Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 ? null : [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height]);
+    }
+    return out;
+  }
+  private bigLive(dt: number): void {
+    const biz = this.biz!;
+    if (this.bigAsk) {
+      const ask = this.bigAsk;
+      this.bigAsk = null;
+      if (this.big) this.big.dispose();
+      const place: BigPlace = {
+        biz: ask.biz.map(i => {
+          const db = i >= CITY_LOTS ? biz.bizAt(i) : null;
+          if (db) return { x: db.x, z: db.z, fx: 0, fz: 1, top: db.top, y: db.y };
+          const p = lotPos(i), side = Math.abs(p.a - Math.PI / 2) < 0.01;
+          return { x: p.x, z: p.z, fx: side ? 1 : 0, fz: side ? 0 : 1, top: biz.top(i), y: 0 };
+        }),
+        roofs: (() => { const all = this.roofList(); return ask.roofs.map(k => all[k]).filter(Boolean).map(h => ({ x: h.x, z: h.z, top: h.top, y: h.y })); })(),
+        route: [],
+      };
+      if (ask.kind === "bus") {
+        // (In along the streets, stopping at the point nearest the first shop.)
+        const route = biz.paradeRoute(40), b0 = place.biz[0];
+        if (route.length > 1 && b0) {
+          let best = route.length - 1, bd = Infinity;
+          route.forEach((q, k) => { const d = Math.hypot(q.x - b0.x, q.z - b0.z); if (k >= 6 && d < bd) { bd = d; best = k; } });
+          place.route = route.slice(Math.max(0, best - 14), best + 1);
+        }
+      }
+      this.big = buildBigScene(ask.kind, place);
+    }
+    const b = this.big;
+    if (!b) return;
+    if (b.group.parent !== biz.group) biz.group.add(b.group);
+    if (!b.update(dt, this.env.time)) { b.dispose(); this.big = null; }
   }
   /** Which float is under the finger (page px), or -1. */
   paradeHit(x: number, y: number): number {
@@ -1560,11 +1672,20 @@ export class Renderer3D {
     if (!this.rect || now - this.rectAt > 250) { this.rect = this.gl.domElement.getBoundingClientRect(); this.rectAt = now; }
     return this.rect;
   }
+  /** The city's sights, listed once a frame (each bubble over one used to list them all again). */
+  private sightsAt = -1;
+  private sightsList: ReturnType<BizCity["sights"]> = [];
+  private sightsOf: BizCity | null = null;
+  private sightsNow(): ReturnType<BizCity["sights"]> {
+    if (this.sightsAt !== this.env.time || this.sightsOf !== this.biz) { this.sightsAt = this.env.time; this.sightsOf = this.biz; this.sightsList = this.biz ? this.biz.sights() : []; }
+    return this.sightsList;
+  }
+  private readonly scrV = new THREE.Vector3();
   bizScreen(i: number, height: number): { base: [number, number]; top: [number, number] } | null {
     if (!this.biz || this.bizK < 0.5) return null;
     // (-100 and below: the town's properties.)
     // (-1000 and below: the city's other sights.)
-    const sight = i <= -1000 ? this.biz.sights()[-1000 - i] : null;
+    const sight = i <= -1000 ? this.sightsNow()[-1000 - i] : null;
     if (i <= -1000 && !sight) return null;
     const home = i <= -100 && i > -1000 ? this.biz.homes()[-100 - i] : sight;
     if (i <= -100 && !home) return null;
@@ -1588,7 +1709,7 @@ export class Renderer3D {
     // (Things on a higher island stand that much higher.)
     const y0 = db?.y ?? home?.y ?? land?.y ?? 0;
     const at = (y: number): [number, number] => {
-      const v = new THREE.Vector3(BIZ_SLOT.x + x, BIZ_SLOT.y + y0 + y, BIZ_SLOT.z + z).project(this.cam);
+      const v = this.scrV.set(BIZ_SLOT.x + x, BIZ_SLOT.y + y0 + y, BIZ_SLOT.z + z).project(this.cam);
       return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
     };
     return { base: at(0), top: at(height) };
@@ -1598,8 +1719,8 @@ export class Renderer3D {
   bizResident(): [number, number] | null {
     const p = this.biz && this.bizK >= 0.5 ? this.biz.resident() : null;
     if (!p) return null;
-    const r = this.gl.domElement.getBoundingClientRect();
-    const v = new THREE.Vector3(BIZ_SLOT.x + p.x, BIZ_SLOT.y + p.y + 0.85, BIZ_SLOT.z + p.z).project(this.cam);
+    const r = this.canvasRect();
+    const v = this.scrV.set(BIZ_SLOT.x + p.x, BIZ_SLOT.y + p.y + 0.85, BIZ_SLOT.z + p.z).project(this.cam);
     return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
   }
 
@@ -1927,6 +2048,8 @@ export class Renderer3D {
     fx.drawFlash(p, top, f.shape);
     fx.drawParticles(p);
     this.weather.draw(p, dt, f.showMover && m ? sim.windFor(m.y) : 0, f.shot === "play");
+    // (A later island's snow, leaves or dust, only in clear weather and full graphics.)
+    if (this.isle && !f.low && !gfxLow() && !this.calmMotion) this.isleFall.draw(p, dt, this.weather.kind === "clear" ? this.isle.fall : "", this.bizK);
     if (f.shot === "play" && f.bestFloors > 2) this.drawBestLine(f);
     if (f.shot === "play" && f.ghost) this.drawGhost(f, f.ghost);
     if (f.shot === "play") drawLandmarkLabel(p, landmarkIndex(sim.meters) + 1, 1, f.hudBottom);

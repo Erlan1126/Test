@@ -71,6 +71,16 @@ el guardado de direcciones IP desactivado. Nunca se comparten ni se venden. Si n
 conexión, unos pocos errores recientes esperan en tu dispositivo hasta poder enviarse; en
 Ajustes hay un botón "Copiar informe de errores" si quieres enviar uno a soporte tú mismo.
 
+## Comentarios que nos envías
+
+Ajustes → Enviar comentarios (también en Yo → Perfil) nos envía una nota que escribes tú. Con
+ella van qué tan grave dijiste que era el problema, la versión de la app, el modelo del
+teléfono y la versión del sistema, tu nivel del Ayuntamiento y el número de isla, el ajuste de
+gráficos, el idioma, la pantalla que estaba abierta y los últimos errores en este dispositivo.
+Un nombre solo va si lo escribes. Un id aleatorio creado para esto (no tu id de jugador) nos
+permite distinguir notas de teléfonos distintos. Las notas se guardan en nuestro servidor
+hasta que las atendemos, y nunca se comparten ni se venden.
+
 ## Estadísticas de juego anónimas
 
 Para equilibrar el juego (qué tan difíciles son las torres, qué tan rápido llegan las

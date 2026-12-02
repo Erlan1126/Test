@@ -3,8 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { defaultSave } from "../src/logic/save";
 import { BUSINESSES, DAILY_REWARDS, PAY_K } from "../src/data/tycoon";
-import { dailyMayOpen, FRESH_CALM_MS, GATE_HALL, gateOpen, nextGateHall } from "../src/logic/gates";
-import { costOf, dailyReward, hallLevel, openPay, payOf, perSecond, rateView, startOpening, startRush, buyLevels, OPENING_MULT } from "../src/logic/tycoon";
+import { bestAffordable, dailyMayOpen, FRESH_CALM_MS, GATE_HALL, gateOpen, nextGateHall, VIP_STAY_MS, VISITOR_GAP_MS, visitorMayCome } from "../src/logic/gates";
+import { costOf, dailyReward, hallLevel, openPay, payOf, perSecond, rateView, runOnce, startOpening, startRush, buyLevels, tick, OPENING_MULT } from "../src/logic/tycoon";
+import { TERRACE_PRICE } from "../src/logic/builds";
 import { cityEventEndsAt } from "../src/logic/cityevent";
 import { townText } from "../src/logic/townname";
 import { Backoff } from "../src/online";
@@ -27,14 +28,70 @@ describe("features open one City Hall level at a time", () => {
     expect(nextGateHall(s)).toBe(2);
   });
 
-  it("opens daily rewards, golden customers and quests at level 2, the rest at level 3", () => {
+  it("opens daily rewards, golden customers and quests at level 2, the rest of the early extras at level 3", () => {
     const s = at(2);
     expect(["daily", "golden", "quests"].every(g => gateOpen(s, g as "daily"))).toBe(true);
     expect(["event", "team", "album", "season"].some(g => gateOpen(s, g as "event"))).toBe(false);
     expect(nextGateHall(s)).toBe(3);
     const s3 = at(3);
-    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s3, g)).toBe(true);
-    expect(nextGateHall(s3)).toBeUndefined();
+    // (The mid-game's surprises wait for level 7, where the levels start taking a day or more:
+    // the Arts Quarter, the rare visitors and the Rainbow Tower.)
+    const mid = ["arts", "rare", "tower"];
+    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s3, g)).toBe(!mid.includes(g));
+    expect(nextGateHall(s3)).toBe(7);
+    const s7 = at(7);
+    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s7, g)).toBe(true);
+    expect(nextGateHall(s7)).toBeUndefined();
+  });
+});
+
+describe("a new game's first 30 seconds", () => {
+  // (The town's intro, ui/tycoon.ts quickStart: no note and no tour, the hand points at the
+  // Coffee Cart at once, and each tap there sells.)
+  it("pays two taps on the Coffee Cart within seconds, with the next goal still ahead", () => {
+    const s = defaultSave();
+    s.tycoon.levels.coffee ||= 1;
+    s.tycoon.last = T0;
+    expect(runOnce(s, "coffee", T0)).toBe(true);
+    expect(startOpening(s, T0)).toBe(true);
+    tick(s, T0 + 3500);
+    const first = s.tycoon.coins;
+    expect(first).toBeGreaterThan(0);
+    expect(runOnce(s, "coffee", T0 + 5000)).toBe(true);
+    tick(s, T0 + 8500);
+    expect(s.tycoon.coins).toBeGreaterThan(first);
+    // The café terrace (the next goal) takes a few more sales, and nothing extra opens meanwhile.
+    expect(s.tycoon.coins).toBeLessThan(TERRACE_PRICE);
+    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s, g)).toBe(false);
+  });
+});
+
+describe("visitors (VIPs, food critics, power cuts)", () => {
+  // (Playtests: at City Hall level 1 they took over the guide from minute 10.)
+  it("come from City Hall level 2, after the first steps, one every few minutes", () => {
+    expect(visitorMayCome(at(1), 0, T0)).toBe(false);
+    const s = at(2);
+    expect(visitorMayCome(s, 0, T0)).toBe(true);
+    expect(visitorMayCome(s, T0, T0 + VISITOR_GAP_MS - 1)).toBe(false);
+    expect(visitorMayCome(s, T0, T0 + VISITOR_GAP_MS)).toBe(true);
+    s.tycoon.tips = 2;
+    expect(visitorMayCome(s, 0, T0)).toBe(false);
+    expect(VISITOR_GAP_MS).toBeGreaterThanOrEqual(3 * 60e3);
+    expect(VIP_STAY_MS).toBeGreaterThanOrEqual(15e3);
+  });
+});
+
+describe("the guide while saving up", () => {
+  it("points at the biggest earner the player can afford a level of, or nothing when broke", () => {
+    const s = defaultSave();
+    s.tycoon.levels.coffee = 5;
+    s.tycoon.levels.flowers = 1;
+    s.tycoon.coins = 0;
+    expect(bestAffordable(s)).toBeUndefined();
+    s.tycoon.coins = costOf(BUSINESSES[0], 5, 1);
+    expect(bestAffordable(s)?.id).toBe("coffee");
+    s.tycoon.coins = 1e6;
+    expect(bestAffordable(s)?.id).toBe("flowers");
   });
 });
 
