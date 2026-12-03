@@ -99,6 +99,8 @@ store's own testing tracks.
          **Skyrise iPhone app → TestFlight**. Codemagic reads `codemagic.yaml`, signs the
          app and uploads it to TestFlight. It appears there 10–30 minutes after the build
          turns green.
+      4. Optional: see each build's result next to the commit on GitHub. Steps in
+         `launch/CODEMAGIC_STATUS.md` (a GitHub token, one Codemagic variable, two lines).
 - [ ] Install **TestFlight** on your iPhone, add yourself as an internal tester, and play it.
 - [ ] Business → **Agreements**: accept the Paid Apps Agreement and add bank and tax info.
 - [ ] Create the 6 Sky Crystal packs (consumable) from `app-store.md`.

@@ -46,6 +46,7 @@ import { Renderer3D, webglAvailable } from "./render3d/renderer3d";
 import { deviceTier, readDeviceHints, slowFrames } from "./render3d/quality";
 import { flushDiag, reportError, reportPerf, setDiagState } from "./diag";
 import { flushStats, statsOpen, statsTower, track } from "./stats";
+import { trackFunnel } from "./funnel";
 import { GAME_NAME, HAS_CITY, playerStarted } from "./edition";
 import { cityEventEndsAt } from "./logic/cityevent";
 import { bestRun, dropGrid, type Drop } from "./logic/dailycard";
@@ -307,6 +308,7 @@ export class App implements DailyHost {
     this.persist();
     this.tutorial = !this.save.tutorialDone;
     statsOpen(this.save.profile.towers);
+    trackFunnel(hallLevel(this.save), hallLevel(this.save) === 1 && !playerStarted(this.save));
     setDiagState(() => `${this.state}${HAS_CITY && this.tycoon.inCity ? " city" : ""}`);
     // Game Center (iPhone): sign in quietly a moment after launch, then send what's earned.
     if (gameCenterAvailable()) setTimeout(() => void gameCenterSignIn().then(ok => { if (ok) void gameCenterSync(this.save, 0, 0); }), 2500);
@@ -3143,6 +3145,7 @@ export class App implements DailyHost {
     this.tycoon.rankQuiet();
     this.persist();
     track("hall_level", { level: lv }, false);
+    trackFunnel(hallLevel(s), false);
     this.hallParty = true;
     this.hallHold = { hall: from, rank: rankFrom };
     this.tycoon.partyStart();

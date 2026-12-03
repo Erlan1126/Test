@@ -84,6 +84,13 @@ up by this install, which is not your player id and isn't linked to your nicknam
 device or anything else, plus the app version and the game's language. They're kept in
 summary form (the newest 300,000) and are never shared or sold.
 
+Buildaroo also sends a short progress note, once each, the first time your City Hall reaches
+each level (1 to 10) and if you come back on the 1st, 3rd or 7th day after you first played.
+It carries only that milestone, the number of days since you first played and another
+random id made up by this install (not your player id, and not linked to anything else),
+with the same app version and phone model as the technical reports above. The newest 200,000
+are kept, and they're never shared or sold.
+
 ## Challenge links
 
 When you tap "Challenge a friend", the tower you share (its height, people, floors, how

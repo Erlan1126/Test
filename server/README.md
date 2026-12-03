@@ -113,6 +113,13 @@ phone, first and last seen) plus frame-rate summaries. The daily fix list
 (`scripts/fix-list.mjs --diag https://<your worker>/diag/report --key YOUR-PASSWORD`) ranks
 those errors together with the testers' bug reports. Needs a redeploy.
 
+Its `funnel` part is Buildaroo's progress funnel (src/funnel.ts): per City Hall level 1–10,
+how many different installs reached it for the first time in that window (`installs`; those
+already playing before this was tracked are counted apart as `late`), and how many came back
+on day 1, 3 and 7 (`returns`). The same table is printed by Actions → Diagnostics. Progress
+rows keep their own cap (the newest 200,000) and aren't trimmed with the error reports.
+`schema.sql` only adds an index for it (safe to run again; the deploy does that).
+
 ## Buildaroo: the weekly contest (new, needs the table and a redeploy)
 
 "Most grown this week": every shared town's score is the people it gained since Monday

@@ -1,4 +1,5 @@
-# Prints a summary of the anonymous crash and frame-rate reports from players' phones.
+# Prints a summary of the anonymous crash and frame-rate reports from players' phones, and
+# the progress funnel (how many installs reached each City Hall level, and came back).
 # Run it from Actions > Diagnostics > Run workflow; the summary is in the run's page.
 name: Diagnostics
 
@@ -33,6 +34,9 @@ jobs:
           {
             q "Errors in the last 14 days (most common first)" "SELECT COUNT(*) AS n, msg, MAX(v) AS version, MAX(dev) AS device FROM diag WHERE kind='error' AND at > $SINCE GROUP BY msg ORDER BY n DESC LIMIT 30"
             q "Frame rate by device (last 14 days)" "SELECT dev AS device, COUNT(*) AS towers, ROUND(AVG(json_extract(data,'$.fps')),1) AS avg_fps, ROUND(AVG(json_extract(data,'$.slow')),1) AS slow_frames, ROUND(AVG(json_extract(data,'$.worst')),0) AS worst_ms, MAX(json_extract(data,'$.gfx')) AS graphics FROM diag WHERE kind='perf' AND at > $SINCE GROUP BY dev ORDER BY towers DESC LIMIT 30"
+            echo; echo "## Buildaroo progress funnel (anonymous, last 14 days)"
+            echo "Different installs that reached each City Hall level for the first time, or came back on day 1, 3 or 7 after they first played. already_playing: installs that were playing before this was tracked (not part of the funnel)."
+            q "Progress funnel" "SELECT CASE WHEN msg LIKE 'hall%' THEN 'City Hall level ' || substr(msg, 5) ELSE 'Came back on day ' || substr(msg, 4) END AS milestone, COUNT(DISTINCT CASE WHEN json_extract(data,'$.late') IS NULL THEN json_extract(data,'$.install') END) AS new_players, COUNT(DISTINCT CASE WHEN json_extract(data,'$.late') THEN json_extract(data,'$.install') END) AS already_playing FROM diag WHERE kind='progress' AND at > $SINCE GROUP BY msg ORDER BY msg LIKE 'day%', CAST(replace(replace(msg, 'hall', ''), 'day', '') AS INTEGER)"
             echo; echo "## How people play (anonymous stats, last 14 days)"
             q "Players and towers per day" "SELECT date(at/1000,'unixepoch') AS day, COUNT(DISTINCT install) AS players, SUM(kind='tower') AS towers FROM stats WHERE at > $SINCE GROUP BY day ORDER BY day DESC LIMIT 14"
             q "How tall towers get (Classic)" "SELECT CASE WHEN f < 10 THEN 'a: under 10 floors' WHEN f < 25 THEN 'b: 10-24' WHEN f < 50 THEN 'c: 25-49' WHEN f < 100 THEN 'd: 50-99' WHEN f < 200 THEN 'e: 100-199' ELSE 'f: 200+' END AS floors, COUNT(*) AS towers FROM (SELECT json_extract(data,'$.floors') AS f FROM stats WHERE kind='tower' AND json_extract(data,'$.mode')='classic' AND at > $SINCE) GROUP BY floors ORDER BY floors"

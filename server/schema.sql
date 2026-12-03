@@ -56,6 +56,10 @@ CREATE TABLE IF NOT EXISTS diag (
   msg TEXT NOT NULL DEFAULT '',
   data TEXT NOT NULL DEFAULT '{}'
 );
+-- Kind "progress" rows are anonymous milestones (src/funnel.ts): a random install id, the
+-- City Hall level reached or the day returned. They have their own cap of 200,000 rows.
+-- (An index only, so running this file again on an existing database is safe.)
+CREATE INDEX IF NOT EXISTS diag_kind ON diag (kind, at);
 
 -- Ghosts to race: when a player's best on a board improves, how fast that tower grew
 -- (the game tick at which it reached each floor), worked out by the server's replay.

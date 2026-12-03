@@ -92,6 +92,13 @@ id de jugador ni está vinculado a tu apodo, partida, dispositivo ni nada más, 
 versión de la app y el idioma del juego. Se guardan en forma resumida (las 300.000 más
 recientes) y nunca se comparten ni se venden.
 
+Buildaroo también envía una breve nota de progreso, una sola vez cada una, la primera vez que
+tu Ayuntamiento llega a cada nivel (del 1 al 10) y si vuelves el 1.º, 3.º o 7.º día después de
+jugar por primera vez. Solo lleva ese hito, los días desde que jugaste por primera vez y otro
+id aleatorio creado por esta instalación (no es tu id de jugador ni está vinculado a nada
+más), con la misma versión de la app y modelo de teléfono que los informes técnicos. Se
+guardan las 200.000 más recientes y nunca se comparten ni se venden.
+
 ## Enlaces de reto
 
 Cuando tocas "Reta a un amigo", la torre que compartes (su altura, personas, pisos, a qué

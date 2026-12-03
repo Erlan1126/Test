@@ -42,8 +42,27 @@ import { CONTEST_KEEP_WEEKS, CONTEST_TOP, contestDelta, contestPrize, contestWee
 // Must match CRYSTAL_PACKS in src/data/premium.ts.
 const PRODUCTS = ["crystals_200", "crystals_650", "crystals_1250", "crystals_2600", "crystals_8000", "crystals_14000"];
 const PLAYER = /^[A-Za-z0-9-]{8,64}$/;
-/** What /diag keeps: errors, frame rates, and testers' notes from "Send feedback". */
-const DIAG_KINDS = ["error", "perf", "feedback"];
+/** What /diag keeps: errors, frame rates, testers' notes from "Send feedback", and anonymous
+ *  progress milestones (src/funnel.ts). */
+const DIAG_KINDS = ["error", "perf", "feedback", "progress"];
+/** Progress milestones: City Hall levels reached for the first time, and day 1/3/7 returns. */
+const PROGRESS_HALL_MAX = 10;
+const PROGRESS_DAYS = [1, 3, 7];
+const PROGRESS_MSG = new Set([...Array.from({ length: PROGRESS_HALL_MAX }, (_, i) => `hall${i + 1}`), ...PROGRESS_DAYS.map(d => `day${d}`)]);
+/** How many progress rows are kept (newest first); other machine reports keep 20,000 rows. */
+const PROGRESS_KEEP = 200000;
+
+/** A progress milestone as stored, or null when it isn't one we know (it's then dropped). */
+function cleanProgress(it) {
+  const msg = String(it?.msg ?? "");
+  const install = String(it?.data?.install ?? "");
+  if (!PROGRESS_MSG.has(msg) || !/^[A-Za-z0-9-]{8,40}$/.test(install)) return null;
+  const day = Math.max(0, Math.min(10000, Math.floor(Number(it.data.day) || 0)));
+  const data = { install, day };
+  if (msg.startsWith("hall")) data.level = Number(msg.slice(4));
+  if (it.data.late === true) data.late = true;
+  return { kind: "progress", msg, data };
+}
 
 export default {
   async fetch(request, env) {
@@ -370,19 +389,26 @@ async function rankings(request, url, env, now) {
   // last errors). It's the same anonymous table; a name is only there if the tester typed one.
   if (url.pathname === "/diag" && request.method === "POST") {
     const body = await request.json().catch(() => null);
-    const items = Array.isArray(body?.items) ? body.items.slice(0, 10) : [];
+    const items = (Array.isArray(body?.items) ? body.items.slice(0, 10) : [])
+      .map(it => it?.kind === "progress" ? cleanProgress(it) : it).filter(it => it !== null);
     const v = String(body?.v ?? "").slice(0, 24), dev = String(body?.dev ?? "").slice(0, 160);
     const stmts = items.map(it => db.prepare("INSERT INTO diag (at, kind, v, dev, msg, data) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(now, DIAG_KINDS.includes(it?.kind) ? it.kind : "error", v, dev, String(it?.msg ?? "").slice(0, 300), JSON.stringify(it?.data ?? {}).slice(0, it?.kind === "feedback" ? 4000 : 1500)));
     if (stmts.length) await db.batch(stmts);
-    // (Testers' own notes from "Send feedback" are kept; only machine reports are trimmed.)
-    if (Math.random() < 0.02) await db.prepare("DELETE FROM diag WHERE kind != 'feedback' AND id <= (SELECT MAX(id) - 20000 FROM diag)").run();
+    // (Testers' own notes from "Send feedback" are kept; only machine reports are trimmed.
+    // Progress milestones are sent once per install, so they have their own, larger cap and
+    // a burst of errors can't push them out.)
+    if (Math.random() < 0.02) {
+      await db.prepare("DELETE FROM diag WHERE kind NOT IN ('feedback', 'progress') AND id <= (SELECT MAX(id) - 20000 FROM diag)").run();
+      await db.prepare("DELETE FROM diag WHERE kind = 'progress' AND at <= (SELECT at FROM diag WHERE kind = 'progress' ORDER BY at DESC LIMIT 1 OFFSET ?)").bind(PROGRESS_KEEP).run();
+    }
     return json({ ok: true });
   }
 
   // The studio's view of those reports, for the daily fix list (scripts/fix-list.mjs):
   // each distinct error per game and version, how often, on how many kinds of phone, and
-  // when it was first and last seen. Same studio key as /stats/report; without one it's off.
+  // when it was first and last seen; frame rates; testers' notes; and the progress funnel.
+  // Same studio key as /stats/report; without one it's off.
   if (url.pathname === "/diag/report" && request.method === "GET") {
     const key = env.STATS_KEY, given = request.headers.get("x-stats-key") ?? "";
     if (!key || given.length !== key.length || !(await sha256(given) === await sha256(key))) return json({ error: "not found" }, 404);
@@ -397,8 +423,22 @@ async function rankings(request, url, env, now) {
     const feedback = (await db.prepare(
       "SELECT at, v, dev, msg, data FROM diag WHERE kind = 'feedback' AND at >= ? ORDER BY at DESC LIMIT 500").bind(since).all()).results ?? [];
     const game = v => String(v).split(" ")[0];
+    // The funnel: per milestone, how many different installs reached it in the window
+    // (installs that were already playing when milestones started are counted apart, as "late").
+    const prog = (await db.prepare(
+      "SELECT msg, CASE WHEN json_extract(data, '$.late') THEN 1 ELSE 0 END AS late, COUNT(DISTINCT json_extract(data, '$.install')) AS n " +
+      "FROM diag WHERE kind = 'progress' AND at >= ? GROUP BY msg, late").bind(since).all()).results ?? [];
+    const reached = (msg, late = 0) => prog.find(r => r.msg === msg && r.late === late)?.n ?? 0;
+    const lateInstalls = (await db.prepare(
+      "SELECT COUNT(DISTINCT json_extract(data, '$.install')) AS n FROM diag WHERE kind = 'progress' AND at >= ? AND json_extract(data, '$.late')").bind(since).first())?.n ?? 0;
+    const funnel = {
+      hall: Array.from({ length: PROGRESS_HALL_MAX }, (_, i) => ({ level: i + 1, installs: reached(`hall${i + 1}`), late: reached(`hall${i + 1}`, 1) })),
+      returns: Object.fromEntries(PROGRESS_DAYS.map(d => [`day${d}`, reached(`day${d}`)])),
+      lateInstalls,
+    };
     return json({
       days,
+      funnel,
       errors: (results ?? []).map(r => ({ game: game(r.v), v: r.v, kind: r.kind, msg: r.msg, where: r.at_where ?? "", n: r.n, devices: r.devices, first: new Date(r.first).toISOString(), last: new Date(r.last).toISOString() })),
       perf: perf.map(r => ({ game: game(r.v), v: r.v, n: r.n, fps: r.fps == null ? null : Math.round(r.fps), slow: r.slow })),
       feedback: feedback.map(r => {

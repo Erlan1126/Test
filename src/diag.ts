@@ -7,7 +7,7 @@ import { EDITION } from "./edition";
 import { isNative } from "./native";
 import { setStatsVersion } from "./stats";
 
-interface Item { kind: "error" | "perf"; msg: string; data?: Record<string, unknown> }
+interface Item { kind: "error" | "perf" | "progress"; msg: string; data?: Record<string, unknown> }
 
 const KEEP = "skyrise.diag";
 const queue: Item[] = [];
@@ -49,14 +49,19 @@ function add(item: Item): void {
     if (recent.length > 20) recent.shift();
   }
   queue.push(item);
-  if (queue.length > 30) queue.shift();
+  // Too much waiting: drop the oldest frame-rate or error report, never a progress milestone
+  // (each is sent only once per install; see src/funnel.ts).
+  while (queue.length > 30) {
+    const i = queue.findIndex(q => q.kind !== "progress");
+    queue.splice(i < 0 ? 0 : i, 1);
+  }
   keep();
 }
 
 /** Errors wait in storage until they're sent, so one that comes just before the app is
  *  closed (or crashes) is still sent the next time it opens. */
 function keep(): void {
-  try { localStorage.setItem(KEEP, JSON.stringify(queue.filter(i => i.kind === "error"))); } catch { /* storage full or blocked */ }
+  try { localStorage.setItem(KEEP, JSON.stringify(queue.filter(i => i.kind === "error" || i.kind === "progress"))); } catch { /* storage full or blocked */ }
 }
 
 export function initDiag(): void {
@@ -93,6 +98,12 @@ export function reportError(e: unknown): void {
 /** How a tower ran: frames per second, frames slower than 1/30 s, and the worst frame. */
 export function reportPerf(data: { fps: number; slow: number; worst: number; floors: number; gfx: string }): void {
   if (SERVER_URL) add({ kind: "perf", msg: "tower", data });
+}
+
+/** An anonymous progress milestone (src/funnel.ts): a City Hall level reached for the first
+ *  time, or a return on day 1, 3 or 7. Sent a little later with the other reports. */
+export function reportProgress(msg: string, data: Record<string, unknown>): void {
+  if (SERVER_URL) add({ kind: "progress", msg, data });
 }
 
 /** Sends what's waiting (quietly keeps it if there's no connection). */
