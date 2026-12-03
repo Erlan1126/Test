@@ -8,6 +8,7 @@ import { BUSINESSES } from "../data/tycoon";
 import { districtShop } from "./districtbiz";
 import { kitInstancer, kitPlace, kitPlaceH, kitVersion } from "./kitmodels";
 import * as THREE from "three";
+import { roleSign, type BoardAt } from "./rolesign";
 import { castShadows, lawnTexture, mergeStatic } from "./world";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildBlock, type BizBlock } from "./block";
@@ -87,6 +88,8 @@ export interface BizLive {
   power: string;
   /** A message in a bottle is floating in at the beach (tap it for a gift). */
   bottle?: boolean;
+  /** The role picked in the open card's lot chooser (its "for sale" board shows it). */
+  selRole?: string;
 }
 
 /** The district is a little town of city blocks on a grid (streets along the world axes, so
@@ -601,7 +604,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const bendPts = new Set<THREE.Material>([curb, walk, ...Object.values(walkD)]);
   // The same real lawn as the tower's island: sunny and lush patches, mowing stripes and
   // thousands of blades, laid flat in world units so it never stretches.
-  const lawnTex = lawnTexture({ id: isle?.ground === "snow" ? "snow" : isle?.ground === "sand" ? "desert" : "meadow", lawn: st.lawn } as unknown as Parameters<typeof lawnTexture>[0]);
+  const lawnTex = lawnTexture({ id: isle?.ground === "snow" ? "snow" : isle?.ground === "sand" ? "desert" : "meadow", lawn: st.lawn, tropic: isle?.ground === "tropic" ? isle.sand : undefined } as unknown as Parameters<typeof lawnTexture>[0]);
   lawnTex.wrapS = lawnTex.wrapT = THREE.RepeatWrapping; lawnTex.userData.own = true;
   const verge = own(std("#ffffff", { roughness: 0.95, map: lawnTex }));
   // (A touch deeper and less saturated than the lawn's own colour: a real, kept lawn.)
@@ -613,6 +616,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   pave.userData.planar = 1 / 2.4;
   streetUV.set(pave, 1 / 2.4);
   const water = isleWater(own(std("#5fc2ff", { roughness: 0.14, metalness: 0.0, emissive: 0x2a6fbf, emissiveIntensity: 0.06 })));
+  fx.waterTint(new THREE.Color(isle?.water ?? "#000000"), isle?.ground === "tropic" ? 0.6 : 0);
   fx.ground(verge); fx.ground(grass); fx.ground(grass2); fx.ground(earth, 0.6); fx.water(water);
   fx.street(road); fx.street(walk); fx.street(pave); fx.street(curb);
   for (const m of Object.values(walkD)) fx.street(m);
@@ -2239,6 +2243,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   /** Every home, block of flats and office in town (and in the districts): where it stands
    *  and how tall it is, for the rent bubbles over them. */
   const homeSpots: { x: number; z: number; top: number; key: string; y: number }[] = [];
+  /** The lots for sale: where each one's board stands (it shows the role picked: rolesign.ts). */
+  const saleBoards = new Map<string, BoardAt>();
+  const showSign = roleSign(g);
   const homeAt = (x: number, z: number, top: number, key = "", y = 0) => { homeSpots.push({ x, z, top: top + 0.2, key, y }); };
   const genKit: GenKit = { mats, lawn: grass2, pave, metal, slab: roundSlab };
   const propLv = (key: string) => Math.max(1, Math.min(5, cafe.props?.[key] ?? 1));
@@ -2622,6 +2629,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         const rank = emptyRank.get(gkey) ?? 0, kind: FillKind = rank < lotsFree ? "sale" : rank < lotsFree + 2 ? "site" : fillerAt(cell[0], cell[1]);
         homeAt(x, z, kind === "sale" ? 1.0 : 0.5, gkey);
         fillLot(P, kind, h, fillKit);
+        if (kind === "sale") saleBoards.set(gkey, { x, z, rot: lg.rotation.y });
       }
       // A lot built as a park or a shop (logic/lotroles.ts): a park that grows from a pocket
       // park to a grand park with a statue, or a shop that grows into offices.
@@ -4786,6 +4794,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     look(l) { fx.look(l); Object.assign(look, l); },
     beach: () => beachSpot,
     update(t, night, live) {
+      showSign(live.selHome ? saleBoards.get(live.selHome) ?? null : null, live.selRole ?? "");
       const dt = Math.min(0.1, last ? t - last : 0.016);
       last = t;
       fx.time.value = t;

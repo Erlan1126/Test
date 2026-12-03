@@ -3211,6 +3211,7 @@ export class App implements DailyHost {
   private stormUntil = 0;
   bigRain(ms: number): void { this.stormUntil = Date.now() + ms; this.townWeather(); window.setTimeout(() => this.townWeather(), ms + 100); }
   visitLandmark(rank: number, ms: number): boolean { return this.renderer instanceof Renderer3D ? this.renderer.visitLandmark(rank, ms) : false; }
+  camGliding(): boolean { return this.renderer instanceof Renderer3D && this.renderer.camGliding(); }
   weatherNow(): string { return this.renderer.weather.kind; }
   bizTalk(k: number): void { if (this.renderer instanceof Renderer3D) this.renderer.bizTalk(k); }
   bizDesigns(): string[] { return this.renderer instanceof Renderer3D ? this.renderer.bizDesigns() : []; }

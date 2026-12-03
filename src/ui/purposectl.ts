@@ -76,6 +76,8 @@ export class PurposeCtl {
       if (empty) this.links.show(selectedProp, this.targets(selectedProp, this.role), this.role, "preview");
     }
     renderNeeds(s, $("tcy-needs"), this.h.inCity() && this.h.calm());
+    // (While a placement's "+3%" bubbles play, the chip fades out of their way.)
+    $("tcy-needs").classList.toggle("nd-away", this.links.bursting);
     // Now and then, a few residents walk from their homes to a shop near them.
     if (now - this.walkAt > 24000 && this.h.inCity() && this.h.calm() && !stillMotion() && !gfxLow() && !this.links.busy) {
       this.walkAt = now;

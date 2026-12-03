@@ -35,6 +35,8 @@ export interface TownFx {
   lamps(p: THREE.Vector3[]): void;
   /** Where the shoreline is (world z): the sea gets deeper away from it. */
   shore(z: number): void;
+  /** A later island's own water colour (linear rgb), mixed in by `k` (0: the usual sea). */
+  waterTint(c: THREE.Color, k: number): void;
   ground(m: THREE.MeshStandardMaterial, strength?: number): void;
   street(m: THREE.MeshStandardMaterial): void;
   water(m: THREE.MeshStandardMaterial, sea?: boolean): void;
@@ -63,7 +65,7 @@ float fxLamps(vec3 w) {
 }`;
 
 const HEAD = /* glsl */ `uniform float uFxT; uniform float uFxM; uniform float uFxNight; uniform float uFxDusk; uniform float uFxWet; uniform float uFxSnow;
-uniform vec3 uFxSkyTop; uniform vec3 uFxSkyBot; uniform vec3 uFxSun; uniform vec3 uFxLamps[${MAX_LAMPS}]; uniform int uFxLampN; uniform float uFxShore;
+uniform vec3 uFxSkyTop; uniform vec3 uFxSkyBot; uniform vec3 uFxSun; uniform vec3 uFxLamps[${MAX_LAMPS}]; uniform int uFxLampN; uniform float uFxShore; uniform vec4 uFxWaterTint;
 varying vec3 vFxW;`;
 
 const LAMP = "vec3(1.0, 0.72, 0.38)";
@@ -77,6 +79,7 @@ export function townFx(calm: boolean): TownFx {
     uFxSun: { value: new THREE.Vector3(0.35, 0.6, -1).normalize() },
     uFxLamps: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector3()) }, uFxLampN: { value: 0 },
     uFxShore: { value: 0 },
+    uFxWaterTint: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   /** Adds the shared uniforms and the world position, then this material's own changes. */
   const hook = (m: THREE.Material, key: string, fn: (s: THREE.WebGLProgramParametersWithUniforms) => void, k?: Record<string, { value: unknown }>) => {
@@ -118,6 +121,7 @@ export function townFx(calm: boolean): TownFx {
       U.uFxLampN.value = n;
     },
     shore(z) { U.uFxShore.value = z; },
+    waterTint(c, k) { U.uFxWaterTint.value.set(c.r, c.g, c.b, k); },
 
     ground(m, strength = 1) {
       hook(m, "fxground" + strength, s => {
@@ -208,6 +212,8 @@ float fxWave(vec2 p, float t) {
     vec3 wc = mix(shallow, mid, smoothstep(0.0, 0.35, depth));
     wc = mix(wc, deep, smoothstep(0.3, 1.0, depth));
     float wind = fxNoise(vFxW.xz * vec2(0.07, 0.22) + vec2(uFxT * uFxM * 0.01, 0.0)) * 0.7 + fxNoise(vFxW.xz * vec2(0.2, 0.6)) * 0.3;
+    // (A later island's water: the same depths, toward its own colour; strongest in the shallows.)
+    wc = mix(wc, uFxWaterTint.rgb * mix(1.0, 0.45, depth), uFxWaterTint.a * mix(1.0, 0.6, depth));
     wc *= mix(0.88, 1.1, wind * uFxSea + 0.5 * (1.0 - uFxSea));
     diffuseColor.rgb = wc * 0.85;
     float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
