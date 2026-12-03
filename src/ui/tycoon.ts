@@ -84,6 +84,7 @@ import { PhotoMode } from "./photo";
 import { ShareCard } from "./sharecard";
 import { popupFree } from "./popupqueue";
 import { PurposeCtl } from "./purposectl";
+import { fundProject, projectCard, projectRows, projectStep } from "./dprojui";
 import { fillerAt } from "../render3d/lotfill";
 import { bizPurpose, buildLabel, firstLotLine, propPurpose, roleTiles, ROLE_ICON, sightPurpose } from "./purposeui";
 import { needText } from "./needs";
@@ -354,6 +355,8 @@ export class TycoonUI {
       get save() { return ui.save; }, bizScreen: (i, h) => this.host.bizScreen(i, h), bizHomes: () => this.host.bizHomes(),
       selectProp: k => this.selectProp(k), inCity: () => this.inCity && HAS_CITY,
       calm: () => !this.selected && !this.selectedProp && !this.selectedSight && !openModalEl() && !document.body.classList.contains("tabs-open"),
+      persist: () => this.host.persist(), openBuild: () => this.openBuild(),
+      collected: text => { this.host.sound.purchase(); vibrate(this.save.settings.vibrate, [15, 30, 15]); toast(text); this.render(); },
     });
     $("photo-go").addEventListener("click", () => { this.host.sound.click(); this.photoMode(); });
     this.shareCard = new ShareCard(this.host);
@@ -1358,6 +1361,8 @@ export class TycoonUI {
       const need = cityNeeds(s)[0];
       if (need && !need.hall) { const w = needText(need); return { text: w.text, sub: t("{hint} · tap to see the best lot", { hint: w.sub }), tone: "grow", act: () => this.purpose.needTap() }; }
     }
+    // A district project the city can fund now (City Hall Lv 4 on: ui/dprojui.ts).
+    { const st = HAS_CITY ? projectStep(s) : null; if (st) return { ...st, tone: "grow", act: () => this.openBuild() }; }
     // From here on every step says what it brings the town: the next rank and what it adds.
     const rk = townRank(s), nx = RANKS[rk + 1], left = nx ? Math.max(1, nx.at - usedFloors(s)) : 0;
     const toward = HAS_CITY ? "" : nx ? t("{n} business levels until {rank}: {unlock}", { n: fmt(left), rank: t(nx.name), unlock: t(nx.unlock) }) : "";
@@ -1884,8 +1889,8 @@ export class TycoonUI {
         <button type="button" class="card-x" data-card="close" aria-label="${esc(t("Close"))}">×</button>
       </div>
       <div class="card-stats">${stats}</div>
-      ${HAS_CITY ? sightPurpose(this.save, this.sightKind, this.selectedSight) : ""}
-      <p class="card-info">${esc(tw ? tw.text : t(info.text))}</p>
+      ${HAS_CITY ? (this.sightKind === "dproj" ? projectCard(this.save, this.selectedSight, COIN_SVG) : sightPurpose(this.save, this.sightKind, this.selectedSight)) : ""}
+      ${this.sightKind === "dproj" ? "" : `<p class="card-info">${esc(tw ? tw.text : t(info.text))}</p>`}
       ${lv ? `<p class="card-perk">📈 ${esc(this.tt(t("Buildings grow taller as Skyhaven's rank rises.")))}</p>` : ""}`);
   }
 
@@ -2145,6 +2150,7 @@ export class TycoonUI {
     const id = this.selected, card = $("tcy-card"), what = el.dataset.card!;
     if (what === "close") { this.selected = ""; this.selectedProp = ""; this.selectedSight = ""; this.host.sound.click(); this.render(); return; }
     if (what === "hallgo") { this.selectedProp = ""; this.render(); this.host.openStory(); return; }
+    if (what === "dproj") { this.fundTap(el, el.dataset.id ?? ""); return; }
     if (what === "decorate") { this.openDecorate(this.selectedProp); return; }
     if (what === "dmove") {
       const d = placedOn(this.save, this.selectedProp);
@@ -2645,6 +2651,8 @@ export class TycoonUI {
         item(`data-build="hq" data-id="${b.id}"`, "🏗️", t("Build the {name} HQ", { name: t(stageName(b.id, st)) }), t("The business grows: bigger building, more cash a sale") + time("hq", b.id), hqPrice(s, b.id));
       }
       if (focus !== "project") projects();
+      // The quarters' district projects (City Hall Lv 4 on): the cheapest few.
+      rows.push(...projectRows(s, COIN_SVG));
     }
     if (hireRow && jobs.length < builderCount(s, now) && (ty.offices ?? 0) + s.land.length > 0) rows.push(hireRow);
     if (HAS_CITY) {
@@ -2682,10 +2690,23 @@ export class TycoonUI {
     openModal($("tcy-buildsheet"));
   }
 
+  /** A district project funded (from the Build sheet or its park's card: ui/dprojui.ts). */
+  private fundTap(el: Element, id: string): void {
+    const r = fundProject(this.save, id);
+    if (!r.ok) { if (r.text) { toast(r.text); this.nope(el); } return; }
+    this.host.sound.purchase(); confetti(); vibrate(this.save.settings.vibrate, [15, 30, 15]);
+    toast(r.text);
+    track("dproj_funded", { id }, false);
+    this.host.persist();
+    if (!$("tcy-buildsheet").hidden) this.openBuild();
+    this.render();
+  }
+
   /** A tap on something to build in the city. */
   private onBuildTap(el: HTMLElement): void {
     const what = el.dataset.build!, id = el.dataset.id ?? "";
     if (what === "hire") { this.hireBuilderNow(); return; }
+    if (what === "dproj") { this.fundTap(el, id); return; }
     if (what === "office" || what === "terrace" || what === "land" || what === "home" || what === "hq" || what === "project") {
       if (this.startCityBuild(what, what === "land" ? landOnSale(this.save)?.id ?? "" : id)) {
         if (what === "land" || what === "home") { closeModal($("tcy-buildsheet")); if (what === "home") this.selectProp(id); }

@@ -25,6 +25,7 @@ const PLACES: Record<string, [string, string, string]> = {
   "th-arts": ["🎭", "Arts Quarter opera house", "White shells like sails over the Arts Quarter: on show nights the whole city dresses up."],
   // (The Rainbow Tower going up in the Arts Quarter: logic/skytower.ts.)
   skytower: ["🌈", "Rainbow Tower", "The city's newest tower, going up a few floors at a time."],
+  dproj: ["🚋", "District projects", "The quarter's own square: projects the town funds for the people who live and shop here."],
   "th-grove": ["🕰️", "Maple Grove clock tower", "It keeps Maple Grove on time, chiming over the gardens and picket fences."],
   "th-park": ["🌳", "District park", "Lawns, trees and a winding path."],
   "th-lake": ["🦢", "Garden lake", "Rowing boats and swans. Garden Hills is built around it."],

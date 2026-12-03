@@ -12,9 +12,14 @@ import { dist, roleOf, townModel, ROLE_RANGE, type LotRole } from "../logic/lotr
 import { cityNeeds, freeLots, lotPreview, placementLinks, rolesOpen } from "../logic/purpose";
 import { gfxLow } from "../render3d/quality";
 import { $, stillMotion } from "./dom";
+import { HAS_CITY } from "../edition";
 import { LinkFx, type LinkTarget } from "./linkfx";
 import { renderNeeds } from "./needs";
 import { bestRole } from "./purposeui";
+import { requestRow } from "./townrequestui";
+import { claimRequest, requestToday } from "../logic/townrequest";
+import { parkHomes } from "../data/chapters";
+import { propBlock, propPrice } from "../logic/props";
 
 export interface PurposeHost {
   save: SaveData;
@@ -25,6 +30,12 @@ export interface PurposeHost {
   /** The town is on screen with nothing over it (no card, no sheet). */
   calm(): boolean;
   inCity(): boolean;
+  /** Saves the game (a town request collected). */
+  persist?(): void;
+  /** Opens the Build sheet (a town request for a district project). */
+  openBuild?(): void;
+  /** A town request collected: the toast and the sound. */
+  collected?(text: string): void;
 }
 
 const pct = (x: number) => `+${Math.round(x * 100)}%`;
@@ -40,7 +51,11 @@ export class PurposeCtl {
 
   constructor(private h: PurposeHost) {
     this.links = new LinkFx((key, top) => this.spot(key, top));
-    $("tcy-needs").addEventListener("click", e => { e.stopPropagation(); this.needTap(); });
+    $("tcy-needs").addEventListener("click", e => {
+      e.stopPropagation();
+      const req = (e.target as Element).closest<HTMLElement>("[data-req]");
+      if (req) this.reqTap(req.dataset.req ?? ""); else this.needTap();
+    });
   }
 
   /** Where a business or a property stands on screen (null when it isn't drawn). */
@@ -75,7 +90,7 @@ export class PurposeCtl {
       this.links.clear();
       if (empty) this.links.show(selectedProp, this.targets(selectedProp, this.role), this.role, "preview");
     }
-    renderNeeds(s, $("tcy-needs"), this.h.inCity() && this.h.calm());
+    renderNeeds(s, $("tcy-needs"), this.h.inCity() && this.h.calm(), HAS_CITY ? requestRow(s, now) : "");
     // Now and then, a few residents walk from their homes to a shop near them.
     if (now - this.walkAt > 24000 && this.h.inCity() && this.h.calm() && !stillMotion() && !gfxLow() && !this.links.busy) {
       this.walkAt = now;
@@ -104,6 +119,32 @@ export class PurposeCtl {
     this.pick(n.lot, n.role);
     this.h.selectProp(n.lot);
     this.links.ring(n.lot, 25000);
+  }
+
+  /** Today's town request was tapped: collect it when done, else go where it's done. */
+  reqTap(what: string): void {
+    const s = this.h.save, r = requestToday(s);
+    if (!r) return;
+    if (what === "claim") {
+      const got = claimRequest(s);
+      if (!got) return;
+      this.h.persist?.();
+      this.h.collected?.(got.boost ? t("Request done! The {name} sells twice as much for 30 minutes", { name: bizShort(got.boost) }) : t("Request done! +{n} 💎", { n: got.crystals }));
+      return;
+    }
+    const m = townModel(s), free = freeLots(s);
+    const go = (key: string | undefined, role?: LotRole) => { if (!key) return; if (role) this.pick(key, role); this.h.selectProp(key); this.links.ring(key, 25000); };
+    if (r.kind === "rush") {
+      const b = m.biz.find(x => x.id === r.who);
+      go(b ? free.find(k => { const c = /^g:(-?\d+),(-?\d+)$/.exec(k); return c && dist([Number(c[1]), Number(c[2])], b.cell) <= ROLE_RANGE; }) : undefined, "home");
+    } else if (r.kind === "park") {
+      const best = free.slice(0, 40).map(k => ({ k, n: lotPreview(s, k).park.homes.length })).sort((a, b) => b.n - a.n)[0];
+      if (best && best.n > parkHomes(s)) go(best.k, "park");
+    } else if (r.kind === "shop" || r.kind === "home") {
+      const want = r.kind;
+      const keys = Object.keys(s.props).filter(k => (want === "shop" ? isLot(k) && roleOf(s, k) === "shop" : !isLot(k) || roleOf(s, k) === "home") && !/^d\d+:/.test(k) && propLevel(s, k) >= 1 && !propBlock(s, k));
+      go(keys.sort((a, b) => propPrice(s, a) - propPrice(s, b))[0]);
+    } else if (r.kind === "project") this.h.openBuild?.();
   }
 
   /** The lot to show off (pictures, the guide): the top need's, else the first empty one. */
