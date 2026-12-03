@@ -54,6 +54,8 @@
 /* The town's needs: one friendly line under the top bar. */
 .tcy-needs { position: absolute; z-index: 6; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 176px); max-width: min(330px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 0; border-radius: 16px; color: #2a1f3e; background: rgba(255, 255, 255, 0.94); box-shadow: 0 4px 12px rgba(40, 20, 90, 0.18); cursor: pointer; text-align: left; }
 .tcy-needs[hidden] { display: none; }
+.tcy-needs { transition: opacity 0.25s ease; }
+.tcy-needs.nd-away { opacity: 0; pointer-events: none; }
 .tcy-needs .nd-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: #ffe7a8; font-size: 17px; }
 .tcy-needs .nd-ico.park { background: #c9f2d8; }
 .tcy-needs .nd-ico.shop { background: #d6e6ff; }

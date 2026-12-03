@@ -86,7 +86,7 @@ import { popupFree } from "./popupqueue";
 import { PurposeCtl } from "./purposectl";
 import { fundProject, projectCard, projectRows, projectStep } from "./dprojui";
 import { fillerAt } from "../render3d/lotfill";
-import { bizPurpose, buildLabel, firstLotLine, propPurpose, roleTiles, ROLE_ICON, sightPurpose } from "./purposeui";
+import { bizPurpose, buildLabel, firstLotLine, propPurpose, roleTiles, ROLE_ICON, ROLE_NAME, sightPurpose } from "./purposeui";
 import { needText } from "./needs";
 import { PARK_DECOS, homesNear, roleOf, setRole, townModel, CITY_PARK_RENT, type LotRole } from "../logic/lotroles";
 import { buildingPurpose, cityNeeds, freeLots, lotPreview, rolesOpen } from "../logic/purpose";
@@ -141,6 +141,8 @@ export interface TycoonHost {
   /** Where the café block's neighbor stands on screen, or null. */
   bizResident(): [number, number] | null;
   visitLandmark(rank: number, ms: number): boolean;
+  /** The town camera is on a visit or still gliding back from one. */
+  camGliding(): boolean;
   townPicture(): string | null;
   sharePicture(blob: Blob, text: string, name?: string): Promise<void>;
   /** The town as it looks right now, full size (for photo mode). */
@@ -251,6 +253,8 @@ export class TycoonUI {
    *  camera to settle (`handAt`), and the first sale's big moment is still to come. */
   private quick = false;
   private handAt = 0;
+  /** The quick start's City Hall flight is on: the hand waits until the camera is back (at most until then). */
+  private flightUntil = 0;
   /** Until then (a quick start's first 45 s) the town keeps its chatter and trophy messages. */
   private quietUntil = 0;
   private firstJuice = false;
@@ -671,8 +675,10 @@ export class TycoonUI {
     // hand waits for the camera to come back.)
     const tour = !stillMotion(), give = Date.now() + 6000;
     this.handAt = tour ? Date.now() + 7000 : Date.now() + 1100;
+    // (And never while the camera is still gliding: in to the cart, to the City Hall or back.)
+    this.flightUntil = Date.now() + 30000;
     const look = () => {
-      if (this.host.visitLandmark(-4, 2400)) { this.handAt = Date.now() + 3300; return; }
+      if (this.host.visitLandmark(-4, 2400)) { this.handAt = Date.now() + 2400; this.flightUntil = Date.now() + 30000; return; }
       if (Date.now() < give) this.later(250, look); else this.handAt = Date.now();
     };
     if (tour) this.later(500, look);
@@ -957,9 +963,11 @@ export class TycoonUI {
     this.render();
   }
 
-  liveState(): { bottle: boolean; frame: boolean; golden: string; rush: string; vip: string; critic: string; power: string; sel: string; selHome: string; selSight: string; building: { kind: string; id: string }[]; pulse: string; pulseAt: number; boost: string; boostAt: number; boostBig: boolean; block: BizBlock } {
-    const now = Date.now(), s = this.save;
+  liveState(): { bottle: boolean; frame: boolean; golden: string; rush: string; vip: string; critic: string; power: string; sel: string; selHome: string; selRole: string; selSight: string; building: { kind: string; id: string }[]; pulse: string; pulseAt: number; boost: string; boostAt: number; boostBig: boolean; block: BizBlock } {
+    const now = Date.now(), s = this.save, sp = this.selectedProp;
     return {
+      // (The role picked on an empty lot's card: its "for sale" board shows it.)
+      selRole: HAS_CITY && this.inCity && sp && isLot(sp) && propLevel(s, sp) === 0 && rolesOpen(s) ? this.purpose.roleFor(sp) : "",
       bottle: this.bottleOn(),
       pulse: this.pulse.id,
       pulseAt: this.pulse.at,
@@ -1602,12 +1610,20 @@ export class TycoonUI {
     this.barReady = true;
   }
 
+  /** The quick start's camera flight (to the City Hall and back) is still on. */
+  private inFlight(): boolean {
+    if (!this.flightUntil) return false;
+    if (Date.now() < this.flightUntil && this.host.camGliding()) return true;
+    this.flightUntil = 0;
+    return false;
+  }
+
   /** The guide's pointing hand for a new player: on the Coffee Cart for the first sale, then
    *  on the Next step card, until the first steps are done. */
   private guideHand(): void {
     let hand = document.getElementById("guide-hand");
     const s = this.save, tw = s.profile.towers, tips = s.tycoon.tips;
-    const busy = !this.inCity || !$("mayor").hidden || !$("welcome").hidden || !!openModalEl() || !!document.querySelector("#evolve:not([hidden])") || (this.frameUntil > Date.now() && tips > 0 && !this.quick) || Date.now() < this.handAt || !!document.querySelector("#splash:not(.out)");
+    const busy = !this.inCity || !$("mayor").hidden || !$("welcome").hidden || !!openModalEl() || !!document.querySelector("#evolve:not([hidden])") || (this.frameUntil > Date.now() && tips > 0 && !this.quick) || Date.now() < this.handAt || this.inFlight() || !!document.querySelector("#splash:not(.out)");
     let target: Element | null = null;
     // (A quick start doesn't wait for the neighbor: a tap brings them straight to the counter.)
     const onTheirWay = ["arrive", "home", "toCart"].includes(this.story.stage) && !this.quick;
@@ -2582,6 +2598,9 @@ export class TycoonUI {
   private jobRow(j: BuildJob, now: number): string {
     const names: Record<BuildKind, string> = { office: t("Office block"), terrace: t("Café terrace"), land: t("New district"), home: t("Home upgrade"), hq: t("New headquarters"), project: j.id === "play" ? t("Playground") : t("Flower market") };
     const icons: Record<BuildKind, string> = { office: "🏢", terrace: "☕", land: "🏝️", home: "🏠", hq: "🏗️", project: j.id === "play" ? "🛝" : "🌷" };
+    // (A park or a shop going up on a lot: its own icon and name, not a home's.)
+    const role = HAS_CITY && j.kind === "home" ? roleOf(this.save, j.id) : "home";
+    if (role !== "home") { icons.home = ROLE_ICON[role]; names.home = t(ROLE_NAME[role]); }
     const left = j.end - now, pct = Math.min(100, Math.max(0, ((now - j.start) / Math.max(1, j.end - j.start)) * 100));
     return `<button type="button" class="tcy-mode city job" data-finish="${j.kind}" data-id="${esc(j.id)}"><span class="mode-ico">${icons[j.kind]}</span><span><b>${esc(names[j.kind])}</b><small>${esc(t("Building · {t} left", { t: fmtLeft(left) }))}</small><i class="job-bar"><i style="width:${pct.toFixed(0)}%"></i></i></span><span class="mode-price gem">${jobFinishPrice(j, now) ? `${esc(t("Finish"))} 💎${jobFinishPrice(j, now)}` : esc(t("Finish free"))}</span></button>`;
   }
@@ -2639,7 +2658,7 @@ export class TycoonUI {
     if (propsOpen(s)) {
       const best = this.host.bizHomes().filter(key => !buildOf(s, "home", key)).map(key => ({ key, lv: propLevel(s, key), price: propPrice(s, key) })).filter(h => !propBlock(s, h.key, s.tycoon.builds?.filter(b => b.kind === "home" && isLot(b.id) && propLevel(s, b.id) === 0).length ?? 0)).sort((a, b) => a.price - b.price)[0];
       if (best?.lv === 0) item(`data-build="home" data-id="${esc(best.key)}"`, "🏡", t("Build on an empty lot"), t("New neighbors move in: they shop at your businesses and pay rent") + time("home", best.key), best.price);
-      else if (best) item(`data-build="home" data-id="${esc(best.key)}"`, "🏠", t("Upgrade a home"), t("A bigger building: more people, more rent, +{pct}% to every business", { pct: Math.round(PROP_BONUS * 100) }) + time("home", best.key), best.price);
+      else if (best) item(`data-build="home" data-id="${esc(best.key)}"`, this.propIcon(best.key, best.lv), roleOf(s, best.key) === "home" ? t("Upgrade a home") : t("Upgrade this building"), t("A bigger building: more people, more rent, +{pct}% to every business", { pct: Math.round(PROP_BONUS * 100) }) + time("home", best.key), best.price);
     }
     // The city game: headquarters and the block's projects are built by builders, like the rest.
     if (HAS_CITY) {

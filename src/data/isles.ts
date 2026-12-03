@@ -41,8 +41,8 @@ export interface IsleLook extends IslePalette {
   /** Its names, one per round of the cycle (translation keys). */
   names: string[];
   icon: string;
-  /** The lawn's texture: grass, or fine grains of snow or sand. */
-  ground: "grass" | "snow" | "sand";
+  /** The lawn's texture: grass, fine grains of snow or sand, or lush grass with drifts of beach sand. */
+  ground: "grass" | "snow" | "sand" | "tropic";
   /** Snow lying on roofs and lawns all the time (0 to 1). */
   snow: number;
   fall: IsleFall;
@@ -94,10 +94,12 @@ export const ISLES: IsleLook[] = [
     alt: { lawn: "#f0d6a4", rock: "#c27a48", sand: "#f6dcae", sky: [255, 220, 170], trees: { oak: ["palm", "cactus"], maple: ["cactus", "palm"], apple: ["cactus"], cherry: ["palm"], birch: ["cactus"], pine: ["cactus"], cypress: ["cactus"] } },
   },
   {
-    id: "jungle", names: ["Palm Jungle Island", "Parrot Cove", "Emerald Island"], icon: "🌴", ground: "grass", snow: 0, fall: "pollen",
-    lawn: "#4fb04a", grass: ["#b4d4a0", "#a8cc96"], rock: "#4a5a4a", dirt: "#6a4a2a", leaf: "#1f8a3a", trunk: "#6a4a2a",
-    water: "#2fc0a0", sand: "#f6e2b0", sky: [170, 236, 210], skyK: 0.26, sun: [1, 1.02, 0.94],
-    trees: { birch: ["palm"], pine: ["palm", "oak"], cypress: ["palm"], maple: ["oak", "palm"], cherry: ["apple", "palm"], oak: ["oak", "palm"] },
+    // (Tropical, and clearly not the meadow: teal-green grass with drifts of white beach sand,
+    // palms nearly everywhere, dark volcanic rock, warm turquoise water and a warm sun.)
+    id: "jungle", names: ["Palm Jungle Island", "Parrot Cove", "Emerald Island"], icon: "🌴", ground: "tropic", snow: 0, fall: "pollen",
+    lawn: "#22b893", grass: ["#f2fff6", "#e2f6ea"], rock: "#3a4442", dirt: "#9a7448", leaf: "#14b866", trunk: "#8a6236",
+    water: "#14e0d0", sand: "#fff0c4", sky: [120, 236, 236], skyK: 0.34, sun: [1.08, 1.0, 0.86],
+    trees: { birch: ["palm"], pine: ["palm"], cypress: ["palm"], maple: ["palm"], cherry: ["palm", "apple"], oak: ["palm", "palm", "apple"], apple: ["palm"], aspen: ["palm"] },
     skin: { biz: "coffee", name: "Coconut Cart" },
     tag: "Palms, parrots and fresh coconuts",
     hello: "Palm trees, parrots and warm rain! Here our first cart sells fresh coconuts.",
@@ -108,7 +110,7 @@ export const ISLES: IsleLook[] = [
       6: "Vines on the towers? Let's call them green roofs. Very modern!",
       9: "High above the treetops, the whole jungle hums at night.",
     },
-    alt: { lawn: "#3f9a46", water: "#1fb0b0", leaf: "#2a9a4a", sky: [150, 226, 220], trees: { birch: ["palm"], pine: ["palm"], cypress: ["palm"], maple: ["palm", "apple"], cherry: ["palm"], oak: ["palm", "oak", "apple"] } },
+    alt: { lawn: "#2aa880", water: "#1ed0e0", leaf: "#1fa058", sand: "#ffe8b4", sky: [140, 226, 246], trees: { birch: ["palm"], pine: ["palm"], cypress: ["palm"], maple: ["palm", "apple"], cherry: ["palm"], oak: ["palm", "palm", "apple"], apple: ["palm"], aspen: ["palm"] } },
   },
   {
     id: "autumn", names: ["Maplewood Island", "Harvest Island", "Amber Hollow"], icon: "🍁", ground: "grass", snow: 0, fall: "leaves",

@@ -45,8 +45,8 @@ export function isleSpot(id: IsleId, g: THREE.Object3D, x: number, y: number, z:
       return null;
     }
     case "jungle": {
-      // A lily pond with two pink flamingos.
-      add(new THREE.CylinderGeometry(0.66, 0.7, 0.05, seg).translate(x, y + 0.025, z), own(std("#5a4a30", { roughness: 1 })));
+      // A lily pond with two pink flamingos, in a ring of beach sand under the palms.
+      add(new THREE.CylinderGeometry(0.66, 0.7, 0.05, seg).translate(x, y + 0.025, z), own(std("#f4e2b0", { roughness: 1 })));
       add(new THREE.CylinderGeometry(0.56, 0.56, 0.04, seg).translate(x, y + 0.05, z), water);
       const pad = own(std("#3f9a3a", { roughness: 0.7 }));
       for (let k = 0; k < (low ? 3 : 6); k++) { const a = k * 2.1, r = 0.18 + (k % 3) * 0.11; add(new THREE.CircleGeometry(0.08 + (k % 2) * 0.03, 8, 0.4, Math.PI * 1.8).rotateX(-Math.PI / 2).translate(x + Math.cos(a) * r, y + 0.075, z + Math.sin(a) * r), pad); }
@@ -62,6 +62,8 @@ export function isleSpot(id: IsleId, g: THREE.Object3D, x: number, y: number, z:
         g.add(f);
       }
       tree("palm", x - 0.55, z + 0.45, 0.42, 7);
+      tree("palm", x + 0.6, z - 0.4, 0.48, 11);
+      if (!low) tree("palm", x - 0.62, z - 0.3, 0.36, 15);
       return null;
     }
     case "autumn": {

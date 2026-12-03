@@ -1492,6 +1492,11 @@ export class Renderer3D {
     this.bizVisit = { rank, until: performance.now() + ms, ms };
     return true;
   }
+  /** The town camera is on a visit, or still gliding to where it's going (back from one). */
+  camGliding(): boolean {
+    const L = this.bizLook;
+    return (!!this.bizVisit && performance.now() < this.bizVisit.until) || Math.hypot(L.tx - L.x, L.tz - L.z) > 0.35 || Math.abs(L.tzoom - L.zoom) > 0.06;
+  }
   /** Where the town fly-over is now: a slow glide from one end of the town to the other. */
   private flyOver(): { x: number; z: number; zoom: number } {
     const v = this.bizVisit!, p = Math.max(0, Math.min(1, 1 - (v.until - performance.now()) / (v.ms || 1)));

@@ -79,7 +79,8 @@ export function fillLot(put: (geo: THREE.BufferGeometry, m: THREE.Material) => v
     box(1.36, 0.82, 0.06, bx, 0.62, bz, C("#2fbf71", 0.75));
     box(1.2, 0.5, 0.07, bx, 0.82, bz, white);
     box(0.32, 0.2, 0.08, bx - 0.25, 0.86, bz, C("#5a6fd0", 0.75));
-    put(new THREE.ConeGeometry(0.26, 0.18, 4).rotateY(Math.PI / 4).translate(bx - 0.25, Y + 1.15, bz), C("#e8424f", 0.75));
+    // (The roof flat against the panel, like the rest of the picture: rolesign.ts covers it.)
+    put(new THREE.ConeGeometry(0.26, 0.18, 4).rotateY(Math.PI / 4).scale(1, 1, 0.15).translate(bx - 0.25, Y + 1.15, bz), C("#e8424f", 0.75));
     box(0.46, 0.07, 0.08, bx + 0.25, 1.06, bz, C("#3a3f4a", 0.75));
     box(0.36, 0.05, 0.08, bx + 0.22, 0.94, bz, C("#9aa0aa", 0.75));
     box(1.2, 0.16, 0.08, bx, 0.66, bz, C("#ff4f8b", 0.75));
