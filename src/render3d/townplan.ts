@@ -110,17 +110,21 @@ export function makeOutline(pad: number, extra: [number, number][], civic = true
 
 /** Whether a point is inside an outline (any shape), at least `m` from its edge. */
 export function insidePoly(poly: [number, number][], x: number, z: number, m = 0): boolean {
-  let inn = false, near = Infinity;
+  // (Called tens of thousands of times while a town is built, on outlines of hundreds of
+  // points: an edge closer than `m` settles it at once, and distances stay squared.)
+  let inn = false;
+  const m2 = m * m;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    const pi = poly[i], pj = poly[j], xi = pi[0], zi = pi[1], xj = pj[0], zj = pj[1];
     if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inn = !inn;
     if (m > 0) {
       const ex = xj - xi, ez = zj - zi, L = ex * ex + ez * ez || 1;
       const t = Math.max(0, Math.min(1, ((x - xi) * ex + (z - zi) * ez) / L));
-      near = Math.min(near, Math.hypot(x - (xi + ex * t), z - (zi + ez * t)));
+      const dx = x - (xi + ex * t), dz = z - (zi + ez * t);
+      if (dx * dx + dz * dz < m2) return false;
     }
   }
-  return inn && (m <= 0 || near >= m);
+  return inn;
 }
 
 /** Pushes a convex, counter-clockwise outline out (or in, when negative) by d. */

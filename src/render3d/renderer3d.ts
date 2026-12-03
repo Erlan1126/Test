@@ -218,6 +218,9 @@ export class Renderer3D {
   /** Getting the first island's shaders ready before showing it (see updateIsland). */
   private compiling = false;
   private precompiled = false;
+  /** Buildaroo at launch: the town waits (until this time) for the artist-made models. */
+  private kitWaitUntil = 0;
+  private kitWaiting = false;
   private readonly clouds: THREE.Sprite[] = [];
   /** Birds, balloons and planes passing behind a growing tower. */
   readonly sky = new SkyLife();
@@ -327,6 +330,8 @@ export class Renderer3D {
         "gl_FragColor = vec4(c, 1.0); }",
     }));
     this.envScene.add(this.envSky);
+    // Buildaroo: start unpacking the town's models now, while the rest of the game starts up.
+    if (HAS_CITY) kitVersion();
     // A soft glow on the brightest things (sun glints on glass, lit windows at night).
     // The glow pass draws the scene off screen first; give that image edge smoothing
     // (multisampling) too, or edges turn jagged whenever the glow is on.
@@ -822,7 +827,7 @@ export class Renderer3D {
     this.placeCamera(fx.shake > 0 && !this.calm ? fx.shake : 0);
     this.updateEnvironment(n);
     // Still preparing the first island's shaders: wait (the scene isn't shown yet).
-    if (this.compiling && !this.shown) return;
+    if ((this.compiling || this.kitWaiting) && !this.shown) return;
     // By day the glow barely shows, so it's skipped there: a cheaper frame.
     if (this.low || env.nf < 0.12) this.gl.render(this.scene, this.cam);
     else {
@@ -1086,6 +1091,16 @@ export class Renderer3D {
     const look = lookFor(f.skin, "normal"), th = f.theme;
     const style: BizStyle = { lawn: th.lawn, rock: th.rockL, dirt: th.dirtL, plaza: th.plaza, road: th.road, leaf: th.leaf[0], trunk: th.trunk, tree: th.tree, glass: look.glass, lit: look.lit[0] ?? "#ffd99a" };
     const styleKey = `${th.id}|${f.skin.id}|${kitVersion()}|${gfxVersion()}`;
+    // At launch the town waits a moment for the artist-made models to unpack, so it is built
+    // once, with them. (It used to be built first from stand-in shapes and then all over again
+    // when the models arrived: on a big town that second build froze the screen for seconds
+    // and briefly held two towns in memory.) If they take too long, it's built without them.
+    if (HAS_CITY && !this.biz && lots.length && kitVersion() === 0) {
+      if (!this.kitWaitUntil) this.kitWaitUntil = performance.now() + 5000;
+      this.kitWaiting = performance.now() < this.kitWaitUntil;
+      if (this.kitWaiting) return;
+    }
+    this.kitWaiting = false;
     if (lots !== this.bizIn || styleKey !== this.bizStyleKey || f.bizCafe !== this.bizCafeIn) {
       this.bizIn = lots;
       this.bizCafeIn = f.bizCafe;

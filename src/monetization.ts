@@ -8,6 +8,8 @@
 // With ADS_LIVE false (as shipped) the game behaves exactly as before: no ad network is
 // contacted and every "watch an ad" button stays hidden.
 
+import { EDITION } from "./edition";
+
 /** Turn on real rewarded ads through Google AdMob (phone apps only). Before turning it on,
  *  paste the four IDs below and install the ad plugin once (launch/MONETIZATION.md, step 3). */
 export const ADS_LIVE: boolean = false;
@@ -56,12 +58,23 @@ export const STORE_IDS: Record<string, { ios: string; android: string }> = {
 
 export type StorePlatform = "ios" | "android";
 
+/** Apple product IDs are unique across the whole developer account, not per app, and can never
+ *  be used again. Buildaroo and Skyrise are two apps on one account, so the Skyrise app asks
+ *  the App Store for its own IDs: "skyrise." + the Google Play ID ("skyrise.crystals_200",
+ *  "skyrise.vip_monthly"; see store/skyrise/LISTING.md). Google Play IDs are per app, so both
+ *  games use the IDs above there. */
+export const SKYRISE_IOS_PREFIX = "skyrise.";
+const iosPrefix = (): string => (EDITION === "skyrise" ? SKYRISE_IOS_PREFIX : "");
+
 /** The store's product ID for one of our packs ("vip" for the subscription). */
-export const storeId = (pack: string, p: StorePlatform): string => STORE_IDS[pack]?.[p] || pack;
+export function storeId(pack: string, p: StorePlatform): string {
+  const pre = p === "ios" ? iosPrefix() : "";
+  return pre ? pre + (STORE_IDS[pack]?.android || pack) : STORE_IDS[pack]?.[p] || pack;
+}
 
 /** Our pack for a store product ID, or null for one we don't sell. */
 export function packForStoreId(id: string, p: StorePlatform): string | null {
-  for (const [pack, ids] of Object.entries(STORE_IDS)) if (ids[p] === id) return pack;
+  for (const pack of Object.keys(STORE_IDS)) if (storeId(pack, p) === id) return pack;
   return null;
 }
 

@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { slimGeometry } from "./world";
+import { splitByArea } from "./geom";
 
 export type TreeKind = "oak" | "pine" | "cypress" | "birch" | "cherry" | "maple" | "palm" | "apple" | "cactus" | "aspen";
 
@@ -472,18 +473,28 @@ export class NatureBatch {
     this.place(base, x, y, z, s, ry);
   }
   get size(): number { return this.geos.length; }
-  /** The merged mesh (null when empty). Its material is its own; the leaf atlas is shared. */
-  mesh(): THREE.Mesh | null {
+  /** The merged trees (null when empty): one mesh, or for a big batch a group of a few, one
+   *  per neighbourhood (see splitByArea), so trees off screen aren't drawn. Their material is their
+   *  own; the leaf atlas is shared. */
+  mesh(): THREE.Object3D | null {
     if (!this.geos.length) return null;
-    const m = mergeGeometries(this.geos, false);
-    this.geos.forEach(q => q.dispose());
-    this.geos = [];
-    if (!m) return null;
     const mat = natureMaterial();
     mat.userData.own = true;
-    slimGeometry(m, true);
-    const mesh = new THREE.Mesh(m, mat);
-    mesh.castShadow = true; mesh.receiveShadow = true;
-    return mesh;
+    const all = mergeGeometries(this.geos, false);
+    this.geos.forEach(q => q.dispose());
+    this.geos = [];
+    if (!all) return null;
+    const meshes: THREE.Mesh[] = [];
+    for (const m of splitByArea(all)) {
+      slimGeometry(m, true);
+      const mesh = new THREE.Mesh(m, mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      meshes.push(mesh);
+    }
+    if (meshes[0].geometry !== all) all.dispose();
+    if (meshes.length < 2) return meshes[0] ?? null;
+    const g = new THREE.Group();
+    g.add(...meshes);
+    return g;
   }
 }
