@@ -22,17 +22,22 @@ export function needText(n: CityNeed): { text: string; sub: string; icon: string
   return { text: t("Homes in {quarter} want a park", { quarter: quarterName(n.quarter) }), sub: later || t("Build a park nearby"), icon: "🌳" };
 }
 
-/** Draws the Needs chip (hidden when there's nothing, or `show` is false). Returns the need shown. */
-export function renderNeeds(s: SaveData, el: HTMLElement, show: boolean): CityNeed | null {
+/** Draws the Needs chip (hidden when there's nothing, or `show` is false). Returns the need shown.
+ *  `req`: today's town request as a row of its own under the need (ui/townrequestui.ts), or "". */
+export function renderNeeds(s: SaveData, el: HTMLElement, show: boolean, req = ""): CityNeed | null {
   const n = show ? cityNeeds(s)[0] ?? null : null;
-  el.hidden = !n;
-  if (!n) { el.dataset.key = ""; return null; }
-  const w = needText(n), key = `${n.kind}|${n.who}|${n.lot}`;
-  const html = `<span class="nd-ico ${n.role}" aria-hidden="true">${w.icon}</span><span class="nd-txt"><i class="nd-tag">${esc(t("Town needs"))}</i><b>${esc(w.text)}</b><small>${esc(w.sub)}</small></span>`;
+  if (!show) req = "";
+  el.hidden = !n && !req;
+  if (!n && !req) { el.dataset.key = ""; return null; }
+  const w = n ? needText(n) : null, key = n ? `${n.kind}|${n.who}|${n.lot}` : `req|${req.length}`;
+  const need = w && n ? `<span class="nd-ico ${n.role}" aria-hidden="true">${w.icon}</span><span class="nd-txt"><i class="nd-tag">${esc(t("Town needs"))}</i><b>${esc(w.text)}</b><small>${esc(w.sub)}</small></span>` : "";
+  const html = req ? `${need ? `<span class="nd-need">${need}</span>` : ""}${req}` : need;
   if (el.dataset.html !== html) {
     el.innerHTML = html;
     el.dataset.html = html;
-    el.setAttribute("aria-label", `${t("Town needs")}: ${w.text}. ${w.sub}`);
+    el.classList.toggle("two", !!req);
+    const reqLabel = req ? (el.querySelector(".nd-req")?.textContent ?? "") : "";
+    el.setAttribute("aria-label", [w ? `${t("Town needs")}: ${w.text}. ${w.sub}` : "", reqLabel].filter(Boolean).join(" · "));
     // (A new need: the chip bounces twice, no pop-up.)
     if (el.dataset.key && el.dataset.key !== key) { el.classList.remove("fresh"); void el.offsetWidth; el.classList.add("fresh"); }
     el.dataset.key = key;

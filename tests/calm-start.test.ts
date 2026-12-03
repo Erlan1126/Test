@@ -35,10 +35,13 @@ describe("features open one City Hall level at a time", () => {
     expect(nextGateHall(s)).toBe(3);
     const s3 = at(3);
     // (The mid-game's surprises wait for level 7, where the levels start taking a day or more:
-    // the Arts Quarter, the rare visitors and the Rainbow Tower.)
-    const mid = ["arts", "rare", "tower"];
+    // the Arts Quarter, the rare visitors and the Rainbow Tower; the district projects come at
+    // level 4, once the quarters have homes and shops to boost.)
+    const mid = ["arts", "rare", "tower", "projects"];
     for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s3, g)).toBe(!mid.includes(g));
-    expect(nextGateHall(s3)).toBe(7);
+    expect(nextGateHall(s3)).toBe(4);
+    expect(gateOpen(at(4), "projects")).toBe(true);
+    expect(nextGateHall(at(4))).toBe(7);
     const s7 = at(7);
     for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s7, g)).toBe(true);
     expect(nextGateHall(s7)).toBeUndefined();

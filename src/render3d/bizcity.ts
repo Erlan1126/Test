@@ -29,6 +29,7 @@ import { isRushHour, isWeekendNight } from "../data/season";
 import { bandstand, blossomArch, blossomTree, festivalUmbrellas, holidayTree, lampLights, nightMarket, pumpkins, snowmen } from "./winter";
 import { seasonInfo } from "../data/season";
 import { buildPlaced, type PlaceKit } from "./placemodels";
+import { buildProjects } from "./projmodels";
 import { fillLot, fillerAt, type FillKind, type FillKit } from "./lotfill";
 import { LANDMARK, LANDMARK_HALL, SEAFRONT_PARK, artsCells, districtAt, landmarkCells, shoreCell, type CityDistrict } from "./citydistricts";
 import { buildSkyTower, TOWER_LANDMARK } from "./skytower3d";
@@ -474,6 +475,8 @@ export interface BizCafe {
   props?: Record<string, number>;
   /** What the player built each city lot as (logic/lotroles.ts): a park or a shop; none is homes. */
   roles?: Record<string, string>;
+  /** The quarters' district projects (logic/dprojtown.ts projectCells): park block "x,z" → ["tram:2", ...]. */
+  dproj?: Record<string, string[]>;
   /** The Rainbow Tower in the Arts Quarter (logic/skytower.ts): floors built, a stage going
    *  up now, finished. */
   tower?: { floors: number; building: boolean; done: boolean };
@@ -2585,6 +2588,14 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         if (built.tick) { const f = built.tick; townTicks.push(t => f(t)); }
         sightAt(x, z, built.top, "skytower", "skytower");
         towerSpot = { x, z };
+        return;
+      }
+      const dp = h % 6 === 0 ? cafe.dproj?.[`${cell[0]},${cell[1]}`] : undefined;
+      if (dp?.length) {
+        // A park where the quarter's district projects stand (a tram stop, a market, a school).
+        const top = buildProjects(lg, dp, placeKit, h);
+        if (dist) districtLot(P, dist, h, 0, distKit);
+        sightAt(x, z, top, "dproj", `g${cell[0]},${cell[1]}`);
         return;
       }
       if (h % 6 === 0 && (h >> 3) % 3 !== 0) {

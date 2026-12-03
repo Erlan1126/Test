@@ -71,3 +71,14 @@ body:is(.tabs-open, .tabs-closing) .tcy-needs, body:has(.modal:not([hidden])) .t
 .tag.lot-lock { opacity: 0.92; }
 .tag.lot-lock .tag-ico { font-size: 13px; }
 .tag.lot-lock b { font-size: 11px; }
+/* Today's town request: a second row of the Needs chip (ui/townrequestui.ts). */
+.tcy-needs.two { flex-direction: column; align-items: stretch; gap: 5px; padding: 6px 12px 6px 6px; }
+.tcy-needs .nd-need, .tcy-needs .nd-req { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tcy-needs.two .nd-need + .nd-req { padding-top: 5px; border-top: 1px dashed rgba(120, 100, 180, 0.3); }
+.tcy-needs .nd-ico.req { background: #e6dcff; }
+.tcy-needs .nd-req .nd-tag { color: #6a3cff; }
+.tcy-needs .nd-req.done .nd-ico { background: #ffe08a; }
+.tcy-needs .nd-req.done small { color: #19a87a; }
+/* District projects: their lines on a park's card (ui/dprojui.ts). */
+.pp-purpose.dproj { background: #eef2ff; color: #2f3f9a; }
+.pp-purpose.dproj small { display: block; font-weight: 700; opacity: 0.85; }

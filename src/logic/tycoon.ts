@@ -575,6 +575,7 @@ export function newEra(s: SaveData, now = Date.now()): number {
   t.evolved = {};
   t.upgrades = [];
   s.props = {};
+  delete s.dproj;
   s.land = [];
   s.annex = { pick: "" };
   t.offices = 0;
