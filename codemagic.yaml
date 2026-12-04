@@ -42,8 +42,10 @@ workflows:
         script: xcode-project use-profiles
       - name: Give each build a new number
         script: |
+          # The date and time (UTC, yyMMddHHmm), the same scheme as builds uploaded from the Mac,
+          # so a Codemagic build is never numbered below one already on App Store Connect.
           cd ios/App
-          agvtool new-version -all $BUILD_NUMBER
+          agvtool new-version -all "$(date -u +%y%m%d%H%M)"
       - name: Build the app
         script: |
           # If it fails, print Xcode's own error lines so the reason shows in this log.
