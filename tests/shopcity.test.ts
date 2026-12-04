@@ -32,8 +32,8 @@ describe("city shop", () => {
 
   it("lists the real ways to earn crystals with the game's own amounts", () => {
     const list = earnSources(false);
-    expect(list.find(e => e.icon === "balloon")?.amount).toBe(`+${RARE_CRYSTALS}`);
-    expect(list.find(e => e.icon === "crane")?.amount).toBe(`+${TOWER_DONE_CRYSTALS}`);
+    expect(list.find(e => e.icon === "🎈")?.amount).toBe(`+${RARE_CRYSTALS}`);
+    expect(list.find(e => e.icon === "🌈")?.amount).toBe(`+${TOWER_DONE_CRYSTALS}`);
     expect(list.some(e => e.amount.includes("VIP"))).toBe(false);
     expect(earnSources(true).length).toBe(list.length + 1);
     // (Nothing from the tower game: no stars, skins or tower levels.)

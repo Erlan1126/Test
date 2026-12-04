@@ -5301,3 +5301,27 @@ body.lot-placing #tycity :is(.tcy-bar, .tcy-next, .tcy-needs, .tcy-builds, .tcy-
 /* The town goal's story line: the chapter by name, cut short with "…" on a narrow phone. */
 .tcy-goal .tg-next { flex: 1 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hu-chip.cap { background: #e6f8ee !important; color: #1a7a42 !important; }
+
+/* ════════ The city shop, redone in the Build shop's look (ui/sheets.ts cityShopTabs) ════════
+   Icon tabs (Island, Boosts, Crystals) like the Build shop's, emoji pictures on the island
+   cards and the earn list, and a warm City Hall-purple wallet. City game only. */
+body.city-game #shop .seg.tabs.shop-tabs { position: relative; z-index: 2; gap: 6px !important; padding: 4px 0 10px !important; margin: 6px 0 4px !important; background: #f3f0fa !important; overflow: visible; }
+body.city-game #shop .shop-tabs button { position: relative; display: flex !important; flex-direction: column; align-items: center; gap: 2px; flex: 1 1 0 !important; min-width: 0; padding: 8px 4px 7px !important; border-radius: 16px !important; color: #5a5080 !important; background: #fff !important; box-shadow: 0 3px 8px rgba(60, 40, 140, 0.1) !important; }
+body.city-game #shop .shop-tabs button[aria-selected="true"] { color: #fff !important; background: linear-gradient(160deg, #8a5cff, #6a3cff) !important; box-shadow: 0 4px 0 #4a24c8, 0 6px 14px rgba(106, 60, 255, 0.35) !important; }
+body.city-game #shop .shop-tabs .st-ico { font: 400 22px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+body.city-game #shop .seg.tabs.shop-tabs :is([data-tab="towers"], [data-tab="boosts"]) { display: none !important; }
+body.city-game #shop .shop-tabs small { font: 800 11px var(--ui, system-ui), sans-serif; letter-spacing: 0.01em; white-space: nowrap; }
+body.city-game #shop .shop-tabs [data-tab="town"] { order: 0; }
+body.city-game #shop .shop-tabs [data-tab="cboosts"] { order: 1; }
+body.city-game #shop .shop-tabs [data-tab="crystals"] { order: 2; }
+body.city-game #shop .shop-tabs button:active { transform: translateY(1px) scale(0.98); transition: transform var(--t-press, 70ms) var(--ease-out, ease-out); }
+/* Emoji pictures: the same look as the Build shop's tiles, over each card's little scene. */
+#shop .dp-emo { position: relative; z-index: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-style: normal; font-size: 50px; line-height: 1; filter: drop-shadow(0 5px 6px rgba(42, 31, 110, 0.22)); }
+#shop .sf-card .dp-big .dp-emo { font-size: 84px; }
+#shop .ep-ico { font: 400 23px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+/* The wallet: City Hall purple to a warm pink, like the Build button. */
+body.city-game #shop .wallet-card { background: linear-gradient(135deg, #6a3cff, #a04ad8 60%, #ff5f8f) !important; box-shadow: 0 6px 0 #4a24c8, 0 10px 24px rgba(106, 60, 255, 0.3) !important; }
+/* The Boosts page's headings breathe like the Island page's. */
+body.city-game #shop [data-panel="cboosts"] > .sheet-sub:first-child { margin-top: 4px; }
+@media (max-width: 359px) { body.city-game #shop .shop-tabs small { font-size: 10px; } body.city-game #shop .dp-emo { font-size: 42px; } }
+body.city-game #shop .sheet-top { background: linear-gradient(180deg, #fde9f2, #f3f0fa 60%) !important; }
