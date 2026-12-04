@@ -2830,6 +2830,9 @@ export class TycoonUI {
     } else this.roleShelf(rows, tab, item, locked, time, (g?.kind === "homes" || g?.kind === "builds") && tab === "home" || g?.kind === "park" && tab === "park" ? star : "");
     $("tcy-modes").innerHTML = rows.join("");
     openModal($("tcy-buildsheet"));
+    // (On a narrow phone the tabs scroll sideways: keep the open one in view.)
+    const on = $("tcy-modes").querySelector<HTMLElement>(".bs-tab.on"), bar = on?.parentElement;
+    if (on && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
     const first = focus === "project" ? $("tcy-modes").querySelector<HTMLElement>('[data-build="project"]') : null;
     if (first) { first.classList.add("coach-here"); first.scrollIntoView({ block: "nearest" }); }
   }
@@ -2895,7 +2898,7 @@ export class TycoonUI {
     this.placing = { cat, id };
     closeModal($("tcy-buildsheet"));
     this.selected = ""; this.selectedProp = ""; this.selectedSight = "";
-    document.body.classList.add("placing");
+    document.body.classList.add("lot-placing");
     this.renderPlaceBar();
     this.host.sound.click();
     vibrate(s.settings.vibrate, 6);
@@ -2904,7 +2907,7 @@ export class TycoonUI {
   private stopPlacing(): void {
     if (!this.placing) return;
     this.placing = null;
-    document.body.classList.remove("placing");
+    document.body.classList.remove("lot-placing");
     document.getElementById("tcy-place")?.remove();
     this.render();
   }
@@ -2916,7 +2919,7 @@ export class TycoonUI {
     if (!bar) {
       bar = document.createElement("div");
       bar.id = "tcy-place";
-      bar.className = "place-bar";
+      bar.className = "lot-bar";
       bar.setAttribute("role", "status");
       bar.onclick = e => { if ((e.target as Element).closest("[data-place='cancel']")) { this.host.sound.click(); this.stopPlacing(); } };
       $("tycity").append(bar);

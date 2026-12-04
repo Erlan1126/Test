@@ -5230,6 +5230,7 @@ body.city-game:is(.tabs-open, .tabs-closing) #shop.modal.tab-page > .sheet { pad
 @media (prefers-reduced-motion: reduce) { .remind-bell { animation: none; } }
 
 /* ---- The Build shop (ui/tycoon.ts openCityShop): shelves, limits, classes, decorations ---- */
+#tcy-modes { grid-template-columns: minmax(0, 1fr); }
 .bs-tabs { position: relative; z-index: 1; display: flex; gap: 5px; margin: -4px -4px 4px; padding: 6px 4px 8px; overflow-x: auto; scrollbar-width: none; }
 .bs-tabs::-webkit-scrollbar { display: none; }
 .bs-tab { position: relative; flex: 1 0 auto; min-width: 50px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 5px 6px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; color: #5a5080; background: #fff; box-shadow: 0 3px 8px rgba(60, 40, 140, 0.1); }
@@ -5237,6 +5238,7 @@ body.city-game:is(.tabs-open, .tabs-closing) #shop.modal.tab-page > .sheet { pad
 .bs-tab small { font: 800 10px var(--ui, system-ui), sans-serif; white-space: nowrap; letter-spacing: 0.01em; }
 .bs-tab.on { color: #fff; background: linear-gradient(160deg, #8a5cff, #6a3cff); box-shadow: 0 4px 0 #4a24c8, 0 6px 14px rgba(106, 60, 255, 0.35); }
 .bs-tab .bs-star { position: absolute; top: -5px; right: -2px; font-size: 13px; font-style: normal; animation: bs-star 1.6s var(--ease-in-out) infinite; }
+@media (max-width: 359px) { .bs-tabs { gap: 3px; } .bs-tab { min-width: 0; padding: 6px 3px 5px; } .bs-tab small { font-size: 9px; } }
 @keyframes bs-star { 50% { transform: scale(1.25) rotate(12deg); } }
 .bs-hero { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 20px; background: #fff; box-shadow: 0 6px 16px rgba(60, 40, 140, 0.1); }
 .bs-hero.home { background: linear-gradient(135deg, #fff8ea, #ffe9c8); }
@@ -5256,6 +5258,7 @@ body.city-game:is(.tabs-open, .tabs-closing) #shop.modal.tab-page > .sheet { pad
 .tcy-mode.locked { cursor: default; opacity: 0.72; background: #f1eef8; box-shadow: none; }
 .tcy-mode.locked .mode-ico { filter: grayscale(0.85); }
 .tcy-mode .mode-lock { margin-left: auto; flex: none; padding: 6px 9px; border-radius: 12px; font: 400 13px var(--display); color: #6a5f90; background: #e4def5; white-space: nowrap; }
+.tcy-mode.locked > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
 .tcy-mode .bs-goal, .bs-item .bs-goal { position: absolute; top: -7px; left: 12px; padding: 2px 7px; border-radius: 9px; font: 900 9.5px var(--ui, system-ui), sans-serif; font-style: normal; text-transform: uppercase; letter-spacing: 0.03em; color: #5a3a00; background: #ffd23a; box-shadow: 0 2px 0 #e0a800; }
 .bs-classes { list-style: none; margin: 0; padding: 4px; display: grid; gap: 4px; border-radius: 18px; background: #fff; box-shadow: 0 4px 12px rgba(60, 40, 140, 0.08); }
 .bs-classes li { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 12px; }
@@ -5268,7 +5271,7 @@ body.city-game:is(.tabs-open, .tabs-closing) #shop.modal.tab-page > .sheet { pad
 .bs-classes li.lock em { color: #6a5f90; }
 .bs-note { margin: 2px 6px; font: 700 12px var(--ui, system-ui), sans-serif; color: #6a6f99; }
 .bs-next { margin: 2px 4px; padding: 8px 12px; border-radius: 14px; font: 800 12px var(--ui, system-ui), sans-serif; color: #7a4a00; background: #fff4d6; }
-.bs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
+.bs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .bs-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px 8px; border: 0; border-radius: 18px; cursor: pointer; font: inherit; color: #2a1f3e; text-align: center; background: #fff; box-shadow: 0 5px 14px rgba(60, 40, 140, 0.1); min-width: 0; }
 .bs-item:active { transform: scale(0.97); }
 .bs-item .bs-item-ico { font-size: 34px; line-height: 1.1; }
@@ -5284,17 +5287,17 @@ body.city-game:is(.tabs-open, .tabs-closing) #shop.modal.tab-page > .sheet { pad
 .bs-item .bs-goal { left: 8px; }
 
 /* ---- Placing: picked in the shop, tap a lot ---- */
-.place-bar { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 22px; color: #2a1f3e; background: rgba(255, 255, 255, 0.97); box-shadow: 0 10px 26px rgba(40, 20, 100, 0.3); animation: place-bar-in var(--t-card) var(--ease-settle); }
-@keyframes place-bar-in { from { transform: translateY(24px); opacity: 0; } }
-.place-bar .pb-ico { flex: none; font-size: 24px; }
-.place-bar .pb-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.place-bar .pb-txt b { font: 400 16px var(--display); line-height: 1.1; }
-.place-bar .pb-txt small { font: 800 12px var(--ui, system-ui), sans-serif; color: #5a5080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.place-bar .pb-x { flex: none; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 14px; cursor: pointer; font: 400 14px var(--display); color: #fff; background: linear-gradient(180deg, #ff7a8a, #e8445a); box-shadow: 0 3px 0 #b8304a; }
-body.placing #tycity :is(.tcy-bar, .tcy-next, .tcy-needs, .tcy-builds, .tcy-card, .era-nudge) { display: none !important; }
+.lot-bar { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 22px; color: #2a1f3e; background: rgba(255, 255, 255, 0.97); box-shadow: 0 10px 26px rgba(40, 20, 100, 0.3); animation: lot-bar-in var(--t-card) var(--ease-settle); }
+@keyframes lot-bar-in { from { transform: translateY(24px); opacity: 0; } }
+.lot-bar .pb-ico { flex: none; font-size: 24px; }
+.lot-bar .pb-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lot-bar .pb-txt b { font: 400 16px var(--display); line-height: 1.1; }
+.lot-bar .pb-txt small { font: 800 12px var(--ui, system-ui), sans-serif; color: #5a5080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lot-bar .pb-x { flex: none; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 14px; cursor: pointer; font: 400 14px var(--display); color: #fff; background: linear-gradient(180deg, #ff7a8a, #e8445a); box-shadow: 0 3px 0 #b8304a; }
+body.lot-placing #tycity :is(.tcy-bar, .tcy-next, .tcy-needs, .tcy-builds, .tcy-card, .era-nudge) { display: none !important; }
 .tag.bub.lot-place .tag-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font: 400 24px var(--display); color: #fff; background: linear-gradient(160deg, #4fd18b, #22a565); box-shadow: 0 3px 0 #178a50, 0 0 0 4px rgba(79, 209, 139, 0.35); animation: lot-place 1.2s var(--ease-in-out) infinite; }
 @keyframes lot-place { 50% { box-shadow: 0 3px 0 #178a50, 0 0 0 9px rgba(79, 209, 139, 0.12); } }
-@media (prefers-reduced-motion: reduce) { .tag.bub.lot-place .tag-ico, .bs-tab .bs-star, .place-bar { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tag.bub.lot-place .tag-ico, .bs-tab .bs-star, .lot-bar { animation: none; } }
 /* The town goal's story line: the chapter by name, cut short with "…" on a narrow phone. */
 .tcy-goal .tg-next { flex: 1 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hu-chip.cap { background: #e6f8ee !important; color: #1a7a42 !important; }
