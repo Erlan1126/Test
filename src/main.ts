@@ -7,7 +7,9 @@ import { startTabNav } from "./ui/tabnav";
 import { startIcons } from "./ui/icons";
 import { startFit } from "./ui/fit";
 import { EDITION } from "./edition";
-import { toast } from "./ui/dom";
+import { toast, openModal, closeModal } from "./ui/dom";
+import * as fx from "./ui/fx";
+import { startLeaving } from "./ui/motion";
 import { hallBanner } from "./ui/mayor";
 import { citySeason, seasonDebug } from "./data/season";
 
@@ -46,8 +48,10 @@ const app = new App(logoSvg);
 startIcons();
 startTabNav();
 startFit();
+// Pop-ups slide away when they close (ui/motion.ts).
+startLeaving();
 // Automated tests drive the game through this handle.
-if (new URLSearchParams(location.search).has("debug")) { (window as unknown as { __app: App }).__app = app; (window as unknown as { __toast: typeof toast }).__toast = toast; (window as unknown as { __hallBanner: typeof hallBanner }).__hallBanner = hallBanner; }
+if (new URLSearchParams(location.search).has("debug")) { (window as unknown as { __app: App }).__app = app; (window as unknown as { __toast: typeof toast }).__toast = toast; (window as unknown as { __hallBanner: typeof hallBanner }).__hallBanner = hallBanner; Object.assign(window, { __fx: fx, __modal: { openModal, closeModal } }); }
 
 // The splash fades once the island has drawn (or after a few seconds whatever happens).
 {

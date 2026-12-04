@@ -8,6 +8,7 @@ import { BUSINESSES } from "../data/tycoon";
 import { districtShop } from "./districtbiz";
 import { kitInstancer, kitPlace, kitPlaceH, kitVersion } from "./kitmodels";
 import * as THREE from "three";
+import { breath, keepVolume, riseSpring } from "../core/ease";
 import { roleSign, type BoardAt } from "./rolesign";
 import { castShadows, lawnTexture, mergeStatic } from "./world";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -2556,7 +2557,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
           const e = (performance.now() - t0g - delay) / 900;
           if (e < 0) return;
           if (e >= 1) { if (lg.scale.y !== 1) lg.scale.y = 1; return; }
-          lg.scale.y = Math.max(0.001, 1 - Math.pow(1 - e, 3) + Math.sin(e * Math.PI) * 0.12);
+          lg.scale.y = Math.max(0.001, riseSpring(e, 0.1));
         });
       }
       const h = Math.abs(cell[0] * 73856093 ^ cell[1] * 19349663);
@@ -4505,7 +4506,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       townTicks.push(() => {
         const k2 = Math.min(1, Math.max(0, (performance.now() - t0) / 1600));
         if (k2 >= 1 && blocks.scale.y === 1) return;
-        blocks.scale.y = k2 < 1 ? Math.max(0.001, 1 - Math.pow(1 - k2, 3) + Math.sin(k2 * Math.PI) * 0.1) : 1;
+        blocks.scale.y = k2 < 1 ? Math.max(0.001, riseSpring(k2, 0.08)) : 1;
         g.userData.moving = k2 < 1;
       });
     }
@@ -4846,8 +4847,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         if (r.at < 0) r.at = t;
         const k = (t - r.at) / 1.3;
         if (k >= 1.6) { r.puff.opacity = 0; r.glow.opacity = 0; continue; }
-        const e = k >= 1 ? 1 : 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
-        if (k < 1) { r.lg.scale.set(1, Math.max(0.02, e), 1); risingNow.add(r.lg); g.userData.moving = true; }
+        // Up fast and a touch past its height, then it settles; narrower while it stretches
+        // up, wider as it lands (half the full squash, so the building keeps its shape).
+        const rk = (t - r.at) / 1.05, e = riseSpring(rk, 0.1);
+        if (rk < 1) { const w = 1 + (keepVolume(Math.max(0.3, e)) - 1) * 0.5; r.lg.scale.set(w, Math.max(0.02, e), w); risingNow.add(r.lg); g.userData.moving = true; }
+        else if (k < 1.6) r.lg.scale.set(1, 1, 1);
         r.puff.opacity = Math.max(0, 0.7 * (1 - k / 1.6));
         r.puffMesh.scale.setScalar(1 + k * 0.8);
         r.glow.opacity = Math.max(0, Math.sin(Math.min(1, k / 1.4) * Math.PI) * 0.35);
@@ -4886,9 +4890,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       const now = Date.now();
       for (const [id, lg] of lotGroups) {
         if (risingNow.has(lg)) continue;
-        // (A springy squash and stretch: up tall, a little squash on the way down, settle.)
-        const k = id === live.pulse ? (now - (live.pulseAt ?? 0)) / 560 : 1;
-        if (k >= 0 && k < 1) { g.userData.moving = true; const b = Math.sin(k * Math.PI * 2.2) * Math.pow(1 - k, 1.6); lg.scale.set(1 - b * 0.08, 1 + b * 0.2, 1 - b * 0.08); }
+        // (A sale is a soft breath, up a little and back once: the street sells all day, so it
+        // stays calm. The big squash and stretch is for the player's own buys, see BizJuice.)
+        const k = id === live.pulse ? (now - (live.pulseAt ?? 0)) / 460 : 1;
+        if (k >= 0 && k < 1) { g.userData.moving = true; const y = breath(k, 0.05), w = keepVolume(y); lg.scale.set(w, y, w); }
         else lg.scale.set(1, 1, 1);
       }
       shopperLive(dt);
