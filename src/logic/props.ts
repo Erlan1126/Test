@@ -3,7 +3,9 @@ import { PROP_BONUS, PROP_MAX, PROP_PEOPLE } from "../data/props";
 import type { SaveData } from "./save";
 import { hallLevel, perSecond, levelOf } from "./tycoon";
 import { BUSINESSES } from "../data/tycoon";
-import { rentUnits, unitsOf } from "./lotroles";
+import { rentUnits, unitsOf, roleOf } from "./lotroles";
+import { lotCap } from "../data/townhall";
+import { capHallNeed, capRoom } from "./caps";
 
 /** A city block ("g:" keys) starts as an empty lot (level 0) that you build on; the
  *  neighborhood's homes and the districts' buildings start at level 1. */
@@ -14,7 +16,7 @@ export const lotsAllowed = (s: SaveData): number => lotsFor(hallLevel(s));
 /** How many city lots a City Hall of this level lets you build on (the town draws the ones
  *  still open as lots for sale, and the next two as building sites). A few, so each one is a
  *  choice: homes, a park or a shop (logic/lotroles.ts), and where it goes matters. */
-export const lotsFor = (hall: number): number => 2 + hall;
+export const lotsFor = (hall: number): number => lotCap(hall);
 export const lotsBuilt = (s: SaveData): number => Object.entries(s.props).filter(([k, l]) => isLot(k) && l >= 1).length;
 /** The tallest a building can grow at this City Hall level (Apartments at Lv 1, a glass
  *  skyscraper from Lv 4). */
@@ -28,6 +30,8 @@ export function propBlock(s: SaveData, key: string, building = 0): "" | "max" | 
   if (l >= PROP_MAX) return "max";
   if (l >= 1 && l >= propCap(s)) return "hall";
   if (l === 0 && lotsBuilt(s) + building >= lotsAllowed(s)) return "hall";
+  // (Each kind has its own limit too: data/townhall.ts. The lot is built as its role.)
+  if (l === 0 && isLot(key) && !capRoom(s, roleOf(s, key))) return "hall";
   return "";
 }
 /** The City Hall level that lets this property grow (or this lot be built). */
@@ -35,7 +39,7 @@ export function propHallNeed(s: SaveData, key: string): number {
   const l = propLevel(s, key);
   if (l >= 1) return l;
   let h = hallLevel(s); while (lotsFor(h) <= lotsBuilt(s)) h++;
-  return h;
+  return isLot(key) ? Math.max(h, capHallNeed(s, roleOf(s, key))) : h;
 }
 
 /** Levels above 1, summed over every property: what the rent bonus counts. */

@@ -84,3 +84,7 @@ body:is(.tabs-open, .tabs-closing) .tcy-needs, body:has(.modal:not([hidden])) .t
 /* District projects: their lines on a park's card (ui/dprojui.ts). */
 .pp-purpose.dproj { background: #eef2ff; color: #2f3f9a; }
 .pp-purpose.dproj small { display: block; font-weight: 700; opacity: 0.85; }
+/* City Hall's limit for each kind (data/townhall.ts): a count on each tile, a full one greyed. */
+.lr-tile .lr-cnt { position: absolute; top: 4px; left: 6px; font: 900 9.5px system-ui, sans-serif; color: #8a80a8; font-style: normal; }
+.lr-tile.full { opacity: 0.62; filter: saturate(0.4); }
+.lr-tile.full small { color: #8a80a8; }

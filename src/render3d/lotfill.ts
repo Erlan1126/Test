@@ -1,19 +1,14 @@
-// What stands on a town lot nobody has built on yet, so the town always looks finished and
-// alive: a lot you can build on now is a fresh, mown lot with a big "for sale" board and its
-// plot pegged out; the next lots to open are fenced building sites with a crane; and every
-// lot further off is something the town uses in the meantime: a little park, a car park, a
-// market or food trucks, a community garden or a sports court. All drawn in code from a few
+// What stands on a town lot nobody has built on yet: a lot you can build on now is a fresh,
+// mown lot with a big "for sale" board and its plot pegged out; the next lots to open are
+// fenced building sites with a crane; and every lot further off is open meadow (long grass,
+// wildflowers and a tree or two), land the town hasn't reached yet. Nothing stands there that
+// the player didn't put there: parks, shops and the rest are the player's to place
+// (data/townhall.ts). The town's own parks use the "park" kind. All drawn in code from a few
 // shared materials (world.ts mergeStatic merges them by surface, so they cost no extra draws).
 import * as THREE from "three";
 import { lowSeg } from "./quality";
 
-export type FillKind = "sale" | "site" | "park" | "parking" | "market" | "garden" | "court";
-/** The things a lot can be while it waits (not "sale" or "site"). */
-export const FILLERS: FillKind[] = ["park", "parking", "market", "garden", "court"];
-
-/** Which filler a lot of the street grid gets: never the same as the lots beside it (one step
- *  along a row moves two kinds on, one step across four, a diagonal one or three). */
-export const fillerAt = (gx: number, gz: number): FillKind => FILLERS[(((gx * 2 + gz * 4) % 5) + 5) % 5];
+export type FillKind = "sale" | "site" | "meadow" | "park" | "parking" | "market" | "garden" | "court";
 
 export interface FillKit {
   /** A shared material of this colour (roughness, metalness). */
@@ -131,6 +126,20 @@ export function fillLot(put: (geo: THREE.BufferGeometry, m: THREE.Material) => v
     J(0.16, 0.12, 0.12, hx, H - 1.45, 0, C("#ff4f4f", 0.5));
     J(0.7, 0.06, 0.12, hx, H - 1.6, 0, C("#c84a3a", 0.75, 0.3));
     return H + 1.2;
+  }
+  if (kind === "meadow") {
+    // Open land the town hasn't reached: long grass in two greens, a mown path the surveyors
+    // walked, a few clumps of wildflowers and a tree or two (where they stand varies by lot).
+    put(k.slab(), k.grass);
+    const tall = C(["#7cc35a", "#6ab84e", "#86c862"][sd % 3], 1);
+    for (let i = 0; i < 3; i++) box(1.0 + r() * 0.9, 0.05, 0.8 + r() * 0.7, -1.2 + i * 1.2 + (r() - 0.5) * 0.4, 0, -1.3 + r() * 2.4, tall);
+    for (let i = 0; i < 3; i++) flowers(-1.6 + r() * 2.6, -1.6 + r() * 3.0, 3 + (i % 2), r() < 0.5 ? "x" : "z");
+    const trees = 1 + (sd % 2);
+    for (let i = 0; i < trees; i++) tree(i ? -1.45 : 1.45, i ? 1.35 : -1.4 + r() * 0.4, 0.55 + r() * 0.25);
+    // A little survey peg with a ribbon: this land is waiting to be built on.
+    box(0.05, 0.36, 0.05, 1.7, 0, 1.7, k.wood);
+    box(0.14, 0.08, 0.02, 1.77, 0.28, 1.7, C("#ff8a3b", 0.75));
+    return 1.0;
   }
   if (kind === "park") {
     // A pocket park: lawn, a paved circle with a fountain or a pond, paths, trees, benches.

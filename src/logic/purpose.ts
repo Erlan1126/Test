@@ -9,6 +9,7 @@ import type { SaveData } from "./save";
 import { hallLevel, perSecond } from "./tycoon";
 import { isLot, lotsAllowed, lotsBuilt, lotsFor, propLevel, propsOpen } from "./props";
 import { placedOn } from "./placedecor";
+import { capHallNeed, capRoom } from "./caps";
 import { gateOpen } from "./gates";
 import {
   CUSTOMER_CAP, PARK_CAP, PARK_RENT, SHOP_NEED, cellOf, customerBoost, dist, homesNear, landmarkBoost, parkBoost, quarterAt, roleOf,
@@ -209,8 +210,11 @@ export function nextLotHall(s: SaveData): number {
 /** What the town needs most, best first (empty when nothing). From City Hall level 2. */
 export function cityNeeds(s: SaveData): CityNeed[] {
   if (!rolesOpen(s) || !propsOpen(s)) return [];
-  const m = townModel(s), free = freeLots(s, m).map(k => ({ k, c: cellOf(k)! })), hall = nextLotHall(s);
+  const m = townModel(s), free = freeLots(s, m).map(k => ({ k, c: cellOf(k)! })), lotHall = nextLotHall(s);
   if (!free.length) return [];
+  // (When City Hall's limit for homes or parks is reached, the need says which level allows one more.)
+  const hallFor = (role: "home" | "park") => capRoom(s, role) ? lotHall : Math.max(lotHall, capHallNeed(s, role));
+  const hall = hallFor("home"), parkHall = hallFor("park");
   const out: (CityNeed & { score: number })[] = [];
   const closest = (c: Cell) => free.filter(f => dist(f.c, c) <= ROLE_RANGE).sort((a, b) => dist(a.c, c) - dist(b.c, c) || a.k.localeCompare(b.k))[0];
   // The player's shops short of customers.
@@ -233,7 +237,7 @@ export function cityNeeds(s: SaveData): CityNeed[] {
   if (lonely.length) {
     let best: { k: string; c: Cell } | null = null, bn = 0;
     for (const f of free) { const n = lonely.filter(h => dist(h.cell, f.c) <= ROLE_RANGE).length; if (n > bn) { bn = n; best = f; } }
-    if (best) out.push({ kind: "park", who: "", quarter: quarterAt(m, lonely[0].cell), more: bn, lot: best.k, role: "park", hall, score: 1 + bn * 0.5 });
+    if (best) out.push({ kind: "park", who: "", quarter: quarterAt(m, lonely[0].cell), more: bn, lot: best.k, role: "park", hall: parkHall, score: 1 + bn * 0.5 });
   }
   return out.sort((a, b) => b.score - a.score).map(({ score: _s, ...n }) => n);
 }

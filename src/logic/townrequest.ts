@@ -21,6 +21,7 @@ import { PARK_DECOS, ROLE_RANGE, cellOf, customerBoost, dist, roleOf, townModel 
 import { freeLots, lotPreview } from "./purpose";
 import { projLevels } from "./dprojects";
 import { projectOffers } from "./dprojtown";
+import { capRoom } from "./caps";
 
 import type { TownRequest } from "./townreqstate";
 export { REQUEST_KINDS, normalizeTownRequest, type RequestKind, type TownRequest } from "./townreqstate";
@@ -73,14 +74,16 @@ export function requestOptions(s: SaveData, now = Date.now()): Omit<TownRequest,
   const building = (s.tycoon.builds ?? []).filter(b => b.kind === "home" && isLot(b.id) && propLevel(s, b.id) === 0).length;
   const lotsLeft = Math.max(0, lotsAllowed(s) - lotsBuilt(s) - building);
   // A rush: a business with an empty lot or two within reach, and lots left to build.
-  if (lotsLeft > 0) {
+  // (Only while City Hall has room for another home: logic/caps.ts.)
+  if (lotsLeft > 0 && capRoom(s, "home")) {
     const m = townModel(s);
     const rushes = m.biz.filter(b => !b.arts).map(b => ({ id: b.id, room: free.filter(k => dist(cellOf(k)!, b.cell) <= ROLE_RANGE).length })).filter(x => x.room > 0 && levelOf(s, x.id) > 0);
     for (const x of rushes) out.push({ kind: "rush", who: x.id, need: Math.min(2, x.room, lotsLeft), crystals: 0 });
   }
   // A park beside homes: a free lot with homes round it, and a lot to build (or a park decoration to place there).
   const decoReady = PARK_DECOS.some(id => id in s.placed);
-  if (lotsLeft > 0 || decoReady) {
+  // (A new park needs room under City Hall's park limit; a park decoration can always move.)
+  if ((lotsLeft > 0 && capRoom(s, "park")) || decoReady) {
     const best = Math.max(0, ...free.slice(0, 40).map(k => lotPreview(s, k, now).park.homes.length));
     const n = Math.min(3, best);
     if (n >= 2 && parkHomes(s) < n) out.push({ kind: "park", need: n, crystals: gems + 2 });

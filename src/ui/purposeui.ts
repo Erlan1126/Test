@@ -15,6 +15,8 @@ import { lotsFor } from "../logic/props";
 import { CITY_PARK_RENT, LANDMARK_BOOST, PARK_VISIT, ROLE_RANGE, SHOP_NEED, cellOf, homesNear, townModel, type LotRole } from "../logic/lotroles";
 import { buildingPurpose, lotPreview, type BizGain, type RolePreview } from "../logic/purpose";
 import { esc } from "./dom";
+import { capHallNeed, capOf, capRoom, capUsed } from "../logic/caps";
+import { BUILD_CATS, CAT_NAME, capFor } from "../data/townhall";
 
 const pct = (x: number) => `+${Math.round(x * 100)}%`;
 const bizName = (id: string) => t(BUSINESSES.find(b => b.id === id)?.name ?? id);
@@ -36,7 +38,7 @@ const BUILD_LABEL: Record<LotRole, string> = { home: "Build homes", park: "Build
 export const buildLabel = (r: LotRole): string => t(BUILD_LABEL[r]);
 
 /** A little picture of each role (the tile's preview). */
-const ART: Record<LotRole, string> = {
+export const ROLE_ART: Record<LotRole, string> = {
   home: `<svg viewBox="0 0 58 40" aria-hidden="true"><ellipse cx="29" cy="36" rx="27" ry="4" fill="#cfe9b8"/><path d="M6 34V20l9-7 9 7v14z" fill="#ffd8a8"/><path d="M4 21l11-9 11 9" fill="none" stroke="#e0533a" stroke-width="3.2" stroke-linejoin="round"/><rect x="12" y="25" width="6" height="9" rx="1" fill="#8a5a3a"/><path d="M28 34V16l11-8 11 8v18z" fill="#bfe3ff"/><path d="M26 17l13-10 13 10" fill="none" stroke="#5a6fd0" stroke-width="3.2" stroke-linejoin="round"/><rect x="32" y="19" width="5" height="5" rx="1" fill="#fff"/><rect x="41" y="19" width="5" height="5" rx="1" fill="#fff"/><rect x="36" y="26" width="6" height="8" rx="1" fill="#5a3a2a"/></svg>`,
   park: `<svg viewBox="0 0 58 40" aria-hidden="true"><ellipse cx="29" cy="35" rx="27" ry="5" fill="#9fdc8a"/><rect x="13" y="20" width="3" height="13" fill="#8a5a3a"/><circle cx="14.5" cy="15" r="9" fill="#3fae5a"/><circle cx="20" cy="19" r="6" fill="#57c46d"/><rect x="40" y="23" width="2.5" height="10" fill="#8a5a3a"/><circle cx="41" cy="19" r="7" fill="#2f9a4c"/><rect x="25" y="28" width="11" height="2.4" rx="1" fill="#b07a4a"/><rect x="25" y="24.5" width="11" height="2" rx="1" fill="#b07a4a"/><rect x="26" y="30" width="1.6" height="4" fill="#555"/><rect x="33.4" y="30" width="1.6" height="4" fill="#555"/><circle cx="48" cy="33" r="2" fill="#ff7aa8"/><circle cx="8" cy="34" r="2" fill="#ffd23a"/></svg>`,
   shop: `<svg viewBox="0 0 58 40" aria-hidden="true"><ellipse cx="29" cy="36" rx="27" ry="4" fill="#d6dbe8"/><rect x="11" y="14" width="36" height="21" rx="2" fill="#fff3df"/><path d="M9 14h40l-2 7H11z" fill="#2f7bff"/><path d="M15 14l-1 7M23 14v7M31 14v7M39 14l1 7" stroke="#fff" stroke-width="3"/><rect x="15" y="24" width="12" height="8" rx="1" fill="#9fd8ff"/><rect x="32" y="24" width="9" height="11" rx="1" fill="#5a3a2a"/><rect x="17" y="6" width="24" height="7" rx="3" fill="#ffd23a"/><circle cx="29" cy="9.5" r="2" fill="#e0533a"/></svg>`,
@@ -65,7 +67,14 @@ function roleLine(r: RolePreview): string {
 const shopFrac = (have: number) => 0.25 + 0.75 * Math.min(1, have / SHOP_NEED);
 
 /** The best role for this lot (a gentle hint): a shop with its customers, a park among homes, else homes. */
-export function bestRole(p: Record<LotRole, RolePreview>): LotRole {
+export function bestRole(p: Record<LotRole, RolePreview>, s?: SaveData): LotRole {
+  // (Only a kind there's room for under City Hall's limits.)
+  if (s) {
+    const ok = (r: LotRole) => capRoom(s, r);
+    if (!p.shop.need && ok("shop")) return "shop";
+    if (p.park.homes.length >= 3 && !p.home.biz.length && ok("park")) return "park";
+    return ok("home") ? "home" : ok("park") ? "park" : ok("shop") ? "shop" : "home";
+  }
   if (!p.shop.need) return "shop";
   if (p.park.homes.length >= 3 && !p.home.biz.length) return "park";
   return "home";
@@ -74,9 +83,13 @@ export function bestRole(p: Record<LotRole, RolePreview>): LotRole {
 /** The lot chooser on an empty lot's card: three role tiles with this lot's numbers, and the
  *  picked role's line. `sel`: the role picked. */
 export function roleTiles(s: SaveData, key: string, sel: LotRole): string {
-  const p = lotPreview(s, key), best = bestRole(p);
-  const tiles = (["home", "park", "shop"] as LotRole[]).map(r => `<button type="button" class="lr-tile ${r}" data-card="role" data-role="${r}" aria-pressed="${r === sel}">
-      ${r === best ? `<i class="lr-best">${esc(t("Best"))}</i>` : ""}${ART[r]}<b>${esc(t(ROLE_NAME[r]))}</b><small>${esc(tileSub(p[r]))}</small></button>`).join("");
+  const p = lotPreview(s, key), best = bestRole(p, s);
+  // (Each kind has a City Hall limit: a full one says when the next fits, instead of its numbers.)
+  const tiles = (["home", "park", "shop"] as LotRole[]).map(r => {
+    const room = capRoom(s, r), cnt = `${capUsed(s, r)}/${capOf(s, r)}`;
+    return `<button type="button" class="lr-tile ${r}${room ? "" : " full"}" data-card="role" data-role="${r}" aria-pressed="${r === sel}">
+      ${r === best && room ? `<i class="lr-best">${esc(t("Best"))}</i>` : ""}<i class="lr-cnt">${esc(cnt)}</i>${ROLE_ART[r]}<b>${esc(t(ROLE_NAME[r]))}</b><small>${esc(room ? tileSub(p[r]) : `🔒 ${t("City Hall Lv {n}", { n: capHallNeed(s, r) })}`)}</small></button>`;
+  }).join("");
   const r = p[sel];
   const warn = sel === "shop" && r.need ? `<p class="lr-warn">⚠️ ${esc(t("Needs {n} more homes within {r} blocks to run at full strength: {cash}/s for now.", { n: r.need, r: ROLE_RANGE, cash: coins(r.cash) }))}</p>` : "";
   return `<div class="lr-tiles" role="group" aria-label="${esc(t("What goes on this lot?"))}">${tiles}</div><p class="lr-line ${sel}">${roleLine(r)}</p>${warn}`;
@@ -153,7 +166,8 @@ export function bizPurpose(s: SaveData, id: string): string {
 /** What the City Hall does (its card: Mayor Pip's story card). */
 export function hallPurpose(s: SaveData): string {
   const h = hallLevel(s);
-  return t("City Hall Lv {n}: you can build on {m} lots, and every level opens new businesses, land and lots ({k} at the next).", { n: h, m: lotsFor(h), k: lotsFor(h + 1) });
+  const caps = BUILD_CATS.map(c => `${t(CAT_NAME[c])} ${capFor(h, c)}`).join(" · ");
+  return `${t("City Hall Lv {n}: you can build on {m} lots, and every level opens new businesses, land and lots ({k} at the next).", { n: h, m: lotsFor(h), k: lotsFor(h + 1) })} ${t("Its limits now: {list}.", { list: caps })}`;
 }
 
 // (Which quarter a grid block is in, as the town draws it.)

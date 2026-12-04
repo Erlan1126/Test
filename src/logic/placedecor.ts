@@ -3,6 +3,7 @@
 // little more (people come to see them). The Grand Stadium is a model made in Blender
 // (launch/blender/stadium.py).
 import type { SaveData } from "./save";
+import { capFor } from "../data/townhall";
 
 export interface PlaceItem {
   id: string;
@@ -31,6 +32,10 @@ export const PLACE_ITEMS: PlaceItem[] = [
   { id: "stadium", name: "Grand Stadium", text: "A stadium with a full pitch, floodlights and flags, modelled in Blender", icon: "🏟️", cash: 1.5e9, bonus: 0.06, hall: 6 },
   { id: "gingerbread", name: "Gingerbread house", text: "A snowy gingerbread house with icing on the roof and candy canes by the door, from the Advent calendar", icon: "🍪", cash: 0, bonus: 0.03, hall: 1, won: true },
   { id: "airport", name: "City airport", text: "A terminal, a control tower, a runway and a little plane: the city goes global", icon: "✈️", cash: 6e9, bonus: 0.08, hall: 7 },
+  // The high-class buildings of a grown-up city, one with each of the last City Hall levels.
+  { id: "luxhotel", name: "Royal Hotel", text: "A grand old hotel with a golden crown on its roof, a red carpet and a doorman at the door", icon: "🏨", cash: 3e10, bonus: 0.09, hall: 8 },
+  { id: "mansion", name: "Hillside Mansion", text: "A white mansion with columns, a pool, palm trees and a long drive for the limousines", icon: "🏛️", cash: 1.2e11, bonus: 0.1, hall: 9 },
+  { id: "goldtower", name: "Golden Sky Tower", text: "The finest address in town: a slender tower of gold glass with a beacon on its spire", icon: "🌟", cash: 5e11, bonus: 0.12, hall: 10 },
 ];
 
 export const placeItem = (id: string): PlaceItem | undefined => PLACE_ITEMS.find(p => p.id === id);
@@ -56,7 +61,11 @@ export const placedMap = (s: SaveData): Record<string, string> => {
 export const placedBonus = (s: Pick<SaveData, "placed">): number =>
   Object.entries(s.placed ?? {}).reduce((a, [id, at]) => a + (at ? placeItem(id)?.bonus ?? 0 : 0), 0);
 
-export type PlaceResult = "ok" | "short" | "hall" | "taken" | "unknown";
+export type PlaceResult = "ok" | "short" | "hall" | "taken" | "unknown" | "full";
+
+/** Decorations standing now, and how many City Hall allows (data/townhall.ts). */
+export const decorStanding = (s: SaveData): number => Object.values(s.placed ?? {}).filter(Boolean).length;
+export const decorRoom = (s: SaveData): boolean => decorStanding(s) < capFor(hall(s), "decor");
 
 /** Can this lot take a decoration? Only empty lots (nothing built, nothing standing there). */
 export const lotFree = (s: SaveData, lot: string): boolean =>
@@ -67,6 +76,8 @@ export function buyPlace(s: SaveData, id: string, lot: string): PlaceResult {
   const it = placeItem(id);
   if (!it) return "unknown";
   if (!lotFree(s, lot)) return "taken";
+  // (One standing already just moves; one more needs room under City Hall's limit.)
+  if (!(id in s.placed && s.placed[id]) && !decorRoom(s)) return "full";
   if (id in s.placed) { s.placed[id] = lot; return "ok"; }
   if (it.won) return "unknown";
   if (hall(s) < it.hall) return "hall";
@@ -79,6 +90,8 @@ export function buyPlace(s: SaveData, id: string, lot: string): PlaceResult {
 /** Moves a placed decoration to another empty lot. */
 export function movePlace(s: SaveData, id: string, lot: string): boolean {
   if (!(id in s.placed) || !lotFree(s, lot)) return false;
+  // (Putting one back out from storage takes a decoration slot.)
+  if (!s.placed[id] && !decorRoom(s)) return false;
   s.placed[id] = lot;
   return true;
 }
