@@ -21,7 +21,8 @@ import { CHAPTERS, chapterIndex, chapterReady, claimChapter, goalDone, goalName,
 import { defaultSave, type SaveData } from "../src/logic/save";
 import { BUSINESSES, UPGRADES, coins, STAGE_NAMES } from "../src/data/tycoon";
 import { LAND } from "../src/data/land";
-import { PLACE_ITEMS, buyPlace, lotFree, movePlace } from "../src/logic/placedecor";
+import { PLACE_ITEMS, buyPlace, decorRoom, lotFree, movePlace } from "../src/logic/placedecor";
+import { capRoom } from "../src/logic/caps";
 import { buildOf, buildPrice, completeBuilds, freeBuilders, hqPrice, startBuild, type BuildKind } from "../src/logic/builds";
 import { isLot, lotsAllowed, lotsBuilt, propBlock, propLevel, propPrice } from "../src/logic/props";
 import { PARK_DECOS, setRole, type LotRole } from "../src/logic/lotroles";
@@ -140,7 +141,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     const ps = perSecond(s, now, false), open = rolesOpen(s), free = freeLots(s).slice(0, 24);
     // (Before the city grid has grown out, the game's lots are the ones nearest the town: the
     // model keeps a few spare keys for them, homes only, as it always did.)
-    if (!free.length) { const k = SPARE_LOTS.find(l => !(s.props[l] >= 1) && !buildOf(s, "home", l)); return k && (!want || want === "home") ? { k, role: "home", val: 0 } : null; }
+    if (!free.length) { const k = SPARE_LOTS.find(l => !(s.props[l] >= 1) && !buildOf(s, "home", l)); return k && (!want || want === "home") && capRoom(s, "home") ? { k, role: "home", val: 0 } : null; }
     let best: { k: string; role: LotRole; val: number } | null = null;
     for (const k of free) {
       if (buildOf(s, "home", k)) continue;
@@ -150,8 +151,9 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
         ["park", pv.park.cash + (want === "park" ? ps * pv.park.homes.length : 0)],
         ["shop", want ? -1 : pv.shop.cash],
       ];
-      // (The chooser opens at City Hall level 2: before that every lot is homes.)
-      for (const [role, val] of vals) if ((!want || role === want) && (open || role === "home") && (!best || val > best.val)) best = { k, role, val };
+      // (The chooser opens at City Hall level 2: before that every lot is homes. Like the Build
+      // shop, only kinds with room under City Hall's limits: logic/caps.ts.)
+      for (const [role, val] of vals) if ((!want || role === want) && (open || role === "home") && capRoom(s, role) && (!best || val > best.val)) best = { k, role, val };
     }
     return best;
   };
@@ -168,7 +170,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     const pick = mine || it ? freeLots(s).map(k => ({ k, n: lotPreview(s, k, now).park.homes.length })).sort((a, b) => b.n - a.n)[0] : undefined;
     if (!pick) return null;
     if (mine) return { price: 0, label: `park ${mine} moved`, go: () => movePlace(s, mine, pick.k) };
-    return it ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, pick.k) === "ok" } : null;
+    return it && decorRoom(s) ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, pick.k) === "ok" } : null;
   };
   const homeWant = (): Want | null => {
     const h = cheapestHome(), lot = lotWant();
@@ -181,7 +183,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
   };
   const decorWant = (): Want | null => {
     const it = nextDecor(), lot = freeLot();
-    return it && lot ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, lot) === "ok" } : null;
+    return it && lot && decorRoom(s) ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, lot) === "ok" } : null;
   };
   // A district project (City Hall level 4 on): the cheapest one with homes or shops in its
   // quarter to boost, while it costs no more than about an hour of earnings.
