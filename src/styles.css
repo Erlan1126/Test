@@ -2932,13 +2932,13 @@ body.visiting #menu > *, body.visiting :is(#settings-btn, #level-btn, #stars-btn
 
 /* Ambient life in each business. */
 .room-fx { position: absolute; left: 44%; right: 8px; bottom: 80px; height: 34px; z-index: 1; pointer-events: none; }
-.room-fx i { position: absolute; bottom: 0; width: 8px; height: 8px; border-radius: 50%; opacity: 0; animation: fx-rise 3s ease-out infinite; }
+.room-fx i { position: absolute; bottom: 0; width: 8px; height: 8px; border-radius: 50%; opacity: 0; animation: room-rise 3s ease-out infinite; }
 .room-fx i:nth-child(2) { left: 40%; animation-delay: 1s; }
 .room-fx i:nth-child(3) { left: 75%; animation-delay: 2s; }
-@keyframes fx-rise { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translateY(-28px) scale(1.4); opacity: 0; } }
+@keyframes room-rise { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 20% { opacity: 0.8; } 100% { transform: translateY(-28px) scale(1.4); opacity: 0; } }
 .fx-coffee i, .fx-bakery i, .fx-pizza i { background: rgba(255, 255, 255, 0.9); filter: blur(1.5px); }
-.fx-flowers i { border-radius: 60% 0; background: #ff9ac8; animation-name: fx-fall; }
-@keyframes fx-fall { 0% { transform: translateY(-30px) rotate(0); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translateY(6px) rotate(200deg); opacity: 0; } }
+.fx-flowers i { border-radius: 60% 0; background: #ff9ac8; animation-name: room-fall; }
+@keyframes room-fall { 0% { transform: translateY(-30px) rotate(0); opacity: 0; } 20% { opacity: 0.9; } 100% { transform: translateY(6px) rotate(200deg); opacity: 0; } }
 .fx-cinema i, .fx-casino i, .fx-mall i, .fx-hotel i { width: 5px; height: 5px; background: #ffe27a; box-shadow: 0 0 8px #ffe27a; }
 .fx-airport i, .fx-spaceport i { width: 4px; height: 12px; border-radius: 2px; background: linear-gradient(#fff, #9fe6ff); }
 

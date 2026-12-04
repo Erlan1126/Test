@@ -5,6 +5,7 @@
 // one ring, one manager figure. Nothing is allocated per frame.
 
 import * as THREE from "three";
+import { bounce, keepVolume } from "../core/ease";
 
 const N = 192;
 const still = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -96,7 +97,7 @@ export class BizJuice {
   /** The bought building bounces: a squash, a stretch and a settle (`big` for a milestone). */
   pulse(id: string, big = false): void {
     if (still()) return;
-    this.kick = { id, at: performance.now(), ms: big ? 620 : 300, amp: big ? 0.24 : 0.16 };
+    this.kick = { id, at: performance.now(), ms: big ? 680 : 440, amp: big ? 0.22 : 0.14 };
   }
 
   /** Particles from a point in the town (world space). */
@@ -165,9 +166,10 @@ export class BizJuice {
       if (lg) {
         if (k >= 1) { lg.scale.set(1, 1, 1); kk.id = ""; }
         else {
-          // Squash first (the weight lands), then stretch up, then settle.
-          const w = Math.sin(k * Math.PI * 2.5) * Math.pow(1 - k, 1.6) * kk.amp;
-          lg.scale.set(1 + w * 0.55, 1 - w, 1 + w * 0.55);
+          // A quick squash (the anticipation), a stretch up past its height, a damped
+          // settle; the width gives back what the height takes (it keeps its volume).
+          const y = bounce(k, kk.amp), xz = keepVolume(y);
+          lg.scale.set(xz, y, xz);
           moving = true;
         }
       } else kk.id = "";
