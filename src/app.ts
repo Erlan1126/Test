@@ -523,7 +523,7 @@ export class App implements DailyHost {
       && $("mayor").hidden && $("welcome").hidden && $("levelup").hidden && $("starter").hidden && $("rewards").hidden && !popupOnScreen()
       // (Nor a building's card: hiring the first manager used to bring the daily calendar up
       // over the card, hiding the moment the manager starts selling.)
-      && (!this.tycoon.inCity || $("tcy-card").hidden);
+      && (!this.tycoon.inCity || $("tcy-card").hidden) && !this.tycoon.placingNow();
   }
   private popups: { key: string; run: () => void; ready?: () => boolean }[] = [];
   private popTimer = 0;

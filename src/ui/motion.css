@@ -223,10 +223,44 @@
 }
 #ty-coins.pulse, #tcy-coins.pulse { animation: coin-pulse 0.36s var(--ease-out); }
 
+/* ---- 21. The Build shop: opening it or another shelf, the rows come in one after another
+   (a redraw after a buy on the same shelf stays still, see openCityShop). ---- */
+#tcy-modes.motion-enter > :not(.bs-tabs), #tcy-modes.motion-enter .bs-grid > .bs-item { animation: card-in2 0.32s var(--ease-out) backwards; }
+#tcy-modes.motion-enter > :nth-child(3) { animation-delay: 0.04s; }
+#tcy-modes.motion-enter > :nth-child(4) { animation-delay: 0.08s; }
+#tcy-modes.motion-enter > :nth-child(n+5) { animation-delay: 0.12s; }
+#tcy-modes.motion-enter .bs-grid > .bs-item:nth-child(2) { animation-delay: 0.1s; }
+#tcy-modes.motion-enter .bs-grid > .bs-item:nth-child(3) { animation-delay: 0.13s; }
+#tcy-modes.motion-enter .bs-grid > .bs-item:nth-child(4) { animation-delay: 0.16s; }
+#tcy-modes.motion-enter .bs-grid > .bs-item:nth-child(n+5) { animation-delay: 0.19s; }
+/* The picked shelf's tab pops; the items press and spring back like every button. */
+#tcy-modes.motion-enter .bs-tab.on { animation: bs-tab-pop 0.36s var(--ease-pop); }
+@keyframes bs-tab-pop { from { transform: scale(0.88); } }
+.bs-tab, .bs-item { transition: transform var(--t-release) var(--ease-spring); }
+.bs-tab:active, .bs-item:active { transform: scale(0.95); transition-duration: var(--t-press); transition-timing-function: var(--ease-out); }
+.bs-item.locked:active { transform: none; }
+/* The story-goal star twinkles on the shared beat instead of a faster pulse of its own. */
+.bs-tab .bs-star { animation: bs-star2 var(--beat) linear infinite; }
+@keyframes bs-star2 { 0%, 64%, 100% { transform: none; } 64% { animation-timing-function: var(--ease-out); } 74% { transform: scale(1.3) rotate(14deg); animation-timing-function: var(--ease-in-out); } 86% { transform: scale(0.95) rotate(-4deg); } }
+
+/* ---- 22. Placing a building: the bar comes up and settles, and slides away when done or
+   cancelled; the "+" over each free lot pops in one after another (motion.ts) and breathes
+   on the shared beat with a ring (transform, not a growing shadow). ---- */
+.lot-bar { animation: lot-bar-in2 var(--t-card) var(--ease-settle) backwards; }
+@keyframes lot-bar-in2 { from { transform: translateY(24px) scale(0.98); opacity: 0; } }
+.lot-bar.motion-leave { animation: lot-bar-out var(--t-exit) var(--ease-in) forwards; }
+@keyframes lot-bar-out { to { transform: translateY(20px) scale(0.98); opacity: 0; } }
+.lot-bar .pb-x { transition: transform var(--t-release) var(--ease-spring); }
+.lot-bar .pb-x:active { transform: translateY(2px) scale(0.96); transition-duration: var(--t-press); }
+.tag.bub.lot-place .tag-ico { position: relative; animation: none; box-shadow: 0 3px 0 #178a50; }
+.tag.bub.lot-place .tag-ico::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid rgba(79, 209, 139, 0.55); animation: lot-ring var(--beat) var(--ease-out) infinite; animation-delay: var(--bob-phase, 0s); pointer-events: none; }
+@keyframes lot-ring { 0% { transform: scale(0.9); opacity: 0.9; } 55%, 100% { transform: scale(1.45); opacity: 0; } }
+.tag.bub.lot-place { animation: tag-float var(--beat) var(--ease-in-out) infinite; animation-delay: var(--bob-phase, 0s); }
+
 /* Less motion: nothing new loops or bounces. */
 @media (prefers-reduced-motion: reduce) {
   #pass .pass-cell.ready, .pack-card .first-x2, .mayor-strip.ready, .tycoon-card.can-buy .tc-go, .ty-biz:not(.managed):not(.locked) .ty-icon,
   #ty-build.urgent, .tap-me, .ty-build-btn.urgent, .ev-step.ready, .evo-arrow, .rush-tag, .vip em, .critic em,
-  .tag, .tag .badge, .tag.tag-new, #guide-hand, .tcy-next .next-go, .tcy-react .react-bub, .mayor-face { animation: none !important; }
+  .tag, .tag .badge, .tag.tag-new, #guide-hand, .bs-tab .bs-star, .tag.bub.lot-place .tag-ico::after, #tcy-modes.motion-enter *, .lot-bar, .tcy-next .next-go, .tcy-react .react-bub, .mayor-face { animation: none !important; }
   #toast.motion-leave, .tcy-card.motion-leave, #tycity .tcy-next.motion-leave { animation-duration: 0.01ms !important; }
 }

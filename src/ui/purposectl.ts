@@ -67,7 +67,7 @@ export class PurposeCtl {
 
   /** The role shown picked on this empty lot (the best one for it, until the player picks). */
   roleFor(key: string): LotRole {
-    if (this.roleKey !== key) { this.roleKey = key; this.role = rolesOpen(this.h.save) ? bestRole(lotPreview(this.h.save, key)) : "home"; }
+    if (this.roleKey !== key) { this.roleKey = key; this.role = rolesOpen(this.h.save) ? bestRole(lotPreview(this.h.save, key), this.h.save) : "home"; }
     return this.role;
   }
   pick(key: string, role: LotRole): void { this.roleKey = key; this.role = role; }

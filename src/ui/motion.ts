@@ -48,17 +48,32 @@ export function startLeaving(ids: string[] = ["toast", "tcy-card", "tcy-next"]):
   }
 }
 
+/** Removes an element after it plays its exit (`.motion-leave`). Its id goes at once, so a new
+ *  one can take its place straight away. */
+export function leaveRemove(el: HTMLElement | null): void {
+  if (!el) return;
+  if (stillMotion()) { el.remove(); return; }
+  el.removeAttribute("id");
+  el.classList.add("motion-leave");
+  el.style.pointerEvents = "none";
+  window.setTimeout(() => el.remove(), EXIT_MS);
+}
+
 const tagKeys = new WeakMap<HTMLElement, Set<string>>();
 /** After the town's bubbles are redrawn: new ones pop in, all keep one shared float beat. */
 export function tagMotion(box: HTMLElement): void {
   box.style.setProperty("--bob-phase", `${-Math.round(performance.now() % BEAT_MS)}ms`);
   const before = tagKeys.get(box), now = new Set<string>();
+  let n = 0;
   box.querySelectorAll<HTMLElement>(".tag[data-tag]").forEach(tg => {
     const k = tg.dataset.tag!;
     now.add(k);
     if (before && !before.has(k) && !stillMotion()) {
+      // (Several at once, like the "+" on every free lot while placing: one after another.)
+      const d = Math.min(n++, 8) * 35;
       tg.classList.add("tag-new");
-      window.setTimeout(() => tg.classList.remove("tag-new"), 420);
+      if (d) tg.style.animationDelay = `${d}ms`;
+      window.setTimeout(() => { tg.classList.remove("tag-new"); tg.style.animationDelay = ""; }, 420 + d);
     }
   });
   tagKeys.set(box, now);

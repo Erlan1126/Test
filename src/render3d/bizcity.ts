@@ -32,7 +32,7 @@ import { bandstand, blossomArch, blossomTree, festivalUmbrellas, holidayTree, la
 import { seasonInfo } from "../data/season";
 import { buildPlaced, type PlaceKit } from "./placemodels";
 import { buildProjects } from "./projmodels";
-import { fillLot, fillerAt, type FillKind, type FillKit } from "./lotfill";
+import { fillLot, type FillKind, type FillKit } from "./lotfill";
 import { LANDMARK, LANDMARK_HALL, SEAFRONT_PARK, artsCells, districtAt, landmarkCells, shoreCell, type CityDistrict } from "./citydistricts";
 import { buildSkyTower, TOWER_LANDMARK } from "./skytower3d";
 import { TOWER_FLOORS } from "../logic/skytower";
@@ -2471,11 +2471,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         homeAt(x, z, propBuilding(lg, 20 + k, propLv(key), key), key);
       } else {
         // Not built yet: the next homes to come are building sites; the blocks further off
-        // are a park, a car park, a market, a garden or a court until the town grows out to
-        // them (see lotfill.ts).
+        // are open meadow until the town grows out to them (see lotfill.ts).
         const P = (geo: THREE.BufferGeometry, m: THREE.Material) => lg.add(new THREE.Mesh(geo, m));
-        const next = homeOrder.get(k)! - (cafe.homes ?? 0), kind: FillKind = next < 2 ? "site" : fillerAt(cell[0], cell[1]);
-        if (kind === "park") snowSpots.push([x + 0.2, 0.26, z - 0.2]);
+        const next = homeOrder.get(k)! - (cafe.homes ?? 0), kind: FillKind = next < 2 ? "site" : "meadow";
+        if (kind === "meadow") snowSpots.push([x + 0.2, 0.26, z - 0.2]);
         fillLot(P, kind, k * 31 + 7, fillKit);
       }
       // Street furniture on the corners: traffic lights, a street sign, now and then a bus
@@ -2607,9 +2606,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         return;
       }
       if (h % 6 === 0 && (h >> 3) % 3 !== 0) {
-        // (Most of the city's parks are a pocket park of their own, a fountain, a pond or a
-        // bandstand in it, or now and then a sports court: lotfill.ts.)
-        fillLot(P, (h >> 3) % 5 === 4 ? "court" : "park", h >> 5, fillKit);
+        // (The city's parks are a pocket park of their own, a fountain, a pond or a bandstand
+        // in it: lotfill.ts.)
+        fillLot(P, "park", h >> 5, fillKit);
         sightAt(x, z, 1.4, "park", `g${cell[0]},${cell[1]}`);
         return;
       }
@@ -2636,9 +2635,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         homeAt(x, z, buildPlaced(lg, deco, placeKit, h), gkey);
       } else if (level === 0) {
         // Not built on yet: a lot for sale if City Hall lets you build one more, a building
-        // site if it's one of the next to open, else a park, a car park, a market, a garden
-        // or a court until then (see lotfill.ts).
-        const rank = emptyRank.get(gkey) ?? 0, kind: FillKind = rank < lotsFree ? "sale" : rank < lotsFree + 2 ? "site" : fillerAt(cell[0], cell[1]);
+        // site if it's one of the next to open, else open meadow until then (lotfill.ts).
+        const rank = emptyRank.get(gkey) ?? 0, kind: FillKind = rank < lotsFree ? "sale" : rank < lotsFree + 2 ? "site" : "meadow";
         homeAt(x, z, kind === "sale" ? 1.0 : 0.5, gkey);
         fillLot(P, kind, h, fillKit);
         if (kind === "sale") saleBoards.set(gkey, { x, z, rot: lg.rotation.y });
@@ -2742,10 +2740,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         tops[i] = 1.9;
       } else if (HAS_CITY) {
         // Buildaroo: the city starts from almost nothing. A business's lot is a building site
-        // when City Hall's next level opens that business, and until then something the town
-        // uses meanwhile: a park, a car park, a market, a garden or a court (lotfill.ts).
+        // when City Hall's next level opens that business, and until then open meadow (lotfill.ts).
         const soon = hallNeed(lot.id) <= (cafe.hall ?? 1) + 1;
-        tops[i] = Math.min(1.6, fillLot(K, soon ? "site" : fillerAt(CELLS[i][0], CELLS[i][1]), i * 17 + 3, fillKit));
+        tops[i] = Math.min(1.6, fillLot(K, soon ? "site" : "meadow", i * 17 + 3, fillKit));
       } else if (i % 4 !== 3) {
         // Until the business comes, ordinary neighbors live here: town houses, a block of
         // flats or a corner shop with flats above, so the town looks lived in, like a real city.
@@ -3958,13 +3955,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         continue;
       }
       if (!bought) {
-        // For sale: in the sky, open ground waiting to be built on. On the ground (often
-        // inside the grown city, for a long while) its blocks are in use meanwhile, never rows
-        // of bare lawn: what suits the district (lotfill.ts), its streets already busy.
+        // For sale: in the sky, open ground waiting to be built on; on the ground, open
+        // meadow (lotfill.ts), waiting for the district to be bought.
         if (tc) { P(lotSlab(), topM); continue; }
-        const uses: FillKind[] = theme === "resort" ? ["park", "market", "court", "park"] : theme === "harbor" ? ["market", "parking", "park", "market"]
-          : theme === "garden" ? ["garden", "park", "garden", "court"] : ["parking", "market", "court", "park"];
-        fillLot(P, uses[(i * 3 + j * 2 + ks) % uses.length], n * 7 + 3, fillKit);
+        fillLot(P, "meadow", n * 7 + 3, fillKit);
         continue;
       }
       if (th !== "home" && th !== "tower" && th !== "villa" && th !== "crystal" && th !== "dome") sightAt(sp.x + x, sp.z + z, tc ? 3 : 1.8, `th-${th}`, `d${ks}:${i},${j}`, sp.y);

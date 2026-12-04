@@ -5228,3 +5228,100 @@ body.city-game:is(.tabs-open, .tabs-closing) #shop.modal.tab-page > .sheet { pad
 .group .setting.remind-kind { min-height: 44px; padding-left: 30px; }
 .group .setting.remind-kind > b { font-size: 14px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .remind-bell { animation: none; } }
+
+/* ---- The Build shop (ui/tycoon.ts openCityShop): shelves, limits, classes, decorations ---- */
+#tcy-modes { grid-template-columns: minmax(0, 1fr); }
+.bs-tabs { position: relative; z-index: 1; display: flex; gap: 5px; margin: -4px -4px 4px; padding: 6px 4px 8px; overflow-x: auto; scrollbar-width: none; }
+.bs-tabs::-webkit-scrollbar { display: none; }
+.bs-tab { position: relative; flex: 1 0 auto; min-width: 50px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 5px 6px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; color: #5a5080; background: #fff; box-shadow: 0 3px 8px rgba(60, 40, 140, 0.1); }
+.bs-tab .bs-tab-ico { font-size: 21px; line-height: 1; }
+.bs-tab small { font: 800 10px var(--ui, system-ui), sans-serif; white-space: nowrap; letter-spacing: 0.01em; }
+.bs-tab.on { color: #fff; background: linear-gradient(160deg, #8a5cff, #6a3cff); box-shadow: 0 4px 0 #4a24c8, 0 6px 14px rgba(106, 60, 255, 0.35); }
+.bs-tab .bs-star { position: absolute; top: -5px; right: -2px; font-size: 13px; font-style: normal; animation: bs-star 1.6s var(--ease-in-out) infinite; }
+@media (max-width: 359px) { .bs-tabs { gap: 3px; } .bs-tab { min-width: 0; padding: 6px 3px 5px; } .bs-tab small { font-size: 9px; } }
+@keyframes bs-star { 50% { transform: scale(1.25) rotate(12deg); } }
+.bs-hero { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 20px; background: #fff; box-shadow: 0 6px 16px rgba(60, 40, 140, 0.1); }
+.bs-hero.home { background: linear-gradient(135deg, #fff8ea, #ffe9c8); }
+.bs-hero.shop { background: linear-gradient(135deg, #eef4ff, #d9e6ff); }
+.bs-hero.park { background: linear-gradient(135deg, #ecfbf1, #d3f3df); }
+.bs-hero.decor { background: linear-gradient(135deg, #fff2f8, #ffdcea); }
+.bs-art { flex: none; display: grid; place-items: center; width: 64px; height: 48px; }
+.bs-art svg { width: 64px; height: 44px; }
+.bs-art-emoji { font-size: 36px; }
+.bs-hero-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bs-hero-txt b { font: 400 18px var(--display); color: #2a1f3e; line-height: 1.1; }
+.bs-hero-txt small { font: 700 12px var(--ui, system-ui), sans-serif; color: #5a5080; line-height: 1.25; }
+.bs-cnt { flex: none; display: flex; flex-direction: column; align-items: center; padding: 6px 9px; border-radius: 14px; background: rgba(255, 255, 255, 0.8); }
+.bs-cnt b { font: 400 20px var(--display); color: #2a8a4a; line-height: 1; }
+.bs-cnt.full b { color: #c0461a; }
+.bs-cnt small { font: 800 8.5px var(--ui, system-ui), sans-serif; text-transform: uppercase; letter-spacing: 0.04em; color: #8a80a8; white-space: nowrap; }
+.tcy-mode.locked { cursor: default; opacity: 0.72; background: #f1eef8; box-shadow: none; }
+.tcy-mode.locked .mode-ico { filter: grayscale(0.85); }
+.tcy-mode .mode-lock { margin-left: auto; flex: none; padding: 6px 9px; border-radius: 12px; font: 400 13px var(--display); color: #6a5f90; background: #e4def5; white-space: nowrap; }
+.tcy-mode.locked > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+.tcy-mode .bs-goal, .bs-item .bs-goal { position: absolute; top: -7px; left: 12px; padding: 2px 7px; border-radius: 9px; font: 900 9.5px var(--ui, system-ui), sans-serif; font-style: normal; text-transform: uppercase; letter-spacing: 0.03em; color: #5a3a00; background: #ffd23a; box-shadow: 0 2px 0 #e0a800; }
+.bs-classes { list-style: none; margin: 0; padding: 4px; display: grid; gap: 4px; border-radius: 18px; background: #fff; box-shadow: 0 4px 12px rgba(60, 40, 140, 0.08); }
+.bs-classes li { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 12px; }
+.bs-classes li.ok { background: #effaf2; }
+.bs-classes li.lock { opacity: 0.66; }
+.bs-cl-lv { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font: 400 13px var(--display); color: #fff; background: linear-gradient(160deg, #8a5cff, #6a3cff); }
+.bs-classes li.lock .bs-cl-lv { background: #b8b0d4; }
+.bs-classes b { flex: 1 1 auto; min-width: 0; font: 400 14px var(--display); color: #2a1f3e; }
+.bs-classes em { flex: none; font: 800 11px var(--ui, system-ui), sans-serif; font-style: normal; color: #2a8a4a; white-space: nowrap; }
+.bs-classes li.lock em { color: #6a5f90; }
+.bs-note { margin: 2px 6px; font: 700 12px var(--ui, system-ui), sans-serif; color: #6a6f99; }
+.bs-next { margin: 2px 4px; padding: 8px 12px; border-radius: 14px; font: 800 12px var(--ui, system-ui), sans-serif; color: #7a4a00; background: #fff4d6; }
+.bs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.bs-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px 8px; border: 0; border-radius: 18px; cursor: pointer; font: inherit; color: #2a1f3e; text-align: center; background: #fff; box-shadow: 0 5px 14px rgba(60, 40, 140, 0.1); min-width: 0; }
+.bs-item:active { transform: scale(0.97); }
+.bs-item .bs-item-ico { font-size: 34px; line-height: 1.1; }
+.bs-item b { font: 400 14px var(--display); line-height: 1.1; overflow-wrap: anywhere; }
+.bs-item small { font: 800 10.5px var(--ui, system-ui), sans-serif; color: #2a8a4a; }
+.bs-item .bs-item-price { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 4px 9px; border-radius: 11px; font: 400 13px var(--display); color: #fff; background: linear-gradient(180deg, #4fd18b, #22a565); box-shadow: 0 2px 0 #178a50; white-space: nowrap; }
+.bs-item .bs-item-price svg { width: 14px; height: 14px; }
+.bs-item.short .bs-item-price { background: linear-gradient(180deg, #c9c4dc, #a9a3c4); box-shadow: 0 2px 0 #8f89ad; }
+.bs-item.standing .bs-item-price { color: #2a5a9a; background: #e2ecff; box-shadow: none; }
+.bs-item.locked { cursor: default; opacity: 0.6; background: #f1eef8; box-shadow: none; }
+.bs-item.locked .bs-item-ico { filter: grayscale(1); }
+.bs-item.locked .bs-item-price { color: #6a5f90; background: #e4def5; box-shadow: none; }
+.bs-item .bs-goal { left: 8px; }
+
+/* ---- Placing: picked in the shop, tap a lot ---- */
+.lot-bar { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 22px; color: #2a1f3e; background: rgba(255, 255, 255, 0.97); box-shadow: 0 10px 26px rgba(40, 20, 100, 0.3); animation: lot-bar-in var(--t-card) var(--ease-settle); }
+@keyframes lot-bar-in { from { transform: translateY(24px); opacity: 0; } }
+.lot-bar .pb-ico { flex: none; font-size: 24px; }
+.lot-bar .pb-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.lot-bar .pb-txt b { font: 400 16px var(--display); line-height: 1.1; }
+.lot-bar .pb-txt small { font: 800 12px var(--ui, system-ui), sans-serif; color: #5a5080; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lot-bar .pb-x { flex: none; min-height: 40px; padding: 8px 14px; border: 0; border-radius: 14px; cursor: pointer; font: 400 14px var(--display); color: #fff; background: linear-gradient(180deg, #ff7a8a, #e8445a); box-shadow: 0 3px 0 #b8304a; }
+body.lot-placing #tycity :is(.tcy-bar, .tcy-next, .tcy-needs, .tcy-builds, .tcy-card, .era-nudge) { display: none !important; }
+.tag.bub.lot-place .tag-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font: 400 24px var(--display); color: #fff; background: linear-gradient(160deg, #4fd18b, #22a565); box-shadow: 0 3px 0 #178a50, 0 0 0 4px rgba(79, 209, 139, 0.35); animation: lot-place 1.2s var(--ease-in-out) infinite; }
+@keyframes lot-place { 50% { box-shadow: 0 3px 0 #178a50, 0 0 0 9px rgba(79, 209, 139, 0.12); } }
+@media (prefers-reduced-motion: reduce) { .tag.bub.lot-place .tag-ico, .bs-tab .bs-star, .lot-bar { animation: none; } }
+/* The town goal's story line: the chapter by name, cut short with "…" on a narrow phone. */
+.tcy-goal .tg-next { flex: 1 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hu-chip.cap { background: #e6f8ee !important; color: #1a7a42 !important; }
+
+/* ════════ The city shop, redone in the Build shop's look (ui/sheets.ts cityShopTabs) ════════
+   Icon tabs (Island, Boosts, Crystals) like the Build shop's, emoji pictures on the island
+   cards and the earn list, and a warm City Hall-purple wallet. City game only. */
+body.city-game #shop .seg.tabs.shop-tabs { position: relative; z-index: 2; gap: 6px !important; padding: 4px 0 10px !important; margin: 6px 0 4px !important; background: #f3f0fa !important; overflow: visible; }
+body.city-game #shop .shop-tabs button { position: relative; display: flex !important; flex-direction: column; align-items: center; gap: 2px; flex: 1 1 0 !important; min-width: 0; padding: 8px 4px 7px !important; border-radius: 16px !important; color: #5a5080 !important; background: #fff !important; box-shadow: 0 3px 8px rgba(60, 40, 140, 0.1) !important; }
+body.city-game #shop .shop-tabs button[aria-selected="true"] { color: #fff !important; background: linear-gradient(160deg, #8a5cff, #6a3cff) !important; box-shadow: 0 4px 0 #4a24c8, 0 6px 14px rgba(106, 60, 255, 0.35) !important; }
+body.city-game #shop .shop-tabs .st-ico { font: 400 22px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+body.city-game #shop .seg.tabs.shop-tabs :is([data-tab="towers"], [data-tab="boosts"]) { display: none !important; }
+body.city-game #shop .shop-tabs small { font: 800 11px var(--ui, system-ui), sans-serif; letter-spacing: 0.01em; white-space: nowrap; }
+body.city-game #shop .shop-tabs [data-tab="town"] { order: 0; }
+body.city-game #shop .shop-tabs [data-tab="cboosts"] { order: 1; }
+body.city-game #shop .shop-tabs [data-tab="crystals"] { order: 2; }
+body.city-game #shop .shop-tabs button:active { transform: translateY(1px) scale(0.98); transition: transform var(--t-press, 70ms) var(--ease-out, ease-out); }
+/* Emoji pictures: the same look as the Build shop's tiles, over each card's little scene. */
+#shop .dp-emo { position: relative; z-index: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-style: normal; font-size: 50px; line-height: 1; filter: drop-shadow(0 5px 6px rgba(42, 31, 110, 0.22)); }
+#shop .sf-card .dp-big .dp-emo { font-size: 84px; }
+#shop .ep-ico { font: 400 23px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+/* The wallet: City Hall purple to a warm pink, like the Build button. */
+body.city-game #shop .wallet-card { background: linear-gradient(135deg, #6a3cff, #a04ad8 60%, #ff5f8f) !important; box-shadow: 0 6px 0 #4a24c8, 0 10px 24px rgba(106, 60, 255, 0.3) !important; }
+/* The Boosts page's headings breathe like the Island page's. */
+body.city-game #shop [data-panel="cboosts"] > .sheet-sub:first-child { margin-top: 4px; }
+@media (max-width: 359px) { body.city-game #shop .shop-tabs small { font-size: 10px; } body.city-game #shop .dp-emo { font-size: 42px; } }
+body.city-game #shop .sheet-top { background: linear-gradient(180deg, #fde9f2, #f3f0fa 60%) !important; }

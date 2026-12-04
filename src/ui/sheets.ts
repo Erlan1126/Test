@@ -296,8 +296,12 @@ export class Sheets {
   /** The shop opens on the town (decorations and business boosts) unless asked otherwise.
    *  Skyrise opens on its towers: its island has no town, so it has no Island page (the town's
    *  decorations would never show there). */
-  openShop(tab: "town" | "towers" | "crystals" | "boosts" = HAS_CITY ? "town" : "towers"): void {
-    if (!HAS_CITY && tab === "town") tab = "towers";
+  openShop(tab: "town" | "towers" | "crystals" | "boosts" | "cboosts" = HAS_CITY ? "town" : "towers"): void {
+    if (!HAS_CITY && (tab === "town" || tab === "cboosts")) tab = "towers";
+    // (The city game has no tower boosts or skins: those tabs lead to its own pages.)
+    if (HAS_CITY && tab === "boosts") tab = "cboosts";
+    if (HAS_CITY && tab === "towers") tab = "town";
+    if (HAS_CITY) this.cityShopTabs();
     this.click();
     this.seen("shop");
     this.seen("skins");
@@ -309,6 +313,22 @@ export class Sheets {
     // (Always from the top, so the first card is in view.)
     const sh = $("shop").querySelector<HTMLElement>(".sheet");
     if (sh) sh.scrollTop = 0;
+  }
+
+  /** The city game's shop tabs, drawn like the Build shop's: an icon over each name. */
+  private cityShopTabs(): void {
+    const bar = $("shop").querySelector<HTMLElement>("[data-tabs]");
+    if (!bar || bar.dataset.city === "1") return;
+    bar.dataset.city = "1";
+    bar.classList.add("shop-tabs");
+    // (Real emoji here, as in the Build shop: the shared icon swap drew City Hall as the
+    // tower game's violet building.)
+    $("shop").setAttribute("data-no-icons", "");
+    const tabs: [string, string, string][] = [["town", "🏝️", "Island"], ["cboosts", "⚡", "Boosts"], ["crystals", "💎", "Crystals"]];
+    for (const [id, ico, name] of tabs) {
+      const b = bar.querySelector<HTMLElement>(`[data-tab="${id}"]`);
+      if (b) b.innerHTML = `<span class="st-ico" aria-hidden="true">${ico}</span><small>${esc(t(name))}</small>`;
+    }
   }
 
   /** Sky Crystal packs (real money) and premium items (bought with crystals). */

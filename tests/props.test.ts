@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultSave, normalize } from "../src/logic/save";
 import { multiplier } from "../src/logic/tycoon";
-import { CITY_PARK_RENT } from "../src/logic/lotroles";
+import { CITY_PARK_RENT, setRole } from "../src/logic/lotroles";
 import { lotsAllowed, propBlock, propLevel, propPrice, propUpgrades, upgradeProp } from "../src/logic/props";
 import { BUSINESSES } from "../src/data/tycoon";
 import { PROP_BONUS } from "../src/data/props";
@@ -42,6 +42,9 @@ describe("town properties", () => {
     expect(propLevel(s, "g:0,9")).toBe(2);
     expect(propBlock(s, "g:0,9")).toBe("hall");
     s.chapters.done = 1;
+    // City Hall Lv 2 adds a lot, for the town's first park (its home limit stays at 3: data/townhall.ts).
+    expect(propBlock(s, "g:3,3")).toBe("hall");
+    setRole(s, "g:3,3", "park");
     expect(propBlock(s, "g:3,3")).toBe("");
     expect(propBlock(s, "g:0,9")).toBe("");
   });

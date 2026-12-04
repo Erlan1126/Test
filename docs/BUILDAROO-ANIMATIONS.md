@@ -50,6 +50,9 @@ speeds, things popped in but vanished in a single frame, and two animations were
 | 26 | Camera glide (3D) | `renderer3d` town camera | Jumped to full speed on the first frame (exponential follow), so every tap jolted | Critically damped spring: eases out and in; a finger still moves it 1:1 |
 | 27 | Selection ring (3D) | `renderer3d.selRing` | Appeared at full size | Pops in under the tapped building |
 
+| 28 | Build shop | `#tcy-modes` (`openCityShop`) | Rows appeared all at once; the story star pulsed on its own faster beat | Rows and items cascade in on opening or switching shelf (not on a redraw after a buy); the picked tab pops; tabs and items press and spring back; the star twinkles on the shared beat |
+| 29 | Placing a building | `.lot-bar`, `.tag.bub.lot-place` | The bar vanished in one frame; every "+" appeared at once with a growing-shadow pulse | The bar settles in and slides away (`leaveRemove`); the "+" bubbles pop in one after another and breathe with a ring on the shared beat; a burst where the building is placed |
+
 Untouched on purpose (already right, or Skyrise-only): the splash, count-ups (`fx.countUp`),
 coin bursts (`fx-coin`), tab slides, the Hall banner's rays, the parade, weather, people and cars.
 
