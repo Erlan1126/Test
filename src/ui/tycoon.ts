@@ -1,6 +1,7 @@
 // The Tycoon screens: the business list (tap to run, buy levels, hire managers), boosts,
 // the New Era, the live card on the home screen and the "while you were away" welcome.
 import { CHAPTERS, chapterIndex, chapterReady, goalDone } from "../data/chapters";
+import { tagMotion } from "./motion";
 import { decorMult } from "../logic/decor";
 import { DECOR_BONUS, decorById } from "../data/decor";
 import { RANK_BONUS, RANKS } from "../data/ranks";
@@ -460,6 +461,7 @@ export class TycoonUI {
     if (this.html.get(el) === html) return false;
     this.html.set(el, html);
     el.innerHTML = html;
+    if (el.id === "tcy-labels") tagMotion(el);
     return true;
   }
 
