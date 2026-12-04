@@ -1,7 +1,7 @@
 // The Tycoon screens: the business list (tap to run, buy levels, hire managers), boosts,
 // the New Era, the live card on the home screen and the "while you were away" welcome.
 import { CHAPTERS, chapterIndex, chapterReady, goalDone, type ChapterGoal } from "../data/chapters";
-import { tagMotion } from "./motion";
+import { leaveRemove, tagMotion } from "./motion";
 import { decorMult } from "../logic/decor";
 import { DECOR_BONUS, decorById } from "../data/decor";
 import { RANK_BONUS, RANKS } from "../data/ranks";
@@ -44,7 +44,7 @@ import {
 } from "../logic/tycoon";
 import { MILESTONES_AT } from "../data/tycoon";
 import type { Sound } from "../sound";
-import { $, closeModal, displayName, esc, fitText, LOCK_ICON, openModal, openModalEl, stillMotion, toast, vibrate, wireModal } from "./dom";
+import { $, closeModal, displayName, esc, fitText, LOCK_ICON, openModal, openModalEl, replay, stillMotion, toast, vibrate, wireModal } from "./dom";
 import { burst, coinBurst, confetti, fireworks, floatLabel } from "./fx";
 import { iconSvg } from "./icons";
 import { TAG_ICON } from "./tagicons";
@@ -2828,7 +2828,12 @@ export class TycoonUI {
       if (hireRow && jobs.length < builderCount(s, now) && (ty.offices ?? 0) + s.land.length > 0) rows.push(hireRow);
       if (rows.length === before) rows.push(`<p class="bs-note">${esc(t("Nothing to build here right now. City Hall's next level opens more."))}</p>`);
     } else this.roleShelf(rows, tab, item, locked, time, (g?.kind === "homes" || g?.kind === "builds") && tab === "home" || g?.kind === "park" && tab === "park" ? star : "");
+    const fresh = $("tcy-buildsheet").hidden || $("tcy-modes").dataset.tab !== tab;
     $("tcy-modes").innerHTML = rows.join("");
+    $("tcy-modes").dataset.tab = tab;
+    // (Opening the shop or another shelf: its rows come in one after another; a redraw after
+    // a buy on the same shelf stays still.)
+    if (fresh) replay($("tcy-modes"), "motion-enter");
     openModal($("tcy-buildsheet"));
     // (On a narrow phone the tabs scroll sideways: keep the open one in view.)
     const on = $("tcy-modes").querySelector<HTMLElement>(".bs-tab.on"), bar = on?.parentElement;
@@ -2908,7 +2913,7 @@ export class TycoonUI {
     if (!this.placing) return;
     this.placing = null;
     document.body.classList.remove("lot-placing");
-    document.getElementById("tcy-place")?.remove();
+    leaveRemove(document.getElementById("tcy-place"));
     this.render();
   }
   /** The bar while placing: what's being placed, its price, and Cancel. */
@@ -2952,6 +2957,9 @@ export class TycoonUI {
     }
     tick(s);
     if (!this.startCityBuild("home", key)) { setRole(s, key, "home"); this.stopPlacing(); return; }
+    // (A little burst where it was placed, before the lot bubbles go.)
+    const spot = $("tcy-labels").querySelector(`[data-tag="place-${key}"]`);
+    if (spot) burst(spot, 12);
     this.stopPlacing();
     // (The lines to what it boosts show at once, as when it's built from its lot's card.)
     this.purpose.placed(key);
