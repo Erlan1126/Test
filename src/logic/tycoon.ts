@@ -20,6 +20,7 @@ import { neighborMult } from "./neighbors";
 import { landmarkBizMult, rentUnits } from "./lotroles";
 import { identityAllMult, identityBizMult, identityTipMult } from "./identity";
 import { bigBoost } from "./bigevents";
+import { happyMult } from "./peoplestate";
 
 export interface TycoonState {
   coins: number;
@@ -106,6 +107,8 @@ export function multiplier(s: SaveData, now = Date.now(), live = true): number {
   const adv = perkOf(s, "all").reduce((m, a) => m * a.n, 1);
   return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * rentUnits(s)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s) * identityAllMult(s)
     // (Finished islands pay in Sky Gems too, counted above: see logic/prestige.ts.)
+    // (A happy town, its residents' moods above 70, earns a little more: logic/peoplestate.ts.)
+    * happyMult(s)
     * (live && s.tycoon.boom > now ? BOOM_MULT : 1) * (live && s.tycoon.opening > now ? OPENING_MULT : 1);
 }
 

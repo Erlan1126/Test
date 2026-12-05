@@ -36,6 +36,7 @@ import { RARE_FIRST_MS, RARE_GAP_MAX_MS, RARE_GAP_MIN_MS, bigReward } from "../s
 import { GATE_HALL } from "../src/logic/gates";
 import { buyProject, projectPicks } from "../src/logic/dprojtown";
 import { PROJ_NAME } from "../src/logic/dprojects";
+import { syncResidents } from "../src/logic/residents";
 import { towerTick, TOWER_FLOORS, TOWER_STEPS } from "../src/logic/skytower";
 import { basePay, earn, townHomes, newEra, payStars, buyLevels, buyUpgrade, costOf, cycleOf, goldenArrives, goldenTip, hallLevel, hireManager, levelOf, perSecond, readyStage, runOnce, startOpening, tick, unlockedBusiness, upgradesOnOffer, usedFloors } from "../src/logic/tycoon";
 
@@ -236,6 +237,10 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
       else if (j.kind === "terrace") log("build", "café terrace built");
     }
     if (s.cafe.terrace === 1) claimTerrace(s.cafe);
+    // Residents move into the lot homes (City Hall 2 on) at the typical mood (70): the town's
+    // Happiness bonus at its usual value, which is none; only a town cared for above that earns
+    // more (logic/peoplestate.ts). Wishes and town moments are optional extras, not modelled.
+    syncResidents(s, now);
     // The Rainbow Tower's moments (they come by real time, and are seen during a session).
     for (let m = towerTick(s, hallLevel(s), now, perSecond(s, now, false)); m; m = towerTick(s, hallLevel(s), now, perSecond(s, now, false))) {
       earn(s, m.cash);

@@ -18,6 +18,7 @@ import { normalizeLotRoles, type LotRole } from "./lotroles";
 import { normalizeProj, type ProjState } from "./dprojects";
 import { normalizeIdentity, type IdentityState } from "./identity";
 import { normalizeTownRequest, type TownRequest } from "./townreqstate";
+import { normalizeMoments, normalizePeople, type MomentSave, type PeopleState } from "./peoplestate";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
 import { normalizeBig, type BigSave } from "./bigevents";
@@ -141,6 +142,10 @@ export interface SaveData {
   dproj?: ProjState;
   /** Today's town request (logic/townrequest.ts). Undefined until the first one is drawn. */
   townReq?: TownRequest;
+  /** The residents of the lot homes and their wishes (logic/residents.ts); town moments'
+   *  play-time clock (logic/moments.ts). Undefined until City Hall opens them. */
+  people?: PeopleState;
+  moments?: MomentSave;
   /** Mayor Pip's "pick one" offers decided so far (logic/choices.ts). */
   choices: ChoiceState;
   /** The town's identity (logic/identity.ts): its direction and specialties. Undefined until chosen. */
@@ -457,6 +462,8 @@ export function normalize(raw: unknown): SaveData {
     ...(r.lotRoles ? { lotRoles: normalizeLotRoles(r.lotRoles) } : {}),
     ...((p => (p ? { dproj: p } : {}))(normalizeProj(r.dproj))),
     ...((q => (q ? { townReq: q } : {}))(normalizeTownRequest(r.townReq))),
+    ...((q => (q ? { people: q } : {}))(normalizePeople(r.people))),
+    ...((q => (q ? { moments: q } : {}))(normalizeMoments(r.moments))),
     choices: normalizeChoices(r.choices),
     ...((v => (v ? { identity: v } : {}))(normalizeIdentity(r.identity))),
     ...(typeof r.identityAsked === "number" && Number.isFinite(r.identityAsked) && r.identityAsked > 0 ? { identityAsked: Math.min(r.identityAsked, 1e15) } : {}),

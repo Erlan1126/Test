@@ -86,6 +86,8 @@ import { ShareCard } from "./sharecard";
 import { popupFree } from "./popupqueue";
 import { IdentityOffer, idRoleLabel, identityKey, identityTitle, setIdentityHost, type IdentityHost } from "./identityui";
 import { PurposeCtl } from "./purposectl";
+import { PeopleCtl } from "./residentsui";
+import { peopleOpen } from "../logic/residents";
 import { fundProject, projectCard, projectRows, projectStep } from "./dprojui";
 import { CAT_ICON, CAT_NAME, capFor, classHall, type BuildCat } from "../data/townhall";
 import { capHallNeed, capOf, capRoom, capUsed, lotHallFor, lotRoom } from "../logic/caps";
@@ -264,6 +266,8 @@ export class TycoonUI {
   private selectedProp = "";
   /** What buildings do, on screen: the lot chooser's role, its lines, the Needs chip (ui/purposectl.ts). */
   readonly purpose: PurposeCtl;
+  /** The residents and their wishes, the town moments (ui/residentsui.ts, ui/momentsui.ts). */
+  readonly people: PeopleCtl;
   /** A tapped sight (a city block, park, landmark): its key and what it is. */
   private selectedSight = "";
   private sightKind = "";
@@ -384,6 +388,14 @@ export class TycoonUI {
       calm: () => !this.selected && !this.selectedProp && !this.selectedSight && !openModalEl() && !document.body.classList.contains("tabs-open"),
       persist: () => this.host.persist(), openBuild: () => this.openBuild(),
       collected: text => { this.host.sound.purchase(); vibrate(this.save.settings.vibrate, [15, 30, 15]); toast(text); this.render(); },
+    });
+    this.people = new PeopleCtl({
+      get save() { return ui.save; }, sound: this.host.sound, bizScreen: (i, h) => this.host.bizScreen(i, h), bizHomes: () => this.host.bizHomes(),
+      selectProp: k => this.selectProp(k), selectBiz: id => this.glance(id), pickRole: (k, r) => this.purpose.pick(k, r), ring: (k, ms) => this.purpose.links.ring(k, ms),
+      look: k => { if (BUSINESSES.some(b => b.id === k)) { this.glance(k); return; } this.selectProp(k); setTimeout(() => { if (this.inCity && this.selectedProp === k) { this.selectedProp = ""; this.render(); } }, 3500); },
+      calm: () => !this.selected && !this.selectedProp && !this.selectedSight && !openModalEl() && !document.body.classList.contains("tabs-open"),
+      inCity: () => this.inCity && HAS_CITY, quiet: () => { const l = this.liveState(); return !l.vip && !l.critic && !l.power && !l.golden && !l.frame; },
+      persist: () => this.host.persist(), render: () => this.render(), helped: () => this.goal("ask"),
     });
     $("photo-go").addEventListener("click", () => { this.host.sound.click(); this.photoMode(); });
     this.shareCard = new ShareCard(this.host);
@@ -1511,7 +1523,7 @@ export class TycoonUI {
     if (HAS_CITY && !s.cityName && hallLevel(s) >= 2 && !s.seenFeatures.includes("name-city") && this.notesOk(2) && $("mayor").hidden && !openModalEl() && !document.body.classList.contains("tabs-open") && !document.querySelector(".hall-banner")) this.nameCity(true);
     this.collectDesigns(now);
     // (A new request waits while anything else is up: a card, a sheet, Pip, another message.)
-    if (!closeUp && now - this.askAt > 3000 && !this.host.popupBusy() && $("toast").hidden) { this.askAt = now; if (newAsk(s, homes, now)) { this.host.persist(); toast(t("💬 A neighbor has a request! Tap the bubble over their home.")); } }
+    if (!closeUp && !peopleOpen(s) && now - this.askAt > 3000 && !this.host.popupBusy() && $("toast").hidden) { this.askAt = now; if (newAsk(s, homes, now)) { this.host.persist(); toast(t("💬 A neighbor has a request! Tap the bubble over their home.")); } }
     const askTags = closeUp ? "" : s.asks.list.map((a, i) => {
       const idx = homes.indexOf(a.home);
       if (idx < 0) return "";
@@ -1545,7 +1557,7 @@ export class TycoonUI {
     // A resident walking in the street, saying something (tap: a little tip).
     const talkTag = !closeUp && this.talk && this.talk.until > now ? `<button type="button" class="tag bub talk" data-tag="talk" data-i="-6" data-h="0.75" data-k="collect" data-u="-1"><b>${esc(this.talk.text)}</b></button>` : "";
     const towerTag = closeUp ? "" : this.towerUI.tag(now);
-    this.put($("tcy-labels"), this.placing ? this.placeTagsHtml(homes) : bottleTag + hallTag + starterTag + landTag + buildTags + towerTag + talkTag + propTags + askTags + (closeUp ? "" : blockTags) + BUSINESSES.map((b, i) => {
+    this.put($("tcy-labels"), this.placing ? this.placeTagsHtml(homes) : bottleTag + hallTag + starterTag + landTag + buildTags + towerTag + talkTag + propTags + askTags + (this.people?.tags(homes, closeUp, now) ?? "") + (closeUp ? "" : blockTags) + BUSINESSES.map((b, i) => {
       if (closeUp && b.id !== "coffee") return "";
       const lv = levelOf(s, b.id), owned = lv > 0, open = unlockedBusiness(s, i);
       // (The next business waiting for the City Hall: a lock with the level it needs.)
@@ -1864,6 +1876,7 @@ export class TycoonUI {
     if (id.startsWith("prop-")) { this.selectProp(id.slice(5)); return; }
     if (id.startsWith("lock-")) { this.selectProp(id.slice(5)); return; }
     if (id.startsWith("ask-")) { this.openAsk(Number(id.slice(4))); return; }
+    if (id.startsWith("res-") && this.people?.tap(id)) return;
     if (id === "starter") {
       const st = this.save.cafe.starter;
       if (st) toast(HAS_CITY && this.save.profile.towers === 0 ? t("Your first apartment building: your neighbor lives here") : tn(st.f, "Your first tower: {n} floor", "Your first tower: {n} floors", { n: st.f }));
@@ -3451,7 +3464,7 @@ export class TycoonUI {
     const pick = () => owned[Math.floor(Math.random() * owned.length)];
     const busy = () => (this.vip.id && this.vip.until > now) || (this.critic.id && this.critic.until > now) || (this.power.id && this.power.until > now) || rushOn(s, s.tycoon.rush.id, now) || bigHold
       // (Nor while a card or a celebration covers the town: a visitor would leave unseen behind it.)
-      || !popupFree();
+      || !popupFree() || !!this.people?.moments.mo;
     // (Visitors come from City Hall level 2, one every few minutes at most: see gates.ts.)
     const come = () => !busy() && visitorMayCome(s, this.visitorAt, now) ? (this.visitorAt = now, true) : false;
     if (this.vip.id && this.vip.until < now) { this.vip.id = ""; this.render(); }
