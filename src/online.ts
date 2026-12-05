@@ -13,6 +13,7 @@ import { cleanPace } from "./logic/ghost";
 import { SERVER_URL } from "./data/server";
 import type { RunRecord } from "./logic/replay";
 import type { SaveData } from "./logic/save";
+import { backupData } from "./logic/cloud-restore";
 import { newPlayerId } from "./logic/premium";
 
 /** Just the parts of the claude.ai page runtime this file uses. */
@@ -431,14 +432,7 @@ export class Online {
   /** Posts the save to the server unless it already has this exact copy. "later" means
    *  the server asked to wait (or had a hiccup). Needs an account; throws when offline. */
   private async sendSave(save: SaveData): Promise<"ok" | "later" | "failed"> {
-    // The token and queue stay on this device; a restore makes new ones. The boosts the
-    // queued towers used go along, so the server can tell they were the player's own.
-    const queued = { rewind: [] as string[], gold: [] as string[] };
-    for (const r of save.pendingRuns as RunRecord[]) {
-      if (r.boosts?.rewind) queued.rewind.push(`${r.week}:${r.seed}`);
-      if (r.boosts?.gold) queued.gold.push(`${r.week}:${r.seed}`);
-    }
-    const data = JSON.stringify({ ...save, onlineToken: "", pendingRuns: [], queuedBoosts: queued });
+    const data = backupData(save);
     if (data === this.lastBackup) return "ok";
     const res = await fetch(`${API}/save`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ player: save.playerId, token: save.onlineToken, data }) });
     if (res.ok) { this.lastBackup = data; return "ok"; }
