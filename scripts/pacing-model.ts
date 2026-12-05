@@ -382,3 +382,19 @@ export function longestGap(events: PaceEvent[], from: number, to: number): { gap
   for (let i = 1; i < marks.length; i++) { const g = playedBy(marks[i]) - playedBy(marks[i - 1]); if (g > gap) { gap = g; at = marks[i - 1]; } }
   return { gap, at };
 }
+
+/** What the managers earn a second, minute by minute (pass as `snap` with snapEvery 1). */
+export function rateLog(): { series: [number, number][]; snap: (s: SaveData, min: number, now: number) => void } {
+  const series: [number, number][] = [];
+  return { series, snap: (s, m, now) => series.push([m, perSecond(s, now, false)]) };
+}
+/** The biggest step the earnings take from one logged minute to the next between two moments
+ *  (time away in between counts as one step: it's what the player sees on coming back). */
+export function biggestJump(series: [number, number][], from: number, to: number): { x: number; at: number } {
+  let best = { x: 1, at: from };
+  for (let i = 1; i < series.length; i++) {
+    const [m, v] = series[i], p = series[i - 1][1];
+    if (m >= from && m <= to && p > 0 && v / p > best.x) best = { x: v / p, at: m };
+  }
+  return best;
+}

@@ -1348,6 +1348,7 @@ export const ES: Record<string, string> = {
   "Warp Drive": "Motor de curvatura",
   "Neon Signs": "Letreros de neón",
   "City Billboards": "Vallas en la ciudad",
+  "Radio Jingles": "Cuñas de radio",
   "Sky Subway": "Metro del cielo",
   "Chef Rosa": "Chef Rosa",
   "Coffee roaster": "Tostador de café",

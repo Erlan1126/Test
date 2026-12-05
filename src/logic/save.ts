@@ -28,6 +28,7 @@ import { newIsle, normalizeIsle, normalizeIslands, type IsleState } from "./isla
 import { mergeIslandBonus } from "./prestige";
 import { ECONOMY, newTycoon, stageOf, type CompanyGoal, type TycoonState } from "./tycoon";
 import { ADVISORS, BUSINESSES, UPGRADES, VAULT_COST } from "../data/tycoon";
+import { migrateUpgrades } from "./upgradever";
 import { addXp, xpNeeded } from "./rules";
 import { LANGS, type LangSetting } from "../i18n";
 import { cleanPace } from "./ghost";
@@ -482,7 +483,7 @@ export function normalize(raw: unknown): SaveData {
     vip: { until: num(obj(r.vip).until, 0, 0, 1e15), claimed: int(obj(r.vip).claimed, 0), gift: num(obj(r.vip).gift, 0, 0, 1e15) },
     packsFirst: strList(r.packsFirst),
     chapters: { done: int(obj(r.chapters).done, 0, 0, 99), seen: int(obj(r.chapters).seen, -1, -1, 99), v: int(obj(r.chapters).v, 0, 0, 99) },
-    tycoon: normalizeTycoon(r.tycoon, Number(obj(r.profile).floors) || 0),
+    tycoon: upgradesNow(normalizeTycoon(r.tycoon, Number(obj(r.profile).floors) || 0)),
     friendCode: /^[A-Z2-9]{6}$/.test(String(r.friendCode ?? "")) ? String(r.friendCode) : "",
     paint: normalizePaint(r.paint),
     paints: normalizePaints(r.paints),
@@ -761,6 +762,8 @@ function normalizeBuilds(v: unknown): TycoonState["builds"] {
     .map(b => ({ kind: b.kind as (typeof kinds)[number], id: String(b.id).slice(0, 40), start: Number(b.start), end: Number(b.end) }));
 }
 
+/** Old saves' upgrades brought up to the current table (logic/upgradever.ts). */
+const upgradesNow = (ty: TycoonState): TycoonState => (migrateUpgrades(ty), ty);
 function normalizeTycoon(v: unknown, floorsBefore = 0): TycoonState {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   const big = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : 0);
@@ -812,6 +815,7 @@ function normalizeTycoon(v: unknown, floorsBefore = 0): TycoonState {
     builders: Math.min(2, Math.floor(big(o.builders))),
     built: Math.min(1e6, Math.floor(big(o.built))),
     goldenAll: Math.min(1e6, Math.floor(big(o.goldenAll))),
+    upv: Math.floor(big(o.upv)),
     golden: { day: typeof (o.golden as { day?: unknown })?.day === "string" ? String((o.golden as { day: string }).day).slice(0, 12) : "", n: Math.floor(big((o.golden as { n?: unknown })?.n)) },
     tips: managers0.length ? 3 : Math.min(3, Math.floor(big(o.tips))),
     goals: normalizeGoals(o.goals),
