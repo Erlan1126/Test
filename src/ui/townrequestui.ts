@@ -13,7 +13,7 @@ const bizName = (id: string) => t(BUSINESSES.find(b => b.id === id)?.name ?? id)
 export function requestText(r: TownRequest): { text: string; reward: string; icon: string } {
   const gems = `💎${r.crystals}`;
   switch (r.kind) {
-    case "rush": return { text: t("Rush at the {name}: build {n} homes near it today", { name: bizName(r.who ?? ""), n: r.need }), reward: t("2× sales there for {m} min", { m: Math.round(RUSH_BOOST_MS / 60e3) }), icon: "🏃" };
+    case "rush": return { text: (r.need === 1 ? t("Rush at the {name}: build a home near it today", { name: bizName(r.who ?? "") }) : t("Rush at the {name}: build {n} homes near it today", { name: bizName(r.who ?? ""), n: r.need })), reward: t("2× sales there for {m} min", { m: Math.round(RUSH_BOOST_MS / 60e3) }), icon: "🏃" };
     case "park": return { text: t("Build a park next to {n} homes", { n: r.need }), reward: gems, icon: "🌳" };
     case "shop": return { text: t("Upgrade any shop once"), reward: gems, icon: "🏪" };
     case "home": return { text: t("Upgrade any home once"), reward: gems, icon: "🏡" };

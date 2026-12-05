@@ -84,6 +84,14 @@ export function identityTitle(s: SaveData, fallback = ""): string {
 /** A key that changes with the identity (for the HUD's cache). */
 export const identityKey = (s: SaveData): string => (s.identity ? `${s.identity.id}:${s.identity.spec.join(",")}` : "");
 
+/** "🌻 +50%" when the identity favours this role ("" if not), for the Build shop's placing bar. */
+export function idRoleLabel(s: SaveData, role: string): string {
+  const me = identityOf(s);
+  if (!me || (role !== "home" && role !== "park" && role !== "shop")) return "";
+  const f = idFx(s), v = role === "park" ? f.park : role === "shop" ? f.shop : f.home;
+  return v > 0 ? `${me.icon} ${pct(v)}` : "";
+}
+
 /** The tag on a lot's role tile when the identity favours that role ("" if not). */
 export function idRoleTag(s: SaveData, role: LotRole): string {
   const me = identityOf(s);
