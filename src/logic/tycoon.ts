@@ -334,7 +334,11 @@ export const usedFloors = (s: SaveData): number => Object.values(s.tycoon.levels
 /** The town's rank (0 = Hamlet), from all its business levels together. */
 /** How many blocks of the city grid are built: the city starts as the town alone and spreads
  *  out, a few blocks for every 40 business levels. */
-export const cityGrow = (s: SaveData): number => 4 * Math.floor(usedFloors(s) / 40);
+export const cityGrow = (s: SaveData): number => 4 * Math.floor(usedFloors(s) / CITY_GROW_LEVELS);
+/** Business levels for each step the city grid grows (four new blocks). */
+export const CITY_GROW_LEVELS = 40;
+/** The business levels at which the city grid next grows. */
+export const nextGrowAt = (s: SaveData): number => CITY_GROW_LEVELS * (Math.floor(usedFloors(s) / CITY_GROW_LEVELS) + 1);
 /** How many of the town's own home blocks are built: a few at the start, one more for every
  *  6 business levels, nearest the middle first. */
 export const townHomes = (s: SaveData): number => 2 + Math.floor(usedFloors(s) / 6);

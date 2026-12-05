@@ -37,7 +37,7 @@ import { LANDMARK, LANDMARK_HALL, SEAFRONT_PARK, artsCells, districtAt, landmark
 import { buildSkyTower, TOWER_LANDMARK } from "./skytower3d";
 import { TOWER_FLOORS } from "../logic/skytower";
 import { DISTRICT_WALK, districtLot, mergeKitModel } from "./districtdecor";
-import { lotsFor } from "../logic/props";
+import { capFor } from "../data/townhall";
 import { hallNeed } from "../logic/tycoon";
 import { gfxLow, lowPts, lowSeg } from "./quality";
 
@@ -2536,7 +2536,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const distKit = { c: (c: string, r = 0.7, m = 0) => mats.c(c, r, m), natureM, lamp: lampMat };
     // (How many more lots City Hall lets you build on now, and the empty lots in the order the
     // city grows: the nearest ones go on sale first.)
-    const lotsFree = Math.max(0, lotsFor(cafe.hall ?? 1) - Object.entries(cafe.props ?? {}).filter(([k2, l]) => k2.startsWith("g:") && l >= 1).length);
+    // (Each kind's own City Hall limit, data/townhall.ts: room left for homes, shops and parks.)
+    const lotsFree = (["home", "shop", "park"] as const).reduce((a, c) => a + Math.max(0, capFor(cafe.hall ?? 1, c) - Object.entries(cafe.props ?? {}).filter(([k2, l]) => k2.startsWith("g:") && l >= 1 && (cafe.roles?.[k2] ?? "home") === c).length), 0);
     const emptyRank = new Map<string, number>();
     for (const cell of outer) {
       const key = `g:${cell[0]},${cell[1]}`;
