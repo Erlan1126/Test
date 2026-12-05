@@ -440,6 +440,10 @@ function runnerUpdate(dt) {
     if (R.px > (R.pxHi || 0)) R.pxHi = R.px;   // progress shown is the furthest reached, so a swing back doesn't lower it
     if (!R.cleared) { R.stageT += dt; R.traceT += dt; while (R.traceT >= 0.1) { R.traceT -= 0.1; R.trace.push([R.px, R.py]); } }
     if (!R.cleared && !R.over && R.px >= R.stageLen) stageClear(R);
+    /* Racing splits against the ghost (your best, or a friend's): at each fifth of the course, how far ahead or behind you are. */
+    if (R.ghostTrace && !R.attract && !R.cleared && !R.over && !R.cpUsed) { const sp = Math.floor(R.px / R.stageLen * 5);
+      if (sp >= 1 && sp <= 4 && sp > (R.splitN || 0)) { R.splitN = sp; const gt = stageGhostTimeAt(R.ghostTrace, sp * R.stageLen / 5);
+        if (gt != null) { const d = R.stageT - gt; R.split = { d, t: R.t, n: sp }; if (d < 0) { sfx.star(Math.min(2, sp - 1)); buzz(8); } } } }
     // Passing your best: the moment you go further than ever on this stage.
     if (!R.passedBest && !R.attract && !R.cpUsed && !R.stageInfo.daily && !R.cleared) { const bp = ((stageSave().pct || {})[R.stage] || 0); if (bp >= 10 && R.px / R.stageLen * 100 > bp) { R.passedBest = true; R.bestFlash = 1; runMsg("New best!", `Further than ever: past ${bp}%`, 1.3, true); sfx.star(1); buzz(15); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xff9ac8, big: true }); } }
     // The halfway lantern on long stages: fall after it and you can start again from here.

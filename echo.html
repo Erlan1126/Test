@@ -489,6 +489,14 @@
 .st-badges span.cool { color: #08222a; background: linear-gradient(180deg, #c6f4ff, #7fdcff); box-shadow: 0 2px 10px rgba(120, 220, 255, 0.35); }
 .st-badges span.hot { color: #2a0812; background: linear-gradient(180deg, #ffc2d0, #ff7a9a); box-shadow: 0 2px 10px rgba(255, 120, 150, 0.35); }
 @keyframes stBadgeIn { to { opacity: 1; transform: none; } }
+
+/* Racing splits against your ghost. */
+.hud-mid { position: relative; }
+.run-split { position: absolute; left: 50%; top: calc(100% + 6px); translate: -50% 0; white-space: nowrap; z-index: 2; display: inline-flex; align-items: baseline; gap: 6px; margin: 0; padding: 3px 10px; border-radius: 999px; font: 800 14px/1.2 Inter, system-ui, sans-serif; animation: splitIn 0.35s cubic-bezier(.2, 1.6, .4, 1); }
+.run-split small { font-weight: 600; font-size: 10px; opacity: 0.8; letter-spacing: 0.04em; }
+.run-split.ahead { color: #0c2a14; background: linear-gradient(180deg, #b9ffcf, #5fe38c); box-shadow: 0 0 14px rgba(95, 227, 140, 0.5); }
+.run-split.behind { color: #2a0c10; background: linear-gradient(180deg, #ffc9cf, #ff7f8c); box-shadow: 0 0 14px rgba(255, 127, 140, 0.4); }
+@keyframes splitIn { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
@@ -542,7 +550,7 @@
   <canvas id="runCanvas" aria-label="Swinging across the city on a tether of light"></canvas>
   <div class="run-hud">
     <div class="hud-side"><div class="hearts" id="runHearts"></div></div>
-    <div class="stage-prog" id="stageProg" hidden><i id="stageProgFill"></i><em class="jbest" id="jBest" hidden>BEST</em><span class="jfig" id="jFig"></span><b class="jhome"></b><small class="jname" id="jName"></small></div><div class="hud-mid"><div class="score" id="runScore">0</div><div class="sub"><span class="hud-stars" id="runStars" hidden><i></i><i></i><i></i></span><span id="runLights">0</span><span id="runMult">×1</span><span id="runPower"></span></div><div class="flow" id="flowBar" hidden><i id="flowFill"></i><b id="flowDash"></b><span id="flowText">FLOW</span></div></div>
+    <div class="stage-prog" id="stageProg" hidden><i id="stageProgFill"></i><em class="jbest" id="jBest" hidden>BEST</em><span class="jfig" id="jFig"></span><b class="jhome"></b><small class="jname" id="jName"></small></div><div class="hud-mid"><div class="score" id="runScore">0</div><div class="sub"><span class="hud-stars" id="runStars" hidden><i></i><i></i><i></i></span><span id="runLights">0</span><span id="runMult">×1</span><span id="runPower"></span></div><div class="run-split" id="runSplit" hidden></div><div class="flow" id="flowBar" hidden><i id="flowFill"></i><b id="flowDash"></b><span id="flowText">FLOW</span></div></div>
     <div class="hud-side right"><button class="icon2" id="runPauseBtn" aria-label="Pause"><svg class="ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg></button></div>
   </div>
   <div class="card2 mid" id="runPause" hidden><h2>Paused</h2><p class="pz-who" id="pzWho"></p><ul class="pz-goals" id="pzGoals"></ul><p class="info" id="pzHow">Hold to grab the ringed light · keep holding to reel in · let go to fly</p><div class="row2"><button class="ghost" id="runQuit">Quit</button><button class="primary" id="runResume">Resume</button></div></div>
