@@ -1383,10 +1383,6 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       im.userData.dynamic = true;
       g.add(im);
     }
-    // Vines and roots hanging down the cliff here and there (few, short and leafy-dark: long
-    // thin ones read as spikes from far away).
-    if (false) { const vineM = own(std(new THREE.Color(st.leaf).multiplyScalar(0.85), { roughness: 0.9 }));
-      for (let i = 0; i < hull.length; i += 7) { const [vx, vz] = hull[i], len = 0.35 + Math.abs(Math.sin(i * 3.3)) * 0.7; add(new THREE.BoxGeometry(0.07, len, 0.07).translate(vx, -len / 2 - 0.02, vz), vineM); add(new THREE.SphereGeometry(0.08, 5, 4).translate(vx, -len - 0.02, vz), vineM); } }
     // A low railing of posts and a rail along the island's edge.
     const rail = grow(hull, -0.3);
     let railRun = 0;

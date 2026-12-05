@@ -1810,6 +1810,8 @@ export class App implements DailyHost {
     const lv = $("level-btn");
     lv.hidden = !isOpen(save, "profile");
     $("level-num").textContent = String(p.level);
+    // (The spoken name starts with what's on the button, for voice control.)
+    lv.setAttribute("aria-label", `${t("Lv {n}", { n: p.level })}, ${t("Your builder profile")}`);
     $("level-ico").innerHTML = avatarBadge(save, "mini");
     $("level-btn").classList.toggle("glow", !!titleFor(p.level).glow);
     // A quick sparkle on the level button whenever you've gone up a level.
@@ -2006,7 +2008,7 @@ export class App implements DailyHost {
     this.sound.click();
     const code = this.save.friendCode || await this.shareCity();
     const url = this.online.inviteUrl(code);
-    if (!url) { toast(t("You're offline: try again soon")); return; }
+    if (!url) { toast(t("You're offline. Reconnect and try again.")); return; }
     const text = t("Come and visit my city {name} in Buildaroo! {url}", { name: this.save.cityName || t("My city"), url });
     track("invite_shared", {}, false);
     if (await nativeShare(text, null)) return;
@@ -2046,7 +2048,7 @@ export class App implements DailyHost {
       btn.textContent = "✓"; btn.setAttribute("aria-label", t("🎁 Sent!"));
       if (r === "ok") { this.sound.purchase(); confetti(); toast(t("🎁 Gift sent! They'll get it next time they play.")); track("gift_sent", {}, false); }
       else toast(t("You already sent a gift here today. Come back tomorrow!"));
-    } else { btn.disabled = false; toast(r === "offline" ? t("You're offline: try again soon") : t("Couldn't send the gift. Try again soon.")); }
+    } else { btn.disabled = false; toast(r === "offline" ? t("You're offline. Reconnect and try again.") : t("Couldn't send the gift. Try again soon.")); }
   }
   private visitCode = "";
 
@@ -2525,7 +2527,7 @@ export class App implements DailyHost {
     const c = this.challenge, mode = this.mode;
     const won = !!c && sim.goalReached();
     const eyebrow = $("over-eyebrow");
-    eyebrow.textContent = c ? (won ? t("Stage complete!") : t("Stage failed"))
+    eyebrow.textContent = c ? (won ? t("Stage complete!") : t("Not quite!"))
       : mode === "zen" ? t("Zen tower") : mode === "daily" ? t("Daily tower #{n}", { n: this.runDay }) : o.newBest ? t("New best!") : t("Tower complete");
     eyebrow.classList.toggle("best", (o.newBest && mode !== "zen") || won);
     // Every tower gets its own name, on a little plaque.
