@@ -13,7 +13,7 @@ accounts are organization accounts. TestFlight, internal tracks and QA can go ah
 | Game | Code branch | iOS id | Android id | Built by |
 |---|---|---|---|---|
 | Buildaroo | `claude/new-session-klw8t6` (shared) | com.bigbrucestudios.buildaroo | com.bigbrucestudios.buildaroo | Codemagic / Mac, `android-play.yml` |
-| Skyrise | `skyrise-app` (shared branch merged INTO it, never back) | com.bigbrucestudios.skyrise | com.bigbrucestudios.skyrise | Codemagic / Mac, `android-play.yml` |
+| Skyrise | `skyrise-app` (shared branch merged INTO it, never back) | TestFlight now: existing com.erlanstudios.skyrise record; public release: com.bigbrucestudios.skyrise once the company developer account exists | com.bigbrucestudios.skyrise | Codemagic / Mac, `android-play.yml` |
 | Lumen Rush | `main` (`echo.html` + `echo/`) | com.bigbrucestudios.lumenrush | com.bigbrucestudios.lumenrush | Codemagic / Mac, `android-play.yml`; web on GitHub Pages |
 | Game server | shared branch `server/` | n/a | n/a | `.github/workflows/server.yml` (Cloudflare Worker) |
 
