@@ -133,9 +133,9 @@ describe("the daily town request", () => {
   });
 
   it("only asks for what the town can do now, else something simple", () => {
-    // (No homes to upgrade, no lots left, no shops: just earn some cash.)
+    // (No homes to upgrade, no lots left under any kind's City Hall limit, no shop to grow: just earn some cash.)
     const s = city(3);
-    for (const k of freeLots(s).slice(0, 5)) s.props[k] = 4;
+    freeLots(s).slice(0, 5).forEach((k, i) => { setRole(s, k, i === 3 ? "shop" : i === 4 ? "park" : "home"); s.props[k] = 4; });
     s.props = Object.fromEntries(Object.entries(s.props).map(([k]) => [k, 5]));
     const opts = requestOptions(s, T0);
     expect(opts.map(o => o.kind)).toEqual(["earn"]);

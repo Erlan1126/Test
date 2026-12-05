@@ -18,7 +18,10 @@ import { dayKey, giftAmount, streakDay } from "./rules";
 import { choiceAllMult, choiceAwayHours, choiceBizMult, choiceTipMult } from "./choices";
 import { neighborMult } from "./neighbors";
 import { landmarkBizMult, rentUnits } from "./lotroles";
+import { identityAllMult, identityBizMult, identityTipMult } from "./identity";
 import { bigBoost } from "./bigevents";
+import { UPGRADE_TABLE } from "./upgradever";
+import { happyMult } from "./peoplestate";
 
 export interface TycoonState {
   coins: number;
@@ -78,6 +81,8 @@ export interface TycoonState {
   built: number;
   /** Golden customers caught, all time (a City Hall goal counts them). */
   goldenAll?: number;
+  /** The upgrade table its purchases were made under (logic/upgradever.ts; missing: from before). */
+  upv?: number;
 }
 
 export type GoalType = "vip" | "buy" | "taps" | "rush" | "build" | "home" | "ask" | "decor" | "talk" | "golden";
@@ -87,7 +92,7 @@ export interface CompanyGoal { t: GoalType; n: number; p: number }
 export const ECONOMY = 2;
 
 export const newTycoon = (): TycoonState =>
-  ({ coins: 0, lifetime: 0, levels: { coffee: 1 }, managers: [], runs: {}, gems: 0, boost: false, last: 0, eras: 0, rankBest: 0, floors: 0, rush: { id: "", until: 0 }, speedups: { day: "", n: 0 }, econ: ECONOMY, fresh: false, tips: 0, goals: { day: "", list: [], bonus: false }, evolved: {}, upgrades: [], advisors: [], picks: 0, vault: 0, boom: 0, reviews: {}, opening: 0, golden: { day: "", n: 0 }, offices: 0, builds: [], builders: 0, built: 0, goldenAll: 0 });
+  ({ coins: 0, lifetime: 0, levels: { coffee: 1 }, managers: [], runs: {}, gems: 0, boost: false, last: 0, eras: 0, rankBest: 0, floors: 0, rush: { id: "", until: 0 }, speedups: { day: "", n: 0 }, econ: ECONOMY, fresh: false, tips: 0, goals: { day: "", list: [], bonus: false }, evolved: {}, upgrades: [], advisors: [], picks: 0, vault: 0, boom: 0, reviews: {}, opening: 0, golden: { day: "", n: 0 }, offices: 0, builds: [], builders: 0, built: 0, goldenAll: 0, upv: UPGRADE_TABLE });
 
 export const businessById = (id: string): Business | undefined => BUSINESSES.find(b => b.id === id);
 export const levelOf = (s: SaveData, id: string): number => s.tycoon.levels[id] ?? 0;
@@ -103,8 +108,10 @@ const perkOf = (s: SaveData, perk: Advisor["perk"]): Advisor[] => ADVISORS.filte
 export function multiplier(s: SaveData, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === "all" && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "all").reduce((m, a) => m * a.n, 1);
-  return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * rentUnits(s)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s)
+  return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * rentUnits(s)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s) * identityAllMult(s)
     // (Finished islands pay in Sky Gems too, counted above: see logic/prestige.ts.)
+    // (A happy town, its residents' moods above 70, earns a little more: logic/peoplestate.ts.)
+    * happyMult(s)
     * (live && s.tycoon.boom > now ? BOOM_MULT : 1) * (live && s.tycoon.opening > now ? OPENING_MULT : 1);
 }
 
@@ -132,7 +139,7 @@ const FEST_LIST = BUSINESSES.filter(b => !b.quarter);
 export function bizMult(s: SaveData, b: Business, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === b.id && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "biz").filter(a => a.biz?.includes(b.id)).reduce((m, a) => m * a.n, 1);
-  return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now) * neighborMult(s, b.id) * landmarkBizMult(s, b.id) * choiceBizMult(s, b.id)
+  return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now) * neighborMult(s, b.id) * landmarkBizMult(s, b.id) * choiceBizMult(s, b.id) * identityBizMult(s, b.id)
     * (live && (s.tycoon.reviews[b.id] ?? 0) > now ? 2 : 1) * (live ? bigBoost(s.bigEvents, b.id, now) : 1);
 }
 
@@ -242,7 +249,7 @@ export function hireAdvisor(s: SaveData, id: string): Advisor | undefined {
 }
 /** VIPs come this many times as often; their tips are this many times bigger. */
 export const vipRate = (s: SaveData): number => perkOf(s, "vip").reduce((m, a) => m * a.n, 1);
-export const tipMult = (s: SaveData): number => perkOf(s, "tips").reduce((m, a) => m * a.n, 1) * choiceTipMult(s);
+export const tipMult = (s: SaveData): number => perkOf(s, "tips").reduce((m, a) => m * a.n, 1) * choiceTipMult(s) * identityTipMult(s);
 /** The town lighthouse guides the ferries in: golden customers tip this much more (the city game). */
 export const LIGHTHOUSE_TIPS = 1.1;
 
@@ -331,7 +338,11 @@ export const usedFloors = (s: SaveData): number => Object.values(s.tycoon.levels
 /** The town's rank (0 = Hamlet), from all its business levels together. */
 /** How many blocks of the city grid are built: the city starts as the town alone and spreads
  *  out, a few blocks for every 40 business levels. */
-export const cityGrow = (s: SaveData): number => 4 * Math.floor(usedFloors(s) / 40);
+export const cityGrow = (s: SaveData): number => 4 * Math.floor(usedFloors(s) / CITY_GROW_LEVELS);
+/** Business levels for each step the city grid grows (four new blocks). */
+export const CITY_GROW_LEVELS = 40;
+/** The business levels at which the city grid next grows. */
+export const nextGrowAt = (s: SaveData): number => CITY_GROW_LEVELS * (Math.floor(usedFloors(s) / CITY_GROW_LEVELS) + 1);
 /** How many of the town's own home blocks are built: a few at the start, one more for every
  *  6 business levels, nearest the middle first. */
 export const townHomes = (s: SaveData): number => 2 + Math.floor(usedFloors(s) / 6);

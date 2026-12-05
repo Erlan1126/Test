@@ -15,6 +15,7 @@ import { lotsFor } from "../logic/props";
 import { CITY_PARK_RENT, LANDMARK_BOOST, PARK_VISIT, ROLE_RANGE, SHOP_NEED, cellOf, homesNear, townModel, type LotRole } from "../logic/lotroles";
 import { buildingPurpose, lotPreview, type BizGain, type RolePreview } from "../logic/purpose";
 import { esc } from "./dom";
+import { idRoleTag } from "./identityui";
 import { capHallNeed, capOf, capRoom, capUsed } from "../logic/caps";
 import { BUILD_CATS, CAT_NAME, capFor } from "../data/townhall";
 
@@ -88,7 +89,7 @@ export function roleTiles(s: SaveData, key: string, sel: LotRole): string {
   const tiles = (["home", "park", "shop"] as LotRole[]).map(r => {
     const room = capRoom(s, r), cnt = `${capUsed(s, r)}/${capOf(s, r)}`;
     return `<button type="button" class="lr-tile ${r}${room ? "" : " full"}" data-card="role" data-role="${r}" aria-pressed="${r === sel}">
-      ${r === best && room ? `<i class="lr-best">${esc(t("Best"))}</i>` : ""}<i class="lr-cnt">${esc(cnt)}</i>${ROLE_ART[r]}<b>${esc(t(ROLE_NAME[r]))}</b><small>${esc(room ? tileSub(p[r]) : `🔒 ${t("City Hall Lv {n}", { n: capHallNeed(s, r) })}`)}</small></button>`;
+      ${r === best && room ? `<i class="lr-best">${esc(t("Best"))}</i>` : ""}${idRoleTag(s, r)}<i class="lr-cnt">${esc(cnt)}</i>${ROLE_ART[r]}<b>${esc(t(ROLE_NAME[r]))}</b><small>${esc(room ? tileSub(p[r]) : t("City Hall Lv {n}", { n: capHallNeed(s, r) }))}</small></button>`;
   }).join("");
   const r = p[sel];
   const warn = sel === "shop" && r.need ? `<p class="lr-warn">⚠️ ${esc(t("Needs {n} more homes within {r} blocks to run at full strength: {cash}/s for now.", { n: r.need, r: ROLE_RANGE, cash: coins(r.cash) }))}</p>` : "";

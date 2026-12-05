@@ -16,12 +16,12 @@ import type { SaveData } from "./save";
 import { gateOpen } from "./gates";
 import { dayKey } from "./rules";
 import { hallLevel, levelOf, perSecond } from "./tycoon";
-import { isLot, lotsAllowed, lotsBuilt, propBlock, propLevel, propsOpen } from "./props";
+import { isLot, propBlock, propLevel, propsOpen } from "./props";
 import { PARK_DECOS, ROLE_RANGE, cellOf, customerBoost, dist, roleOf, townModel } from "./lotroles";
 import { freeLots, lotPreview } from "./purpose";
 import { projLevels } from "./dprojects";
 import { projectOffers } from "./dprojtown";
-import { capRoom } from "./caps";
+import { capOf, capRoom, capUsed, lotRoom } from "./caps";
 
 import type { TownRequest } from "./townreqstate";
 export { REQUEST_KINDS, normalizeTownRequest, type RequestKind, type TownRequest } from "./townreqstate";
@@ -71,14 +71,14 @@ export function requestOptions(s: SaveData, now = Date.now()): Omit<TownRequest,
   const out: Omit<TownRequest, "day" | "base">[] = [];
   const hall = hallLevel(s), gems = 4 + Math.floor(hall / 2);
   const free = freeLots(s);
-  const building = (s.tycoon.builds ?? []).filter(b => b.kind === "home" && isLot(b.id) && propLevel(s, b.id) === 0).length;
-  const lotsLeft = Math.max(0, lotsAllowed(s) - lotsBuilt(s) - building);
+  const lotsLeft = lotRoom(s);
   // A rush: a business with an empty lot or two within reach, and lots left to build.
-  // (Only while City Hall has room for another home: logic/caps.ts.)
-  if (lotsLeft > 0 && capRoom(s, "home")) {
+  // (Only as many homes as City Hall has room for: logic/caps.ts.)
+  const homesLeft = Math.max(0, capOf(s, "home") - capUsed(s, "home"));
+  if (homesLeft > 0) {
     const m = townModel(s);
     const rushes = m.biz.filter(b => !b.arts).map(b => ({ id: b.id, room: free.filter(k => dist(cellOf(k)!, b.cell) <= ROLE_RANGE).length })).filter(x => x.room > 0 && levelOf(s, x.id) > 0);
-    for (const x of rushes) out.push({ kind: "rush", who: x.id, need: Math.min(2, x.room, lotsLeft), crystals: 0 });
+    for (const x of rushes) out.push({ kind: "rush", who: x.id, need: Math.min(2, x.room, homesLeft), crystals: 0 });
   }
   // A park beside homes: a free lot with homes round it, and a lot to build (or a park decoration to place there).
   const decoReady = PARK_DECOS.some(id => id in s.placed);

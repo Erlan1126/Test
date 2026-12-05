@@ -6,10 +6,10 @@ import { BUSINESSES } from "../data/tycoon";
 import { PROP_BONUS, PROP_PEOPLE } from "../data/props";
 import type { CityDistrict } from "../render3d/citydistricts";
 import type { SaveData } from "./save";
-import { hallLevel, perSecond } from "./tycoon";
-import { isLot, lotsAllowed, lotsBuilt, lotsFor, propLevel, propsOpen } from "./props";
+import { perSecond } from "./tycoon";
+import { isLot, propLevel, propsOpen } from "./props";
 import { placedOn } from "./placedecor";
-import { capHallNeed, capRoom } from "./caps";
+import { capHallNeed, capRoom, lotHallFor } from "./caps";
 import { gateOpen } from "./gates";
 import {
   CUSTOMER_CAP, PARK_CAP, PARK_RENT, SHOP_NEED, cellOf, customerBoost, dist, homesNear, landmarkBoost, parkBoost, quarterAt, roleOf,
@@ -67,7 +67,7 @@ export function lotPreview(s: SaveData, key: string, now = Date.now()): Record<L
   }
   out.home.people = PROP_PEOPLE[1];
   // Park: more rent from the homes in range.
-  const park = { key, cell: me.cell, lv: 1, city: false, rent: PARK_RENT[1] };
+  const park = { key, cell: me.cell, lv: 1, city: false, rent: PARK_RENT[1] * (1 + (m.idfx?.park ?? 0)) };
   let extra = 0;
   for (const h of m.homes) {
     if (dist(h.cell, me.cell) > ROLE_RANGE) continue;
@@ -199,21 +199,17 @@ export function freeLots(s: SaveData, m = townModel(s)): string[] {
 
 /** The City Hall level that lets one more lot be built (0: one can be built now). */
 export function nextLotHall(s: SaveData): number {
-  const jobs = (s.tycoon.builds ?? []).filter(b => b.kind === "home" && isLot(b.id) && propLevel(s, b.id) === 0).length;
-  const used = lotsBuilt(s) + jobs;
-  if (used < lotsAllowed(s)) return 0;
-  let h = hallLevel(s) + 1;
-  while (lotsFor(h) <= used && h < 40) h++;
-  return h;
+  // (Each kind's own limit is the one lot limit: logic/caps.ts.)
+  return lotHallFor(s);
 }
 
 /** What the town needs most, best first (empty when nothing). From City Hall level 2. */
 export function cityNeeds(s: SaveData): CityNeed[] {
   if (!rolesOpen(s) || !propsOpen(s)) return [];
-  const m = townModel(s), free = freeLots(s, m).map(k => ({ k, c: cellOf(k)! })), lotHall = nextLotHall(s);
+  const m = townModel(s), free = freeLots(s, m).map(k => ({ k, c: cellOf(k)! }));
   if (!free.length) return [];
   // (When City Hall's limit for homes or parks is reached, the need says which level allows one more.)
-  const hallFor = (role: "home" | "park") => capRoom(s, role) ? lotHall : Math.max(lotHall, capHallNeed(s, role));
+  const hallFor = (role: "home" | "park") => (capRoom(s, role) ? 0 : capHallNeed(s, role));
   const hall = hallFor("home"), parkHall = hallFor("park");
   const out: (CityNeed & { score: number })[] = [];
   const closest = (c: Cell) => free.filter(f => dist(f.c, c) <= ROLE_RANGE).sort((a, b) => dist(a.c, c) - dist(b.c, c) || a.k.localeCompare(b.k))[0];

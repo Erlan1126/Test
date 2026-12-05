@@ -350,7 +350,7 @@ export const GOAL_HOW: Record<NonNullable<ChapterGoal["kind"]>, string> = {
   hq: "When the business is ready to grow, tap it and build its new headquarters.",
   biz: "Tap Build to open it, once you have the cash.",
   homes: "Tap Build to build on an empty lot or upgrade a home.",
-  decor: "Tap an empty lot and choose a decoration.",
+  decor: "Tap Build, open Decor and pick one, then tap an empty lot.",
   golden: "Golden customers sparkle at your businesses now and then. Tap them before they leave!",
-  park: "Tap an empty lot beside some homes and choose Park (or place a park decoration there): they pay more rent.",
+  park: "Tap Build, open Parks and place it on a lot beside some homes (or a park decoration from Decor): they pay more rent.",
 };
