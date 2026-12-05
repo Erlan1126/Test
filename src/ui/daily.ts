@@ -417,7 +417,7 @@ export class DailySheets {
       const name = t(d.name);
       card.innerHTML = `<canvas aria-hidden="true"></canvas><span class="d-text"><b>${esc(name)}</b>
         <small>${esc(open ? tn(towers, "{n} tower stands here", "{n} towers stand here") : d.product ? t("{n} people, or get it in the Shop", { n: fmt(d.people) }) : t("Opens at {n} people", { n: fmt(d.people) }))}</small></span>
-        <button type="button" class="buy"${open && !on ? "" : " disabled"}>${on ? esc(t("Building here")) : open ? esc(t("Build here")) : LOCK_ICON}</button>`;
+        <button type="button" class="buy"${open && !on ? "" : " disabled"}${open ? "" : ` aria-label="${esc(t("Locked"))}"`}>${on ? esc(t("Building here")) : open ? esc(t("Build here")) : LOCK_ICON}</button>`;
       drawThemePreview(card.querySelector("canvas")!, d);
       card.querySelector("button")!.addEventListener("click", () => {
         save.island = d.id;
