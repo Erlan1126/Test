@@ -152,7 +152,9 @@ function startStage(n, opts = {}) {
   $("stageCard").hidden = true;
   const attempt = !info.daily && S.att ? S.att[n] : 0;
   startRun({ stage: n, ghost: opts.cp ? null : race ? race.trace : own, ghostLabel: race ? "FRIEND" : own ? "BEST" : "", raceTime: race ? race.time : 0 });
-  if (run && run.stage === n) { run.attempt = attempt; run.race = race; }
+  if (run && run.stage === n) { run.attempt = attempt; run.race = race;
+    /* The ghost's finishing time, for the final split on the results card. */
+    run.ghostTime = opts.cp ? null : race ? race.time || null : own ? (info.daily ? save.dailyStage.time : S.ghosts[n].t) || null : null; }
   // A helping hand: each time in a row you run out of light on a stage, the dark comes a little
   // slower on your next try (up to 28% after four; 40% on a boss). Clearing the stage resets it.
   // After three misses in a row, an extra heart too.
@@ -249,6 +251,7 @@ function showStageCard(won) {
     if ((R.pChainBest || 0) >= 3) b.push(["", `⚡ Perfect chain ×${R.pChainBest}`]);
     if (R.nearN) b.push(["hot", `😮 ${R.nearN} close call${R.nearN > 1 ? "s" : ""}`]);
     if (R.odN) b.push(["", `🔥 Overdrive${R.odN > 1 ? ` ×${R.odN}` : ""}`]);
+    if (won && R.ghostTime && !R.cpUsed) { const d = R.stageTime - R.ghostTime, f = R.ghostLabel === "FRIEND" ? "your friend" : "your best"; if (Math.abs(d) >= 0.05) b.unshift(d < 0 ? ["split-up", `⏱ ${(-d).toFixed(1)}s faster than ${f}`] : ["split-down", `⏱ ${d.toFixed(1)}s behind ${f}`]); }
     if (won && !R.hitsTaken) b.push(["cool", "🛡 No hits"]);
     bd.innerHTML = b.slice(0, 4).map(([c, t], i) => `<span class="${c}" style="animation-delay:${0.75 + i * 0.16}s">${t}</span>`).join("");
     b.slice(0, 4).forEach((_, i) => setTimeout(() => { if (!$("stageCard").hidden) sfx.star(Math.min(2, i)); }, 750 + i * 160)); } }

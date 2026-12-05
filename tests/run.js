@@ -316,7 +316,10 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const race = { n: 25, time: 30, trace: [[0, 30], [5, 31], [10, 32]] }; startStage(25, { race }); $("stNext").dataset.go = "25"; $("stNext").click(); o.retryKeepsTheFriendsGhost = run.stage === 25 && run.race === race && run.raceTime === 30; $("stageCard").hidden = true;
         startStage(6); { const R = run; R.ghostTrace = Array.from({ length: 4000 }, (_, i) => [i * 0.5, 30]); R.ghostLabel = "BEST"; R.teth = null; R.inv = 9; R.stageT = 3; R.px = R.stageLen * 0.21; runUpdate(1 / 60); runHud(); const el = $("runSplit");
           o.aSplitShowsYouAheadOfYourGhost = R.splitN === 1 && R.split && R.split.d < 0 && !el.hidden && el.classList.contains("ahead") && el.textContent.includes("vs best") && el.textContent.includes("20%");
+          o.yourGhostShowsOnTheJourneyBar = !$("jGhost").hidden && parseFloat($("jGhost").style.left) > 0;
           o.ghostTimeAtADistance = Math.abs(stageGhostTimeAt([[0, 0], [1, 0], [3, 0]], 2) - 0.15) < 1e-9 && stageGhostTimeAt([[0, 0], [1, 0]], 5) === null; }
+        startStage(7, { race: { n: 7, time: 99, trace: [[0, 30], [1, 30], [2, 30]] } }); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false);
+          o.theCardSaysHowMuchYouBeatYourFriendBy = /faster than your friend/.test($("stBadges").textContent) && $("jGhost").hidden; $("stageCard").hidden = true; }
         o.dailyLinksSayWhichDay = stageLink(0, 10, [[0, 0], [1, 1]]).includes(`&d=${dayNumber()}`) && !stageLink(5, 10, [[0, 0], [1, 1]]).includes("&d=");
         run = null; showTitle(); return o;
       });
