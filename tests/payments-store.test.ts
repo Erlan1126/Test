@@ -148,6 +148,28 @@ describe("App Store purchases (StoreProvider)", () => {
     expect(calls.filter(c => c.startsWith("register"))).toHaveLength(2); // registered once (packs + VIP)
   });
 
+  it("a second tap while a purchase is open joins it instead of ordering again", async () => {
+    const win = fakeWindow();
+    const { plugin, calls } = realPlugin();
+    win.CdvPurchase = plugin;
+    vi.stubGlobal("window", win);
+    const pay = choosePayments()!;
+    await vi.advanceTimersByTimeAsync(10);
+    const first = pay.buy(CRYSTAL_PACKS[0], "p1");
+    const second = pay.buy(CRYSTAL_PACKS[0], "p1"); // double tap
+    const vip = pay.buyVip!(); // another Buy button while the store sheet is up
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(calls.filter(c => c.startsWith("order"))).toHaveLength(1);
+    const results = await Promise.all([first, second, vip]);
+    expect(results[1]).toBe(results[0]);
+    expect(results[2]).toBe(results[0]);
+    // Once it has finished, the next tap orders again.
+    const third = pay.buy(CRYSTAL_PACKS[0], "p1");
+    await vi.advanceTimersByTimeAsync(120_000);
+    await third;
+    expect(calls.filter(c => c.startsWith("order"))).toHaveLength(2);
+  });
+
   it("reports (instead of throwing) when the store fails to start", async () => {
     const win = fakeWindow();
     const { plugin } = realPlugin();

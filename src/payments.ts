@@ -282,7 +282,22 @@ class StoreProvider implements PaymentProvider {
     return this.cdv?.store.get(storeId(VIP, storePlat()))?.pricing?.price ?? null;
   }
 
-  async buyVip(): Promise<BuyResult> {
+  /** The purchase that's open now (the store's payment sheet is up). A second tap, on the
+   *  same Buy button or another one, joins it instead of ordering again. */
+  private inFlight: Promise<BuyResult> | null = null;
+
+  private once(order: () => Promise<BuyResult>): Promise<BuyResult> {
+    if (this.inFlight) return this.inFlight;
+    const p = order().finally(() => { if (this.inFlight === p) this.inFlight = null; });
+    this.inFlight = p;
+    return p;
+  }
+
+  buyVip(): Promise<BuyResult> {
+    return this.once(() => this.orderVip());
+  }
+
+  private async orderVip(): Promise<BuyResult> {
     const cdv = await this.started();
     const offer = cdv?.store.get(storeId(VIP, storePlat()))?.getOffer();
     if (!cdv || !offer) return "error";
@@ -299,7 +314,11 @@ class StoreProvider implements PaymentProvider {
     return this.cdv?.store.get(storeId(pack.id, storePlat()))?.pricing?.price ?? null;
   }
 
-  async buy(pack: CrystalPack): Promise<BuyResult> {
+  buy(pack: CrystalPack): Promise<BuyResult> {
+    return this.once(() => this.orderPack(pack));
+  }
+
+  private async orderPack(pack: CrystalPack): Promise<BuyResult> {
     const cdv = await this.started();
     const offer = cdv?.store.get(storeId(pack.id, storePlat()))?.getOffer();
     if (!cdv || !offer) return "error";
