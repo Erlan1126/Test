@@ -23,8 +23,8 @@ import { gateOpen } from "./gates";
 import { earn, hallLevel, levelOf, perSecond } from "./tycoon";
 import { propBlock, propLevel, propsOpen } from "./props";
 import { PARK_DECOS, ROLE_RANGE, cellOf, dist, homesNear, parkBoost, roleOf, townModel, type Cell, type TownModel } from "./lotroles";
-import { freeLots, lotAddress, nextLotHall } from "./purpose";
-import { capRoom } from "./caps";
+import { freeLots, lotAddress } from "./purpose";
+import { capRoom, lotRoom } from "./caps";
 import { MOOD_START, newPeople, type Memory, type MemoryKind, type PeopleState, type Resident, type Wish, type WishKind } from "./peoplestate";
 
 export { happiness, happyBonus, happyMult, MOOD_START } from "./peoplestate";
@@ -112,7 +112,9 @@ export function syncResidents(s: SaveData, now = Date.now()): { moved: Resident[
 }
 
 const cell = (k: string): Cell | null => cellOf(k);
-const lotsLeft = (s: SaveData): boolean => nextLotHall(s) === 0;
+// (A wish for something new on a lot only while City Hall allows one more lot, and one more
+// of that kind: logic/caps.ts lotRoom and capRoom, the same limits the Build shop keeps.)
+const lotsLeft = (s: SaveData): boolean => lotRoom(s) > 0;
 const freeNear = (s: SaveData, m: TownModel, c: Cell): string[] => freeLots(s, m).filter(k => { const f = cellOf(k); return !!f && dist(f, c) <= ROLE_RANGE; })
   .sort((a, b) => dist(cellOf(a)!, c) - dist(cellOf(b)!, c) || a.localeCompare(b));
 const bizNear = (m: TownModel, c: Cell) => m.biz.filter(b => dist(b.cell, c) <= ROLE_RANGE).sort((a, b) => dist(a.cell, c) - dist(b.cell, c) || BUSINESSES.findIndex(x => x.id === a.id) - BUSINESSES.findIndex(x => x.id === b.id));

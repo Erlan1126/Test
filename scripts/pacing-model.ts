@@ -237,8 +237,9 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
       else if (j.kind === "terrace") log("build", "café terrace built");
     }
     if (s.cafe.terrace === 1) claimTerrace(s.cafe);
-    // Residents move into the lot homes (City Hall 2 on) at the typical mood: the town's
-    // Happiness bonus at its usual value (logic/residents.ts; wishes and moments aren't modelled).
+    // Residents move into the lot homes (City Hall 2 on) at the typical mood (70): the town's
+    // Happiness bonus at its usual value, which is none; only a town cared for above that earns
+    // more (logic/peoplestate.ts). Wishes and town moments are optional extras, not modelled.
     syncResidents(s, now);
     // The Rainbow Tower's moments (they come by real time, and are seen during a session).
     for (let m = towerTick(s, hallLevel(s), now, perSecond(s, now, false)); m; m = towerTick(s, hallLevel(s), now, perSecond(s, now, false))) {

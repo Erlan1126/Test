@@ -8,9 +8,10 @@ import { multiplier, perSecond } from "../src/logic/tycoon";
 import { gateOpen } from "../src/logic/gates";
 import { cellOf, dist, setRole } from "../src/logic/lotroles";
 import { freeLots } from "../src/logic/purpose";
+import { capRoom, lotRoom } from "../src/logic/caps";
 import {
   FIRST_WISH_MS, MOOD_FLOOR, MOOD_START, THANK_MOOD, WISH_GAP_MS, WISH_LETGO_MS, drawWish, happiness, happyBonus, maxWishes,
-  peopleOpen, residentName, syncResidents, thank, tickPeople, wishDone, wishTarget,
+  peopleOpen, residentName, syncResidents, thank, tickPeople, wishDone, wishOptions, wishTarget,
 } from "../src/logic/residents";
 import { HAPPY_MAX, HAPPY_VISIT, happyVisitMult, normalizeMoments, normalizePeople } from "../src/logic/peoplestate";
 import {
@@ -122,6 +123,16 @@ describe("residents", () => {
     expect(dist(cellOf(tg.lot!)!, cellOf(lots[0])!)).toBeLessThanOrEqual(2);
     s.props[tg.lot!] = 1;
     expect(wishDone(s, w)).toBe(true);
+  });
+
+  it("never wish for a new lot City Hall's limits don't allow", () => {
+    const s = city(3);
+    const free = freeLots(s);
+    // (Every lot City Hall allows, built as homes, and parks and shops up to their limits.)
+    for (const k of free) { if (lotRoom(s) <= 0) break; const role = capRoom(s, "home") ? "home" : capRoom(s, "park") ? "park" : "shop"; setRole(s, k, role); s.props[k] = 1; }
+    expect(lotRoom(s)).toBe(0);
+    syncResidents(s, T0);
+    for (const r of s.people!.list) for (const o of wishOptions(s, r)) expect(["grow", "biz"]).toContain(o.w.kind);
   });
 
   it("sag gently while a wish waits, never below the floor, and let it go after a while", () => {
