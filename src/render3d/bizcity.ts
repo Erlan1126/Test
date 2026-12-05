@@ -8,6 +8,8 @@ import { BUSINESSES } from "../data/tycoon";
 import { districtShop } from "./districtbiz";
 import { kitInstancer, kitPlace, kitPlaceH, kitVersion } from "./kitmodels";
 import * as THREE from "three";
+import { breath, keepVolume, riseSpring } from "../core/ease";
+import { roleSign, type BoardAt } from "./rolesign";
 import { castShadows, lawnTexture, mergeStatic } from "./world";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildBlock, type BizBlock } from "./block";
@@ -29,7 +31,8 @@ import { isRushHour, isWeekendNight } from "../data/season";
 import { bandstand, blossomArch, blossomTree, festivalUmbrellas, holidayTree, lampLights, nightMarket, pumpkins, snowmen } from "./winter";
 import { seasonInfo } from "../data/season";
 import { buildPlaced, type PlaceKit } from "./placemodels";
-import { fillLot, fillerAt, type FillKind, type FillKit } from "./lotfill";
+import { buildProjects } from "./projmodels";
+import { fillLot, type FillKind, type FillKit } from "./lotfill";
 import { LANDMARK, LANDMARK_HALL, SEAFRONT_PARK, artsCells, districtAt, landmarkCells, shoreCell, type CityDistrict } from "./citydistricts";
 import { buildSkyTower, TOWER_LANDMARK } from "./skytower3d";
 import { TOWER_FLOORS } from "../logic/skytower";
@@ -87,6 +90,8 @@ export interface BizLive {
   power: string;
   /** A message in a bottle is floating in at the beach (tap it for a gift). */
   bottle?: boolean;
+  /** The role picked in the open card's lot chooser (its "for sale" board shows it). */
+  selRole?: string;
 }
 
 /** The district is a little town of city blocks on a grid (streets along the world axes, so
@@ -474,6 +479,8 @@ export interface BizCafe {
   props?: Record<string, number>;
   /** What the player built each city lot as (logic/lotroles.ts): a park or a shop; none is homes. */
   roles?: Record<string, string>;
+  /** The quarters' district projects (logic/dprojtown.ts projectCells): park block "x,z" → ["tram:2", ...]. */
+  dproj?: Record<string, string[]>;
   /** The Rainbow Tower in the Arts Quarter (logic/skytower.ts): floors built, a stage going
    *  up now, finished. */
   tower?: { floors: number; building: boolean; done: boolean };
@@ -601,7 +608,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const bendPts = new Set<THREE.Material>([curb, walk, ...Object.values(walkD)]);
   // The same real lawn as the tower's island: sunny and lush patches, mowing stripes and
   // thousands of blades, laid flat in world units so it never stretches.
-  const lawnTex = lawnTexture({ id: isle?.ground === "snow" ? "snow" : isle?.ground === "sand" ? "desert" : "meadow", lawn: st.lawn } as unknown as Parameters<typeof lawnTexture>[0]);
+  const lawnTex = lawnTexture({ id: isle?.ground === "snow" ? "snow" : isle?.ground === "sand" ? "desert" : "meadow", lawn: st.lawn, tropic: isle?.ground === "tropic" ? isle.sand : undefined } as unknown as Parameters<typeof lawnTexture>[0]);
   lawnTex.wrapS = lawnTex.wrapT = THREE.RepeatWrapping; lawnTex.userData.own = true;
   const verge = own(std("#ffffff", { roughness: 0.95, map: lawnTex }));
   // (A touch deeper and less saturated than the lawn's own colour: a real, kept lawn.)
@@ -613,6 +620,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   pave.userData.planar = 1 / 2.4;
   streetUV.set(pave, 1 / 2.4);
   const water = isleWater(own(std("#5fc2ff", { roughness: 0.14, metalness: 0.0, emissive: 0x2a6fbf, emissiveIntensity: 0.06 })));
+  fx.waterTint(new THREE.Color(isle?.water ?? "#000000"), isle?.ground === "tropic" ? 0.6 : 0);
   fx.ground(verge); fx.ground(grass); fx.ground(grass2); fx.ground(earth, 0.6); fx.water(water);
   fx.street(road); fx.street(walk); fx.street(pave); fx.street(curb);
   for (const m of Object.values(walkD)) fx.street(m);
@@ -2239,6 +2247,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   /** Every home, block of flats and office in town (and in the districts): where it stands
    *  and how tall it is, for the rent bubbles over them. */
   const homeSpots: { x: number; z: number; top: number; key: string; y: number }[] = [];
+  /** The lots for sale: where each one's board stands (it shows the role picked: rolesign.ts). */
+  const saleBoards = new Map<string, BoardAt>();
+  const showSign = roleSign(g);
   const homeAt = (x: number, z: number, top: number, key = "", y = 0) => { homeSpots.push({ x, z, top: top + 0.2, key, y }); };
   const genKit: GenKit = { mats, lawn: grass2, pave, metal, slab: roundSlab };
   const propLv = (key: string) => Math.max(1, Math.min(5, cafe.props?.[key] ?? 1));
@@ -2460,11 +2471,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         homeAt(x, z, propBuilding(lg, 20 + k, propLv(key), key), key);
       } else {
         // Not built yet: the next homes to come are building sites; the blocks further off
-        // are a park, a car park, a market, a garden or a court until the town grows out to
-        // them (see lotfill.ts).
+        // are open meadow until the town grows out to them (see lotfill.ts).
         const P = (geo: THREE.BufferGeometry, m: THREE.Material) => lg.add(new THREE.Mesh(geo, m));
-        const next = homeOrder.get(k)! - (cafe.homes ?? 0), kind: FillKind = next < 2 ? "site" : fillerAt(cell[0], cell[1]);
-        if (kind === "park") snowSpots.push([x + 0.2, 0.26, z - 0.2]);
+        const next = homeOrder.get(k)! - (cafe.homes ?? 0), kind: FillKind = next < 2 ? "site" : "meadow";
+        if (kind === "meadow") snowSpots.push([x + 0.2, 0.26, z - 0.2]);
         fillLot(P, kind, k * 31 + 7, fillKit);
       }
       // Street furniture on the corners: traffic lights, a street sign, now and then a bus
@@ -2547,7 +2557,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
           const e = (performance.now() - t0g - delay) / 900;
           if (e < 0) return;
           if (e >= 1) { if (lg.scale.y !== 1) lg.scale.y = 1; return; }
-          lg.scale.y = Math.max(0.001, 1 - Math.pow(1 - e, 3) + Math.sin(e * Math.PI) * 0.12);
+          lg.scale.y = Math.max(0.001, riseSpring(e, 0.1));
         });
       }
       const h = Math.abs(cell[0] * 73856093 ^ cell[1] * 19349663);
@@ -2587,10 +2597,18 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         towerSpot = { x, z };
         return;
       }
+      const dp = h % 6 === 0 ? cafe.dproj?.[`${cell[0]},${cell[1]}`] : undefined;
+      if (dp?.length) {
+        // A park where the quarter's district projects stand (a tram stop, a market, a school).
+        const top = buildProjects(lg, dp, placeKit, h);
+        if (dist) districtLot(P, dist, h, 0, distKit);
+        sightAt(x, z, top, "dproj", `g${cell[0]},${cell[1]}`);
+        return;
+      }
       if (h % 6 === 0 && (h >> 3) % 3 !== 0) {
-        // (Most of the city's parks are a pocket park of their own, a fountain, a pond or a
-        // bandstand in it, or now and then a sports court: lotfill.ts.)
-        fillLot(P, (h >> 3) % 5 === 4 ? "court" : "park", h >> 5, fillKit);
+        // (The city's parks are a pocket park of their own, a fountain, a pond or a bandstand
+        // in it: lotfill.ts.)
+        fillLot(P, "park", h >> 5, fillKit);
         sightAt(x, z, 1.4, "park", `g${cell[0]},${cell[1]}`);
         return;
       }
@@ -2617,11 +2635,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         homeAt(x, z, buildPlaced(lg, deco, placeKit, h), gkey);
       } else if (level === 0) {
         // Not built on yet: a lot for sale if City Hall lets you build one more, a building
-        // site if it's one of the next to open, else a park, a car park, a market, a garden
-        // or a court until then (see lotfill.ts).
-        const rank = emptyRank.get(gkey) ?? 0, kind: FillKind = rank < lotsFree ? "sale" : rank < lotsFree + 2 ? "site" : fillerAt(cell[0], cell[1]);
+        // site if it's one of the next to open, else open meadow until then (lotfill.ts).
+        const rank = emptyRank.get(gkey) ?? 0, kind: FillKind = rank < lotsFree ? "sale" : rank < lotsFree + 2 ? "site" : "meadow";
         homeAt(x, z, kind === "sale" ? 1.0 : 0.5, gkey);
         fillLot(P, kind, h, fillKit);
+        if (kind === "sale") saleBoards.set(gkey, { x, z, rot: lg.rotation.y });
       }
       // A lot built as a park or a shop (logic/lotroles.ts): a park that grows from a pocket
       // park to a grand park with a statue, or a shop that grows into offices.
@@ -2722,10 +2740,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         tops[i] = 1.9;
       } else if (HAS_CITY) {
         // Buildaroo: the city starts from almost nothing. A business's lot is a building site
-        // when City Hall's next level opens that business, and until then something the town
-        // uses meanwhile: a park, a car park, a market, a garden or a court (lotfill.ts).
+        // when City Hall's next level opens that business, and until then open meadow (lotfill.ts).
         const soon = hallNeed(lot.id) <= (cafe.hall ?? 1) + 1;
-        tops[i] = Math.min(1.6, fillLot(K, soon ? "site" : fillerAt(CELLS[i][0], CELLS[i][1]), i * 17 + 3, fillKit));
+        tops[i] = Math.min(1.6, fillLot(K, soon ? "site" : "meadow", i * 17 + 3, fillKit));
       } else if (i % 4 !== 3) {
         // Until the business comes, ordinary neighbors live here: town houses, a block of
         // flats or a corner shop with flats above, so the town looks lived in, like a real city.
@@ -3938,13 +3955,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         continue;
       }
       if (!bought) {
-        // For sale: in the sky, open ground waiting to be built on. On the ground (often
-        // inside the grown city, for a long while) its blocks are in use meanwhile, never rows
-        // of bare lawn: what suits the district (lotfill.ts), its streets already busy.
+        // For sale: in the sky, open ground waiting to be built on; on the ground, open
+        // meadow (lotfill.ts), waiting for the district to be bought.
         if (tc) { P(lotSlab(), topM); continue; }
-        const uses: FillKind[] = theme === "resort" ? ["park", "market", "court", "park"] : theme === "harbor" ? ["market", "parking", "park", "market"]
-          : theme === "garden" ? ["garden", "park", "garden", "court"] : ["parking", "market", "court", "park"];
-        fillLot(P, uses[(i * 3 + j * 2 + ks) % uses.length], n * 7 + 3, fillKit);
+        fillLot(P, "meadow", n * 7 + 3, fillKit);
         continue;
       }
       if (th !== "home" && th !== "tower" && th !== "villa" && th !== "crystal" && th !== "dome") sightAt(sp.x + x, sp.z + z, tc ? 3 : 1.8, `th-${th}`, `d${ks}:${i},${j}`, sp.y);
@@ -4492,7 +4506,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       townTicks.push(() => {
         const k2 = Math.min(1, Math.max(0, (performance.now() - t0) / 1600));
         if (k2 >= 1 && blocks.scale.y === 1) return;
-        blocks.scale.y = k2 < 1 ? Math.max(0.001, 1 - Math.pow(1 - k2, 3) + Math.sin(k2 * Math.PI) * 0.1) : 1;
+        blocks.scale.y = k2 < 1 ? Math.max(0.001, riseSpring(k2, 0.08)) : 1;
         g.userData.moving = k2 < 1;
       });
     }
@@ -4786,6 +4800,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     look(l) { fx.look(l); Object.assign(look, l); },
     beach: () => beachSpot,
     update(t, night, live) {
+      showSign(live.selHome ? saleBoards.get(live.selHome) ?? null : null, live.selRole ?? "");
       const dt = Math.min(0.1, last ? t - last : 0.016);
       last = t;
       fx.time.value = t;
@@ -4832,8 +4847,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         if (r.at < 0) r.at = t;
         const k = (t - r.at) / 1.3;
         if (k >= 1.6) { r.puff.opacity = 0; r.glow.opacity = 0; continue; }
-        const e = k >= 1 ? 1 : 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
-        if (k < 1) { r.lg.scale.set(1, Math.max(0.02, e), 1); risingNow.add(r.lg); g.userData.moving = true; }
+        // Up fast and a touch past its height, then it settles; narrower while it stretches
+        // up, wider as it lands (half the full squash, so the building keeps its shape).
+        const rk = (t - r.at) / 1.05, e = riseSpring(rk, 0.1);
+        if (rk < 1) { const w = 1 + (keepVolume(Math.max(0.3, e)) - 1) * 0.5; r.lg.scale.set(w, Math.max(0.02, e), w); risingNow.add(r.lg); g.userData.moving = true; }
+        else if (k < 1.6) r.lg.scale.set(1, 1, 1);
         r.puff.opacity = Math.max(0, 0.7 * (1 - k / 1.6));
         r.puffMesh.scale.setScalar(1 + k * 0.8);
         r.glow.opacity = Math.max(0, Math.sin(Math.min(1, k / 1.4) * Math.PI) * 0.35);
@@ -4872,9 +4890,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       const now = Date.now();
       for (const [id, lg] of lotGroups) {
         if (risingNow.has(lg)) continue;
-        // (A springy squash and stretch: up tall, a little squash on the way down, settle.)
-        const k = id === live.pulse ? (now - (live.pulseAt ?? 0)) / 560 : 1;
-        if (k >= 0 && k < 1) { g.userData.moving = true; const b = Math.sin(k * Math.PI * 2.2) * Math.pow(1 - k, 1.6); lg.scale.set(1 - b * 0.08, 1 + b * 0.2, 1 - b * 0.08); }
+        // (A sale is a soft breath, up a little and back once: the street sells all day, so it
+        // stays calm. The big squash and stretch is for the player's own buys, see BizJuice.)
+        const k = id === live.pulse ? (now - (live.pulseAt ?? 0)) / 460 : 1;
+        if (k >= 0 && k < 1) { g.userData.moving = true; const y = breath(k, 0.05), w = keepVolume(y); lg.scale.set(w, y, w); }
         else lg.scale.set(1, 1, 1);
       }
       shopperLive(dt);

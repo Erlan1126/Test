@@ -22,7 +22,14 @@ workflows:
       node: 22
       xcode: latest
       cocoapods: default
+      # Shows this build's result on GitHub, next to the commit (launch/CODEMAGIC_STATUS.md).
+      # Once the "github_status" group with GITHUB_STATUS_TOKEN exists in Codemagic, remove
+      # the "#" in front of the two lines below. Without the token nothing is sent.
+      # groups:
+      #   - github_status
     scripts:
+      - name: Tell GitHub the iPhone build started
+        script: bash "${CM_BUILD_DIR:-.}/scripts/codemagic-status.sh" pending || true
       - name: Build the game and copy it into the iPhone project
         script: |
           npm ci
@@ -45,9 +52,21 @@ workflows:
             grep -hE "error:|requires a provisioning profile|doesn't (include|support)|entitlement" /tmp/xcodebuild_logs/*.log | sort -u | head -40
             exit 1
           }
+      - name: Mark the build as done
+        # (Read by the publishing script below, which runs whether the build passed or failed.)
+        script: touch "$HOME/BUILDAROO_IOS_OK"
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:
+      # Runs after the build even when it failed: tells GitHub success or failure.
+      scripts:
+        - name: Tell GitHub how the iPhone build went
+          script: |
+            if [ -f "$HOME/BUILDAROO_IOS_OK" ]; then
+              bash "${CM_BUILD_DIR:-.}/scripts/codemagic-status.sh" success || true
+            else
+              bash "${CM_BUILD_DIR:-.}/scripts/codemagic-status.sh" failure || true
+            fi
       app_store_connect:
         auth: integration
         # Uploaded builds go straight to internal TestFlight testers; sending them to

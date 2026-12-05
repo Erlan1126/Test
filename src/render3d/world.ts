@@ -879,8 +879,9 @@ function treeInstances(list: { x: number; z: number; size: number; hue: number }
   return shadowed(g);
 }
 
-/** Mown stripes and a little noise on the lawn. */
-export function lawnTexture(t: IslandTheme): THREE.Texture {
+/** Mown stripes and a little noise on the lawn. (`tropic`: lush grass with drifts of beach
+ *  sand through it, a later island's jungle; `sand` is that sand's colour.) */
+export function lawnTexture(t: IslandTheme & { tropic?: string }): THREE.Texture {
   // 1024 px over the whole island (about 23 px a unit), so blades stay crisp up close.
   const N = 1024, c = document.createElement("canvas");
   c.width = c.height = N;
@@ -899,7 +900,19 @@ export function lawnTexture(t: IslandTheme): THREE.Texture {
   }
   // Faint mowing stripes.
   for (let i = 0; i < 22; i++) { g.fillStyle = i % 2 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.025)"; g.fillRect(0, i * N / 22, N, N / 22); }
-  const grassy = t.id === "meadow" || t.id === "blossom" || t.id === "candy";
+  const grassy = t.id === "meadow" || t.id === "blossom" || t.id === "candy" || !!t.tropic;
+  if (t.tropic) {
+    // Soft drifts of pale sand, as if the beach blew in between the palms.
+    const sand = new THREE.Color(t.tropic), sh = { h: 0, s: 0, l: 0 };
+    sand.getHSL(sh);
+    const st = (dl: number, a: number) => `hsla(${Math.round(sh.h * 360)},${Math.round(sh.s * 100)}%,${Math.round(Math.min(0.97, Math.max(0.03, sh.l + dl)) * 100)}%,${a})`;
+    for (let i = 0; i < 22; i++) {
+      const x = hash(i, 17, 1) * N, y = hash(i, 17, 2) * N, r = 70 + hash(i, 17, 3) * 150;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, st(0.02, 0.9)); gr.addColorStop(0.45, st(0, 0.6)); gr.addColorStop(1, st(0, 0));
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 1.3, r, hash(i, 17, 4) * Math.PI, 0, Math.PI * 2); g.fill();
+    }
+  }
   if (grassy) {
     // Thousands of short blades, each a thin stroke leaning a little, in many greens. They're
     // drawn in a few batches (one path per shade), which is many times faster than one

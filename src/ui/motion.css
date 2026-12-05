@@ -1,0 +1,266 @@
+/* ==========================================================================
+   Motion pass (Dec 2026): one motion language for the whole game.
+   Loaded after styles.css, so these win over the older rules they name.
+   See docs/BUILDAROO-ANIMATIONS.md for the list, one animation at a time.
+
+   The rules:
+   - Things come in fast and settle (ease-out), and leave faster than they came (ease-in,
+     about two thirds of the time). Nothing just blinks out.
+   - Big surfaces (cards, sheets, pop-ups) barely overshoot (~3%). Only small things
+     (icons, badges, coins) get a real spring.
+   - A press is instant (70 ms); the release springs back (240 ms).
+   - Only transform and opacity move every frame (cheap on older iPhones). No margins or
+     top/left in a loop.
+   - Things that call for a tap "hop and rest" on one shared beat instead of bobbing
+     non-stop at a dozen different speeds.
+   ========================================================================== */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Small things: about 10% past, then back. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Big surfaces: a whisper of overshoot. */
+  --ease-settle: cubic-bezier(0.25, 1.15, 0.45, 1);
+  /* Icons and badges popping in. */
+  --ease-pop: cubic-bezier(0.3, 1.75, 0.5, 1);
+  --t-press: 70ms;
+  --t-release: 240ms;
+  --t-small: 200ms;
+  --t-card: 300ms;
+  --t-exit: 190ms;
+  /* The one beat every "tap me" hop shares. */
+  --beat: 2.4s;
+}
+
+/* ---- 1. Confetti: bursts out, then falls with gravity and flutters (it was broken: a
+   second animation with the same name made it a faint 36px drip). ---- */
+.fx-p.conf { animation-name: fx-confetti; animation-timing-function: linear; }
+@keyframes fx-confetti {
+  0% { transform: translate(0, 0) rotate(0) scale(0.6); opacity: 1; animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
+  22% { transform: translate(calc(var(--dx) * 0.85), calc(var(--dy) * 0.9)) rotate(calc(var(--r) * 0.3)) scale(1); opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.9, 0.6); }
+  60% { transform: translate(calc(var(--dx) * 0.95 + 8px), calc(var(--dy) + 120px)) rotate(calc(var(--r) * 0.65)) scaleX(0.4); opacity: 1; }
+  100% { transform: translate(calc(var(--dx) - 6px), calc(var(--dy) + 330px)) rotate(var(--r)) scaleX(1); opacity: 0; }
+}
+
+/* ---- 2. Fireworks: the rocket's trail climbs and slows before the burst (also broken by a
+   duplicate name: it played the businesses' steam puff instead). ---- */
+.fx-trail { animation: fx-trail 420ms cubic-bezier(0.15, 0.6, 0.35, 1) forwards; }
+@keyframes fx-trail { from { transform: translateY(var(--rise)) scaleY(1.6); opacity: 0.3; } 80% { opacity: 1; } to { transform: translateY(0) scaleY(0.5); opacity: 0.9; } }
+.fx-flash { animation: fx-flash2 600ms var(--ease-out) forwards; }
+@keyframes fx-flash2 { from { transform: scale(0.15); opacity: 1; } 35% { opacity: 0.9; } to { transform: scale(1.35); opacity: 0; } }
+
+/* ---- 3. Sparks (a claimed reward, a buy): pop bigger, fly out, shrink away as they die. ---- */
+.fx-p:not(.conf):not(.spark) { animation-name: fx-spark2; animation-timing-function: linear; }
+@keyframes fx-spark2 {
+  0% { transform: translate(0, 0) scale(0.2) rotate(0); opacity: 1; animation-timing-function: cubic-bezier(0.15, 0.75, 0.35, 1); }
+  25% { transform: translate(calc(var(--dx) * 0.6), calc(var(--dy) * 0.6)) scale(1.15) rotate(calc(var(--r) * 0.4)); animation-timing-function: cubic-bezier(0.3, 0.4, 0.6, 1); }
+  100% { transform: translate(var(--dx), calc(var(--dy) + 14px)) scale(0) rotate(var(--r)); opacity: 0.6; }
+}
+
+/* ---- 4. The pop on whatever was tapped for a reward: squash, stretch, settle. ---- */
+.pop { animation: pop-squash 0.4s linear !important; }
+@keyframes pop-squash {
+  0% { transform: scale(1); animation-timing-function: var(--ease-out); }
+  18% { transform: scale(1.08, 0.92); animation-timing-function: var(--ease-out); }
+  45% { transform: scale(0.97, 1.06); animation-timing-function: var(--ease-in-out); }
+  72% { transform: scale(1.01, 0.99); }
+  100% { transform: scale(1); }
+}
+
+/* ---- 5. The word floating up off a building ("Speed ×2!"): pops in, drifts, fades up. ---- */
+@keyframes fx-label {
+  0% { transform: translate(-50%, -30%) scale(0.4); opacity: 0; animation-timing-function: var(--ease-pop); }
+  16% { transform: translate(-50%, -55%) scale(1); opacity: 1; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  75% { transform: translate(-50%, -120%) scale(1); opacity: 1; animation-timing-function: var(--ease-in); }
+  100% { transform: translate(-50%, -150%) scale(0.9); opacity: 0; }
+}
+.fx-label { animation-timing-function: linear; }
+
+/* ---- 6. Message pop-up (toast): slides down and settles, its icon pops a beat later, and
+   it now leaves (it used to vanish in one frame). ---- */
+#toast { animation: toast-in2 var(--t-card) var(--ease-settle) backwards; }
+@keyframes toast-in2 { from { opacity: 0; transform: translateX(-50%) translateY(-16px) scale(0.96); } to { opacity: 1; transform: translateX(-50%); } }
+#toast .t-ico { animation: toast-pop2 0.42s 0.1s var(--ease-pop) both; }
+@keyframes toast-pop2 { from { transform: scale(0.4) rotate(-14deg); } to { transform: none; } }
+#toast.motion-leave { animation: toast-out var(--t-exit) var(--ease-in) forwards !important; }
+@keyframes toast-out { from { opacity: 1; transform: translateX(-50%); } to { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(0.97); } }
+
+/* ---- 7. The building card: rises and settles without wobbling, and slides away on close
+   (it used to disappear at once). ---- */
+.tcy-card { animation: card-up2 var(--t-card) var(--ease-out) backwards; }
+@keyframes card-up2 { from { transform: translateY(26px) scale(0.98); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
+.tcy-card.motion-leave { animation: card-down var(--t-exit) var(--ease-in) forwards !important; }
+@keyframes card-down { to { transform: translateY(22px) scale(0.98); opacity: 0; } }
+#tcy-card.card-swap > * { animation: card-swap2 0.24s var(--ease-out) backwards; }
+@keyframes card-swap2 { from { opacity: 0; transform: translateX(10px); } }
+/* A level bought on the card: the badge jumps (squash then stretch). */
+#tcy-card .bc-lv.lv-up { animation: lv-badge2 0.42s linear; }
+@keyframes lv-badge2 {
+  0% { transform: scale(1); animation-timing-function: var(--ease-out); }
+  25% { transform: scale(1.25, 0.85); background: #fff3b0; animation-timing-function: var(--ease-out); }
+  55% { transform: scale(0.94, 1.1) rotate(-3deg); animation-timing-function: var(--ease-in-out); }
+  100% { transform: none; }
+}
+
+/* ---- 8. Menus (sheets): slide up and settle; their cards cascade in gently. ---- */
+.modal > .sheet { animation: sheet-up2 var(--t-card) var(--ease-out); }
+@keyframes sheet-up2 { from { transform: translateY(48px); opacity: 0; } 50% { opacity: 1; } to { transform: none; opacity: 1; } }
+.modal-ghost .sheet { animation: sheet-out var(--t-exit) var(--ease-in) forwards; }
+.modal-ghost { animation: modal-out var(--t-exit) var(--ease-in) forwards; }
+.modal:not([hidden]) .sheet > :is(.goal-row, .shop-item, .challenge, .mission, .district, .pass-premium, .pass-tiers, .pack-grid, .skin-grid, .tabs, .wallet-card, .vip-card),
+.modal:not([hidden]) :is(#mission-list, .district-list, #rank-list) > *,
+#pass:not([hidden]) .pass-row { animation-name: card-in2; animation-duration: 0.34s; animation-timing-function: var(--ease-out); }
+@keyframes card-in2 { from { opacity: 0; transform: translateY(12px); } }
+.modal:not([hidden]) :is(#mission-list, .district-list, #rank-list) > :nth-child(2) { animation-delay: 0.04s; }
+.modal:not([hidden]) :is(#mission-list, .district-list, #rank-list) > :nth-child(3) { animation-delay: 0.08s; }
+.modal:not([hidden]) :is(#mission-list, .district-list, #rank-list) > :nth-child(4) { animation-delay: 0.12s; }
+.modal:not([hidden]) :is(#mission-list, .district-list, #rank-list) > :nth-child(n+5) { animation-delay: 0.15s; }
+/* Old pop-up cards (dialogs, reward cards): settle, don't bounce 20% past. */
+.sheet { animation-timing-function: var(--ease-out); }
+.dialog, .card { animation-timing-function: var(--ease-settle); }
+
+/* ---- 9. The Next step pill and the first-steps coach: settle in, and the pill slides
+   away instead of blinking out. ---- */
+#tycity .tcy-next { animation: next-pill-in2 var(--t-card) var(--ease-settle) backwards !important;
+  transition: opacity 0.2s, transform var(--t-release) var(--ease-spring); }
+#tycity .tcy-next:active { transition: opacity 0.2s, transform var(--t-press) var(--ease-out); }
+@keyframes next-pill-in2 { from { opacity: 0; transform: translateX(-50%) translateY(12px) scale(0.96); } to { opacity: 1; transform: translateX(-50%); } }
+#tycity .tcy-next.motion-leave { animation: next-pill-out var(--t-exit) var(--ease-in) forwards !important; }
+@keyframes next-pill-out { from { opacity: 1; transform: translateX(-50%); } to { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.97); } }
+.tcy-coach { animation: coach-in2 var(--t-card) var(--ease-settle) backwards; }
+@keyframes coach-in2 { from { transform: translateY(-8px) scale(0.97); opacity: 0; } }
+/* The arrow on the Next pill: a nudge on the shared beat, then rest. */
+.tcy-next .next-go { animation: next-nudge2 var(--beat) var(--ease-in-out) infinite; }
+@keyframes next-nudge2 { 0%, 62%, 100% { transform: none; } 72% { transform: translateX(5px); } 82% { transform: translateX(-1px); } 90% { transform: translateX(2px); } }
+
+/* ---- 10. Mayor Pip's card: up and settle (was a 40% overshoot on the whole card). ---- */
+.mayor-card { animation: mayor-in2 0.36s var(--ease-settle); }
+@keyframes mayor-in2 { from { transform: translateY(40px) scale(0.96); opacity: 0; } 40% { opacity: 1; } }
+.mayor-face { animation: mayor-bob 3s var(--ease-in-out) infinite; }
+
+/* ---- 11. "Tap me" hops: one hop and a rest on a shared beat, instead of fourteen things
+   bobbing non-stop at seven different speeds. ---- */
+#pass .pass-cell.ready, .pack-card .first-x2, .mayor-strip.ready, .tycoon-card.can-buy .tc-go, .ty-biz:not(.managed):not(.locked) .ty-icon,
+#ty-build.urgent, .tap-me, .ty-build-btn.urgent, .ev-step.ready, .evo-arrow {
+  animation: hop var(--beat) linear infinite !important;
+}
+@keyframes hop {
+  0%, 64%, 100% { transform: none; }
+  64% { animation-timing-function: var(--ease-out); }
+  72% { transform: translateY(-5px) scale(0.98, 1.03); animation-timing-function: var(--ease-in); }
+  80% { transform: translateY(0) scale(1.04, 0.96); animation-timing-function: var(--ease-out); }
+  87% { transform: translateY(-1.5px); animation-timing-function: var(--ease-in-out); }
+}
+/* Busy little signs (rush, VIP, critic) keep a quick bob, but all on the same tempo. */
+.rush-tag, .vip em, .critic em { animation: ready-bob 0.8s var(--ease-in-out) infinite !important; }
+
+/* ---- 12. Bubbles over the town: they pop in when they appear (they used to just be
+   there), and float on one shared beat that no longer restarts every time the bubbles
+   redraw (the JS keeps the phase, see motion.ts). ---- */
+.tag.ev, .tag.up, .tag.collect, .tag.ask, .tag .badge { animation: tag-float var(--beat) var(--ease-in-out) infinite; animation-delay: var(--bob-phase, 0s); }
+.tag[data-k="goal"] { animation: tag-call var(--beat) var(--ease-in-out) infinite; animation-delay: var(--bob-phase, 0s); }
+@keyframes tag-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+.tag.tag-new { animation: tag-pop 0.36s var(--ease-pop) both !important; }
+@keyframes tag-pop { from { scale: 0.3; opacity: 0; } 60% { opacity: 1; } to { scale: 1; opacity: 1; } }
+.tag.talk { animation: talk-in 0.3s var(--ease-spring); }
+.tag:active { scale: 0.92; transition: scale var(--t-press) var(--ease-out); }
+.tag { transition: opacity 0.25s ease, visibility 0s, scale var(--t-release) var(--ease-spring); }
+.tag.tag-fade { transition: opacity 0.2s var(--ease-in), visibility 0s linear 0.2s, scale 0.2s var(--ease-in); scale: 0.7; }
+
+/* ---- 13. Press and release: instant press, springy release (the release used to snap
+   back in 60-80 ms, which reads as stiff). ---- */
+.card-main, .sheet button, .tcy-card button, .tcy-bar button, .btn, #tcy-bar > button svg {
+  transition: transform var(--t-release) var(--ease-spring), box-shadow var(--t-release) var(--ease-out), filter 0.12s;
+}
+.card-main:active, .sheet button:active, .tcy-card button:active, .tcy-bar button:active, .btn:active, #tcy-bar > button:active svg {
+  transition-duration: var(--t-press), var(--t-press), 0.12s;
+  transition-timing-function: var(--ease-out);
+}
+
+/* ---- 14. The guide's pointing hand: taps (down quick, a little squash, back up, rest)
+   instead of floating; it moves with `translate` so nothing relayouts every frame. ---- */
+#guide-hand { animation: hand-tap 1.2s linear infinite; }
+@keyframes hand-tap {
+  0%, 100% { translate: 0 -10px; scale: 1; animation-timing-function: var(--ease-in-out); }
+  30% { translate: 0 -12px; animation-timing-function: var(--ease-in); }
+  45% { translate: 0 2px; scale: 1.06 0.92; animation-timing-function: var(--ease-out); }
+  60% { translate: 0 -2px; scale: 1; animation-timing-function: var(--ease-in-out); }
+}
+
+/* ---- 15. Residents' reaction bubbles: pop in, hang, drift up as they fade (moved off
+   margin-top, which relaid the page every frame). ---- */
+.tcy-react .react-bub { animation: react-in2 0.34s var(--ease-pop), react-float2 4.2s linear forwards; }
+@keyframes react-in2 { from { scale: 0.2; } to { scale: 1; } }
+@keyframes react-float2 { 0%, 70% { opacity: 1; translate: 0 0; animation-timing-function: var(--ease-in); } 100% { opacity: 0; translate: 0 -40px; } }
+
+/* ---- 16. Level-up confetti (shared with Skyrise's level card): falls with gravity, not at
+   one flat speed. ---- */
+.lu-confetti span { animation-timing-function: cubic-bezier(0.45, 0, 0.85, 0.7); }
+
+/* ---- 17. Hall level-up banner: card pops, leaves a touch faster. ---- */
+.hall-banner .hb-card { animation: hb-pop 0.6s var(--ease-pop) both; }
+.hall-banner.out { animation: hb-out 0.36s var(--ease-in) both; }
+
+/* ---- 18. Parade banner and New Era card: same entrance as every other card. ---- */
+.parade-banner { animation: pb-in 0.36s var(--ease-settle) both; }
+.parade-banner.out { animation: pb-out 0.24s var(--ease-in) both; }
+
+/* ---- 19. Coins flying to the money counter: a small wind-up, then an accelerating arc
+   that lands on the counter (they used to shrink to half and fade before arriving). ---- */
+@keyframes fly-coin {
+  0% { transform: translate(0, 0) scale(0.6); animation-timing-function: var(--ease-out); }
+  25% { transform: translate(calc(var(--dx) * 0.05), calc(var(--dy) * 0.05 - 26px)) scale(1.15); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  92% { transform: translate(var(--dx), var(--dy)) scale(0.8); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.4); opacity: 0; }
+}
+.fly-coin { animation-timing-function: linear; }
+
+/* ---- 20. The money counter: a squash-and-glow when coins land. ---- */
+@keyframes coin-pulse {
+  30% { transform: scale(1.1, 0.94); color: #fff3b0; text-shadow: 0 0 22px rgba(255, 220, 90, 0.95); }
+  60% { transform: scale(0.98, 1.03); }
+}
+#ty-coins.pulse, #tcy-coins.pulse { animation: coin-pulse 0.36s var(--ease-out); }
+
+/* ---- 21. The Build shop: opening it or another shelf, the rows come in one after another
+   (a redraw after a buy on the same shelf stays still, see openCityShop). ---- */
+#tcy-modes.motion-enter > :not(.bs-tabs), #tcy-modes.motion-enter .bs-grid > .bs-item { animation: card-in2 0.32s var(--ease-out) backwards; }
+#tcy-modes.motion-enter > :nth-child(3) { animation-delay: 0.04s; }
+#tcy-modes.motion-enter > :nth-child(4) { animation-delay: 0.08s; }
+#tcy-modes.motion-enter > :nth-child(n+5) { animation-delay: 0.12s; }
+#tcy-modes.motion-enter .bs-grid > .bs-item:nth-child(2) { animation-delay: 0.1s; }
+#tcy-modes.motion-enter .bs-grid > .bs-item:nth-child(3) { animation-delay: 0.13s; }
+#tcy-modes.motion-enter .bs-grid > .bs-item:nth-child(4) { animation-delay: 0.16s; }
+#tcy-modes.motion-enter .bs-grid > .bs-item:nth-child(n+5) { animation-delay: 0.19s; }
+/* The picked shelf's tab pops; the items press and spring back like every button. */
+#tcy-modes.motion-enter .bs-tab.on { animation: bs-tab-pop 0.36s var(--ease-pop); }
+@keyframes bs-tab-pop { from { transform: scale(0.88); } }
+.bs-tab, .bs-item { transition: transform var(--t-release) var(--ease-spring); }
+.bs-tab:active, .bs-item:active { transform: scale(0.95); transition-duration: var(--t-press); transition-timing-function: var(--ease-out); }
+.bs-item.locked:active { transform: none; }
+/* The story-goal star twinkles on the shared beat instead of a faster pulse of its own. */
+.bs-tab .bs-star { animation: bs-star2 var(--beat) linear infinite; }
+@keyframes bs-star2 { 0%, 64%, 100% { transform: none; } 64% { animation-timing-function: var(--ease-out); } 74% { transform: scale(1.3) rotate(14deg); animation-timing-function: var(--ease-in-out); } 86% { transform: scale(0.95) rotate(-4deg); } }
+
+/* ---- 22. Placing a building: the bar comes up and settles, and slides away when done or
+   cancelled; the "+" over each free lot pops in one after another (motion.ts) and breathes
+   on the shared beat with a ring (transform, not a growing shadow). ---- */
+.lot-bar { animation: lot-bar-in2 var(--t-card) var(--ease-settle) backwards; }
+@keyframes lot-bar-in2 { from { transform: translateY(24px) scale(0.98); opacity: 0; } }
+.lot-bar.motion-leave { animation: lot-bar-out var(--t-exit) var(--ease-in) forwards; }
+@keyframes lot-bar-out { to { transform: translateY(20px) scale(0.98); opacity: 0; } }
+.lot-bar .pb-x { transition: transform var(--t-release) var(--ease-spring); }
+.lot-bar .pb-x:active { transform: translateY(2px) scale(0.96); transition-duration: var(--t-press); }
+.tag.bub.lot-place .tag-ico { position: relative; animation: none; box-shadow: 0 3px 0 #178a50; }
+.tag.bub.lot-place .tag-ico::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid rgba(79, 209, 139, 0.55); animation: lot-ring var(--beat) var(--ease-out) infinite; animation-delay: var(--bob-phase, 0s); pointer-events: none; }
+@keyframes lot-ring { 0% { transform: scale(0.9); opacity: 0.9; } 55%, 100% { transform: scale(1.45); opacity: 0; } }
+.tag.bub.lot-place { animation: tag-float var(--beat) var(--ease-in-out) infinite; animation-delay: var(--bob-phase, 0s); }
+
+/* Less motion: nothing new loops or bounces. */
+@media (prefers-reduced-motion: reduce) {
+  #pass .pass-cell.ready, .pack-card .first-x2, .mayor-strip.ready, .tycoon-card.can-buy .tc-go, .ty-biz:not(.managed):not(.locked) .ty-icon,
+  #ty-build.urgent, .tap-me, .ty-build-btn.urgent, .ev-step.ready, .evo-arrow, .rush-tag, .vip em, .critic em,
+  .tag, .tag .badge, .tag.tag-new, #guide-hand, .bs-tab .bs-star, .tag.bub.lot-place .tag-ico::after, #tcy-modes.motion-enter *, .lot-bar, .tcy-next .next-go, .tcy-react .react-bub, .mayor-face { animation: none !important; }
+  #toast.motion-leave, .tcy-card.motion-leave, #tycity .tcy-next.motion-leave { animation-duration: 0.01ms !important; }
+}

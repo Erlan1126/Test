@@ -54,6 +54,8 @@
 /* The town's needs: one friendly line under the top bar. */
 .tcy-needs { position: absolute; z-index: 6; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 176px); max-width: min(330px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 0; border-radius: 16px; color: #2a1f3e; background: rgba(255, 255, 255, 0.94); box-shadow: 0 4px 12px rgba(40, 20, 90, 0.18); cursor: pointer; text-align: left; }
 .tcy-needs[hidden] { display: none; }
+.tcy-needs { transition: opacity 0.25s ease; }
+.tcy-needs.nd-away { opacity: 0; pointer-events: none; }
 .tcy-needs .nd-ico { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: #ffe7a8; font-size: 17px; }
 .tcy-needs .nd-ico.park { background: #c9f2d8; }
 .tcy-needs .nd-ico.shop { background: #d6e6ff; }
@@ -71,3 +73,18 @@ body:is(.tabs-open, .tabs-closing) .tcy-needs, body:has(.modal:not([hidden])) .t
 .tag.lot-lock { opacity: 0.92; }
 .tag.lot-lock .tag-ico { font-size: 13px; }
 .tag.lot-lock b { font-size: 11px; }
+/* Today's town request: a second row of the Needs chip (ui/townrequestui.ts). */
+.tcy-needs.two { flex-direction: column; align-items: stretch; gap: 5px; padding: 6px 12px 6px 6px; }
+.tcy-needs .nd-need, .tcy-needs .nd-req { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tcy-needs.two .nd-need + .nd-req { padding-top: 5px; border-top: 1px dashed rgba(120, 100, 180, 0.3); }
+.tcy-needs .nd-ico.req { background: #e6dcff; }
+.tcy-needs .nd-req .nd-tag { color: #6a3cff; }
+.tcy-needs .nd-req.done .nd-ico { background: #ffe08a; }
+.tcy-needs .nd-req.done small { color: #19a87a; }
+/* District projects: their lines on a park's card (ui/dprojui.ts). */
+.pp-purpose.dproj { background: #eef2ff; color: #2f3f9a; }
+.pp-purpose.dproj small { display: block; font-weight: 700; opacity: 0.85; }
+/* City Hall's limit for each kind (data/townhall.ts): a count on each tile, a full one greyed. */
+.lr-tile .lr-cnt { position: absolute; top: 4px; left: 6px; font: 900 9.5px system-ui, sans-serif; color: #8a80a8; font-style: normal; }
+.lr-tile.full { opacity: 0.62; filter: saturate(0.4); }
+.lr-tile.full small { color: #8a80a8; }

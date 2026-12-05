@@ -3,6 +3,7 @@
 // the old isometric view exactly, so anything drawn in 2D on the overlay canvas on top
 // (score popups, sparks, rain, labels) lines up with the 3D scene underneath.
 import * as THREE from "three";
+import { easeOutBack, keepVolume, riseSpring } from "../core/ease";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -249,6 +250,10 @@ export class Renderer3D {
   /** The first-visit close-up of the starter tower (allowed closer than the island's width). */
   private bizFraming = false;
   private bizLook = { x: 0, z: 0, zoom: 1, tx: 0, tz: 0, tzoom: 1 };
+  /** How fast the town camera is gliding (its spring, see bizLive). */
+  private bizVel = { x: 0, z: 0, zoom: 0 };
+  /** When the selection ring last moved to a building (it pops in). */
+  private selRingAt = 0;
   /** The glowing ring under the selected building. */
   private selRing: THREE.Mesh | null = null;
   /** Cranes over buildings under construction, by job. */
@@ -1195,6 +1200,7 @@ export class Renderer3D {
         }
         this.selKey = key;
         this.cardAt = 0;
+        this.selRingAt = performance.now();
       }
     }
     // Where the building sits on screen: in the open sky above the card. The card's top is
@@ -1222,7 +1228,9 @@ export class Renderer3D {
           this.selRing.renderOrder = 5;
           this.scene.add(this.selRing);
         }
-        const k = 1 + Math.sin(performance.now() / 260) * 0.05;
+        // (It pops in under a newly tapped building: from 40% with a little spring.)
+        const pop = this.calmMotion ? 1 : 0.4 + 0.6 * easeOutBack((performance.now() - this.selRingAt) / 320, 2.2);
+        const k = (1 + Math.sin(performance.now() / 260) * 0.05) * pop;
         this.selRing.visible = this.bizK > 0.5;
         this.selRing.position.set(BIZ_SLOT.x + at.x, BIZ_SLOT.y + (at.y ?? 0) + 0.28, BIZ_SLOT.z + at.z);
         this.selRing.scale.setScalar(k);
@@ -1264,10 +1272,22 @@ export class Renderer3D {
     }
     // (Testing: aim the town camera anywhere.)
     if (this.debugLook) { this.bizLook.tx = this.debugLook.x; this.bizLook.tz = this.debugLook.z; this.bizLook.tzoom = this.debugLook.zoom; }
-    const e = this.bizK < 0.02 ? 1 : mine && (cu.drag || cu.vs || cu.vt) ? 1 : Math.min(1, dt * 2);
-    this.bizLook.x += (this.bizLook.tx - this.bizLook.x) * e;
-    this.bizLook.z += (this.bizLook.tz - this.bizLook.z) * e;
-    this.bizLook.zoom += (this.bizLook.tzoom - this.bizLook.zoom) * e;
+    // The camera glides on a critically damped spring: it eases out of where it was and eases
+    // into where it's going (the old glide jumped to full speed on the first frame, which
+    // read as a jolt). A finger on the town, a flick and the first frame follow at once.
+    {
+      const L = this.bizLook, v = this.bizVel;
+      if (this.bizK < 0.02 || (mine && (cu.drag || cu.vs || cu.vt))) { L.x = L.tx; L.z = L.tz; L.zoom = L.tzoom; v.x = v.z = v.zoom = 0; }
+      else {
+        const w = 4.2;
+        for (let rem = Math.min(dt, 0.1); rem > 1e-6; rem -= 1 / 60) {
+          const h = Math.min(rem, 1 / 60);
+          v.x += (w * w * (L.tx - L.x) - 2 * w * v.x) * h; L.x += v.x * h;
+          v.z += (w * w * (L.tz - L.z) - 2 * w * v.z) * h; L.z += v.z * h;
+          v.zoom += (w * w * (L.tzoom - L.zoom) - 2 * w * v.zoom) * h; L.zoom += v.zoom * h;
+        }
+      }
+    }
     this.biz.group.visible = this.bizK > 0.01;
     if (this.biz.group.visible) {
       // The town's shaders follow the real sky: its colors, sunset, night and rain.
@@ -1311,8 +1331,9 @@ export class Renderer3D {
     if (this.grew.length) {
       const k = performance.now() - this.grewAt;
       if (!this.grewDust) { this.grewDust = true; for (const id of this.grew) { const at = this.bizSpot(id); if (at) j.burst("dust", at.x, at.y + 0.3, at.z, 18, 1.2); } }
-      if (k > 1250) {
-        for (const id of this.grew) { const at = this.bizSpot(id); if (at) { j.burst("confetti", at.x, at.y + at.top, at.z, 36); j.pulse(id, true); } }
+      // (Confetti as it reaches its full height; the rise itself does the bounce and settle.)
+      if (k > 600) {
+        for (const id of this.grew) { const at = this.bizSpot(id); if (at) j.burst("confetti", at.x, at.y + at.top, at.z, 36); }
         this.grew = [];
       }
     }
@@ -1377,9 +1398,9 @@ export class Renderer3D {
       this.hallCheer();
       return;
     }
-    // Up out of the ground with an overshoot, a little wider at the bottom of its rise.
-    const c = 1.9, e = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2);
-    const w = 1 + Math.sin(k * Math.PI) * 0.05;
+    // Up out of the ground, a touch past its height, then it settles: narrower as it
+    // stretches up, wider as it lands (the same rise as every building, core/ease.ts).
+    const e = riseSpring(k, 0.1), w = 1 + (keepVolume(Math.max(0.3, e)) - 1) * 0.5;
     g.scale.set(fx.sx * w, fx.sy * Math.max(0.03, e), fx.sz * w);
     if (at && fx.step === 1 && k > 0.4) { fx.step = 2; j.burst("sparkle", at.x, at.y + at.top * 0.5, at.z, 20, 1.4); }
   }
@@ -1506,6 +1527,11 @@ export class Renderer3D {
     if (!this.biz || (rank !== -4 && rank !== -5 && !this.biz.landmark(rank))) return false;
     this.bizVisit = { rank, until: performance.now() + ms, ms };
     return true;
+  }
+  /** The town camera is on a visit, or still gliding to where it's going (back from one). */
+  camGliding(): boolean {
+    const L = this.bizLook;
+    return (!!this.bizVisit && performance.now() < this.bizVisit.until) || Math.hypot(L.tx - L.x, L.tz - L.z) > 0.35 || Math.abs(L.tzoom - L.zoom) > 0.06;
   }
   /** Where the town fly-over is now: a slow glide from one end of the town to the other. */
   private flyOver(): { x: number; z: number; zoom: number } {

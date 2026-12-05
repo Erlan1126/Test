@@ -46,6 +46,7 @@ import { Renderer3D, webglAvailable } from "./render3d/renderer3d";
 import { deviceTier, readDeviceHints, slowFrames } from "./render3d/quality";
 import { flushDiag, reportError, reportPerf, setDiagState } from "./diag";
 import { flushStats, statsOpen, statsTower, track } from "./stats";
+import { trackFunnel } from "./funnel";
 import { GAME_NAME, HAS_CITY, playerStarted } from "./edition";
 import { cityEventEndsAt } from "./logic/cityevent";
 import { bestRun, dropGrid, type Drop } from "./logic/dailycard";
@@ -77,6 +78,7 @@ import { clockSky, nightAt, setSkyMode } from "./render/scenery";
 import { placedMap } from "./logic/placedecor";
 import type { FriendTown, TeamMate } from "./online";
 import { townPeople } from "./logic/props";
+import { projectCells } from "./logic/dprojtown";
 import { Sound } from "./sound";
 import { burst, confetti, countUp, fireworks, isCounting as counting, stopCount } from "./ui/fx";
 import { cityPlacement, moveBuilding, moveTargets } from "./logic/cityplace";
@@ -307,6 +309,7 @@ export class App implements DailyHost {
     this.persist();
     this.tutorial = !this.save.tutorialDone;
     statsOpen(this.save.profile.towers);
+    trackFunnel(hallLevel(this.save), hallLevel(this.save) === 1 && !playerStarted(this.save));
     setDiagState(() => `${this.state}${HAS_CITY && this.tycoon.inCity ? " city" : ""}`);
     // Game Center (iPhone): sign in quietly a moment after launch, then send what's earned.
     if (gameCenterAvailable()) setTimeout(() => void gameCenterSignIn().then(ok => { if (ok) void gameCenterSync(this.save, 0, 0); }), 2500);
@@ -520,7 +523,7 @@ export class App implements DailyHost {
       && $("mayor").hidden && $("welcome").hidden && $("levelup").hidden && $("starter").hidden && $("rewards").hidden && !popupOnScreen()
       // (Nor a building's card: hiring the first manager used to bring the daily calendar up
       // over the card, hiding the moment the manager starts selling.)
-      && (!this.tycoon.inCity || $("tcy-card").hidden);
+      && (!this.tycoon.inCity || $("tcy-card").hidden) && !this.tycoon.placingNow();
   }
   private popups: { key: string; run: () => void; ready?: () => boolean }[] = [];
   private popTimer = 0;
@@ -2162,7 +2165,7 @@ export class App implements DailyHost {
     // (A later island's look and its first business's name: data/isles.ts.)
     const isle = isleNow(this.save);
     setIsleSkin(isle?.skin ?? null);
-    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
+    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, this.save.dproj, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
     if (key !== this.cafeCache.key) {
       const sk = c.starter ? skinById(c.starter.s) : null;
       const look = (tw: StarterTower) => { const k = skinById(tw.s); return { b: tw.b, floors: k.floors, glass: k.glass, slab: k.slab, lit: k.lit[0] ?? "#ffd99a", pts: shapeById(tw.h).pts }; };
@@ -2186,6 +2189,7 @@ export class App implements DailyHost {
           hq: Object.fromEntries(Object.entries(hqs).map(([id, tw]) => [id, look(tw)])),
           props: { ...this.save.props },
           roles: { ...(this.save.lotRoles ?? {}) },
+          dproj: projectCells(this.save),
           land: LAND.map(l => ({ id: l.id, bought: this.save.land.includes(l.id), sale: landOnSale(this.save)?.id === l.id })),
           tower: towerLook(this.save),
           isle,
@@ -3158,6 +3162,7 @@ export class App implements DailyHost {
     this.tycoon.rankQuiet();
     this.persist();
     track("hall_level", { level: lv }, false);
+    trackFunnel(hallLevel(s), false);
     this.hallParty = true;
     this.hallHold = { hall: from, rank: rankFrom };
     this.tycoon.partyStart();
@@ -3226,6 +3231,7 @@ export class App implements DailyHost {
   private stormUntil = 0;
   bigRain(ms: number): void { this.stormUntil = Date.now() + ms; this.townWeather(); window.setTimeout(() => this.townWeather(), ms + 100); }
   visitLandmark(rank: number, ms: number): boolean { return this.renderer instanceof Renderer3D ? this.renderer.visitLandmark(rank, ms) : false; }
+  camGliding(): boolean { return this.renderer instanceof Renderer3D && this.renderer.camGliding(); }
   weatherNow(): string { return this.renderer.weather.kind; }
   bizTalk(k: number): void { if (this.renderer instanceof Renderer3D) this.renderer.bizTalk(k); }
   bizDesigns(): string[] { return this.renderer instanceof Renderer3D ? this.renderer.bizDesigns() : []; }

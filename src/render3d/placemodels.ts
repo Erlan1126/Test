@@ -149,6 +149,80 @@ export function buildPlaced(G: THREE.Group, id: string, k: PlaceKit, seed: numbe
       }
       return 3.1;
     }
+    case "luxhotel": {
+      // The Royal Hotel: a cream stone hotel in three steps, rows of warm windows, a gold
+      // crown on the roof, a striped canopy over a red carpet, and bay trees in tubs.
+      T(k.slab(), k.pave);
+      const cream = k.c("#f3e6cf", 0.6), trim = k.c("#c9a25a", 0.3, 0.7), win = k.c("#ffd98a", 0.35), dark = k.c("#2e3a52", 0.3, 0.3), red = k.c("#c8323a", 0.7);
+      T(new THREE.BoxGeometry(3.2, 1.7, 2.4).translate(0, 0.91, -0.45), cream);
+      T(new THREE.BoxGeometry(2.5, 1.2, 1.9).translate(0, 2.36, -0.55), cream);
+      T(new THREE.BoxGeometry(1.7, 0.9, 1.4).translate(0, 3.41, -0.6), cream);
+      for (const [w, d, y, z] of [[3.3, 2.5, 1.79, -0.45], [2.6, 2.0, 2.99, -0.55], [1.8, 1.5, 3.89, -0.6]] as const) T(new THREE.BoxGeometry(w, 0.1, d).translate(0, y, z), trim);
+      // Warm windows across the front of each step.
+      for (const [n, w, y0, rows, z] of [[6, 3.2, 0.45, 3, 0.76], [5, 2.5, 1.95, 2, 0.41], [3, 1.7, 3.15, 1, 0.11]] as const) {
+        for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) T(new THREE.BoxGeometry(0.24, 0.3, 0.03).translate(-w / 2 + (i + 0.5) * (w / n), y0 + r * 0.45, z), win);
+      }
+      // The crown: a gold ring of points round a little dome.
+      T(new THREE.SphereGeometry(0.42, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 3.94, -0.6), trim);
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; T(new THREE.ConeGeometry(0.08, 0.32, 6).translate(Math.cos(a) * 0.5, 4.1, -0.6 + Math.sin(a) * 0.5), trim); }
+      T(new THREE.SphereGeometry(0.09, 8, 6).translate(0, 4.42, -0.6), red);
+      // The canopy, the doors and the red carpet down the steps.
+      T(new THREE.BoxGeometry(1.0, 0.7, 0.04).translate(0, 0.41, 0.78), dark);
+      T(new THREE.BoxGeometry(1.2, 0.06, 0.9).translate(0, 1.0, 1.2), red);
+      for (const x of [-0.55, 0.55]) T(new THREE.CylinderGeometry(0.03, 0.03, 0.95, 6).translate(x, 0.53, 1.6), trim);
+      T(new THREE.BoxGeometry(0.7, 0.02, 1.3).translate(0, 0.08, 1.4), red);
+      for (const x of [-1.25, 1.25]) {
+        T(new THREE.CylinderGeometry(0.2, 0.16, 0.3, 10).translate(x, 0.21, 1.35), k.c("#efe9dc", 0.6));
+        T(new THREE.SphereGeometry(0.28, 10, 8).translate(x, 0.6, 1.35), k.c("#3f8f4a", 0.9));
+      }
+      return 4.6;
+    }
+    case "mansion": {
+      // The Hillside Mansion: a white villa with a portico of columns, a pool with loungers,
+      // palms and a hedge, and a gold-topped pediment.
+      T(k.slab(), k.grass);
+      const white = k.c("#fbfaf6", 0.45), roof = k.c("#5a6a8a", 0.6), gold = k.c("#d9b45a", 0.3, 0.7), win = k.c("#ffd98a", 0.35), hedge = k.c("#3f8f4a", 0.9);
+      T(new THREE.BoxGeometry(3.4, 0.05, 1.2).translate(0, 0.08, 1.35), k.pave);
+      T(new THREE.BoxGeometry(2.8, 1.2, 1.5).translate(0, 0.66, -0.9), white);
+      for (const x of [-1.85, 1.85]) T(new THREE.BoxGeometry(0.9, 0.85, 1.3).translate(x * 0.98, 0.49, -0.95), white);
+      T(new THREE.BoxGeometry(3.0, 0.08, 1.7).translate(0, 1.3, -0.9), white);
+      T(new THREE.CylinderGeometry(1.0, 1.0, 3.0, 3).rotateZ(Math.PI / 2).scale(1, 0.32, 0.9).translate(0, 1.5, -0.9), roof);
+      // The portico: six columns and a gold-edged pediment.
+      for (let i = 0; i < 6; i++) T(new THREE.CylinderGeometry(0.06, 0.07, 1.0, 8).translate(-0.9 + i * 0.36, 0.56, -0.05), white);
+      T(new THREE.BoxGeometry(2.1, 0.1, 0.4).translate(0, 1.1, -0.1), white);
+      T(new THREE.CylinderGeometry(0.4, 0.4, 2.1, 3).rotateZ(Math.PI / 2).scale(1, 0.5, 0.5).translate(0, 1.24, -0.1), gold);
+      for (let i = 0; i < 4; i++) T(new THREE.BoxGeometry(0.28, 0.4, 0.03).translate(-1.05 + i * 0.7, 0.62, -0.14), win);
+      // The pool with two loungers, palms and a hedge round the back.
+      T(new THREE.BoxGeometry(1.5, 0.08, 0.8).translate(0.9, 0.1, 1.35), k.c("#e8e4da", 0.6));
+      T(new THREE.BoxGeometry(1.3, 0.04, 0.6).translate(0.9, 0.13, 1.35), k.water);
+      for (const z of [1.15, 1.55]) T(new THREE.BoxGeometry(0.5, 0.06, 0.18).rotateZ(0.15).translate(-0.6, 0.2, z), k.c("#ffffff", 0.6));
+      for (const [x, z] of [[-1.6, 1.5], [1.75, 0.55], [-1.75, 0.45]] as const) {
+        T(new THREE.CylinderGeometry(0.05, 0.07, 1.1, 6).translate(x, 0.6, z), k.wood);
+        for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; T(new THREE.BoxGeometry(0.55, 0.03, 0.14).translate(0.27, 0, 0).rotateZ(-0.35).rotateY(a).translate(x, 1.15, z), hedge); }
+      }
+      T(new THREE.BoxGeometry(3.9, 0.3, 0.2).translate(0, 0.21, -1.9), hedge);
+      return 2.2;
+    }
+    case "goldtower": {
+      // The Golden Sky Tower: a slender tower of gold glass in three setbacks, white bands,
+      // a spire with a red beacon, and a fountain at its foot.
+      T(k.slab(), k.pave);
+      const glass = k.c("#e0b44a", 0.15, 0.75), band = k.c("#fff6dc", 0.4), dark = k.c("#5a4a2a", 0.3, 0.5);
+      T(new THREE.BoxGeometry(2.0, 0.6, 2.0).translate(0, 0.36, -0.2), band);
+      const steps: [number, number, number][] = [[1.6, 2.6, 0.66], [1.2, 2.0, 3.26], [0.8, 1.4, 5.26]];
+      for (const [w, h, y] of steps) {
+        T(new THREE.BoxGeometry(w, h, w).translate(0, y + h / 2, -0.2), glass);
+        for (let b = 1; b < h / 0.5; b++) T(new THREE.BoxGeometry(w + 0.03, 0.05, w + 0.03).translate(0, y + b * 0.5, -0.2), band);
+        T(new THREE.BoxGeometry(w + 0.12, 0.1, w + 0.12).translate(0, y + h, -0.2), band);
+      }
+      T(new THREE.CylinderGeometry(0.04, 0.12, 1.2, 8).translate(0, 7.3, -0.2), band);
+      T(new THREE.SphereGeometry(0.13, 10, 8).translate(0, 7.95, -0.2), k.c("#ff4d5a", 0.4));
+      T(new THREE.BoxGeometry(0.5, 0.45, 0.04).translate(0, 0.32, 0.81), dark);
+      T(new THREE.CylinderGeometry(0.55, 0.6, 0.18, 20).translate(0, 0.15, 1.45), k.stone);
+      T(new THREE.CylinderGeometry(0.47, 0.47, 0.19, 20).translate(0, 0.16, 1.45), k.water);
+      for (const x of [-1.55, 1.55]) G.add(k.tree(x, 1.45, 0.55, seed + x));
+      return 8.2;
+    }
     case "gingerbread": {
       // The Advent calendar's prize: a gingerbread house in the snow, icing on its roof,
       // gumdrops on the ridge, candy canes by the door and a snowman out front.

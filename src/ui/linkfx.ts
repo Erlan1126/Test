@@ -60,6 +60,8 @@ export class LinkFx {
     this.go();
   }
   get busy(): boolean { return this.runs.length > 0 || !!this.ringKey; }
+  /** A placement's burst of lines and bubbles is playing (the Needs chip steps aside for it). */
+  get bursting(): boolean { return this.runs.some(r => r.mode === "burst"); }
 
   private go(): void { if (!this.raf) this.raf = requestAnimationFrame(() => this.frame()); }
 

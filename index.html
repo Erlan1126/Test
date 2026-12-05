@@ -337,18 +337,20 @@
         <div><h2 id="shop-title">Shop</h2><p id="shop-balance"></p></div>
         <button type="button" class="close-btn" aria-label="Close">×</button>
       </div>
-      <div class="seg tabs" role="tablist" aria-label="Shop" data-tabs><button type="button" role="tab" data-tab="town">Island</button><button type="button" role="tab" data-tab="crystals">Crystals</button><button type="button" role="tab" data-tab="towers">Towers</button><button type="button" role="tab" data-tab="boosts">Deals</button></div>
+      <div class="seg tabs" role="tablist" aria-label="Shop" data-tabs><button type="button" role="tab" data-tab="town">Island</button><button type="button" role="tab" data-tab="crystals">Crystals</button><button type="button" role="tab" data-tab="towers">Towers</button><button type="button" role="tab" data-tab="boosts">Deals</button><button type="button" role="tab" data-tab="cboosts" class="city-only">Boosts</button></div>
     </div>
     <div data-panel="town">
       <div class="shop-feature" id="shop-feature"></div>
       <h3 class="sheet-sub">Island decorations <span class="sub-count" id="decor-count"></span></h3>
       <p class="sheet-note" id="town-hero-text"></p>
       <div class="decor-grid" id="decor-list"></div>
-      <h3 class="sheet-sub city-only">Island upgrades</h3>
-      <p class="sheet-note city-only">Bought with your company's cash.</p>
-      <div class="decor-grid city-only" id="upg-list"></div>
-      <h3 class="sheet-sub city-only">Business boosts</h3>
-      <div class="ty-boosts city-only" id="shop-boosts"></div>
+    </div>
+    <div data-panel="cboosts" class="city-only" hidden>
+      <h3 class="sheet-sub">Business boosts</h3>
+      <div class="ty-boosts" id="shop-boosts"></div>
+      <h3 class="sheet-sub">Island upgrades</h3>
+      <p class="sheet-note">Bought with your company's cash.</p>
+      <div class="decor-grid" id="upg-list"></div>
     </div>
     <div data-panel="towers">
       <p class="sheet-note" id="skins-count"></p>

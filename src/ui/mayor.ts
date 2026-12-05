@@ -24,6 +24,9 @@ import { confetti, fireworks } from "./fx";
 import { HALL_BEATS, HALL_TITLES } from "../data/story";
 import { cityComplete } from "../logic/island";
 import { isleHello, isleLine } from "../logic/isles";
+import { BUILD_CATS, CAT_ICON, CAT_NAME, capFor } from "../data/townhall";
+import { PLACE_ITEMS } from "../logic/placedecor";
+import { PROP_TIERS } from "../data/props";
 
 /** Mayor Pip, drawn: a round, kind face with shading, grey sideburns and a curled
  *  moustache, a navy suit with a gold mayor's sash and a red bow tie, and a glossy top hat.
@@ -260,6 +263,10 @@ export function hallReward(save: SaveData, level: number, r: { cash: number; cry
     ...u.businesses.map(b => `<i class="hu-chip">${esc(t(b.name))}</i>`),
     ...u.lands.map(l => `<i class="hu-chip">${esc(l.icon)} ${esc(t(l.name))}</i>`),
     ...u.gates.map(g => `<i class="hu-chip">${esc(t(GATE_NAME[g]))}</i>`),
+    // (The city game: more room for each kind, grander homes, and the decorations it opens.)
+    ...(HAS_CITY ? BUILD_CATS.filter(c => capFor(level, c) > capFor(level - 1, c)).map(c => `<i class="hu-chip cap">${CAT_ICON[c]} ${esc(t(CAT_NAME[c]))} ${capFor(level - 1, c)} → ${capFor(level, c)}</i>`) : []),
+    ...(HAS_CITY && level + 1 < PROP_TIERS.length ? [`<i class="hu-chip">🏙️ ${esc(t(PROP_TIERS[level + 1]))}</i>`] : []),
+    ...(HAS_CITY ? PLACE_ITEMS.filter(it => !it.won && it.hall === level).map(it => `<i class="hu-chip">${it.icon} ${esc(t(it.name))}</i>`) : []),
   ];
   // (A new town rank: its landmark, and every business earning more for good.)
   if (u.rank > 0) chips.push(`<i class="hu-chip wide">✨ ${esc(t(RANKS[u.rank].unlock))}</i>`, `<i class="hu-chip">${esc(t("+{pct}% earnings", { pct: Math.round(RANK_BONUS * 100) }))}</i>`);

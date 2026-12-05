@@ -12,14 +12,17 @@
 // a goal's purchase when it's a few minutes away), build headquarters and homes, place
 // decorations, buy districts and catch the golden customers that come by. From City Hall
 // level 7 they tap the rare visitors (one every couple of hours of play: logic/bigevents.ts)
-// and collect the Rainbow Tower's moments (logic/skytower.ts). Everything else
+// and collect the Rainbow Tower's moments (logic/skytower.ts). From City Hall level 4 they fund
+// district projects (logic/dprojects.ts) with cash in hand, when one boosts homes or shops they
+// have and costs at most about an hour of earnings, never ahead of a goal. Everything else
 // goes into the business level with the best return. No crystals, rush hours, daily
 // rewards, VIP tips or daily quests: those only make things faster.
 import { CHAPTERS, chapterIndex, chapterReady, claimChapter, goalDone, goalName, type ChapterGoal } from "../src/data/chapters";
 import { defaultSave, type SaveData } from "../src/logic/save";
 import { BUSINESSES, UPGRADES, coins, STAGE_NAMES } from "../src/data/tycoon";
 import { LAND } from "../src/data/land";
-import { PLACE_ITEMS, buyPlace, lotFree, movePlace } from "../src/logic/placedecor";
+import { PLACE_ITEMS, buyPlace, decorRoom, lotFree, movePlace } from "../src/logic/placedecor";
+import { capRoom } from "../src/logic/caps";
 import { buildOf, buildPrice, completeBuilds, freeBuilders, hqPrice, startBuild, type BuildKind } from "../src/logic/builds";
 import { isLot, lotsAllowed, lotsBuilt, propBlock, propLevel, propPrice } from "../src/logic/props";
 import { PARK_DECOS, setRole, type LotRole } from "../src/logic/lotroles";
@@ -31,6 +34,8 @@ import { eraNudge } from "../src/logic/eranudge";
 import { checkCityBonus } from "../src/logic/milestones";
 import { RARE_FIRST_MS, RARE_GAP_MAX_MS, RARE_GAP_MIN_MS, bigReward } from "../src/logic/bigevents";
 import { GATE_HALL } from "../src/logic/gates";
+import { buyProject, projectPicks } from "../src/logic/dprojtown";
+import { PROJ_NAME } from "../src/logic/dprojects";
 import { towerTick, TOWER_FLOORS, TOWER_STEPS } from "../src/logic/skytower";
 import { basePay, earn, townHomes, newEra, payStars, buyLevels, buyUpgrade, costOf, cycleOf, goldenArrives, goldenTip, hallLevel, hireManager, levelOf, perSecond, readyStage, runOnce, startOpening, tick, unlockedBusiness, upgradesOnOffer, usedFloors } from "../src/logic/tycoon";
 
@@ -52,6 +57,9 @@ export interface PaceResult {
 }
 
 const DAY = 1440;
+/** District projects: worth buying while one costs at most this many seconds of earnings (paid
+ *  from cash in hand: nobody holds back a City Hall goal or saves up for one). */
+const PROJ_WORTH = 3600;
 /** Pays a chapter and moves on, met or not (calibration runs). */
 function claimChapterForced(s: SaveData): void {
   const c = CHAPTERS[chapterIndex(s)];
@@ -133,7 +141,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     const ps = perSecond(s, now, false), open = rolesOpen(s), free = freeLots(s).slice(0, 24);
     // (Before the city grid has grown out, the game's lots are the ones nearest the town: the
     // model keeps a few spare keys for them, homes only, as it always did.)
-    if (!free.length) { const k = SPARE_LOTS.find(l => !(s.props[l] >= 1) && !buildOf(s, "home", l)); return k && (!want || want === "home") ? { k, role: "home", val: 0 } : null; }
+    if (!free.length) { const k = SPARE_LOTS.find(l => !(s.props[l] >= 1) && !buildOf(s, "home", l)); return k && (!want || want === "home") && capRoom(s, "home") ? { k, role: "home", val: 0 } : null; }
     let best: { k: string; role: LotRole; val: number } | null = null;
     for (const k of free) {
       if (buildOf(s, "home", k)) continue;
@@ -143,8 +151,9 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
         ["park", pv.park.cash + (want === "park" ? ps * pv.park.homes.length : 0)],
         ["shop", want ? -1 : pv.shop.cash],
       ];
-      // (The chooser opens at City Hall level 2: before that every lot is homes.)
-      for (const [role, val] of vals) if ((!want || role === want) && (open || role === "home") && (!best || val > best.val)) best = { k, role, val };
+      // (The chooser opens at City Hall level 2: before that every lot is homes. Like the Build
+      // shop, only kinds with room under City Hall's limits: logic/caps.ts.)
+      for (const [role, val] of vals) if ((!want || role === want) && (open || role === "home") && capRoom(s, role) && (!best || val > best.val)) best = { k, role, val };
     }
     return best;
   };
@@ -161,7 +170,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
     const pick = mine || it ? freeLots(s).map(k => ({ k, n: lotPreview(s, k, now).park.homes.length })).sort((a, b) => b.n - a.n)[0] : undefined;
     if (!pick) return null;
     if (mine) return { price: 0, label: `park ${mine} moved`, go: () => movePlace(s, mine, pick.k) };
-    return it ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, pick.k) === "ok" } : null;
+    return it && decorRoom(s) ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, pick.k) === "ok" } : null;
   };
   const homeWant = (): Want | null => {
     const h = cheapestHome(), lot = lotWant();
@@ -174,7 +183,14 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
   };
   const decorWant = (): Want | null => {
     const it = nextDecor(), lot = freeLot();
-    return it && lot ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, lot) === "ok" } : null;
+    return it && lot && decorRoom(s) ? { price: it.cash, label: `decor ${it.id}`, go: () => buyPlace(s, it.id, lot) === "ok" } : null;
+  };
+  // A district project (City Hall level 4 on): the cheapest one with homes or shops in its
+  // quarter to boost, while it costs no more than about an hour of earnings.
+  const projectWant = (): Want | null => {
+    const o = projectPicks(s, 1, now)[0];
+    if (!o || o.cash <= 0 || o.price > rate * PROJ_WORTH) return null;
+    return { price: o.price, label: `dproj ${o.q}:${o.kind}`, go: () => buyProject(s, o.q, o.kind, now) === "ok" };
   };
   const landWant = (): Want | null => { const l = landOnSale(s); return l ? build("land", l.id, `land ${l.id}`) : null; };
 
@@ -245,6 +261,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
       if (name.startsWith("open ")) log("open", `${BUSINESSES.find(b => b.id === name.slice(5))?.name} opened`);
       else if (name.startsWith("upgrade ")) { const u = UPGRADES.find(x => x.id === name.slice(8)); log("upgrade", `${u?.name} (${u?.biz})`); }
       else if (name.startsWith("decor ")) log("decor", `${PLACE_ITEMS.find(p => p.id === name.slice(6))?.name} placed`);
+      else if (name.startsWith("dproj ")) { const [q, k] = name.slice(6).split(":") as [string, keyof typeof PROJ_NAME]; log("project", `${PROJ_NAME[k]} in ${q} (level ${s.dproj?.[`${q}:${k}`] ?? 0})`); }
     };
     for (let guard = 0; guard < 200; guard++) {
       // A goal's purchase the city can already afford comes first: a player who has saved up
@@ -269,7 +286,7 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
       const saving = goals.some(([w, wait]) => w.price > s.tycoon.coins && w.price - s.tycoon.coins <= rate * wait);
       const wants: [Want, number][] = [
         ...goals,
-        ...(saving ? [] : ([[hqWant(), 180], [openWant(nextOpen()), 600], [landWant(), 300], [hqReady ? null : homeWant(), 60], [decorWant(), 600], [upgradeWant(), 300]] as [Want | null, number][]).filter((x): x is [Want, number] => !!x[0])),
+        ...(saving ? [] : ([[hqWant(), 180], [openWant(nextOpen()), 600], [landWant(), 300], [hqReady ? null : homeWant(), 60], [projectWant(), 0], [decorWant(), 600], [upgradeWant(), 300]] as [Want | null, number][]).filter((x): x is [Want, number] => !!x[0])),
       ];
       let did = false;
       for (const [w] of wants) {
