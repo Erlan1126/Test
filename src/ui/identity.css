@@ -1,0 +1,46 @@
+/* The town's identity (ui/identityui.ts): the choice cards, the City Hall card's row, the tag
+   on a lot's role tile. */
+.id-sheet { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+.id-intro { margin: 2px 2px 12px; font: 600 14px/1.35 var(--ui); color: var(--muted); }
+.id-cards { display: grid; gap: 10px; }
+.id-cards.two { grid-template-columns: 1fr 1fr; }
+.id-card {
+  position: relative; display: grid; grid-template-columns: 112px 1fr; grid-template-areas: "art name" "art text" "fx fx" "look look" "go go";
+  gap: 4px 10px; align-items: start; text-align: left; width: 100%; padding: 10px; border: 0; border-radius: 18px; cursor: pointer;
+  background: linear-gradient(180deg, #fff, var(--idc, #f6f7ff)); color: var(--text);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ida) 28%, transparent), var(--card-shadow);
+  transition: transform 0.12s ease;
+}
+.id-card:active { transform: scale(0.98); }
+.id-card.on { box-shadow: 0 0 0 3px var(--ida), var(--card-shadow); }
+.id-card .id-art { grid-area: art; width: 112px; height: auto; display: block; border-radius: 12px; }
+.id-card .id-name { grid-area: name; font: 800 17px/1.15 var(--ui); }
+.id-card .id-text { grid-area: text; font: 600 12.5px/1.3 var(--ui); color: var(--muted); }
+.id-card .id-fx { grid-area: fx; margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; }
+.id-card .id-fx li { font: 700 11.5px/1.2 var(--ui); padding: 4px 7px; border-radius: 9px; background: color-mix(in srgb, var(--ida) 12%, #fff); color: #2a2f5a; }
+.id-card .id-look { grid-area: look; font: 600 11.5px/1.3 var(--ui); color: var(--muted); }
+.id-card .id-go {
+  grid-area: go; justify-self: stretch; text-align: center; margin-top: 4px; padding: 9px 10px; border-radius: 12px;
+  font: 800 14px/1 var(--ui); color: #fff; background: linear-gradient(180deg, var(--ida), color-mix(in srgb, var(--ida) 75%, #000));
+}
+.id-card.on .id-go { background: none; color: var(--ida); }
+.id-cards.two .id-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.id-cards.two .id-card .id-go { margin-top: auto; align-self: stretch; }
+.id-card .id-badge {
+  grid-area: badge; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 24px;
+  background: radial-gradient(circle at 35% 30%, #fff, var(--idb)); box-shadow: 0 0 0 3px var(--ida);
+}
+.id-card .id-mix { grid-area: mix; font: 800 11px/1.2 var(--ui); font-style: normal; color: var(--ida); }
+.id-later { display: block; margin: 12px auto 0; padding: 8px 16px; border: 0; background: none; font: 700 14px/1 var(--ui); color: var(--muted); cursor: pointer; }
+@media (max-width: 340px) { .id-card { grid-template-columns: 92px 1fr; } .id-card .id-art { width: 92px; } }
+
+/* The City Hall card's row. */
+#mayor .id-row { cursor: pointer; }
+#mayor .id-row .id-dot { display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, var(--ida), var(--idb)); }
+#mayor .id-row.due { background: linear-gradient(90deg, rgba(255, 210, 90, 0.25), transparent); }
+
+/* The lot chooser's tag on a favoured role. */
+.lr-tile .id-role-tag {
+  position: absolute; top: -8px; left: -4px; font: 800 10px/1 var(--ui); font-style: normal; padding: 3px 5px; border-radius: 8px;
+  color: #fff; background: var(--ida);
+}

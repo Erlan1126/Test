@@ -79,6 +79,7 @@ import { placedMap } from "./logic/placedecor";
 import type { FriendTown, TeamMate } from "./online";
 import { townPeople } from "./logic/props";
 import { projectCells } from "./logic/dprojtown";
+import { identityLook } from "./logic/identity";
 import { Sound } from "./sound";
 import { burst, confetti, countUp, fireworks, isCounting as counting, stopCount } from "./ui/fx";
 import { cityPlacement, moveBuilding, moveTargets } from "./logic/cityplace";
@@ -1810,6 +1811,8 @@ export class App implements DailyHost {
     const lv = $("level-btn");
     lv.hidden = !isOpen(save, "profile");
     $("level-num").textContent = String(p.level);
+    // (The spoken name starts with what's on the button, for voice control.)
+    lv.setAttribute("aria-label", `${t("Lv {n}", { n: p.level })}, ${t("Your builder profile")}`);
     $("level-ico").innerHTML = avatarBadge(save, "mini");
     $("level-btn").classList.toggle("glow", !!titleFor(p.level).glow);
     // A quick sparkle on the level button whenever you've gone up a level.
@@ -2006,7 +2009,7 @@ export class App implements DailyHost {
     this.sound.click();
     const code = this.save.friendCode || await this.shareCity();
     const url = this.online.inviteUrl(code);
-    if (!url) { toast(t("You're offline: try again soon")); return; }
+    if (!url) { toast(t("You're offline. Reconnect and try again.")); return; }
     const text = t("Come and visit my city {name} in Buildaroo! {url}", { name: this.save.cityName || t("My city"), url });
     track("invite_shared", {}, false);
     if (await nativeShare(text, null)) return;
@@ -2046,7 +2049,7 @@ export class App implements DailyHost {
       btn.textContent = "✓"; btn.setAttribute("aria-label", t("🎁 Sent!"));
       if (r === "ok") { this.sound.purchase(); confetti(); toast(t("🎁 Gift sent! They'll get it next time they play.")); track("gift_sent", {}, false); }
       else toast(t("You already sent a gift here today. Come back tomorrow!"));
-    } else { btn.disabled = false; toast(r === "offline" ? t("You're offline: try again soon") : t("Couldn't send the gift. Try again soon.")); }
+    } else { btn.disabled = false; toast(r === "offline" ? t("You're offline. Reconnect and try again.") : t("Couldn't send the gift. Try again soon.")); }
   }
   private visitCode = "";
 
@@ -2165,7 +2168,7 @@ export class App implements DailyHost {
     // (A later island's look and its first business's name: data/isles.ts.)
     const isle = isleNow(this.save);
     setIsleSkin(isle?.skin ?? null);
-    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, this.save.dproj, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
+    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, this.save.dproj, this.save.identity, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
     if (key !== this.cafeCache.key) {
       const sk = c.starter ? skinById(c.starter.s) : null;
       const look = (tw: StarterTower) => { const k = skinById(tw.s); return { b: tw.b, floors: k.floors, glass: k.glass, slab: k.slab, lit: k.lit[0] ?? "#ffd99a", pts: shapeById(tw.h).pts }; };
@@ -2190,6 +2193,7 @@ export class App implements DailyHost {
           props: { ...this.save.props },
           roles: { ...(this.save.lotRoles ?? {}) },
           dproj: projectCells(this.save),
+          identity: identityLook(this.save),
           land: LAND.map(l => ({ id: l.id, bought: this.save.land.includes(l.id), sale: landOnSale(this.save)?.id === l.id })),
           tower: towerLook(this.save),
           isle,
@@ -2525,7 +2529,7 @@ export class App implements DailyHost {
     const c = this.challenge, mode = this.mode;
     const won = !!c && sim.goalReached();
     const eyebrow = $("over-eyebrow");
-    eyebrow.textContent = c ? (won ? t("Stage complete!") : t("Stage failed"))
+    eyebrow.textContent = c ? (won ? t("Stage complete!") : t("Not quite!"))
       : mode === "zen" ? t("Zen tower") : mode === "daily" ? t("Daily tower #{n}", { n: this.runDay }) : o.newBest ? t("New best!") : t("Tower complete");
     eyebrow.classList.toggle("best", (o.newBest && mode !== "zen") || won);
     // Every tower gets its own name, on a little plaque.

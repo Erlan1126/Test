@@ -36,6 +36,7 @@ import { RARE_FIRST_MS, RARE_GAP_MAX_MS, RARE_GAP_MIN_MS, bigReward } from "../s
 import { GATE_HALL } from "../src/logic/gates";
 import { buyProject, projectPicks } from "../src/logic/dprojtown";
 import { PROJ_NAME } from "../src/logic/dprojects";
+import { syncResidents } from "../src/logic/residents";
 import { towerTick, TOWER_FLOORS, TOWER_STEPS } from "../src/logic/skytower";
 import { basePay, earn, townHomes, newEra, payStars, buyLevels, buyUpgrade, costOf, cycleOf, goldenArrives, goldenTip, hallLevel, hireManager, levelOf, perSecond, readyStage, runOnce, startOpening, tick, unlockedBusiness, upgradesOnOffer, usedFloors } from "../src/logic/tycoon";
 
@@ -236,6 +237,10 @@ export function simulate(opts: { days?: number; dt?: number; quiet?: boolean; ha
       else if (j.kind === "terrace") log("build", "café terrace built");
     }
     if (s.cafe.terrace === 1) claimTerrace(s.cafe);
+    // Residents move into the lot homes (City Hall 2 on) at the typical mood (70): the town's
+    // Happiness bonus at its usual value, which is none; only a town cared for above that earns
+    // more (logic/peoplestate.ts). Wishes and town moments are optional extras, not modelled.
+    syncResidents(s, now);
     // The Rainbow Tower's moments (they come by real time, and are seen during a session).
     for (let m = towerTick(s, hallLevel(s), now, perSecond(s, now, false)); m; m = towerTick(s, hallLevel(s), now, perSecond(s, now, false))) {
       earn(s, m.cash);
@@ -376,4 +381,20 @@ export function longestGap(events: PaceEvent[], from: number, to: number): { gap
   let gap = 0, at = from;
   for (let i = 1; i < marks.length; i++) { const g = playedBy(marks[i]) - playedBy(marks[i - 1]); if (g > gap) { gap = g; at = marks[i - 1]; } }
   return { gap, at };
+}
+
+/** What the managers earn a second, minute by minute (pass as `snap` with snapEvery 1). */
+export function rateLog(): { series: [number, number][]; snap: (s: SaveData, min: number, now: number) => void } {
+  const series: [number, number][] = [];
+  return { series, snap: (s, m, now) => series.push([m, perSecond(s, now, false)]) };
+}
+/** The biggest step the earnings take from one logged minute to the next between two moments
+ *  (time away in between counts as one step: it's what the player sees on coming back). */
+export function biggestJump(series: [number, number][], from: number, to: number): { x: number; at: number } {
+  let best = { x: 1, at: from };
+  for (let i = 1; i < series.length; i++) {
+    const [m, v] = series[i], p = series[i - 1][1];
+    if (m >= from && m <= to && p > 0 && v / p > best.x) best = { x: v / p, at: m };
+  }
+  return best;
 }

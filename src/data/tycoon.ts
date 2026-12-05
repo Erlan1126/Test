@@ -256,13 +256,27 @@ const BIZ_UPGRADES: Record<string, [string, string, string]> = {
 };
 /** Upgrade prices, as multiples of the business's first-level price. */
 export const UPGRADE_COST = [5000, 1e6, 2e8];
+/** Upgrades priced by hand instead, so the mid-game's earnings climb in steps (scripts/
+ *  pacing-model.ts; a session's first minute spends hours of savings, so two big upgrades
+ *  affordable at once land together). The 3D Glasses come as City Hall 5 is reached, while
+ *  the cinema is still a modest share of the earnings (at the old price they landed with the
+ *  Harbor or the Airship Port); the Night Shift, ×3 on a bakery still worth a big share at City
+ *  Hall 6, waits for day two instead of landing in the Airship Port's minute. */
+const UPGRADE_PRICE: Record<string, number> = { cinema0: 1.2e8, bakery1: 6e11 };
+// The city-wide ones after Neon Signs: steps of ×1.5-1.7, one a session through the City Hall
+// 6 afternoon (Billboards with the Airship Port, then the Sky Subway, then the Radio Jingles with
+// the Starlight Stage) instead of two ×2s, the first of which came in the same minute as the
+// Airship Port and two other upgrades and more than tripled the earnings at once. Together they
+// multiply about the same (×3.95 against ×4), so the City Hall keeps its pace. Saves from
+// before: logic/upgradever.ts.
 export const UPGRADES: Upgrade[] = [
   // (Not the Arts Quarter's: small businesses that open one a level, there for the quarter's
   // look and a new card each level, not a new sink for the savings the next district needs.)
-  ...BUSINESSES.filter(b => !b.quarter).flatMap(b => (BIZ_UPGRADES[b.id] ?? ["Better Tools", "Extra Staff", "Star Service"]).map((name, k) => ({ id: `${b.id}${k}`, name, biz: b.id, mult: 3, cost: b.cost * UPGRADE_COST[k], icon: b.icon }))),
+  ...BUSINESSES.filter(b => !b.quarter).flatMap(b => (BIZ_UPGRADES[b.id] ?? ["Better Tools", "Extra Staff", "Star Service"]).map((name, k) => ({ id: `${b.id}${k}`, name, biz: b.id, mult: 3, cost: UPGRADE_PRICE[`${b.id}${k}`] ?? b.cost * UPGRADE_COST[k], icon: b.icon }))),
   { id: "all0", name: "Neon Signs", biz: "all", mult: 2, cost: 1e7, icon: "sparkle" },
-  { id: "all1", name: "City Billboards", biz: "all", mult: 2, cost: 1e9, icon: "star" },
-  { id: "all2", name: "Sky Subway", biz: "all", mult: 2, cost: 1e11, icon: "rocket" },
+  { id: "all1", name: "City Billboards", biz: "all", mult: 1.5, cost: 2e9, icon: "star" },
+  { id: "all2", name: "Sky Subway", biz: "all", mult: 1.7, cost: 1.2e10, icon: "rocket" },
+  { id: "all3", name: "Radio Jingles", biz: "all", mult: 1.55, cost: 4e10, icon: "sparkle" },
 ].sort((a, b) => a.cost - b.cost);
 
 // ---------- Advisors: collectible characters with perks ----------
