@@ -79,6 +79,7 @@ import { placedMap } from "./logic/placedecor";
 import type { FriendTown, TeamMate } from "./online";
 import { townPeople } from "./logic/props";
 import { projectCells } from "./logic/dprojtown";
+import { identityLook } from "./logic/identity";
 import { Sound } from "./sound";
 import { burst, confetti, countUp, fireworks, isCounting as counting, stopCount } from "./ui/fx";
 import { cityPlacement, moveBuilding, moveTargets } from "./logic/cityplace";
@@ -2153,7 +2154,7 @@ export class App implements DailyHost {
     // (A later island's look and its first business's name: data/isles.ts.)
     const isle = isleNow(this.save);
     setIsleSkin(isle?.skin ?? null);
-    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, this.save.dproj, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
+    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, this.save.dproj, this.save.identity, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
     if (key !== this.cafeCache.key) {
       const sk = c.starter ? skinById(c.starter.s) : null;
       const look = (tw: StarterTower) => { const k = skinById(tw.s); return { b: tw.b, floors: k.floors, glass: k.glass, slab: k.slab, lit: k.lit[0] ?? "#ffd99a", pts: shapeById(tw.h).pts }; };
@@ -2178,6 +2179,7 @@ export class App implements DailyHost {
           props: { ...this.save.props },
           roles: { ...(this.save.lotRoles ?? {}) },
           dproj: projectCells(this.save),
+          identity: identityLook(this.save),
           land: LAND.map(l => ({ id: l.id, bought: this.save.land.includes(l.id), sale: landOnSale(this.save)?.id === l.id })),
           tower: towerLook(this.save),
           isle,

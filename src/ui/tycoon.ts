@@ -84,6 +84,7 @@ import { loadMemories, saveMemory, thenNowCard } from "./memories";
 import { PhotoMode } from "./photo";
 import { ShareCard } from "./sharecard";
 import { popupFree } from "./popupqueue";
+import { IdentityOffer, identityKey, identityTitle, setIdentityHost, type IdentityHost } from "./identityui";
 import { PurposeCtl } from "./purposectl";
 import { fundProject, projectCard, projectRows, projectStep } from "./dprojui";
 import { CAT_ICON, CAT_NAME, capFor, classHall, type BuildCat } from "../data/townhall";
@@ -463,6 +464,12 @@ export class TycoonUI {
     setInterval(() => this.homeTick(), 1000);
     // Mayor Pip's pick-one offers (logic/choices.ts), when the town is quiet.
     setInterval(() => this.offerChoice(), 5000);
+    // The town's identity (ui/identityui.ts): offered once at a calm moment from City Hall 3.
+    const idHost = (): IdentityHost => ({ save: this.save, persist: () => this.host.persist(), refresh: () => this.render(), lastTap: () => this.lastTapAt, click: () => this.host.sound.click(),
+      busy: () => !this.inCity || this.host.popupBusy() || !!this.selected || document.body.classList.contains("photo-mode") || document.body.classList.contains("tabs-open") });
+    setIdentityHost(idHost);
+    const idOffer = new IdentityOffer(idHost);
+    setInterval(() => idOffer.tick(), 4000);
   }
 
   /** Pip offers the waiting pick-one in the town, once nothing else is going on (`force`:
@@ -4298,7 +4305,7 @@ export class TycoonUI {
       // (Its goals all done: the badge glows gold and says so, until the level-up is claimed.)
       const ready = hallUpgradeReady(s);
       el.classList.toggle("hall-ready", ready);
-      const hv = `h${hallLevel(s)}|${got}|${rk}|${getLang()}|${s.cityName}|${ready}`;
+      const hv = `h${hallLevel(s)}|${got}|${rk}|${getLang()}|${s.cityName}|${ready}|${identityKey(s)}`;
       // A City Hall goal just got done: say so, and the ring gives a pulse (all of them: the
       // City Hall is ready to level up, with fireworks).
       const was = this.goalsSeen;
@@ -4314,7 +4321,7 @@ export class TycoonUI {
       el.dataset.v = hv;
       el.innerHTML = `<span class="tg-ring" style="--k:${((ch ? got / all : 1) * 360).toFixed(1)}deg"><span class="tg-ico">${iconSvg("building")}</span><b class="tg-lv">${hallLevel(s)}</b></span>`
         // (The town's title at this City Hall level: data/story.ts.)
-        + `<span class="tg-main"><b>${esc(s.cityName || t(hallTitle(hallLevel(s))))}</b>`
+        + `<span class="tg-main"><b>${esc(identityTitle(s, t(hallTitle(hallLevel(s)))))}</b>`
         // (The story's chapter, by name, with its goals done: the line the whole game follows.)
         + `<em class="tg-next">${ready ? esc(t("City Hall upgrade ready!")) : ch ? `📖 ${esc(t("Chapter {n}: {title}", { n: ci + 1, title: t(ch.title) }))} · ${got}/${all}` : `🏆 ${esc(t("City complete!"))}`}</em>` + `</span>`
         + (ready ? `<i class="tg-up" aria-hidden="true">▲</i>` : "");

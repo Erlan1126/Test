@@ -18,6 +18,7 @@ import { dayKey, giftAmount, streakDay } from "./rules";
 import { choiceAllMult, choiceAwayHours, choiceBizMult, choiceTipMult } from "./choices";
 import { neighborMult } from "./neighbors";
 import { landmarkBizMult, rentUnits } from "./lotroles";
+import { identityAllMult, identityBizMult, identityTipMult } from "./identity";
 import { bigBoost } from "./bigevents";
 
 export interface TycoonState {
@@ -103,7 +104,7 @@ const perkOf = (s: SaveData, perk: Advisor["perk"]): Advisor[] => ADVISORS.filte
 export function multiplier(s: SaveData, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === "all" && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "all").reduce((m, a) => m * a.n, 1);
-  return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * rentUnits(s)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s)
+  return workerBonus(s) * (1 + townRank(s) * RANK_BONUS) * (s.annex?.pick ? 1 + ANNEX_BONUS : 1) * (1 + (s.land?.length ?? 0) * LAND_BONUS) * (1 + PROP_BONUS * rentUnits(s)) * (1 + s.tycoon.gems * GEM_BONUS) * (1 + placedBonus(s)) * (s.tycoon.boost ? 2 : 1) * (vipActive(s, now) ? 1.25 : 1) * ups * adv * choiceAllMult(s) * identityAllMult(s)
     // (Finished islands pay in Sky Gems too, counted above: see logic/prestige.ts.)
     * (live && s.tycoon.boom > now ? BOOM_MULT : 1) * (live && s.tycoon.opening > now ? OPENING_MULT : 1);
 }
@@ -132,7 +133,7 @@ const FEST_LIST = BUSINESSES.filter(b => !b.quarter);
 export function bizMult(s: SaveData, b: Business, now = Date.now(), live = true): number {
   const ups = UPGRADES.filter(u => u.biz === b.id && s.tycoon.upgrades.includes(u.id)).reduce((m, u) => m * u.mult, 1);
   const adv = perkOf(s, "biz").filter(a => a.biz?.includes(b.id)).reduce((m, a) => m * a.n, 1);
-  return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now) * neighborMult(s, b.id) * landmarkBizMult(s, b.id) * choiceBizMult(s, b.id)
+  return Math.pow(STAGE_MULT, stageNow(s, b.id)) * ups * adv * (festivalBiz(now) === b.id ? FESTIVAL_MULT : 1) * (b.id === "coffee" ? cafeMult(s.cafe) : 1) * decorMult(s) * orderMult(s.orders, b.id) * snowDayMult(s, b.id, now) * neighborMult(s, b.id) * landmarkBizMult(s, b.id) * choiceBizMult(s, b.id) * identityBizMult(s, b.id)
     * (live && (s.tycoon.reviews[b.id] ?? 0) > now ? 2 : 1) * (live ? bigBoost(s.bigEvents, b.id, now) : 1);
 }
 
@@ -242,7 +243,7 @@ export function hireAdvisor(s: SaveData, id: string): Advisor | undefined {
 }
 /** VIPs come this many times as often; their tips are this many times bigger. */
 export const vipRate = (s: SaveData): number => perkOf(s, "vip").reduce((m, a) => m * a.n, 1);
-export const tipMult = (s: SaveData): number => perkOf(s, "tips").reduce((m, a) => m * a.n, 1) * choiceTipMult(s);
+export const tipMult = (s: SaveData): number => perkOf(s, "tips").reduce((m, a) => m * a.n, 1) * choiceTipMult(s) * identityTipMult(s);
 /** The town lighthouse guides the ferries in: golden customers tip this much more (the city game). */
 export const LIGHTHOUSE_TIPS = 1.1;
 

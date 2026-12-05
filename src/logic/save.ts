@@ -16,6 +16,7 @@ import { newChoices, normalizeChoices, type ChoiceState } from "./choices";
 import { normalizePlaced, type PlacedState } from "./placedecor";
 import { normalizeLotRoles, type LotRole } from "./lotroles";
 import { normalizeProj, type ProjState } from "./dprojects";
+import { normalizeIdentity, type IdentityState } from "./identity";
 import { normalizeTownRequest, type TownRequest } from "./townreqstate";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
@@ -142,6 +143,10 @@ export interface SaveData {
   townReq?: TownRequest;
   /** Mayor Pip's "pick one" offers decided so far (logic/choices.ts). */
   choices: ChoiceState;
+  /** The town's identity (logic/identity.ts): its direction and specialties. Undefined until chosen. */
+  identity?: IdentityState;
+  /** When the identity choice was last offered by itself (ms), so a "later" waits a while. */
+  identityAsked?: number;
   /** The town scrapbook: when each town rank was first reached (ms, by rank). */
   scrapbook: Record<string, number>;
   /** Your tallest towers, standing on their district's island. */
@@ -453,6 +458,8 @@ export function normalize(raw: unknown): SaveData {
     ...((p => (p ? { dproj: p } : {}))(normalizeProj(r.dproj))),
     ...((q => (q ? { townReq: q } : {}))(normalizeTownRequest(r.townReq))),
     choices: normalizeChoices(r.choices),
+    ...((v => (v ? { identity: v } : {}))(normalizeIdentity(r.identity))),
+    ...(typeof r.identityAsked === "number" && Number.isFinite(r.identityAsked) && r.identityAsked > 0 ? { identityAsked: Math.min(r.identityAsked, 1e15) } : {}),
     props: Object.fromEntries(Object.entries((r.props && typeof r.props === "object" ? r.props : {}) as Record<string, unknown>).filter(([k, v]) => /^[a-z0-9]{1,4}:-?\d{1,2},-?\d{1,2}$/.test(k) && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5).slice(0, 400)) as Record<string, number>,
     land: (Array.isArray(r.land) ? r.land : []).filter((x, i, a): x is LandId => LAND.some(l => l.id === x) && a.indexOf(x) === i),
     annex: { pick: ((p: unknown) => (p === "greenhouse" || p === "lookout" ? p : ""))((r.annex as { pick?: unknown } | undefined)?.pick) },

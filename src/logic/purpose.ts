@@ -67,7 +67,7 @@ export function lotPreview(s: SaveData, key: string, now = Date.now()): Record<L
   }
   out.home.people = PROP_PEOPLE[1];
   // Park: more rent from the homes in range.
-  const park = { key, cell: me.cell, lv: 1, city: false, rent: PARK_RENT[1] };
+  const park = { key, cell: me.cell, lv: 1, city: false, rent: PARK_RENT[1] * (1 + (m.idfx?.park ?? 0)) };
   let extra = 0;
   for (const h of m.homes) {
     if (dist(h.cell, me.cell) > ROLE_RANGE) continue;
