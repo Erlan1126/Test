@@ -1,0 +1,36 @@
+# Checks every pull request before it is merged: the TypeScript check, all the tests, and
+# a build of each game (Skyrise and Buildaroo). Before this, the tests only ran inside the
+# Android and Codemagic builds, after merging, so a broken pull request showed up late.
+name: Checks
+
+on:
+  pull_request:
+    branches: [skyrise-app, main]
+  push:
+    branches: [skyrise-app]
+    paths-ignore: ["launch/**", "**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: TypeScript check
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Build Skyrise
+        run: npx vite build --mode skyrise
+      - name: Build Buildaroo
+        run: npx vite build --mode city
