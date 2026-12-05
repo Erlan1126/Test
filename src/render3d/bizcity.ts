@@ -32,12 +32,14 @@ import { bandstand, blossomArch, blossomTree, festivalUmbrellas, holidayTree, la
 import { seasonInfo } from "../data/season";
 import { buildPlaced, type PlaceKit } from "./placemodels";
 import { buildProjects } from "./projmodels";
+import { identityLotFlag, identityShopColors, identitySquare } from "./identity3d";
+import type { IdentityLook } from "../logic/identity";
 import { fillLot, type FillKind, type FillKit } from "./lotfill";
 import { LANDMARK, LANDMARK_HALL, SEAFRONT_PARK, artsCells, districtAt, landmarkCells, shoreCell, type CityDistrict } from "./citydistricts";
 import { buildSkyTower, TOWER_LANDMARK } from "./skytower3d";
 import { TOWER_FLOORS } from "../logic/skytower";
 import { DISTRICT_WALK, districtLot, mergeKitModel } from "./districtdecor";
-import { lotsFor } from "../logic/props";
+import { capFor } from "../data/townhall";
 import { hallNeed } from "../logic/tycoon";
 import { gfxLow, lowPts, lowSeg } from "./quality";
 
@@ -481,6 +483,8 @@ export interface BizCafe {
   roles?: Record<string, string>;
   /** The quarters' district projects (logic/dprojtown.ts projectCells): park block "x,z" → ["tram:2", ...]. */
   dproj?: Record<string, string[]>;
+  /** The town's identity (logic/identity.ts): its colours, flags and the square's landmark. */
+  identity?: IdentityLook | null;
   /** The Rainbow Tower in the Arts Quarter (logic/skytower.ts): floors built, a stage going
    *  up now, finished. */
   tower?: { floors: number; building: boolean; done: boolean };
@@ -1228,6 +1232,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     else if (cafe.season === "halloween") { const tk = pumpkins(H, sqx, 0.08, sqz, 1.4, own); townTicksEarly.push(tk); }
     // The night market opens on the other side of the steps after dark.
     if (HAS_CITY && (cafe.hall ?? 0) >= 2) townTicksEarly.push(nightMarket(H, -sqx - 0.1, 0.08, sqz, 1.5, own));
+    // The town's identity: flags in its colours, a welcome arch and its own landmark (identity3d.ts).
+    if (cafe.identity) identitySquare(H, cafe.identity, (c, r = 0.7, m = 0) => mats.c(c, r, m), D);
     // Clipped trees in stone planters at the corners of the hall.
     for (const [px, pz] of [[-2.5, D / 2 + 0.9], [2.5, D / 2 + 0.9], [-2.6, -1.4], [2.6, -1.4]]) H.add(new THREE.Mesh(gardenGeometry("topiary", 3).scale(1.5, 1.5, 1.5).translate(px, 0.08, pz), natureM));
     // Square on its block, sideways to the town's camera (its front and a side), a touch bigger
@@ -2532,7 +2538,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const distKit = { c: (c: string, r = 0.7, m = 0) => mats.c(c, r, m), natureM, lamp: lampMat };
     // (How many more lots City Hall lets you build on now, and the empty lots in the order the
     // city grows: the nearest ones go on sale first.)
-    const lotsFree = Math.max(0, lotsFor(cafe.hall ?? 1) - Object.entries(cafe.props ?? {}).filter(([k2, l]) => k2.startsWith("g:") && l >= 1).length);
+    // (Each kind's own City Hall limit, data/townhall.ts: room left for homes, shops and parks.)
+    const lotsFree = (["home", "shop", "park"] as const).reduce((a, c) => a + Math.max(0, capFor(cafe.hall ?? 1, c) - Object.entries(cafe.props ?? {}).filter(([k2, l]) => k2.startsWith("g:") && l >= 1 && (cafe.roles?.[k2] ?? "home") === c).length), 0);
     const emptyRank = new Map<string, number>();
     for (const cell of outer) {
       const key = `g:${cell[0]},${cell[1]}`;
@@ -2647,9 +2654,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         return;
       }
       if (role === "shop") {
-        const pal = [["#ff8a5c", "#e0533a"], ["#4fb0ff", "#2f6fe0"], ["#ffd23a", "#e0a020"], ["#5ee0a0", "#19a87a"], ["#b48cff", "#6a3cff"]][h % 5];
-        const top = districtShop(lg, `lot${h % 7}`, level - 1, pal[0], pal[1], mats, lotSlab(), plazaM, stone, leaf, metal, false);
+        // (In the town's colours when it has an identity; a Tech City's shops stand a stage taller.)
+        const pal = identityShopColors(cafe.identity, h) ?? [["#ff8a5c", "#e0533a"], ["#4fb0ff", "#2f6fe0"], ["#ffd23a", "#e0a020"], ["#5ee0a0", "#19a87a"], ["#b48cff", "#6a3cff"]][h % 5];
+        const top = districtShop(lg, `lot${h % 7}`, level - 1 + (cafe.identity?.id === "tech" ? 1 : 0), pal[0], pal[1], mats, lotSlab(), plazaM, stone, leaf, metal, false);
         homeAt(x, z, top, gkey);
+        if (cafe.identity) identityLotFlag(P, (c, r = 0.7, m = 0) => mats.c(c, r, m), cafe.identity, h);
         if (dist) districtLot(P, dist, h, level, distKit);
         return;
       }
@@ -2670,6 +2679,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         P(new THREE.BoxGeometry(0.06, 0.05, 0.36).translate(sx * 2.3, 1.4, sz * 2.3 - sz * 0.15), metal);
         P(new THREE.SphereGeometry(0.1, 8, 6).translate(sx * 2.3, 1.36, sz * 2.3 - sz * 0.3), lampMat);
       }
+      // (A pennant in the town's colours on the corner: logic/identity.ts.)
+      if (cafe.identity && level) identityLotFlag(P, (c, r = 0.7, m = 0) => mats.c(c, r, m), cafe.identity, h);
       // (The bench faces the street, on the front sidewalk.)
       P(new THREE.BoxGeometry(0.6, 0.05, 0.2).translate(0.7, 0.3, 2.35), wood);
       P(new THREE.BoxGeometry(0.6, 0.18, 0.04).translate(0.7, 0.42, 2.27), wood);

@@ -1,0 +1,72 @@
+/* The town's residents (ui/residentsui.ts) and town moments (ui/momentsui.ts). */
+
+/* A resident's wish: their face and what they wish for, in a speech bubble over their home. */
+.tag.rs-wish, .tag.rs-done { gap: 3px; padding-right: 9px; }
+.tag.rs-wish .rs-face, .tag.rs-done .rs-face { font-size: 19px; background: none; }
+.tag .rs-say { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 3px; border-radius: 12px; background: #fff4cf; font-size: 14px; box-shadow: inset 0 0 0 1.5px rgba(176, 106, 0, 0.25); }
+.tag.rs-done .rs-say { background: #ffe0ec; box-shadow: inset 0 0 0 1.5px rgba(232, 69, 122, 0.35); animation: rs-beat 1.4s ease-in-out infinite; }
+@keyframes rs-beat { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.18); } }
+.tag.rs-thx { background: #fff; }
+.tag.rs-thx b { font: 800 13px/1.3 system-ui, sans-serif; color: #b02a62; white-space: nowrap; }
+
+/* The town's Happiness, small, under the money. */
+.tcy-happy { position: absolute; z-index: 6; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 176px); display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 10px 0 6px; border: 0; border-radius: 15px; cursor: pointer;
+  color: #2a1f3e; background: rgba(255, 255, 255, 0.94); box-shadow: 0 4px 12px rgba(40, 20, 90, 0.18); overflow: hidden; }
+.tcy-happy[hidden] { display: none; }
+.tcy-happy span { font-size: 17px; line-height: 1; }
+.tcy-happy b { font: 900 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.tcy-happy i { position: absolute; left: 0; bottom: 0; height: 3px; width: var(--hp); background: linear-gradient(90deg, #ffb13b, #2bc48a); }
+.tcy-happy.pop { animation: rs-pop 0.6s ease-out; }
+@keyframes rs-pop { 35% { transform: scale(1.18); } }
+/* (Over a card, a sheet or the tabs it steps aside, as the Needs chip does.) */
+body:is(.tabs-open, .tabs-closing) .tcy-happy, body:has(.modal:not([hidden])) .tcy-happy, #tycity:has(.tcy-card:not([hidden])) .tcy-happy, body.lot-placing .tcy-happy { display: none !important; }
+/* (Room for it beside the Needs chip.) */
+#tycity:has(.tcy-happy:not([hidden])) .tcy-needs { max-width: min(330px, calc(100% - 96px)); }
+
+/* A resident's card: their mood and what they remember. */
+#mayor.res-card .mayor-goals li.rs-row span { background: none; box-shadow: none; font-size: 15px; }
+#mayor.res-card .mayor-goals li.rs-row em { max-width: 48vw; text-align: right; }
+#mayor.res-card .mayor-goals li.rs-row.mem { background: rgba(255, 138, 168, 0.1); }
+#mayor-goals li.rs-pick b { font: 800 14px system-ui, sans-serif; }
+
+/* A town moment: what's happening, in a chip where the Needs chip sits (that one waits). */
+.mo-chip { position: absolute; z-index: 7; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 176px); width: min(330px, calc(100% - 96px)); display: flex; align-items: center; gap: 8px; padding: 6px 10px 9px 6px; border: 0; border-radius: 16px; cursor: pointer; text-align: left;
+  color: #fff; background: linear-gradient(135deg, #ff7a45, #e8457a); box-shadow: 0 6px 16px rgba(200, 50, 90, 0.35); overflow: hidden; animation: mo-in 0.35s ease-out; }
+.mo-chip[hidden] { display: none; }
+.mo-chip .mo-ico { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: rgba(255, 255, 255, 0.95); font-size: 19px; }
+.mo-chip .mo-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mo-chip b { font: 900 12.5px/1.2 system-ui, sans-serif; }
+.mo-chip small { font: 700 10.5px/1.25 system-ui, sans-serif; opacity: 0.92; }
+.mo-chip .mo-time { flex: none; font: 900 12px system-ui, sans-serif; font-style: normal; font-variant-numeric: tabular-nums; padding: 3px 6px; border-radius: 8px; background: rgba(0, 0, 0, 0.18); }
+.mo-chip .mo-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; transform-origin: left; transform: scaleX(var(--left)); background: rgba(255, 255, 255, 0.85); transition: transform 1s linear; }
+@keyframes mo-in { from { opacity: 0; transform: translateY(-8px); } }
+body.mo-on .tcy-needs { display: none !important; }
+body:is(.tabs-open, .tabs-closing) .mo-chip, body.lot-placing .mo-chip, body.lot-placing .mo-layer { display: none !important; }
+
+/* What to tap, right in the town. */
+.mo-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.mo-layer[hidden] { display: none; }
+.mo-t { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; pointer-events: auto;
+  background: rgba(255, 255, 255, 0.96); box-shadow: 0 0 0 3px #ff7a45, 0 6px 14px rgba(40, 20, 90, 0.3); font-size: 24px; line-height: 1; }
+.mo-t span { display: block; }
+.mo-t.hit { box-shadow: 0 0 0 3px #2bc48a, 0 4px 10px rgba(40, 20, 90, 0.2); pointer-events: none; }
+.mo-traffic span { animation: mo-honk 0.9s ease-in-out infinite; }
+.mo-traffic.hit { animation: mo-drive 0.9s ease-in forwards; }
+.mo-outage { background: #2a2346; box-shadow: 0 0 0 3px #ffd23f, 0 6px 14px rgba(40, 20, 90, 0.35); }
+.mo-outage span { animation: mo-flicker 1.1s steps(1) infinite; }
+.mo-outage.hit { background: #fff6c8; }
+.mo-outage.hit span { animation: none; }
+.mo-dog { width: 38px; height: 38px; font-size: 20px; box-shadow: 0 0 0 2px #b08850, 0 4px 10px rgba(40, 20, 90, 0.25); }
+.mo-dog span { animation: mo-wag 0.8s ease-in-out infinite; }
+.mo-festival, .mo-complaint { border-radius: 16px 16px 16px 4px; }
+.mo-complaint { box-shadow: 0 0 0 3px #e8457a, 0 6px 14px rgba(40, 20, 90, 0.3); }
+@keyframes mo-honk { 50% { transform: translateX(2px) rotate(-4deg); } }
+@keyframes mo-drive { to { transform: translate(40px, -50%); opacity: 0; } }
+@keyframes mo-flicker { 0%, 30%, 60% { opacity: 1; } 15%, 45% { opacity: 0.25; } }
+@keyframes mo-wag { 50% { transform: rotate(10deg); } }
+/* Less motion, low graphics: the same taps, nothing moving. */
+.mo-layer.still .mo-t, .mo-layer.still .mo-t span { animation: none !important; }
+.mo-layer.still .mo-traffic.hit { opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { .mo-chip, .tag.rs-done .rs-say, .tcy-happy.pop { animation: none; } .mo-chip .mo-bar { transition: none; } }
+:root.still .mo-chip, :root.still .tag.rs-done .rs-say, :root.still .tcy-happy.pop { animation: none; }
+:root.still .mo-chip .mo-bar { transition: none; }

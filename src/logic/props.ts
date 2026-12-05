@@ -6,6 +6,7 @@ import { BUSINESSES } from "../data/tycoon";
 import { rentUnits, unitsOf, roleOf } from "./lotroles";
 import { lotCap } from "../data/townhall";
 import { capHallNeed, capRoom } from "./caps";
+import { HAS_CITY } from "../edition";
 
 /** A city block ("g:" keys) starts as an empty lot (level 0) that you build on; the
  *  neighborhood's homes and the districts' buildings start at level 1. */
@@ -29,17 +30,20 @@ export function propBlock(s: SaveData, key: string, building = 0): "" | "max" | 
   const l = propLevel(s, key);
   if (l >= PROP_MAX) return "max";
   if (l >= 1 && l >= propCap(s)) return "hall";
+  // (The city: one limit, each kind's own, data/townhall.ts; the lot is built as its role.
+  // Their sum is the lots City Hall allows, so a town that keeps more homes from before the
+  // limits can still build the parks and shops it has room for.)
+  if (l === 0 && HAS_CITY) return isLot(key) && !capRoom(s, roleOf(s, key)) ? "hall" : "";
   if (l === 0 && lotsBuilt(s) + building >= lotsAllowed(s)) return "hall";
-  // (Each kind has its own limit too: data/townhall.ts. The lot is built as its role.)
-  if (l === 0 && isLot(key) && !capRoom(s, roleOf(s, key))) return "hall";
   return "";
 }
 /** The City Hall level that lets this property grow (or this lot be built). */
 export function propHallNeed(s: SaveData, key: string): number {
   const l = propLevel(s, key);
   if (l >= 1) return l;
+  if (HAS_CITY && isLot(key)) return capHallNeed(s, roleOf(s, key));
   let h = hallLevel(s); while (lotsFor(h) <= lotsBuilt(s)) h++;
-  return isLot(key) ? Math.max(h, capHallNeed(s, roleOf(s, key))) : h;
+  return h;
 }
 
 /** Levels above 1, summed over every property: what the rent bonus counts. */
