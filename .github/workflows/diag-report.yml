@@ -1,0 +1,31 @@
+# Fetches the error server's summary of phone error reports (GET /diag/report) each
+# morning, so the daily fix list (scripts/fix-list.mjs --diag) can rank them. The studio
+# key stays in this repository's secrets: the fix list only downloads the result.
+# Needs the repository secret STATS_KEY (the same one the Server workflow copies to the Worker).
+name: Diag report
+
+on:
+  schedule:
+    - cron: "15 12 * * *" # 7:15 AM New York (winter), before the 7:45 AM fix list
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download the last 7 days of error reports
+        env:
+          STATS_KEY: ${{ secrets.STATS_KEY }}
+        run: |
+          if [ -z "$STATS_KEY" ]; then echo "::warning::STATS_KEY secret is missing, nothing to fetch"; echo '{"errors":[],"perf":[],"missing":"STATS_KEY"}' > diag-report.json; exit 0; fi
+          URL="https://skyrise.erlanstudios.workers.dev/diag/report?days=7"
+          CODE=$(curl -sS -m 30 -o diag-report.json -w '%{http_code}' -H "x-stats-key: $(printf '%s' "$STATS_KEY" | tr -d '[:space:]')" "$URL")
+          echo "Server answered $CODE"
+          if [ "$CODE" != "200" ]; then echo "{\"errors\":[],\"perf\":[],\"status\":$CODE}" > diag-report.json; fi
+          node -e 'const r=require("./diag-report.json");console.log(`${(r.errors||[]).length} distinct errors, ${(r.perf||[]).length} perf rows`)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag-report
+          path: diag-report.json
+          retention-days: 14
