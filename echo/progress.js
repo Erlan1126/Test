@@ -157,5 +157,5 @@ async function shareRun(score, metres, combo, seed) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     if (navigator.share) { await navigator.share({ text }); return; }
   } catch (e) { if (e && e.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(text); toast("Challenge link copied! Paste it to a friend"); } catch (e) { toast(text); }
+  try { await navigator.clipboard.writeText(text); toast("Challenge link copied. Send it to a friend"); } catch (e) { toast(text); }
 }

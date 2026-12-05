@@ -281,11 +281,11 @@ async function stageShare() {
       if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: `${text} ${url}` }); return; }
     }
     if (navigator.share) { await navigator.share({ title: "Lumen Rush", text, url }); return; }
-    await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied: send it to a friend");
+    await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied. Send it to a friend");
   } catch (e) {
     // Closing the share sheet is fine; anything else falls back to copying the link.
     if (e && e.name === "AbortError") return;
-    try { await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied: send it to a friend"); } catch (e2) { toast("Sharing isn't available in this browser"); }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied. Send it to a friend"); } catch (e2) { toast("Couldn't share or copy the link here. Try again from your phone's browser"); }
   }
 }
 // ---------- The stage map ----------

@@ -474,6 +474,41 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     await page.close();
   }
 
+  // ---------------------------------------------------------------- Accessibility
+  // A regression net for the Dec 2026 WCAG 2.1 AA review: names, states and tap areas on
+  // every screen and sheet. (Tap area = the control plus its invisible ::before hit area.)
+  section("Lumen Rush: accessibility");
+  {
+    const { page, errors } = await openGame(browser);
+    await page.reload(); await page.waitForTimeout(800);
+    const audit = () => page.evaluate(() => {
+      const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.offsetParent !== null; };
+      const name = e => (e.getAttribute("aria-label") || e.textContent || "").trim();
+      const hit = e => { const r = e.getBoundingClientRect(), b = getComputedStyle(e, "::before"); let w = r.width, h = r.height;
+        if (b.content !== "none" && b.position === "absolute") { const px = v => parseFloat(v) || 0; w = Math.max(w, r.width - px(b.left) - px(b.right)); h = Math.max(h, r.height - px(b.top) - px(b.bottom)); }
+        return { w, h }; };
+      const btns = [...document.querySelectorAll("button, [role=button], input")].filter(vis);
+      return {
+        unnamed: btns.filter(e => e.type !== "range" && !name(e) && !e.getAttribute("aria-labelledby") && !(e.id && document.querySelector(`label[for="${e.id}"]`))).map(e => e.id || e.className),
+        // Voice control: the spoken name has to contain what the button shows.
+        mismatched: btns.filter(e => e.getAttribute("aria-label") && e.textContent.trim() && /\w/.test(e.textContent) && !e.getAttribute("aria-label").toLowerCase().includes(e.textContent.trim().toLowerCase())).map(e => e.id || e.className),
+        toggles: [...document.querySelectorAll(".toggle")].filter(vis).filter(e => !["true", "false"].includes(e.getAttribute("aria-pressed"))).map(e => e.id),
+        tiny: [...document.querySelectorAll(".toggle, .icon2, .chip-set")].filter(vis).filter(e => { const { w, h } = hit(e); return w < 44 || h < 44; }).map(e => e.id || e.className),
+      };
+    });
+    const screens = [["the home screen", null], ["settings", () => { show("settings"); renderSettings(); }], ["the stage map", () => { show("title"); openSheet("stages"); }], ["the locker", () => openSheet("locker")], ["upgrades", () => openSheet("upgrades")], ["awards", () => openSheet("awards")], ["rankings", () => openSheet("ranks")]];
+    for (const [where, go] of screens) {
+      if (go) await page.evaluate(go);
+      const a = await audit();
+      check(`${where}: every control has a name`, a.unnamed.length === 0, a.unnamed.join(", "));
+      check(`${where}: spoken names include the visible text`, a.mismatched.length === 0, a.mismatched.join(", "));
+      check(`${where}: switches say if they're on`, a.toggles.length === 0, a.toggles.join(", "));
+      check(`${where}: small controls have a 44 px tap area`, a.tiny.length === 0, a.tiny.join(", "));
+    }
+    check("no page errors", errors.length === 0, errors[0]);
+    await page.close();
+  }
+
   section("Lumen Rush: days, clocks and broken saves");
   {
     // A player in New York who plays at 6 pm one day and 8 pm the next has played two days

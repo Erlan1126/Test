@@ -127,6 +127,7 @@ function renderSettings() {
   $("setDiag").setAttribute("aria-pressed", String(st.diag !== false));
   $("setBig").setAttribute("aria-pressed", String(!!st.bigText));
   $("setSpeed").textContent = `${Math.round((st.speed || 1) * 100)}%`;
+  $("setSpeed").setAttribute("aria-label", `Game speed ${Math.round((st.speed || 1) * 100)}%`);
   $("saveCode").value = "";
   $("aboutVersion").textContent = `· version ${GAME_VERSION}`;
   $("setReset").textContent = "Erase all progress";
