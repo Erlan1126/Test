@@ -816,7 +816,7 @@ export const FR: Record<string, string> = {
   "{roof} rooftop! Next: {next} at {n} floors": "Toit : {roof} ! Ensuite : {next} à {n} étages",
   "{roof} rooftop! The grandest of all": "Toit : {roof} ! Le plus grandiose de tous",
   "Stage complete!": "Étape réussie !",
-  "Stage failed": "Étape ratée",
+  "Not quite!": "Pas tout à fait !",
   "Next: {name}": "Ensuite : {name}",
   "Stage {n}": "Étape {n}",
   "Stage complete: {name} (+{n} ★)": "Étape réussie : {name} (+{n} ★)",
@@ -2413,7 +2413,7 @@ export const FR: Record<string, string> = {
   "Unlock Premium: the {paint} paint, Solid Gold paint and more · 💎{n}": "Débloque Premium : peinture {paint}, Or massif et plus · 💎{n}",
   "Win it in the Season Pass (Goals), while a season is on": "À gagner dans le Pass de saison (Objectifs) pendant une saison",
   "You already sent a gift here today. Come back tomorrow!": "Tu as déjà envoyé un cadeau ici aujourd'hui. Reviens demain !",
-  "You're offline: try again soon": "Hors ligne : réessaie bientôt",
+  "You're offline. Reconnect and try again.": "Tu es hors ligne. Reconnecte-toi et réessaie.",
   "Yours": "À toi",
   "decorations": "décorations",
   "its own colors": "ses couleurs d'origine",
@@ -3465,4 +3465,5 @@ export const FR: Record<string, string> = {
   "A little business of its own: it needs homes nearby as customers.": "Un petit commerce à lui : il lui faut des maisons à côté comme clients.",
   "Homes beside a park pay more rent, and visitors come more often.": "Les maisons près d'un parc paient plus de loyer, et les visiteurs viennent plus souvent.",
   "Landmarks people come to see: each one makes every business earn more.": "Des monuments que l'on vient voir : chacun fait gagner plus à tous tes commerces.",
+  "{n} of 3 stars": "{n} étoiles sur 3",
 };
