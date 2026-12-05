@@ -125,12 +125,12 @@ function ghostDecode(str) {
 /* When the ghost first got to x (seconds), for racing splits; null if it never did. */
 function stageGhostTimeAt(tr, x) {
   if (!tr || tr.length < 2) return null;
-  for (let i = 1; i < tr.length; i++) if (tr[i][0] >= x) { const a = tr[i - 1][0], b = tr[i][0]; return (i - 1 + (b > a ? Math.max(0, Math.min(1, (x - a) / (b - a))) : 0)) * 0.1; }
+  for (let i = 1; i < tr.length; i++) if (tr[i][0] >= x) { const a = tr[i - 1][0], b = tr[i][0]; return (i + (b > a ? Math.max(0, Math.min(1, (x - a) / (b - a))) : 0)) * 0.1; }   /* sample i was taken at (i + 1) × 0.1 s */
   return null;
 }
 function stageGhostAt(tr, t) {
   if (!tr || !tr.length) return null;
-  const f = t / 0.1, i = Math.floor(f); if (i >= tr.length - 1) return null;
+  const f = t / 0.1 - 1; if (f < 0) return [tr[0][0], tr[0][1]]; const i = Math.floor(f); if (i >= tr.length - 1) return null;   /* sample i was taken at (i + 1) × 0.1 s */
   const a = tr[i], b = tr[i + 1], k = f - i; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 }
 // A friend's challenge from a link: ?st=<stage>&gt=<time>&g=<ghost>.
@@ -152,7 +152,7 @@ function startStage(n, opts = {}) {
   $("stageCard").hidden = true;
   const attempt = !info.daily && S.att ? S.att[n] : 0;
   startRun({ stage: n, ghost: opts.cp ? null : race ? race.trace : own, ghostLabel: race ? "FRIEND" : own ? "BEST" : "", raceTime: race ? race.time : 0 });
-  if (run && run.stage === n) { run.attempt = attempt; run.race = race;
+  if (run && run.stage === n) { run.attempt = opts.rush ? 0 : attempt; run.race = race;
     /* The ghost's finishing time, for the final split on the results card. */
     run.ghostTime = opts.cp ? null : race ? race.time || null : own ? (info.daily ? save.dailyStage.time : S.ghosts[n].t) || null : null; }
   // A helping hand: each time in a row you run out of light on a stage, the dark comes a little
@@ -160,6 +160,7 @@ function startStage(n, opts = {}) {
   // After three misses in a row, an extra heart too.
   if (run && run.stage === n && opts.rush) { const Q = opts.rush; run.rush = Q; run.hearts = Q.hearts; run.banner = 2.2; runMsg(`Boss rush · ${Q.i + 1} of ${Q.list.length}`, Q.i ? `${Q.hearts} heart${Q.hearts === 1 ? "" : "s"} left · ${Q.time.toFixed(1)} s so far` : "One set of hearts for every boss you've beaten", 2.6, true); }
   else if (run && run.stage === n && !info.daily && !race) { const f = (S.fails || {})[n] || 0; run.assist = Math.min(info.boss ? 0.4 : 0.28, f * 0.07); if (f >= 3) { run.hearts++; run.extraHeart = true; } }
+  if (runHud.c) runHud.c.hn = null;   /* hearts set above start as they are, without a break or pop-in animation */
   // Starting again from the halfway lantern: swing in from the anchor there, with the time you had.
   if (opts.cp && run && run.stage === n) {
     const R = run, cp = opts.cp; swingGen(R, cp.x + 220);
@@ -363,11 +364,11 @@ function rushCleared(R) {
   sfx.unlock(); buzz([20, 40, 20]);
   if (Q.i >= Q.list.length) { runMsg("Every boss down!", `${Q.time.toFixed(1)} s`, 2.4, true); setTimeout(() => { if (run === R) showRushCard(true); }, 1300); return; }
   runMsg(`Boss down! ${Q.i} of ${Q.list.length}`, Q.hearts > R.hearts ? "+1 heart · next boss coming" : "Next boss coming", 1.8, true);
-  setTimeout(() => { if (run === R && screen === "run") startStage(Q.list[Q.i], { rush: Q }); }, 1700);
+  setTimeout(() => { if (run === R && screen === "run") { startStage(Q.list[Q.i], { rush: Q }); if (document.hidden) runAutoPause(); } }, 1700);   /* (in the background: start paused) */
 }
 function showRushCard(won) {
   const R = run; if (!R || !R.rush) return;
-  const Q = R.rush, n = Q.list.length, el = $("stageCard"), best = rushBest(n);
+  const Q = R.rush, n = Q.list.length, el = $("stageCard"), best = rushBest(n); { const bd = $("stBadges"); if (bd) bd.innerHTML = ""; }   /* no highlights left over from a stage card */
   let newBest = false, gift = 0;
   if (won) { save.rush = save.rush || { best: {} }; save.rush.best = save.rush.best || {}; if (!best || Q.time < best) { save.rush.best[n] = Q.time; newBest = true; } }
   gift = Q.i * 20 + Q.lights; save.glow = (save.glow || 0) + gift; save.rush = save.rush || { best: {} }; save.rush.most = Math.max(save.rush.most || 0, Q.i); persist();

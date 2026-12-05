@@ -317,7 +317,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         startStage(6); { const R = run; R.ghostTrace = Array.from({ length: 4000 }, (_, i) => [i * 0.5, 30]); R.ghostLabel = "BEST"; R.teth = null; R.inv = 9; R.stageT = 3; R.px = R.stageLen * 0.21; runUpdate(1 / 60); runHud(); const el = $("runSplit");
           o.aSplitShowsYouAheadOfYourGhost = R.splitN === 1 && R.split && R.split.d < 0 && !el.hidden && el.classList.contains("ahead") && el.textContent.includes("vs best") && el.textContent.includes("20%");
           o.yourGhostShowsOnTheJourneyBar = !$("jGhost").hidden && parseFloat($("jGhost").style.left) > 0;
-          o.ghostTimeAtADistance = Math.abs(stageGhostTimeAt([[0, 0], [1, 0], [3, 0]], 2) - 0.15) < 1e-9 && stageGhostTimeAt([[0, 0], [1, 0]], 5) === null; }
+          o.ghostTimeAtADistance = Math.abs(stageGhostTimeAt([[0, 0], [1, 0], [3, 0]], 2) - 0.25) < 1e-9 && stageGhostAt([[4, 30], [6, 30]], 0.1)[0] === 4 && stageGhostAt([[4, 30], [6, 30]], 0.15)[0] === 5 && stageGhostTimeAt([[0, 0], [1, 0]], 5) === null; }
         startStage(7, { race: { n: 7, time: 99, trace: [[0, 30], [1, 30], [2, 30]] } }); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false);
           o.theCardSaysHowMuchYouBeatYourFriendBy = /faster than your friend/.test($("stBadges").textContent) && $("jGhost").hidden; $("stageCard").hidden = true; }
         { const S = stageSave(), keep = S.best[4]; S.best[4] = { stars: 2, time: 33 }; mapPick = 4; const won = stagesHtml(); delete S.best[4]; const dark = stagesHtml(); if (keep) S.best[4] = keep; mapPick = null;
@@ -345,6 +345,24 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         run = null; showTitle(); return o;
       });
       for (const [k, v] of Object.entries(br)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
+    }
+    // Audit round 6: splits and the ghost, boss rush, hearts at the start, Free swing.
+    {
+      const a6 = await page.evaluate(async () => {
+        const o = {}, S = stageSave(); S.unlocked = 60; save.chapSeen = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
+        startStage(6); { const R = run; R.split = { d: 1, t: R.t, n: 1 }; runHud(); const shown = !$("runSplit").hidden; R.over = 0.001; runHud(); o.theSplitChipGoesWhenYouFail = shown && $("runSplit").hidden; }
+        S.fails = S.fails || {}; const f5 = S.fails[5]; S.fails[5] = 3; runHud.c = null; startStage(5); runHud(); o.anExtraHeartDoesntPopInAtTheStart = run.extraHeart === true && !/back|broke/.test($("runHearts").innerHTML); if (f5) S.fails[5] = f5; else delete S.fails[5];
+        const b10 = S.best[10], b20 = S.best[20], b30 = S.best[30], a20 = (S.att || {})[20]; delete S.best[10]; S.best[20] = { stars: 1, time: 45 }; S.best[30] = { stars: 1, time: 50 }; S.att = S.att || {}; S.att[20] = 9;
+        $("stBadges").innerHTML = "<span>left over</span>"; startRush(); { const R = run; o.aBossRushSaysNoAttempt = R.rush && R.stage === 20 && R.stageLen >= 800 && R.attempt === 0;
+          R.teth = null; R.hold = false; R.px = R.stageLen * 0.6; R.py = 30; R.inv = 9; runUpdate(1 / 60); o.noHalfwayLanternInABossRush = R.px > R.stageLen * 0.5 && !R.cp;
+          showRushCard(false); o.theBossRushCardHasNoLeftOverBadges = $("stBadges").innerHTML === ""; $("stageCard").hidden = true; }
+        startRush(); { const R = run; Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60);
+          await new Promise(r => setTimeout(r, 2000)); o.theNextRushBossWaitsPausedInTheBackground = run !== R && run.rush && run.paused === true && !$("runPause").hidden; delete document.hidden; $("runPause").hidden = true; }
+        if (b10) S.best[10] = b10; if (b20) S.best[20] = b20; else delete S.best[20]; if (b30) S.best[30] = b30; else delete S.best[30]; if (a20) S.att[20] = a20; else delete S.att[20];
+        { const near = () => { run.dist = 650 * RUN.M; run.inv = 9; runUpdate(1 / 60); return run.ev; }; startRun({}); const normal = !!near(); startRun({ free: true }); o.freeSwingHasNoHeartOfTheDark = normal && run.free && !near(); }
+        run = null; showTitle(); return o;
+      });
+      for (const [k, v] of Object.entries(a6)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
     }
     // Hidden testing tools: five taps on the Settings title.
     check("testing tools stay hidden until five taps", await page.evaluate(() => { const hid = $("devGroup").hidden; for (let q = 0; q < 5; q++) $("settingsTitle").click(); return hid && !$("devGroup").hidden && $("devDistricts").children.length === 7; }));

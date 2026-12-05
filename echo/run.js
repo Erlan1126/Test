@@ -163,7 +163,7 @@ function runHud() {
     const tm = (run.stageT || 0).toFixed(1), par = run.stageInfo.par, cls = run.stageT <= par ? "under" : "over";
     set("tm", tm, v => { $("runScore").textContent = v; }); set("tcls", cls, v => { $("runScore").className = "score " + v; });
     /* The latest split against the ghost: green ahead, red behind, for a couple of seconds. */
-    { const sp = run.split && run.t - run.split.t < 2.2 && !run.cleared ? run.split : null;
+    { const sp = run.split && run.t - run.split.t < 2.2 && !run.cleared && !run.over ? run.split : null;
       set("split", sp ? `${sp.n}${sp.d.toFixed(1)}` : "", () => { const el = $("runSplit"); if (!el) return; el.hidden = !sp; if (!sp) return; const ahead = sp.d < 0;
         el.className = "run-split " + (ahead ? "ahead" : "behind"); el.innerHTML = `<b>${ahead ? "−" : "+"}${Math.abs(sp.d).toFixed(1)}s</b><small>${run.ghostLabel === "FRIEND" ? "vs friend" : "vs best"} · ${sp.n * 20}%</small>`; }); }
     // Stars as you earn them: 40% of the lights, then 70% with no hits under par (dims once it's out of reach).
@@ -185,7 +185,7 @@ function runHud() {
   // A lost heart breaks with a little pop; a heart won back pops in.
   if (run.free) set("hearts", "free", () => { $("runHearts").innerHTML = ""; });
   else set("hearts", `${run.hearts}/${maxH}`, () => { const prev = H.hn; H.hn = run.hearts; $("runHearts").innerHTML = Array.from({ length: maxH }, (_, q) => `<i class="${q < run.hearts ? "on" : ""}${prev != null && q === run.hearts && prev > run.hearts ? " broke" : ""}${prev != null && q === run.hearts - 1 && prev < run.hearts ? " back" : ""}"></i>`).join(""); });
-  set("mult", run.free ? "Free swing" : run.stageInfo ? `${run.stageInfo.daily ? "Daily" : `Stage ${run.stageInfo.n}`} · ${Math.max(0, Math.min(100, Math.floor(Math.max(run.pxHi || 0, run.px || 0) / (run.stageLen || 1) * 100)))}%` : runnerTheme(run.px || 0).name, v => { $("runMult").textContent = v; });   /* Night shift: the district you're crossing */
+  set("mult", run.free ? "Free swing" : run.stageInfo ? `${run.stageInfo.daily ? "Daily" : `Stage ${run.stageInfo.n}`} · ${run.over && run.failPct != null ? run.failPct : Math.max(0, Math.min(100, Math.floor(Math.max(run.pxHi || 0, run.px || 0) / (run.stageLen || 1) * 100)))}%` : runnerTheme(run.px || 0).name, v => { $("runMult").textContent = v; });   /* Night shift: the district you're crossing */
   $("runPower").textContent = run.power ? `${RUNNER_POWERS[run.power.kind].name} ${Math.ceil(run.power.t)}` : "";
 }
 
