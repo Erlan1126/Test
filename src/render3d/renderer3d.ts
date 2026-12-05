@@ -326,11 +326,11 @@ export class Renderer3D {
     this.scene.environmentIntensity = 0.9;
     this.envSky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0.3, 0.6, -0.7) }, sunCol: { value: new THREE.Color(1, 0.95, 0.85) } },
+      uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, gnd: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0.3, 0.6, -0.7) }, sunCol: { value: new THREE.Color(1, 0.95, 0.85) } },
       vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: "uniform vec3 top; uniform vec3 bot; uniform vec3 sun; uniform vec3 sunCol; varying vec3 vDir;" +
+      fragmentShader: "uniform vec3 top; uniform vec3 bot; uniform vec3 gnd; uniform vec3 sun; uniform vec3 sunCol; varying vec3 vDir;" +
         "void main() { float h = vDir.y; vec3 c = mix(bot, top, smoothstep(-0.1, 0.7, h));" +
-        "c = mix(c, bot * 0.55, smoothstep(0.0, -0.4, h));" +
+        "c = mix(c, gnd, smoothstep(0.0, -0.4, h));" +
         "float s = max(dot(normalize(vDir), normalize(sun)), 0.0); c += sunCol * (pow(s, 400.0) * 18.0 + pow(s, 12.0) * 0.5);" +
         "gl_FragColor = vec4(c, 1.0); }",
     }));
@@ -860,6 +860,10 @@ export class Renderer3D {
     const u = (this.envSky.material as THREE.ShaderMaterial).uniforms;
     u.top.value.copy(toColor(env.skyTop)).convertSRGBToLinear();
     u.bot.value.copy(toColor(env.skyBot)).convertSRGBToLinear();
+    u.gnd.value.copy(u.bot.value).multiplyScalar(0.55);
+    // Buildaroo's town by day: the light bouncing up from the ground is warm (sunlit lawns
+    // and paving), not sky blue, so walls and shadows don't all turn cyan.
+    if (HAS_CITY) u.gnd.value.lerp(this.tmpC.setRGB(0.42, 0.33, 0.22), 0.6 * (1 - env.nf));
     u.sun.value.set(0.35, lerp(0.6, 0.12, sunset), -1).normalize();
     u.sunCol.value.setRGB(1, lerp(0.95, 0.6, sunset), lerp(0.85, 0.4, sunset)).multiplyScalar(1 - env.nf * 0.85);
     const old = this.envTarget;
@@ -878,6 +882,8 @@ export class Renderer3D {
     const c = this.skyCanvas, g = c.getContext("2d")!, W = c.width, H = c.height;
     const grad = g.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, rgb(env.skyTop));
+    // By day a soft warm haze low in the sky, so it isn't one flat blue (cheap: drawn once).
+    if (env.nf < 1) grad.addColorStop(0.72, rgb(mixRgb(mixRgb(env.skyTop, env.skyBot, 0.8), [255, 236, 214], 0.28 * (1 - env.nf))));
     grad.addColorStop(1, rgb(env.skyBot));
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
@@ -907,10 +913,14 @@ export class Renderer3D {
     const nf = this.env.nf * (1 - 0.55 * this.bizK), sunset = Math.max(clamp((n - 18) / 30, 0, 1) * (1 - nf), this.townDusk * this.bizK * 0.8);
     this.sun.color.setRGB(1, 0.97, 0.9).lerp(this.tmpC.setRGB(1, 0.62, 0.38), sunset).lerp(this.tmpC.setRGB(0.55, 0.65, 1), nf);
     if (this.isle && this.bizK > 0.01) { const [r, g, b] = this.isle.sun, k = this.bizK * (1 - nf); this.sun.color.multiply(this.tmpC.setRGB(lerp(1, r, k), lerp(1, g, k), lerp(1, b, k))); }
+    // (Over the town by day, a touch of golden-hour warmth: soft cream light instead of a
+    // cool white one, so lawns, roofs and roads don't read grey-blue.)
+    const warm = this.bizK * (1 - nf);
+    this.sun.color.multiply(this.tmpC.setRGB(1, lerp(1, 0.95, warm), lerp(1, 0.86, warm)));
     this.sun.intensity = lerp(2.4, 0.95, nf);   // moonlight, not darkness
     const top = this.env.skyTop;
-    this.hemi.color.setRGB(top[0] / 255, top[1] / 255, top[2] / 255).lerp(this.tmpC.setRGB(1, 1, 1), 0.5);
-    this.hemi.groundColor.set(0x6a5a4a).lerp(this.tmpC.set(0x2a3466), nf);
+    this.hemi.color.setRGB(top[0] / 255, top[1] / 255, top[2] / 255).lerp(this.tmpC.setRGB(1, lerp(1, 0.96, warm), lerp(1, 0.86, warm)), lerp(0.5, 0.7, warm));
+    this.hemi.groundColor.set(0x6a5a4a).lerp(this.tmpC.set(0x86684a), warm * 0.6).lerp(this.tmpC.set(0x2a3466), nf);
     this.hemi.intensity = lerp(0.85, 0.62, nf);
     this.gl.toneMappingExposure = lerp(0.95, 1, nf);
   }
@@ -1078,7 +1088,7 @@ export class Renderer3D {
       s.fragmentShader = s.fragmentShader.replace("void main() {", "uniform float uTownSnow;\nvoid main() {").replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   if (uTownSnow > 0.001) {
     float up = (vec4(normal, 0.0) * viewMatrix).y;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.94, 1.0), uTownSnow * smoothstep(0.55, 0.85, up));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.965, 0.955), min(1.0, uTownSnow * 1.6) * smoothstep(0.55, 0.85, up));
   }`);
     };
     const pk = sm.customProgramCacheKey;
@@ -1670,7 +1680,11 @@ export class Renderer3D {
   private updateGrade(): void {
     const u = this.grade.uniforms, k = this.bizK;
     u.uT.value = this.env.time;
-    u.uWarm.value = this.townDusk * k * 0.5;
+    // Over the town: a little more vibrance and contrast than the tower game, and a faint
+    // warm grade by day that deepens into the sunset one.
+    u.uWarm.value = k * Math.max(this.townDusk * 0.5, 0.14 * (1 - this.env.nf));
+    u.uVib.value = 0.14 + 0.08 * k;
+    u.uCon.value = 0.07 + 0.04 * k;
     u.uRays.value = k * (1 - this.env.nf) * (this.weather.kind === "clear" ? 1 : 0) * (0.05 + this.townDusk * 0.03);
     const bs = this.biz?.beach(), clear = this.weather.kind === "clear" ? 1 : 0;
     const heat = k * (1 - this.env.nf) * (1 - this.townDusk) * clear * (this.calm ? 0 : 1);

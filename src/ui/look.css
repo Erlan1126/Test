@@ -1,0 +1,100 @@
+/* ==========================================================================
+   Look pass (Dec 2026): one visual system for the town's HUD, cards and sheets.
+   Loaded last (main.ts), so these win over the older rounds' rules they name.
+
+   The rules:
+   - Two typefaces. Bungee (--display) is for short things that shout: sheet titles,
+     money and prices, buttons. Anything that reads as a sentence or a list item (a goal,
+     a request, a resident, a build row) is Figtree (--ui) in sentence case. No more
+     system-ui: the newer chips used it and looked like a different app.
+   - One tinted neutral ramp (purple-ink) for text: --c-ink for titles, --c-ink-2 for body,
+     --c-ink-3 for hints (all AA on white and on the lavender card ground).
+   - Radii by size: --r-sm icons, --r-md rows and chips, --r-lg cards, --r-xl sheets.
+   - Two shadows: --sh-1 for rows sitting on a card, --sh-hud for things floating over the
+     town.
+   - Floating HUD pieces share one look (white glass pill, --sh-hud) and sit on one grid:
+     a 12px gutter, a right-hand column (builders, then happiness) and the town's needs on
+     the left, clear of that column.
+   ========================================================================== */
+:root {
+  --c-brand: #6a3cff;
+  --c-brand-50: #f6f2ff;
+  --c-brand-100: #ece5ff;
+  --c-ink: #241b4d;
+  --c-ink-2: #463d73;
+  --c-ink-3: #635b8f;
+  --c-glass: rgba(255, 255, 255, 0.95);
+  --c-warm: #9a5600;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --sh-1: 0 1px 2px rgba(36, 27, 77, 0.06), 0 4px 12px rgba(36, 27, 77, 0.07);
+  --sh-hud: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 14px rgba(28, 16, 80, 0.2);
+  --hud-row: calc(env(safe-area-inset-top, 0px) + 92px);
+}
+
+/* ---- 1. Floating HUD chips: one pill look, one right-hand column ---- */
+#tycity :is(.tcy-builds, .tcy-happy) {
+  box-sizing: border-box; height: 34px; padding: 0 12px 0 6px; gap: 6px; border-radius: 999px; overflow: hidden;
+  color: var(--c-ink); background: var(--c-glass); box-shadow: var(--sh-hud); font-family: var(--ui);
+}
+#tycity .tcy-builds { top: var(--hud-row); right: 12px; }
+#tycity .tcy-happy { top: calc(var(--hud-row) + 42px); right: 12px; }
+#tycity:has(.tcy-builds[hidden]) .tcy-happy { top: var(--hud-row); }
+/* (The golden-customer chip and the coach's tip share that band: they keep left of the column.) */
+#tycity:has(:is(.tcy-builds, .tcy-happy):not([hidden])) :is(.tcy-events, .tcy-coach) { right: 112px !important; }
+#tycity .tcy-builds .bc-ico { width: 24px; height: 24px; border-radius: 50%; }
+#tycity :is(.tcy-builds, .tcy-happy) b { font: 800 14px/1 var(--ui); font-variant-numeric: tabular-nums; color: var(--c-ink); }
+#tycity .tcy-builds small { font: 700 12px/1 var(--ui); color: var(--c-ink-3); }
+#tycity .tcy-happy span { display: grid; place-items: center; width: 24px; font-size: 17px; }
+#tycity .tcy-happy i { height: 3px; border-radius: 0 2px 0 0; }
+
+/* The town's needs and today's request: one compact card on the left, clear of the column. */
+#tycity .tcy-needs {
+  box-sizing: border-box; max-width: min(340px, calc(100% - 24px)); padding: 7px 12px 7px 7px; gap: 9px;
+  border-radius: var(--r-md); color: var(--c-ink); background: var(--c-glass); box-shadow: var(--sh-hud); font-family: var(--ui);
+}
+#tycity .tcy-needs.two { gap: 6px; padding: 7px 12px 7px 7px; }
+#tycity .tcy-needs.two .nd-need + .nd-req { padding-top: 6px; border-top: 1px solid rgba(46, 30, 120, 0.09); }
+#tycity .tcy-needs .nd-ico { width: 28px; height: 28px; border-radius: var(--r-sm); font-size: 16px; }
+#tycity .tcy-needs .nd-txt { gap: 1px; }
+#tycity .tcy-needs .nd-tag { font: 800 10.5px/1.2 var(--ui); letter-spacing: 0.01em; text-transform: none; color: var(--c-warm); }
+#tycity .tcy-needs b { font: 800 13px/1.25 var(--ui); color: var(--c-ink); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+#tycity .tcy-needs small { font: 700 11.5px/1.3 var(--ui); color: var(--c-ink-3); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+
+/* The next step, at the bottom: a sentence, so the reading face, not shouty capitals. */
+#tycity .tcy-next { border-radius: var(--r-lg); }
+#tycity .tcy-next b { font: 800 15px/1.25 var(--ui) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--c-ink); }
+#tycity .tcy-next.tone-hall b { color: #6a3c00; }
+#tycity .tcy-next small { font-family: var(--ui); font-weight: 800; letter-spacing: 0.01em; text-transform: none; }
+
+/* ---- 2. Cards (Mayor Pip, City Hall, residents): rows are white on the lavender card ---- */
+#mayor #mayor-chapter { font: 800 12px/1.3 var(--ui) !important; letter-spacing: 0.01em !important; text-transform: none !important; color: var(--c-brand); }
+#mayor #mayor-text { color: var(--c-ink-2); }
+#mayor .mayor-goals li.plan-road small { font: 700 11.5px var(--ui); letter-spacing: 0; text-transform: none; color: var(--c-ink-3); }
+#mayor .mayor-goals li.plan-to { font: 800 14px var(--ui); letter-spacing: 0; text-transform: none; color: var(--c-ink); }
+#mayor .mayor-goals li.plan-to b { font: inherit; }
+#mayor:not(.hall-up):not(.fin-card) .mayor-goals li:is(.todo, .done, .id-row, .plan-opens) { border: 0; border-radius: var(--r-md); box-shadow: var(--sh-1); }
+#mayor:not(.hall-up):not(.fin-card) .mayor-goals li:is(.todo, .done, .id-row) { background: #fff; }
+#mayor .mayor-goals li :is(.g-txt) { font: 800 14.5px/1.25 var(--ui) !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--c-ink); }
+#mayor .mayor-goals li.done .g-txt { color: #17784a; }
+#mayor .mayor-goals li .g-how { display: block; margin-top: 2px; font: 600 12.5px/1.35 var(--ui) !important; letter-spacing: 0; text-transform: none; color: var(--c-ink-3); }
+#mayor .mayor-goals li.plan-opens { font: 800 13px/1.3 var(--ui); letter-spacing: 0; text-transform: none; }
+#mayor .mayor-goals li > em { font-family: var(--ui); font-weight: 800; color: var(--c-ink-3); }
+#mayor .pp-purpose { font: 600 13px/1.4 var(--ui); border-radius: var(--r-md); }
+/* Residents: plain white rows like every other list, not a peach box per person. */
+#mayor-goals li.rs-pick button { border: 0; border-radius: var(--r-md); background: #fff; box-shadow: var(--sh-1); padding: 10px 14px; gap: 2px; }
+#mayor-goals li.rs-pick b { font: 800 15px/1.25 var(--ui); letter-spacing: 0; color: var(--c-ink); }
+#mayor-goals li.rs-pick small { font: 600 12.5px/1.35 var(--ui); letter-spacing: 0; color: var(--c-ink-3); }
+#mayor-goals li.rs-pick button:active { transform: scale(0.985); box-shadow: var(--sh-1); }
+
+/* ---- 3. The Build sheet: names read as names, prices keep the display face ---- */
+#tcy-buildsheet .tcy-mode { border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+#tcy-buildsheet .tcy-mode b { font: 800 16px/1.2 var(--ui); letter-spacing: -0.005em; text-transform: none; color: var(--c-ink); }
+#tcy-buildsheet .tcy-mode.small b { font-size: 15px; }
+#tcy-buildsheet .tcy-mode small { font: 600 12.5px/1.35 var(--ui); color: var(--c-ink-3); }
+#tcy-buildsheet .tcy-build-head { font: 800 13px var(--ui); letter-spacing: 0.01em; text-transform: none; color: var(--c-ink-2); }
+
+/* ---- 4. Business card: the small name over the colored header stays readable ---- */
+#tcy-card .bc-title small { color: rgba(255, 255, 255, 0.94); text-shadow: 0 1px 0 rgba(0, 0, 0, 0.2); }

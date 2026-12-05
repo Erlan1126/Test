@@ -12,6 +12,8 @@ import * as fx from "./ui/fx";
 import { startLeaving } from "./ui/motion";
 import { hallBanner } from "./ui/mayor";
 import { citySeason, seasonDebug } from "./data/season";
+// The look pass's shared visual system: loaded after every other stylesheet (ui/look.css).
+import "./ui/look.css";
 
 // The tower game on its own keeps the Skyrise name; the city game is Buildaroo.
 if (EDITION === "skyrise") {
