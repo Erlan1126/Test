@@ -13,7 +13,8 @@ const bizName = (id: string) => t(BUSINESSES.find(b => b.id === id)?.name ?? id)
 
 /** A need in words: its line, its hint and its icon. */
 export function needText(n: CityNeed): { text: string; sub: string; icon: string } {
-  const later = n.hall ? t("More lots at City Hall Lv {n}", { n: n.hall }) : "";
+  // (What waits for City Hall is this kind's own limit: logic/caps.ts.)
+  const later = !n.hall ? "" : n.role === "park" ? t("Another park at City Hall Lv {n}", { n: n.hall }) : t("More homes at City Hall Lv {n}", { n: n.hall });
   if (n.kind === "customers") return { text: t("The {name} needs customers", { name: bizName(n.who) }), sub: later || t("Build homes nearby"), icon: "🏡" };
   if (n.kind === "shop") {
     const a = lotAddress(n.who);
