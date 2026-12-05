@@ -6,7 +6,8 @@
 //   game asks it for a checkout page, Stripe takes the payment, and the server records the
 //   purchase. The game then asks the server which purchases it hasn't counted yet.
 // - Until that server is deployed (PAYMENTS_API is empty), packs show as "coming soon". For
-//   trying the flow, test mode (add ?testpay to the URL) adds crystals without charging.
+//   trying the flow, test mode (add ?testpay to the URL, on localhost or a dev build only)
+//   adds crystals without charging.
 //
 // Every completed purchase has a transaction id; the save remembers those ids so a pack
 // is never counted twice (see grantPack in logic/premium.ts).
@@ -314,16 +315,24 @@ class StoreProvider implements PaymentProvider {
   }
 }
 
+/** Test mode (?testpay: crystals without charging) is allowed here: only on the developer's
+ *  own computer or in a dev build. Never on a public website, even while web payments are
+ *  off: anyone could add ?testpay to the address, and the cloud save would then carry the
+ *  free crystals to the phone apps. */
+export function testPayAllowed(search: string, hostname: string, devBuild: boolean): boolean {
+  if (!new URLSearchParams(search).has("testpay")) return false;
+  const local = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  return local || devBuild;
+}
+
 /** The provider for this page, or null when purchases aren't available here.
  *  `onPrices` is called when the store's prices load, so the shop can redraw. */
 export function choosePayments(onPrices: () => void = () => {}): PaymentProvider | null {
   // The phone apps use the store's own billing (switched in src/monetization.ts; on, as
   // always, unless STORE_PURCHASES is turned off).
   if (isNative()) return STORE_PURCHASES ? new StoreProvider(onPrices) : null;
-  const params = new URLSearchParams(location.search);
-  const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  // Test mode never runs on a live site with real payments, or anyone could get crystals free.
-  if (params.has("testpay") && (!PAYMENTS_API || local)) return new TestProvider();
+  // Test mode only ever runs on the developer's own computer (see testPayAllowed).
+  if (testPayAllowed(location.search, location.hostname, !!import.meta.env?.DEV)) return new TestProvider();
   // Real checkout needs the deployed server and a normal website (not an embedded preview).
   const embedded = !!(window as unknown as { claude?: unknown }).claude || !/^https?:$/.test(location.protocol);
   if (PAYMENTS_API && !embedded) return new StripeProvider(PAYMENTS_API.replace(/\/$/, ""));
