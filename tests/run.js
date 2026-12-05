@@ -320,6 +320,8 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
           o.ghostTimeAtADistance = Math.abs(stageGhostTimeAt([[0, 0], [1, 0], [3, 0]], 2) - 0.15) < 1e-9 && stageGhostTimeAt([[0, 0], [1, 0]], 5) === null; }
         startStage(7, { race: { n: 7, time: 99, trace: [[0, 30], [1, 30], [2, 30]] } }); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false);
           o.theCardSaysHowMuchYouBeatYourFriendBy = /faster than your friend/.test($("stBadges").textContent) && $("jGhost").hidden; $("stageCard").hidden = true; }
+        { const S = stageSave(), keep = S.best[4]; S.best[4] = { stars: 2, time: 33 }; mapPick = 4; const won = stagesHtml(); delete S.best[4]; const dark = stagesHtml(); if (keep) S.best[4] = keep; mapPick = null;
+          o.theCityMapShowsTheirLitWindowAndWhatTheySaid = /class="pw lit"/.test(won) && won.includes(stageThanks(4)) && /class="pw "/.test(dark) && !dark.includes(stageThanks(4)); }
         o.dailyLinksSayWhichDay = stageLink(0, 10, [[0, 0], [1, 1]]).includes(`&d=${dayNumber()}`) && !stageLink(5, 10, [[0, 0], [1, 1]]).includes("&d=");
         run = null; showTitle(); return o;
       });

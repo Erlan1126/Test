@@ -290,6 +290,17 @@ async function stageShare() {
 // ---------- The stage map ----------
 // ---------- The city map: six districts, ten homes each; a window lights up for everyone you reach ----------
 let mapPick = null;
+/* A little window for the city map: the person's silhouette, lit once you've brought them light. */
+function personWindowSvg(n, lit) {
+  const who = stagePerson(n)[0], look = PEOPLE_LOOK[who] || (/^(The |Everyone|Mo and Ari)/.test(who) ? "group" : ["adult", "long", "adult", "elder", "long"][n % 5]), c = lit ? "#3a2a1c" : "rgba(150,160,190,0.35)";
+  const fig = (x, k, kind) => { const hy = 40 - 25 * k, r = 5 * Math.min(1, k + 0.1); let g = `<circle cx="${x}" cy="${hy}" r="${r}"/><rect x="${x - 6 * k}" y="${hy + 5}" width="${12 * k}" height="${40 - hy - 5}" rx="${3 * k}"/>`;
+    if (kind === "hat") g += `<rect x="${x - 8}" y="${hy - 5}" width="16" height="2"/><rect x="${x - 4.5}" y="${hy - 10}" width="9" height="6"/>`;
+    else if (kind === "elder") g += `<circle cx="${x + 2.5}" cy="${hy - 5}" r="3"/>`;
+    else if (kind === "long") g += `<rect x="${x - 5.5}" y="${hy}" width="11" height="10"/>`;
+    return g; };
+  const figs = look === "group" ? fig(12, 0.85, "adult") + fig(22, 0.7, "child") + fig(32, 0.85, "long") : look === "twins" ? fig(15, 0.72, "child") + fig(29, 0.72, "child") : look === "couple" ? fig(15, 1, "adult") + fig(29, 0.95, "long") : look === "parent" ? fig(16, 1, "long") + fig(30, 0.72, "child") : fig(22, look === "child" ? 0.72 : 1, look);
+  return `<svg class="pw ${lit ? "lit" : ""}" viewBox="0 0 44 44" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="3" class="pw-glass"/><g fill="${c}">${figs}</g><path d="M22 1v42" class="pw-bar"/><rect x="1" y="1" width="42" height="42" rx="3" class="pw-frame"/></svg>`;
+}
 function stagesHtml() {
   const S = stageSave(), d = save.dailyStage && save.dailyStage.day === dayNumber() ? save.dailyStage : null, lit = homesLit();
   const stars = Object.values(S.best).reduce((a, b) => a + (b.stars || 0), 0), nr = nextStarReward(), nx = stageNext();
@@ -298,7 +309,7 @@ function stagesHtml() {
   if (save.finaleSeen) h += `<li><span><b>The dawn</b><small>Watch every window light up again</small></span><button data-dawn="1">Watch</button></li>`;
   // Who lives in the building you picked.
   { const n = mapPick, b = S.best[n], [who, line] = stagePerson(n), done = b && b.stars;
-    h += `<li class="map-pick ${done ? "won" : ""}"><span><small>${stageChapter(n)} · Stage ${n}${n % 10 === 0 ? " · Boss" : ""}${done ? ` · ${starText(b.stars)} · ${b.time.toFixed(1)} s` : ""}</small><b>${done ? who : stageWaiting(n)}</b><small>${done ? `“${line}”` : "Their window is still dark"}</small></span><button data-stage="${n}">${done ? (b.stars < 3 ? "For 3★" : "Again") : "Go"}</button></li>`; }
+    h += `<li class="map-pick ${done ? "won" : ""}">${personWindowSvg(n, !!done)}<span><small>${stageChapter(n)} · Stage ${n}${n % 10 === 0 ? " · Boss" : ""}${done ? ` · ${starText(b.stars)} · ${b.time.toFixed(1)} s` : ""}</small><b>${done ? who : stageWaiting(n)}</b><small>${done ? `“${line}”` : "Their window is still dark"}</small>${done ? `<em class="pw-says">“${stageThanks(n)}”</em>` : ""}</span><button data-stage="${n}">${done ? (b.stars < 3 ? "For 3★" : "Again") : "Go"}</button></li>`; }
   for (let c = 0; c < STAGE_CHAPTERS.length; c++) {
     let got = 0; for (let n = c * 10 + 1; n <= c * 10 + 10; n++) if (S.best[n] && S.best[n].stars) got++;
     const open = c * 10 + 1 <= S.unlocked;
