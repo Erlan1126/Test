@@ -1,6 +1,6 @@
-import { Audio, Video } from "@remotion/media";
+import { Audio } from "@remotion/media";
 import { loadFont } from "@remotion/fonts";
-import { AbsoluteFill, Easing, Img, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Easing, Img, interpolate, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { GAMES, INTRO, LEN, OUTRO, type Game } from "./games";
 
 loadFont({ family: "Bungee", url: staticFile("bungee.woff2") });
@@ -28,7 +28,8 @@ export const Trailer = ({ gameId, wide }: { gameId: string; wide: boolean }) => 
   );
 };
 
-/** The phone footage, its blurred copy filling the frame, and the caption beats. */
+/** (OffthreadVideo, not @remotion/media Video: the latter tiled some frames of these previews.)
+ *  The phone footage, its blurred copy filling the frame, and the caption beats. */
 const Gameplay = ({ g, wide }: { g: Game; wide: boolean }) => {
   const { fps, width, height, durationInFrames } = useVideoConfig();
   const f = useCurrentFrame();
@@ -44,7 +45,7 @@ const Gameplay = ({ g, wide }: { g: Game; wide: boolean }) => {
   const beatEndF = next ? (next.at - beat!.at) * fps : 4 * fps;
   return (
     <AbsoluteFill style={{ opacity: fade }}>
-      <Video src={staticFile(g.footage)} muted playbackRate={rate} objectFit="cover" style={{ position: "absolute", width: "100%", height: "100%", filter: "blur(40px) saturate(1.3) brightness(0.7)", scale: "1.2" }} />
+      <OffthreadVideo src={staticFile(g.footage)} muted playbackRate={rate} style={{ position: "absolute", width: "100%", height: "100%", objectFit: "cover", filter: "blur(40px) saturate(1.3) brightness(0.7)", scale: "1.2" }} />
       {wide && <AbsoluteFill style={{ background: g.id === "lumen-rush" ? "rgba(8,4,24,0.45)" : `linear-gradient(90deg, rgba(30,16,80,0.15), rgba(30,16,80,0.62) 55%)` }} />}
       <div style={{
         position: "absolute", height: phoneH, width: phoneW,
@@ -53,7 +54,7 @@ const Gameplay = ({ g, wide }: { g: Game; wide: boolean }) => {
         boxShadow: wide ? "0 30px 80px rgba(0,0,0,0.45)" : "none",
         scale: String(interpolate(f, [0, 0.8 * fps], [1.04, 1], { ...clamp, easing: out })),
       }}>
-        <Video src={staticFile(g.footage)} muted playbackRate={rate} objectFit="cover" style={{ width: "100%", height: "100%" }} />
+        <OffthreadVideo src={staticFile(g.footage)} muted playbackRate={rate} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </div>
       {beat && (wide || !g.ownCaptions) && (
         <div style={{
