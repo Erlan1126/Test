@@ -115,6 +115,7 @@
   @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
   .btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+  .sheet-card:focus:not(:focus-visible) { outline: none; }
 
   /* Toasts */
   #toasts { position: fixed; top: calc(64px + var(--top)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: 20; padding: 0 16px; }
@@ -157,6 +158,11 @@
   .toggle { width: 52px; height: 30px; border-radius: 99px; background: rgba(255,255,255,0.12); position: relative; flex: none; transition: background 0.2s; }
   .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
   .toggle[aria-pressed=true] { background: #4fc4ee; }
+  /* Bigger invisible tap areas (44 px) for the small controls; nothing moves. */
+  .toggle::before, .icon2::before, .chip-set::before { content: ""; position: absolute; inset: -8px -4px; }
+  .icon2::before { inset: -4px; }
+  .chip-set { position: relative; }
+  .set input[type=range] { height: 32px; }
   .toggle[aria-pressed=true]::after { transform: translateX(22px); }
   .lk-try { margin-top: 8px; padding: 7px 14px; border-radius: 99px; border: 1px solid rgba(139,233,255,0.45); background: rgba(139,233,255,0.1); color: #bff4ff; font: 700 13px/1 inherit; font-family: inherit; }
   .chip-set { flex: none; min-width: 64px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #fff; font: 700 14px/1 inherit; font-family: inherit; font-variant-numeric: tabular-nums; }
@@ -591,7 +597,7 @@
 </div>
 
 <!-- Bottom sheets: Today, and the city map, locker, shop, ranks and awards. -->
-<div class="sheet" id="todayPanel" hidden><div class="sheet-card">
+<div class="sheet" id="todayPanel" hidden><div class="sheet-card" tabindex="0">
   <div class="grip"></div>
   <h3 class="sh-title">Today</h3>
   <p class="sh-sub" id="weekEv"></p>
@@ -606,7 +612,7 @@
   <ul class="list2" id="todayRunMissions"></ul>
   <div class="row2"><button class="ghost" id="todayAwards">Awards</button><button class="primary" id="todayClose">Let's go</button></div>
 </div></div>
-<div class="sheet" id="sheet" hidden><div class="sheet-card">
+<div class="sheet" id="sheet" hidden><div class="sheet-card" tabindex="0">
   <div class="grip"></div>
   <h3 class="sh-title" id="shopTitle"></h3>
   <p class="sh-sub" id="shopSub"></p>
@@ -640,7 +646,7 @@
       </section>
       <section class="set-group"><h3>Accessibility</h3>
       <div class="set"><label>Tap to grab and let go<small>No holding: tap once to grab, tap again to let go. Easier with one hand.</small></label><button class="toggle" id="setTapMode" aria-label="Tap to grab and let go"></button></div>
-      <div class="set"><label>Game speed<small>Slower gives you more time to react. Stars still count.</small></label><button class="chip-set" id="setSpeed" aria-label="Game speed">100%</button></div>
+      <div class="set"><label>Game speed<small>Slower gives you more time to react. Stars still count.</small></label><button class="chip-set" id="setSpeed" aria-label="Game speed 100%">100%</button></div>
       <div class="set"><label>Larger text<small>Bigger words while you play and in the menus</small></label><button class="toggle" id="setBig" aria-label="Larger text"></button></div>
       </section>
       <section class="set-group"><h3>Your progress</h3>
