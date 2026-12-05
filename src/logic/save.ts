@@ -17,6 +17,7 @@ import { normalizePlaced, type PlacedState } from "./placedecor";
 import { normalizeLotRoles, type LotRole } from "./lotroles";
 import { normalizeProj, type ProjState } from "./dprojects";
 import { normalizeTownRequest, type TownRequest } from "./townreqstate";
+import { normalizeMoments, normalizePeople, type MomentSave, type PeopleState } from "./peoplestate";
 import { newCityEvent, normalizeCityEvent, type CityEventState } from "./cityevent";
 import { newWeatherState, normalizeWeather, type WeatherState } from "./weather";
 import { normalizeBig, type BigSave } from "./bigevents";
@@ -140,6 +141,10 @@ export interface SaveData {
   dproj?: ProjState;
   /** Today's town request (logic/townrequest.ts). Undefined until the first one is drawn. */
   townReq?: TownRequest;
+  /** The residents of the lot homes and their wishes (logic/residents.ts); town moments'
+   *  play-time clock (logic/moments.ts). Undefined until City Hall opens them. */
+  people?: PeopleState;
+  moments?: MomentSave;
   /** Mayor Pip's "pick one" offers decided so far (logic/choices.ts). */
   choices: ChoiceState;
   /** The town scrapbook: when each town rank was first reached (ms, by rank). */
@@ -452,6 +457,8 @@ export function normalize(raw: unknown): SaveData {
     ...(r.lotRoles ? { lotRoles: normalizeLotRoles(r.lotRoles) } : {}),
     ...((p => (p ? { dproj: p } : {}))(normalizeProj(r.dproj))),
     ...((q => (q ? { townReq: q } : {}))(normalizeTownRequest(r.townReq))),
+    ...((q => (q ? { people: q } : {}))(normalizePeople(r.people))),
+    ...((q => (q ? { moments: q } : {}))(normalizeMoments(r.moments))),
     choices: normalizeChoices(r.choices),
     props: Object.fromEntries(Object.entries((r.props && typeof r.props === "object" ? r.props : {}) as Record<string, unknown>).filter(([k, v]) => /^[a-z0-9]{1,4}:-?\d{1,2},-?\d{1,2}$/.test(k) && Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5).slice(0, 400)) as Record<string, number>,
     land: (Array.isArray(r.land) ? r.land : []).filter((x, i, a): x is LandId => LAND.some(l => l.id === x) && a.indexOf(x) === i),
