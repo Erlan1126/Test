@@ -30,11 +30,11 @@ export const ADMOB = {
   android: { appId: "", rewarded: "" },
 };
 
-/** Crystal packs and VIP through the App Store and Google Play, in the phone apps. Off for now
- *  (the products aren't set up yet); true sells through the stores' own billing. (Until the
+/** Crystal packs and VIP through the App Store and Google Play, in the phone apps. On: the Skyrise
+ *  App Store products exist (2026-12-05); true sells through the stores' own billing. (Until the
  *  products below exist in App Store Connect and Play Console, a tap on a pack says it
  *  couldn't open the checkout; set false to show "Crystal packs are coming soon" instead.) */
-export const STORE_PURCHASES: boolean = false;
+export const STORE_PURCHASES: boolean = true;
 
 /** The store product IDs, as created in App Store Connect and Play Console. The left side
  *  is the game's own name for each pack (never change it: saves remember it); the right side
@@ -59,12 +59,13 @@ export const STORE_IDS: Record<string, { ios: string; android: string }> = {
 export type StorePlatform = "ios" | "android";
 
 /** Apple product IDs are unique across the whole developer account, not per app, and can never
- *  be used again. Buildaroo and Skyrise are two apps on one account, so the Skyrise app asks
- *  the App Store for its own IDs: "skyrise." + the Google Play ID ("skyrise.crystals_200",
- *  "skyrise.vip_monthly"; see store/skyrise/LISTING.md). Google Play IDs are per app, so both
- *  games use the IDs above there. */
-export const SKYRISE_IOS_PREFIX = "skyrise.";
-const iosPrefix = (): string => (EDITION === "skyrise" ? SKYRISE_IOS_PREFIX : "");
+ *  be used again. Buildaroo and Skyrise are two apps on one account. The Skyrise App Store app
+ *  already has the plain IDs above (crystals_200 ... starter_pack, and skyrise_vip_monthly for
+ *  VIP), so Skyrise uses STORE_IDS as they are. Buildaroo asks the App Store for its own IDs:
+ *  "buildaroo." + the Google Play ID ("buildaroo.crystals_200", "buildaroo.vip_monthly").
+ *  Google Play IDs are per app, so both games use the IDs above there. */
+export const BUILDAROO_IOS_PREFIX = "buildaroo.";
+const iosPrefix = (): string => (EDITION === "skyrise" ? "" : BUILDAROO_IOS_PREFIX);
 
 /** The store's product ID for one of our packs ("vip" for the subscription). */
 export function storeId(pack: string, p: StorePlatform): string {

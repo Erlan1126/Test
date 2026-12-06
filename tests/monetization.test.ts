@@ -6,22 +6,20 @@ import { admobProvider, startAds } from "../src/admob";
 import { adsReady, setAdProvider, showRewarded } from "../src/ads";
 
 describe("money settings (src/monetization.ts)", () => {
-  it("ships with ads and store purchases switched off (until the store products exist)", () => {
+  it("ships with ads off and store purchases on (the App Store products exist)", () => {
     expect(ADS_LIVE).toBe(false);
-    expect(STORE_PURCHASES).toBe(false);
+    expect(STORE_PURCHASES).toBe(true);
     expect(admobIds("ios")).toBeNull();
     expect(admobIds("android")).toBeNull();
   });
 
-  it("keeps every store id the game has always used", () => {
+  it("keeps every store id the game has always used (Google Play; the App Store ids per game are in storeids.test.ts)", () => {
     for (const p of [...CRYSTAL_PACKS, STARTER_PACK]) {
-      expect(storeId(p.id, "ios")).toBe(p.id);
       expect(storeId(p.id, "android")).toBe(p.id);
-      expect(packForStoreId(p.id, "ios")).toBe(p.id);
+      expect(packForStoreId(p.id, "android")).toBe(p.id);
     }
     expect(VIP_ID).toBe("vip_monthly");
     expect(VIP_ID_IOS).toBe("skyrise_vip_monthly");
-    expect(storeId("vip", "ios")).toBe("skyrise_vip_monthly");
     expect(packForStoreId("vip_monthly", "android")).toBe("vip");
     expect(packForStoreId("something_else", "android")).toBeNull();
   });
