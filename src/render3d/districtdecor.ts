@@ -21,7 +21,7 @@ export interface DistrictKit {
 }
 
 /** Each quarter's sidewalk paving colour (over the town's concrete texture). */
-export const DISTRICT_WALK: Record<CityDistrict, string> = { seafront: "#f6dfae", midtown: "#7a7f89", grove: "#e8cfa6", arts: "#e3a587" };
+export const DISTRICT_WALK: Record<CityDistrict, string> = { seafront: "#f6dfae", midtown: "#9a9088", grove: "#e8cfa6", arts: "#e3a587" };
 
 const AWNINGS = ["#ff6b5a", "#22c1c3", "#ffc23a", "#ff7eb6", "#3fa9ff"];
 const FLOWERS = ["#ff5a7a", "#ffd23a", "#b48cff", "#ff8a3b", "#ffffff"];
@@ -70,8 +70,6 @@ export function districtLot(P: (geo: THREE.BufferGeometry, m: THREE.Material) =>
       const seg = new THREE.CylinderGeometry(0.008, 0.008, Math.hypot(0.46, y1 - y0), 3).rotateZ(Math.PI / 2 - Math.atan2(y1 - y0, 0.46));
       P(seg.translate(-2.3 + (f0 + f1) * 2.3, (y0 + y1) / 2, 2.3), black);
     }
-    // Painted bollards along the front, each its own colour.
-    for (let i = 0; i < 4; i++) cyl(0.07, 0.07, 0.36, -1.5 + i * 1.0, 0.06, 2.45, k.c(BULBS[(h + i * 2) % BULBS.length], 0.6), 8);
     // A mural along the side walk: a low wall with bands of colour and a big painted circle.
     const wallX = h % 2 ? 2.3 : -2.3, sgn = h % 2 ? 1 : -1;
     box(0.12, 0.9, 2.6, wallX, 0.06, -0.6, k.c("#f4ece0", 0.8));
@@ -89,9 +87,9 @@ export function districtLot(P: (geo: THREE.BufferGeometry, m: THREE.Material) =>
     return;
   }
   if (d === "midtown") {
-    // Tall streetlights on all four corners, two heads each, over dark granite.
-    const steel = k.c("#30343c", 0.45, 0.6), granite = k.c("#5a5f68", 0.7);
-    for (const [sx, sz] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+    // Tall streetlights on two corners, two heads each, over warm dark granite.
+    const steel = k.c("#3e3936", 0.45, 0.6), granite = k.c("#6e6660", 0.7);
+    for (const [sx, sz] of [[1, 1], [-1, -1]]) {
       const px = sx * 2.34, pz = sz * 2.34;
       cyl(0.04, 0.06, 2.1, px, 0.06, pz, steel);
       box(0.06, 0.05, 0.9, px, 2.1, pz, steel);
@@ -99,7 +97,6 @@ export function districtLot(P: (geo: THREE.BufferGeometry, m: THREE.Material) =>
     }
     // Square granite planters with a clipped tree, and bollards along the front walk.
     for (const [px, pz] of [[2.33, 0.9], [-2.33, -0.9]]) { box(0.42, 0.3, 0.42, px, 0.06, pz, granite); P(new THREE.SphereGeometry(0.28, 8, 6).translate(px, 0.78, pz), k.c("#3f8a4a", 0.85)); cyl(0.03, 0.03, 0.3, px, 0.36, pz, k.c("#5a3a24", 0.8)); }
-    for (const px of [-1.8, -0.6, 0.6, 1.8]) cyl(0.05, 0.05, 0.32, px, 0.06, 2.42, steel, 8);
     return;
   }
   // Maple Grove: garden trees, an old lantern on the corner, and on a built block a white
@@ -107,7 +104,6 @@ export function districtLot(P: (geo: THREE.BufferGeometry, m: THREE.Material) =>
   const kinds: TreeKind[] = ["maple", "cherry", "oak", "apple"];
   tree(kinds[h % 4], 2.33, 1.25, 0.66, h);
   tree(kinds[(h + 1) % 4], -2.33, -1.25, 0.7, h + 3);
-  tree(kinds[(h + 2) % 4], 2.33, -1.4, 0.6, h + 5);
   const green = k.c("#2f5a3f", 0.6);
   cyl(0.035, 0.045, 1.2, -2.32, 0.06, 2.32, green);
   box(0.16, 0.2, 0.16, -2.32, 1.24, 2.32, k.lamp);
