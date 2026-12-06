@@ -630,7 +630,7 @@ export class Sheets {
         rows.push({ y: y + 28, x, i });
         const won = save.challenges.includes(c.id), open = challengeOpen(save, c.id), stars = save.journey[c.id] ?? (won ? 1 : 0);
         const cls = `stage-node${won ? " done" : ""}${open ? "" : " locked"}${c.id === current.id && !won ? " current" : ""}${c.id === this.stagePick ? " picked" : ""}`;
-        html.push(`<button type="button" class="${cls}" data-id="${c.id}" style="top:${y}px;left:calc(${x.toFixed(1)}% - 28px)" aria-label="${esc(stageName(c.id))}">
+        html.push(`<button type="button" class="${cls}" data-id="${c.id}" style="top:${y}px;left:calc(${x.toFixed(1)}% - 28px)" aria-label="${esc(open ? `${i + 1}. ${stageName(c.id)}, ${t("{n} of 3 stars", { n: stars })}` : `${stageName(c.id)}, ${t("Locked")}`)}">
           <span>${open ? i + 1 : "🔒"}</span><i>${"★".repeat(stars)}${"☆".repeat(3 - stars)}</i></button>`);
         y += STEP;
       }
