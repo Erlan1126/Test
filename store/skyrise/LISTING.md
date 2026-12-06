@@ -17,11 +17,10 @@ Cloudreach, sky layers, no city business screens). Age rating and privacy answer
 - **Android:** `com.bigbrucestudios.skyrise`.
 
 **App Store product ids.** Apple product ids are unique across the whole developer account,
-so Buildaroo and Skyrise can't both use `crystals_200`. The Skyrise build asks the App Store
-for `skyrise.`-prefixed ids (`SKYRISE_IOS_PREFIX` in `src/monetization.ts`). Google Play ids are per app,
-so Android keeps the plain ids. If the existing Skyrise App Store app already has products
-with the plain ids, tell Claude: then Skyrise keeps the plain ids and Buildaroo takes the
-prefix instead.
+so Buildaroo and Skyrise can't both use `crystals_200`. The Skyrise App Store app already has
+the plain ids (checked 2026-12-05), so Skyrise keeps them and Buildaroo asks the App Store for
+`buildaroo.`-prefixed ids instead (`BUILDAROO_IOS_PREFIX` in `src/monetization.ts`). Google Play
+ids are per app, so both games use the plain ids there.
 
 ---
 
@@ -56,20 +55,20 @@ no tracking).
 
 ## 4. In-app purchases
 
-Consumables (App Store ids carry the `skyrise.` prefix; Google Play uses the id after it):
+Consumables (the same ids on the App Store and Google Play):
 
 | Reference name | App Store id | Google Play id | Price | Display name | Description (55 max) |
 |---|---|---|---|---|---|
-| 200 Sky Crystals | `skyrise.crystals_200` | `crystals_200` | $1.99 | 200 Sky Crystals | A pouch of Sky Crystals |
-| 1,250 Sky Crystals | `skyrise.crystals_1250` | `crystals_1250` | $10.99 | 1,250 Sky Crystals | 1,100 Sky Crystals + 14% bonus |
-| 2,600 Sky Crystals | `skyrise.crystals_2600` | `crystals_2600` | $20.99 | 2,600 Sky Crystals | 2,100 Sky Crystals + 24% bonus |
-| 8,000 Sky Crystals | `skyrise.crystals_8000` | `crystals_8000` | $59.99 | 8,000 Sky Crystals | 6,000 + 33% bonus and 7 days of VIP |
-| 14,000 Sky Crystals | `skyrise.crystals_14000` | `crystals_14000` | $99.99 | 14,000 Sky Crystals | 10,000 + 40%, Diamond Skyline skin, 30 days VIP |
-| Starter Pack | `skyrise.starter_pack` | `starter_pack` | $0.99 | Starter Pack | 300 crystals, the Sunrise skin and boosts |
+| 200 Sky Crystals | `crystals_200` | `crystals_200` | $1.99 | 200 Sky Crystals | A pouch of Sky Crystals |
+| 1,250 Sky Crystals | `crystals_1250` | `crystals_1250` | $10.99 | 1,250 Sky Crystals | 1,100 Sky Crystals + 14% bonus |
+| 2,600 Sky Crystals | `crystals_2600` | `crystals_2600` | $20.99 | 2,600 Sky Crystals | 2,100 Sky Crystals + 24% bonus |
+| 8,000 Sky Crystals | `crystals_8000` | `crystals_8000` | $59.99 | 8,000 Sky Crystals | 6,000 + 33% bonus and 7 days of VIP |
+| 14,000 Sky Crystals | `crystals_14000` | `crystals_14000` | $99.99 | 14,000 Sky Crystals | 10,000 + 40%, Diamond Skyline skin, 30 days VIP |
+| Starter Pack | `starter_pack` | `starter_pack` | $0.99 | Starter Pack | 300 crystals, the Sunrise skin and boosts |
 
 (`crystals_650` is retired: don't create it.)
 
-Subscription, group "Skyrise VIP": App Store `skyrise.vip_monthly`, Google Play `vip_monthly`
+Subscription, group "Skyrise VIP": App Store `skyrise_vip_monthly`, Google Play `vip_monthly`
 (base plan `monthly`), $4.99 / 1 month. Display name `Skyrise VIP`, description
 `50 crystals and a free rewind daily, plus Platinum` (50).
 
