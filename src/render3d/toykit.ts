@@ -8,7 +8,7 @@ import * as THREE from "three";
 
 /** The art direction's palette (warm, soft, saturated but never neon). */
 export const TOY = {
-  cream: "#f7e7cc", ivory: "#fbefdc", trim: "#fcefd8", sand: "#efdcbc", stone: "#e2d2b8", stoneDk: "#c9b495",
+  cream: "#f3d9a6", ivory: "#f7e6c4", trim: "#fbeedb", sand: "#ecd2a8", stone: "#e2d2b8", stoneDk: "#c9b495",
   terra: "#cf6e4a", terraDk: "#a8503a", roofTerra: "#c2603e", brick: "#b8664a",
   butter: "#f6d27a", honey: "#e8b04a", sage: "#9cc08a", leaf: "#6aa85a", leafDk: "#4e8a4a",
   teal: "#5fb4a8", tealDk: "#3f8f86", water: "#86d0cf", pink: "#e9a6a0", rose: "#d97a7a", lilac: "#b8a2d8", plum: "#7a5a7a",
@@ -25,7 +25,7 @@ const WARM: Record<string, string> = {
   "#e6e1f2": "#efe4d2", "#e9e4f5": TOY.sand, "#d9d2e6": TOY.stone, "#efe7d8": TOY.sand, "#e6f6ff": "#e4f2ee",
   "#c0c4dd": "#cbbfb2", "#c8cce0": "#cdc2b4", "#e8ecf4": "#e6ddd2",
   "#4a4f7a": TOY.metalDk, "#3a2f5a": TOY.ink, "#3a3f6a": TOY.ink, "#2a2f4a": TOY.ink, "#2a1f4a": TOY.ink, "#4a3a5a": TOY.slate, "#4a3a6a": TOY.plum,
-  "#3fbf6a": TOY.leaf, "#3a3f4a": TOY.metalDk, "#8a5a3a": TOY.woodDk, "#b07a4a": TOY.wood,
+  "#3fbf6a": "#3fae5c", "#3a3f4a": TOY.metalDk, "#8a5a3a": TOY.woodDk, "#b07a4a": TOY.wood,
   "#cfeeff": "#d6eef0", "#d9f4ff": "#d8f0ee", "#cfe9ff": "#cfe8e8", "#4fc3ff": "#5ec4c8", "#6fc6ff": "#66c8c8",
   "#2a2e38": TOY.ink, "#4a4f5a": TOY.slate, "#3a3f48": TOY.metalDk, "#f4f4f0": TOY.ivory, "#2a3a4a": "#4a5a58", "#e8ecf0": "#ece2d4",
   "#e8334f": "#d9534a", "#ff4f8b": "#ef6f8a", "#4f8bff": "#6a9ad8", "#ffc93c": TOY.butter,
@@ -37,8 +37,17 @@ export function warm(c: string | THREE.Color): string | THREE.Color {
 }
 /** Business colours softened toward the palette: a touch of cream so a brand's purple or
  *  blue sits with the terracotta and sage instead of shouting over them. */
-export function soften(c: string, k = 0.18): string {
-  return "#" + new THREE.Color(c).lerp(new THREE.Color(TOY.cream), k).getHexString();
+export function soften(c: string, _k = 0.18): string {
+  // (The art direction wants each business's own colour strong: saturated, never neon. So
+  // the hue stays, the saturation is only capped, a blue leans warm toward cornflower and a
+  // green toward leaf, and very light or very dark shades come in from the edges.)
+  const col = new THREE.Color(c), hsl = { h: 0, s: 0, l: 0 };
+  col.getHSL(hsl);
+  let h = hsl.h * 360;
+  if (h > 195 && h < 260) h += (228 - h) * 0.4;
+  else if (h > 95 && h < 175) h += (135 - h) * 0.3;
+  col.setHSL(h / 360, Math.min(hsl.s, 0.78), Math.min(0.74, Math.max(0.3, hsl.l)));
+  return "#" + col.getHexString();
 }
 
 /** A box with its edges and corners cut at 45°, standing on y = 0 (centred on x and z):

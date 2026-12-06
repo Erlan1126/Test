@@ -531,7 +531,10 @@ function dress(g: G, m: ModelMats): void {
       const lb = ch.userData.box as { w: number; h: number; d: number } | undefined;
       if (!lb || ch === host || lb.h > 0.45 || Math.abs(ch.position.x - host.position.x) > 0.2 || Math.abs(ch.position.z - host.position.z) > 0.2 || Math.abs(ch.position.y - (hy + hb.h)) > 0.06 || lb.w < hb.w - 0.1 || lb.d < hb.d - 0.1 || ch.rotation.y !== 0) continue;
       const ly = ch.position.y + lb.h;
-      K.box(g, m.c("#d9b28a", 0.95), lb.w - 0.3, 0.02, lb.d - 0.3, ch.position.x, ly, ch.position.z);
+      // (The deck keeps the business's own colour, a touch lighter: its signature reads from
+      // above at the town's zoom.)
+      const lidC = ((ch as THREE.Mesh).material as THREE.MeshStandardMaterial).color.clone().lerp(new THREE.Color(TOY.cream), 0.1);
+      K.box(g, m.c(lidC, 0.85), lb.w - 0.3, 0.02, lb.d - 0.3, ch.position.x, ly, ch.position.z);
       for (const [cw, cd, cx, cz] of [[lb.w, 0.1, 0, lb.d / 2 - 0.05], [lb.w, 0.1, 0, -lb.d / 2 + 0.05], [0.1, lb.d, lb.w / 2 - 0.05, 0], [0.1, lb.d, -lb.w / 2 + 0.05, 0]] as const) K.box(g, m.c(TOY.trim, 0.6), cw, 0.08, cd, ch.position.x + cx, ly, ch.position.z + cz);
     }
   }
