@@ -817,7 +817,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // Soft contact shadows: a blurred dark patch under trees and houses grounds them (one
   // merged draw for all of them: much cheaper than real shadows on a phone).
   const blobTex = softBlob();
-  const blobM = own(new THREE.MeshBasicMaterial({ map: blobTex, color: 0x1a2a3a, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const blobM = own(new THREE.MeshBasicMaterial({ map: blobTex, color: 0x3a2a34, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   // (All of them go into one mesh at the end of the build: one draw instead of dozens.)
   const blobGeos: THREE.BufferGeometry[] = [];
   const blob = (x: number, z: number, r: number, y = 0.2) => { blobGeos.push(new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2).translate(x + r * 0.18, y + 0.012, z + r * 0.12)); };

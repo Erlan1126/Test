@@ -9,8 +9,6 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { clamp, lerp, mixRgb, rand, rgb, type RGB } from "../core/util";
 import { BLOCK_SIZE, ISLAND, MILESTONES, UI_FONT } from "../data/constants";
 import { LAND } from "../data/land";
@@ -40,6 +38,7 @@ import { CITY_LOTS, buildBizCity, lotPos, plotPos, streetFocus, townBounds, type
 import { buildRoof, roofFor, type RoofKind } from "./rooftops";
 import { TownRainbow } from "./rainbow";
 import { SkyLife } from "./skylife";
+import { GradePass, HEMI_GROUND, HEMI_SKY, SUN_OFFSET, SUN_WARM, TILT_PAN, TOWN_CLOSER, TOWN_ZOOM_MAX, TOWN_ZOOM_MIN, paintTownSky, placeTownCamera } from "./atmos";
 import { BizJuice } from "./bizjuice";
 import { IsleFallFx } from "./islefall";
 import type { IsleNow } from "../data/isles";
@@ -132,7 +131,12 @@ export class Renderer3D {
   private readonly scene = new THREE.Scene();
   // A tight near/far range keeps depth precise on phones (some have 16-bit depth
   // buffers), so flat things like roads and water don't flicker against the lawn.
-  private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 20, CAM_DIST + 260);
+  private readonly ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 20, CAM_DIST + 260);
+  /** Buildaroo's town is seen through a long-lens perspective camera (see atmos.ts), framed
+   *  exactly like the straight-isometric one (the tower game keeps that). */
+  private readonly pcam = new THREE.PerspectiveCamera();
+  private cam: THREE.OrthographicCamera | THREE.PerspectiveCamera = HAS_CITY ? this.pcam : this.ocam;
+  private readonly renderPass: RenderPass;
   private readonly hemi = new THREE.HemisphereLight(0xffffff, 0x6a5a4a, 1.2);
   private readonly sun = new THREE.DirectionalLight(0xffffff, 2.2);
   private readonly pmrem: THREE.PMREMGenerator;
@@ -149,7 +153,7 @@ export class Renderer3D {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   /** The last touch: livelier colors and a soft vignette (off in low quality). */
-  private readonly grade: ShaderPass;
+  private readonly grade: GradePass;
   private readonly env: Env = { nf: 0, skyTop: [0, 0, 0], skyBot: [0, 0, 0], climb: 0, time: 0, low: false, post: false };
   private readonly paint: Paint;
   // Scratch objects reused every frame (making new ones each frame makes the phone pause
@@ -342,51 +346,16 @@ export class Renderer3D {
     // (multisampling) too, or edges turn jagged whenever the glow is on.
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.gl, target);
-    this.composer.addPass(new RenderPass(this.scene, this.cam));
+    this.renderPass = new RenderPass(this.scene, this.cam);
+    this.composer.addPass(this.renderPass);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.45, 0.92);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
-    this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uSharp: { value: 0.32 }, uCon: { value: 0.07 }, uVib: { value: 0.14 }, uVig: { value: 0.22 }, uT: { value: 0 }, uWarm: { value: 0 }, uShim: { value: new THREE.Vector4() }, uAspect: { value: 0.5 }, uRays: { value: 0 } },
-      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp; uniform float uCon; uniform float uVib; uniform float uVig; uniform float uT; uniform float uWarm; uniform vec4 uShim; uniform float uAspect; uniform float uRays; varying vec2 vUv;
-        void main() {
-          vec2 uv = vUv;
-          // Heat shimmer: the air over the hot sand wobbles a little.
-          if (uShim.w > 0.0) {
-            vec2 d = (uv - uShim.xy) * vec2(uAspect, 1.0);
-            float m = smoothstep(uShim.z, 0.0, length(d)) * uShim.w;
-            uv += vec2(sin(uv.y * 140.0 + uT * 7.0), cos(uv.x * 110.0 + uT * 5.5)) * 0.0011 * m;
-          }
-          vec4 c = texture2D(tDiffuse, uv);
-          // Crisp edges: a light sharpen (the picture minus a blur of its four neighbours).
-          vec3 nb = texture2D(tDiffuse, uv + vec2(uTexel.x, 0.0)).rgb + texture2D(tDiffuse, uv - vec2(uTexel.x, 0.0)).rgb
-                  + texture2D(tDiffuse, uv + vec2(0.0, uTexel.y)).rgb + texture2D(tDiffuse, uv - vec2(0.0, uTexel.y)).rgb;
-          c.rgb = clamp(c.rgb + (c.rgb - nb * 0.25) * uSharp, 0.0, 1.0);
-          // A gentle S-curve: deeper shadows, brighter highlights, the middle left alone.
-          c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), uCon);
-          // Vibrance: dull colors get a little richer, already-bright ones stay as they are.
-          float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
-          float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-          c.rgb = mix(vec3(l), c.rgb, 1.0 + uVib * (1.0 - (mx - mn)));
-          // A gentle vignette, so the eye goes to the middle of the screen.
-          vec2 d = vUv - 0.5;
-          c.rgb *= 1.0 - uVig * smoothstep(0.35, 0.85, length(d * vec2(1.0, 0.8)) * 1.25);
-          // Soft rays of sunlight fanning down from the sun's corner (top right), slowly shifting.
-          if (uRays > 0.0) {
-            vec2 sv = (uv - vec2(1.05, 1.08)) * vec2(uAspect, 1.0);
-            float ang = atan(sv.y, sv.x), fall = smoothstep(0.85, 0.0, length(sv));
-            float bands = 0.55 + 0.45 * sin(ang * 26.0 + uT * 0.25) * sin(ang * 11.0 - uT * 0.17);
-            c.rgb += vec3(1.0, 0.95, 0.8) * fall * fall * bands * uRays;
-          }
-          // Sunset: a warm golden light over everything.
-          c.rgb = mix(c.rgb, c.rgb * vec3(1.12, 0.96, 0.8) + vec3(0.04, 0.015, 0.0), uWarm);
-          gl_FragColor = c;
-        }`,
-    });
+    // Tone mapping, sharpen, colour grade, vignette and (in town) the tilt-shift, in one pass.
+    this.grade = new GradePass();
     this.composer.addPass(this.grade);
 
-    this.skyCanvas.width = 64; this.skyCanvas.height = 256;
+    // (The town's sky has clouds drawn in, so it needs a few more pixels.)
+    this.skyCanvas.width = HAS_CITY ? 192 : 64; this.skyCanvas.height = HAS_CITY ? 384 : 256;
     this.skyTex = new THREE.CanvasTexture(this.skyCanvas);
     this.skyTex.colorSpace = THREE.SRGBColorSpace;
     this.scene.background = this.skyTex;
@@ -398,7 +367,8 @@ export class Renderer3D {
     const sc = this.sun.shadow.camera;
     sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 260;
     this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.radius = 2;
+    // (The town's shadows are a little softer: a sunny afternoon, not a spotlight.)
+    this.sun.shadow.radius = HAS_CITY ? 3 : 2;
     this.sun.shadow.normalBias = 0.03;
 
     // The landing shadow takes the exact shape of the overlap, so it is rebuilt in place.
@@ -462,7 +432,6 @@ export class Renderer3D {
     this.bloom.resolution.set(Math.round(v.W * this.dpr / 2), Math.round(v.H * this.dpr / 2));
     this.grade.uniforms.uTexel.value.set(1 / Math.max(1, v.W * this.dpr), 1 / Math.max(1, v.H * this.dpr));
     this.gl.shadowMap.enabled = !low;
-    this.grade.enabled = !low;
     this.sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
@@ -647,23 +616,35 @@ export class Renderer3D {
     // (A young town, only a block or two, comes closer still: there's little else to see.)
     // Close-ups (the neighbor, a landmark) lift the limit; it comes back smoothly, never in a jump.
     const zk = Math.max(0, Math.min(1, (this.bizLook.zoom - 1.12) / 0.23));
-    const tb = townBounds(true), fitS = ((v.W * 0.94) / (tb.tMax - tb.tMin)) * (1.16 + 0.24 * zk);
+    const tb = townBounds(true), fitS = ((v.W * 0.94) / (tb.tMax - tb.tMin)) * (1.16 + 0.24 * zk) * (HAS_CITY ? TOWN_CLOSER : 1);
     const rawS = ISO_SCALE * v.s * BIZ_ZOOM * this.bizLook.zoom;
     const bizS = lerp(Math.min(rawS, fitS), rawS, this.bizFrameK);
+    this.townS = bizS;
     const S = lerp(ISO_SCALE * v.s * v.zoom, bizS, k);
     // Over the business district, the camera looks at its plaza instead of the tower.
     const target = this.tmpA.set(lerp(0, BIZ_SLOT.x + this.bizLook.x, k), lerp(v.level * FH, BIZ_SLOT.y + 2, k), lerp(0, BIZ_SLOT.z + this.bizLook.z, k));
     // Straight isometric while playing; on the home screen the camera can swing around the
     // island (nothing on the overlay needs to line up there).
-    const d = CAM_DIST / Math.sqrt(3), a = this.azimuth;
-    this.cam.position.copy(target).add(this.tmpB.set(d * (Math.cos(a) + Math.sin(a)), d, d * (Math.cos(a) - Math.sin(a))));
-    this.cam.up.set(0, 1, 0);
-    this.cam.lookAt(target);
     const sx = shake ? rand(-1, 1) * 10 * shake : 0, sy = shake ? rand(-1, 1) * 10 * shake : 0;
     const cx = lerp(v.cx, v.W / 2, k) + sx, cy = lerp(v.originY, v.H * this.selCy, k) + sy;
-    this.cam.left = -cx / S; this.cam.right = (v.W - cx) / S;
-    this.cam.top = cy / S; this.cam.bottom = -(v.H - cy) / S;
-    this.cam.updateProjectionMatrix();
+    if (HAS_CITY) {
+      // The town: a long-lens perspective view with the same framing (see atmos.ts). Only
+      // the far edge of the island fades a touch into the haze.
+      this.cam = this.pcam;
+      const D = placeTownCamera(this.pcam, target, this.azimuth, S, cx, cy, v.W, v.H);
+      const fog = this.scene.fog as THREE.Fog;
+      fog.near = D + 80; fog.far = D + 280;
+    } else {
+      const d = CAM_DIST / Math.sqrt(3), a = this.azimuth, cam = this.ocam;
+      this.cam = cam;
+      cam.position.copy(target).add(this.tmpB.set(d * (Math.cos(a) + Math.sin(a)), d, d * (Math.cos(a) - Math.sin(a))));
+      cam.up.set(0, 1, 0);
+      cam.lookAt(target);
+      cam.left = -cx / S; cam.right = (v.W - cx) / S;
+      cam.top = cy / S; cam.bottom = -(v.H - cy) / S;
+      cam.updateProjectionMatrix();
+    }
+    this.renderPass.camera = this.cam;
     // The sun follows what the camera looks at, so shadows stay sharp where you are.
     const focus = this.tmpA.set(lerp(0, BIZ_SLOT.x + this.bizLook.x, k), lerp(Math.max(0, v.level) * FH, BIZ_SLOT.y, k), lerp(0, BIZ_SLOT.z + this.bizLook.z, k));
     // (In the town the sun's aim moves in steps of a few meters, with a wider shadow area to
@@ -674,7 +655,7 @@ export class Renderer3D {
     const span = k >= 1 ? Math.max(10, (v.H / S) * 0.95) + 4 : Math.max(34, view);
     if (k >= 1) { const STEP = Math.max(1, Math.min(5, span * 0.12)); focus.x = Math.round(focus.x / STEP) * STEP; focus.z = Math.round(focus.z / STEP) * STEP; }
     this.sun.target.position.copy(focus);
-    this.sun.position.copy(focus).add(this.tmpB.set(35, 120, -100));
+    this.sun.position.copy(focus).add(HAS_CITY ? SUN_OFFSET : this.tmpB.set(35, 120, -100));
     const sc = this.sun.shadow.camera;
     if (k > 0.99) this.fitTownShadow(sc);
     else if (Math.abs(sc.top - span) > Math.max(0.6, span * 0.08) || sc.left !== -sc.right || sc.top !== -sc.bottom) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); this.shadowAt.set(1e9, 0, 0); }
@@ -689,6 +670,8 @@ export class Renderer3D {
     } else this.gl.shadowMap.autoUpdate = true;
   }
   private shadowAt = new THREE.Vector3(1e9, 0, 0);
+  /** The town's scale on screen right now (px per metre), so a touch starts from exactly it. */
+  private townS = 0;
   /** The sun's view, to work out where the screen's corners fall in the shadow map. */
   private readonly lightCam = new THREE.OrthographicCamera();
   /** In the town the shadow map covers exactly what's on screen, corners and all (the square
@@ -834,8 +817,11 @@ export class Renderer3D {
     // Still preparing the first island's shaders: wait (the scene isn't shown yet).
     if ((this.compiling || this.kitWaiting) && !this.shown) return;
     // By day the glow barely shows, so it's skipped there: a cheaper frame.
-    if (this.low || env.nf < 0.12) this.gl.render(this.scene, this.cam);
+    // (Buildaroo's town keeps its final grade by day too on high graphics: the colour grade
+    // and the tilt-shift are part of its look. The glow pass only runs at night.)
+    if (this.low || (!HAS_CITY && env.nf < 0.12)) this.gl.render(this.scene, this.cam);
     else {
+      this.bloom.enabled = env.nf >= 0.12;
       // Subtle by day (only sun glints), stronger at night when windows glow.
       this.bloom.strength = 0.12 + env.nf * 0.16;
       this.bloom.threshold = lerp(0.95, 0.88, env.nf);
@@ -880,6 +866,13 @@ export class Renderer3D {
     if (key === this.skyKey) return;
     this.skyKey = key;
     const c = this.skyCanvas, g = c.getContext("2d")!, W = c.width, H = c.height;
+    // Buildaroo's town: its own soft sky with a few stylised clouds (see atmos.ts).
+    if (HAS_CITY) {
+      paintTownSky(g, W, H, env.skyTop, env.skyBot, env.nf);
+      this.skyTex.needsUpdate = true;
+      (this.scene.fog as THREE.Fog).color.copy(toColor(mixRgb(env.skyBot, env.skyTop, 0.3)));
+      return;
+    }
     const grad = g.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, rgb(env.skyTop));
     // By day a soft warm haze low in the sky, so it isn't one flat blue (cheap: drawn once).
@@ -916,12 +909,20 @@ export class Renderer3D {
     // (Over the town by day, a touch of golden-hour warmth: soft cream light instead of a
     // cool white one, so lawns, roofs and roads don't read grey-blue.)
     const warm = this.bizK * (1 - nf);
-    this.sun.color.multiply(this.tmpC.setRGB(1, lerp(1, 0.95, warm), lerp(1, 0.86, warm)));
+    if (HAS_CITY) this.sun.color.multiply(this.tmpC.setRGB(1, 1, 1).lerp(SUN_WARM, warm));
+    else this.sun.color.multiply(this.tmpC.setRGB(1, lerp(1, 0.95, warm), lerp(1, 0.86, warm)));
     this.sun.intensity = lerp(2.4, 0.95, nf);   // moonlight, not darkness
     const top = this.env.skyTop;
     this.hemi.color.setRGB(top[0] / 255, top[1] / 255, top[2] / 255).lerp(this.tmpC.setRGB(1, lerp(1, 0.96, warm), lerp(1, 0.86, warm)), lerp(0.5, 0.7, warm));
     this.hemi.groundColor.set(0x6a5a4a).lerp(this.tmpC.set(0x86684a), warm * 0.6).lerp(this.tmpC.set(0x2a3466), nf);
     this.hemi.intensity = lerp(0.85, 0.62, nf);
+    // (Buildaroo's town by day: a soft lilac-blue sky fill and a warm bounce from the ground,
+    // so shade reads cosy rather than grey, and a little more of it, for softer shadows.)
+    if (HAS_CITY) {
+      this.hemi.color.lerp(HEMI_SKY, 0.6 * warm);
+      this.hemi.groundColor.lerp(HEMI_GROUND, 0.7 * warm);
+      this.hemi.intensity = lerp(this.hemi.intensity, 0.98, warm);
+    }
     this.gl.toneMappingExposure = lerp(0.95, 1, nf);
   }
 
@@ -1257,7 +1258,7 @@ export class Renderer3D {
       cu.vs *= k; cu.vt *= k;
       if (Math.abs(cu.vs) + Math.abs(cu.vt) < 0.05) cu.vs = cu.vt = 0;
     }
-    if (mine) this.bizLook.tzoom = Math.min(2.6, Math.max(1.0, fo.zoom * cu.zoom));
+    if (mine) this.bizLook.tzoom = HAS_CITY ? Math.min(TOWN_ZOOM_MAX, Math.max(TOWN_ZOOM_MIN, fo.zoom * cu.zoom)) : Math.min(2.6, Math.max(1.0, fo.zoom * cu.zoom));
     // (A tapped building keeps the camera on it: only the player's own view and the overview
     // are held to the town's middle.)
     if (!framing && !lm && !picked) {
@@ -1276,7 +1277,15 @@ export class Renderer3D {
         if (sv - sv0 !== cu.ds) cu.vs = 0;
         cu.ds = sv - sv0;
         tv = tc + cu.dt;
-      } else sv = Math.min(tb.sMax - 6, Math.max(tb.sMin + 6, sv));
+      } else {
+        sv = Math.min(tb.sMax - 6, Math.max(tb.sMin + 6, sv));
+        // (Buildaroo's closer view no longer shows the island's whole width: it leans toward
+        // the player's own blocks, as far as the island's edge allows.)
+        if (HAS_CITY && this.townS > 0) {
+          const fit = (this.view.W * 0.94) / (tb.tMax - tb.tMin), room = Math.max(0, ((tb.tMax - tb.tMin) / 2) * (1 - fit / this.townS));
+          tv = tc + clamp((this.bizLook.tx - this.bizLook.tz) * Math.SQRT1_2 - tc, -room, room);
+        }
+      }
       this.bizLook.tx = (sv + tv) * Math.SQRT1_2;
       this.bizLook.tz = (sv - tv) * Math.SQRT1_2;
     }
@@ -1486,8 +1495,12 @@ export class Renderer3D {
     cu.drag = true;
     {
       const L = this.bizLook, s = (L.x + L.z) * Math.SQRT1_2, t = (L.x - L.z) * Math.SQRT1_2;
+      // (Buildaroo: the town's default view is held to a fit, so the zoom is read off the
+      // picture itself: a touch never pulls the camera in or out.)
+      const unit = ISO_SCALE * this.view.s * BIZ_ZOOM;
+      if (HAS_CITY && this.townS > 0 && unit > 0 && this.bizK > 0.98) L.zoom = this.townS / unit;
       cu.ds = s - this.bizBase.s; cu.dt = t - this.bizBase.t;
-      cu.zoom = Math.min(2.2, Math.max(0.75, L.zoom / (this.bizBase.zoom || 1)));
+      cu.zoom = Math.min(this.userZoomMax, Math.max(this.userZoomMin, L.zoom / (this.bizBase.zoom || 1)));
       L.tx = L.x; L.tz = L.z; L.tzoom = L.zoom;
     }
     cu.on = true;
@@ -1497,7 +1510,7 @@ export class Renderer3D {
     const scale = ISO_SCALE * this.view.s * BIZ_ZOOM * this.bizLook.zoom;
     if (!(scale > 0)) return;
     this.grabTown();
-    const cu = this.camUser, ddt = -dxPx / scale, dds = -dyPx / (scale * 0.62);
+    const cu = this.camUser, ddt = -dxPx / scale, dds = -dyPx / (scale * 0.62 * (HAS_CITY ? TILT_PAN : 1));
     cu.dt += ddt; cu.ds += dds;
     // How fast the finger moves (smoothed), for the glide after letting go.
     const now = performance.now(), gap = Math.max(4, Math.min(100, now - (cu.at || now - 16)));
@@ -1509,12 +1522,16 @@ export class Renderer3D {
   private flick = { s: 0, t: 0 };
   /** How close the town camera is right now (bigger is closer). */
   bizZoomNow(): number { return this.bizLook.zoom; }
+  /** How far the player's own zoom goes, relative to the game's framing. (Buildaroo's town
+   *  pinches out to the whole island and in to a single building.) */
+  private get userZoomMin(): number { return HAS_CITY ? TOWN_ZOOM_MIN / Math.max(0.5, this.bizBase.zoom || 1) : 0.75; }
+  private get userZoomMax(): number { return HAS_CITY ? TOWN_ZOOM_MAX / Math.max(0.5, this.bizBase.zoom || 1) : 2.2; }
   /** Zooms the town by a factor (pinch, mouse wheel). */
   bizZoom(f: number): void {
     const cu = this.camUser, held = cu.drag;
     this.grabTown();
     cu.drag = held;
-    cu.zoom = Math.min(2.2, Math.max(0.75, cu.zoom * f));
+    cu.zoom = Math.min(this.userZoomMax, Math.max(this.userZoomMin, cu.zoom * f));
   }
   /** Two fingers on the town: the camera follows them (no easing) until they lift. */
   bizHold(): void { this.grabTown(); this.flick.s = this.flick.t = 0; }
@@ -1684,8 +1701,14 @@ export class Renderer3D {
     // warm grade by day that deepens into the sunset one.
     u.uWarm.value = k * Math.max(this.townDusk * 0.5, 0.14 * (1 - this.env.nf));
     u.uVib.value = 0.14 + 0.08 * k;
-    u.uCon.value = 0.07 + 0.04 * k;
+    u.uCon.value = 0.07 + (HAS_CITY ? 0.07 : 0.04) * k;
     u.uRays.value = k * (1 - this.env.nf) * (this.weather.kind === "clear" ? 1 : 0) * (0.05 + this.townDusk * 0.03);
+    // The town's own grade, and the tilt-shift: sharp where the camera looks (or round the
+    // tapped building), softly blurred toward the top and bottom of the screen.
+    u.uTown.value = HAS_CITY ? k : 0;
+    u.uTilt.value = HAS_CITY ? k * 1.6 : 0;
+    u.uFocus.value = 1 - this.selCy;
+    u.uBand.value = 0.2;
     const bs = this.biz?.beach(), clear = this.weather.kind === "clear" ? 1 : 0;
     const heat = k * (1 - this.env.nf) * (1 - this.townDusk) * clear * (this.calm ? 0 : 1);
     if (!bs || heat < 0.01) { u.uShim.value.w = 0; return; }
