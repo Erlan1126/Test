@@ -447,7 +447,7 @@ function runnerUpdate(dt) {
     // Passing your best: the moment you go further than ever on this stage.
     if (!R.passedBest && !R.attract && !R.cpUsed && !R.stageInfo.daily && !R.cleared) { const bp = ((stageSave().pct || {})[R.stage] || 0); if (bp >= 10 && R.px / R.stageLen * 100 > bp) { R.passedBest = true; R.bestFlash = 1; runMsg("New best!", `Further than ever: past ${bp}%`, 1.3, true); sfx.star(1); buzz(15); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xff9ac8, big: true }); } }
     // The halfway lantern on long stages: fall after it and you can start again from here.
-    if (!R.cp && !R.attract && !R.stageInfo.daily && R.stageLen >= 800 && R.px > R.stageLen * 0.5 && !R.over) { R.cp = { x: R.stageLen * 0.5, t: R.stageT }; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0x8be9ff, big: true }); runMsg("Halfway!", "Fall now and you can start again from here", 1.6, true); sfx.clear(); }
+    if (!R.cp && !R.attract && !R.rush && !R.stageInfo.daily && R.stageLen >= 800 && R.px > R.stageLen * 0.5 && !R.over) { R.cp = { x: R.stageLen * 0.5, t: R.stageT }; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0x8be9ff, big: true }); runMsg("Halfway!", "Fall now and you can start again from here", 1.6, true); sfx.clear(); }
     if (!R.cleared && !R.attract && R.pChain >= 3 && (!R.shotAt || R.t - R.shotAt > 4)) R.wantShot = true;
   }
   R.dist = Math.max(R.dist, Math.max(0, R.px) * RUN.M);
@@ -560,7 +560,7 @@ function runnerUpdate(dt) {
     if (!R.attract) { runMission("biome", bb + 1); const st = SWING_STORY[bb % SWING_STORY.length]; runMsg(st[0], st[1], 3.6); }
   }
   // The Heart of the Dark: near the end of every district it comes for you. Grab its three shards.
-  if (!R.stageLen && !R.attract && !R.tut && !R.ev && m % RUN.BIOME_M > RUN.BIOME_M - 110 && !(R.hearted || (R.hearted = {}))[bb] && m > 200) {
+  if (!R.stageLen && !R.attract && !R.free && !R.tut && !R.ev && m % RUN.BIOME_M > RUN.BIOME_M - 110 && !(R.hearted || (R.hearted = {}))[bb] && m > 200) {
     R.hearted[bb] = true; R.ev = { kind: "heart", t: 22, hits: 0 };
     // Three shards ahead, always: on swing arcs where there are anchors, at a reachable height otherwise.
     const ahead = R.anchors.filter(a => a.x > R.px + 8).slice(0, 7);
