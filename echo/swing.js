@@ -534,7 +534,7 @@ function runnerUpdate(dt) {
   }
   // The first run teaches by doing: let go, then hold.
   // Lesson 1: wait for the swing to come up, then let go (time slows right at that moment, and only then).
-  if (R.tut === 1) { const a = R.teth; if (a && R.px > a.x + 1 && R.vy > 1) { R.slow = 0.35; R.tutText = save.settings.tapMode ? "Tap to let go now!" : "Let go now!"; } else { R.slow = 1; R.tutText = a ? "Wait for the swing up…" : ""; } }
+  if (R.tut === 1) { const a = R.teth; if (a && R.px > a.x + 1 && R.vy > 1) { R.slow = 0.35; R.tutText = save.settings.tapMode || !(touchDown || R.kHold) ? "Tap now!" : "Let go now!"; R.tutNow = true;   /* no finger down yet (the first run starts on the rope): a tap is what lets go */ } else { R.slow = 1; R.tutText = a ? "Wait for the swing up…" : ""; R.tutNow = false; } }
   // Lesson 2: hold to grab the ringed light (slows while you fall, so there is time to read it).
   else if (R.tut === 2) { R.tutText = R.teth ? "" : save.settings.tapMode ? "Tap to grab the ringed light" : "Hold to grab the ringed light"; R.slow = !R.teth && R.vy < 0 ? 0.45 : 1; }
   // Lesson 3: keep holding to reel in (the rope shortens, you speed up), then let go.
