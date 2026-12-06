@@ -1,3 +1,5 @@
+// (The town's broadleaf trees, pines, bushes, hedges and pots are toytrees.ts's rounded toy
+// look now; this file keeps palms, cacti, beds, lamps and benches, and the shared atlas.)
 // Trees and garden pieces for the town, drawn in code to look natural: a trunk that splits
 // into branches, leaf clusters made of many leaf "cards" (a painted texture of real leaf
 // shapes, cut out with alpha), lit softly as if light passes through the crown, and darker
@@ -7,6 +9,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { slimGeometry } from "./world";
 import { splitByArea } from "./geom";
+import { TOY_GARDEN, TOY_KINDS, toyGarden, toyTree, type ToyGarden, type ToyKind } from "./toytrees";
 
 export type TreeKind = "oak" | "pine" | "cypress" | "birch" | "cherry" | "maple" | "palm" | "apple" | "cactus" | "aspen";
 
@@ -172,27 +175,6 @@ function clump(out: THREE.BufferGeometry[], at: THREE.Vector3, crown: THREE.Vect
   }
 }
 
-/** Branches: from the top of the trunk, `n` limbs reach up and out, each splitting once; the
- *  tips are where the leaf clumps go. */
-function branches(out: THREE.BufferGeometry[], base: THREE.Vector3, n: number, len: number, rad: number, spread: number, r: () => number, bark: [string, string], splits = 2): THREE.Vector3[] {
-  const tips: THREE.Vector3[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + r() * 0.9, tilt = spread * (0.7 + r() * 0.5);
-    const dir = new THREE.Vector3(Math.cos(a) * Math.sin(tilt), Math.cos(tilt), Math.sin(a) * Math.sin(tilt));
-    const end = base.clone().addScaledVector(dir, len * (0.8 + r() * 0.4));
-    out.push(limb(base, end, rad, rad * 0.6, bark, r));
-    for (let j = 0; j < splits; j++) {
-      const a2 = a + (j ? 0.7 : -0.7) + (r() - 0.5) * 0.5, t2 = tilt * (0.6 + r() * 0.6);
-      const d2 = new THREE.Vector3(Math.cos(a2) * Math.sin(t2), Math.cos(t2), Math.sin(a2) * Math.sin(t2));
-      const e2 = end.clone().addScaledVector(d2, len * (0.45 + r() * 0.3));
-      out.push(limb(end, e2, rad * 0.6, rad * 0.3, bark, r));
-      tips.push(e2);
-    }
-    tips.push(end.clone().addScaledVector(dir, len * 0.25));
-  }
-  return tips;
-}
-
 const merge = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
   const m = mergeGeometries(parts, false)!;
   parts.forEach(q => q.dispose());
@@ -204,32 +186,11 @@ const merge = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
 /** `lite`: the lighter build for street and park trees (fewer branches and leaf clumps): they
  *  are small on screen and there are hundreds of them. */
 export function treeGeometry(kind: TreeKind, seed = 1, s = 1, lite = false): THREE.BufferGeometry {
+  // (The town's trees are toy-diorama trees now: rounded puffs, toytrees.ts. Palms and cacti
+  // keep their hand-drawn look.)
+  if (TOY_KINDS.has(kind)) { const m = merge(toyTree(kind as ToyKind, seed, lite)); m.scale(s, s, s); return m; }
   const r = rng(seed), parts: THREE.BufferGeometry[] = [];
-  const bark: [string, string] = ["#5a3a24", "#8a6448"];
-  /** A broadleaf tree: trunk, branches, a leafy crown of clumps on the branch tips. */
-  const broadleaf = (trunkH: number, trunkR: number, nb: number, blen: number, spread: number, crownR: number, clumpR: number, cards: number, leafSize: number, dark: string, light: string, barkC = bark) => {
-    const top = new THREE.Vector3((r() - 0.5) * 0.08, trunkH, (r() - 0.5) * 0.08);
-    parts.push(limb(new THREE.Vector3(0, 0, 0), top, trunkR, trunkR * 0.7, barkC, r));
-    // Root flare.
-    parts.push(finish(new THREE.CylinderGeometry(trunkR * 1.05, trunkR * 1.6, trunkR * 1.2, 7, 1, true).translate(0, trunkR * 0.6, 0), R_BARK, barkC[0], barkC[1], r));
-    const tips = branches(parts, top, lite ? Math.max(3, nb - 1) : nb, blen, trunkR * 0.7, spread, r, barkC, lite ? 1 : 2);
-    if (lite) { cards = Math.round(cards * 0.8); clumpR *= 1.15; leafSize *= 1.15; }
-    const crown = new THREE.Vector3(0, top.y + blen * 0.8, 0);
-    // A solid core inside each clump, so the crown is full and never see-through.
-    const lo = new THREE.Color(dark).lerp(new THREE.Color(light), 0.15).getStyle(), hi = new THREE.Color(dark).lerp(new THREE.Color(light), 0.5).getStyle();
-    for (const tp of tips) {
-      parts.push(finish(new THREE.IcosahedronGeometry(clumpR * 0.6, 0).translate(tp.x, tp.y, tp.z), R_PLAIN, lo, hi, r, 0.02));
-      clump(parts, tp, crown, clumpR, Math.round(cards * 0.75), leafSize * 1.3, R_LEAF, dark, light, r, crownR);
-    }
-    // A few clumps filling the middle, so the crown reads as full.
-    for (let k = 0; k < (lite ? 0 : 1); k++) clump(parts, crown.clone().add(new THREE.Vector3((r() - 0.5) * crownR * 0.6, (r() - 0.3) * crownR * 0.5, (r() - 0.5) * crownR * 0.6)), crown, clumpR * 1.1, cards, leafSize, R_LEAF, dark, light, r, crownR);
-    return crown;
-  };
   switch (kind) {
-    case "oak": broadleaf(0.75, 0.1, 4, 0.5, 0.75, 0.85, 0.36, 16, 0.42, "#24521f", "#8fc456"); break;
-    case "maple": broadleaf(0.8, 0.09, 4, 0.48, 0.7, 0.8, 0.34, 16, 0.4, "#8a2a12", "#ffa236"); break;
-    // (Autumn gold: an aspen's yellow crown on a pale trunk.)
-    case "aspen": broadleaf(0.85, 0.08, 4, 0.44, 0.6, 0.75, 0.32, 15, 0.38, "#a06a10", "#ffd84a", ["#b8b0a0", "#e8e2d4"]); break;
     case "cactus": {
       // A saguaro: a ribbed trunk and two arms, in a few simple capsules.
       const green: [string, string] = ["#2f6a34", "#6aaa52"];
@@ -241,70 +202,6 @@ export function treeGeometry(kind: TreeKind, seed = 1, s = 1, lite = false): THR
       cap(0.08, 0.2, -0.16, a2, Math.PI / 2); cap(0.08, 0.32, -0.28, a2 + 0.18);
       // A pink flower on top.
       parts.push(finish(new THREE.IcosahedronGeometry(0.06, 0).translate(0, h + 0.27, 0), R_PLAIN, "#ff6fae", "#ffb0d0", r, 0.03));
-      break;
-    }
-    case "cherry": {
-      broadleaf(0.6, 0.08, 4, 0.55, 0.95, 0.85, 0.32, 15, 0.38, "#e0709c", "#ffd8e8", ["#3a2420", "#6a443a"]);
-      // Petals on the grass round it.
-      for (let k = 0; k < 18; k++) { const a = r() * Math.PI * 2, d = 0.25 + r() * 0.7; parts.push(finish(new THREE.CircleGeometry(0.035, 5).rotateX(-Math.PI / 2).translate(Math.cos(a) * d, 0.01, Math.sin(a) * d), R_PLAIN, "#ffc4da", "#ffc4da", r, 0.05)); }
-      break;
-    }
-    case "apple": {
-      const crown = broadleaf(0.6, 0.09, 4, 0.45, 0.85, 0.75, 0.32, 15, 0.38, "#2a6024", "#a2d462");
-      for (let k = 0; k < 10; k++) {
-        const a = r() * Math.PI * 2, e = (r() - 0.25) * 1.3, R = 0.78;
-        parts.push(finish(new THREE.IcosahedronGeometry(0.055, 0).translate(crown.x + Math.cos(a) * Math.cos(e) * R, crown.y - 0.1 + Math.sin(e) * R * 0.7, crown.z + Math.sin(a) * Math.cos(e) * R), R_PLAIN, "#a8141e", "#ff4a3a", r, 0.03));
-      }
-      break;
-    }
-    case "birch": {
-      // Slim, white and tall, with a light and airy crown hanging from thin branches.
-      const top = new THREE.Vector3(0.04, 1.2, 0);
-      parts.push(limb(new THREE.Vector3(0, 0, 0), top, 0.06, 0.04, ["#dcd6cc", "#f6f2ea"], r));
-      for (let k = 0; k < 9; k++) { const y = 0.15 + r() * 1.0, a = r() * Math.PI * 2; parts.push(finish(new THREE.BoxGeometry(0.05, 0.02, 0.01).translate(0, 0, 0.058).rotateY(a).translate(0.03 * y, y, 0), R_PLAIN, "#2a2622", "#2a2622", r, 0.02)); }
-      const crown = new THREE.Vector3(0.04, 1.45, 0);
-      const tips = branches(parts, new THREE.Vector3(0.03, 0.85, 0), 5, 0.42, 0.03, 0.5, r, ["#cfc8bc", "#eee8de"]);
-      for (const tp of tips) clump(parts, tp, crown, 0.22, 10, 0.3, R_LEAF, "#5a8a2a", "#e2f08a", r, 0.6);
-      break;
-    }
-    case "pine": {
-      parts.push(limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 2.1, 0), 0.08, 0.02, bark, r));
-      // Tiers of needles: a dark solid cone, fringed with needle sprays round its edge that
-      // droop outward, so the outline is soft and shaggy like a real pine.
-      const tiers = 5;
-      for (let t = 0; t < tiers; t++) {
-        const w = 0.7 * (1 - t / (tiers + 0.4)), h = 0.62 - t * 0.06, y = 0.32 + t * 0.33;
-        parts.push(finish(new THREE.ConeGeometry(w * 0.88, h, 10, 1, true).rotateY(r() * 2).translate(0, y + h / 2, 0), R_PLAIN, "#12301e", "#2e6a3a", r, 0.05));
-        const n = 9 + Math.round(w * 10);
-        for (let k = 0; k < n; k++) {
-          const a = (k / n) * Math.PI * 2 + r() * 0.4, sz = 0.26 + w * 0.3;
-          const q = new THREE.PlaneGeometry(sz, sz * 0.9);
-          q.rotateX(-0.9 - r() * 0.3).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * w * 0.78, y + 0.08 + r() * 0.1, Math.sin(a) * w * 0.78);
-          const g = q.toNonIndexed(), nrm = g.getAttribute("normal"), pos = g.getAttribute("position"), uv = g.getAttribute("uv");
-          const c = new Float32Array(nrm.count * 3), cd = new THREE.Color("#17402a"), cl = new THREE.Color("#6eaa62");
-          tmpC.copy(cd).lerp(cl, 0.35 + (t / tiers) * 0.35 + r() * 0.2);
-          for (let k2 = 0; k2 < nrm.count; k2++) {
-            const v = new THREE.Vector3(pos.getX(k2), 0.5, pos.getZ(k2)).normalize(); nrm.setXYZ(k2, v.x, v.y, v.z);
-            uv.setXY(k2, R_NEEDLE[0] + 0.5 * uv.getX(k2), R_NEEDLE[1] + 0.5 * uv.getY(k2));
-            c.set([tmpC.r, tmpC.g, tmpC.b], k2 * 3);
-          }
-          g.setAttribute("color", new THREE.BufferAttribute(c, 3));
-          parts.push(g);
-        }
-      }
-      clump(parts, new THREE.Vector3(0, 2.05, 0), new THREE.Vector3(0, 1.4, 0), 0.1, 6, 0.24, R_NEEDLE, "#1c4a2c", "#6aa864", r, 0.6);
-      break;
-    }
-    case "cypress": {
-      parts.push(limb(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0.5, 0), 0.06, 0.05, bark, r));
-      // A tall flame of dense foliage round a solid dark core.
-      const core = new THREE.SphereGeometry(0.2, 8, 6).scale(1, 3.6, 1).translate(0, 1.35, 0);
-      parts.push(finish(core, R_PLAIN, "#123420", "#2a5e34", r, 0.04));
-      const crown = new THREE.Vector3(0, 1.35, 0);
-      for (let k = 0; k < 10; k++) {
-        const y = 0.5 + k * 0.19, w = 0.3 * Math.sin(Math.PI * Math.min(1, (k + 1.0) / 10.5));
-        clump(parts, new THREE.Vector3(0, y, 0), crown, w, 24, 0.36, R_NEEDLE, "#1a4428", "#6aa85c", r, 0.9);
-      }
       break;
     }
     case "palm": {
@@ -351,48 +248,18 @@ export function treeGeometry(kind: TreeKind, seed = 1, s = 1, lite = false): THR
 
 /** Bushes, hedges, flower beds and street furniture, in the same natural style. */
 export function gardenGeometry(kind: GardenKind, seed = 1, s = 1): THREE.BufferGeometry {
+  if (TOY_GARDEN.has(kind)) { const m = merge(toyGarden(kind as ToyGarden, seed)); m.scale(s, s, s); return m; }
   const r = rng(seed), parts: THREE.BufferGeometry[] = [];
   const plain = (g: THREE.BufferGeometry, lo: string, hi: string, n = 0.04) => parts.push(finish(g, R_PLAIN, lo, hi, r, n));
   const flowerCols = [["#e8336f", "#ff9ec0"], ["#f2b800", "#fff0a0"], ["#7a4ae8", "#c8b4ff"], ["#ff6a2a", "#ffc08a"], ["#f4f4f4", "#ffffff"]];
-  const blooms = (n: number, cx: number, cy: number, cz: number, rx: number, ry: number, rz: number, pick = -1) => {
-    for (let k = 0; k < n; k++) {
-      const fc = flowerCols[pick >= 0 ? pick : Math.floor(r() * flowerCols.length)];
-      const a = r() * Math.PI * 2, e = r() * 1.3;
-      plain(new THREE.IcosahedronGeometry(0.03, 0).translate(cx + Math.cos(a) * Math.cos(e) * rx, cy + Math.sin(e) * ry, cz + Math.sin(a) * Math.cos(e) * rz), fc[0], fc[1], 0.02);
-    }
-  };
   const leafy = (at: THREE.Vector3, rad: number, cards: number, size: number, dark = "#24521f", light = "#8fc456") =>
     clump(parts, at, at.clone().add(new THREE.Vector3(0, -rad * 0.3, 0)), rad, cards, size, R_LEAF, dark, light, r, rad * 1.2);
   switch (kind) {
-    case "bush":
-      leafy(new THREE.Vector3(0, 0.2, 0), 0.22, 22, 0.26);
-      leafy(new THREE.Vector3(0.15, 0.15, 0.05), 0.16, 12, 0.22);
-      break;
-    case "flowerbush":
-      leafy(new THREE.Vector3(0, 0.2, 0), 0.22, 22, 0.26, "#24521f", "#7ab84a");
-      blooms(14, 0, 0.2, 0, 0.24, 0.2, 0.24, seed % 4);
-      break;
-    case "hedge":
-      // A clipped hedge: a green core with leaf cards over every side.
-      plain(new THREE.BoxGeometry(1.15, 0.38, 0.3).translate(0, 0.19, 0), "#1e4a1c", "#3a7a2e");
-      for (let k = 0; k < 10; k++) leafy(new THREE.Vector3(-0.5 + k * 0.11, 0.24 + (r() - 0.5) * 0.06, (r() - 0.5) * 0.06), 0.17, 9, 0.2, "#24521f", "#86c04e");
-      break;
     case "bed":
       plain(new THREE.BoxGeometry(1.0, 0.14, 0.5).translate(0, 0.07, 0), "#6a4428", "#9a6a40");
       plain(new THREE.BoxGeometry(0.92, 0.03, 0.42).translate(0, 0.15, 0), "#3a2618", "#4a3020");
       for (let k = 0; k < 6; k++) leafy(new THREE.Vector3(-0.38 + k * 0.15, 0.22, (r() - 0.5) * 0.15), 0.1, 6, 0.14, "#2a5a22", "#7ab84a");
       for (let k = 0; k < 18; k++) { const fc = flowerCols[Math.floor(r() * flowerCols.length)]; plain(new THREE.IcosahedronGeometry(0.035, 0).translate(-0.42 + r() * 0.84, 0.25 + r() * 0.08, (r() - 0.5) * 0.34), fc[0], fc[1], 0.02); }
-      break;
-    case "topiary":
-      plain(new THREE.CylinderGeometry(0.2, 0.15, 0.3, 14).translate(0, 0.15, 0), "#a05030", "#d8805a");
-      plain(new THREE.TorusGeometry(0.2, 0.02, 6, 16).rotateX(Math.PI / 2).translate(0, 0.3, 0), "#b86440", "#c87048");
-      parts.push(limb(new THREE.Vector3(0, 0.28, 0), new THREE.Vector3(0, 0.55, 0), 0.02, 0.018, ["#5a3a24", "#7a5a3a"], r));
-      leafy(new THREE.Vector3(0, 0.7, 0), 0.2, 18, 0.26, "#1e4a1c", "#7ab84a");
-      break;
-    case "pot":
-      plain(new THREE.CylinderGeometry(0.16, 0.11, 0.24, 14).translate(0, 0.12, 0), "#8a4a2a", "#d0845a");
-      leafy(new THREE.Vector3(0, 0.3, 0), 0.14, 14, 0.18, "#2a5a22", "#7ab84a");
-      blooms(12, 0, 0.32, 0, 0.14, 0.1, 0.14);
       break;
     case "lamp":
       plain(new THREE.CylinderGeometry(0.09, 0.12, 0.14, 12).translate(0, 0.07, 0), "#161b24", "#2e3646");

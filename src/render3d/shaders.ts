@@ -161,7 +161,7 @@ export function townFx(calm: boolean): TownFx {
     float sl = smoothstep(0.45, 0.75, fxNoise(vFxW.xz * 0.8) * 0.6 + fxNoise(vFxW.xz * 3.3) * 0.4);
     // (Only a light cover while it actually snows: the lying Winter Lights snow keeps the roads
     // clean dark lines between white lawns, instead of a grey camo.)
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.94), uFxSnow * uFxSnow * sl * 0.3);`);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.94), uFxSnow * uFxSnow * sl * 0.12);`);
         frag(s, "#include <roughnessmap_fragment>", `
     roughnessFactor = mix(roughnessFactor, 0.06, max(fxPud, uFxWet * 0.35));`);
         frag(s, "#include <emissivemap_fragment>", `
