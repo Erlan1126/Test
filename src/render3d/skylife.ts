@@ -4,6 +4,7 @@
 // among the stars a comet streaking past. It keeps the sky from feeling empty on a tall tower,
 // stays behind the tower (never between you and the sliding floor) and costs a few meshes.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FH } from "./geom";
 
 export type SkyKind = "birds" | "balloon" | "plane" | "lanterns" | "comet";
@@ -173,4 +174,56 @@ export class SkyLife {
       for (const l of this.lights) l.m.color.copy(l.base).multiplyScalar(on);
     }
   }
+}
+
+// ---- Over the town: hot-air balloons drifting slowly across (from City Hall 4) ----
+
+/** How many balloons drift over a town at this City Hall level (none in low graphics). */
+export function townBalloons(hall: number, low: boolean): number {
+  if (low) return 0;
+  return hall >= 7 ? 2 : hall >= 4 ? 1 : 0;
+}
+
+const BALLOON_COLS: [string, string][] = [["#e8604c", "#f6e7c8"], ["#5cb87a", "#f2b23a"], ["#8d6fd8", "#f6e7c8"]];
+
+/** Adds the town's balloons (each one mesh, painted in vertex colours: one draw each).
+ *  `cx`, `cz` and `r` are the town's middle and size. Returns the per-frame update. */
+export function addTownBalloons(parent: THREE.Object3D, cx: number, cz: number, r: number, n: number): (t: number, still: boolean) => void {
+  if (n <= 0) return () => {};
+  const paint = (geo: THREE.BufferGeometry, c: string) => {
+    const g = geo.index ? geo.toNonIndexed() : geo, cnt = g.attributes.position.count, cc = new THREE.Color(c), arr = new Float32Array(cnt * 3);
+    for (let i = 0; i < cnt; i++) { arr[i * 3] = cc.r; arr[i * 3 + 1] = cc.g; arr[i * 3 + 2] = cc.b; }
+    g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+    if (g.attributes.uv) g.deleteAttribute("uv");
+    return g;
+  };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+  const list = Array.from({ length: n }, (_, k) => {
+    const [a, b] = BALLOON_COLS[k % BALLOON_COLS.length];
+    // Gores in two colours (an envelope cut into wedges), a skirt, ropes and a wicker basket.
+    const parts: THREE.BufferGeometry[] = [];
+    for (let s = 0; s < 8; s++) parts.push(paint(new THREE.SphereGeometry(0.9, 3, 10, (s / 8) * Math.PI * 2, Math.PI / 4).scale(1, 1.15, 1).translate(0, 1.1, 0), s % 2 ? a : b));
+    parts.push(paint(new THREE.CylinderGeometry(0.42, 0.24, 0.42, 8, 1, true).translate(0, 0.08, 0), a));
+    for (const [x, z] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) parts.push(paint(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 3).translate(x, -0.3, z), "#5c4a3a"));
+    parts.push(paint(new THREE.BoxGeometry(0.3, 0.22, 0.3).translate(0, -0.6, 0), "#a8784a"));
+    const geo = mergeGeometries(parts)!;
+    parts.forEach(p => p.dispose());
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.userData.dynamic = true;
+    parent.add(m);
+    return { m, k, ang: 0.6 + k * 2.4, h: 6.5 + k * 1.6 };
+  });
+  let first = true;
+  return (t, still) => {
+    if (still && !first) return;
+    first = false;
+    for (const b of list) {
+      // A long slow loop round the town, bobbing a little and turning slowly.
+      const a = b.ang + (still ? 0 : t * 0.012 * (b.k % 2 ? -1 : 1));
+      const rad = r * (0.85 + 0.25 * Math.sin(a * 2 + b.k));
+      b.m.position.set(cx + Math.cos(a) * rad, b.h + (still ? 0 : Math.sin(t * 0.4 + b.k) * 0.25), cz + Math.sin(a) * rad * 0.7);
+      b.m.rotation.y = still ? 0 : t * 0.05;
+    }
+  };
 }
