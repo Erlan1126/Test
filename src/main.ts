@@ -14,6 +14,8 @@ import { hallBanner } from "./ui/mayor";
 import { citySeason, seasonDebug } from "./data/season";
 // The look pass's shared visual system: loaded after every other stylesheet (ui/look.css).
 import "./ui/look.css";
+// The UI polish pass (icons, buttons, numbers, contrast, tap targets): after the look pass.
+import "./ui/polish.css";
 
 // The tower game on its own keeps the Skyrise name; the city game is Buildaroo.
 if (EDITION === "skyrise") {
