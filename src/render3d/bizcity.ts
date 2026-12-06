@@ -31,6 +31,8 @@ import { isRushHour, isWeekendNight } from "../data/season";
 import { bandstand, blossomArch, blossomTree, festivalUmbrellas, holidayTree, lampLights, nightMarket, pumpkins, snowmen } from "./winter";
 import { seasonInfo } from "../data/season";
 import { buildPlaced, type PlaceKit } from "./placemodels";
+import { buildPark } from "./parkmodels";
+import { buildShop } from "./shopmodels";
 import { buildProjects } from "./projmodels";
 import { identityLotFlag, identityShopColors, identitySquare } from "./identity3d";
 import type { IdentityLook } from "../logic/identity";
@@ -2609,7 +2611,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       // park to a grand park with a statue, or a shop that grows into offices.
       const role = level && !deco ? cafe.roles?.[gkey] : undefined;
       if (role === "park") {
-        const top = level === 3 ? fillLot(P, "court", h, fillKit) : buildPlaced(lg, ["", "pocketpark", "garden", "", "fountain", "statue"][level], placeKit, h);
+        // (Each level has three designs, picked by the lot: parkmodels.ts; design 0 is the original.)
+        const top = buildPark(lg, level, placeKit, h) ?? (level === 3 ? fillLot(P, "court", h, fillKit) : buildPlaced(lg, ["", "pocketpark", "garden", "", "fountain", "statue"][level], placeKit, h));
         homeAt(x, z, top, gkey);
         if (dist) districtLot(P, dist, h, 0, distKit);
         return;
@@ -2617,7 +2620,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       if (role === "shop") {
         // (In the town's colours when it has an identity; a Tech City's shops stand a stage taller.)
         const pal = identityShopColors(cafe.identity, h) ?? [["#ff8a5c", "#e0533a"], ["#4fb0ff", "#2f6fe0"], ["#ffd23a", "#e0a020"], ["#5ee0a0", "#19a87a"], ["#b48cff", "#6a3cff"]][h % 5];
-        const top = districtShop(lg, `lot${h % 7}`, level - 1 + (cafe.identity?.id === "tech" ? 1 : 0), pal[0], pal[1], mats, lotSlab(), plazaM, stone, leaf, metal, false);
+        // (Drawn in code, three designs a level: shopmodels.ts.)
+        lg.add(new THREE.Mesh(lotSlab(), plazaM));
+        const top = buildShop(lg, level + (cafe.identity?.id === "tech" ? 1 : 0), h, pal[0], pal[1], mats);
         homeAt(x, z, top, gkey);
         if (cafe.identity) identityLotFlag(P, (c, r = 0.7, m = 0) => mats.c(c, r, m), cafe.identity, h);
         if (dist) districtLot(P, dist, h, level, distKit);
