@@ -4,6 +4,7 @@
 // balconies, glass offices with mullions, and skyscrapers with setbacks and a crown. Every
 // seed gives its own colours and design, so no two streets look the same.
 import * as THREE from "three";
+import { warm } from "./toykit";
 
 export interface HouseKit {
   /** A shared material of this colour (roughness, metalness). */
@@ -12,11 +13,13 @@ export interface HouseKit {
   win: THREE.Material;
 }
 
-const WALLS = ["#f4ead8", "#ffffff", "#cfe0ee", "#f3d9b8", "#d6e6c8", "#f2cfc4", "#e4d8f0", "#f6e2a0", "#c8d8d0", "#e8e0d0", "#bcd4e6", "#f0c8a8"];
+// (The toy palette: warm creams, butter, sage, dusty pink, lilac and a soft sea-green; no pure
+// white and no cold blue-grey. Roofs in terracotta, cocoa, warm slate, moss and plum.)
+const WALLS = ["#f4ead8", "#fbf2e2", "#d9e8e0", "#f3d9b8", "#d6e6c8", "#f2cfc4", "#e4d8f0", "#f6e2a0", "#c8dccc", "#eee2cc", "#e8d6c8", "#f0c8a8"];
 const BRICKS = ["#b4613f", "#a8553a", "#c47a54", "#9a5a44"];
-const ROOFS = ["#4a5468", "#6a3a2e", "#3a3f4a", "#8a4a32", "#56606e", "#7a5a48", "#2f4a5a", "#5a4a6a", "#3a5a4a", "#9a5a3a"];
-const SHUTTERS = ["#2f4a6a", "#3a6a4a", "#2a2a30", "#7a3030", "#4a6a8a"];
-const AWNINGS = [["#e8424f", "#ffffff"], ["#2f6fd8", "#ffffff"], ["#2a8a5a", "#f4ead8"], ["#f2a62a", "#ffffff"], ["#6a3a8a", "#f4ead8"]];
+const ROOFS = ["#b85c3e", "#6a3a2e", "#6e5c5e", "#8a4a32", "#c0704a", "#7a5a48", "#4f6a62", "#6e5470", "#5a6a4a", "#9a5a3a"];
+const SHUTTERS = ["#4a6a72", "#5a7a52", "#5a4038", "#8a3a34", "#6a8a90"];
+const AWNINGS = [["#d9534a", "#fbf2e2"], ["#5a8ac0", "#fbf2e2"], ["#4a9a6a", "#f4ead8"], ["#eaa23a", "#fbf2e2"], ["#8a5a9a", "#f4ead8"]];
 
 /** A small, steady random. */
 function rng(seed: number): () => number {
@@ -55,7 +58,9 @@ export const houseDesign = (seed: number, level: number, at?: [number, number], 
 
 /** Builds a building for a lot into `G` (front facing +z, standing on y = y0). Levels: 1 houses,
  *  2 shops and terraces, 3 apartment blocks, 4 offices, 5 skyscrapers. Returns its height. */
-export function buildHouse(G: THREE.Group, seed: number, level: number, k: HouseKit, y0 = 0.06, at?: [number, number], skin?: number): number {
+export function buildHouse(G: THREE.Group, seed: number, level: number, k0: HouseKit, y0 = 0.06, at?: [number, number], skin?: number): number {
+  // (Painted with the toy palette: cold greys and pure white come out warm, see toykit.ts.)
+  const k: HouseKit = { win: k0.win, c: (c, r, m) => k0.c(warm(c) as string, r, m) };
   // (Lots on a grid pick their design from where they stand, so the buildings next door,
   // in front and behind are never the same design: one step along a row moves one design
   // on, one step across moves two.)
@@ -63,7 +68,7 @@ export function buildHouse(G: THREE.Group, seed: number, level: number, k: House
   const r = rng(seed + level * 101), pick = <T,>(a: T[]) => a[Math.floor(r() * a.length) % a.length];
   const T = (geo: THREE.BufferGeometry, m: THREE.Material) => { G.add(new THREE.Mesh(geo, m)); };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => T(new THREE.BoxGeometry(w, h, d).translate(x, y0 + y + h / 2, z), m);
-  const trim = k.c("#faf7f0", 0.6), dark = k.c("#2a2e38", 0.6), metal = k.c("#8a909a", 0.4, 0.6);
+  const trim = k.c("#fbf1e0", 0.6), dark = k.c("#4a3934", 0.6), metal = k.c("#9a8f86", 0.4, 0.6);
 
   /** A window on the front (dir +1) or back (-1) wall at z, or on a side wall at x (axis "x"). */
   const windowAt = (x: number, y: number, z: number, w: number, h: number, axis: "z" | "x", dir: number, opts: { shutters?: THREE.Material; bars?: boolean; sill?: boolean; head?: boolean } = {}) => {
@@ -100,7 +105,7 @@ export function buildHouse(G: THREE.Group, seed: number, level: number, k: House
       const g = new THREE.BoxGeometry(w + 0.18, 0.012, slope / 6 * 0.25).rotateX(sd * ang).translate(cx, y0 + yy - 0.002, zz + sd * 0.01);
       T(g, m);
     }
-    box(w + 0.22, 0.05, 0.07, cx, y + rise - 0.03, cz, k.c("#2e323c", 0.7));
+    box(w + 0.22, 0.05, 0.07, cx, y + rise - 0.03, cz, k.c("#5a4440", 0.7));
     // The gable ends: wall-coloured triangles, so the roof doesn't look hollow.
     if (gableWall) for (const sx of [-1, 1]) {
       const tri = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, rise - 0.04)]);
@@ -140,7 +145,7 @@ export function buildHouse(G: THREE.Group, seed: number, level: number, k: House
     else { box(w, 0.025, 0.03, x, y + 0.26, z + 0.35, dark); for (let i = 0; i <= Math.round(w / 0.08); i++) box(0.012, 0.22, 0.012, x - w / 2 + i * (w / Math.round(w / 0.08)), y + 0.04, z + 0.35, dark); }
   };
 
-  const wallC = r() < 0.22 ? pick(BRICKS) : pick(WALLS), wall = k.c(wallC, 0.88), roof = k.c(pick(ROOFS), 0.78), shut = k.c(pick(SHUTTERS), 0.6), doorC = k.c(pick(["#6a2a2a", "#2f4a6a", "#3a5a3a", "#4a3020", "#20262e"]), 0.55);
+  const wallC = r() < 0.22 ? pick(BRICKS) : pick(WALLS), wall = k.c(wallC, 0.88), roof = k.c(pick(ROOFS), 0.78), shut = k.c(pick(SHUTTERS), 0.6), doorC = k.c(pick(["#6a2a2a", "#2f4a6a", "#3a5a3a", "#4a3020", "#3a2e2a"]), 0.55);
   const lv = Math.max(1, Math.min(5, level));
 
   if (lv === 1) {
@@ -514,7 +519,7 @@ export function buildHouse(G: THREE.Group, seed: number, level: number, k: House
       windowAt(x + 0.18, 0.12 + H * 0.55, cz + D / 2, 0.24, 0.36, "z", 1, { head: true });
       box(0.38, 0.5, 0.16, x - 0.18, 0.18, cz + D / 2 + 0.07, wm);
       windowAt(x - 0.18, 0.24, cz + D / 2 + 0.15, 0.3, 0.36, "z", 1, { sill: false });
-      door(x + 0.22, cz + D / 2, 0.22, 0.52, k.c(pick(["#6a2a2a", "#2f4a6a", "#3a5a3a", "#d8a030", "#20262e"]), 0.5), 0.1);
+      door(x + 0.22, cz + D / 2, 0.22, 0.52, k.c(pick(["#6a2a2a", "#2f4a6a", "#3a5a3a", "#d8a030", "#3a2e2a"]), 0.5), 0.1);
       box(0.32, 0.05, 0.22, x + 0.22, 0.05, cz + D / 2 + 0.12, k.c("#d6cdbd", 0.85));
     }
     gable(n * w, D, 0.1 + H, 0.7, roof, 0, cz, wall);

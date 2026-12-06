@@ -2,7 +2,7 @@
 // Ice Cream Parlor...) that stands on its sign and in its picture, and its building: a shop
 // from the model kit that grows with its stage, with an awning and a sign in its colors.
 import * as THREE from "three";
-import { skyTower, type ModelMats } from "./bizmodels";
+import { skyTower, warmMats, type ModelMats } from "./bizmodels";
 import { kitPlace } from "./kitmodels";
 import { lowSeg } from "./quality";
 
@@ -147,6 +147,7 @@ export function bizEmblem(id: string, c1: string, c2: string, m: Mats, stage = -
  *  isn't loaded yet), in the business's colors, with its emblem: on its sign out front and
  *  turning slowly over the roof. Adds to `lg`; returns its top. */
 export function districtShop(lg: THREE.Object3D, id: string, stage: number, c1: string, c2: string, m: Mats, slab: THREE.BufferGeometry, slabM: THREE.Material, stone: THREE.Material, leaf: THREE.Material, metal: THREE.Material, roof = false): number {
+  m = warmMats(m);
   const K = (geo: THREE.BufferGeometry, mat: THREE.Material) => lg.add(new THREE.Mesh(geo, mat));
   const col = m.c(c1, 0.55), dark = m.c(new THREE.Color(c1).multiplyScalar(0.7), 0.6);
   K(slab, slabM);
@@ -160,7 +161,9 @@ export function districtShop(lg: THREE.Object3D, id: string, stage: number, c1: 
   let top = 1.6 + Math.min(4, st5) * 0.8;
   if (kp) { kp.obj.position.y = 0.06; lg.add(kp.obj); top = kp.h + 0.1; }
   if (st5 >= 5) { if (kp) lg.remove(kp.obj); top = skyTower(lg as THREE.Group, id, st5 - 4, c1, c2, m as ModelMats, 0.06, 0, -0.3, 2.7); }
-  else K(new THREE.BoxGeometry(2.6, top, 2.2).translate(0, top / 2, -0.2), col);
+  // (A plain block in its colours only while the model kit is still loading: once it's there,
+  // the kit's building shows, not hidden inside a box.)
+  else if (!kp) K(new THREE.BoxGeometry(2.6, top, 2.2).translate(0, top / 2, -0.2), col);
   // An awning in its colors, a sign on a post with the emblem on it, planters.
   K(new THREE.BoxGeometry(2.4, 0.06, 0.6).rotateX(0.25).translate(0, 0.95, 1.45), col);
   for (let w = 0; w < 6; w++) K(new THREE.BoxGeometry(0.4, 0.065, 0.62).rotateX(0.25).translate(-1.0 + w * 0.4, 0.955, 1.45), w % 2 ? m.c("#ffffff", 0.6) : dark);
