@@ -44,6 +44,8 @@ import { DISTRICT_WALK, districtLot, mergeKitModel } from "./districtdecor";
 import { capFor } from "../data/townhall";
 import { hallNeed } from "../logic/tycoon";
 import { gfxLow, lowPts, lowSeg } from "./quality";
+import { STREET, softLawn, toyAsphalt, toyPaving } from "./streetlook";
+import { cliffRock, cliffStrata } from "./cliff";
 
 /** One lot: its business, colors, stage and whether it's open, for lease or still locked. */
 export interface BizLot {
@@ -267,34 +269,8 @@ function planarUV(root: THREE.Object3D, scales: Map<THREE.Material, number>): vo
     m.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   });
 }
-/** Real street surfaces, drawn once and shared: asphalt with grain, worn patches and a few
- *  cracks, and sidewalk paving slabs with grout lines. */
-let asphaltTexture: THREE.CanvasTexture | null = null, paverTexture: THREE.CanvasTexture | null = null;
-function asphaltTex(): THREE.CanvasTexture {
-  if (asphaltTexture) return asphaltTexture;
-  const N = 256, c = document.createElement("canvas"); c.width = c.height = N;
-  const x = c.getContext("2d")!;
-  x.fillStyle = "#4f525a"; x.fillRect(0, 0, N, N);
-  let sd = 7;
-  const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-  // Worn, patched areas a shade lighter or darker.
-  for (let i = 0; i < 9; i++) { x.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.05)"; const r = 20 + rnd() * 50, ex = rnd() * N, ey = rnd() * N, rr = r * (0.4 + rnd() * 0.6), ra = rnd() * 3; for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { x.beginPath(); x.ellipse(ex + ox, ey + oy, r, rr, ra, 0, Math.PI * 2); x.fill(); } }
-  // Aggregate grain.
-  for (let i = 0; i < 5000; i++) { const v = rnd(); x.fillStyle = v < 0.5 ? `rgba(0,0,0,${0.05 + rnd() * 0.07})` : `rgba(255,255,255,${0.03 + rnd() * 0.05})`; x.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 1.5, 1 + rnd() * 1.5); }
-  // A few thin cracks and a tar-sealed seam.
-  x.strokeStyle = "rgba(20,20,26,0.28)"; x.lineWidth = 1;
-  for (let i = 0; i < 2; i++) { x.beginPath(); let px = N * 0.3 + rnd() * N * 0.4, py = N * 0.3 + rnd() * N * 0.4; x.moveTo(px, py); for (let k = 0; k < 6; k++) { px += (rnd() - 0.5) * 24; py += (rnd() - 0.5) * 24; x.lineTo(px, py); } x.stroke(); }
-  // Tar-sealed cracks: glossy black squiggles, the way real roads are repaired.
-  x.strokeStyle = "rgba(18,18,22,0.22)"; x.lineWidth = 1.6; x.lineCap = "round";
-  for (let i = 0; i < 2; i++) { x.beginPath(); let px = 30 + rnd() * (N - 60), py = 30 + rnd() * (N - 60); x.moveTo(px, py); for (let k = 0; k < 9; k++) { px += (rnd() - 0.5) * 18; py += 4 + rnd() * 8; x.lineTo(px, py); } x.stroke(); }
-  // Patched rectangles where the road was dug up and resurfaced (a fresher, darker square).
-  for (let i = 0; i < 2; i++) { const w = 26 + rnd() * 30, h = 18 + rnd() * 22, px = 20 + rnd() * (N - w - 40), py = 20 + rnd() * (N - h - 40); x.fillStyle = "rgba(0,0,0,0.13)"; x.fillRect(px, py, w, h); x.strokeStyle = "rgba(15,15,20,0.35)"; x.lineWidth = 1.4; x.strokeRect(px, py, w, h); }
-  // Oil drips and tyre-darkened grain.
-  for (let i = 0; i < 14; i++) { x.fillStyle = `rgba(10,10,14,${0.05 + rnd() * 0.06})`; x.beginPath(); x.ellipse(rnd() * N, rnd() * N, 2 + rnd() * 5, 1.5 + rnd() * 3, rnd() * 3, 0, Math.PI * 2); x.fill(); }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return (asphaltTexture = t);
-}
+/** Cobbled lanes (the asphalt and the sidewalk paving are streetlook.ts's). */
+let paverTexture: THREE.CanvasTexture | null = null;
 function paverTex(): THREE.CanvasTexture {
   if (paverTexture) return paverTexture;
   // Sidewalk paving: warm stone bricks laid in a herringbone, each brick a slightly
@@ -359,31 +335,6 @@ function plazaTex(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return (plazaTexture = t);
-}
-/** Sidewalks: poured concrete in square slabs with sawn joints, a light broom texture and
- *  the odd darker patch, like a real city pavement. */
-let concreteTexture: THREE.CanvasTexture | null = null;
-function concreteTex(): THREE.CanvasTexture {
-  if (concreteTexture) return concreteTexture;
-  const N = 256, c = document.createElement("canvas"); c.width = c.height = N;
-  const x = c.getContext("2d")!;
-  let sd = 5;
-  const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-  const n = 2, w = N / n;
-  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-    const v = 196 + Math.floor(rnd() * 14) - 7;
-    x.fillStyle = `rgb(${v},${v - 2},${v - 6})`; x.fillRect(i * w, j * w, w, w);
-    // Broom marks across each slab.
-    for (let k = 0; k < 60; k++) { x.fillStyle = `rgba(${rnd() < 0.5 ? "60,56,50" : "255,255,255"},${0.03 + rnd() * 0.04})`; x.fillRect(i * w + 2, j * w + rnd() * w, w - 4, 1); }
-    for (let k = 0; k < 500; k++) { x.fillStyle = `rgba(${rnd() < 0.5 ? "50,46,40" : "255,255,255"},${0.05 + rnd() * 0.06})`; x.fillRect(i * w + rnd() * w, j * w + rnd() * w, 1.3, 1.3); }
-    if (rnd() < 0.5) { const sx = i * w + rnd() * w, sy = j * w + rnd() * w, rr = 12 + rnd() * 30, gr = x.createRadialGradient(sx, sy, 0, sx, sy, rr); gr.addColorStop(0, "rgba(70,64,56,0.12)"); gr.addColorStop(1, "rgba(70,64,56,0)"); x.fillStyle = gr; x.fillRect(sx - rr, sy - rr, rr * 2, rr * 2); }
-  }
-  // Sawn joints between the slabs.
-  x.fillStyle = "rgba(70,66,60,0.55)";
-  for (let i = 0; i <= n; i++) { x.fillRect(i * w - 1, 0, 2, N); x.fillRect(0, i * w - 1, N, 2); }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  return (concreteTexture = t);
 }
 function softBlob(): THREE.Texture {
   if (blobTexture) return blobTexture;
@@ -585,11 +536,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // ---- The island: city blocks with streets between, on a rock that floats ----
   // The town keeps proper city colors (asphalt, pale sidewalks, green parks) on every island;
   // the island's own ground, trees and rock show round the edge.
-  const rock = own(std(st.rock, { roughness: 1, flatShading: true }));
-  const rockDark = own(std(new THREE.Color(st.rock).lerp(new THREE.Color("#2a2340"), 0.3), { roughness: 1, flatShading: true }));
+  const rock = own(std(cliffRock(st.rock), { roughness: 1, flatShading: true }));
+  const rockDark = own(std(cliffRock(st.rock, true), { roughness: 1, flatShading: true }));
   const earth = own(std(st.dirt, { roughness: 1 }));
   // (Real asphalt: one texture tile every 2.5 units of street.)
-  const roadTex = asphaltTex().clone(); roadTex.needsUpdate = true; roadTex.repeat.set(1, 1);
+  const roadTex = toyAsphalt().clone(); roadTex.needsUpdate = true; roadTex.repeat.set(1, 1);
   const road = own(std("#ffffff", { roughness: 0.92, map: roadTex }));
   // Squares and lot paving: granite slabs (tiles laid out in world units, see planarUV).
   const plazaM = own(std("#ffffff", { roughness: 0.82, map: plazaTex() }));
@@ -599,7 +550,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const plazaD: Partial<Record<CityDistrict, THREE.MeshStandardMaterial>> = {};
   for (const [d, c] of [["midtown", "#8c919b"], ["seafront", "#f7e2b6"], ["arts", "#d9a088"]] as const) { const m = own(std(c, { roughness: 0.82, map: plazaM.map })); m.userData.planar = 1 / 3.2; plazaD[d] = m; }
   // Sidewalks: concrete slabs about 0.6 across.
-  const walkTex = concreteTex();
+  const walkTex = toyPaving();
   const walk = own(std("#ffffff", { roughness: 0.88, map: walkTex }));
   // (The city grid's quarters pave their sidewalks in their own colour: citydistricts.ts.)
   const walkD = Object.fromEntries(Object.entries(DISTRICT_WALK).map(([d, c]) => [d, own(std(c, { roughness: 0.88, map: walkTex }))])) as Record<CityDistrict, THREE.MeshStandardMaterial>;
@@ -607,14 +558,14 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const cobbleM = own(std("#d9b48c", { roughness: 0.9, map: cobbleTex }));
   const streetUV = new Map<THREE.Material, number>([[road, 1 / 3], [walk, 1 / 1.2], [cobbleM, 1.5], [plazaM, 1 / 3.2], ...Object.values(plazaD).map(m => [m, 1 / 3.2] as [THREE.Material, number]), ...Object.values(walkD).map(m => [m, 1 / 1.2] as [THREE.Material, number])]);
   // (Grey concrete curbs, like a real street's.)
-  const curb = own(std("#cfccc6", { roughness: 0.8 }));
+  const curb = own(std(STREET.curb, { roughness: 0.8 }));
   // The gutter along every curb: a darker band of road where the water and grit collect.
-  const gutterM = own(std("#3e4148", { roughness: 0.95 }));
+  const gutterM = own(std(STREET.gutter, { roughness: 0.95 }));
   // (What bends point by point to follow the curving streets; the road paint joins it below.)
   const bendPts = new Set<THREE.Material>([curb, walk, ...Object.values(walkD)]);
   // The same real lawn as the tower's island: sunny and lush patches, mowing stripes and
   // thousands of blades, laid flat in world units so it never stretches.
-  const lawnTex = lawnTexture({ id: isle?.ground === "snow" ? "snow" : isle?.ground === "sand" ? "desert" : "meadow", lawn: st.lawn, tropic: isle?.ground === "tropic" ? isle.sand : undefined } as unknown as Parameters<typeof lawnTexture>[0]);
+  const lawnTex = lawnTexture({ id: isle?.ground === "snow" ? "snow" : isle?.ground === "sand" ? "desert" : "meadow", lawn: isle?.ground === "snow" || isle?.ground === "sand" ? st.lawn : softLawn(st.lawn), tropic: isle?.ground === "tropic" ? isle.sand : undefined } as unknown as Parameters<typeof lawnTexture>[0]);
   lawnTex.wrapS = lawnTex.wrapT = THREE.RepeatWrapping; lawnTex.userData.own = true;
   const verge = own(std("#ffffff", { roughness: 0.95, map: lawnTex }));
   // (A touch deeper and less saturated than the lawn's own colour: a real, kept lawn.)
@@ -632,7 +583,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   for (const m of Object.values(walkD)) fx.street(m);
   const stone = own(std("#d9d2e6", { roughness: 0.6 }));
   const wood = own(std("#b07a4a", { roughness: 0.8 }));
-  const metal = own(std("#4a4f7a", { metalness: 0.4, roughness: 0.5 }));
+  const metal = own(std(STREET.metal, { metalness: 0.2, roughness: 0.6 }));
   const add = (geo: THREE.BufferGeometry, m: THREE.Material) => { const mesh = new THREE.Mesh(geo, m); g.add(mesh); return mesh; };
   // One island under the whole town: a verge round the streets, layered rock below.
   const hull = islandOutline();
@@ -642,14 +593,10 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const shape = new THREE.Shape(lowPts(pts, top >= -0.12 ? 2 : 4).map(([x, z]) => new THREE.Vector2(x, -z)));
     add(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, top - depth, 0), m);
   };
-  // The edge, in layers like a real cliff: a lip of grass that hangs a little over the edge,
-  // dark topsoil, warm earth, then two tones of rock.
+  // The edge: a chunky diorama cliff in stepped strata (cliff.ts), a lip of grass over it.
   slab(hull, 0.12, 0, verge);
   slab(grow(hull, 0.07), 0.06, -0.02, own(std(new THREE.Color(st.lawn).multiplyScalar(0.8), { roughness: 0.95 })));
-  slab(grow(hull, -0.04), 0.12, -0.12, own(std("#5a3f2a", { roughness: 1 })));
-  slab(grow(hull, -0.07), 0.4, -0.24, earth);
-  slab(grow(hull, -0.2), 0.45, -0.64, rock);
-  slab(grow(hull, -0.28), 0.55, -1.09, rockDark);
+  for (const s of cliffStrata(st.dirt, st.rock)) slab(grow(hull, s.inset), s.depth, s.top, s.m === "earth" ? earth : s.m === "rock" ? rock : s.m === "dark" ? rockDark : own(std(s.m, { roughness: 1, flatShading: true })));
   const cx = hull.reduce((a, p) => a + p[0], 0) / hull.length, cz = hull.reduce((a, p) => a + p[1], 0) / hull.length;
   const shrink = (k: number) => hull.map(([x, z]): [number, number] => [cx + (x - cx) * k, cz + (z - cz) * k]);
   slab(shrink(0.9), 1.6, -1.6, rockDark);
@@ -752,8 +699,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // Road markings like a real city's, on the streets between blocks (the edge street round
   // the town stays plain): a zebra crossing half way along and a dashed centre line,
   const medianTrees: [number, number][] = [];
-  const paintM = own(new THREE.MeshBasicMaterial({ color: 0xe9e8e2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  const yellowM = own(new THREE.MeshBasicMaterial({ color: 0xf2c230, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const paintM = own(new THREE.MeshBasicMaterial({ color: STREET.paint, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const yellowM = own(new THREE.MeshBasicMaterial({ color: STREET.yellow, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   bendPts.add(paintM); bendPts.add(yellowM);
   const paintAll: THREE.BufferGeometry[] = [], yellowAll: THREE.BufferGeometry[] = [];
   let paintTo: { w: THREE.BufferGeometry[]; y: THREE.BufferGeometry[] } | null = null;
@@ -765,12 +712,12 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     // A zebra crossing at each end of the street, where it meets the crossroads (like a real
     // city's), a white stop line before it on the side cars come in on, and a double yellow
     // centre line between them.
+    // (Toy-town calm: five broad stripes, no stop bars, and one soft dashed centre line in
+    // butter yellow, so the crossroads read cleanly from far away.)
     const cw = Math.min(run / 2 - 1.3, C / 2 - ROAD - 0.45);
-    for (const end of [-1, 1]) for (let b = -3; b <= 3; b++) P(0.2, 0.6, b * 0.32, end * cw);
-    // (Cars keep right: coming into the +x end they're on the +z side, into the +z end on -x.)
-    for (const end of [-1, 1]) { const side = along === "z" ? -end : end; P(0.98, 0.08, side * 0.55, end * (cw - 0.45)); }
-    const len = 2 * (cw - 0.5);
-    if (len > 0) for (const o of [-0.05, 0.05]) P(0.035, len, o, 0, yparts);
+    for (const end of [-1, 1]) for (let b = -2; b <= 2; b++) P(0.26, 0.62, b * 0.4, end * cw);
+    const len = 2 * (cw - 0.55);
+    if (len > 0) { const n = Math.max(1, Math.round(len / 0.75)), step = len / n; for (let i = 0; i < n; i++) P(0.06, step * 0.5, 0, -len / 2 + step * (i + 0.5), yparts); }
     if (paintTo) { paintTo.w.push(...parts); paintTo.y.push(...yparts); return; }
     // (Gathered for the whole town and drawn as two meshes at the end: white and yellow.)
     if (par === add) { paintAll.push(...parts); yellowAll.push(...yparts); return; }
@@ -785,6 +732,11 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       const { x, z } = cellXZ(cell);
       if (inAll(cell[0] + 1, cell[1]) && !joined(cell[0], cell[1], cell[0] + 1, cell[1])) markStreet(add, x + q, z, "z", C - 2 * 0.3);
       if (inAll(cell[0], cell[1] + 1) && !joined(cell[0], cell[1], cell[0], cell[1] + 1)) markStreet(add, x, z + q, "x", C - 2 * 0.3);
+      // A manhole cover in the odd street, and a drain grate by the curb (sparingly).
+      if (((cell[0] * 3 + cell[1] * 5) % 4 + 4) % 4 === 0 && inAll(cell[0] + 1, cell[1])) {
+        add(new THREE.CylinderGeometry(0.2, 0.2, 0.014, lowSeg(12)).translate(x + q + 0.45, 0.056, z + 1.1), gutterM);
+        add(new THREE.BoxGeometry(0.34, 0.014, 0.16).translate(x + q - 0.95, 0.056, z - 1.6), gutterM);
+      }
     }
   }
   // Little roundabouts where four blocks meet (inside the town; the outer street where the
@@ -808,7 +760,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       }
     }
   }
-  const ringPaint = own(new THREE.MeshBasicMaterial({ color: 0xb3a189 }));
+  const ringPaint = own(new THREE.MeshBasicMaterial({ color: STREET.ring }));
   for (const [x, z] of roundabouts) {
     add(new THREE.RingGeometry(0.98, 1.05, 32).rotateX(-Math.PI / 2).translate(x, 0.056, z), ringPaint);
     add(new THREE.CylinderGeometry(0.7, 0.74, 0.16, 24).translate(x, 0.1, z), curb);
@@ -819,7 +771,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   // Soft contact shadows: a blurred dark patch under trees and houses grounds them (one
   // merged draw for all of them: much cheaper than real shadows on a phone).
   const blobTex = softBlob();
-  const blobM = own(new THREE.MeshBasicMaterial({ map: blobTex, color: 0x1a2a3a, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const blobM = own(new THREE.MeshBasicMaterial({ map: blobTex, color: 0x3a2a34, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   // (All of them go into one mesh at the end of the build: one draw instead of dozens.)
   const blobGeos: THREE.BufferGeometry[] = [];
   const blob = (x: number, z: number, r: number, y = 0.2) => { blobGeos.push(new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2).translate(x + r * 0.18, y + 0.012, z + r * 0.12)); };
@@ -926,12 +878,14 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const { x, z } = cellXZ(cell), side = C / 2 - ROAD - 0.22, pc = C / 2 - ROAD - 0.73;
     // (Each block gets its own mix of designs: see streetdecor.ts.)
     const v = Math.abs(cell[0] * 5 + cell[1] * 3 + n);
-    hydrant(deco, x - side, z - 1.0, 0.2, v);
-    if (n % 3 === 0) mailbox(deco, x + 1.0, z - side, 0.2);
+    // (Fewer, better: the businesses are the stars, so the sidewalks carry one small piece per
+    // block, taking turns, instead of four on every block.)
+    if (n % 3 === 1) hydrant(deco, x - side, z - 1.0, 0.2, v);
+    if (n % 5 === 0) mailbox(deco, x + 1.0, z - side, 0.2);
     // A piece on the (-, +) plaza: a flower pot, a topiary box, an urn, bikes, a café table or a flower cart.
-    plazaPiece(deco, x - pc, z + pc, 0.28, v);
+    if (n % 2 === 1) plazaPiece(deco, x - pc, z + pc, 0.28, v);
     // Seating facing out from the (+, -) plaza: a bench and bin, a modern bench and recycling, a tree and bench, or a picnic table.
-    seatPiece(deco, x + pc - 0.08, z - pc + 0.08, 0.2, Math.PI * 0.75, v + 1);
+    else seatPiece(deco, x + pc - 0.08, z - pc + 0.08, 0.2, Math.PI * 0.75, v + 1);
   }
   /** Where the beach starts: just behind the back row of streets. */
   const beachZ = cellXZ([0, 0]).z - C / 2;
@@ -1265,7 +1219,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     const pr = lr * 1.12 + 1.1;
     add(new THREE.RingGeometry(pr - 0.38, pr + 0.38, 48).rotateX(-Math.PI / 2).translate(pk.x, 0.04, pk.z), pave);
     // Benches facing the water, lamps between them.
-    for (let b = 0; b < 6; b++) {
+    // (Three of each, evenly round: the lake is the picture, not the furniture.)
+    for (let b = 0; b < 6; b += 2) {
       const an = (b / 6) * Math.PI * 2 + 0.3, bx = pk.x + Math.cos(an) * (pr + 0.7), bz = pk.z + Math.sin(an) * (pr + 0.7);
       bench(bx, bz, -an - Math.PI / 2);
       const la = an + Math.PI / 6, lx = pk.x + Math.cos(la) * (pr + 0.6), lz = pk.z + Math.sin(la) * (pr + 0.6);
@@ -1360,12 +1315,14 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         }
         continue;
       }
-      if (r < 0.4) tree(jx, jz, 0.5 + r * 0.6, 0); // (In scale with the city's street trees.)
-      else if (r < 0.6 && kitAt(r < 0.5 ? "bush" : "bush_large", 0.5 + r * 0.4, jx, 0, jz, k)) { /* a kit bush */ }
-      else if (r < 0.6) add(new THREE.IcosahedronGeometry(0.28, 0).translate(jx, 0.15, jz), leaf);
-      else if (r < 0.72 && kitAt(["rock_small", "rock_large", "rock_tall", "stump", "log", "rock_small"][k % 6], [0.5, 0.8, 0.5, 0.4, 0.8, 0.35][k % 6] * (0.8 + r * 0.6), jx, 0, jz, k * 1.7)) { /* a kit rock, stump or log */ }
-      else if (r < 0.72) add(new THREE.DodecahedronGeometry(0.22 + r * 0.2, 0).translate(jx, 0.1, jz), stone);
-      else if (r < 0.8) {
+      // (Fewer, better: the countryside is the quiet background, a tree here and there, the odd
+      // bush, rock or clump of flowers, and open lawn between.)
+      if (r < 0.3) tree(jx, jz, 0.55 + r * 0.6, 0); // (In scale with the city's street trees.)
+      else if (r < 0.42 && kitAt(r < 0.36 ? "bush" : "bush_large", 0.5 + r * 0.4, jx, 0, jz, k)) { /* a kit bush */ }
+      else if (r < 0.42) nature.garden("bush", jx, 0, jz, 1.3, k);
+      else if (r < 0.47 && kitAt(["rock_small", "rock_large", "stump", "rock_small"][k % 4], [0.5, 0.8, 0.4, 0.35][k % 4] * (0.8 + r * 0.6), jx, 0, jz, k * 1.7)) { /* a kit rock or stump */ }
+      else if (r < 0.47) add(new THREE.DodecahedronGeometry(0.22 + r * 0.2, 0).translate(jx, 0.1, jz), stone);
+      else if (r < 0.53) {
         // A small clump of wild flowers (a few heads close together, not lone dots).
         for (let f = 0; f < 4; f++) add(new THREE.SphereGeometry(0.05, 5, 4).translate(jx + Math.cos(f * 1.7 + k) * 0.09, 0.15 + (f % 2) * 0.03, jz + Math.sin(f * 1.7 + k) * 0.09), mats.c(flowersOn[k % 4], 0.8));
         tufts.push([jx, jz]);
@@ -1520,7 +1477,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       car.position.y -= Math.sin(e2 * Math.PI) * 0.15;
     });
   }
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; planter(pz.x + Math.cos(a) * 2.0, pz.z + Math.sin(a) * 2.0, flowersOn[k % 4]); }
+  for (let k = 0; k < 8; k += 2) { const a = (k / 8) * Math.PI * 2 + Math.PI / 8; planter(pz.x + Math.cos(a) * 2.0, pz.z + Math.sin(a) * 2.0, flowersOn[k % 4]); }
   // Street lamps on the block corners (their light falls on the ground at night).
   const lampAt: THREE.Vector3[] = [];
   const pole = metal;

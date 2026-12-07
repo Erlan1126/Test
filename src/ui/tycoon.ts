@@ -89,6 +89,7 @@ import { PurposeCtl } from "./purposectl";
 import { PeopleCtl } from "./residentsui";
 import { peopleOpen } from "../logic/residents";
 import { fundProject, projectCard, projectRows, projectStep } from "./dprojui";
+import { countTo } from "./hudnums";
 import { CAT_ICON, CAT_NAME, capFor, classHall, type BuildCat } from "../data/townhall";
 import { capHallNeed, capOf, capRoom, capUsed, lotHallFor, lotRoom } from "../logic/caps";
 import { bizPurpose, buildLabel, firstLotLine, propPurpose, roleTiles, ROLE_ART, ROLE_ICON, ROLE_NAME, sightPurpose } from "./purposeui";
@@ -1476,7 +1477,7 @@ export class TycoonUI {
     { const g = HAS_CITY ? saveGoal(s, id => hqPrice(s, id), id => readyStage(s, id)) : null, bar = $("tcy-save");
       bar.hidden = !g || ty.coins >= g.price || ty.tips < 3;
       if (g && !bar.hidden) (bar.firstElementChild as HTMLElement).style.width = `${Math.max(2, Math.min(100, (ty.coins / g.price) * 100)).toFixed(1)}%`; }
-    $("tcy-gems-n").textContent = fmt(s.crystals);
+    countTo($("tcy-gems-n"), s.crystals, fmt);
     if (this.shownCoins < 0) $("tcy-coins").textContent = coins(ty.coins);
     const live = this.liveState();
     const gold = live.golden ? `<button type="button" class="ty-chip golden-chip" data-golden="1">✨ ${esc(t("Golden customer · {n}s", { n: Math.max(0, Math.ceil((this.golden.until - now) / 1000)) }))}</button>` : "";
