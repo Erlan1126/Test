@@ -384,10 +384,28 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         $("runQuit").click(); $("runQuit").click(); o.aSecondTapOnQuitLeaves = run === null && screen === "title";
         const pb = $("runPauseBtn").getBoundingClientRect(); startStage(2); await frame(); const pb2 = $("runPauseBtn").getBoundingClientRect();
         o.thePauseButtonIsABigEnoughTarget = pb2.width >= 44 && pb2.height >= 44;
+        { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 5; q++) runUpdate(1 / 60);
+          await new Promise(r => setTimeout(r, 4200)); const ct = $("stageCard").getBoundingClientRect().top, wb = R.winBox;
+          o.theLitWindowStaysAboveTheResultsCard = !$("stageCard").hidden && !!wb && wb.y1 <= ct - 4 && wb.y0 > 120;
+          toast("Award · <b>Test</b> · +1 lights"); await new Promise(r => setTimeout(r, 300)); const tb = $("toasts").lastElementChild && $("toasts").lastElementChild.getBoundingClientRect(), bb = R.bubbleBox;
+          o.anAwardDoesntCoverTheirThankYou = !!tb && !!bb && tb.height > 0 && (tb.bottom <= bb.y0 || tb.top >= bb.y1); }
         $("stageCard").hidden = false; $("stRetry").hidden = false; const rt = $("stRetry").getBoundingClientRect(); o.retryIsABigEnoughTarget = rt.height >= 44 && rt.width >= 88; $("stageCard").hidden = true;
         run = null; showTitle(); return o;
       });
       for (const [k, v] of Object.entries(dr)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
+      // A short phone (iPhone SE in Safari): the thank-you still fits above the results card.
+      await page.setViewportSize({ width: 375, height: 548 });  // iPhone SE in Safari, toolbars showing
+      const se = await page.evaluate(async () => {
+        const o = {}; startStage(2); const R = run; await new Promise(r => setTimeout(r, 300));
+        R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 5; q++) runUpdate(1 / 60);
+        await new Promise(r => setTimeout(r, 4200)); toast("Award · <b>Test</b> · +1 lights"); await new Promise(r => setTimeout(r, 300));
+        const ct = $("stageCard").getBoundingClientRect().top, wb = R.winBox, bb = R.bubbleBox, tb = $("toasts").lastElementChild.getBoundingClientRect();
+        o.onAShortPhoneTheWindowShowsAboveTheCard = !$("stageCard").hidden && !!wb && wb.y1 <= ct - 4 && wb.y0 >= 0;
+        o.onAShortPhoneTheThankYouShowsUnderTheAward = !!bb && bb.y0 >= tb.bottom && bb.y1 <= wb.y0;
+        run = null; showTitle(); return o;
+      });
+      for (const [k, v] of Object.entries(se)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
+      await page.setViewportSize({ width: 390, height: 844 });
     }
     // Hidden testing tools: five taps on the Settings title.
     check("testing tools stay hidden until five taps", await page.evaluate(() => { const hid = $("devGroup").hidden; for (let q = 0; q < 5; q++) $("settingsTitle").click(); return hid && !$("devGroup").hidden && $("devDistricts").children.length === 7; }));

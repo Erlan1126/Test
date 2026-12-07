@@ -120,7 +120,15 @@
   #toasts { position: fixed; top: calc(64px + var(--top)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: 20; padding: 0 16px; }
   .toast { padding: 10px 16px; border-radius: 16px; background: rgba(14, 20, 44, 0.94); border: 1px solid rgba(255, 211, 110, 0.45); color: var(--ink); font-size: 15px; box-shadow: 0 6px 30px rgba(0,0,0,0.5); animation: toast 2.6s ease forwards; max-width: 100%; }
   .toast b { color: var(--gold); font-weight: 600; }
-  body.inrun #toasts { top: calc(150px + var(--top)); }
+  /* In a run, awards only show over a results card or the pause menu, so they sit at the very top
+     (over the still HUD), clear of the person thanking you. */
+  body.inrun #toasts { top: calc(8px + var(--top)); }
+  /* With the results card up, the HUD steps back: the card says the same, and the scene above it needs the room. */
+  .run-hud { transition: opacity 0.3s ease; } #runScreen:has(#stageCard:not([hidden])) .run-hud { opacity: 0; pointer-events: none; }
+  /* Short phones: a tighter results card so their window still shows above it. */
+  #stNext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-height: 720px) { #stageCard { padding-top: 16px; } #stageCard .st-stars { font-size: 32px; margin: 2px 0 4px; } #stageCard .st-person { margin: 2px 0 8px; }
+    #stageCard .ro-stats { margin-bottom: 8px; } #stageCard .ro-stats div { padding: 6px 4px; } #stageCard .ro-stats b { font-size: 18px; } #stageCard .ro-daily { margin: 4px 0 10px; } }
   .st-person { margin: 4px 0 10px; text-align: center; display: flex; flex-direction: column; gap: 3px; }
   .st-person b { color: var(--gold); font-weight: 700; font-size: 16px; }
   .st-person span { color: var(--ink); font-size: 14px; font-style: italic; opacity: 0.9; }
