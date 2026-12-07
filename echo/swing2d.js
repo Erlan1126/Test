@@ -148,7 +148,11 @@ const SW2D = (() => {
     const spd = R.v || 10, punch = save.settings && save.settings.calm ? 1 : 1 + 0.07 * Math.min(1, (R.ringT || 0) / 0.35) + 0.06 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / (33 + Math.min(4, Math.max(0, spd - 18) * 0.25)) * punch;
     // Smoothing by time, not by frame, so it feels the same at 30 or 60 frames per second.
     const fdt = Math.min(0.1, Math.max(0, t - (draw.lt ?? t))); draw.lt = t; const ease = k => 1 - Math.exp(-k * fdt);
-    sCur += (sTarget - sCur) * ease(punch > 1.01 ? 7 : 2.5); const s = sCur;
+    // Once the results card is up, their window and their thank-you must fit in the space above it
+    // (below the award line at the top): on a short phone the camera pulls back to make them fit.
+    let cardRoom = 0; if (R.cleared && R.stageLen && !R.attract) { const cd = $("stageCard"), cv = $("runCanvas"); if (cd && !cd.hidden && cv) cardRoom = cd.offsetTop - cv.offsetTop - 16; }
+    const sWant = cardRoom > 0 ? Math.min(sTarget, Math.max(H / 60, (cardRoom - 56) / 9.6)) : sTarget;
+    sCur += (sWant - sCur) * ease(punch > 1.01 ? 7 : 2.5); const s = sCur;
     const aim = R.teth || R.aim, halfW = W / 2 / s, halfH = H / 2 / s;
     // The figure sits a steady third from the left, a little ahead with speed; up and down follows
     // you, leaning gently toward the anchor you're heading for.
@@ -156,6 +160,8 @@ const SW2D = (() => {
     if (aim) ty = ty * 0.8 + (aim.y - 3) * 0.2;
     // Arrived: the camera drifts over to their window.
     if (R.cleared && R.stageLen) { const k = Math.min(1, (t - (R.clearAt ?? t)) * 0.9); tx = tx + (R.stageLen + 9 - tx) * k; ty = ty + (17 - halfH * 0.4 - ty) * k; /* their roof (you) near the top, their window below it */ }
+    // ...and the window sits just above the card (its resting place, not its slide-in).
+    if (cardRoom > 0) ty = Math.min(ty, 9 + (cardRoom - H / 2) / s);
     if (!R.cleared) ty = Math.max(9, Math.min(60, ty));
     if (!cam || Math.abs(cam.x - tx) > 80) cam = { x: tx, y: ty };
     cam.x += (tx - cam.x) * ease(4); cam.y += (ty - cam.y) * ease(2.6);
@@ -487,7 +493,7 @@ const SW2D = (() => {
         ctx.fillStyle = "#151925"; ctx.fillRect(hx0, top, hx1 - hx0, base - top); ctx.fillStyle = "#1e2433"; ctx.fillRect(hx0 - 0.4 * s, top - 0.5 * s, hx1 - hx0 + 0.8 * s, 0.5 * s);
         const wx0 = X(R.stageLen + 6.5), wx1 = X(R.stageLen + 11.5), wy0 = Y(13.5), wy1 = Y(9);
         if (lit > 0) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = lit; ctx.drawImage(glow([255, 200, 120]), wx0 - 4 * s, wy0 - 4 * s, wx1 - wx0 + 8 * s, wy1 - wy0 + 8 * s); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
-        ctx.fillStyle = lit > 0 ? `rgba(255,${190 + 30 * lit},${110 + 40 * lit},${0.35 + 0.65 * lit})` : "#0a0c12"; ctx.fillRect(wx0, wy0, wx1 - wx0, wy1 - wy0);
+        ctx.fillStyle = lit > 0 ? `rgba(255,${190 + 30 * lit},${110 + 40 * lit},${0.35 + 0.65 * lit})` : "#0a0c12"; ctx.fillRect(wx0, wy0, wx1 - wx0, wy1 - wy0); R.winBox = { y0: wy0, y1: wy1 };
         ctx.strokeStyle = "#2a3040"; ctx.lineWidth = Math.max(1.5, 0.15 * s); ctx.strokeRect(wx0, wy0, wx1 - wx0, wy1 - wy0); ctx.beginPath(); ctx.moveTo((wx0 + wx1) / 2, wy0); ctx.lineTo((wx0 + wx1) / 2, wy1); ctx.stroke();
         // Your light flies into their window: a comet along an arc, then a burst as it lands.
         if (R.cleared && R.clearFrom) { const k = Math.min(1, (t - R.clearAt) / 0.65), e = k * k * (3 - 2 * k), tx2 = R.stageLen + 9, ty2 = 11.25, cx3 = R.clearFrom.x + (tx2 - R.clearFrom.x) * e, cy3 = R.clearFrom.y + (ty2 - R.clearFrom.y) * e + Math.sin(e * Math.PI) * 5;
@@ -514,7 +520,7 @@ const SW2D = (() => {
         { ctx.font = `700 ${Math.round(0.75 * s)}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = lit > 0 ? "#ffd98a" : "rgba(200,210,235,0.7)"; ctx.fillText(stagePerson(R.stageInfo.n)[0], (wx0 + wx1) / 2, wy0 - 1.1 * s); }
         /* They thank you: a speech bubble pops out of the window once you land on their roof. */
         if (R.cleared && R.clearAt != null && !R.attract && t - R.clearAt > 0.75) { const bk = Math.min(1, (t - R.clearAt - 0.75) / 0.25), pop = bk < 1 ? 0.6 + 0.4 * Math.sin(bk * Math.PI * 0.5) + Math.sin(bk * Math.PI) * 0.15 : 1, line = stageThanks(R.stageInfo.n);
-          ctx.save(); ctx.font = `800 ${Math.round(0.8 * s)}px Inter, system-ui, sans-serif`; const tw = ctx.measureText(line).width, bw = tw + 1.6 * s, bh = 1.7 * s, bx = Math.min(W - bw / 2 - 6, Math.max(bw / 2 + 6, (wx0 + wx1) / 2)), by = wy0 - 3.4 * s + Math.sin(t * 2) * 0.12 * s;
+          ctx.save(); ctx.font = `800 ${Math.round(0.8 * s)}px Inter, system-ui, sans-serif`; const tw = ctx.measureText(line).width, bw = tw + 1.6 * s, bh = 1.7 * s, bx = Math.min(W - bw / 2 - 6, Math.max(bw / 2 + 6, (wx0 + wx1) / 2)), by = wy0 - 3.4 * s + Math.sin(t * 2) * 0.12 * s; R.bubbleBox = { y0: by - bh / 2, y1: by + bh / 2 };
           ctx.translate(bx, by); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, bk * 2); ctx.fillStyle = "#fff7e6"; ctx.shadowColor = "rgba(255,200,120,0.8)"; ctx.shadowBlur = 0.8 * s;
           ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill(); ctx.shadowBlur = 0; ctx.beginPath(); ctx.moveTo(-0.4 * s, bh / 2 - 1); ctx.lineTo(0.4 * s, bh / 2 - 1); ctx.lineTo(0, bh / 2 + 0.6 * s); ctx.fill();
           ctx.fillStyle = "#3a2a1c"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(line, 0, 0.05 * s); ctx.restore(); }
