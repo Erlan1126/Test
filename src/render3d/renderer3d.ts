@@ -38,7 +38,7 @@ import { CITY_LOTS, buildBizCity, lotPos, plotPos, streetFocus, townBounds, type
 import { buildRoof, roofFor, type RoofKind } from "./rooftops";
 import { TownRainbow } from "./rainbow";
 import { SkyLife } from "./skylife";
-import { GradePass, HEMI_GROUND, HEMI_SKY, SUN_OFFSET, SUN_WARM, TILT_PAN, TOWN_CLOSER, TOWN_ZOOM_MAX, TOWN_ZOOM_MIN, paintTownSky, placeTownCamera } from "./atmos";
+import { GradePass, HEMI_GROUND, HEMI_SKY, TOWN_DUSK_FILL, TOWN_DUSK_SUN, SUN_OFFSET, SUN_WARM, TILT_PAN, TOWN_CLOSER, TOWN_ZOOM_MAX, TOWN_ZOOM_MIN, paintTownSky, placeTownCamera } from "./atmos";
 import { BizJuice } from "./bizjuice";
 import { IsleFallFx } from "./islefall";
 import type { IsleNow } from "../data/isles";
@@ -850,6 +850,13 @@ export class Renderer3D {
     // Buildaroo's town by day: the light bouncing up from the ground is warm (sunlit lawns
     // and paving), not sky blue, so walls and shadows don't all turn cyan.
     if (HAS_CITY) u.gnd.value.lerp(this.tmpC.setRGB(0.42, 0.33, 0.22), 0.6 * (1 - env.nf));
+    // (The town's reflections by day and at dusk: a soft neutral-warm sky, so snow and pale
+    // walls don't pick up the sunset sky's pink. Night keeps its own dark blue.)
+    if (HAS_CITY) {
+      const k = 0.6 * (1 - env.nf);
+      u.top.value.lerp(this.tmpC.setRGB(0.62, 0.68, 0.78), k);
+      u.bot.value.lerp(this.tmpC.setRGB(0.92, 0.86, 0.76), k);
+    }
     u.sun.value.set(0.35, lerp(0.6, 0.12, sunset), -1).normalize();
     u.sunCol.value.setRGB(1, lerp(0.95, 0.6, sunset), lerp(0.85, 0.4, sunset)).multiplyScalar(1 - env.nf * 0.85);
     const old = this.envTarget;
@@ -922,6 +929,15 @@ export class Renderer3D {
       this.hemi.color.lerp(HEMI_SKY, 0.6 * warm);
       this.hemi.groundColor.lerp(HEMI_GROUND, 0.7 * warm);
       this.hemi.intensity = lerp(this.hemi.intensity, 0.98, warm);
+      // The town's evening (the real clock's late afternoon and sunset): golden light, not the
+      // tower game's orange sunset under a pink sky, which turned the snow pink and the roads
+      // mauve. The sun warms to honey, the fill stays a soft cream instead of taking the
+      // sky's pink, so white snow stays white in a warm light. (See atmos.ts.)
+      const dusk = this.townDusk * warm;
+      if (dusk > 0) {
+        this.sun.color.lerp(TOWN_DUSK_SUN, dusk);
+        this.hemi.color.lerp(TOWN_DUSK_FILL, dusk * 0.85);
+      }
     }
     this.gl.toneMappingExposure = lerp(0.95, 1, nf);
   }
@@ -1699,7 +1715,7 @@ export class Renderer3D {
     u.uT.value = this.env.time;
     // Over the town: a little more vibrance and contrast than the tower game, and a faint
     // warm grade by day that deepens into the sunset one.
-    u.uWarm.value = k * Math.max(this.townDusk * 0.5, 0.14 * (1 - this.env.nf));
+    u.uWarm.value = k * Math.max(this.townDusk * (HAS_CITY ? 0.26 : 0.5), 0.14 * (1 - this.env.nf));
     u.uVib.value = 0.14 + 0.08 * k;
     u.uCon.value = 0.07 + (HAS_CITY ? 0.07 : 0.04) * k;
     u.uRays.value = k * (1 - this.env.nf) * (this.weather.kind === "clear" ? 1 : 0) * (0.05 + this.townDusk * 0.03);

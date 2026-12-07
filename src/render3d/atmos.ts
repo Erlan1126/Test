@@ -54,6 +54,11 @@ export function placeTownCamera(cam: THREE.PerspectiveCamera, target: THREE.Vect
 export const SUN_OFFSET = new THREE.Vector3(62, 112, -96);
 /** The key light by day over the town: butter-gold, not orange. */
 export const SUN_WARM = new THREE.Color(1, 0.9, 0.74);
+/** The town's evening key light: honey-gold (the sun is already warm by day, so this is
+ *  only a little deeper), never orange. */
+export const TOWN_DUSK_SUN = new THREE.Color(1, 0.8, 0.56);
+/** The town's evening fill: a soft cream, not the sunset sky's pink. */
+export const TOWN_DUSK_FILL = new THREE.Color(0.96, 0.9, 0.84);
 /** The sky half of the soft fill: a pale warm blue-lilac (shadows go soft lilac, never cold grey). */
 export const HEMI_SKY = new THREE.Color(0.8, 0.84, 1.0);
 /** The ground half: sunlit lawns and paving bouncing warm light up under eaves. */
