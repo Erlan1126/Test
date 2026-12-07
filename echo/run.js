@@ -336,7 +336,7 @@ function runDraw(ctx, W, H) {
   for (const p of R.attract ? [] : R.pops || []) { const k = p.t / 1.2; ctx.globalAlpha = 1 - k; ctx.fillStyle = "#ffe2a0"; ctx.font = `600 ${Math.round(U * 0.045 * TS)}px Inter, system-ui, sans-serif`; const q = P2(p.x, p.at); ctx.fillText(p.text, q[0], q[1] - k * 40 * pxU); }
   ctx.globalAlpha = 1;
   // The world's name as you enter it; mission messages.
-  if (R.banner > 0 && !R.attract) {
+  if (R.banner > 0 && !R.attract && !R.paused) {   // never under the pause menu
     ctx.globalAlpha = Math.min(1, R.banner, (3 - R.banner) * 2); ctx.textAlign = "center";
     ctx.font = `600 ${Math.round(U * 0.03 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText((R.stageInfo ? (!R.stageInfo.daily ? stageChapter(R.stageInfo.n) : runnerTheme(0).name).toUpperCase() : runWorld(7 - (R.biome % 8)).name.toUpperCase()).split("").join(String.fromCharCode(8202)), W / 2, top);
     ctx.font = `700 ${Math.round(U * 0.07 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffffff"; ctx.fillText(R.stageInfo ? (R.stageInfo.daily ? "Daily stage" : R.stageInfo.boss ? `Boss · Stage ${R.stageInfo.n}` : `Stage ${R.stageInfo.n}`) : runnerTheme(R.biome * RUN.BIOME_M).name, W / 2, top + U * 0.08);
@@ -419,18 +419,25 @@ function runLoop(now) {
 }
 // The pause card: who is waiting, and how each star is going so far.
 function runPauseInfo() {
+  runQuitReset();
   const R = run, who = $("pzWho"), ul = $("pzGoals"); if (!who || !ul) return;
   if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the ringed light · stay on to reel in · tap again to fly" : "Hold to grab the ringed light · keep holding to reel in · let go to fly";
   if (!R || !R.stageInfo) { who.textContent = ""; ul.innerHTML = ""; return; }
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
   who.textContent = `${stageWaiting(R.stageInfo.n)} · ${pct}% of the way`;
-  const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
+  const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}${now.length > 8 ? " long" : ""}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
   ul.innerHTML = g("★", "Reach their home", `${pct}%`, false) + g("★★", "Catch 40% of the lights", `${Math.round(share * 100)}%`, share >= 0.4) +
     g("★★★", `70% lights · no hits · ${par.toFixed(1)}\u00a0s`, `${Math.round(share * 100)}% · ${R.hitsTaken || 0}\u00a0hit${R.hitsTaken === 1 ? "" : "s"} · ${(R.stageT || 0).toFixed(1)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
 }
 document.getElementById("runPauseBtn").addEventListener("click", e => { e.stopPropagation(); if (!run || run.over || run.paused || run.cleared || !$("runContinue").hidden) return; run.paused = true; runPauseInfo(); $("runPause").hidden = false; musicStop(); });
 document.getElementById("runResume").addEventListener("click", () => { run.paused = false; run.hold = false; run.grabBuf = 0; run.last = 0; $("runPause").hidden = true; musicStart(4242, 2); });
-document.getElementById("runQuit").addEventListener("click", () => { run = null; showTitle(); });
+// Quit sits next to Resume, so it asks once before throwing the run away.
+function runQuitReset() { const q = $("runQuit"); if (!q) return; clearTimeout(runQuitReset.to); delete q.dataset.sure; q.textContent = "Quit"; q.classList.remove("sure"); }
+document.getElementById("runQuit").addEventListener("click", () => {
+  const q = $("runQuit");
+  if (!q.dataset.sure) { q.dataset.sure = "1"; q.textContent = run && run.stageInfo && !run.rush ? "Leave stage?" : "Leave run?"; q.classList.add("sure"); clearTimeout(runQuitReset.to); runQuitReset.to = setTimeout(runQuitReset, 3000); buzz(8); return; }
+  runQuitReset(); run = null; showTitle();
+});
 document.getElementById("runAgain").addEventListener("click", () => startRun({ daily: run && run.daily, challenge: run && run.challenge }));
 document.getElementById("runShare").addEventListener("click", () => { if (run) shareRun(runScore(), runMetres(), run.comboBest, run.seed); });
 document.getElementById("runCity").addEventListener("click", () => { run = null; showTitle(); });

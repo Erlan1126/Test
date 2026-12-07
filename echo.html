@@ -193,7 +193,7 @@
   .run-hud .flow span { position: absolute; left: 0; right: 0; top: 9px; text-align: center; font: 700 10px Inter, system-ui, sans-serif; letter-spacing: 0.08em; color: rgba(220,235,255,0.75); }
   .run-hud .flow.od span { color: #ffd98a; }
   .run-hud .hearts { font-size: 15px; letter-spacing: 3px; color: #bff4ff; text-align: right; margin-top: 8px; }
-  #runPauseBtn { pointer-events: auto; width: 40px; height: 40px; border-radius: 50%; background: rgba(12, 18, 40, 0.5); border: 1px solid rgba(255, 255, 255, 0.15); color: #dfefff; font-size: 14px; }
+  #runPauseBtn { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; background: rgba(12, 18, 40, 0.5); border: 1px solid rgba(255, 255, 255, 0.15); color: #dfefff; font-size: 14px; }
 
   /* The title is a live run: the swing playing itself behind the home screen. */
   #titleCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
@@ -234,7 +234,7 @@
   .ghost { background: rgba(255, 255, 255, 0.07); color: var(--txt); border: 1px solid var(--edge); border-radius: 16px; font-weight: 600; font-size: 15px; padding: 14px 18px; display: inline-flex; align-items: center; justify-content: center; }
   .ghost.icon-only { padding: 14px; flex: 0 0 auto; }
   .row2 { display: flex; gap: 10px; width: 100%; } .row2 .primary { flex: 1; }
-  .link2 { background: none; border: 0; color: var(--mut); font-size: 13px; margin-top: 10px; }
+  .link2 { background: none; border: 0; color: var(--mut); font-size: 13px; margin-top: 2px; min-height: 44px; min-width: 96px; padding: 0 16px; }
 
   /* Home */
   #titleScreen { justify-content: space-between; padding: calc(14px + var(--top)) 18px calc(96px + var(--bottom)); }
@@ -310,6 +310,9 @@
   .pz-goals li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,0.05); font-size: 14px; }
   .pz-goals li b { color: var(--gold); font-weight: 800; min-width: 3em; } .pz-goals li span { flex: 1; } .pz-goals li em { font-style: normal; color: var(--mut); font-variant-numeric: tabular-nums; }
   .pz-goals li.ok em { color: #8dff9a; } .pz-goals li.no { opacity: 0.55; }
+  /* A goal with a long "how you're doing" line puts it on its own line, under the goal. */
+  .pz-goals li.long { flex-wrap: wrap; row-gap: 2px; } .pz-goals li.long em { flex-basis: 100%; padding-left: calc(3em + 10px); font-size: 13px; }
+  #runQuit.sure { color: #ffb4a8; border-color: rgba(255, 140, 120, 0.5); }
   .stage-prog { position: fixed; top: calc(24px + var(--top)); left: 66px; right: 72px; height: 6px; border-radius: 4px; background: rgba(255,255,255,0.1); z-index: 3; }
   .stage-prog i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #8be9ff, #ffd98a); box-shadow: 0 0 10px rgba(255,217,138,0.6); }
   .stage-prog .jfig { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: radial-gradient(circle, #fff 30%, #8be9ff 60%, rgba(139,233,255,0) 72%); box-shadow: 0 0 12px #8be9ff; }
@@ -480,7 +483,7 @@
   .ro-stats b { display: block; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .ro-stats span { font-size: 11px; color: var(--mut); }
   .ro-level { text-align: left; font-size: 13px; color: var(--txt); font-weight: 600; margin-bottom: 8px; }
-  .ro-daily { font-size: 12px; color: var(--mut); margin: 6px 0 14px; }
+  .ro-daily { font-size: 12px; color: var(--mut); margin: 6px 0 14px; text-wrap: balance; }
 
 /* Run highlights on the results card: little badges that pop in one by one. */
 .st-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 2px; min-height: 0; }
