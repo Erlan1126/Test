@@ -167,7 +167,7 @@ export function addCitizens(s: CitizenSetup): { tick(t: number, dt: number, nigh
     const im = new THREE.InstancedMesh(geo, mat, Math.max(1, cnt));
     im.count = cnt;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    im.frustumCulled = false; im.castShadow = !s.low; im.receiveShadow = false;
+    im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false;
     im.userData.dynamic = true;
     im.visible = cnt > 0;
     s.parent.add(im);

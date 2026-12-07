@@ -3150,8 +3150,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   const starts: { i: number; j: number; d: [number, number] }[] = [];
   for (const [i, j] of nodes) for (const d of exits(i, j)) starts.push({ i, j, d });
   // (Low graphics: a third fewer cars on the streets. A bigger grid gets a few more, so its
-  // streets don't look empty: at most 26.)
-  const nCars = Math.min(Math.round(Math.min(26, 5 + busy * 11 + starts.length * 0.035) * (gfxLow() ? 0.67 : 1)), starts.length);
+  // streets don't look empty, at most 26; not in low graphics, which keeps its old count.)
+  const nCars = Math.min(Math.round(Math.min(26, 5 + busy * 11 + (gfxLow() ? 0 : starts.length * 0.035)) * (gfxLow() ? 0.67 : 1)), starts.length);
   // (At rush hour a few more cars join in: they wait, hidden, the rest of the day.)
   const nRush = HAS_CITY ? Math.min(Math.round(3 + busy * 5), Math.max(0, starts.length - nCars)) : 0;
   const traffic = starts.length ? Array.from({ length: nCars + nRush }, (_, k) => {
