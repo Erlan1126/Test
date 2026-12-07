@@ -366,6 +366,29 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       });
       for (const [k, v] of Object.entries(a6)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
     }
+    // Design review: the pause menu and the results card on a phone.
+    {
+      const dr = await page.evaluate(async () => {
+        const o = {}, S = stageSave(); S.unlocked = 60; runSave().tutDone = 1;
+        const said = [], ft = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.push(String(t)); return ft.call(this, t, ...a); };
+        const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        startStage(2); await frame(); const titleWhilePlaying = said.some(t => /in the dark/.test(t));
+        $("runPauseBtn").click(); run.drawnPaused = false; said.length = 0; await frame();
+        o.theStageTitleHidesBehindThePauseMenu = titleWhilePlaying && run.paused && !said.some(t => /in the dark/.test(t));
+        CanvasRenderingContext2D.prototype.fillText = ft;
+        const lines = [...$("pzGoals").querySelectorAll("span")].map(s => Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight === "normal" ? 20 : getComputedStyle(s).lineHeight)));
+        o.eachPauseGoalFitsOnOneLine = lines.length === 3 && lines.every(n => n <= 1);
+        const R = run; $("runQuit").click(); o.oneTapOnQuitAsksFirst = run === R && !$("runPause").hidden && /\?/.test($("runQuit").textContent);
+        $("runResume").click(); $("runPauseBtn").click(); o.quitAsksAgainAfterAResume = run === R && !/\?/.test($("runQuit").textContent);
+        $("runQuit").click(); $("runQuit").click(); o.aSecondTapOnQuitLeaves = run === null && screen === "title";
+        const pb = $("runPauseBtn").getBoundingClientRect(); startStage(2); await frame(); const pb2 = $("runPauseBtn").getBoundingClientRect();
+        o.thePauseButtonIsABigEnoughTarget = pb2.width >= 44 && pb2.height >= 44;
+        $("stageCard").hidden = false; $("stRetry").hidden = false; const rt = $("stRetry").getBoundingClientRect(); o.retryIsABigEnoughTarget = rt.height >= 44 && rt.width >= 88; $("stageCard").hidden = true;
+        run = null; showTitle(); return o;
+      });
+      for (const [k, v] of Object.entries(dr)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
+    }
     // Hidden testing tools: five taps on the Settings title.
     check("testing tools stay hidden until five taps", await page.evaluate(() => { const hid = $("devGroup").hidden; for (let q = 0; q < 5; q++) $("settingsTitle").click(); return hid && !$("devGroup").hidden && $("devDistricts").children.length === 7; }));
     // The finale: clearing stage 60 leads to the dawn, and back to the city.
