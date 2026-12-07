@@ -31,6 +31,7 @@ function runSave() {
   return r;
 }
 
+let touchDown = false;   // a finger on the screen right now
 let run = null;
 function startRun(opts = {}) {
   if (!opts.attract) audio();   // the swinging city behind the home screen waits for a first touch (browsers block sound before one)
@@ -304,7 +305,12 @@ function runDraw(ctx, W, H) {
     if (held) { ctx.fillStyle = "rgba(191,244,255,0.35)"; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = "#eaf6ff"; ctx.beginPath(); ctx.arc(cx, cy, rr * 0.28, 0, Math.PI * 2); ctx.fill();
   }
-  if (R.tutText && !R.paused) { ctx.globalAlpha = 0.65 + 0.35 * Math.sin(R.t * 4); ctx.textAlign = "center"; ctx.fillStyle = "#eaf6ff"; ctx.font = `600 ${Math.round(U * 0.055 * TS)}px Inter, system-ui, sans-serif`; ctx.fillText(R.tutText, W / 2, H * 0.86); ctx.globalAlpha = 1; }
+  /* The lesson's words on a dark pill so they read over any skyline; the "now!" moment turns gold and pulses. */
+  if (R.tutText && !R.paused) { const now = R.tut === 1 && R.tutNow, fs = Math.round(U * (now ? 0.075 : 0.058) * TS * (now ? 1 + 0.06 * Math.sin(R.t * 12) : 1));
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`; const tw = ctx.measureText(R.tutText).width, ph = fs * 1.7, pw = tw + fs * 1.6, py = H * 0.86;
+    ctx.fillStyle = "rgba(6,10,20,0.72)"; ctx.beginPath(); ctx.roundRect(W / 2 - pw / 2, py - ph / 2, pw, ph, ph / 2); ctx.fill();
+    if (now) { ctx.strokeStyle = "rgba(255,214,110,0.9)"; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.fillStyle = now ? "#ffd66e" : "#eaf6ff"; ctx.fillText(R.tutText, W / 2, py + fs * 0.04); ctx.textBaseline = "alphabetic"; }
   // Speed: streaks rushing out from the middle when the runner is flying.
   const calmFx = !!(save.settings && save.settings.calm);
   if (R.od > 0 && (R.v || 0) > 16 && !R.over && !R.attract && !calmFx) {
@@ -378,21 +384,21 @@ function runLoop(now) {
 // ---------- Input: hold to grab, let go to fly, swipe right to dash ----------
 {
   const c = document.getElementById("runCanvas");
-  let p = null; const downs = new Set();
+  let p = null; const downs = new Set();   /* (touchDown, below, says whether a finger is on the screen right now) */
   // Tap mode (Settings > Accessibility): a tap grabs, the next tap lets go, so nothing has to be held.
   const tapMode = () => !!save.settings.tapMode && run && !run.attract;
-  c.addEventListener("pointerdown", e => { audio(); downs.add(e.pointerId); if (run) { if (tapMode() && run.teth) swingHold(false); else swingHold(true); } p = { x: e.clientX, y: e.clientY, sx: e.clientX }; try { c.setPointerCapture(e.pointerId); } catch (err) {} });
+  c.addEventListener("pointerdown", e => { audio(); downs.add(e.pointerId); touchDown = true; if (run) { if (tapMode() && run.teth) swingHold(false); else swingHold(true); } p = { x: e.clientX, y: e.clientY, sx: e.clientX }; try { c.setPointerCapture(e.pointerId); } catch (err) {} });
   c.addEventListener("pointermove", e => {
     if (!p || !run) return;
     if (!p.dashed && e.clientX - p.sx > 45 && Math.abs(e.clientY - p.y) < 70) { p.dashed = true; swingDash(); }
   });
-  const end = e => { downs.delete(e.pointerId); if (downs.size) return; if (run && !tapMode()) swingHold(false); p = null; };
+  const end = e => { downs.delete(e.pointerId); touchDown = downs.size > 0; if (downs.size) return; if (run && !tapMode()) swingHold(false); p = null; };
   c.addEventListener("pointerup", end);
   c.addEventListener("pointercancel", end);
   // Leaving the page or pausing forgets any finger that was down.
   // A run in play pauses first and keeps hold of its light (letting go here used to drop you mid-swing,
   // so you came back falling); anything else just lets go.
-  const away = () => { downs.clear(); p = null; if (!run) return; if (runAutoPause()) { run.hold = false; run.grabBuf = 0; run.kHold = false; } else swingHold(false); };
+  const away = () => { downs.clear(); touchDown = false; p = null; if (!run) return; if (runAutoPause()) { run.hold = false; run.grabBuf = 0; run.kHold = false; } else swingHold(false); };
   window.addEventListener("blur", away);
   document.addEventListener("visibilitychange", () => { if (document.hidden) away(); });
   window.addEventListener("keydown", e => { if (screen === "run" && e.key === " ") e.preventDefault(); });

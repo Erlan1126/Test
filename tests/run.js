@@ -360,6 +360,8 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
           await new Promise(r => setTimeout(r, 2000)); o.theNextRushBossWaitsPausedInTheBackground = run !== R && run.rush && run.paused === true && !$("runPause").hidden; delete document.hidden; $("runPause").hidden = true; }
         if (b10) S.best[10] = b10; if (b20) S.best[20] = b20; else delete S.best[20]; if (b30) S.best[30] = b30; else delete S.best[30]; if (a20) S.att[20] = a20; else delete S.att[20];
         { const near = () => { run.dist = 650 * RUN.M; run.inv = 9; runUpdate(1 / 60); return run.ev; }; startRun({}); const normal = !!near(); startRun({ free: true }); o.freeSwingHasNoHeartOfTheDark = normal && run.free && !near(); }
+        { const r0 = runSave(), td = r0.tutDone; r0.tutDone = false; startStage(1); const R = run; let seen = ""; for (let q = 0; q < 600 && R.tut === 1; q++) { runUpdate(1 / 60); if (R.tutNow) { seen = R.tutText; break; } }
+          o.theFirstLessonSaysTapWhenNoFingerIsDown = R.tut === 1 && seen === "Tap now!"; r0.tutDone = td; }
         run = null; showTitle(); return o;
       });
       for (const [k, v] of Object.entries(a6)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
