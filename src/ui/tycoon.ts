@@ -52,6 +52,7 @@ import { CLOSE_ZOOM, pickTags, type TagIn, type TagKind } from "../logic/tags";
 import { cleanCityName } from "../logic/save";
 import { bestAffordable, gateOpen, nextGateHall, visitorMayCome, VIP_STAY_MS } from "../logic/gates";
 import { hallUpgradeReady, nextStepLead } from "../logic/levelup";
+import { starterCaption } from "../logic/firstlook";
 import { openPay, rateView } from "../logic/tycoon";
 import { townText } from "../logic/townname";
 import { askCash, askDone, askProgress, collectAsk, newAsk, saveGoal, secondsTo, skipPrice, skipWait } from "../logic/asks";
@@ -278,6 +279,9 @@ export class TycoonUI {
   private labelsDirty = false;
   /** The first visit's close look at the starter tower runs until this time. */
   private frameUntil = 0;
+  /** The close-up on now is the first look at the town (or "See my tower"): the only one
+   *  that captions the first building. Ends with that close-up. */
+  private firstLook = false;
   /** A brand-new city game's quick start (see quickStart): the pointing hand waits for the
    *  camera to settle (`handAt`), and the first sale's big moment is still to come. */
   private quick = false;
@@ -637,6 +641,7 @@ export class TycoonUI {
       // neighbor's arrival and Mayor Pip's note, and until the neighbor reaches the cart; a
       // revisit just looks for a moment.
       this.frameUntil = Math.max(this.frameUntil, Date.now() + (intro ? 180000 : 4000));
+      this.firstLook = true;
       this.render();
       if (intro && HAS_CITY && this.save.tycoon.tips === 0) this.quickStart();
       else if (intro) {
@@ -1487,7 +1492,8 @@ export class TycoonUI {
     this.put($("tcy-events"), gold || ($("ty-events").querySelector(".boom")?.outerHTML ?? ""));
     // The player's first tower has its own bubble (a caption during the first look at it).
     // (Not in a quick start's first steps: the one thing to read there is the Coffee Cart.)
-    const cap = live.frame && !(this.quick && ty.tips < 3);
+    if (!live.frame) this.firstLook = false;
+    const cap = starterCaption({ framing: live.frame, firstLook: this.firstLook, quick: this.quick, tips: ty.tips });
     const starterTag = s.cafe.starter ? `<button type="button" class="tag bub starter${cap ? " sel" : ""}" data-tag="starter" data-i="-1" data-h="-1" data-k="info"${cap ? ` data-pin="1"` : ""}><span class="tag-ico">🏢</span>${cap ? `<b>${esc(HAS_CITY && s.profile.towers === 0 ? t("Your first building!") : t("Your first tower!"))}</b>` : ""}</button>` : "";
     // The block's project spots: a dashed preview while on offer (tap to choose), an icon once open.
     // (Once a project is open, the scene itself shows it: no bubble.)
