@@ -223,6 +223,9 @@ export class Renderer3D {
   /** Getting the first island's shaders ready before showing it (see updateIsland). */
   private compiling = false;
   private precompiled = false;
+  /** The tower's floor shaders, prepared once the first frame is up (see updateTower). */
+  private warmLater: (() => void) | null = null;
+  private shownAt = 0;
   /** Buildaroo at launch: the town waits (until this time) for the artist-made models. */
   private kitWaitUntil = 0;
   private kitWaiting = false;
@@ -405,10 +408,53 @@ export class Renderer3D {
     const c = document.createElement("canvas");
     c.width = this.canvas.width; c.height = this.canvas.height;
     const g = c.getContext("2d")!;
-    this.gl.render(this.scene, this.cam);
+    // (Drawn the way the screen is, through the colour grade when it's on: a plain draw to
+    // the screen needs its own variant of every shader, dozens compiled just for the picture.)
+    this.present();
     g.drawImage(this.gl.domElement, 0, 0, c.width, c.height);
     g.drawImage(this.canvas, 0, 0);
     return c;
+  }
+
+  /** Runs fn (preparing shaders) with the image the frame is really drawn into bound: the
+   *  glow and grade passes' off-screen image unless direct(). Shaders prepared against the
+   *  screen are a different variant (tone mapping, colour space) that a graded frame never
+   *  uses, so preparing them that way only doubled the work. */
+  private forTarget<T>(fn: () => T): T {
+    const prev = this.gl.getRenderTarget();
+    if (!this.direct()) this.gl.setRenderTarget(this.composer.readBuffer);
+    try { return fn(); } finally { this.gl.setRenderTarget(prev); }
+  }
+  /** Before the very first frame: every shader that frame needs is handed to the graphics
+   *  driver in one go, then the frame is drawn. (Left to the draw, each shader is prepared
+   *  and waited for in turn; handed over together, the driver can work on them side by side,
+   *  which took about a third off the first frame's wait on a slow phone.) Only what that
+   *  frame shows: hidden things and things out of view are set aside meanwhile, so nothing
+   *  extra is prepared at launch; they get theirs when they first show, as before. */
+  private prepareFirstFrame(): void {
+    const cam = this.cam;
+    this.scene.updateMatrixWorld();
+    cam.updateMatrixWorld();
+    const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const aside: [THREE.Object3D, THREE.Object3D, number][] = [];
+    const walk = (o: THREE.Object3D): void => {
+      for (let i = o.children.length - 1; i >= 0; i--) {
+        const c = o.children[i], m = c as THREE.Mesh;
+        const outOfView = (m.isMesh || (c as THREE.Points).isPoints || (c as THREE.Line).isLine) && !c.children.length && c.frustumCulled && !view.intersectsObject(c);
+        if (!c.visible || outOfView) { aside.push([o, c, i]); o.children.splice(i, 1); } else walk(c);
+      }
+    };
+    walk(this.scene);
+    try { this.forTarget(() => this.gl.compile(this.scene, cam)); } catch { /* best effort: the draw prepares the rest */ }
+    // (Put back exactly where they were, parents and order unchanged.)
+    for (let k = aside.length - 1; k >= 0; k--) { const [p, c, i] = aside[k]; p.children.splice(i, 0, c); }
+  }
+  /** Whether the frame is drawn straight to the screen (no glow or grade passes). */
+  private direct(): boolean { return this.low || (!HAS_CITY && this.env.nf < 0.12); }
+  /** Draws the scene to the screen, through the glow and grade passes unless direct(). */
+  private present(): void {
+    if (this.direct()) this.gl.render(this.scene, this.cam);
+    else this.composer.render();
   }
 
   resize(low: boolean, scale = 1): void {
@@ -819,19 +865,21 @@ export class Renderer3D {
     // By day the glow barely shows, so it's skipped there: a cheaper frame.
     // (Buildaroo's town keeps its final grade by day too on high graphics: the colour grade
     // and the tilt-shift are part of its look. The glow pass only runs at night.)
-    if (this.low || (!HAS_CITY && env.nf < 0.12)) this.gl.render(this.scene, this.cam);
-    else {
+    if (!this.direct()) {
       this.bloom.enabled = env.nf >= 0.12;
       // Subtle by day (only sun glints), stronger at night when windows glow.
       this.bloom.strength = 0.12 + env.nf * 0.16;
       this.bloom.threshold = lerp(0.95, 0.88, env.nf);
-      this.composer.render();
     }
+    if (!this.shown) this.prepareFirstFrame();
+    this.present();
     if (this.oldIsland) { disposeTree(this.oldIsland); this.oldIsland = null; }
     this.drawOverlay(dt, f);
     // Show the scene only once its first complete frame is drawn, so the island, camera and
     // layout never appear half-set-up.
-    if (!this.shown) { this.shown = true; requestAnimationFrame(() => document.body.classList.add("scene-ready")); }
+    if (!this.shown) { this.shown = true; this.shownAt = performance.now(); requestAnimationFrame(() => document.body.classList.add("scene-ready")); }
+    // The tower's floor shaders: a few seconds after the scene is up, or as a game starts.
+    else if (this.warmLater && (f.shot === "play" || performance.now() - this.shownAt > 4000)) { const w = this.warmLater; this.warmLater = null; w(); }
   }
 
   /** The glass reflects the real sky: rebuilt as the sky changes color with height. */
@@ -961,6 +1009,10 @@ export class Renderer3D {
   // ---------- Island and skyline ----------
 
   private updateIsland(f: Frame): void {
+    // (Buildaroo is always in its town, where the tower game's island is never shown: it
+    // isn't built at all. Building it and preparing its shaders cost old phones a few
+    // seconds at every launch, for an island nobody saw. See inTown.)
+    if (HAS_CITY) return;
     const key = `${f.theme.id}|${f.islandLevel}|${f.city.join()}|${JSON.stringify(f.place ?? {})}`;
     if (key === this.islandKey) return;
     this.islandKey = key;
@@ -986,7 +1038,7 @@ export class Renderer3D {
       this.compiling = true;
       const done = () => { this.compiling = false; };
       setTimeout(done, 4000); // never wait longer than this
-      this.gl.compileAsync(this.scene, this.cam).then(done, done);
+      this.forTarget(() => this.gl.compileAsync(this.scene, this.cam)).then(done, done);
     }
   }
 
@@ -1885,7 +1937,12 @@ export class Renderer3D {
     if (key !== this.towerKey) {
       this.towerKey = key;
       this.clearTower();
-      this.warmUp(f);
+      // (Before the first frame it waits: the scene's own shaders come first, and the tower's
+      // floors aren't needed until a game starts. Buildaroo never shows this tower (see
+      // inTown), so there's nothing to prepare there.)
+      const skin = f.skin;
+      if (HAS_CITY) this.warmLater = null;
+      else if (this.shown) this.warmUp(skin); else this.warmLater = () => this.warmUp(skin);
     }
     const covered = this.chunks.length * CHUNK + this.tail.length;
     const lastBuilt = this.tail.length ? this.tail[this.tail.length - 1].floor : this.chunks.length ? this.chunks[this.chunks.length - 1].floors[CHUNK - 1] : null;
@@ -1946,12 +2003,12 @@ export class Renderer3D {
   /** Prepares everything a tower in this skin can show (every floor kind's look, the
    *  see-through foggy floor, falling pieces) before play, so the first gold or icy floor
    *  doesn't freeze the game for a moment while the phone gets its shaders ready. */
-  private warmUp(f: Frame): void {
+  private warmUp(skin: Frame["skin"]): void {
     const g = new THREE.Group(), box = new THREE.BoxGeometry(0.01, 0.01, 0.01);
     box.addGroup(0, box.index!.count, 0);
     const kinds: FloorKind[] = ["normal", "gold", "ice", "garden", "shrink", "magnet", "ghost"];
     for (const kind of kinds) {
-      const look = lookFor(f.skin, kind), mats = this.floorMats(look, kind);
+      const look = lookFor(skin, kind), mats = this.floorMats(look, kind);
       g.add(new THREE.Mesh(box, [mats.wall, mats.roof]));
       const see = [mats.wall.clone(), mats.roof.clone()];
       see.forEach((m, i) => { m.transparent = true; this.addFx(m, i === 0 ? "wall" : "roof"); });
@@ -1961,7 +2018,8 @@ export class Renderer3D {
     }
     g.position.set(0, -500, 0);
     this.scene.add(g);
-    try { this.gl.compile(this.scene, this.cam); } catch { /* best effort */ }
+    // (Only these, lit like the scene: the rest of the scene already has its shaders.)
+    try { this.forTarget(() => this.gl.compile(g, this.cam, this.scene)); } catch { /* best effort */ }
     this.scene.remove(g);
     // The extra materials are kept (not thrown away) until the next skin: throwing one away
     // would also throw away the ready shader it was made for.

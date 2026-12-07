@@ -117,8 +117,22 @@ const BLOCK_R = 0.75;
 const LOT_W = 4.4;
 const lotSlab = (): THREE.BufferGeometry => roundSlab(LOT_W, LOT_W, BLOCK_R - 0.1 - (C - ROAD * 2 - 0.16 - LOT_W) / 2, 0.06);
 
+/** Slabs already made, by size (and graphics level): a town has hundreds of curbs, sidewalks
+ *  and lot lawns, nearly all of a handful of sizes, and making each one afresh (an extruded
+ *  outline) was a good part of the wait while a town was built. Each caller gets its own copy. */
+const slabCache = new Map<string, THREE.BufferGeometry>();
 /** A flat slab with rounded corners, w by d, h thick, lying on y = 0..h (centered). */
 function roundSlab(w: number, d: number, r: number, h: number): THREE.BufferGeometry {
+  const key = `${w}|${d}|${r}|${h}|${gfxLow() ? 1 : 0}`;
+  let geo = slabCache.get(key);
+  if (!geo) {
+    geo = new THREE.BufferGeometry().copy(makeRoundSlab(w, d, r, h));
+    if (slabCache.size > 400) slabCache.clear();
+    slabCache.set(key, geo);
+  }
+  return geo.clone();
+}
+function makeRoundSlab(w: number, d: number, r: number, h: number): THREE.BufferGeometry {
   const x = w / 2, z = d / 2, rr = Math.min(r, x, z);
   const sh = new THREE.Shape();
   // (The straight sides have points along them too, so a slab can be bent to follow a

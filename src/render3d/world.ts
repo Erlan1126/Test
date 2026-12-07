@@ -483,12 +483,16 @@ export function buildIsland(o: IslandOptions): { group: THREE.Group; anim: Islan
  *  little darker toward its foot, so buildings, trees and props sit on the ground instead of
  *  floating on it. `base` is the ground's height in the merged root's own space. */
 function groundShade(m: THREE.Material, base: number): void {
+  // (The ground's height is a uniform, not written into the shader: towns at different
+  // heights then share one shader instead of each needing its own, compiled at launch.)
+  const at = { value: new THREE.Vector2(Number(base.toFixed(3)), Number((base + 0.65).toFixed(3))) };
   m.onBeforeCompile = s => {
+    s.uniforms.uGsAt = at;
     s.vertexShader = "varying float vGsY; varying float vGsV;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vGsY = position.y; vGsV = abs(normal.y);");
-    s.fragmentShader = "varying float vGsY; varying float vGsV;\n" + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-    if (vGsV < 0.5) diffuseColor.rgb *= mix(0.7, 1.0, smoothstep(${base.toFixed(3)}, ${(base + 0.65).toFixed(3)}, vGsY));`);
+    s.fragmentShader = "uniform vec2 uGsAt; varying float vGsY; varying float vGsV;\n" + s.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+    if (vGsV < 0.5) diffuseColor.rgb *= mix(0.7, 1.0, smoothstep(uGsAt.x, uGsAt.y, vGsY));`);
   };
-  m.customProgramCacheKey = () => "gs" + base.toFixed(3);
+  m.customProgramCacheKey = () => "gs";
 }
 
 /** Every mesh that stands up off the ground casts a shadow (flat paving and lawns don't, and

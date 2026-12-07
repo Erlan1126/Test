@@ -101,6 +101,7 @@ import { spinAdLeft, spinFree, spinOpen } from "../logic/spin";
 import { AdventCalendar } from "./advent";
 import { adventOn, adventReady } from "../logic/advent";
 import { gameNow } from "../data/season";
+import { afterScene } from "./sceneready";
 
 export interface TycoonHost {
   readonly save: SaveData;
@@ -603,15 +604,16 @@ export class TycoonUI {
     tick(this.save);
     this.inCity = true;
     // A rank the town reached while away (or with this update) is celebrated on the way in.
-    window.setTimeout(() => this.checkRank(), 2500);
-    window.setTimeout(() => this.neighborNote(), 6000);
+    // (Counted from when the town is first on screen: see afterScene.)
+    afterScene(2500, () => this.checkRank());
+    afterScene(6000, () => this.neighborNote());
     // The very first picture of the town ("then"), once the first tower stands in it and the
     // camera has settled.
-    window.setTimeout(() => {
+    afterScene(5000, () => {
       const s = this.save;
       // (Players who update mid-game get today's town as the picture of the rank they're at.)
       if (this.inCity && s.cafe.starter && !Object.keys(loadMemories()).length && !openModalEl() && !document.body.classList.contains("tabs-open")) saveMemory(townRank(s), this.host.townPicture());
-    }, 5000);
+    });
     // A brand-new company opens with a bang: everything earns more for its first minutes.
     // (A brand-new company's grand opening starts with its first sale: see doAct.)
     if (this.save.tycoon.tips > 0 && startOpening(this.save)) { this.host.persist(); setTimeout(() => toast(t("🎉 Grand opening! Everything earns ×{n} for {m} minutes", { n: OPENING_MULT, m: OPENING_MINUTES })), 1500); }
