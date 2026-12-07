@@ -44,6 +44,10 @@ import { DISTRICT_WALK, districtLot, mergeKitModel } from "./districtdecor";
 import { capFor } from "../data/townhall";
 import { hallNeed } from "../logic/tycoon";
 import { gfxLow, lowPts, lowSeg } from "./quality";
+import { addCitizens, lifeStill, type FootState, type FootWays } from "./citizens";
+import { mustStop } from "./traffic";
+import { addSteam } from "./shopfx";
+import { addTownBalloons, townBalloons } from "./skylife";
 import { STREET, softLawn, toyAsphalt, toyPaving } from "./streetlook";
 import { cliffRock, cliffStrata } from "./cliff";
 
@@ -2954,7 +2958,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     grp("hotel", [[itemGeo.case, mats.c("#4f6bff", 0.5)], [itemGeo.handle, mats.c("#2a2f4a", 0.5)]]);
     return m;
   };
-  for (const { l, i } of [...shopLots].sort((a, b) => b.l.s - a.l.s).slice(0, 4)) {
+  // (The pizza place and the cinema always draw a line when they're open: that's where people queue.)
+  const queueFirst = (l: BizLot) => l.s + (l.id === "pizza" || l.id === "cinema" ? 4 : 0);
+  for (const { l, i } of [...shopLots].sort((a, b) => queueFirst(b.l) - queueFirst(a.l)).slice(0, 4)) {
     const n = Math.min(5, Math.round((1 + l.s) * (0.35 + busy * 0.75)));
     if (n < 1) continue;
     queues.push({ id: l.id, i, ps: Array.from({ length: n }, (_, k) => { const p = makePerson(shirts[(k * 2 + i) % shirts.length]); life.add(p); return p; }) });
@@ -3105,21 +3111,22 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   for (const [x, z] of ALL) for (const [i, j] of [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]] as [number, number][]) if (exits(i, j).length && !nodes.some(n => n[0] === i && n[1] === j)) nodes.push([i, j]);
   const starts: { i: number; j: number; d: [number, number] }[] = [];
   for (const [i, j] of nodes) for (const d of exits(i, j)) starts.push({ i, j, d });
-  // (Low graphics: a third fewer cars on the streets.)
-  const nCars = Math.min(Math.round((5 + busy * 11) * (gfxLow() ? 0.67 : 1)), starts.length);
+  // (Low graphics: a third fewer cars on the streets. A bigger grid gets a few more, so its
+  // streets don't look empty, at most 26; not in low graphics, which keeps its old count.)
+  const nCars = Math.min(Math.round(Math.min(26, 5 + busy * 11 + (gfxLow() ? 0 : starts.length * 0.035)) * (gfxLow() ? 0.67 : 1)), starts.length);
   // (At rush hour a few more cars join in: they wait, hidden, the rest of the day.)
   const nRush = HAS_CITY ? Math.min(Math.round(3 + busy * 5), Math.max(0, starts.length - nCars)) : 0;
   const traffic = starts.length ? Array.from({ length: nCars + nRush }, (_, k) => {
     const rush = k >= nCars, st0 = starts[rush ? Math.floor(((k - nCars + 0.5) * starts.length) / Math.max(1, nRush) + 1) % starts.length : Math.floor((k * starts.length) / nCars)];
     const v = makeCar(BODY[(k + 5) % BODY.length], k % 4 === 1);
-    return { v, i: st0.i, j: st0.j, d: st0.d, seg: street(st0.i, st0.j, st0.d), turn: false, u: (k % 3) * 0.3, sp: 1.15 + (k % 4) * 0.15, wait: 0, ahead: new THREE.Vector3(), lane: LANE, big: false, rush };
+    return { v, i: st0.i, j: st0.j, d: st0.d, seg: street(st0.i, st0.j, st0.d), turn: false, u: (k % 3) * 0.3, sp: 1.15 + (k % 4) * 0.15, wait: 0, ahead: new THREE.Vector3(), lane: LANE, big: false, rush, held: false };
   }) : [];
   // City buses: the first once the town has a few hundred people, more as it fills up. They
   // go slower than the cars, and the cars keep a longer gap behind them.
   const nBus = !starts.length || !HAS_CITY ? 0 : busy > 0.9 ? 3 : busy > 0.6 ? 2 : busy > 0.25 ? 1 : 0;
   for (let k = 0; k < nBus; k++) {
     const st0 = starts[Math.floor(((k + 0.5) * starts.length) / nBus + 3) % starts.length];
-    traffic.push({ v: makeBus(k), i: st0.i, j: st0.j, d: st0.d, seg: street(st0.i, st0.j, st0.d), turn: false, u: 0.5, sp: 0.85, wait: 0, ahead: new THREE.Vector3(), lane: LANE, big: true, rush: false });
+    traffic.push({ v: makeBus(k), i: st0.i, j: st0.j, d: st0.d, seg: street(st0.i, st0.j, st0.d), turn: false, u: 0.5, sp: 0.85, wait: 0, ahead: new THREE.Vector3(), lane: LANE, big: true, rush: false, held: false });
   }
   const segAt = (sg: Seg, u: number, out: THREE.Vector3, dir: THREE.Vector3) => {
     const m = 1 - u;
@@ -3154,6 +3161,51 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     life.add(p);
     return { p, i: st0.i, j: st0.j, d: st0.d, seg: street(st0.i, st0.j, st0.d, FOOT), turn: false, u: (k % 5) * 0.2, sp: 0.32 + (k % 4) * 0.05, lane: FOOT, ph: k * 1.7 };
   }) : [];
+  // The citizens (citizens.ts): more people on these sidewalks, residents walking home, and
+  // people out in the parks and round the fountain. They walk the same sidewalks as above.
+  const foot: FootWays | null = starts.length ? {
+    spawn: (k, near) => {
+      let st0 = starts[((k % starts.length) + starts.length) % starts.length];
+      if (near) { let bd = Infinity; for (const s0 of starts) { const v = nodeXZ(s0.i, s0.j), dd = (v.x - near.x) ** 2 + (v.z - near.z) ** 2 + Math.random() * 6; if (dd < bd) { bd = dd; st0 = s0; } } }
+      return { i: st0.i, j: st0.j, d: st0.d, seg: street(st0.i, st0.j, st0.d, FOOT), turn: false, u: 0, lane: FOOT };
+    },
+    step: (w: FootState, ds, goal, pos, dir) => {
+      w.u += ds / Math.max(0.3, (w.seg as Seg).len);
+      // (On the way home: at each crossing, the street that heads closest to home, mostly.)
+      const toward = goal ? (opts: [number, number][], i: number, j: number) => {
+        if (Math.random() < 0.15) return undefined;
+        let best: [number, number] | undefined, bd = Infinity;
+        for (const o of opts) { const v = nodeXZ(i + o[0], j + o[1]), dd = (v.x - goal.x) ** 2 + (v.z - goal.z) ** 2; if (dd < bd) { bd = dd; best = o; } }
+        return best;
+      } : undefined;
+      while (w.u >= 1) {
+        w.u -= 1;
+        if (w.turn) { w.seg = street(w.i, w.j, w.d, FOOT); w.turn = false; }
+        else { w.seg = nextLeg(w, toward); w.turn = true; }
+      }
+      segAt(w.seg as Seg, w.u, pos, dir);
+    },
+  } : null;
+  const citizens = addCitizens({
+    parent: life, foot, hall: cafe.hall ?? 1, busy, low: gfxLow(), streets: starts.length,
+    homes: () => homeSpots.filter(h => h.y === 0 && (h.key.startsWith("g:") || h.key.startsWith("t:")) && (cafe.props?.[h.key] ?? 0) >= 1 && (cafe.roles?.[h.key] ?? "home") === "home"),
+    // (The square round the fountain, the parks the player built, then the city's pocket
+    // parks nearest the middle of town, where the player looks.)
+    parks: () => [{ x: pz.x, z: pz.z, r: 1.85 },
+      ...homeSpots.filter(h => h.y === 0 && cafe.roles?.[h.key] === "park" && (cafe.props?.[h.key] ?? 0) >= 1).map(h => ({ x: h.x, z: h.z, r: 1.2 })),
+      ...sightSpots.filter(h => h.y === 0 && h.kind === "park").sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz)).map(h => ({ x: h.x, z: h.z, r: 1.25 }))],
+    doors: () => [...doors.entries()].filter(([id]) => lots.some(l => l.id === id && l.state === "open")).map(([, v]) => ({ x: v.x, z: v.z })),
+  });
+  // Steam from the café's, the bakery's and the pizza place's roofs (shopfx.ts), once they're open.
+  let steam: ReturnType<typeof addSteam> | null = null;
+  const steamNow = () => addSteam(life, (["coffee", "bakery", "pizza"] as const).flatMap(id => {
+    const i = lots.findIndex(l => l.id === id && l.state === "open");
+    if (i < 0 || i >= CELLS.length || !(tops[i] > 0)) return [];
+    const v = lotPoint(i, 0.55, -0.7, new THREE.Vector3());
+    return [{ x: v.x, y: tops[i] + 0.05, z: v.z, s: id === "coffee" ? 0.8 : 1 }];
+  }), gfxLow());
+  // Hot-air balloons drifting over a bigger town (skylife.ts).
+  const balloons = addTownBalloons(life, cx, cz, Math.max(6, ...hull.map(p => Math.hypot(p[0] - cx, p[1] - cz))), townBalloons(cafe.hall ?? 1, gfxLow()));
   // The holiday parade's route (render3d/parade.ts): a long walk through the town's streets,
   // near the middle of the road, straight on where it can, never down the same street twice.
   // Tried from every street end: of the walks long enough, the one that keeps nearest the
@@ -3218,6 +3270,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
   let paradeQuiet = false;
   const tPos = new THREE.Vector3(), tDir = new THREE.Vector3(), tGap = new THREE.Vector3();
   let rushNow = isRushHour(), rushAt = 0;
+  const crossWays = new Map<number, number>();
   const trafficLive = (dt: number) => {
     const now = performance.now();
     if (now - rushAt > 30e3) { rushAt = now; rushNow = isRushHour(); }
@@ -3227,15 +3280,25 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       if (c.rush) { c.v.visible = rushNow; if (!rushNow) continue; }
       if (!c.v.visible) c.v.visible = true;
       // Wait for the car in front (but never forever, so two cars can't block each other).
-      let blocked = false;
+      let blocked = false, behindHeld = false;
       for (const o of traffic) {
         if (o === c || (o.rush && !rushNow)) continue;
         tGap.copy(o.v.position).sub(c.v.position);
         const ahead = tGap.x * c.ahead.x + tGap.z * c.ahead.z, side = Math.abs(tGap.x * c.ahead.z - tGap.z * c.ahead.x);
-        if (ahead > 0.05 && ahead < 0.95 + (o.big ? 0.45 : 0) + (c.big ? 0.45 : 0) && side < 0.32) { blocked = true; break; }
+        if (ahead > 0.05 && ahead < 0.95 + (o.big ? 0.45 : 0) + (c.big ? 0.45 : 0) && side < 0.32) { blocked = true; behindHeld = o.held && o.ahead.dot(c.ahead) > 0.7; break; }
       }
-      if (blocked && c.wait < 1.6) { c.wait += dt; continue; }
+      // (Queued behind a car waiting at a red light, going the same way: wait as long as it
+      // does. Only the same way, so two cars in a crossing can never wait for each other.)
+      c.held = blocked && behindHeld;
+      if (blocked && (behindHeld || c.wait < 1.6)) { c.wait += dt; continue; }
       c.wait = 0;
+      // A red light at the crossing ahead: wait at the stop line (traffic.ts).
+      if (!c.turn && c.u + (c.sp * dt) / Math.max(0.3, c.seg.len) >= 1) {
+        const ni = c.i + c.d[0], nj = c.j + c.d[1], nk = ni * 1000 + nj;
+        let ways = crossWays.get(nk);
+        if (ways === undefined) { ways = exits(ni, nj).length; crossWays.set(nk, ways); }
+        if (mustStop(ni, nj, c.d, now / 1000, ways, isRound(ni, nj))) { c.held = true; continue; }
+      }
       c.u += (c.sp * dt) / Math.max(0.3, c.seg.len);
       while (c.u >= 1) {
         c.u -= 1;
@@ -3257,9 +3320,9 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       }
       segAt(w.seg, w.u, tPos, tDir);
       const sw = Math.sin(t * 9 + w.ph);
-      w.p.position.set(tPos.x, 0.2 + Math.abs(sw) * 0.04, tPos.z);
+      w.p.position.set(tPos.x, 0.2 + (dt ? Math.abs(sw) * 0.04 : 0), tPos.z);
       w.p.rotation.y = Math.atan2(tDir.x, tDir.z);
-      w.p.rotation.z = sw * 0.08;
+      w.p.rotation.z = dt ? sw * 0.08 : 0;
     }
   };
   // ---- Town ranks (data/ranks.ts): as the company grows, the town itself changes for good ----
@@ -4727,7 +4790,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
     return r.mesh.visible;
   };
   const tmp = new THREE.Vector3(), dir = new THREE.Vector3();
-  let last = 0;
+  let last = 0, lifeT = 0;
   const look: Partial<TownLook> = {};
   const tmpV = new THREE.Vector3();
   const lampW = lampAt.map(() => new THREE.Vector3());
@@ -4776,19 +4839,26 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
       showSign(live.selHome ? saleBoards.get(live.selHome) ?? null : null, live.selRole ?? "");
       const dt = Math.min(0.1, last ? t - last : 0.016);
       last = t;
+      // Less motion: the town's life (people, traffic, the tram, birds) stands where it is.
+      const calm = lifeStill();
+      if (!calm) lifeT = t;
+      const tl = lifeT, dtl = calm ? 0 : dt;
       fx.time.value = t;
       // Lamps and the shoreline in world space (the town moves as the camera changes islands).
       g.updateWorldMatrix(true, false);
       lampAt.forEach((v, k) => lampW[k].copy(v).applyMatrix4(g.matrixWorld));
       fx.lamps(lampW);
       fx.shore(tmpV.set(0, 0, zShore).applyMatrix4(g.matrixWorld).z);
-      flockLive(t);
-      for (const f of townTicks) f(t, night);
+      flockLive(tl);
+      for (const f of townTicks) f(tl, night);
+      citizens.tick(tl, dtl, night);
+      (steam ??= steamNow()).tick(tl, night);
+      balloons(tl, calm);
       for (const it of islets) { it.o.position.y = it.y + Math.sin(t * 0.5 + it.k * 2) * 0.12; it.o.rotation.y = Math.sin(t * 0.2 + it.k) * 0.08; }
       winMat.emissiveIntensity = 0.05 + night * 0.9;
       for (const m of towerGlass) m.emissiveIntensity = 0.05 + night * 0.9;
       lampMat.emissiveIntensity = 0.2 + night * 2.2;
-      bulb.emissiveIntensity = 0.5 + night * 1.5 + Math.sin(t * 8) * 0.25;
+      bulb.emissiveIntensity = 0.5 + night * 1.5 + (calm ? 0 : Math.sin(t * 8) * 0.15 + (Math.floor(t * 2.5) % 2 ? 0.3 : -0.1));
       for (const m of signs) m.emissiveIntensity = 0.15 + night * 0.9;
       for (const b of beacons) {
         (b.material as THREE.MeshBasicMaterial).opacity = Math.max(0, night - 0.3) * 0.1;
@@ -4869,18 +4939,18 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         if (k >= 0 && k < 1) { g.userData.moving = true; const y = breath(k, 0.05), w = keepVolume(y); lg.scale.set(w, y, w); }
         else lg.scale.set(1, 1, 1);
       }
-      shopperLive(dt);
+      shopperLive(dtl);
       // People stroll round the town; cars drive the outer street.
       for (const w of walkers) {
-        w.u = (w.u + w.v * dt + 1) % 1;
+        w.u = (w.u + w.v * dtl + 1) % 1;
         walkPath.at(w.u, tmp, dir);
-        w.p.position.set(tmp.x, 0.2 + Math.abs(Math.sin(t * 9 + w.u * 50)) * 0.04, tmp.z);
+        w.p.position.set(tmp.x, 0.2 + Math.abs(Math.sin(tl * 9 + w.u * 50)) * 0.04, tmp.z);
         w.p.rotation.y = Math.atan2(dir.x, dir.z) + (w.v < 0 ? Math.PI : 0);
-        w.p.rotation.z = Math.sin(t * 9 + w.u * 50) * 0.08;
+        w.p.rotation.z = Math.sin(tl * 9 + w.u * 50) * 0.08;
       }
-      trafficLive(Math.min(0.1, dt));
+      trafficLive(Math.min(0.1, dtl));
       for (const c of cars) {
-        c.u = (c.u + c.sp * dt) % 1;
+        c.u = (c.u + c.sp * dtl) % 1;
         carPath.at(c.u, tmp, dir);
         c.v.position.set(tmp.x, 0.04, tmp.z);
         c.v.rotation.y = Math.atan2(dir.x, dir.z);
@@ -4891,8 +4961,8 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         if (!d) continue;
         const lp = lotPos(q.i);
         q.ps.forEach((p, k) => {
-          const along = 0.45 + k * 0.32, sway = Math.sin(t * 1.3 + k * 1.7) * 0.03;
-          p.position.set(d.x + Math.sin(lp.a) * along + Math.cos(lp.a) * (0.5 + sway), 0.2 + Math.abs(Math.sin(t * 2 + k)) * 0.015, d.z + Math.cos(lp.a) * along - Math.sin(lp.a) * (0.5 + sway));
+          const along = 0.45 + k * 0.32, sway = Math.sin(tl * 1.3 + k * 1.7) * 0.03;
+          p.position.set(d.x + Math.sin(lp.a) * along + Math.cos(lp.a) * (0.5 + sway), 0.2 + Math.abs(Math.sin(tl * 2 + k)) * 0.015, d.z + Math.cos(lp.a) * along - Math.sin(lp.a) * (0.5 + sway));
           p.rotation.y = lp.a + Math.PI * 1.5;
         });
       }
@@ -4902,7 +4972,7 @@ export function buildBizCity(lots: BizLot[], st: BizStyle = DEFAULT_STYLE, grown
         p.visible = ri >= 0 && ri < CELLS.length;
         if (!p.visible) return;
         const d = doors.get(live.rush)!, lp = lotPos(ri), side = (k - 4.5) * 0.3;
-        p.position.set(d.x + Math.cos(lp.a) * side + Math.sin(lp.a) * (k % 3) * 0.25, 0.2 + Math.abs(Math.sin(t * 12 + k)) * 0.12, d.z - Math.sin(lp.a) * side + Math.cos(lp.a) * (k % 3) * 0.25);
+        p.position.set(d.x + Math.cos(lp.a) * side + Math.sin(lp.a) * (k % 3) * 0.25, 0.2 + Math.abs(Math.sin(tl * 12 + k)) * 0.12, d.z - Math.sin(lp.a) * side + Math.cos(lp.a) * (k % 3) * 0.25);
         p.rotation.y = lp.a + Math.PI;
       });
       if (lotRing(rush, live.rush)) { rush.m.opacity = 0.45 + Math.sin(t * 6) * 0.2; rush.mesh.scale.setScalar(1 + Math.sin(t * 3) * 0.05); }
