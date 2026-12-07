@@ -222,6 +222,11 @@ function show(chapter: string, text: string, goals: string, reward: string, butt
   $("mayor-reward").hidden = !reward;
   const ok = $<HTMLButtonElement>("mayor-ok");
   ok.textContent = button;
+  // A card that only closes (the residents list, a resident with no wish) gets a quiet
+  // button: the bright pink one is kept for an action.
+  const quiet = button === t("Close");
+  ok.classList.toggle("btn-primary", !quiet);
+  ok.classList.toggle("btn-secondary", quiet);
   ok.onclick = () => { $("mayor").hidden = true; onOk(); };
   $("mayor").hidden = false;
   ok.focus();

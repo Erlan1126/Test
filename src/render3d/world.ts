@@ -519,7 +519,7 @@ export function slimGeometry(geo: THREE.BufferGeometry, keepUv: boolean): void {
   }
 }
 
-const MERGE_KEEP = ["position", "normal", "uv"] as const;
+const MERGE_KEEP = ["position", "normal", "uv", "tone"] as const;
 
 export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
   root.updateMatrixWorld(true);
@@ -578,9 +578,12 @@ export function mergeStatic(root: THREE.Object3D, groundAt?: number): void {
     if (tint) {
       c.copy(mat.color);
       const col = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      // (A piece may carry its own shading per vertex, "tone": roof tiles, stripes. See toykit.ts.)
+      const tn = geo.attributes.tone;
+      for (let i = 0; i < n; i++) { const t = tn ? tn.getX(i) : 1; col[i * 3] = c.r * t; col[i * 3 + 1] = c.g * t; col[i * 3 + 2] = c.b * t; }
       geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     }
+    if (geo.attributes.tone) geo.deleteAttribute("tone");
     gr.geos.push(geo);
     remove.push(m);
   };
