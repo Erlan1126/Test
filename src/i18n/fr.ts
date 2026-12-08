@@ -3634,4 +3634,9 @@ export const FR: Record<string, string> = {
   "Residents and their wishes": "Les habitants et leurs souhaits",
   "Town moments": "Moments en ville",
   "💬 {name} has a wish! Tap the bubble over their home.": "💬 {name} a un souhait ! Touche la bulle au-dessus de sa maison.",
+  "See you tomorrow?": "À demain ?",
+  "Tomorrow there's a new daily tower, fresh missions and a bigger daily gift. Want a nudge?": "Demain, une nouvelle tour du jour, de nouvelles missions et un cadeau quotidien plus gros. On te prévient ?",
+  "your play streak needs today's tower": "ta série a besoin de la tour du jour",
+  "Once a day at {time}, only on days you haven't played. Change it any time from the 🔥 streak button.": "Une fois par jour à {time}, seulement les jours où tu n'as pas joué. Modifiable à tout moment avec le bouton 🔥 de série.",
+  "Yes, remind me at {time}": "Oui, préviens-moi à {time}",
 };

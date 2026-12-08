@@ -107,6 +107,14 @@ server. To turn it on, from this folder: `npx wrangler deploy`.
 new installs, day-1 and day-7 returns, first-session steps, purchases per pack and ads
 watched per spot. Without the secret the address answers "not found". (See docs/GROWTH_PLAN.md.)
 
+Add `&game=skyrise` (or `&game=buildaroo`) to see one game alone: both send to this server,
+so without it their numbers mix. A cohort only counts installs whose day 1 (or day 7) is over.
+For Skyrise the report also has `gate` (the worldwide-launch rule: day-1 return of 35% or more
+over at least 200 installs), `day1By` (day-1 return split by towers built on day 0 and by
+whether the daily reminder was turned on), `firstSession` (each first-session step as a share
+of new installs, in order) and `medians` (seconds from launch to the first tap on Play, and
+day-0 play time).
+
 The same key also opens `GET /diag/report?days=7`: every distinct error the games sent from
 players' phones in that time (per game and version, how many times, on how many kinds of
 phone, first and last seen) plus frame-rate summaries. The daily fix list
