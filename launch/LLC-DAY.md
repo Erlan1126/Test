@@ -36,8 +36,7 @@ Year, so every day the LLC slips past December 18 costs about a day at the end.
 
 5. **Apple Developer Program, as an Organization** ($99 a year):
    [enroll](https://developer.apple.com/programs/enroll/). It asks for the legal name, the
-   D-U-N-S number, the website (`https://www.bigbrucestudios.com/`, which must be live: see
-   `store/site/README.md`) and a work email on that domain (`support@bigbrucestudios.com`).
+   D-U-N-S number, the website (`https://www.bigbrucestudios.com/`, already live) and a work email on that domain (`support@bigbrucestudios.com`).
    Apple may phone to confirm you can sign for the LLC.
 6. **App Store Connect → Business:** accept the **Paid Apps agreement**, add the bank account
    and the **W-9 tax form** with the EIN. In-app purchases can't be tested until this is done.
@@ -57,8 +56,9 @@ Year, so every day the LLC slips past December 18 costs about a day at the end.
 
 ## Before the soft launch, not tied to the LLC
 
-- Put the studio site online (`store/site/README.md`, about 10 minutes on Cloudflare Pages):
-  both stores check the privacy policy and support links during review.
+- The studio site is live at www.bigbrucestudios.com (Cloudflare Pages). The Site workflow
+  (`.github/workflows/site.yml`) uploads `store/site/` whenever it changes, so the privacy policy
+  stays in step with the game. Both stores check those links during review.
 - The day-1 numbers: `GET /stats/report?game=skyrise` with the studio key (see
   `server/README.md`). The `gate` field says "go" once at least 200 installs have had their
   day 1 and 35% or more came back.
