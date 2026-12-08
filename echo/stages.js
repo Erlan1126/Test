@@ -261,16 +261,44 @@ function showStageCard(won) {
   { const cb = $("stFromCp"); if (cb) cb.hidden = !!(won || !R.cp); }
   runHud();
 }
-// Share: the best moment of the run as a picture, plus a link to race your ghost.
+// The constellation card: the shape your run drew across the sky (every anchor you grabbed, joined
+// by light) over the skyline you woke. Every run draws a different one, and it gives nothing away
+// about the course, so it is safe to post anywhere.
+function constellationCard(R, w = 720, h = 1280) {
+  const pts = (R && R.routeAll) || []; if (pts.length < 3) return null;
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, "#05060f"); sky.addColorStop(0.55, "#121634"); sky.addColorStop(1, "#3a2430"); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  const rs = seeded(pts.length * 31 + 7); g.fillStyle = "#fff"; for (let q = 0; q < 140; q++) { g.globalAlpha = 0.15 + rs() * 0.45; const z = 1 + rs() * 1.6; g.fillRect(rs() * w, rs() * h * 0.62, z, z); } g.globalAlpha = 1;
+  // Fit the route into the upper part of the card, keeping its true shape.
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  // (Width and height are fitted separately: a run is long and low, and its rises and dives are its shape.)
+  const bw = w - 120, bh = h * 0.4, kx = bw / Math.max(1, x1 - x0), ky = Math.min(bh / Math.max(1, y1 - y0), kx * 6), oy = 150 + (bh + (y1 - y0) * ky) / 2;
+  const P = p => [60 + (p.x - x0) * kx, oy - (p.y - y0) * ky];
+  g.lineCap = "round"; g.lineJoin = "round"; g.globalCompositeOperation = "lighter";
+  for (const [lw, a] of [[14, 0.08], [6, 0.25], [2.4, 0.9]]) { g.strokeStyle = `rgba(255,200,130,${a})`; g.lineWidth = lw; g.beginPath(); pts.forEach((p, i) => { const [x, y] = P(p); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+  for (const p of pts) { const [x, y] = P(p), r = p.gold ? 12 : 8, gr = g.createRadialGradient(x, y, 0, x, y, r * 2.4); gr.addColorStop(0, p.gold ? "rgba(255,226,140,1)" : "rgba(255,240,215,1)"); gr.addColorStop(0.35, p.gold ? "rgba(255,190,70,0.6)" : "rgba(255,200,140,0.4)"); gr.addColorStop(1, "rgba(255,180,100,0)"); g.fillStyle = gr; g.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8); }
+  g.globalCompositeOperation = "source-over";
+  // The skyline you woke: warm windows all the way across.
+  const base = h * 0.8, rb = seeded(pts.length * 13 + 3); for (let x = -10; x < w; ) { const bwid = 40 + rb() * 70, bh2 = 60 + rb() * 190; g.fillStyle = "#0f1220"; g.fillRect(x, base - bh2, bwid, h - base + bh2);
+    for (let yy = base - bh2 + 12; yy < base - 8; yy += 18) for (let xx = x + 8; xx < x + bwid - 10; xx += 14) if (rb() < 0.55) { g.fillStyle = `rgba(255,${190 + rb() * 50},${110 + rb() * 60},0.9)`; g.fillRect(xx, yy, 6, 9); }
+    x += bwid + 4 + rb() * 10; }
+  const fade = g.createLinearGradient(0, base - 80, 0, h); fade.addColorStop(0, "rgba(6,7,11,0)"); fade.addColorStop(0.45, "rgba(6,7,11,0.85)"); fade.addColorStop(1, "rgba(6,7,11,0.97)"); g.fillStyle = fade; g.fillRect(0, base - 80, w, h - base + 80);
+  g.textAlign = "center"; g.fillStyle = "rgba(255,226,176,0.9)"; g.font = "600 26px Inter, system-ui, sans-serif"; g.fillText(`${pts.length} lights joined`, w / 2, 96);
+  return c;
+}
+// Share: the constellation your run drew (or the best moment of the run), plus a link to race your ghost.
 async function stageShare() {
   const R = run; if (!R) return;
   const info = R.stageInfo, url = R.trace && R.trace.length ? stageLink(info.n, R.stageTime || 0, R.trace) : location.href;
   const text = `I brought the light back to ${midName(stagePerson(info.n)[0])} in ${info.daily ? "today's Lumen Rush daily stage" : `Lumen Rush · Stage ${info.n}`}: ${starText(R.stageStars || 0)} in ${(R.stageTime || 0).toFixed(1)} s. Race my ghost:`;
   try {
-    if (R.moment && navigator.canShare) {
-      const img = new Image(); img.src = R.moment; await img.decode();
-      const c = document.createElement("canvas"); c.width = 720; c.height = 1280; const g = c.getContext("2d");
-      const k = Math.max(720 / img.width, 1280 / img.height); g.drawImage(img, (720 - img.width * k) / 2, (1280 - img.height * k) / 2, img.width * k, img.height * k);
+    const card = navigator.canShare ? constellationCard(R) : null;
+    if ((card || R.moment) && navigator.canShare) {
+      let c = card, g;
+      if (c) g = c.getContext("2d");
+      else { const img = new Image(); img.src = R.moment; await img.decode();
+        c = document.createElement("canvas"); c.width = 720; c.height = 1280; g = c.getContext("2d");
+        const k = Math.max(720 / img.width, 1280 / img.height); g.drawImage(img, (720 - img.width * k) / 2, (1280 - img.height * k) / 2, img.width * k, img.height * k); }
       const gr = g.createLinearGradient(0, 860, 0, 1280); gr.addColorStop(0, "rgba(6,7,11,0)"); gr.addColorStop(1, "rgba(6,7,11,0.92)"); g.fillStyle = gr; g.fillRect(0, 860, 720, 420);
       g.fillStyle = "#fff"; g.font = "800 64px Inter, system-ui, sans-serif"; g.textAlign = "center"; g.fillText(info.daily ? "Daily stage" : `Stage ${info.n}`, 360, 1080);
       g.fillStyle = "#ffd98a"; g.font = "700 60px Inter, system-ui, sans-serif"; g.fillText(`${starText(R.stageStars || 0)}  ${(R.stageTime || 0).toFixed(1)} s`, 360, 1160);

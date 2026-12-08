@@ -133,8 +133,9 @@ function musicTick() {
   beatTick();
 }
 
-// The swing's music: an upbeat electronic groove (in A minor unless the district says otherwise). Kick on every beat, claps on two and
-// four, shuffling hats, a pumping bass and syncopated chord stabs; a lead joins on long combos.
+// The swing's music (in A minor unless the district says otherwise): a calm bed of heartbeat, pad and bass
+// under your grab melody, which opens into the full groove (kick on every beat, claps, hats, pumping bass,
+// chord stabs) on Perfect chains, combos, Overdrive and bosses; a lead joins on long chains.
 // It gets a little faster and fuller the faster you run.
 const BEAT_SCALE = [0, 2, 3, 5, 7, 8, 10], BEAT_PROG = [0, 5, 2, 6];
 const beatHz = (deg, oct) => ((music.district && music.district.base) || 110) * Math.pow(2, (BEAT_SCALE[((deg % 7) + 7) % 7] + 12 * (oct + Math.floor(deg / 7))) / 12);
@@ -143,8 +144,13 @@ function beatPulse() { if (!AC || !music.on || !music.kicks.length) return 0; co
 function beatTick() {
   const D = music.district || {}, bpm = (D.bpm || 116) + (music.intensity || 0) * 14, step = 60 / bpm / 4, PROG = D.prog || BEAT_PROG;
   while (music.next < AC.currentTime + 0.3) {
-    const k = music.step, t = music.next, bar = Math.floor(k / 16), root = PROG[bar % 4], s = k % 16, full = music.layers >= 2;
-    if (s % 4 === 0) { note(150, { time: t, dur: 0.28, vol: 0.32, glide: 42, echo: 0, attack: 0.003, music: true }); music.kicks.push(t); if (music.kicks.length > 8) music.kicks.shift(); }
+    const k = music.step, t = music.next, bar = Math.floor(k / 16), root = PROG[bar % 4], s = k % 16, full = music.layers >= 3 || (music.intensity || 0) > 0.9;
+    // Calm bed (most of the time): a soft heartbeat, a warm pad and a slow bass, so your grab melody leads.
+    // The full groove (four-on-the-floor kick, claps, hats, stabs) comes in when you earn it: Perfect
+    // chains, long combos, Overdrive and bosses.
+    if (full ? s % 4 === 0 : s === 0 || s === 8) { note(full ? 150 : 110, full ? { time: t, dur: 0.28, vol: 0.32, glide: 42, echo: 0, attack: 0.003, music: true } : { time: t, dur: 0.24, vol: 0.17, glide: 48, lowpass: 320, echo: 0, attack: 0.004, music: true }); music.kicks.push(t); if (music.kicks.length > 8) music.kicks.shift(); }
+    if (!full && (s === 2 || s === 10)) note(100, { time: t, dur: 0.18, vol: 0.08, glide: 46, lowpass: 280, echo: 0, attack: 0.004, music: true });
+    if (!full && s === 0) [0, 2, 4].forEach((d, i) => note(beatHz(root + d, 0), { time: t + i * 0.02, dur: step * 16, vol: 0.016, chorus: 7, lowpass: 1400, attack: 0.7, echo: 0.5, music: true }));
     music.root = root;
     // Each district's own sounds under the music.
     const A = D.amb, rnd = Math.random();
@@ -154,9 +160,10 @@ function beatTick() {
     else if (A === 3 && s % 2 === 1 && rnd < 0.12) note(beatHz(root + [0, 2, 4, 7][Math.floor(rnd * 32) % 4], 3), { time: t, dur: 0.06, vol: 0.01, type: "square", lowpass: 3500, music: true });
     else if (A === 4 && s % 4 === 2) for (let q = 0; q < 2; q++) noise({ time: t + q * 0.05, filter: "bandpass", freq: 4800, q: 8, dur: 0.035, attack: 0.002, vol: 0.012, music: true });
     else if (A === 5 && s === 0 && bar % 2 === 0) noise({ time: t, filter: "bandpass", freq: 500, glide: 1100, q: 1.2, dur: step * 30, attack: 1.6, vol: 0.022, music: true });
-    if (s === 4 || s === 12) noise({ time: t, filter: "bandpass", freq: 1700, q: 0.7, dur: 0.16, attack: 0.002, vol: 0.16, music: true });
+    if (full && (s === 4 || s === 12)) noise({ time: t, filter: "bandpass", freq: 1700, q: 0.7, dur: 0.16, attack: 0.002, vol: 0.16, music: true });
     if (full && s % 2 === 0) noise({ time: t, filter: "highpass", freq: 8500, q: 0.5, dur: s % 4 === 2 ? 0.12 : 0.04, attack: 0.001, vol: s % 4 === 2 ? 0.05 : 0.03, music: true });
-    if (s % 2 === 0) note(beatHz(root, -1) * (s % 8 === 6 ? 2 : 1), { time: t, dur: step * 1.7, vol: 0.09, type: "sawtooth", lowpass: 380 + (music.intensity || 0) * 500, attack: 0.004, echo: 0, music: true });
+    if (!full && (s === 0 || s === 8)) note(beatHz(root, -1), { time: t, dur: step * 7.5, vol: 0.07, type: "triangle", lowpass: 520, attack: 0.02, echo: 0, music: true });
+    if (full && s % 2 === 0) note(beatHz(root, -1) * (s % 8 === 6 ? 2 : 1), { time: t, dur: step * 1.7, vol: 0.09, type: "sawtooth", lowpass: 380 + (music.intensity || 0) * 500, attack: 0.004, echo: 0, music: true });
     if (full && (s === 0 || s === 6 || s === 10)) [0, 2, 4].forEach(d => note(beatHz(root + d, 1), { time: t, dur: step * 2.2, vol: 0.022, type: "sawtooth", chorus: 8, lowpass: 1800, attack: 0.005, echo: 0.25, music: true }));
     // A lead melody joins on long Perfect chains: a little phrase in the district's key.
     if (music.layers >= 4 && (s === 0 || s === 3 || s === 6 || s === 8 || s === 11 || s === 14)) { const mel = [4, 2, 4, 7, 6, 4][[0, 3, 6, 8, 11, 14].indexOf(s)] + (bar % 2 ? 2 : 0); note(beatHz(root + mel, 2), { time: t, dur: step * 2.6, vol: 0.026, type: "triangle", lowpass: 3200, attack: 0.01, echo: 0.5, music: true }); }
@@ -211,6 +218,39 @@ function noise(o = {}) {
   if (o.echo) { const s = AC.createGain(); s.gain.value = o.echo * save.settings.sfx * 0.75; out.connect(s); s.connect(echoBus); }
   src.start(t, Math.random()); src.stop(t + dur + 0.05);
 }
+// ---------- Your swing is the melody ----------
+// Every grab plays the next note of the district's phrase, in the chord the music is on, so a
+// clean run of grabs sings a tune. A tiny click answers at once (feel must never wait); the bell
+// itself lands on the music's next sixteenth when that is close enough to feel like your timing.
+const GRAB_PHRASES = [
+  [0, 2, 4, 2, 5, 4, 2, 7],    // Downtown: steady, hopeful
+  [4, 5, 4, 2, 0, 2, 4, 9],    // the Markets: a lilting folk turn
+  [0, 4, 7, 4, 2, 4, 0, 6],    // the Harbour: wide, like a horn across water
+  [7, 7, 4, 9, 7, 4, 2, 4],    // the Arcade: bouncy, on repeat
+  [2, 4, 0, 4, 7, 6, 4, 2],    // the Park: a music-box lullaby
+  [0, 4, 7, 9, 11, 9, 7, 14]   // the Tower: climbing toward dawn
+];
+function onBeatGrid(maxWait = 0.06) {
+  if (!AC || !music.on || !music.kicks.length) return 0;
+  const D = music.district || {}, step = 60 / ((D.bpm || 116) + (music.intensity || 0) * 14) / 4, now = AC.currentTime;
+  let last = -1; for (const k of music.kicks) if (k <= now) last = k;
+  if (last < 0) return 0;
+  const wait = last + Math.ceil((now - last) / step - 1e-4) * step - now;
+  return wait >= 0 && wait <= maxWait ? wait : 0;
+}
+sfx.grab = (i = 0) => {
+  const D = music.district || {}, ph = GRAB_PHRASES[(D.amb | 0) % GRAB_PHRASES.length], deg = ph[((i % ph.length) + ph.length) % ph.length];
+  const f = music.on ? beatHz(music.root + deg, 2) : pitch(deg, 1);
+  note(f * 2, { dur: 0.05, vol: 0.025, type: "triangle", attack: 0.002, echo: 0 });
+  note(f, { at: onBeatGrid(), dur: 0.6, vol: 0.075, fm: 2, fmDepth: 0.9, attack: 0.004, echo: 0.55 });
+};
+// The city answers: each building that wakes rings one warm, low note of the current chord, so
+// the more of the city you light, the fuller the harmony under your melody.
+sfx.wake = (n = 0) => {
+  const deg = [0, 2, 4, 6][((n % 4) + 4) % 4];
+  const f = music.on ? beatHz(music.root + deg, 1) : pitch(deg, 0);
+  note(f, { at: onBeatGrid(0.1), dur: 1.3, vol: 0.04, type: "triangle", attack: 0.03, lowpass: 2400, echo: 0.7 });
+};
 // Reeling in: a soft tick that climbs as the rope gets shorter.
 sfx.reel = (k = 0) => note(520 + k * 520, { dur: 0.045, vol: 0.022, type: "triangle", attack: 0.004 });
 // A window lights up: a warm rising chord with a bell on top.

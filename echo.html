@@ -124,6 +124,8 @@
      (over the still HUD), clear of the person thanking you. */
   body.inrun #toasts { top: calc(8px + var(--top)); }
   /* With the results card up, the HUD steps back: the card says the same, and the scene above it needs the room. */
+  .run-hud .hud-mid .score, .run-hud .hud-mid .sub, .run-hud .flow, .run-hud .run-split { transition: opacity 0.5s ease; }
+  .run-hud.quiet .hud-mid .score { opacity: 0.45; } .run-hud.quiet .hud-mid .sub, .run-hud.quiet .flow, .run-hud.quiet .run-split { opacity: 0.22; }
   .run-hud { transition: opacity 0.3s ease; } #runScreen:has(#stageCard:not([hidden])) .run-hud { opacity: 0; pointer-events: none; }
   /* Short phones: a tighter results card so their window still shows above it. */
   #stNext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
