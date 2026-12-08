@@ -5325,3 +5325,11 @@ body.city-game #shop .wallet-card { background: linear-gradient(135deg, #6a3cff,
 body.city-game #shop [data-panel="cboosts"] > .sheet-sub:first-child { margin-top: 4px; }
 @media (max-width: 359px) { body.city-game #shop .shop-tabs small { font-size: 10px; } body.city-game #shop .dp-emo { font-size: 42px; } }
 body.city-game #shop .sheet-top { background: linear-gradient(180deg, #fde9f2, #f3f0fa 60%) !important; }
+
+/* Profile tabs (Journey, Stats, Best towers, Trophies, Postcards) scroll sideways on phones, but
+   nothing said so: the last tab sat off the right edge. A soft fade on the right edge now shows
+   there's more, and the end padding lets the last tab scroll clear of the fade. */
+#profile .seg.tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+#profile .seg.tabs::after { content: ""; flex: 0 0 30px; }
+/* "Played before? Restore your progress" is a real tap target, not a 23 px sliver. */
+#restore-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
