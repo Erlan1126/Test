@@ -230,7 +230,8 @@ function swingAttach(R) {
   R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; R.dashes = 1; R.grabBuf = 0; R.lastLet = null;
   R.bursts.push({ x: a.x, y: a.y, t: 0, c: a.type === "gold" ? 0xffd25a : null }); swingFx(R, "grab", a.x, a.y);
   if (a.type === "gold" && !a.paid) { a.paid = true; R.lights += 5; swingFlow(R, 0.15); if (!R.attract) { runBonus("Gold! +5 ✦", 0, R.dist + 2, R.x); sfx.unlock(); } }
-  if (!R.attract) { sfx.jump(); buzz(8); }
+  R.grabs = (R.grabs || 0) + 1; (R.route || (R.route = [])).push({ x: a.x, y: a.y, t: R.t, gold: a.type === "gold" }); if (R.route.length > 24) R.route.shift();
+  if (!R.attract) { sfx.grab(R.grabs - 1); buzz(8); }
   if (R.tut === 2) runnerTutStep();
   return true;
 }
@@ -465,7 +466,7 @@ function runnerUpdate(dt) {
   if (R.px < R.darkX + 1 && !R.attract && !R.cleared && !R.free) { R.darkX = R.px - 38; swingHit(R, "The dark caught you!"); R.vx = Math.max(R.vx, 16); R.vy = Math.max(R.vy, 10); }
   // Buildings light back up as you pass.
   for (const b of R.blds) if (b.litT >= 0) b.litT += dt;
-  for (const b of R.blds) if (b.litT < 0 && R.px > b.x0 - 3) { b.litT = 0; R.lit++; if (!R.stageInfo && !R.attract && R.weekBest > 0 && R.lit === R.weekBest + 1) { runMsg("New week best!", `${R.lit} windows and counting`, 1.6, true); sfx.star(2); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffd25a, big: true }); } if (!R.attract) { runMission("free", R.lit); progressEvent("free"); if (!b.tree) sfx.clear(); } }
+  for (const b of R.blds) if (b.litT < 0 && R.px > b.x0 - 3) { b.litT = 0; R.lit++; if (!R.stageInfo && !R.attract && R.weekBest > 0 && R.lit === R.weekBest + 1) { runMsg("New week best!", `${R.lit} windows and counting`, 1.6, true); sfx.star(2); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffd25a, big: true }); } if (!R.attract) { runMission("free", R.lit); progressEvent("free"); if (!b.tree) sfx.wake(R.lit); } }
   // Lights.
   const mag = R.power && R.power.kind === "magnet";
   for (const c of R.motes) {

@@ -147,6 +147,12 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       out.aCrumblingAnchorBreaks = cr.broken === true && R.teth !== cr;
       const gl = { x: R.px + 6, y: R.py + 8, kind: "lamp", id: 9003, type: "gold" }; R.anchors = [gl]; R.teth = null; R.hold = false; const lg = R.lights; swingAttach(R);
       out.goldAnchorsPayLights = R.teth === gl && R.lights === lg + 5;
+      // Identity: every grab joins your route of light and plays the next note of the district's phrase.
+      { const n0 = (R.route || []).length, g0 = R.grabs || 0, a2 = { x: R.px + 6, y: R.py + 8, kind: "lamp", id: 9004 }; R.anchors = [a2]; R.teth = null; let played = null; const realG = sfx.grab; sfx.grab = i => { played = i; };
+        swingAttach(R); sfx.grab = realG;
+        out.aGrabJoinsYourRouteOfLight = R.route.length === Math.min(24, n0 + 1) && R.route[R.route.length - 1].x === a2.x && R.grabs === g0 + 1;
+        out.eachGrabPlaysTheNextNoteOfThePhrase = played === g0;
+        let ok = true; try { sfx.grab(3); sfx.wake(2); } catch (e) { ok = false; } out.theGrabAndWakeSoundsPlayWithoutErrors = ok; }
       // The Heart of the Dark: three shards break it.
       R.over = 0; R.hearts = 3; R.inv = 5; R.paused = false; R.ev = null; R.hearted = {}; R.ups = R.ups.filter(u => u.kind !== "shard"); R.tut = 0; const mm = runnerM(); R.dist = (Math.floor(mm / RUN.BIOME_M) * RUN.BIOME_M + RUN.BIOME_M - 60) * RUN.M; R.px = R.dist / RUN.M; R.darkX = R.px - 50; R.teth = null; R.roof = null; R.py = 30; R.vy = 0; for (let q = 0; q < 10 && !R.ev; q++) step(1);
       out.theHeartOfTheDarkComesNearTheEndOfADistrict = !!R.ev && R.ev.kind === "heart" && R.ups.filter(u => u.kind === "shard").length === 3;

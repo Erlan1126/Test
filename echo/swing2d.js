@@ -225,6 +225,14 @@ const SW2D = (() => {
       const sL = S.c.sL, seg = (img, xa, xb) => { xa = Math.max(0, xa); xb = Math.min(W, xb); if (xb - xa < 1) return; const dx0 = (img.x0 - camL) * sL + W / 2; ctx.drawImage(img, xa - dx0, srcY, xb - xa, hh, xa, Math.max(0, dy0), xb - xa, hh); };
       seg(S.cl, 0, splitX); seg(S.c, splitX, W);
     });
+    // ---------- The light front: the city is warm where you've been and cold where you haven't ----------
+    // Lumen Rush's signature frame: behind you the skyline glows amber, ahead it sits in blue
+    // shadow, and you are the seam between them.
+    if (!P.blackout && !R.attract && splitX > -W && splitX < W * 2) { const calmF = save.settings && save.settings.calm, wk = 0.7 + 0.3 * night;
+      const bw = W * 0.45, gw = ctx.createLinearGradient(splitX - bw, 0, splitX, 0); gw.addColorStop(0, "rgba(255,170,90,0)"); gw.addColorStop(1, `rgba(255,170,90,${0.16 * wk})`);
+      ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = gw; ctx.fillRect(Math.max(0, splitX - bw), 0, Math.min(bw, splitX), H);
+      ctx.globalAlpha = (0.22 + (calmF ? 0 : 0.06 * Math.sin(t * 3.1) + 0.12 * beat)) * wk; ctx.drawImage(glow([255, 200, 130]), splitX - 3 * s, H * 0.25, 6 * s, H * 0.95);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
     // ---------- Their window, far ahead: a warm shaft of light on the horizon that comes closer as you go ----------
     if (R.stageLen && !R.cleared && !R.attract && typeof stagePerson === "function") {
       const left = R.stageLen - R.px, fade = Math.min(1, Math.max(0, (left - 30) / 40));
@@ -282,6 +290,15 @@ const SW2D = (() => {
         ctx.fillStyle = glowCss; ctx.globalAlpha = k; ctx.fillRect(x0 - 2, top - 3, x1 - x0 + 4, 2); ctx.globalAlpha = k * 0.6; ctx.fillRect(x0, top, 2, bot - top); ctx.fillRect(x1 - 2, top, 2, bot - top); ctx.globalAlpha = 1;
         if (k < 1) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = Math.sin(k * Math.PI) * 0.6; const yy = bot - (bot - top) * k; ctx.drawImage(glow([255, 236, 200]), x0, yy - 12, x1 - x0, 24); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; }
       }
+      // People inside wake with their building: for a few seconds after it lights, someone comes to a window and waves at you.
+      if (k >= 1 && b.litT < 6.5 && bot - top > 5 * s && !R.attract) { const r = seeded(b.n * 31 + 7), fade = Math.min(1, (b.litT - 0.9) / 0.3) * Math.min(1, (6.5 - b.litT) / 1), nP = (x1 - x0) > 6 * s ? 2 : 1;
+        for (let q = 0; q < nP; q++) { const ww = Math.min(1.5 * s, (x1 - x0) * 0.3), wh = ww * 1.35, wx = x0 + (x1 - x0) * (q ? 0.62 : 0.14) + r() * (x1 - x0) * 0.12, wy = top + (bot - top) * (0.12 + r() * 0.22), hh = wh / 3.4;
+          ctx.globalAlpha = fade; ctx.globalCompositeOperation = "lighter"; ctx.drawImage(glow([255, 190, 110]), wx - ww * 0.6, wy - wh * 0.4, ww * 2.2, wh * 1.8); ctx.globalCompositeOperation = "source-over";
+          ctx.fillStyle = "#ffd89a"; ctx.fillRect(wx, wy, ww, wh); ctx.fillStyle = "#3a2618";
+          const cxp = wx + ww * 0.5, hy = wy + wh * 0.42; ctx.beginPath(); ctx.arc(cxp, hy, hh * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(cxp, wy + wh, hh * 1.05, hh * 1.5, 0, Math.PI, 0); ctx.fill();
+          const wave = Math.sin(t * 11 + q * 2 + b.n) * 0.45, side = (q + b.n) % 2 ? 1 : -1; ctx.strokeStyle = "#3a2618"; ctx.lineWidth = Math.max(1.5, hh * 0.45); ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(cxp + side * hh * 0.7, wy + wh * 0.72); ctx.lineTo(cxp + side * hh * (1.3 + wave * 0.4), hy - hh * (0.9 - wave * 0.3)); ctx.stroke(); }
+        ctx.globalAlpha = 1; }
       if (b.pad) { const hit = Math.max(0, 1 - (t - (b.padHit ?? -9)) * 3), pw2 = (x1 - x0) * 0.7, px5 = (x0 + x1) / 2; ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 6 + b.n) + hit * 0.5; ctx.drawImage(glow([255, 90, 210]), px5 - pw2 / 2 - s, top - 3 - 1.6 * s, pw2 + 2 * s, 2.6 * s); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#ff7ad9"; ctx.fillRect(px5 - pw2 / 2, top - 3 - 0.35 * s - hit * 0.4 * s, pw2, 0.3 * s); ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(0.6 * s)}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText("▲ ▲ ▲", px5, top - 3 - 0.8 * s); }
       // Birds on some rooftops: they sit along the edge and scatter into the sky when you swing close.
       if (b.n % 3 === 1 && b.h > 9 && !R.attract) { const gull = runnerTheme(b.x0).water, nb2 = 3 + (b.n % 3);
@@ -312,6 +329,8 @@ const SW2D = (() => {
           ctx.save(); ctx.translate(nx, ny); ctx.rotate(-Math.PI / 2); ctx.font = `800 ${Math.round(0.95 * s)}px Inter, system-ui, sans-serif`; ctx.textAlign = "center"; const fl2 = Math.sin(t * 13 + b.n * 3) > -0.92 ? k : 0.3; ctx.globalAlpha = fl2 * 0.5; ctx.globalCompositeOperation = "lighter"; const tw2 = word.length * 0.7 * s; ctx.drawImage(glow(nc), -tw2 / 2 - s, -1.6 * s, tw2 + 2 * s, 2.4 * s); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = fl2; ctx.fillStyle = `rgb(${nc.map(v => Math.min(255, v + 60))})`; ctx.fillText(word, 0, 0); ctx.restore(); }
       }
     }
+    // Ahead of you, everything still waiting sits in cold shadow (drawn under the anchors, so what you can grab stays crisp).
+    if (!R.attract && splitX < W) { const cx0 = Math.max(0, splitX), gc = ctx.createLinearGradient(splitX, 0, splitX + W * 0.3, 0); gc.addColorStop(0, "rgba(8,12,40,0)"); gc.addColorStop(1, `rgba(8,12,40,${0.32 * (0.4 + 0.6 * night)})`); ctx.fillStyle = gc; ctx.fillRect(cx0, 0, W - cx0, H); }
     // The Rising Tide: water in front of the building bases, climbing, with a moving surface.
     if (R.tide > 0.2) { const ty3 = Y(R.tide); if (ty3 < H) { ctx.fillStyle = "rgba(14,44,70,0.78)"; ctx.fillRect(0, ty3, W, H - ty3); ctx.strokeStyle = "rgba(170,220,255,0.55)"; ctx.lineWidth = 2; ctx.beginPath(); for (let x = 0; x <= W; x += 12) { const yy = ty3 + Math.sin(x * 0.04 + t * 3) * 3; x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); } ctx.stroke(); } }
     // ---------- Hazards: live wires, drones ----------
@@ -322,6 +341,15 @@ const SW2D = (() => {
     }
     // ---------- Updrafts: columns of rising air between the towers ----------
     for (const u of R.updrafts) { const ux0 = X(u.x0), ux1 = X(u.x1); if (ux1 < 0 || ux0 > W) continue; const g = ctx.createLinearGradient(0, H, 0, 0); g.addColorStop(0, "rgba(160,220,255,0.10)"); g.addColorStop(1, "rgba(160,220,255,0)"); ctx.fillStyle = g; ctx.fillRect(ux0, 0, ux1 - ux0, H); ctx.strokeStyle = "rgba(200,235,255,0.35)"; ctx.lineWidth = 1.5; ctx.beginPath(); for (let q = 0; q < 10; q++) { const r = seeded(q * 97 + Math.floor(u.x0)), xx = ux0 + r() * (ux1 - ux0), yy = H - ((t * 260 + r() * H) % (H + 40)); ctx.moveTo(xx, yy); ctx.lineTo(xx, yy + 22); } ctx.stroke(); }
+    // ---------- Your route of light: every anchor you've grabbed stays joined, a constellation drawn across the city ----------
+    if (R.route && R.route.length > 1 && !R.attract) { ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+      for (let q = 1; q < R.route.length; q++) { const p0 = R.route[q - 1], p1 = R.route[q], age = t - p1.t, a = Math.max(0, 1 - age / 22) * (R.cleared ? 1 : 0.85); if (a <= 0) continue;
+        const ax = X(p0.x), ay = Y(p0.y), bx = X(p1.x), by = Y(p1.y); if (Math.max(ax, bx) < -20 || Math.min(ax, bx) > W + 20) continue;
+        const fresh = Math.max(0, 1 - age / 0.6), u = Math.min(1, age / 0.35);   // a new link draws itself from the last star to the new one
+        ctx.strokeStyle = `rgba(255,${p1.gold ? 214 : 196},${p1.gold ? 110 : 140},${0.4 * a + 0.45 * fresh})`; ctx.lineWidth = Math.max(2, 0.16 * s) * (1 + fresh);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + (bx - ax) * u, ay + (by - ay) * u); ctx.stroke();
+        ctx.globalAlpha = a * (0.75 + 0.25 * Math.sin(t * 2 + q)); ctx.drawImage(glow([255, 210, 150]), bx - 0.9 * s, by - 0.9 * s, 1.8 * s, 1.8 * s); ctx.globalAlpha = 1; }
+      ctx.globalCompositeOperation = "source-over"; }
     // ---------- Anchors ----------
     const best = !R.teth && R.aimOk ? R.aim : null;
     for (const a of R.anchors) {

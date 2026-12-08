@@ -211,6 +211,39 @@ function noise(o = {}) {
   if (o.echo) { const s = AC.createGain(); s.gain.value = o.echo * save.settings.sfx * 0.75; out.connect(s); s.connect(echoBus); }
   src.start(t, Math.random()); src.stop(t + dur + 0.05);
 }
+// ---------- Your swing is the melody ----------
+// Every grab plays the next note of the district's phrase, in the chord the music is on, so a
+// clean run of grabs sings a tune. A tiny click answers at once (feel must never wait); the bell
+// itself lands on the music's next sixteenth when that is close enough to feel like your timing.
+const GRAB_PHRASES = [
+  [0, 2, 4, 2, 5, 4, 2, 7],    // Downtown: steady, hopeful
+  [4, 5, 4, 2, 0, 2, 4, 9],    // the Markets: a lilting folk turn
+  [0, 4, 7, 4, 2, 4, 0, 6],    // the Harbour: wide, like a horn across water
+  [7, 7, 4, 9, 7, 4, 2, 4],    // the Arcade: bouncy, on repeat
+  [2, 4, 0, 4, 7, 6, 4, 2],    // the Park: a music-box lullaby
+  [0, 4, 7, 9, 11, 9, 7, 14]   // the Tower: climbing toward dawn
+];
+function onBeatGrid(maxWait = 0.06) {
+  if (!AC || !music.on || !music.kicks.length) return 0;
+  const D = music.district || {}, step = 60 / ((D.bpm || 116) + (music.intensity || 0) * 14) / 4, now = AC.currentTime;
+  let last = -1; for (const k of music.kicks) if (k <= now) last = k;
+  if (last < 0) return 0;
+  const wait = last + Math.ceil((now - last) / step - 1e-4) * step - now;
+  return wait >= 0 && wait <= maxWait ? wait : 0;
+}
+sfx.grab = (i = 0) => {
+  const D = music.district || {}, ph = GRAB_PHRASES[(D.amb | 0) % GRAB_PHRASES.length], deg = ph[((i % ph.length) + ph.length) % ph.length];
+  const f = music.on ? beatHz(music.root + deg, 2) : pitch(deg, 1);
+  note(f * 2, { dur: 0.05, vol: 0.025, type: "triangle", attack: 0.002, echo: 0 });
+  note(f, { at: onBeatGrid(), dur: 0.6, vol: 0.075, fm: 2, fmDepth: 0.9, attack: 0.004, echo: 0.55 });
+};
+// The city answers: each building that wakes rings one warm, low note of the current chord, so
+// the more of the city you light, the fuller the harmony under your melody.
+sfx.wake = (n = 0) => {
+  const deg = [0, 2, 4, 6][((n % 4) + 4) % 4];
+  const f = music.on ? beatHz(music.root + deg, 1) : pitch(deg, 0);
+  note(f, { at: onBeatGrid(0.1), dur: 1.3, vol: 0.04, type: "triangle", attack: 0.03, lowpass: 2400, echo: 0.7 });
+};
 // Reeling in: a soft tick that climbs as the rope gets shorter.
 sfx.reel = (k = 0) => note(520 + k * 520, { dur: 0.045, vol: 0.022, type: "triangle", attack: 0.004 });
 // A window lights up: a warm rising chord with a bell on top.
