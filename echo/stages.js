@@ -106,6 +106,8 @@ function showChapterIntro(c, go) {
 }
 const outageDistrict = () => 1 + weekNumber() % (STAGE_CHAPTERS.length - 1);   // never Downtown: new players learn without it
 const homesLit = () => Object.values(stageSave().best).filter(b => b && b.stars).length;
+// Homes relit in one district (0 Downtown ... 5 the Tower): ten each.
+const districtHomes = d => { const B = stageSave().best; let n = 0; for (let k = d * 10 + 1; k <= d * 10 + 10; k++) if (B[k] && B[k].stars) n++; return n; };
 
 // ---------- Ghosts: a run's path, sampled every 0.1 s, packed small enough for a link ----------
 function ghostEncode(trace) {

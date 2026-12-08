@@ -77,9 +77,14 @@ What changed:
 3. **Calm music bed.** Most of the time you hear a soft heartbeat, a warm pad and a slow bass, so the grab melody leads. The full groove comes in when you earn it: Perfect chains, combos, Overdrive and bosses. The code is in `beatTick` in `echo/audio.js`.
 4. **Constellation card.** Share now sends the shape your run drew: every anchor you grabbed, joined by light over a warm skyline. Like Wordle's grid, it is unique to the run and gives nothing away about the course. The code is `constellationCard` in `echo/stages.js`.
 
+## Part 3 (shipped)
+
+- **Night shift shares the constellation card too.** It shows your score and distance, with "Can you light more of the city?" (`shareRun` in `echo/progress.js`).
+- **District tunes grow.** With no homes relit, a district's grab phrase is 4 notes. Each home you relight there opens more of it, up to all 8 at ten homes, and a finished district adds a harmony to every grab (`grabPhraseLen` in `echo/audio.js`, `districtHomes` in `echo/stages.js`).
+- **Store screenshots.** There are four 1290×2796 images (iPhone 6.7"), in the project files under `lumen-rush/store/`. In order: the warm/cold split, the tether and the notes, someone waiting at the end, and the constellation card.
+
 ## Next, in order of impact
 
-1. **Store page.** Lead the screenshots with the warm and cold split frame and a constellation card.
-2. **A first-minute playtest with 5 real people.** Watch whether they notice the melody and the waving people without being told.
-3. **The constellation card in Night shift.** Night shift shares still use the old picture.
-4. **District phrases that grow.** Each district phrase gains notes as you relight that district's ten homes.
+1. **A first-minute playtest with 5 real people.** Watch whether they notice the melody and the waving people without being told. Note when they first smile and when they first look confused.
+2. **A 15-second store preview video** from the same four moments.
+3. **Android sizes** of the store screenshots, made with the same template.

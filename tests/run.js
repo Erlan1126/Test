@@ -160,6 +160,10 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       // The constellation card: the shape of your route, for sharing.
       { const c = constellationCard({ routeAll: [{ x: 0, y: 10 }, { x: 10, y: 14 }, { x: 20, y: 9, gold: true }] }); out.theConstellationCardDrawsYourRoute = !!c && c.width === 720 && c.height === 1280 && constellationCard({ routeAll: [{ x: 0, y: 1 }] }) === null; }
       out.everyGrabIsKeptForTheCard = (R.routeAll || []).length >= 1;
+      // The district's tune grows with the homes you relight there.
+      { const keepD = music.district, keepB = stageSave().best; music.district = { amb: 1 }; stageSave().best = {}; const l0 = grabPhraseLen();
+        for (let k = 11; k <= 20; k++) stageSave().best[k] = { stars: 1 }; const l10 = grabPhraseLen(); stageSave().best = keepB; music.district = keepD;
+        out.theDistrictTuneGrowsWithTheHomesYouRelight = l0 === 4 && l10 === 8 && districtHomes(1) === 0; }
       // The Heart of the Dark: three shards break it.
       R.over = 0; R.hearts = 3; R.inv = 5; R.paused = false; R.ev = null; R.hearted = {}; R.ups = R.ups.filter(u => u.kind !== "shard"); R.tut = 0; const mm = runnerM(); R.dist = (Math.floor(mm / RUN.BIOME_M) * RUN.BIOME_M + RUN.BIOME_M - 60) * RUN.M; R.px = R.dist / RUN.M; R.darkX = R.px - 50; R.teth = null; R.roof = null; R.py = 30; R.vy = 0; for (let q = 0; q < 10 && !R.ev; q++) step(1);
       out.theHeartOfTheDarkComesNearTheEndOfADistrict = !!R.ev && R.ev.kind === "heart" && R.ups.filter(u => u.kind === "shard").length === 3;
