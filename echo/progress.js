@@ -139,8 +139,15 @@ const challengeFrom = (() => {
 })();
 function challengeLink(seed, score) { return `${location.origin}${location.pathname}?ch=${seed}.${score}`; }
 async function shareRun(score, metres, combo, seed) {
-  const c = document.createElement("canvas"); c.width = 720; c.height = 900;
-  const g = c.getContext("2d"), bg = g.createLinearGradient(0, 0, 0, 900);
+  // Night shift shares the constellation your run drew, like a stage does; the old card is the fallback.
+  const card = typeof constellationCard === "function" && run ? constellationCard(run) : null;
+  if (card) { const g = card.getContext("2d"), gr = g.createLinearGradient(0, 860, 0, 1280); gr.addColorStop(0, "rgba(6,7,11,0)"); gr.addColorStop(1, "rgba(6,7,11,0.92)"); g.fillStyle = gr; g.fillRect(0, 860, 720, 420);
+    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "800 64px Inter, system-ui, sans-serif"; g.fillText("Night shift", 360, 1060);
+    g.fillStyle = "#ffd98a"; g.font = "700 52px Inter, system-ui, sans-serif"; g.fillText(`${score.toLocaleString()}  ·  ${metres} m`, 360, 1140);
+    g.fillStyle = "rgba(255,255,255,0.75)"; g.font = "italic 500 28px Inter, system-ui, sans-serif"; g.fillText("Can you light more of the city?", 360, 1188);
+    g.fillStyle = "#8be9ff"; g.font = "800 34px Inter, system-ui, sans-serif"; g.fillText("LUMEN RUSH", 360, 1240); }
+  const c = card || document.createElement("canvas"); if (!card) { c.width = 720; c.height = 900; }
+  if (!card) { const g = c.getContext("2d"), bg = g.createLinearGradient(0, 0, 0, 900);
   bg.addColorStop(0, "#070a1c"); bg.addColorStop(0.6, "#1a1438"); bg.addColorStop(1, "#05060e"); g.fillStyle = bg; g.fillRect(0, 0, 720, 900);
   const glowAt = (x, y, r, rgb) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rgb},0.9)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
   for (let q = 0; q < 40; q++) glowAt(Math.random() * 720, Math.random() * 900, 6, "255,215,130");
@@ -149,7 +156,7 @@ async function shareRun(score, metres, combo, seed) {
   g.textAlign = "center"; g.fillStyle = "#eef8ff"; g.font = "800 60px Inter, system-ui, sans-serif"; g.fillText("LUMEN RUSH", 360, 120);
   g.font = "800 110px Inter, system-ui, sans-serif"; g.fillText(score.toLocaleString(), 360, 300);
   g.font = "600 34px Inter, system-ui, sans-serif"; g.fillStyle = "#ffd98a"; g.fillText(`${metres} m  ·  ${combo} combo`, 360, 370);
-  g.font = "italic 500 34px Inter, system-ui, sans-serif"; g.fillStyle = "#c8d6ee"; g.fillText("Can you light more of the city?", 360, 780);
+  g.font = "italic 500 34px Inter, system-ui, sans-serif"; g.fillStyle = "#c8d6ee"; g.fillText("Can you light more of the city?", 360, 780); }
   const url = challengeLink(seed, score), text = `I scored ${score.toLocaleString()} in Lumen Rush (${metres} m). Run my street and beat me: ${url}`;
   try {
     const blob = await new Promise(res => c.toBlob(res, "image/png"));

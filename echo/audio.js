@@ -238,11 +238,15 @@ function onBeatGrid(maxWait = 0.06) {
   const wait = last + Math.ceil((now - last) / step - 1e-4) * step - now;
   return wait >= 0 && wait <= maxWait ? wait : 0;
 }
+// The tune grows with the district: with no homes relit it is four notes; each home you relight there
+// lets more of the phrase sing (all eight at ten homes), and a finished district sings a harmony with you.
+const grabPhraseLen = () => { const D = music.district; if (!D || typeof districtHomes !== "function") return 8; try { return Math.min(8, 4 + Math.ceil(districtHomes(D.amb | 0) * 0.4)); } catch (e) { return 8; } };
 sfx.grab = (i = 0) => {
-  const D = music.district || {}, ph = GRAB_PHRASES[(D.amb | 0) % GRAB_PHRASES.length], deg = ph[((i % ph.length) + ph.length) % ph.length];
-  const f = music.on ? beatHz(music.root + deg, 2) : pitch(deg, 1);
+  const D = music.district || {}, ph = GRAB_PHRASES[(D.amb | 0) % GRAB_PHRASES.length], n = grabPhraseLen(), deg = ph[((i % n) + n) % n];
+  const f = music.on ? beatHz(music.root + deg, 2) : pitch(deg, 1), at = onBeatGrid();
   note(f * 2, { dur: 0.05, vol: 0.025, type: "triangle", attack: 0.002, echo: 0 });
-  note(f, { at: onBeatGrid(), dur: 0.6, vol: 0.075, fm: 2, fmDepth: 0.9, attack: 0.004, echo: 0.55 });
+  note(f, { at, dur: 0.6, vol: 0.075, fm: 2, fmDepth: 0.9, attack: 0.004, echo: 0.55 });
+  if (music.district && typeof districtHomes === "function" && districtHomes(music.district.amb | 0) >= 10) note(music.on ? beatHz(music.root + deg + 2, 2) : pitch(deg + 2, 1), { at: at + 0.01, dur: 0.6, vol: 0.04, fm: 2, fmDepth: 0.7, attack: 0.006, echo: 0.55 });
 };
 // The city answers: each building that wakes rings one warm, low note of the current chord, so
 // the more of the city you light, the fuller the harmony under your melody.
