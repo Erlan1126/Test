@@ -3,7 +3,7 @@
 Buildaroo (the city game) and Skyrise (the tower game) are made by Big Bruce Studios LLC
 (contact: support@bigbrucestudios.com). This policy covers both; where it says Skyrise, the
 same applies to Buildaroo, which runs on the same server.
-Last updated: November 28, 2026.
+Last updated: December 8, 2026.
 
 Short version: the games have no accounts, no ads and no tracking. Your progress is saved on
 your device and backed up to our server under a random player id, so you can get it back
@@ -77,7 +77,9 @@ apart. Notes are kept on our server until we've dealt with them, and never share
 ## Anonymous play statistics
 
 To balance the game (how hard towers are, how fast rewards come), it sends anonymous play
-statistics to the Skyrise server: once a day that the game was opened, and after each tower
+statistics to the Skyrise server: once a day that the game was opened, how long each visit
+lasted (in your first week only, in seconds), which first steps you reached (for example your
+first tap, your first tower, or turning on the daily reminder and its time), and after each tower
 its mode, floors, height, perfect drops, score and your builder level, with how many towers
 this install has built and how many days since it first played. They carry a random id made
 up by this install, which is not your player id and isn't linked to your nickname, save,

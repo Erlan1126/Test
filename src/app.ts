@@ -45,7 +45,7 @@ import { Renderer, type Shot } from "./render/renderer";
 import { Renderer3D, webglAvailable } from "./render3d/renderer3d";
 import { deviceTier, readDeviceHints, slowFrames } from "./render3d/quality";
 import { flushDiag, reportError, reportPerf, setDiagState } from "./diag";
-import { flushStats, statsOpen, statsTower, track } from "./stats";
+import { flushStats, statsOpen, statsTower, track, watchSessions } from "./stats";
 import { trackFunnel } from "./funnel";
 import { GAME_NAME, HAS_CITY, playerStarted } from "./edition";
 import { cityEventEndsAt } from "./logic/cityevent";
@@ -74,6 +74,8 @@ function storeSent(s: Sent): void { try { localStorage.setItem(SENT_KEY, JSON.st
 
 /** A new player's first towers use the gentle speed (see TowerSim.speedFor). */
 const EASY_TOWERS = 5;
+/** When the app started (for "seconds from launch to the first tap on Play"). */
+const APP_START = Date.now();
 import { clockSky, nightAt, setSkyMode } from "./render/scenery";
 import { placedMap } from "./logic/placedecor";
 import type { FriendTown, TeamMate } from "./online";
@@ -122,6 +124,7 @@ import { chestReady, claimChest, collectRent, lateChest, refreshMissions, rentFu
 import { CHEST } from "./data/daily";
 import { getLang, resolveLang, setLang, t, tn, translateDom } from "./i18n";
 import { offerRemindersSoon, reminderList, rescheduleReminders, startReminders } from "./ui/reminders";
+import { offerReminderSoon, reminderOfferDue } from "./ui/skyremind";
 import { askForReview, backupSave, backupSaveNow, isNative, nativeReady, nativeShare, onAppHidden, onBackButton, onOpenUrl, readBackup, scheduleReminders, type ReminderInfo } from "./native";
 import { maybeOfferStarter, starterLeft } from "./logic/starter";
 import { formatPrice, packById, STARTER_PACK, STARTER_SKIN } from "./data/premium";
@@ -310,6 +313,7 @@ export class App implements DailyHost {
     this.persist();
     this.tutorial = !this.save.tutorialDone;
     statsOpen(this.save.profile.towers);
+    watchSessions(() => this.save.profile.towers);
     trackFunnel(hallLevel(this.save), hallLevel(this.save) === 1 && !playerStarted(this.save));
     setDiagState(() => `${this.state}${HAS_CITY && this.tycoon.inCity ? " city" : ""}`);
     // Game Center (iPhone): sign in quietly a moment after launch, then send what's earned.
@@ -1185,6 +1189,10 @@ export class App implements DailyHost {
     this.updateContractChip();
     if (this.projectRun) { track("project_started", { project: this.projectRun }); if (!this.save.seenFeatures.includes("try-contract")) this.save.seenFeatures.push("try-contract"); }
     if (this.hq && !this.save.seenFeatures.includes("try-hq")) this.save.seenFeatures.push("try-hq");
+    // A new player's first session, step by step (src/stats.ts; the studio report shows
+    // where new players stop). Each is sent once per install.
+    if (this.save.profile.towers === 0) track("first_tap", { secs: Math.round((Date.now() - APP_START) / 1000), mode });
+    if (mode === "classic" && this.save.profile.towers === 1) track("second_tower_started");
     if (mode === "classic" && this.save.profile.towers === 2) track("third_tower_started");
     if (mode === "daily") { track("first_daily"); track("daily_played", {}, false); }
     // 3, 2, 1, BUILD! (not on the very first guided tower).
@@ -1309,6 +1317,7 @@ export class App implements DailyHost {
 
   private offerRescue(): void {
     this.state = "rescue";
+    if (this.save.profile.towers === 0) track("first_rescue_offered", { floor: this.sim.level });
     this.rescueLeft = RESCUE_TIME;
     this.sound.fail();
     vibrate(this.save.settings.vibrate, [40, 40, 90]);
@@ -1437,7 +1446,8 @@ export class App implements DailyHost {
     // (Skyrise on its own has no café loop: the tower game alone.)
     const cafeR = HAS_CITY ? cafeRun(this.save.cafe, { mode: this.mode, floors: run.floors, stack: this.sim.stack, skin: this.builtSkin || this.save.skin, shape: this.builtShape || "square", wide: this.wideCount, project: this.projectRun })
       : { starter: false, terraceReady: false, projectDone: "" as const };
-    if (!HAS_CITY && this.save.profile.towers === 1) track("first_tower_completed", { floors: run.floors });
+    if (!HAS_CITY && this.save.profile.towers === 1) track("first_tower_completed", { floors: run.floors, secs: Math.round(this.sim.ticks * TICK) });
+    if (!HAS_CITY && this.save.profile.towers === 5) track("fifth_tower_completed", { floors: run.floors });
     this.lastProject = wasProject;
     this.projectRun = "";
     $("contract-chip").hidden = true;
@@ -1490,7 +1500,7 @@ export class App implements DailyHost {
       this.save.ghostScore = run.score;
     }
     this.opened = openedBetween(levelBefore, this.save.profile.level).filter(f => !this.save.seenFeatures.includes(f));
-    if (this.tutorial && run.floors >= 6) { this.tutorial = false; this.save.tutorialDone = true; }
+    if (this.tutorial && run.floors >= 6) { this.tutorial = false; this.save.tutorialDone = true; track("tutorial_done", { towers: this.save.profile.towers }); }
     this.persist();
     this.postScores();
     const fs = this.frameStats;
@@ -1532,6 +1542,10 @@ export class App implements DailyHost {
     if (this.sim.mover) this.recorder?.drop(this.sim.ticks);
     const out = this.sim.drop();
     if (!out) return;
+    if (this.save.profile.towers === 0) {
+      track("first_drop", { secs: Math.round(this.sim.ticks * TICK) });
+      if (out.type === "land" && out.perfect) track("first_perfect", { floor: this.sim.level });
+    }
     const fx = this.renderer.fx;
     if (out.type === "miss") {
       fx.debris.push(this.debrisFrom(out.piece, out.side, 3, 1.4));
@@ -1826,7 +1840,11 @@ export class App implements DailyHost {
 
   private renderMenu(): void {
     // After the fifth tower, the Starter Pack is offered once (if purchases work here).
-    if (this.payments && maybeOfferStarter(this.save)) { track("starter_offered"); this.persist(); setTimeout(() => { if (this.state === "menu" && !openModalEl() && !this.moving) this.openStarter(); }, 700); }
+    const starter = !!this.payments && maybeOfferStarter(this.save);
+    if (starter) { track("starter_offered"); this.persist(); setTimeout(() => { if (this.state === "menu" && !openModalEl() && !this.moving) this.openStarter(); }, 700); }
+    // Skyrise: after the third tower, once, "See you tomorrow?" offers the daily reminder
+    // (the phone apps only; it waits for any other card to close first).
+    else if (!HAS_CITY && reminderOfferDue(this.save.profile.towers)) setTimeout(() => offerReminderSoon(this.save.profile.towers, () => this.reminderInfo(), () => this.state === "menu" && !this.moving), 1200);
     const save = this.save, p = save.profile, now = Date.now();
     this.renderCorners();
     // The Tycoon: the business card on the home screen and its dock tile.
