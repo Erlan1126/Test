@@ -1,0 +1,4 @@
+{
+  "redirects": [{ "source": "/", "destination": "/echo.html", "permanent": false }],
+  "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }]
+}
