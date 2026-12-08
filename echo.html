@@ -530,6 +530,17 @@
 .icon2::after, .toggle::after, #opSkip::after, .lk-try::after { content: ""; position: absolute; inset: -5px; }
 .toggle::after { inset: -7px -4px; }
 #opSkip, .lk-try { position: relative; }
+
+/* Send feedback (Settings, first group): testers' notes go to the studio's report server. */
+.fb-note { font-size: 13px; line-height: 1.4; color: var(--muted, rgba(255,255,255,0.7)); margin: 6px 0 10px; }
+.fb-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.fb-kinds button { min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1px solid rgba(126, 232, 255, 0.22); background: rgba(255, 255, 255, 0.05); color: var(--txt); font: 600 13.5px var(--font, inherit); }
+.fb-kinds button[aria-checked="true"] { background: #ffe3a6; color: #14161e; border-color: transparent; }
+.fb-label { display: block; font-size: 13px; font-weight: 600; margin: 4px 0 6px; }
+.fb-text { font: 15px var(--font, inherit); min-height: 96px; color: #f2f8ff !important; background: rgba(0, 0, 0, 0.35) !important; border: 1px solid rgba(126, 232, 255, 0.22) !important; box-sizing: border-box; width: 100%; }
+#fbSend { width: 100%; margin: 10px 0 4px; }
+#fbSend:disabled { opacity: 0.45; }
+.fb-msg { min-height: 18px; font-size: 13px; color: #b8ffcf; margin: 2px 0 8px; }
 </style>
 </head>
 <body>
@@ -644,6 +655,16 @@
   <div class="panel tall">
     <h2 id="settingsTitle">Settings</h2>
     <div class="scroll">
+      <section class="set-group fb-group" id="fbGroup"><h3>Send feedback</h3>
+        <p class="fb-note">Something broke, felt off, or you loved it? Tell us. It goes straight to the team with the game version and phone model, nothing about you.</p>
+        <div class="fb-kinds" role="radiogroup" aria-label="What kind of note">
+          <button type="button" role="radio" aria-checked="false" data-fb="crash">💥 Crashed or froze</button><button type="button" role="radio" aria-checked="false" data-fb="stuck">🚧 Got stuck</button><button type="button" role="radio" aria-checked="false" data-fb="confusing">🤔 Confusing</button><button type="button" role="radio" aria-checked="false" data-fb="looks">🔍 Looks wrong</button><button type="button" role="radio" aria-checked="false" data-fb="boring">😴 Boring</button><button type="button" role="radio" aria-checked="false" data-fb="love">💛 Loved it</button><button type="button" role="radio" aria-checked="false" data-fb="idea">💡 Idea</button>
+        </div>
+        <label class="fb-label" for="fbText">What happened?</label>
+        <textarea id="fbText" class="fb-text" rows="4" maxlength="1000" placeholder="What did you do, and what did you expect?"></textarea>
+        <button class="btn main" id="fbSend" disabled>Send</button>
+        <p class="fb-msg" id="fbMsg" role="status"></p>
+      </section>
       <section class="set-group" id="devGroup" hidden><h3>Testing</h3>
         <p class="dev-note">For trying the game out: these change your save.</p>
         <div class="dev-row"><button class="ghost" id="devUnlock">Unlock all stages</button><button class="ghost" id="devOpening">Replay the opening</button><button class="ghost" id="devDawn">Watch the dawn</button></div>
@@ -673,7 +694,7 @@
       </section>
       <section class="set-group about"><h3>About</h3>
       <p><b>Lumen Rush</b> <span id="aboutVersion"></span><br>Made by Big Bruce Studios LLC.</p>
-      <p><b>Privacy.</b> No account, no ads, no tracking. Your progress is saved only on this device. If the game hits an error, an anonymous crash report (what went wrong, the game version and the phone model, nothing about you) is sent so it can be fixed. <a href="lumen-rush-privacy.html">Privacy policy</a></p>
+      <p><b>Privacy.</b> No account, no ads, no tracking. Your progress is saved only on this device. If the game hits an error, an anonymous crash report (what went wrong, the game version and the phone model, nothing about you) is sent so it can be fixed. Notes you write in Send feedback go to the team too. <a href="lumen-rush-privacy.html">Privacy policy</a></p>
       <div class="set"><label>Send crash reports<small>Anonymous, only when something goes wrong</small></label><button class="toggle" id="setDiag" aria-label="Send crash reports"></button></div>
       <button class="btn" id="copyDiag">Copy error report</button>
       <p><b>Help or ideas?</b> <a href="mailto:support@bigbrucestudios.com?subject=Lumen%20Rush">support@bigbrucestudios.com</a></p>

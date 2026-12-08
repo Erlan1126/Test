@@ -57,5 +57,14 @@ const diag = (() => {
   window.addEventListener("unhandledrejection", e => { const r = e.reason; if (/fetch|network|load failed/i.test(String((r && r.message) || r))) return; report(r, "promise"); });
   window.addEventListener("online", flush);
   setTimeout(flush, 4000);   // anything left from last time
-  return { report, flush, log: () => read(LOG), clear: () => write(LOG, []) };
+  // A tester's own note from Settings > Send feedback. The player chose to send it, so it goes even
+  // when crash reports are off. Resolves "sent", or "saved" (no connection: kept and sent next time).
+  function feedback(bad, text) {
+    const item = { kind: "feedback", msg: `[${bad}] ${String(text).slice(0, 120)}`, data: { game: "lumen", bad, text: String(text).slice(0, 1000), where: where(), t: Date.now() } };
+    const q = read(QUEUE); q.push(item); write(QUEUE, q.slice(-30));
+    return fetch(DIAG_URL, { method: "POST", mode: "cors", keepalive: true, headers: { "content-type": "text/plain" }, body: JSON.stringify({ v: `lumen ${version()}`, dev: device(), items: [item] }) })
+      .then(res => { if (!res.ok) throw new Error(res.status); write(QUEUE, read(QUEUE).filter(x => x.data.t !== item.data.t || x.kind !== "feedback")); return "sent"; })
+      .catch(() => "saved");
+  }
+  return { report, flush, feedback, log: () => read(LOG), clear: () => write(LOG, []) };
 })();

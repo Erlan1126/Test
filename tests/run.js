@@ -589,6 +589,10 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     check("a lesson shows once and is remembered", JSON.stringify(tips) === "[true,false,true,1]", JSON.stringify(tips));
     // Panels are fully opaque: the title screen no longer shows through the Ranks sheet.
     check("sheets are opaque", await page.evaluate(() => { run = null; showTitle(); $("tabFriends").click(); const bg = getComputedStyle(document.querySelector("#sheet .sheet-card")).backgroundColor; return /^rgb\(/.test(bg); }));
+    // Send feedback: a kind and a line, then Send; it reaches the report server as a "feedback" item.
+    const fb = await page.evaluate(async () => { $("fbSend").click(); const before = $("fbSend").disabled; $("fbGroup").querySelector('[data-fb="confusing"]').click(); $("fbText").value = "I didn't get the rings"; $("fbText").dispatchEvent(new Event("input")); const ready = !$("fbSend").disabled; $("fbSend").click(); await new Promise(r => setTimeout(r, 600)); return { before, ready, msg: $("fbMsg").textContent }; });
+    const sentFb = page.diagSent.flatMap(b => b.items || []).find(i => i.kind === "feedback");
+    check("Send feedback reaches the team", fb.before && fb.ready && /Sent/.test(fb.msg) && sentFb && sentFb.data.bad === "confusing" && /rings/.test(sentFb.data.text), JSON.stringify(fb));
     check("no page errors", errors.length === 0, errors[0]);
     await page.close();
   }

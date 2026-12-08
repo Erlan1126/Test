@@ -143,6 +143,20 @@ tap("setVibrate", () => { save.settings.vibrate = !save.settings.vibrate; persis
 tap("setCalm", () => { save.settings.calm = !save.settings.calm; persist(); renderSettings(); });
 tap("setDiag", () => { save.settings.diag = save.settings.diag === false; persist(); renderSettings(); });
 // For testers: everything that went wrong on this device lately, ready to paste into a message.
+// Settings > Send feedback: pick what kind, write a line, Send.
+{
+  let fbKind = "";
+  const sync = () => { $("fbSend").disabled = !fbKind || $("fbText").value.trim().length < 3; };
+  $("fbGroup").addEventListener("click", e => { const b = e.target.closest("[data-fb]"); if (!b) return; fbKind = b.dataset.fb; $("fbGroup").querySelectorAll("[data-fb]").forEach(x => x.setAttribute("aria-checked", String(x === b))); $("fbMsg").textContent = ""; sync(); });
+  $("fbText").addEventListener("input", sync);
+  $("fbSend").addEventListener("click", async () => {
+    if ($("fbSend").disabled) return;
+    $("fbSend").disabled = true;
+    const r = await diag.feedback(fbKind, $("fbText").value.trim());
+    $("fbMsg").textContent = r === "sent" ? "Sent. Thank you, we read every note." : "No connection right now. It's saved and will send next time.";
+    $("fbText").value = ""; fbKind = ""; $("fbGroup").querySelectorAll("[data-fb]").forEach(x => x.setAttribute("aria-checked", "false")); sync();
+  });
+}
 tap("copyDiag", async () => {
   const log = diag.log(), text = `Lumen Rush ${GAME_VERSION} · ${navigator.userAgent}\n` + (log.length ? log.map(i => `${new Date(i.data.t).toISOString()} [${i.data.where}] ${i.msg}\n${i.data.stack}`).join("\n\n") : "No errors recorded on this device.");
   try { await navigator.clipboard.writeText(text); toast(log.length ? `Error report copied (${log.length})` : "No errors recorded: nothing to report"); }
