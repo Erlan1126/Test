@@ -159,6 +159,14 @@ function runMissions(el) {
 function runHud() {
   if (run.attract) return;
   const H = runHud.c || (runHud.c = {}), set = (k, v, f) => { if (H[k] !== v) { H[k] = v; f(v); } };
+  // A quiet HUD while you're in the rhythm: the score, lights and Flow fade back so the city is the
+  // show (players rate on-screen readouts as distracting; progress and hearts stay). Any hit, pause
+  // or lesson brings everything back at once.
+  // It settles in after a second and a half of steady swinging and wakes at once when something needs you.
+  { const lastGrab = run.route && run.route.length ? run.route[run.route.length - 1].t : -9, wake = !!run.tut || !!run.over || !!run.cleared || !!run.paused || run.t - (run.hurtT ?? -9) < 2.5 || (!run.teth && run.t - lastGrab > 2.5);
+    if (wake) run.flowSince = null; else if (run.flowSince == null) run.flowSince = run.t;
+    const quiet = run.flowSince != null && run.t - run.flowSince > 1.5;
+    set("quiet", quiet, v => { const h = document.querySelector("#runScreen .run-hud"); if (h) h.classList.toggle("quiet", v); }); }
   if (run.stageInfo) {
     // The clock, green while you're under par.
     const tm = (run.stageT || 0).toFixed(1), par = run.stageInfo.par, cls = run.stageT <= par ? "under" : "over";

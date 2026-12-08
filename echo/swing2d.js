@@ -470,9 +470,12 @@ const SW2D = (() => {
     const blink = !R.cleared && R.inv > 0.3 && Math.floor(R.inv * 12) % 2;
     if (R.shatter) { ctx.globalCompositeOperation = "lighter"; for (const q of R.shatter) { const z = 0.9 * s; ctx.drawImage(glow(glowRGB), X(q.x) - z / 2, Y(q.y) - z / 2, z, z); } ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#fff"; for (const q of R.shatter) ctx.fillRect(X(q.x) - 1.5, Y(q.y) - 1.5, 3, 3); }
     if (!blink && !R.shatter) {
-      const auraC = R.pNow ? [255, 214, 90] : R.od > 0 ? [255, 194, 61] : R.power ? RUNNER_POWERS[R.power.kind].rgb.split(",").map(Number) : glowRGB, asz = (R.pNow ? 6.5 + Math.sin(t * 20) * 0.4 : R.od > 0 ? 6 : R.dashT > 0 ? 5.5 : 4.5) * s;
+      // The carried light: you start the colour of your look and warm toward amber with every building you wake
+      // (in eighths, so the glow images stay cached).
+      const warm = Math.round(Math.min(1, R.stageLen ? Math.max(0, R.px) / R.stageLen : (R.lit || 0) / 30) * 8) / 8 * 0.7, mixC = (c, w2) => c.map((v, q) => Math.round(v + ([255, 196, 120][q] - v) * w2));
+      const auraC = R.pNow ? [255, 214, 90] : R.od > 0 ? [255, 194, 61] : R.power ? RUNNER_POWERS[R.power.kind].rgb.split(",").map(Number) : mixC(glowRGB, warm), asz = (R.pNow ? 6.5 + Math.sin(t * 20) * 0.4 : R.od > 0 ? 6 : R.dashT > 0 ? 5.5 : 4.5) * s;
       ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.55 + night * 0.3; ctx.drawImage(glow(auraC), hx - asz / 2, Y(R.py + 1.2) - asz / 2, asz, asz); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
-      const ch = RUNNER_CHARS[runnerLook().char] || RUNNER_CHARS[0], core = hex(ch.look.core), u = 1.55 * s, p = R.phase, sn = Math.sin(p);
+      const ch = RUNNER_CHARS[runnerLook().char] || RUNNER_CHARS[0], coreRGB = mixC(rgbOf(ch.look.core), warm * 0.55), core = `rgb(${coreRGB.join(",")})`, u = 1.55 * s, p = R.phase, sn = Math.sin(p);
       // Pose: hips, chest, head, hands, feet (metres around the figure's centre), then rotated.
       let rot = 0, armA = [-0.5, -0.3], armB = [0.5, -0.3], legA = [-0.25, -0.95], legB = [0.25, -0.95];
       if (R.teth) { const ang = Math.atan2(R.teth.y - R.py - 1.4, R.teth.x - R.px); rot = (ang - Math.PI / 2) * 0.6; armB = [0.1, 1.15]; armA = [-0.45, 0.1]; legA = [-0.35, -0.95]; legB = [0.05, -1]; }

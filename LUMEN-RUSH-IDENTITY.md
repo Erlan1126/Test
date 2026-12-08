@@ -64,10 +64,22 @@ them. No other swinger is about *restoring* a place, and this frame shows that i
 - Grab melody per district, and the city answering with chord tones, in `echo/audio.js` and `echo/swing.js`
 - Tests for the route and the grab melody in `tests/run.js`
 
+## Part 2 (shipped)
+
+More research behind these:
+- **HUD:** players rated readouts placed in the game world as the most immersive, and HUD bars and numbers as distracting. 70% preferred the in-world display. ([Peacocke et al., GEM 2015](https://www.csit.carleton.ca/~rteather/pdfs/GEM2015_HUDs.pdf))
+- **Music:** adaptive scores bring layers in and out with play, and some games fire music straight from player input, quantized to the beat (*Ape Out*, *Killer Instinct*). ([Splice: the history of adaptive music](https://splice.com/blog/adaptive-music-video-games/))
+- **Sharing:** Wordle's spoiler-free coloured grid helped it grow from about 90 players to over 2 million in roughly two months. Each post was unique, gave nothing away and sparked conversation. ([Smithsonian](https://www.smithsonianmag.com/smart-news/heres-why-the-word-game-wordle-went-viral-180979439/))
+
+What changed:
+1. **Quiet HUD.** After 1.5 s of steady swinging, the score, lights and Flow fade back. Hearts, progress and Pause stay. A hit, a pause, a lesson or a stall brings everything back at once. The code is in `runHud` in `echo/run.js`, with CSS in `echo.html`.
+2. **Carried light.** The figure starts in your look's colour and warms toward amber as you go: with stage progress in stages, or with buildings woken in Night shift. The code is in `echo/swing2d.js`.
+3. **Calm music bed.** Most of the time you hear a soft heartbeat, a warm pad and a slow bass, so the grab melody leads. The full groove comes in when you earn it: Perfect chains, combos, Overdrive and bosses. The code is in `beatTick` in `echo/audio.js`.
+4. **Constellation card.** Share now sends the shape your run drew: every anchor you grabbed, joined by light over a warm skyline. Like Wordle's grid, it is unique to the run and gives nothing away about the course. The code is `constellationCard` in `echo/stages.js`.
+
 ## Next, in order of impact
 
-1. **A quieter HUD while swinging.** Fade everything except hearts and progress while you hold, and bring it back on release.
-2. **Replace the stick figure's cyan with a warm "carried light."** The figure would get warmer the more you light, so it no longer matches the genre's default neon.
-3. **Rework the music bed.** Replace the four-on-the-floor kick and claps with a soft heartbeat pulse and pads, so the grab melody leads. Keep the full beat for bosses and Overdrive.
-4. **End-of-stage "constellation card."** Share your route of light as the image, because every run's shape is unique.
-5. **Store page.** Lead the screenshots with the warm and cold split frame.
+1. **Store page.** Lead the screenshots with the warm and cold split frame and a constellation card.
+2. **A first-minute playtest with 5 real people.** Watch whether they notice the melody and the waving people without being told.
+3. **The constellation card in Night shift.** Night shift shares still use the old picture.
+4. **District phrases that grow.** Each district phrase gains notes as you relight that district's ten homes.
