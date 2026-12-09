@@ -72,10 +72,11 @@ Buildaroo and Skyrise share one codebase, so every Skyrise fix helps Buildaroo t
 |---|---|
 | Now to 9 Feb | Skyrise soft launch has priority. Buildaroo: tooling and small fixes only |
 | 4 Jan to 28 Mar | Lumen Rush identity pass (the main build work) |
-| Feb to Mar, in gaps | Buildaroo pacing retune, first-days focus, neighbor story beats (each a small PR) |
-| 19 Apr to 30 May | Buildaroo closed beta on TestFlight and Play internal: real-phone checks, five-person playtest, fixes |
+| Feb to Jun, in gaps | Buildaroo pacing retune, first-days focus, neighbor story beats (each a small PR) |
 | 15 Jun | Lumen Rush worldwide (untouched) |
-| Tue 13 Jul 2027 | Buildaroo soft launch (same countries as Skyrise) |
-| Tue 14 Sep 2027 | Buildaroo worldwide, only if day-1 retention is at least 35% over 200+ installs (the Skyrise gate) |
+| 12 Jul to 27 Aug | Buildaroo closed beta on TestFlight and Play internal: real-phone checks, five-person playtest, fixes |
+| Tue 5 Oct 2027 | Buildaroo soft launch (same countries as Skyrise) |
+| Tue 16 Nov 2027 | Buildaroo worldwide, only if day-1 retention is at least 35% over 200+ installs (the Skyrise gate), in time for the holidays |
 
-This replaces the 9 March "decide" date in the master plan.
+Alejandro chose "later, after summer" on 9 December 2026 (over a 13 July soft launch). This
+replaces the 9 March "decide" date in the master plan.
