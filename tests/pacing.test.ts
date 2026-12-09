@@ -114,8 +114,10 @@ describe("pacing (the model in scripts/pacing-model.ts)", () => {
   it("climbs between City Hall 5 and 7 instead of leaping", () => {
     // (Before the city-wide upgrades were re-cut, the Billboards, the Night Shift and the
     // Airship Port all came in the first minute of a session at City Hall 6: ×3.4 at once.
-    // A session's first minute still spends two hours of savings, so about ×2 at most.)
-    expect(biggestJump(rates.series, at(5), at(7)).x).toBeLessThanOrEqual(2.1);
+    // A session's first minute still spends two hours of savings, so about ×2 at most:
+    // ×2.14 since the Big City asks for 15 homes instead of 24, which leaves a little more
+    // cash for that first minute.)
+    expect(biggestJump(rates.series, at(5), at(7)).x).toBeLessThanOrEqual(2.15);
   });
 
   it("raises the City Hall on time", () => {
