@@ -276,6 +276,8 @@ export function nearMiss(save: SaveData, run: RunSummary, newBest: boolean): str
     return t("Only {n} people away from your best!", { n: fmt(save.best - run.score + 1) });
   }
   const next = MILESTONES[landmarkIndex(run.meters) + 1];
+  // Exactly level: the HUD already said "Level with ..." so don't call it "1 m short" here.
+  if (next && next.m === run.meters) return t("Level with {name}! One more floor beats it.", { name: t(next.name) });
   if (next && next.m - run.meters < 30) return t("Just {n} m short of {name}!", { n: next.m - run.meters + 1, name: t(next.name) });
   const close = save.missions.slots.find(m => !m.d && MISSION_TYPES[m.t].game && m.p / m.n >= 0.6 && m.p < m.n);
   if (close) return t("Almost there: {mission} ({p} of {n})", { mission: missionText(close), p: fmt(close.p), n: fmt(close.n) });

@@ -932,6 +932,7 @@ export const ES: Record<string, string> = {
   "Latest tower: {m} m · {f} floors · +{p} residents": "Última torre: {m} m · {f} pisos · +{p} habitantes",
   "🎉 Taller than {name}!": "🎉 ¡Más alta que {name}!",
   "{n} m to {name}": "{n} m hasta {name}",
+  "Level with {name}! One more floor beats it.": "¡A la altura de {name}! Un piso más y la superas.",
   "Level with {name}": "A la altura de {name}",
   "Your best tower": "Tu mejor torre",
   "👻 {name} · {m} m now": "👻 {name} · {m} m ahora",
