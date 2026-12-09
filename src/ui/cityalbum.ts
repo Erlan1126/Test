@@ -21,7 +21,7 @@ export interface AlbumHost {
   readonly save: SaveData;
   readonly sound: Sound;
   persist(): void;
-  /** The album's pages past Buildings are open (City Hall level 3). */
+  /** The album's pages past Buildings are open (City Hall level 5). */
   open(): boolean;
   /** Draws the Buildings book into the page (and wires its claims). */
   fillBook(el: HTMLElement): void;

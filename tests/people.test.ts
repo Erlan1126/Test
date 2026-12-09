@@ -36,7 +36,7 @@ function withHomes(s: SaveData, n = 3, lv = 2): string[] {
   return lots;
 }
 
-describe("residents open with City Hall 2 and moments with City Hall 3", () => {
+describe("residents open with City Hall 2 and moments with City Hall 5", () => {
   it("stays out of a new game", () => {
     const s = city(1);
     expect(gateOpen(s, "people")).toBe(false);
@@ -44,8 +44,8 @@ describe("residents open with City Hall 2 and moments with City Hall 3", () => {
     withHomes(s, 2);
     expect(syncResidents(s, T0).moved).toEqual([]);
     expect(s.people).toBeUndefined();
-    expect(momentsOpen(city(2))).toBe(false);
-    expect(momentsOpen(city(3))).toBe(true);
+    expect(momentsOpen(city(4))).toBe(false);
+    expect(momentsOpen(city(5))).toBe(true);
   });
 });
 
@@ -207,7 +207,7 @@ describe("old saves and bad data", () => {
 });
 
 describe("town moments", () => {
-  function town(): SaveData { const s = city(3); withHomes(s, 4); syncResidents(s, T0); return s; }
+  function town(): SaveData { const s = city(5); withHomes(s, 4); syncResidents(s, T0); return s; }
 
   it("come after a few minutes of calm play, then every 10-20 minutes", () => {
     const s = town();
