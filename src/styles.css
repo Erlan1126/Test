@@ -5333,3 +5333,9 @@ body.city-game #shop .sheet-top { background: linear-gradient(180deg, #fde9f2, #
 #profile .seg.tabs::after { content: ""; flex: 0 0 30px; }
 /* "Played before? Restore your progress" is a real tap target, not a 23 px sliver. */
 #restore-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+/* Page intros ("Your builder profile, the leaderboard...") on narrow phones in long languages:
+   the "Got it" button used to squeeze the text into a 120 px column. Below ~200 px of text
+   room, the button now drops under the text instead. */
+.page-intro { flex-wrap: wrap; }
+.page-intro p { flex: 1 1 180px; }
+.page-intro button { margin-left: auto; }
