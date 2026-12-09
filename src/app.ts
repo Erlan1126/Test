@@ -1,5 +1,6 @@
 // The game controller: screens, input, the frame loop, and turning drops into effects.
 import { isleNow } from "./logic/isles";
+import { HOVER, bigWord, swayKick } from "./logic/feel";
 import { setIsleSkin } from "./data/isles";
 import { LAND } from "./data/land";
 import { landOnSale } from "./logic/land";
@@ -258,6 +259,8 @@ export class App implements DailyHost {
   private builtSkin = "";
   private builtShape = "";
   private slowmo = 0;
+  /** How the last dropped floor was sliding (its axis and direction). */
+  private slid: { axis: "x" | "z"; dir: 1 | -1 } | null = null;
   /** Slow-motion moment on the falling floor after the last miss. */
   private fallCam = 0;
   /** The video clip being recorded, if any. */
@@ -1540,6 +1543,8 @@ export class App implements DailyHost {
     if (m && Math.abs(off) >= (m.axis === "x" ? m.x1 - m.x0 : m.z1 - m.z0) && Math.sign(off) !== m.dir) return;
     this.timing = m && Math.abs(off) > 0.05 ? (Math.sign(off) === m.dir ? "late" : "early") : "";
     if (this.sim.mover) this.recorder?.drop(this.sim.ticks);
+    // (The way it slid: a landing pushes the tower that way, see landed.)
+    if (m) this.slid = { axis: m.axis, dir: m.dir };
     const out = this.sim.drop();
     if (!out) return;
     if (this.save.profile.towers === 0) {
@@ -1548,7 +1553,8 @@ export class App implements DailyHost {
     }
     const fx = this.renderer.fx;
     if (out.type === "miss") {
-      fx.debris.push(this.debrisFrom(out.piece, out.side, 3, 1.4));
+      // (It falls from where it was drawn, riding above the tower.)
+      fx.debris.push({ ...this.debrisFrom(out.piece, out.side, 3, 1.4), lift: HOVER });
       if (this.mode === "zen") {
         this.sound.cut();
         fx.shake = 0.3;
@@ -1592,7 +1598,8 @@ export class App implements DailyHost {
       fx.sparkle(f, gold ? 46 : 22, gold ? GOLD : f.kind === "ice" ? "#d8f4ff" : f.kind === "garden" ? "#b8f5a0" : "#ffffff");
       if (out.fever !== "start" && !(this.tutorial && this.sim.perfects === 1)) {
         const w = streakWord(out.combo);
-        fx.popup(gold ? t("PENTHOUSE!") : t(w.text), gold ? `+${out.points}` : out.combo > 1 ? `x${out.combo} · +${out.points}` : `+${out.points}`, f.y + 1, gold ? GOLD : w.color, 1.15, out.combo >= 4 || gold);
+        // (Big only on round streaks and penthouses: between them the word stays small.)
+        fx.popup(gold ? t("PENTHOUSE!") : t(w.text), gold ? `+${out.points}` : out.combo > 1 ? `x${out.combo} · +${out.points}` : `+${out.points}`, f.y + 1, gold ? GOLD : w.color, 1.15, bigWord(out.combo) || gold);
       }
       if (gold) { s.golden(); fx.whiteFlash = 0.35; } else s.perfect(out.combo);
       if ((out.combo === 5 || out.combo === 10 || out.combo === 20) && !out.fever) s.streak();
@@ -1636,6 +1643,13 @@ export class App implements DailyHost {
     }
     fx.dust(f);
     fx.bounce = 1;
+    // The floor drops the last bit onto the tower and squashes, and the tower sways a little:
+    // toward the side that hung over on a sloppy drop, the way it slid on a clean one.
+    const slid = this.slid ?? { axis: "x" as const, dir: 1 as const };
+    const width = slid.axis === "x" ? f.x1 - f.x0 : f.z1 - f.z0;
+    const cut = out.piece ? (slid.axis === "x" ? out.piece.x1 - out.piece.x0 : out.piece.z1 - out.piece.z0) : 0;
+    const lean = out.piece && out.side ? out.side : slid.dir;
+    fx.landed(out.perfect, this.calmMotion ? 0 : lean * swayKick(out.perfect ? 0 : cut / Math.max(0.01, width + cut), this.sim.stack.length), slid.axis);
     fx.punch = Math.max(fx.punch, 0.25);
     this.updateHud(true);
     if (out.power) {
@@ -1717,7 +1731,10 @@ export class App implements DailyHost {
     this.renderer.fx.fever = this.state === "playing" && sim.feverLeft > 0;
     const fev = $("fever"), on = sim.feverLeft > 0, rules5 = (sim.cfg.rules ?? 1) >= 5 && this.mode !== "zen";
     const toward = sim.combo % FEVER_AT;
-    fev.hidden = !rules5 || (!on && toward < 2);
+    fev.hidden = !rules5 || (!on && toward < 3);
+    // Once you know the game, the "people live here" caption fades after the first floors:
+    // fewer words on screen while you build.
+    $("hud").classList.toggle("quiet", this.save.profile.towers >= 3 && sim.level >= 3);
     $("hud").classList.toggle("fevering", on);
     if (!fev.hidden) {
       $("fever-bar").style.width = `${(on ? sim.feverLeft / FEVER_FLOORS : toward / FEVER_AT) * 100}%`;
