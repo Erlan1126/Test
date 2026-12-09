@@ -36,6 +36,25 @@ export const HALL_BEATS = [
   "We did it: the capital of the sky! Thank you, builder. Shall we celebrate?",
 ] as const;
 
+/** What the first neighbor (the one from the Coffee Cart's terrace) says at each City Hall
+ *  level (index = level): their own small story beside Pip's, from a first bouquet to a shop
+ *  of their own to the capital's party. Shown on the level-up card. Levels 1 and 2 are the
+ *  terrace and the market, which the town itself shows. */
+export const NEIGHBOR_BEATS = [
+  "",
+  "",
+  "I bought my first bouquet at the market today. My table has never looked better.",
+  "I rode the tram all the way round, twice. Same window seat both times.",
+  "Guess what? I'm opening a little shop of my own. Right by the café, of course.",
+  "My shop sold out before lunch. The airship visitors love a souvenir.",
+  "I took my coffee down to the harbor this morning. Same cup, new view.",
+  "My sister moved to Garden Hills! Sunday picnics at the lake from now on.",
+  "A bank downtown asked to sell my shop's jam. I said only if the café gets it first.",
+  "I can see my old café table from the cloud palace. It still has my flowers on it.",
+  "The spire lights my shop window at night. I stay open late just to watch it.",
+  "Remember when this was one coffee cart and two folding chairs? I saved you a seat.",
+] as const;
+
 /** The level the story ends at (the last chapter done). */
 export const LAST_HALL = HALL_TITLES.length - 1;
 
