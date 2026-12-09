@@ -416,7 +416,15 @@ function showRushCard(won) {
 }
 
 // What's new on a stage: a short line the first time something appears.
-const STAGE_NEW = { 11: ["The Markets", "Lantern strings sway in the breeze: time your grab"], 21: ["The Harbour", "Fall in the water and you splash: it slows you down"], 31: ["The Arcade", "Neon pads on the rooftops bounce you sky-high"], 41: ["The Park", "Grab the glowing treetops for low, fast swings"], 51: ["The Tower", "Updrafts between the towers lift you up"], 7: ["New: wind", "Gusts push you sideways. Watch the streaks"], 2: ["New: live wires", "Don't touch the sparks between rooftops"], 3: ["New: drones and crumbling anchors", "Let go of orange anchors quickly"], 4: ["New: drifting anchors", "They slide; time your grab"], 5: ["The street bites now", "Every touch costs a heart"] };
+// One new thing per early stage, so a new player learns one move at a time (bot playtest, Dec 2026:
+// stage 1 used to throw rings, springs, gold, the sky route and power-ups at you in the first 20 s).
+// Stage 1 is only hold and let go. The daily stage and the Night shift have everything.
+const STAGE_LEARN = { rings: 2, wires: 3, gold: 4, crumble: 6, drones: 8, springs: 9, drift: 12, powers: 14, letters: 14 };
+const stageTeaches = (R, k) => !R.stageInfo || R.stageInfo.daily || R.stageInfo.n >= (STAGE_LEARN[k] || 1);
+const STAGE_NEW = { 11: ["The Markets", "Lantern strings sway in the breeze: time your grab"], 21: ["The Harbour", "Fall in the water and you splash: it slows you down"], 31: ["The Arcade", "Neon pads on the rooftops bounce you sky-high"], 41: ["The Park", "Grab the glowing treetops for low, fast swings"], 51: ["The Tower", "Updrafts between the towers lift you up"],
+  2: ["New: boost rings", "Let go so you fly through a ring for speed"], 3: ["New: live wires", "Don't touch the sparks between rooftops"], 4: ["New: the sky route", "Gold anchors up high lead to a trail of lights"],
+  5: ["The street bites now", "Every touch costs a heart"], 6: ["New: crumbling anchors", "Orange anchors break: let go quickly"], 7: ["New: wind", "Gusts push you sideways. Watch the streaks"],
+  8: ["New: drones", "Swing over or under them"], 9: ["New: springs", "Green coiled anchors fling you up when you let go"], 12: ["New: drifting anchors", "They slide; time your grab"], 14: ["New: power-ups", "Magnet pulls lights in · Shield takes one hit"] };
 
 // Star rewards: stars from stages unlock looks for free.
 const STAR_REWARDS = [[6, "s", 1], [12, "t", 2], [20, "b", 1], [30, "c", 1], [42, "s", 2], [55, "t", 6], [70, "b", 2], [85, "c", 2], [100, "s", 3], [120, "t", 7], [140, "b", 4], [160, "c", 3], [180, "s", 5]];
