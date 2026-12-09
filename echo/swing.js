@@ -124,7 +124,8 @@ function swingSection(R, x) {
   const i = Math.floor(x / 110); if (i < 1 || x > R.stageLen - 30) return "flow";
   const r = seeded(R.stageInfo.seed * 31 + i * 977)(), early = R.stageInfo.n < 4 && !R.stageInfo.daily;
   const pool = early ? ["flow", "climb", "rings", "dive"] : SECTIONS;
-  return pool[Math.floor(r * pool.length)];
+  const sec = pool[Math.floor(r * pool.length)];
+  return sec === "rings" && !stageTeaches(R, "rings") ? "flow" : sec === "springs" && !stageTeaches(R, "springs") ? "flow" : sec;
 }
 // ---------- Making the skyline ahead ----------
 function swingGen(R, toX) {
@@ -146,30 +147,31 @@ function swingGen(R, toX) {
       const roll = r();
       const wk = R.stageLen ? "" : weekEvent().id, goldK = wk === "frost" ? 3 : 1;   // stages keep the same course every week (ghosts must match); weekly anchor events are for the Night shift
       const dK = R.stageLen ? hard : null;
-      a.type = ax < 60 ? "" : roll < 0.07 * goldK ? "gold" : roll < 0.07 + ((dK != null ? dK > 0.1 : ax > 300) ? 0.08 + (dK || 0) * 0.1 : 0) ? "crumble" : roll < 0.18 + ((dK != null ? dK > 0.16 : ax > 500) ? 0.08 + (dK || 0) * 0.1 : 0) ? "drift" : roll < 0.27 + (wk === "spring" ? 0.25 : 0) ? "spring" : "";
+      a.type = ax < 60 ? "" : roll < 0.07 * goldK ? "gold" : roll < 0.07 + ((dK != null ? stageTeaches(R, "crumble") : ax > 300) ? 0.08 + (dK || 0) * 0.1 : 0) ? "crumble" : roll < 0.18 + ((dK != null ? stageTeaches(R, "drift") : ax > 500) ? 0.08 + (dK || 0) * 0.1 : 0) ? "drift" : roll < 0.27 + (wk === "spring" ? 0.25 : 0) ? "spring" : "";
       if (R.mod === "spring" && ax > 60 && !a.type && (a.id % 2 === 0)) a.type = "spring"; else if (R.mod === "gold" && ax > 60 && !a.type && (a.id % 3 === 0)) a.type = "gold";
       if (sec === "springs" && ax > 60) a.type = "spring"; else if ((sec === "zigzag" || sec === "climb") && a.type === "crumble") a.type = "";
+      if (a.type && !stageTeaches(R, a.type === "spring" ? "springs" : a.type)) a.type = "";   // not taught yet on this stage
       if (a.type === "drift") a.bx = ax;
       if (ath.anchor === "lantern" && !a.type) { a.sway = true; a.bx = ax; a.by = a.y; }
       if ((R.outage || R.glitch) && !a.type && ax > 40 && a.id % (R.glitch ? 2 : 3) === 0) a.flicker = true;   // (no random draw: the course stays the same)
       R.anchors.push(a); R.lastA = a;
       // A boost ring where you'd fly after letting go: through it for speed, lights and Flow.
-      if (ax > 50 && (r() < (R.stageLen ? 0.22 : 0.16) || sec === "rings" || gapK || R.mod === "rings") && !(R.stageLen && ax > R.stageLen)) R.boosts.push({ x: p.x + (a.x - p.x) * 0.62 + 2, y: (p.y + a.y) / 2 - 3, r: 1.7 });
+      if (ax > 50 && (r() < (R.stageLen ? 0.22 : 0.16) || sec === "rings" || gapK || R.mod === "rings") && !(R.stageLen && ax > R.stageLen) && stageTeaches(R, "rings")) R.boosts.push({ x: p.x + (a.x - p.x) * 0.62 + 2, y: (p.y + a.y) / 2 - 3, r: 1.7 });
       // Wind stages: gusts that push you sideways.
       if (R.stageInfo && R.stageInfo.wind && ax > 60 && ax < R.stageLen && r() < 0.3) { const dir = r() < 0.5 ? -1 : 1; R.winds.push({ x0: p.x, x1: ax, f: dir * (5 + R.stageInfo.hard * 6) }); }
       // Lights along the arc you'd swing between them.
-      if (r() < (R.stageLen ? 0.9 : 0.8) && ax > 10 && !(R.stageLen && ax > R.stageLen)) { const n = 5; for (let q = 1; q <= n; q++) { const t = q / (n + 1); R.motes.push({ x: p.x + (a.x - p.x) * t, y: p.y + (a.y - p.y) * t - 10.5 * Math.sin(Math.PI * t) - 1, line: a.id }); if (R.stageLen) R.motesTotal++; } }
+      if (r() < (R.stageLen ? 0.9 : 0.8) && ax > 10 && !(R.stageLen && ax > R.stageLen)) { const n = 3; for (let q = 1; q <= n; q++) { const t = q / (n + 1); R.motes.push({ x: p.x + (a.x - p.x) * t, y: p.y + (a.y - p.y) * t - 10.5 * Math.sin(Math.PI * t) - 1, line: a.id, v: 2 }); if (R.stageLen) R.motesTotal++; } }
       // The sky route (stages): a daring pair of high anchors with a trail of bonus lights.
       if (R.stageLen && ax > 60 && ax < R.stageLen - 30 && Math.floor(ax / 85) !== Math.floor(p.x / 85)) {
-        const h1 = { x: ax + 3, y: 53 + r() * 3, kind: "lamp", id: R.gN + 5000, ph: r() * 6, type: "gold" }; R.anchors.push(h1);
-        for (let q = 0; q < 6; q++) { R.motes.push({ x: ax - 6 + q * 2.6, y: 48 + Math.sin(q / 5 * Math.PI) * 3, line: -2 }); R.motesTotal++; }
+        const h1 = { x: ax + 3, y: 53 + r() * 3, kind: "lamp", id: R.gN + 5000, ph: r() * 6, type: "gold" };
+        if (stageTeaches(R, "gold")) { R.anchors.push(h1); for (let q = 0; q < 4; q++) { R.motes.push({ x: ax - 6 + q * 3.5, y: 48 + Math.sin(q / 3 * Math.PI) * 3, line: -2, v: 2 }); R.motesTotal++; } }
       }
       // Power-ups and the letter hunt, on the arc's low point.
       if (R.stageLen && ax > R.stageLen) continue;
-      if (ax > 120 && r() < 0.07) { const kinds = Object.keys(RUNNER_POWERS).filter(k => !(R.stageLen && k === "comet")); R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 12, kind: kinds[Math.floor(r() * kinds.length)] }); }
-      else if (!R.attract && !R.tut && !R.free && !R.letterOut && ax > 160 && r() < 0.06) { const h = huntState(); if (h.got.length < HUNT.length) { R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 11, kind: "letter", ch: HUNT[h.got.length] }); R.letterOut = true; } }
+      if (ax > 120 && r() < 0.07) { const kinds = Object.keys(RUNNER_POWERS).filter(k => !(R.stageLen && k === "comet")); const kind = kinds[Math.floor(r() * kinds.length)]; if (stageTeaches(R, "powers")) R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 12, kind }); }
+      else if (!R.attract && !R.tut && !R.free && !R.letterOut && ax > 160 && r() < 0.06 && stageTeaches(R, "letters")) { const h = huntState(); if (h.got.length < HUNT.length) { R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 11, kind: "letter", ch: HUNT[h.got.length] }); R.letterOut = true; } }
       // Drones patrol between some anchors later on.
-      if ((R.stageLen ? hard > 0.1 && ax > 70 : ax > 260) && r() < (0.06 + hard * 0.12) * (R.stageInfo && R.stageInfo.boss ? 0.5 : 1)) R.haz.push({ kind: "drone", x: (p.x + a.x) / 2 + (r() - 0.5) * 3, y0: (p.y + a.y) / 2 - 6 - r() * 6, amp: 2.5 + r() * 3, ph: r() * 6 });
+      if ((R.stageLen ? hard > 0.1 && ax > 70 : ax > 260) && r() < (0.06 + hard * 0.12) * (R.stageInfo && R.stageInfo.boss ? 0.5 : 1) && stageTeaches(R, "drones")) R.haz.push({ kind: "drone", x: (p.x + a.x) / 2 + (r() - 0.5) * 3, y0: (p.y + a.y) / 2 - 6 - r() * 6, amp: 2.5 + r() * 3, ph: r() * 6 });
     }
     // One building (or a tree in the park), never so tall that it blocks the anchors.
     const gap = (th.water ? 6 : 3) + r() * (th.water ? 10 : 7) + (r() < 0.12 ? 8 : 0), w = 9 + r() * 10, x0 = R.genX + gap, x1 = x0 + w;
@@ -187,7 +189,7 @@ function swingGen(R, toX) {
     if (R.stageInfo && R.stageInfo.tower && b.x0 > 40 && b.x0 < R.stageLen && r() < 0.35) R.updrafts.push({ x0: b.x1 + 0.5, x1: b.x1 + 6, f: 34 });
     // A live wire between two rooftops of a similar height.
     const prev = R.blds[R.blds.length - 1];
-    if (prev && (R.stageLen ? hard > 0.04 && x0 > 50 && x0 < R.stageLen : x0 > 250) && r() < 0.14 + hard * 0.22 && !tree && !prev.tree && Math.abs(prev.h - b.h) < 5 && gap < 9) R.haz.push({ kind: "wire", x0: prev.x1 - 0.4, x1: x0 + 0.4, y: Math.min(prev.h, b.h) + 2.4 });
+    if (prev && (R.stageLen ? hard > 0.04 && x0 > 50 && x0 < R.stageLen : x0 > 250) && r() < 0.14 + hard * 0.22 && stageTeaches(R, "wires") && !tree && !prev.tree && Math.abs(prev.h - b.h) < 5 && gap < 9) R.haz.push({ kind: "wire", x0: prev.x1 - 0.4, x1: x0 + 0.4, y: Math.min(prev.h, b.h) + 2.4 });
     R.blds.push(b); R.genX = b.x1;
   }
 }
@@ -476,8 +478,8 @@ function runnerUpdate(dt) {
     if (c.got) { c.t += dt; if (c.t > 0.35) c.gone = true; continue; }
     const d = Math.hypot(c.x - R.px, c.y - R.py - 0.9);
     if ((mag || R.od > 0) && d < 9 + runUpg("magnet") * 2) { c.x += (R.px - c.x) * Math.min(1, dt * 8); c.y += (R.py + 0.9 - c.y) * Math.min(1, dt * 8); }
-    if (d < 1.5 || comet && d < 3) {
-      c.got = true; c.t = 0; swingFx(R, "light", c.x, c.y); if (R.stageLen) R.motesGot++; { const w = (weekEvent().id === "gold" ? 2 : 1) * (R.od > 0 ? 2 : 1) * (R.outage ? 2 : 1) * (R.mod === "fast" ? 2 : 1); R.lights += w; if (!R.attract) progressEvent("lights", w); } swingFlow(R, 0.022);
+    if (d < 1.8 || comet && d < 3) {
+      c.got = true; c.t = 0; swingFx(R, "light", c.x, c.y); if (R.stageLen) R.motesGot++; { const w = (c.v || 1) * (weekEvent().id === "gold" ? 2 : 1) * (R.od > 0 ? 2 : 1) * (R.outage ? 2 : 1) * (R.mod === "fast" ? 2 : 1); R.lights += w; if (!R.attract) progressEvent("lights", w); } swingFlow(R, 0.022 * (c.v || 1));
       R.combo++; R.comboT = 2; R.comboBest = Math.max(R.comboBest, R.combo);
       if (runnerPerk("Nova") && R.combo % 10 === 0) { R.lights += 5; runBonus("+5 ✦", 0, R.dist + 2, R.x); }
       if (!R.attract) { sfx.coin(R.combo); runMission("lights", R.lights); }

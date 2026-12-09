@@ -592,6 +592,15 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     // Send feedback: a kind and a line, then Send; it reaches the report server as a "feedback" item.
     const fb = await page.evaluate(async () => { $("fbSend").click(); const before = $("fbSend").disabled; $("fbGroup").querySelector('[data-fb="confusing"]').click(); $("fbText").value = "I didn't get the rings"; $("fbText").dispatchEvent(new Event("input")); const ready = !$("fbSend").disabled; $("fbSend").click(); await new Promise(r => setTimeout(r, 600)); return { before, ready, msg: $("fbMsg").textContent }; });
     const sentFb = page.diagSent.flatMap(b => b.items || []).find(i => i.kind === "feedback");
+    // Early stages teach one move at a time: stage 1 is only hold and let go; each later stage adds one thing.
+    const learn = await page.evaluate(() => { const S = stageSave(); S.unlocked = 20; const out = {}; for (const n of [1, 2, 3, 4, 6, 8, 9, 12, 14]) { run = null; startStage(n); const R = run; swingGen(R, R.stageLen + 60);
+      const ty = k => R.anchors.filter(a => a.type === k && a.x < R.stageLen).length; out[n] = { rings: R.boosts.length, wires: R.haz.filter(z => z.kind === "wire").length, gold: ty("gold"), crumble: ty("crumble"), drones: R.haz.filter(z => z.kind === "drone").length, springs: ty("spring"), drift: ty("drift"), powers: R.ups.filter(u => u.kind !== "shard" && u.kind !== "letter").length, perArc: Math.max(...Object.values(R.motes.filter(c => c.line > 0).reduce((m, c) => (m[c.line] = (m[c.line] || 0) + 1, m), {}))) }; }
+      run = null; return out; });
+    const L1 = learn[1], noneIn1 = ["rings", "wires", "gold", "crumble", "drones", "springs", "drift", "powers"].every(k => L1[k] === 0);
+    const firstSeen = { rings: 2, wires: 3, gold: 4, crumble: 6, drones: 8, springs: 9, drift: 12 }, introduced = Object.entries(firstSeen).every(([k, n]) => learn[n][k] > 0 && Object.entries(learn).every(([m, v]) => +m >= n || v[k] === 0));
+    check("stage 1 is only hold and let go", noneIn1, JSON.stringify(L1));
+    check("each early stage adds one new thing", introduced, JSON.stringify(learn));
+    check("fewer, bigger lights: 3 along each swing", Object.values(learn).every(v => v.perArc === 3), JSON.stringify(Object.values(learn).map(v => v.perArc)));
     check("Send feedback reaches the team", fb.before && fb.ready && /Sent/.test(fb.msg) && sentFb && sentFb.data.bad === "confusing" && /rings/.test(sentFb.data.text), JSON.stringify(fb));
     check("no page errors", errors.length === 0, errors[0]);
     await page.close();

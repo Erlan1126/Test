@@ -361,8 +361,10 @@ const SW2D = (() => {
       if (a.sway) { const pvx = X(a.bx), pvy = Y(a.by + 4); ctx.strokeStyle = "rgba(200,170,120,0.55)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(pvx, 0); ctx.lineTo(pvx, pvy); ctx.lineTo(x, y); ctx.stroke(); ctx.fillStyle = "#c9a46a"; ctx.fillRect(pvx - 2, pvy - 2, 4, 4); ctx.fillStyle = "rgba(255,120,60,0.85)"; ctx.beginPath(); ctx.ellipse(x, y + 0.9 * s, 0.55 * s, 0.75 * s, 0, 0, Math.PI * 2); ctx.fill(); }
       const below = a.sway || a.tree ? null : R.blds.find(q => !q.tree && a.x >= q.x0 && a.x <= q.x1); if (below && a.y - below.h < 22) { ctx.strokeStyle = "#2b2f38"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, Y(below.h)); ctx.stroke(); }
       if (a.kind === "balloon" && !below) { ctx.fillStyle = ["#ff5a6e", "#ffbe3c", "#5ac8ff", "#aa78ff"][a.id % 4]; ctx.beginPath(); ctx.ellipse(x, y - 2.8 * s, 1.3 * s, 1.6 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y - 1.2 * s); ctx.lineTo(x, y); ctx.stroke(); }
-      ctx.globalCompositeOperation = "lighter"; const gsz = (hot ? 3.4 : 2.4) * s * (1 + beat * 0.22); ctx.drawImage(glow(col), x - gsz / 2, y - gsz / 2, gsz, gsz); ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x, y, 0.38 * s, 0, Math.PI * 2); ctx.fill();
+      // Anchors are hooks you grab, not lights you collect: a hollow ring on a dark disc with a soft glow.
+      // Only the one a press will grab glows in full (bot playtest, Dec 2026: anchors and lights were the same glowing dots).
+      ctx.globalCompositeOperation = "lighter"; const gsz = (hot ? 3.4 * (1 + beat * 0.22) : 1.9) * s; if (!hot) ctx.globalAlpha *= 0.55; ctx.drawImage(glow(col), x - gsz / 2, y - gsz / 2, gsz, gsz); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = a.broken ? 0.5 : 1;
+      ctx.fillStyle = "#151925"; ctx.beginPath(); ctx.arc(x, y, 0.5 * s, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(2, 0.17 * s); ctx.beginPath(); ctx.arc(x, y, 0.42 * s, 0, Math.PI * 2); ctx.stroke();
       // Each special light also has its own shape, not just its colour (for colour-blind players, and
       // so a light that matches your own glow colour still reads): crumbling = broken ring, gold = diamond,
       // drifting = double ring, spring = coils (below).
@@ -390,9 +392,9 @@ const SW2D = (() => {
     }
     // ---------- Lights, shards, power-ups, letters ----------
     ctx.globalCompositeOperation = "lighter";
-    for (const c of R.motes) { const x = X(c.x), y = Y(c.y); if (x < -20 || x > W + 20) continue; const k = c.got ? 1 - c.t / 0.35 : 1, sz = 1.3 * s * k * (1 + beat * 0.25); ctx.drawImage(glow([255, 194, 61]), x - sz, y - sz, sz * 2, sz * 2); }
+    for (const c of R.motes) { const x = X(c.x), y = Y(c.y); if (x < -20 || x > W + 20) continue; const k = c.got ? 1 - c.t / 0.35 : 1, sz = 1.75 * s * k * (1 + beat * 0.2); ctx.drawImage(glow([255, 194, 61]), x - sz, y - sz, sz * 2, sz * 2); }
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "#ffe08a"; for (const c of R.motes) { if (c.got) continue; const x = X(c.x), y = Y(c.y + Math.sin(t * 3 + c.x) * 0.1); if (x < -20 || x > W + 20) continue; const r2 = 0.28 * s; ctx.beginPath(); ctx.moveTo(x, y - r2); ctx.lineTo(x + r2 * 0.7, y); ctx.lineTo(x, y + r2); ctx.lineTo(x - r2 * 0.7, y); ctx.fill(); }
+    ctx.fillStyle = "#ffe08a"; for (const c of R.motes) { if (c.got) continue; const x = X(c.x), y = Y(c.y + Math.sin(t * 3 + c.x) * 0.1); if (x < -20 || x > W + 20) continue; const r2 = 0.5 * s, i2 = r2 * 0.28; ctx.beginPath(); ctx.moveTo(x, y - r2); ctx.lineTo(x + i2, y - i2); ctx.lineTo(x + r2, y); ctx.lineTo(x + i2, y + i2); ctx.lineTo(x, y + r2); ctx.lineTo(x - i2, y + i2); ctx.lineTo(x - r2, y); ctx.lineTo(x - i2, y - i2); ctx.closePath(); ctx.fill(); }
     for (const u of R.ups) {
       const x = X(u.x), y = Y(u.y + Math.sin(t * 3) * 0.2); if (x < -40 || x > W + 40) continue;
       if (u.kind === "shard" && R.bossK === 4) { const v = Math.max(0, Math.min(1, (28 - Math.abs(u.x - R.px)) / 14)); if (v <= 0.02) continue; ctx.globalAlpha = v; }
