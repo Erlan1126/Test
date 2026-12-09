@@ -41,8 +41,12 @@ day 9 (about 4 hours of play over 7 days) with no new business. The goal that ho
 City Hall 5 in about 3 hours, so the wall appears only for players who spend their builder on
 headquarters. A free second builder at City Hall 4 removes it (City Hall 5 by day 3.7 in the
 simulated player) but also moves City Hall 10 from about day 16 to day 11 and breaks four of
-the pacing model's tuning tests. This needs a deliberate retune, not a quick patch: it is the
-first item of the next build pass.
+the pacing model's tuning tests. This needed a deliberate retune, not a quick patch.
+
+**Retuned (9 December):** the goal now asks for 15 homes. Past the first fifteen, home builds
+take 15 minutes to 1.5 hours each, and one builder finishes about one a visit. The simulated
+player (now following the Next step card, homes before headquarters) reaches City Hall 5 after
+2 hours of play (about day 4) instead of 3.5 to 4.7 hours (day 7 to 9); the goal-first model is unchanged (2 h 33 m). All 700 tests pass. PR #89.
 
 ## What well-loved city and tycoon games have, and Buildaroo's gaps
 
