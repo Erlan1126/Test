@@ -10,7 +10,7 @@ import { BUSINESSES, coins } from "../data/tycoon";
 import { STREETS, lotAddress } from "../logic/purpose";
 import { residentById } from "../logic/residents";
 import {
-  DOG_NAMES, FAIR_MS, MOMENT_FIRST_MS, MOMENT_MS, finishMoment, fixCost, momentDue, momentOptions, momentTaps, planMoment, playTick, startMoment, tapSpot,
+  DOG_NAMES, FAIR_MS, MOMENT_FIRST_MS, MOMENT_MS, finishMoment, missMoment, fixCost, momentDue, momentOptions, momentTaps, planMoment, playTick, startMoment, tapSpot,
   type Moment, type MomentChoice, type MomentPay,
 } from "../logic/moments";
 import { gfxLow } from "../render3d/quality";
@@ -24,6 +24,13 @@ import { shortName } from "./residentnames";
 
 const ICON: Record<Moment["kind"], string> = { traffic: "🚗", outage: "💡", festival: "🎪", dog: "🐶", complaint: "😤" };
 const bizName = (id: string) => t(BUSINESSES.find(b => b.id === id)?.name ?? id);
+
+/** What an ignored moment left behind (logic/moments.ts MISS_MOOD). */
+const MISS_TEXT: Partial<Record<Moment["kind"], string>> = {
+  outage: "The lights stayed off. A few neighbors are a little grumpy.",
+  dog: "Nobody found the dog. Its owner is sad today.",
+  complaint: "Nobody answered the complaint. That neighbor is still upset.",
+};
 
 export class MomentsCtl {
   mo: Moment | null = null;
@@ -108,7 +115,13 @@ export class MomentsCtl {
     this.layer.innerHTML = "";
     this.layer.dataset.html = "";
     document.body.classList.remove("mo-on");
-    if (!mo || !solved || !pay) return;
+    // (Ignored while playing: a small mark on the residents it touched, said once.)
+    if (mo && !solved) {
+      const miss = missMoment(this.h.save, mo);
+      if (miss) { toast(t(MISS_TEXT[mo.kind] ?? "")); this.h.persist(); this.h.render(); }
+      return;
+    }
+    if (!mo || !pay) return;
     this.h.sound.coins();
     vibrate(this.h.save.settings.vibrate, [15, 30, 15]);
     const p = this.at(mo.spots[0]?.split("|")[0] ?? "", true);

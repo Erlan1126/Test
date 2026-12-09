@@ -15,7 +15,7 @@ import {
 } from "../src/logic/residents";
 import { HAPPY_MAX, HAPPY_VISIT, happyVisitMult, normalizeMoments, normalizePeople } from "../src/logic/peoplestate";
 import {
-  MOMENT_FIRST_MS, MOMENT_GAP_MAX_MS, MOMENT_GAP_MIN_MS, MOMENT_KINDS, finishMoment, momentDue, momentsOpen, planMoment, playTick, startMoment, tapSpot,
+  MISS_GRACE_MS, MISS_MOOD, MOMENT_FIRST_MS, MOMENT_GAP_MAX_MS, MOMENT_GAP_MIN_MS, MOMENT_KINDS, finishMoment, missMoment, momentDue, momentsOpen, planMoment, playTick, startMoment, tapSpot,
   type Moment,
 } from "../src/logic/moments";
 
@@ -267,5 +267,46 @@ describe("town moments", () => {
     finishMoment(s, { kind: "complaint", n: 1, start: T0, until: T0 + 60e3, spots: [r.home], hit: [], who: r.id, what: 0 }, "chat", T0);
     expect(r.mood).toBeGreaterThan(before);
     expect(r.hist.at(-1)!.k).toBe("chat");
+  });
+});
+
+describe("an ignored moment (small stakes, only while playing)", () => {
+  function town(): SaveData { const s = city(5); withHomes(s, 4); syncResidents(s, T0); return s; }
+  const mo = (s: SaveData, kind: Moment["kind"]): Moment => {
+    const r = s.people!.list[0];
+    return { kind, n: 1, start: T0, until: T0 + 30e3, spots: kind === "outage" ? s.people!.list.slice(0, 3).map(x => x.home) : [r.home], hit: [], who: r.id, what: 0 };
+  };
+
+  it("leaves the residents it touched a little grumpy, and the town a touch less happy", () => {
+    const s = town(), before = s.people!.list.map(r => r.mood), h0 = happiness(s.people)!;
+    const m = mo(s, "outage");
+    const miss = missMoment(s, m, m.until + 1000)!;
+    expect(miss).toEqual({ mood: MISS_MOOD.outage, people: 3 });
+    s.people!.list.forEach((r, i) => {
+      if (m.spots.includes(r.home)) expect(r.mood).toBe(Math.max(Math.min(before[i], MOOD_FLOOR), before[i] + MISS_MOOD.outage!));
+      else expect(r.mood).toBe(before[i]);
+    });
+    expect(happiness(s.people)!).toBeLessThan(h0);
+    // (A complaint or a lost dog touches only the one resident.)
+    const c = missMoment(s, mo(s, "complaint"), T0 + 31e3)!;
+    expect(c.people).toBe(1);
+  });
+
+  it("costs nothing for traffic or a festival, or for one that ran out while the game was away", () => {
+    const s = town(), before = s.people!.list.map(r => r.mood);
+    expect(missMoment(s, mo(s, "traffic"), T0 + 31e3)).toBeNull();
+    expect(missMoment(s, mo(s, "festival"), T0 + 31e3)).toBeNull();
+    const m = mo(s, "outage");
+    expect(missMoment(s, m, m.until + MISS_GRACE_MS + 1)).toBeNull();
+    expect(missMoment(s, m, m.until - 1)).toBeNull();
+    expect(s.people!.list.map(r => r.mood)).toEqual(before);
+  });
+
+  it("never pushes a mood below the floor", () => {
+    const s = town();
+    for (const r of s.people!.list) r.mood = MOOD_FLOOR;
+    const m = mo(s, "outage");
+    missMoment(s, m, m.until + 1000);
+    for (const r of s.people!.list) expect(r.mood).toBeGreaterThanOrEqual(MOOD_FLOOR);
   });
 });
