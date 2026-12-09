@@ -146,8 +146,11 @@ const CITY_CHAPTERS: Chapter[] = [
     intro: "The whole sky is noticing us. Open more businesses and finish the block, and the airships will start coming to Skyhaven.",
     outro: "Airships over Skyhaven! Visitors from every island. We're a big city now.",
     goals: city(
-      // (Where it goes matters: a park beside the homes, not just more homes.)
-      [openBiz("mall"), homes(24), parkGoal(3), income(6e5)],
+      // (Where it goes matters: a park beside the homes, not just more homes.) Fifteen homes,
+      // not 24: past the first fifteen, home builds take 15 minutes to 1.5 hours each and one
+      // builder does about one a visit, so 24 held a three-visits-a-day player at City Hall 4
+      // for a week (tests/city-playtest.test.ts); now it's about two days like the others.
+      [openBiz("mall"), homes(15), parkGoal(3), income(6e5)],
       [open(6), { text: "Finish both block projects", need: 2, have: projects, kind: "projects" }, lv(500)],
     ),
     reward: { stars: 30, crystals: 60 },
