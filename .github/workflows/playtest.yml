@@ -1,0 +1,51 @@
+# Public playtest links for strangers (Alejandro approved Dec 9 2026, on the studio's Cloudflare):
+# builds Lumen Rush (main) and Skyrise (claude/new-session-klw8t6) and serves both from one free
+# Cloudflare Worker with static assets, at https://play.erlanstudios.workers.dev/ :
+#   /lumen-rush/   Lumen Rush       /skyrise/   Skyrise
+# Pages are kept out of search results (X-Robots-Tag: noindex). Testers send notes from each
+# game's Settings > Send feedback; they arrive on the report server (Diagnostics workflow).
+name: Playtest links
+
+on:
+  push:
+    branches: [main, claude/new-session-klw8t6, claude/project-thread-tvsh41]
+  workflow_dispatch:
+
+concurrency: { group: playtest, cancel-in-progress: true }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: self }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: lumen }
+      - uses: actions/checkout@v4
+        with: { ref: claude/new-session-klw8t6, path: sky }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build Skyrise
+        working-directory: sky
+        run: npm ci --no-audit --no-fund && npx vite build --mode skyrise
+      - name: Put the site together
+        run: |
+          mkdir -p site/lumen-rush site/skyrise
+          cp -r lumen/echo lumen/echo-icon.svg lumen/echo-icon-192.png lumen/echo-icon-512.png lumen/echo-apple-touch-icon.png lumen/echo.webmanifest lumen/lumen-rush-privacy.html site/lumen-rush/
+          cp lumen/echo.html site/lumen-rush/index.html
+          cp -r sky/dist/. site/skyrise/
+          cp self/tools/playtest-index.html site/index.html
+          printf '/*\n  X-Robots-Tag: noindex\n' > site/_headers
+          printf '{ "name": "play", "compatibility_date": "2026-12-01", "assets": { "directory": "./site" }, "workers_dev": true }\n' > wrangler.jsonc
+          du -sh site
+      - name: Upload to Cloudflare
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          CLOUDFLARE_API_TOKEN=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | grep -oE '[A-Za-z0-9_-]{35,}' | head -1)
+          CLOUDFLARE_ACCOUNT_ID=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oiE '[0-9a-f]{32}' | head -1)
+          export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+          npx --yes wrangler@4 deploy
