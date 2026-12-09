@@ -5344,3 +5344,7 @@ body.city-game #shop .sheet-top { background: linear-gradient(180deg, #fde9f2, #
 .page-intro { flex-wrap: wrap; }
 .page-intro p { flex: 1 1 180px; }
 .page-intro button { margin-left: auto; }
+
+/* A calmer HUD while building (see updateHud): the caption under the count fades away. */
+.people-label { transition: opacity 0.6s ease; }
+#hud.quiet .people-label { opacity: 0; }

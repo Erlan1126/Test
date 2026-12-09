@@ -10,6 +10,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { clamp, lerp, mixRgb, rand, rgb, type RGB } from "../core/util";
+import { HOVER, fallOffset, playZoom, squashScale, swayAt } from "../logic/feel";
 import { BLOCK_SIZE, ISLAND, MILESTONES, UI_FONT } from "../data/constants";
 import { LAND } from "../data/land";
 import type { Look } from "../data/skins";
@@ -491,7 +492,8 @@ export class Renderer3D {
   /** Eases the camera toward the framing for the current shot (same framing as before). */
   camera(dt: number, shot: Shot, level: number, full = false, follow = 0): void {
     const v = this.view, { W, H, s, th } = v;
-    let tZoom = 1, tLevel = Math.max(0, level - Math.floor(H * 0.2 / th)), tOrigin = H * 0.6, tCx = W / 2;
+    // (While building, the camera eases back as the tower grows: see playZoom.)
+    let tZoom = shot === "play" ? playZoom(level) : 1, tLevel = Math.max(0, level - Math.floor(H * 0.2 / th)), tOrigin = H * 0.6, tCx = W / 2;
     // follow: how far the top floor sits off the middle (x - z, world units). Past the last
     // landmark the camera slides over to keep the tower centered.
     if (shot === "play" && follow) tCx = W / 2 - follow * ISO_X * s * tZoom;
@@ -827,6 +829,7 @@ export class Renderer3D {
     }
     this.updateEnvironment(n); // before the tower, so its shaders are prepared against it
     this.updateTower(f);
+    this.updateSway(f); // before the sliding floor, which follows it
     this.updateMover(f);
     this.updateDebris(f.shape);
     this.updateLandmark(f);
@@ -837,8 +840,12 @@ export class Renderer3D {
     const wallGlow = (m: THREE.MeshStandardMaterial) => (m.userData.alwaysLit ? Math.max(0.6, env.nf * 0.9) : env.nf * 0.85);
     for (const m of this.wallMats) m.emissiveIntensity = wallGlow(m);
 
-    // Top floor squash when it lands
-    if (this.topMesh) this.topMesh.scale.y = n > 1 ? 1 - fx.bounce * 0.3 : 1;
+    // The floor that just landed drops the last bit onto the tower and squashes (feel.ts).
+    if (this.topMesh && this.topOf) {
+      const fresh = n > 1;
+      this.topMesh.scale.y = fresh ? squashScale(fx.landAge, fx.landPerfect) : 1;
+      this.topMesh.position.y = (this.topOf.y + (fresh ? fallOffset(fx.landAge) : 0)) * FH;
+    }
 
     for (const o of this.floaters) o.visible = f.shot !== "menu";
     this.updateRoof(f);
@@ -2035,6 +2042,22 @@ export class Renderer3D {
     return false;
   }
 
+  /** How far the tower's top has swayed (world units), for the sliding floor to follow. */
+  private swayX = 0;
+  private swayZ = 0;
+
+  /** The tower leans a touch after each landing and rocks back (feel.ts): it pivots at its
+   *  foot, so the top moves most. None with reduced motion, or away from the game. */
+  private updateSway(f: Frame): void {
+    const sw = this.fx.sway, top = f.sim.stack.length ? f.sim.top : null;
+    const h = top ? (top.y + 1) * FH : 0;
+    const d = this.calm || f.shot !== "play" || h <= 0 ? 0 : swayAt(sw.age, sw.amp);
+    this.swayX = sw.axis === "x" ? d : 0;
+    this.swayZ = sw.axis === "z" ? d : 0;
+    // (Turning about z moves the top along -x; turning about x moves it along +z.)
+    this.tower.rotation.set(h > 0 ? Math.asin(clamp(this.swayZ / h, -1, 1)) : 0, 0, h > 0 ? -Math.asin(clamp(this.swayX / h, -1, 1)) : 0);
+  }
+
   private updateMover(f: Frame): void {
     const m = f.showMover ? f.sim.mover : null;
     if (!m) {
@@ -2061,7 +2084,9 @@ export class Renderer3D {
     // Shrinking floors get narrower along the way they slide.
     const w = m.axis === "x" ? m.x1 - m.x0 : m.z1 - m.z0, k = w / (mesh.userData.width || w);
     mesh.scale.set(m.axis === "x" ? k : 1, 1, m.axis === "z" ? k : 1);
-    mesh.position.set((m.x0 + m.x1) / 2, m.y * FH, (m.z0 + m.z1) / 2);
+    // (It rides a little above where it will land, and moves with the tower's sway so the
+    // two always line up the way the rules see them.)
+    mesh.position.set((m.x0 + m.x1) / 2 + this.swayX, (m.y + HOVER) * FH, (m.z0 + m.z1) / 2 + this.swayZ);
     if (m.kind === "ghost") {
       const a = 0.1 + 0.9 * Math.max(0, Math.sin(this.env.time * 4.2)) ** 0.6;
       for (const mat of mesh.material as THREE.MeshStandardMaterial[]) mat.opacity = a;
@@ -2085,7 +2110,7 @@ export class Renderer3D {
       }
       attr.needsUpdate = true;
       this.landShadow.geometry.setDrawRange(0, tris * 3);
-      this.landShadow.position.set(0, (top.y + 1) * FH + 0.06 - this.fx.bounce * 0.3 * FH, 0);
+      this.landShadow.position.set(this.swayX, (top.y + 1) * FH + 0.06, this.swayZ);
     }
   }
 
@@ -2108,7 +2133,7 @@ export class Renderer3D {
         this.debrisMeshes.set(d, m);
         this.scene.add(m);
       }
-      m.position.set((d.x0 + d.x1) / 2, d.y * FH + FH / 2, (d.z0 + d.z1) / 2);
+      m.position.set((d.x0 + d.x1) / 2, (d.y + (d.lift ?? 0)) * FH + FH / 2, (d.z0 + d.z1) / 2);
       // Tumbles as it falls.
       const fall = clamp((1.4 - d.life) / 1.4, 0, 1);
       if (d.axis === "x") m.rotation.z = m.userData.spin * fall * 1.6; else m.rotation.x = -m.userData.spin * fall * 1.6;

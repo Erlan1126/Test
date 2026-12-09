@@ -21,6 +21,8 @@ interface Particle {
 
 export interface Debris extends Floor {
   axis: "x" | "z";
+  /** Drawn this many floors higher (a missed floor falls from where it was riding). */
+  lift?: number;
   color: RGB;
   look: Look;
   vy: number;
@@ -54,6 +56,20 @@ export class Effects {
   bubbles: { text: string; y: number; life: number; max: number; side: -1 | 1 }[] = [];
   /** Landing squash on the top floor, 1 to 0. */
   bounce = 0;
+  /** Seconds since the last floor landed, and whether it was perfect (the 3D tower's fall
+   *  and squash, see feel.ts). */
+  landAge = 9;
+  landPerfect = false;
+  /** The tower's sway after a landing: the top's largest swing (world units), along which
+   *  axis and which way, and seconds since the kick. */
+  sway = { amp: 0, axis: "x" as "x" | "z", age: 9 };
+
+  /** A floor just landed: start its fall and squash, and give the tower a push. */
+  landed(perfect: boolean, swayAmp: number, axis: "x" | "z"): void {
+    this.landAge = 0;
+    this.landPerfect = perfect;
+    this.sway = { amp: swayAmp, axis, age: 0 };
+  }
   /** Outline flash on a perfect drop, 1 to 0. */
   flash = 0;
   flashGold = false;
@@ -74,6 +90,8 @@ export class Effects {
     this.popups = [];
     this.bubbles = [];
     this.bounce = this.flash = this.shake = this.punch = this.whiteFlash = 0;
+    this.landAge = 9;
+    this.sway = { amp: 0, axis: "x", age: 9 };
   }
 
   sparkle(b: Floor, n: number, color: string): void {
@@ -119,6 +137,8 @@ export class Effects {
 
   update(dt: number): void {
     this.bounce = Math.max(0, this.bounce - dt * 6);
+    this.landAge = Math.min(9, this.landAge + dt);
+    this.sway.age = Math.min(9, this.sway.age + dt);
     this.flash = Math.max(0, this.flash - dt * 2.2);
     this.shake = Math.max(0, this.shake - dt * 1.8);
     this.punch = Math.max(0, this.punch - dt * 2.5);
