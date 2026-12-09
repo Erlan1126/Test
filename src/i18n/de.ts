@@ -3650,4 +3650,7 @@ export const DE: Record<string, string> = {
   "I can see my old café table from the cloud palace. It still has my flowers on it.": "Vom Wolkenpalast aus sehe ich meinen alten Cafétisch. Meine Blumen stehen immer noch darauf.",
   "The spire lights my shop window at night. I stay open late just to watch it.": "Die Turmspitze beleuchtet nachts mein Schaufenster. Ich habe nur deshalb länger auf.",
   "Remember when this was one coffee cart and two folding chairs? I saved you a seat.": "Weißt du noch, als hier nur ein Kaffeewagen und zwei Klappstühle standen? Ich habe dir einen Platz freigehalten.",
+  "The lights stayed off. A few neighbors are a little grumpy.": "Das Licht blieb aus. Ein paar Nachbarn sind etwas grummelig.",
+  "Nobody found the dog. Its owner is sad today.": "Niemand hat den Hund gefunden. Sein Besitzer ist heute traurig.",
+  "Nobody answered the complaint. That neighbor is still upset.": "Niemand hat sich um die Beschwerde gekümmert. Dieser Nachbar ist immer noch verärgert.",
 };

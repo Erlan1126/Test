@@ -8,6 +8,11 @@
 //              or every resident a little happier and a few crystals)
 //   dog        a resident's dog is lost somewhere in town: find it (crystals; the owner is thrilled)
 //   complaint  a resident has a complaint: sort it out (a little cash) or have a chat
+// Left alone, most just pass; three leave a small mark if they run out while the player is
+// playing (missMoment): the lights stay off and those homes' residents get a little grumpy,
+// a lost dog's owner is sad, a complaint nobody answered stays sore. Moods drift back on
+// their own (logic/residents.ts tickPeople), and through the town's Happiness a grumpy town
+// earns a touch less for a while. Never for a moment that ran out while the game was away.
 // What comes, and where, is drawn from a seed (the count of moments so far), so a test can
 // replay it. Rewards are modest: a few minutes' earnings or a few crystals.
 import { HAS_CITY } from "../edition";
@@ -142,6 +147,26 @@ export interface MomentPay { cash: number; crystals: number; boost?: string; moo
 export const momentCash = (s: SaveData, minutes: number, now = Date.now()): number => Math.max(50, Math.round(perSecond(s, now, false) * 60 * minutes));
 /** What sorting out the complaint costs: about a minute's earnings. */
 export const fixCost = (s: SaveData, now = Date.now()): number => momentCash(s, 1, now);
+
+/** What an ignored moment costs: this much mood for the residents it touched (the outage's
+ *  homes, the dog's owner, the one who complained). Traffic and festivals just pass. Moods
+ *  never dip below MOOD_FLOOR this way and drift back with time. */
+export const MISS_MOOD: Partial<Record<MomentKind, number>> = { outage: -4, dog: -5, complaint: -6 };
+/** A moment counts as ignored only if it's noticed this soon after it ran out: the game was
+ *  open and playing. One that ran out while the phone was away costs nothing. */
+export const MISS_GRACE_MS = 5000;
+export interface MomentMiss { mood: number; people: number }
+/** A moment ran out unsolved: the residents it touched lose a little mood (see MISS_MOOD).
+ *  Null when it costs nothing (its kind, nobody touched, or it ran out while away). */
+export function missMoment(s: SaveData, mo: Moment, now = Date.now()): MomentMiss | null {
+  const d = MISS_MOOD[mo.kind];
+  if (!d || now < mo.until || now > mo.until + MISS_GRACE_MS) return null;
+  const people = s.people?.list ?? [];
+  const hit = mo.kind === "outage" ? people.filter(r => mo.spots.includes(r.home)) : people.filter(r => r.id === mo.who);
+  if (!hit.length) return null;
+  for (const r of hit) moodBy(r, d);
+  return { mood: d, people: hit.length };
+}
 
 /** It's done: pays, and the residents remember it. Null when it isn't done (or is too late). */
 export function finishMoment(s: SaveData, mo: Moment, choice: MomentChoice | "" = "", now = Date.now()): MomentPay | null {
