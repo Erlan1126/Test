@@ -1,3 +1,6 @@
+// Lessons ("Tap to jump", "Air dash!"...) are shown once per player, not on every attempt:
+// repeating them on each retry is noise that makes the game feel like it's talking at you.
+function tipOnce(k) { if (!save.tipsSeen || typeof save.tipsSeen !== "object") save.tipsSeen = {}; const t = save.tipsSeen; if (t[k]) return false; t[k] = 1; persist(); return true; }
 // Lumen Rush: the city has blacked out. You are a being of light, swinging across the skyline on a
 // tether of light: hold anywhere to latch onto the nearest glowing anchor ahead (masts, lanterns,
 // hover-lamps, balloons, neon hoops), let go to fling yourself. Every building you pass lights back
@@ -250,7 +253,7 @@ function swingHold(down) {
       // On a rooftop with nothing in reach: jump. Keep holding and you grab the ringed light as soon as it's in reach.
       if (R.roof) { R.roof = null; R.py += 0.1; R.vy = 16; R.vx = Math.max(R.vx, 12); R.dust = { x: R.px, y: R.py, t: 0, k: 0.8 }; R.jumpT = 0.3; if (!R.attract) { sfx.jump(); buzz(6); } }
       // In the air with nothing in reach: an air dash, forward and up (one per grab). Keep holding to grab.
-      else if (R.dashes > 0) { R.dashes--; R.dashT = 0.35; R.vy = Math.max(R.vy, 13); R.vx = Math.min(SWING.MAXV, Math.max(R.vx, 10) + 3); R.spinV = 0; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null }); if (!R.attract) { sfx.whoosh(18); buzz(6); if (!R.dashTip && !R.tut) { R.dashTip = true; runMsg("Air dash!", "Tap in the air when nothing's in reach", 1.6); } } }
+      else if (R.dashes > 0) { R.dashes--; R.dashT = 0.35; R.vy = Math.max(R.vy, 13); R.vx = Math.min(SWING.MAXV, Math.max(R.vx, 10) + 3); R.spinV = 0; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null }); if (!R.attract) { sfx.whoosh(18); buzz(6); if (!R.dashTip && !R.tut && tipOnce("dash")) { R.dashTip = true; runMsg("Air dash!", "Tap in the air when nothing's in reach", 1.6); } } }
       else R.grabBuf = 0.25;
     }
     return;
@@ -351,7 +354,7 @@ function runnerUpdate(dt) {
   if (R.hold && !R.teth) { if (swingAttach(R)) R.grabBuf = 0; else if (R.grabBuf > 0 && (R.grabBuf -= dt) <= 0) { R.grabBuf = 0; R.fizzle = 0.35; } }
   // Anchors that move, and anchors that crumble under you.
   for (const a of R.anchors) { if (a.flicker) a.off = a !== R.teth && Math.sin(R.t * 2.1 + a.ph * 3) < -0.35; if (a.type === "drift") a.x = a.bx + Math.sin(R.t * 0.9 + a.ph) * 3.2; else if (a.sway && a !== R.teth) { const w = Math.sin(R.t * 1.3 + a.ph) * 0.35; a.x = a.bx + Math.sin(w) * 4; a.y = a.by + (1 - Math.cos(w)) * 4; } }
-  if (R.teth) { R.tethT += dt; if (R.teth.type === "crumble" && R.tethT > 1.9) { const a = R.teth; a.broken = true; R.teth = null; R.hold = false; R.bursts.push({ x: a.x, y: a.y, t: 0, c: 0xff6a3d, big: true }); if (!R.attract) { runMsg("It crumbled!", "Let go of orange anchors quickly", 1.4); sfx.bump(); } } }
+  if (R.teth) { R.tethT += dt; if (R.teth.type === "crumble" && R.tethT > 1.9) { const a = R.teth; a.broken = true; R.teth = null; R.hold = false; R.bursts.push({ x: a.x, y: a.y, t: 0, c: 0xff6a3d, big: true }); if (!R.attract) { if (tipOnce("crumble")) runMsg("It crumbled!", "Let go of orange anchors quickly", 1.4); sfx.bump(); } } }
   // Flow fades slowly; Overdrive runs down.
   if (R.od > 0) { R.od -= dt; R.darkX = Math.min(R.darkX, R.px - 35); if (R.od <= 0) { R.od = 0; R.flow = 0; } } else R.flow = Math.max(0, R.flow - dt * 0.045);
   R.perfT = Math.max(0, R.perfT - dt); R.dashT = Math.max(0, R.dashT - dt); if (R.teth) R.streetT = 0; R.streetT = Math.max(0, (R.streetT || 0) - dt);
@@ -398,7 +401,7 @@ function runnerUpdate(dt) {
     if (b && R.py < b.h) {
       if (oy >= b.h - 0.25 || R.roof === b) {
         if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: b.h, t: 0, k: Math.min(1, -R.vy / 20) };
-        if (!R.roof && !R.attract && !R.roofTip && !R.tut) { R.roofTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the ringed light" : "Then hold to grab the ringed light", 1.6); }
+        if (!R.roof && !R.attract && !R.roofTip && !R.tut && tipOnce("roof")) { R.roofTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the ringed light" : "Then hold to grab the ringed light", 1.6); }
         if (!R.roof && R.vy < -14) { R.kick = 0.4; if (!R.attract) sfx.land(); }
         if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, b.h + 0.2);
         R.py = b.h; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; R.dashes = 1;
@@ -406,7 +409,7 @@ function runnerUpdate(dt) {
       } else if (ox < b.x0) {
         // Wall run: up the wall and over the top.
         R.px = b.x0 - 0.35; R.vx = Math.max(3, R.vx * 0.3); R.vy = Math.max(R.vy, 15); R.teth = null; R.shake = 0.25; R.wallT = 0.4;
-        if (!R.attract && !R.wallMsg) { R.wallMsg = true; runMsg("Wall run!", "", 0.9); }
+        if (!R.attract && !R.wallMsg && tipOnce("wall")) { R.wallMsg = true; runMsg("Wall run!", "", 0.9); }
       }
       else { R.py = b.h; R.vy = Math.max(R.vy, 0); R.roof = b; }
     }
@@ -417,7 +420,7 @@ function runnerUpdate(dt) {
       // drags your speed down and costs Flow; you bob back up.
       R.py = (R.tide || 0) + 0.4; R.vy = 17; R.vx = Math.max(6, R.vx * 0.55); R.teth = null; R.flow = Math.max(0, R.flow - 0.35); R.combo = 0; R.pChain = 0;
       R.splash = { x: R.px, y: R.tide || 0, t: 0 }; R.shake = 0.35; R.bursts.push({ x: R.px, y: (R.tide || 0) + 0.5, t: 0, c: 0x7fd8ff, big: true });
-      if (!R.wetMsg) { R.wetMsg = true; runMsg("Splash!", "The water slows you down. Stay up high", 1.4); } sfx.land(); buzz(10);
+      if (!R.wetMsg && tipOnce("splash")) { R.wetMsg = true; runMsg("Splash!", "The water slows you down. Stay up high", 1.4); } sfx.land(); buzz(10);
     }
     else if (R.py < 0.4) {
       R.py = 0.4; R.vy = 21.5; R.vx = Math.max(R.vx, 10); R.teth = null; R.flow = Math.max(0, R.flow - 0.3);

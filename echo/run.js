@@ -170,7 +170,16 @@ function runHud() {
   if (run.stageInfo) {
     // The clock, green while you're under par.
     const tm = (run.stageT || 0).toFixed(1), par = run.stageInfo.par, cls = run.stageT <= par ? "under" : "over";
-    set("tm", tm, v => { $("runScore").textContent = v; }); set("tcls", cls, v => { $("runScore").className = "score " + v; });
+    // Until you've reached them once, the big number is how far they are, not a stopwatch: the
+    // story is "someone is waiting", and a clock on a first try reads as an arcade time trial.
+    // The clock (green under par) takes over on replays, when beating your time is the point.
+    const firstTry = !run.stageInfo.daily && !((stageSave().best[run.stage] || {}).stars);
+    if (firstTry) {
+      const left = Math.max(0, Math.ceil((run.stageLen || 0) - Math.max(run.px || 0, 0))), who = typeof stagePerson === "function" ? stagePerson(run.stage)[0] : "";
+      set("tm", `j${left}`, () => { $("runScore").innerHTML = `${left}<small>m to ${who}</small>`; }); set("tcls", "journey", () => { $("runScore").className = "score journey"; });
+    } else {
+      set("tm", tm, v => { $("runScore").textContent = v; }); set("tcls", cls, v => { $("runScore").className = "score " + v; });
+    }
     /* The latest split against the ghost: green ahead, red behind, for a couple of seconds. */
     { const sp = run.split && run.t - run.split.t < 2.2 && !run.cleared && !run.over ? run.split : null;
       set("split", sp ? `${sp.n}${sp.d.toFixed(1)}` : "", () => { const el = $("runSplit"); if (!el) return; el.hidden = !sp; if (!sp) return; const ahead = sp.d < 0;

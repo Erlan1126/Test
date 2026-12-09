@@ -576,6 +576,27 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     await ctx.close();
   }
 
+  section("Lumen Rush: feel fixes (bot playtest, Dec 2026)");
+  {
+    const { page, errors } = await openGame(browser);
+    // A first try at a stage counts down the metres to the person, not a stopwatch.
+    const first = await page.evaluate(async () => { save.opening = 1; runSave().tutDone = 1; persist(); stageSave().unlocked = 4; startStage(4); await new Promise(r => setTimeout(r, 2500)); return { cls: $("runScore").className, txt: $("runScore").textContent }; });
+    check("a first try shows the metres to the person", /journey/.test(first.cls) && /m to /.test(first.txt), JSON.stringify(first));
+    const again = await page.evaluate(async () => { stageSave().best[4] = { stars: 1, t: 30 }; run = null; startStage(4); await new Promise(r => setTimeout(r, 2500)); return { cls: $("runScore").className, txt: $("runScore").textContent }; });
+    check("a replay shows the clock", /under|over/.test(again.cls) && /^\d+\.\d$/.test(again.txt), JSON.stringify(again));
+    // Lessons show once per player, not on every attempt.
+    const tips = await page.evaluate(() => { save.tipsSeen = "junk"; const a = tipOnce("dash"), b = tipOnce("dash"), c = tipOnce("roof"); return [a, b, c, JSON.parse(localStorage.getItem("echo-save-v1")).tipsSeen.dash]; });
+    check("a lesson shows once and is remembered", JSON.stringify(tips) === "[true,false,true,1]", JSON.stringify(tips));
+    // Panels are fully opaque: the title screen no longer shows through the Ranks sheet.
+    check("sheets are opaque", await page.evaluate(() => { run = null; showTitle(); $("tabFriends").click(); const bg = getComputedStyle(document.querySelector("#sheet .sheet-card")).backgroundColor; return /^rgb\(/.test(bg); }));
+    // Send feedback: a kind and a line, then Send; it reaches the report server as a "feedback" item.
+    const fb = await page.evaluate(async () => { $("fbSend").click(); const before = $("fbSend").disabled; $("fbGroup").querySelector('[data-fb="confusing"]').click(); $("fbText").value = "I didn't get the rings"; $("fbText").dispatchEvent(new Event("input")); const ready = !$("fbSend").disabled; $("fbSend").click(); await new Promise(r => setTimeout(r, 600)); return { before, ready, msg: $("fbMsg").textContent }; });
+    const sentFb = page.diagSent.flatMap(b => b.items || []).find(i => i.kind === "feedback");
+    check("Send feedback reaches the team", fb.before && fb.ready && /Sent/.test(fb.msg) && sentFb && sentFb.data.bad === "confusing" && /rings/.test(sentFb.data.text), JSON.stringify(fb));
+    check("no page errors", errors.length === 0, errors[0]);
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(`\n${passed} passed, ${failed} failed in ${Math.round((Date.now() - t0) / 1000)} s`);
