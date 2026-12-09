@@ -22,7 +22,7 @@ import type { SaveData } from "../logic/save";
 import { $, esc } from "./dom";
 import { askForReviewIf } from "../native";
 import { confetti, fireworks } from "./fx";
-import { HALL_BEATS, HALL_TITLES } from "../data/story";
+import { HALL_BEATS, HALL_TITLES, NEIGHBOR_BEATS } from "../data/story";
 import { cityComplete } from "../logic/island";
 import { isleHello, isleLine } from "../logic/isles";
 import { BUILD_CATS, CAT_ICON, CAT_NAME, capFor } from "../data/townhall";
@@ -174,6 +174,13 @@ export const hallTitle = (level: number): string => HAS_CITY
 const hallMax = () => CHAPTERS.length + 1;
 /** Pip's story beat for a City Hall level (one short line). */
 export const hallBeat = (save: SaveData, level: number): string => (HAS_CITY && HALL_BEATS[level] ? say((level === 1 && isleHello(save)) || HALL_BEATS[level], save) : "");
+/** The first neighbor's own line for a City Hall level (data/story.ts NEIGHBOR_BEATS), as a
+ *  row for the level-up card ("" when they have nothing to say at that level). */
+export const neighborBeat = (save: SaveData, level: number): string => (HAS_CITY && NEIGHBOR_BEATS[level] ? say(NEIGHBOR_BEATS[level], save) : "");
+const neighborBeatHtml = (save: SaveData, level: number): string => {
+  const line = neighborBeat(save, level);
+  return line ? `<li class="hu-neighbor"><span aria-hidden="true">☕</span><div><small>${esc(t("Your neighbor"))}</small><q>${esc(line)}</q></div></li>` : "";
+};
 /** A chapter's introduction, with this island's own line after it (data/isles.ts). */
 const introText = (save: SaveData, i: number, c: Chapter): string => { const extra = HAS_CITY ? isleLine(save, i) : ""; return extra ? `${say(c.intro, save)} ${say(extra, save)}` : say(c.intro, save); };
 /** What the City Hall's next level opens, as a line for the goal list ("" if nothing). */
@@ -286,6 +293,7 @@ export function hallReward(save: SaveData, level: number, r: { cash: number; cry
   if (!next && HAS_CITY) chips.push(`<i class="hu-chip wide">🏝️ ${esc(t("New island"))}</i>`);
   const html = `<li class="hu-hero"><small>${esc(save.cityName ? t("{city} is now", { city: save.cityName }) : t("Welcome to"))}</small><b>${esc(title)}</b>
       <div class="hu-pay"><i>+${esc(coins(r.cash))}</i><i>+${r.crystals} 💎</i></div>${onShare ? `<button type="button" class="hu-share" id="hu-share"><span aria-hidden="true">📮</span> ${esc(t("Share my city"))}</button>` : ""}</li>`
+    + neighborBeatHtml(save, level)
     + (chips.length ? `<li class="hu-head">${esc(t("Now open"))}</li><li class="hu-chips">${chips.join("")}</li>` : "")
     + (next ? `<li class="hu-head">${esc(t("Next: City Hall level {n}", { n: level + 1 }))}</li>${goals}` : "");
   show(t("City Hall level {n}!", { n: level }), hallBeat(save, level) || (done ? say(done.outro, save) : ""), html, "", next ? t("Let's build!") : t("Let's celebrate!"), () => {
