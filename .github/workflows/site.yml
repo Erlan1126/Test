@@ -1,7 +1,10 @@
 # The studio site (store/site/ -> www.bigbrucestudios.com, Cloudflare Pages project
 # "bigbrucestudios"). Rebuilds the press-kit downloads (they stay out of git) and uploads the
-# whole folder, so a privacy or support change goes live on its own. Uses the same Cloudflare
-# secrets as the Server workflow; the token needs "Cloudflare Pages: Edit".
+# whole folder, so a privacy or support change goes live on its own.
+# The site lives in a different Cloudflare account from the game server, so it has its own
+# secrets: SITE_CLOUDFLARE_API_TOKEN (a token with "Cloudflare Pages: Edit" on the account that
+# holds the bigbrucestudios Pages project) and SITE_CLOUDFLARE_ACCOUNT_ID (that account's id).
+# Without them it falls back to the Server workflow's secrets.
 name: Site
 
 on:
@@ -15,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.SITE_CLOUDFLARE_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SITE_CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,4 +37,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oiE '[0-9a-f]{32}' | head -1)
           export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
           rm -f store/site/press/.gitignore store/site/press/make-downloads.sh
+          if ! npx --yes wrangler@4 pages project list 2>/dev/null | grep -q "bigbrucestudios"; then
+            echo "::error::This Cloudflare account has no Pages project named bigbrucestudios. Add SITE_CLOUDFLARE_API_TOKEN and SITE_CLOUDFLARE_ACCOUNT_ID for the account that holds the site (see the top of this file)."
+            exit 1
+          fi
           npx --yes wrangler@4 pages deploy store/site --project-name bigbrucestudios --branch main --commit-dirty=true
