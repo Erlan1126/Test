@@ -1,8 +1,12 @@
 // A calm start (the city game): the extras open one City Hall level at a time, so a new
 // player's first minutes are about one thing at a time: the Coffee Cart, its first sale, a
-// level, a manager. Daily rewards, golden customers and the daily quests come with City
-// Hall level 2 (and so do the visitors: VIPs, food critics, power cuts); the week's event (and its pass), the friend team, the city album and the
-// Season Pass and the weekly contest (logic/contest.ts) with level 3. (The tower game has no City Hall: everything is open there.)
+// level, a manager. City Hall 2 brings daily rewards, golden customers, the visitors (VIPs,
+// food critics, power cuts), choosing what goes on a lot and the named residents; level 3 the
+// daily quests, the town's request and its direction; level 4 the district projects, the
+// week's event and its Season Pass, and the big events; level 5 the friend team, the city
+// album, the weekly contest (logic/contest.ts) and town moments. (Levels 2 and 3 used to open
+// fifteen extras between them, and a quick player reached both in the same minute.) The
+// tower game has no City Hall: everything is open there.
 import { HAS_CITY } from "../edition";
 import type { SaveData } from "./save";
 import { BUSINESSES } from "../data/tycoon";
@@ -15,7 +19,7 @@ export type Gate = "daily" | "golden" | "quests" | "visitors" | "event" | "team"
 /** The City Hall level each extra opens at. */
 /** (The mid-game, from level 7 on, when the levels take a day or more each: the Arts Quarter
  *  and its businesses, rare visitors and the Rainbow Tower going up: see logic/skytower.ts.) */
-export const GATE_HALL: Record<Gate, number> = { daily: 2, golden: 2, quests: 2, visitors: 2, event: 3, team: 3, album: 3, season: 3, contest: 3, big: 2, arts: 7, rare: 7, tower: 7, roles: 2, projects: 4, request: 3, identity: 3, people: 2, moments: 3 };
+export const GATE_HALL: Record<Gate, number> = { daily: 2, golden: 2, quests: 3, visitors: 2, event: 4, team: 5, album: 5, season: 4, contest: 5, big: 4, arts: 7, rare: 7, tower: 7, roles: 2, projects: 4, request: 3, identity: 3, people: 2, moments: 5 };
 // (identity: the town's direction, Tourist Town, Tech City or Cozy Village, with a specialty
 // at City Hall 5 and 7: logic/identity.ts IDENTITY_HALL and SPEC_HALL.)
 // (people: named residents in the lot homes, their wishes and the town's Happiness

@@ -23,11 +23,13 @@ function play(b: BigSave, ms: number, o: { open?: boolean; calm?: boolean; busyA
 }
 
 describe("big events: when they come", () => {
-  it("opens with City Hall level 2", () => {
+  it("opens with City Hall level 4", () => {
     const s = defaultSave();
     s.tycoon.tips = 3;
     expect(gateOpen(s, "big")).toBe(false);
-    s.chapters.done = 1;
+    s.chapters.done = 2;
+    expect(gateOpen(s, "big")).toBe(false);
+    s.chapters.done = 3;
     expect(gateOpen(s, "big")).toBe(true);
   });
 

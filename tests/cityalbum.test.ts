@@ -96,9 +96,9 @@ describe("City Album pages", () => {
     expect(albumPage(s, "dist").isNew).toBe(true);
   });
 
-  it("shows only the Buildings page before City Hall level 3", () => {
-    expect(GATE_HALL.album).toBe(3);
-    const s = at(2);
+  it("shows only the Buildings page before City Hall level 5", () => {
+    expect(GATE_HALL.album).toBe(5);
+    const s = at(4);
     expect(albumPages(s, false).map(p => p.id)).toEqual(["buildings"]);
     s.land = ["meadow"];
     // (No postcards are due while the album is closed.)

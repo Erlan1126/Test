@@ -41,14 +41,14 @@ describe("saves", () => {
 });
 
 describe("the contest's gate", () => {
-  it("opens with City Hall level 3 and is listed on that level-up card", () => {
-    expect(GATE_HALL.contest).toBe(3);
+  it("opens with City Hall level 5 and is listed on that level-up card", () => {
+    expect(GATE_HALL.contest).toBe(5);
     const s = defaultSave();
-    s.chapters.done = 1;
+    s.chapters.done = 3;
     expect(gateOpen(s, "contest")).toBe(false);
-    s.chapters.done = 2;
+    s.chapters.done = 4;
     expect(gateOpen(s, "contest")).toBe(true);
-    expect(gatesAt(3)).toContain("contest");
+    expect(gatesAt(5)).toContain("contest");
   });
 });
 
