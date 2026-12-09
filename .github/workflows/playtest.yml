@@ -22,6 +22,8 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+        with: { path: self }
+      - uses: actions/checkout@v4
         with: { ref: main, path: lumen }
       - uses: actions/checkout@v4
         with: { ref: claude/new-session-klw8t6, path: sky }
@@ -36,7 +38,7 @@ jobs:
           cp -r lumen/echo lumen/echo-icon.svg lumen/echo-icon-192.png lumen/echo-icon-512.png lumen/echo-apple-touch-icon.png lumen/echo.webmanifest lumen/lumen-rush-privacy.html site/lumen-rush/
           cp lumen/echo.html site/lumen-rush/index.html
           cp -r sky/dist/. site/skyrise/
-          cp lumen/tools/playtest-index.html site/index.html
+          cp self/tools/playtest-index.html site/index.html
           printf '/*\n  X-Robots-Tag: noindex\n' > site/_headers
           printf '{ "name": "play", "compatibility_date": "2026-12-01", "assets": { "directory": "./site" }, "workers_dev": true }\n' > wrangler.jsonc
           du -sh site
