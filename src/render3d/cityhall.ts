@@ -4,6 +4,8 @@
 // a portico of fluted columns under a pediment, a clock tower), then wings, a copper dome on a
 // colonnaded drum, a golden dome with a statue, and at last a beacon spire.
 import * as THREE from "three";
+import { tiledGable, warm } from "./toykit";
+import { gfxLow } from "./quality";
 
 export interface HallKit {
   /** A shared material of this colour (roughness, metalness). */
@@ -16,11 +18,13 @@ export interface HallKit {
 }
 
 /** Builds the hall for a stage (0..6) into `H`, front facing +z. Returns its height and depth. */
-export function buildCityHall(H: THREE.Group, rk: number, k: HallKit): { top: number; D: number } {
+export function buildCityHall(H: THREE.Group, rk: number, k0: HallKit): { top: number; D: number } {
+  const k: HallKit = { ...k0, c: (c, r, m) => k0.c(warm(c) as string, r, m) };
   const T = (geo: THREE.BufferGeometry, m: THREE.Material) => { const mesh = new THREE.Mesh(geo, m); H.add(mesh); return mesh; };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material) => T(new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z), m);
-  const stone = k.c("#ece4d4", 0.85), stoneDark = k.c("#d6ccb8", 0.9), trim = k.c("#faf7f0", 0.6), slate = k.c("#55607a", 0.75);
-  const brick = k.c("#b4613f", 0.9), mortar = k.c("#d9c7b0", 0.9), wood = k.c("#6b4228", 0.7), doorC = k.c("#3f2a1c", 0.6), iron = k.c("#2a2f3a", 0.5, 0.5);
+  // (The toy palette: warm stone, a warm plum-slate roof, cocoa iron; no cold blue-grey.)
+  const stone = k.c("#efe4d0", 0.85), stoneDark = k.c("#d9cab0", 0.9), trim = k.c("#fbf1e0", 0.6), slate = k.c("#74606a", 0.75);
+  const brick = k.c("#b8644a", 0.9), mortar = k.c("#dcc8ae", 0.9), wood = k.c("#6b4228", 0.7), doorC = k.c("#5a3424", 0.6), iron = k.c("#4a3934", 0.5, 0.5);
 
   /** A window on a wall facing `n` (+1 front/-1 back on z; or on x with `side`): frame, glass
    *  set back, a sill, and (optionally) a little pediment or an arch on top. */
@@ -63,8 +67,10 @@ export function buildCityHall(H: THREE.Group, rk: number, k: HallKit): { top: nu
   /** A pitched (gable) roof over a block, ridge along x: slates, overhanging eaves, a ridge cap. */
   const gableRoof = (w: number, d: number, y: number, rise: number, m: THREE.Material, cx = 0, cz = 0) => {
     const s = new THREE.Shape([new THREE.Vector2(-d / 2 - 0.12, 0), new THREE.Vector2(d / 2 + 0.12, 0), new THREE.Vector2(0, rise)]);
-    T(new THREE.ExtrudeGeometry(s, { depth: w + 0.2, bevelEnabled: false }).translate(0, 0, -(w + 0.2) / 2).rotateY(Math.PI / 2).translate(cx, y, cz), m);
-    box(w + 0.24, 0.05, 0.08, cx, y + rise - 0.02, cz, k.c("#3e4658", 0.7));
+    // (Courses of tiles, light and dark, and eaves over the walls: toykit.ts. Low graphics: plain.)
+    if (gfxLow()) T(new THREE.ExtrudeGeometry(s, { depth: w + 0.2, bevelEnabled: false }).translate(0, 0, -(w + 0.2) / 2).rotateY(Math.PI / 2).translate(cx, y, cz), m);
+    else T(tiledGable(w, d, rise, 0.12, Math.max(3, Math.round(rise / 0.16))).translate(cx, y, cz), m);
+    box(w + 0.24, 0.05, 0.08, cx, y + rise - 0.02, cz, k.c("#5a4448", 0.7));
   };
   /** A hipped roof (slopes on all four sides). */
   const hipRoof = (w: number, d: number, y: number, rise: number, m: THREE.Material, cx = 0, cz = 0) => {
@@ -229,7 +235,7 @@ export function buildCityHall(H: THREE.Group, rk: number, k: HallKit): { top: nu
   for (const sd of [-1, 1]) {
     T(new THREE.CylinderGeometry(0.025, 0.035, 2.4, 8).translate(sd * 1.7, 1.2, fz), k.c("#e8ecf4", 0.3, 0.7));
     T(new THREE.SphereGeometry(0.05, 8, 6).translate(sd * 1.7, 2.42, fz), k.gold);
-    T(new THREE.BoxGeometry(0.015, 0.36, 0.58).translate(sd * 1.7, 2.12, fz + 0.3), k.c(sd < 0 ? "#2f6fd8" : "#e8424f", 0.7));
+    T(new THREE.BoxGeometry(0.015, 0.36, 0.58).translate(sd * 1.7, 2.12, fz + 0.3), k.c(sd < 0 ? "#5a8ac0" : "#d9534a", 0.7));
     // A classic lamp post either side of the steps.
     T(new THREE.CylinderGeometry(0.035, 0.05, 1.2, 8).translate(sd * 0.95, 0.6, D / 2 + 1.0), iron);
     T(new THREE.SphereGeometry(0.1, 12, 8).translate(sd * 0.95, 1.28, D / 2 + 1.0), k.c("#fff4d0", 0.3));

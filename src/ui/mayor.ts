@@ -2,6 +2,7 @@
 // home screen shows the current chapter's next goal; Pip pops up to start each chapter and to
 // celebrate finishing one. Skyrise has no mayor (Pip belongs to Buildaroo): its guide is
 // Zephyr, a swift in an aviator cap who tells the Sky City plan's chapters.
+import { identityRowHtml, wireIdentityRow } from "./identityui";
 import { hallPurpose } from "./purposeui";
 import { playerStarted } from "../edition";
 import { CHAPTERS, GOAL_HOW, chapterIndex, chapterReady, claimChapter, goalDone, goalName, type Chapter, type ChapterGoal } from "../data/chapters";
@@ -21,7 +22,7 @@ import type { SaveData } from "../logic/save";
 import { $, esc } from "./dom";
 import { askForReviewIf } from "../native";
 import { confetti, fireworks } from "./fx";
-import { HALL_BEATS, HALL_TITLES } from "../data/story";
+import { HALL_BEATS, HALL_TITLES, NEIGHBOR_BEATS } from "../data/story";
 import { cityComplete } from "../logic/island";
 import { isleHello, isleLine } from "../logic/isles";
 import { BUILD_CATS, CAT_ICON, CAT_NAME, capFor } from "../data/townhall";
@@ -173,6 +174,13 @@ export const hallTitle = (level: number): string => HAS_CITY
 const hallMax = () => CHAPTERS.length + 1;
 /** Pip's story beat for a City Hall level (one short line). */
 export const hallBeat = (save: SaveData, level: number): string => (HAS_CITY && HALL_BEATS[level] ? say((level === 1 && isleHello(save)) || HALL_BEATS[level], save) : "");
+/** The first neighbor's own line for a City Hall level (data/story.ts NEIGHBOR_BEATS), as a
+ *  row for the level-up card ("" when they have nothing to say at that level). */
+export const neighborBeat = (save: SaveData, level: number): string => (HAS_CITY && NEIGHBOR_BEATS[level] ? say(NEIGHBOR_BEATS[level], save) : "");
+const neighborBeatHtml = (save: SaveData, level: number): string => {
+  const line = neighborBeat(save, level);
+  return line ? `<li class="hu-neighbor"><span aria-hidden="true">☕</span><div><small>${esc(t("Your neighbor"))}</small><q>${esc(line)}</q></div></li>` : "";
+};
 /** A chapter's introduction, with this island's own line after it (data/isles.ts). */
 const introText = (save: SaveData, i: number, c: Chapter): string => { const extra = HAS_CITY ? isleLine(save, i) : ""; return extra ? `${say(c.intro, save)} ${say(extra, save)}` : say(c.intro, save); };
 /** What the City Hall's next level opens, as a line for the goal list ("" if nothing). */
@@ -221,6 +229,11 @@ function show(chapter: string, text: string, goals: string, reward: string, butt
   $("mayor-reward").hidden = !reward;
   const ok = $<HTMLButtonElement>("mayor-ok");
   ok.textContent = button;
+  // A card that only closes (the residents list, a resident with no wish) gets a quiet
+  // button: the bright pink one is kept for an action.
+  const quiet = button === t("Close");
+  ok.classList.toggle("btn-primary", !quiet);
+  ok.classList.toggle("btn-secondary", quiet);
   ok.onclick = () => { $("mayor").hidden = true; onOk(); };
   $("mayor").hidden = false;
   ok.focus();
@@ -249,7 +262,9 @@ export function openMayor(save: SaveData, persist: () => void, celebrate: () => 
     return;
   }
   // (The city game: what the City Hall itself does, under its goals.)
-  show(head(i, c.title), introText(save, i, c), goalsHtml(save, c) + (HAS_CITY ? `<p class="pp-purpose lm">🏛️ ${esc(hallPurpose(save))}</p>` : ""), "", t("Let's build!"), after);
+  show(head(i, c.title), introText(save, i, c), goalsHtml(save, c) + (HAS_CITY ? `${identityRowHtml(save)}<p class="pp-purpose lm">🏛️ ${esc(hallPurpose(save))}</p>` : ""), "", t("Let's build!"), after);
+  // (The town's identity: its row opens the choice, logic/identity.ts.)
+  wireIdentityRow($("mayor-goals"));
 }
 
 /** The City Hall's level-up card, after its celebration: one card with everything. The town's
@@ -278,6 +293,7 @@ export function hallReward(save: SaveData, level: number, r: { cash: number; cry
   if (!next && HAS_CITY) chips.push(`<i class="hu-chip wide">🏝️ ${esc(t("New island"))}</i>`);
   const html = `<li class="hu-hero"><small>${esc(save.cityName ? t("{city} is now", { city: save.cityName }) : t("Welcome to"))}</small><b>${esc(title)}</b>
       <div class="hu-pay"><i>+${esc(coins(r.cash))}</i><i>+${r.crystals} 💎</i></div>${onShare ? `<button type="button" class="hu-share" id="hu-share"><span aria-hidden="true">📮</span> ${esc(t("Share my city"))}</button>` : ""}</li>`
+    + neighborBeatHtml(save, level)
     + (chips.length ? `<li class="hu-head">${esc(t("Now open"))}</li><li class="hu-chips">${chips.join("")}</li>` : "")
     + (next ? `<li class="hu-head">${esc(t("Next: City Hall level {n}", { n: level + 1 }))}</li>${goals}` : "");
   show(t("City Hall level {n}!", { n: level }), hallBeat(save, level) || (done ? say(done.outro, save) : ""), html, "", next ? t("Let's build!") : t("Let's celebrate!"), () => {

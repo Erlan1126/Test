@@ -5016,6 +5016,11 @@ body.hall-party .hall-banner .hb-rays { display: none; }
 #mayor.hall-up #mayor-chapter { color: #c07a00; }
 #mayor.hall-up .mayor-talk p { margin-bottom: 6px; font-style: italic; }
 #mayor.hall-up #mayor-goals li.hu-hero { display: block; padding: 12px 12px 14px; text-align: center; border-radius: 18px; background: linear-gradient(135deg, #ffcf3a, #ff8a2b 60%, #ff5f8b); color: #fff; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.12), 0 6px 16px rgba(255, 120, 30, 0.3); }
+/* The first neighbor's own line on the level-up card: a warm quote under the hero. */
+#mayor.hall-up #mayor-goals li.hu-neighbor { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: #fff6e8; box-shadow: inset 0 0 0 1.5px rgba(224, 116, 58, 0.25); }
+#mayor.hall-up #mayor-goals li.hu-neighbor > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(#ffb36b, #e0743a); font-size: 17px; box-shadow: none; }
+#mayor.hall-up #mayor-goals li.hu-neighbor small { display: block; font: 800 11px var(--ui); letter-spacing: 0.04em; text-transform: uppercase; color: #b8582a; }
+#mayor.hall-up #mayor-goals li.hu-neighbor q { display: block; font: 600 13.5px/1.35 var(--ui); color: #5a3a24; quotes: "\201C" "\201D"; }
 #mayor.hall-up .hu-hero small { display: block; font: 400 12px var(--display); letter-spacing: 0.1em; text-transform: uppercase; color: #fff; opacity: 0.95; }
 #mayor.hall-up .hu-hero b { display: block; font: 400 32px/1.05 var(--display); text-shadow: 0 3px 0 rgba(150, 50, 0, 0.35); animation: unlock-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) 0.1s both; }
 #mayor.hall-up .hu-pay { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
@@ -5325,3 +5330,21 @@ body.city-game #shop .wallet-card { background: linear-gradient(135deg, #6a3cff,
 body.city-game #shop [data-panel="cboosts"] > .sheet-sub:first-child { margin-top: 4px; }
 @media (max-width: 359px) { body.city-game #shop .shop-tabs small { font-size: 10px; } body.city-game #shop .dp-emo { font-size: 42px; } }
 body.city-game #shop .sheet-top { background: linear-gradient(180deg, #fde9f2, #f3f0fa 60%) !important; }
+
+/* Profile tabs (Journey, Stats, Best towers, Trophies, Postcards) scroll sideways on phones, but
+   nothing said so: the last tab sat off the right edge. A soft fade on the right edge now shows
+   there's more, and the end padding lets the last tab scroll clear of the fade. */
+#profile .seg.tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
+#profile .seg.tabs::after { content: ""; flex: 0 0 30px; }
+/* "Played before? Restore your progress" is a real tap target, not a 23 px sliver. */
+#restore-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+/* Page intros ("Your builder profile, the leaderboard...") on narrow phones in long languages:
+   the "Got it" button used to squeeze the text into a 120 px column. Below ~200 px of text
+   room, the button now drops under the text instead. */
+.page-intro { flex-wrap: wrap; }
+.page-intro p { flex: 1 1 180px; }
+.page-intro button { margin-left: auto; }
+
+/* A calmer HUD while building (see updateHud): the caption under the count fades away. */
+.people-label { transition: opacity 0.6s ease; }
+#hud.quiet .people-label { opacity: 0; }

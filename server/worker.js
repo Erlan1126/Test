@@ -531,24 +531,69 @@ async function rankings(request, url, env, now) {
   // The studio's numbers from the anonymous stats: do new players come back (day 1, day 7),
   // how far they get in their first steps, and what they buy and watch. Only with the
   // studio's key (set it with: npx wrangler secret put STATS_KEY); without one it's off.
+  //   ?days=30         how far back to look (1-90)
+  //   ?game=skyrise    only Skyrise builds (their version starts "skyrise-"); ?game=buildaroo
+  //                    only the others. Both games share this server, so without it they mix.
+  // Day numbers are whole UTC days since the install first played (src/stats.ts). A cohort
+  // only counts installs whose day N is already over, so today's installs never pull the
+  // day-1 number down before they've had their chance to come back.
   if (url.pathname === "/stats/report" && request.method === "GET") {
     const key = env.STATS_KEY, given = request.headers.get("x-stats-key") ?? "";
     if (!key || given.length !== key.length || !(await sha256(given) === await sha256(key))) return json({ error: "not found" }, 404);
     const days = Math.max(1, Math.min(90, Number(url.searchParams.get("days")) || 30));
+    const game = ["skyrise", "buildaroo"].includes(url.searchParams.get("game") ?? "") ? url.searchParams.get("game") : "all";
     const since = now - days * 864e5;
-    const first = (n) => db.prepare("SELECT COUNT(DISTINCT install) AS n FROM stats WHERE kind = 'open' AND day = 0 AND at >= ? AND at < ?").bind(since, now - n * 864e5).first().then(r => Number(r?.n) || 0);
-    const back = (n) => db.prepare("SELECT COUNT(DISTINCT s.install) AS n FROM stats s WHERE s.kind = 'open' AND s.day = ? AND s.install IN (SELECT install FROM stats WHERE kind = 'open' AND day = 0 AND at >= ? AND at < ?)").bind(n, since, now - n * 864e5).first().then(r => Number(r?.n) || 0);
+    // Which builds: a condition on the version column (no user text reaches the SQL).
+    const gv = game === "skyrise" ? "v LIKE 'skyrise-%'" : game === "buildaroo" ? "v NOT LIKE 'skyrise-%'" : "1 = 1";
+    const today = Math.floor(now / 864e5);
+    // Installs whose first open (day 0) was in the window and whose day n is over.
+    const cohortSql = (n) => `SELECT DISTINCT install FROM stats WHERE kind = 'open' AND day = 0 AND ${gv} AND at >= ${Math.floor(since)} AND at < ${(today - n) * 864e5}`;
+    const count = (sql) => db.prepare(`SELECT COUNT(*) AS n FROM (${sql})`).first().then(r => Number(r?.n) || 0);
+    const first = (n) => count(cohortSql(n));
+    const back = (n) => count(`SELECT DISTINCT install FROM stats WHERE kind = 'open' AND day = ${n} AND install IN (${cohortSql(n)})`);
     const [c1, r1, c7, r7] = await Promise.all([first(1), back(1), first(7), back(7)]);
     const rows = async (sql, ...b) => (await db.prepare(sql).bind(...b).all()).results ?? [];
-    const steps = await rows("SELECT json_extract(data, '$.name') AS step, COUNT(DISTINCT install) AS installs FROM stats WHERE kind = 'event' AND at >= ? GROUP BY step ORDER BY installs DESC LIMIT 60", since);
-    const buys = await rows("SELECT json_extract(data, '$.pack') AS pack, COUNT(*) AS n FROM stats WHERE kind = 'event' AND json_extract(data, '$.name') = 'purchase_done' AND json_extract(data, '$.test') IS NOT 1 AND at >= ? GROUP BY pack ORDER BY n DESC", since);
-    const ads = await rows("SELECT json_extract(data, '$.where') AS place, COUNT(*) AS n FROM stats WHERE kind = 'event' AND json_extract(data, '$.name') = 'ad_watched' AND at >= ? GROUP BY place ORDER BY n DESC", since);
+    const steps = await rows(`SELECT json_extract(data, '$.name') AS step, COUNT(DISTINCT install) AS installs FROM stats WHERE kind = 'event' AND ${gv} AND at >= ? GROUP BY step ORDER BY installs DESC LIMIT 60`, since);
+    const buys = await rows(`SELECT json_extract(data, '$.pack') AS pack, COUNT(*) AS n FROM stats WHERE kind = 'event' AND ${gv} AND json_extract(data, '$.name') = 'purchase_done' AND json_extract(data, '$.test') IS NOT 1 AND at >= ? GROUP BY pack ORDER BY n DESC`, since);
+    const ads = await rows(`SELECT json_extract(data, '$.where') AS place, COUNT(*) AS n FROM stats WHERE kind = 'event' AND ${gv} AND json_extract(data, '$.name') = 'ad_watched' AND at >= ? GROUP BY place ORDER BY n DESC`, since);
     const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+    // Day-1 return split by what happened on day 0, to see what a returning player did
+    // differently: how many towers they built that first day, and whether they turned on
+    // the daily reminder. (Correlation, not proof: an A/B test is what proves a cause.)
+    const c1sql = cohortSql(1);
+    const towerRows = await rows(`SELECT c.install AS install, COALESCE(MAX(s.towers), 0) AS towers,
+        MAX(CASE WHEN s.kind = 'event' AND json_extract(s.data, '$.name') = 'reminder_on' THEN 1 ELSE 0 END) AS reminder,
+        MAX(CASE WHEN r.install IS NULL THEN 0 ELSE 1 END) AS back
+      FROM (${c1sql}) c
+      LEFT JOIN stats s ON s.install = c.install AND s.day = 0
+      LEFT JOIN (SELECT DISTINCT install FROM stats WHERE kind = 'open' AND day = 1) r ON r.install = c.install
+      GROUP BY c.install`);
+    const split = (label, keep) => { const g = towerRows.filter(keep), b = g.filter(x => Number(x.back) === 1).length; return { group: label, cohort: g.length, returned: b, percent: pct(b, g.length) }; };
+    const byTowers = [
+      split("0 towers", x => Number(x.towers) === 0), split("1 tower", x => Number(x.towers) === 1),
+      split("2-3 towers", x => Number(x.towers) >= 2 && Number(x.towers) <= 3), split("4-9 towers", x => Number(x.towers) >= 4 && Number(x.towers) <= 9),
+      split("10+ towers", x => Number(x.towers) >= 10),
+    ];
+    const byReminder = [split("reminder on", x => Number(x.reminder) === 1), split("no reminder", x => Number(x.reminder) !== 1)];
+    // The first session, in order, as a share of the day-1 cohort (where new players drop off).
+    const FIRST_STEPS = ["first_tap", "first_drop", "first_perfect", "first_rescue_offered", "first_tower_completed", "second_tower_started", "tutorial_done", "third_tower_started", "reminder_offered", "reminder_on", "fifth_tower_completed"];
+    const stepRows = await rows(`SELECT json_extract(data, '$.name') AS step, COUNT(DISTINCT install) AS installs FROM stats WHERE kind = 'event' AND day = 0 AND install IN (${c1sql}) GROUP BY step`);
+    const firstSession = FIRST_STEPS.map(step => { const n = Number(stepRows.find(r => r.step === step)?.installs ?? 0); return { step, installs: n, percent: pct(n, c1) }; });
+    // Seconds from launch to the first tap on Play, and day-0 play time (medians).
+    const median = (xs) => { const a = xs.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
+    const tapRows = await rows(`SELECT json_extract(data, '$.secs') AS secs FROM stats WHERE kind = 'event' AND json_extract(data, '$.name') = 'first_tap' AND install IN (${c1sql})`);
+    const playRows = await rows(`SELECT install, SUM(json_extract(data, '$.secs')) AS secs FROM stats WHERE kind = 'event' AND day = 0 AND json_extract(data, '$.name') = 'session' AND install IN (${c1sql}) GROUP BY install`);
+    // Skyrise's worldwide-launch gate: day-1 return at 35% or more (with enough installs to trust it).
+    const GATE = 35, MIN_COHORT = 200, d1 = pct(r1, c1);
     return json({
-      days,
+      days, game,
       newInstalls: c1,
-      day1: { cohort: c1, returned: r1, percent: pct(r1, c1) },
+      day1: { cohort: c1, returned: r1, percent: d1 },
       day7: { cohort: c7, returned: r7, percent: pct(r7, c7) },
+      gate: { target: GATE, minCohort: MIN_COHORT, verdict: c1 < MIN_COHORT ? "too few installs yet" : d1 >= GATE ? "go" : "not yet" },
+      day1By: { towersOnDay0: byTowers, reminder: byReminder },
+      firstSession,
+      medians: { secsToFirstTap: median(tapRows.map(r => Number(r.secs))), day0PlaySecs: median(playRows.map(r => Number(r.secs))) },
       steps, purchases: buys, ads,
     });
   }

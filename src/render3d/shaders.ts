@@ -159,7 +159,9 @@ export function townFx(calm: boolean): TownFx {
     fxPud = pud;
     // Snow: drifts of slush in patches, the tire tracks staying dark.
     float sl = smoothstep(0.45, 0.75, fxNoise(vFxW.xz * 0.8) * 0.6 + fxNoise(vFxW.xz * 3.3) * 0.4);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.9, 0.96), uFxSnow * (0.18 + sl * 0.5));`);
+    // (Only a light cover while it actually snows: the lying Winter Lights snow keeps the roads
+    // clean dark lines between white lawns, instead of a grey camo.)
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.9, 0.94), uFxSnow * uFxSnow * sl * 0.12);`);
         frag(s, "#include <roughnessmap_fragment>", `
     roughnessFactor = mix(roughnessFactor, 0.06, max(fxPud, uFxWet * 0.35));`);
         frag(s, "#include <emissivemap_fragment>", `
@@ -206,9 +208,9 @@ float fxWave(vec2 p, float t) {
     vec3 V = fxView();
     vec3 N = fxWorldN(normal);
     float depth = uFxSea > 0.5 ? clamp((uFxShore - vFxW.z) / 9.0, 0.0, 1.0) : 0.35;
-    // Like real sea water: clear blue-green over the sand, a rich blue further out, deep navy
-    // far out. Wind streaks make long darker and lighter patches across it.
-    vec3 shallow = vec3(0.24, 0.70, 0.86), mid = vec3(0.06, 0.40, 0.72), deep = vec3(0.02, 0.15, 0.40);
+    // A toy sea in soft teals: pale clear water over the sand, a calm teal further out and a
+    // deeper blue-teal far out (never navy). Wind streaks make long darker and lighter patches.
+    vec3 shallow = vec3(0.22, 0.66, 0.64), mid = vec3(0.07, 0.40, 0.46), deep = vec3(0.035, 0.22, 0.33);
     vec3 wc = mix(shallow, mid, smoothstep(0.0, 0.35, depth));
     wc = mix(wc, deep, smoothstep(0.3, 1.0, depth));
     float wind = fxNoise(vFxW.xz * vec2(0.07, 0.22) + vec2(uFxT * uFxM * 0.01, 0.0)) * 0.7 + fxNoise(vFxW.xz * vec2(0.2, 0.6)) * 0.3;
@@ -221,15 +223,15 @@ float fxWave(vec2 p, float t) {
     float day = 1.0 - uFxNight * 0.75;
     // The sky in the water (more at a glancing angle), the sun's glitter on the waves,
     // light through the top of a wave, and foam only on the biggest crests.
-    totalEmissiveRadiance += fxSky(R) * (0.05 + fr * 0.75) * day;
+    totalEmissiveRadiance += fxSky(R) * (0.04 + fr * 0.6) * day;
     float glit = pow(max(dot(R, uFxSun), 0.0), 220.0);
     totalEmissiveRadiance += vec3(1.0, 0.95, 0.82) * glit * 2.6 * day * (1.0 - uFxWet * 0.8);
     // Sparkles: tiny points of sunlight twinkling on the wave tops.
     float spk = step(0.93, fxNoise(vFxW.xz * 16.0 + vec2(uFxT * uFxM * 1.7, -uFxT * uFxM * 1.1))) * pow(max(dot(R, uFxSun), 0.0), 18.0);
-    totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * spk * 1.6 * day * uFxSea * (1.0 - uFxWet);
+    totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * spk * 1.1 * day * uFxSea * (1.0 - uFxWet);
     totalEmissiveRadiance += vec3(0.10, 0.36, 0.62) * smoothstep(0.35, 0.9, fxH) * 0.22 * (1.0 - depth * 0.5) * day;
     float cap = smoothstep(mix(1.15, 0.85, depth), 1.3, fxH) * (0.5 + 0.5 * fxNoise(vFxW.xz * 9.0 + uFxT * uFxM)) * uFxSea;
-    totalEmissiveRadiance += vec3(0.92) * cap * 0.45 * day;
+    totalEmissiveRadiance += vec3(0.95, 0.97, 0.93) * cap * 0.32 * day;
     // Caustics: a bright wobbly net of light over the shallows (and in the ponds).
     float tt2 = uFxT * uFxM;
     vec2 cp = vFxW.xz * 2.2;
@@ -243,7 +245,7 @@ float fxWave(vec2 p, float t) {
       float wob = (fxNoise(vFxW.xz * 1.3 + uFxT * uFxM * 0.2) - 0.5) * 0.35;
       float band = smoothstep(0.6 + wob, 0.05, d + sin(uFxT * uFxM * 1.2) * 0.12);
       float lines = smoothstep(0.82, 1.0, sin((d - uFxT * uFxM * 0.35) * 7.0)) * smoothstep(1.8, 0.3, d) * (0.5 + 0.5 * fxNoise(vFxW.xz * 4.0));
-      totalEmissiveRadiance += vec3(1.0) * (band * 0.6 + lines * 0.3) * day;
+      totalEmissiveRadiance += vec3(1.0, 0.98, 0.93) * (band * 0.7 + lines * 0.32) * day;
     }
     totalEmissiveRadiance += ${LAMP} * fxLamps(vFxW) * uFxNight * 0.5;`);
       }, { uFxSea: { value: sea ? 1 : 0 } });

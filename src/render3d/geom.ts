@@ -138,11 +138,15 @@ export function splitByArea(geo: THREE.BufferGeometry, max = CHUNK_TRIS): THREE.
   const tris = Math.floor(pos.count / 3);
   if (tris <= max / 6 || tris * 3 !== pos.count) return [geo];
   if (Object.values(geo.attributes).some(a => (a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute)) return [geo];
-  const S = 8, cellOf = new Int32Array(tris), cells = new Map<string, { x: number; z: number; n: number; id: number; chunk: number }>(), list: { x: number; z: number; n: number; id: number; chunk: number }[] = [];
+  const S = 8, cellOf = new Int32Array(tris), cells = new Map<number, { x: number; z: number; n: number; id: number; chunk: number }>(), list: { x: number; z: number; n: number; id: number; chunk: number }[] = [];
+  // (Straight from the array when it's plain numbers: the same values, without a call per corner.)
+  const P = pos.itemSize === 3 && !pos.normalized ? pos.array : null;
   for (let t = 0; t < tris; t++) {
-    const v = t * 3;
-    const cx = (pos.getX(v) + pos.getX(v + 1) + pos.getX(v + 2)) / 3, cz = (pos.getZ(v) + pos.getZ(v + 1) + pos.getZ(v + 2)) / 3;
-    const gx = Math.floor(cx / S), gz = Math.floor(cz / S), key = gx + "," + gz;
+    const v = t * 3, o = v * 3;
+    const cx = P ? (P[o] + P[o + 3] + P[o + 6]) / 3 : (pos.getX(v) + pos.getX(v + 1) + pos.getX(v + 2)) / 3;
+    const cz = P ? (P[o + 2] + P[o + 5] + P[o + 8]) / 3 : (pos.getZ(v) + pos.getZ(v + 1) + pos.getZ(v + 2)) / 3;
+    // (A number key per 8 m square: the town spans far less than 65,536 squares either way.)
+    const gx = Math.floor(cx / S), gz = Math.floor(cz / S), key = gx * 65536 + gz;
     let c = cells.get(key);
     if (!c) { c = { x: gx, z: gz, n: 0, id: list.length, chunk: 0 }; cells.set(key, c); list.push(c); }
     c.n++; cellOf[t] = c.id;

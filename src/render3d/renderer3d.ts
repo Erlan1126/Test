@@ -9,9 +9,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { clamp, lerp, mixRgb, rand, rgb, type RGB } from "../core/util";
+import { HOVER, fallOffset, playZoom, squashScale, swayAt } from "../logic/feel";
 import { BLOCK_SIZE, ISLAND, MILESTONES, UI_FONT } from "../data/constants";
 import { LAND } from "../data/land";
 import type { Look } from "../data/skins";
@@ -40,6 +39,7 @@ import { CITY_LOTS, buildBizCity, lotPos, plotPos, streetFocus, townBounds, type
 import { buildRoof, roofFor, type RoofKind } from "./rooftops";
 import { TownRainbow } from "./rainbow";
 import { SkyLife } from "./skylife";
+import { GradePass, HEMI_GROUND, HEMI_SKY, TOWN_DUSK_FILL, TOWN_DUSK_SUN, SUN_OFFSET, SUN_WARM, TILT_PAN, TOWN_CLOSER, TOWN_ZOOM_MAX, TOWN_ZOOM_MIN, paintTownSky, placeTownCamera } from "./atmos";
 import { BizJuice } from "./bizjuice";
 import { IsleFallFx } from "./islefall";
 import type { IsleNow } from "../data/isles";
@@ -132,7 +132,12 @@ export class Renderer3D {
   private readonly scene = new THREE.Scene();
   // A tight near/far range keeps depth precise on phones (some have 16-bit depth
   // buffers), so flat things like roads and water don't flicker against the lawn.
-  private readonly cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 20, CAM_DIST + 260);
+  private readonly ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 20, CAM_DIST + 260);
+  /** Buildaroo's town is seen through a long-lens perspective camera (see atmos.ts), framed
+   *  exactly like the straight-isometric one (the tower game keeps that). */
+  private readonly pcam = new THREE.PerspectiveCamera();
+  private cam: THREE.OrthographicCamera | THREE.PerspectiveCamera = HAS_CITY ? this.pcam : this.ocam;
+  private readonly renderPass: RenderPass;
   private readonly hemi = new THREE.HemisphereLight(0xffffff, 0x6a5a4a, 1.2);
   private readonly sun = new THREE.DirectionalLight(0xffffff, 2.2);
   private readonly pmrem: THREE.PMREMGenerator;
@@ -149,7 +154,7 @@ export class Renderer3D {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   /** The last touch: livelier colors and a soft vignette (off in low quality). */
-  private readonly grade: ShaderPass;
+  private readonly grade: GradePass;
   private readonly env: Env = { nf: 0, skyTop: [0, 0, 0], skyBot: [0, 0, 0], climb: 0, time: 0, low: false, post: false };
   private readonly paint: Paint;
   // Scratch objects reused every frame (making new ones each frame makes the phone pause
@@ -219,6 +224,9 @@ export class Renderer3D {
   /** Getting the first island's shaders ready before showing it (see updateIsland). */
   private compiling = false;
   private precompiled = false;
+  /** The tower's floor shaders, prepared once the first frame is up (see updateTower). */
+  private warmLater: (() => void) | null = null;
+  private shownAt = 0;
   /** Buildaroo at launch: the town waits (until this time) for the artist-made models. */
   private kitWaitUntil = 0;
   private kitWaiting = false;
@@ -326,11 +334,11 @@ export class Renderer3D {
     this.scene.environmentIntensity = 0.9;
     this.envSky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
-      uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0.3, 0.6, -0.7) }, sunCol: { value: new THREE.Color(1, 0.95, 0.85) } },
+      uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, gnd: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0.3, 0.6, -0.7) }, sunCol: { value: new THREE.Color(1, 0.95, 0.85) } },
       vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: "uniform vec3 top; uniform vec3 bot; uniform vec3 sun; uniform vec3 sunCol; varying vec3 vDir;" +
+      fragmentShader: "uniform vec3 top; uniform vec3 bot; uniform vec3 gnd; uniform vec3 sun; uniform vec3 sunCol; varying vec3 vDir;" +
         "void main() { float h = vDir.y; vec3 c = mix(bot, top, smoothstep(-0.1, 0.7, h));" +
-        "c = mix(c, bot * 0.55, smoothstep(0.0, -0.4, h));" +
+        "c = mix(c, gnd, smoothstep(0.0, -0.4, h));" +
         "float s = max(dot(normalize(vDir), normalize(sun)), 0.0); c += sunCol * (pow(s, 400.0) * 18.0 + pow(s, 12.0) * 0.5);" +
         "gl_FragColor = vec4(c, 1.0); }",
     }));
@@ -342,51 +350,16 @@ export class Renderer3D {
     // (multisampling) too, or edges turn jagged whenever the glow is on.
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.gl, target);
-    this.composer.addPass(new RenderPass(this.scene, this.cam));
+    this.renderPass = new RenderPass(this.scene, this.cam);
+    this.composer.addPass(this.renderPass);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.45, 0.92);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
-    this.grade = new ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uTexel: { value: new THREE.Vector2(1 / 1024, 1 / 1024) }, uSharp: { value: 0.32 }, uCon: { value: 0.07 }, uVib: { value: 0.14 }, uVig: { value: 0.22 }, uT: { value: 0 }, uWarm: { value: 0 }, uShim: { value: new THREE.Vector4() }, uAspect: { value: 0.5 }, uRays: { value: 0 } },
-      vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uTexel; uniform float uSharp; uniform float uCon; uniform float uVib; uniform float uVig; uniform float uT; uniform float uWarm; uniform vec4 uShim; uniform float uAspect; uniform float uRays; varying vec2 vUv;
-        void main() {
-          vec2 uv = vUv;
-          // Heat shimmer: the air over the hot sand wobbles a little.
-          if (uShim.w > 0.0) {
-            vec2 d = (uv - uShim.xy) * vec2(uAspect, 1.0);
-            float m = smoothstep(uShim.z, 0.0, length(d)) * uShim.w;
-            uv += vec2(sin(uv.y * 140.0 + uT * 7.0), cos(uv.x * 110.0 + uT * 5.5)) * 0.0011 * m;
-          }
-          vec4 c = texture2D(tDiffuse, uv);
-          // Crisp edges: a light sharpen (the picture minus a blur of its four neighbours).
-          vec3 nb = texture2D(tDiffuse, uv + vec2(uTexel.x, 0.0)).rgb + texture2D(tDiffuse, uv - vec2(uTexel.x, 0.0)).rgb
-                  + texture2D(tDiffuse, uv + vec2(0.0, uTexel.y)).rgb + texture2D(tDiffuse, uv - vec2(0.0, uTexel.y)).rgb;
-          c.rgb = clamp(c.rgb + (c.rgb - nb * 0.25) * uSharp, 0.0, 1.0);
-          // A gentle S-curve: deeper shadows, brighter highlights, the middle left alone.
-          c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), uCon);
-          // Vibrance: dull colors get a little richer, already-bright ones stay as they are.
-          float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
-          float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-          c.rgb = mix(vec3(l), c.rgb, 1.0 + uVib * (1.0 - (mx - mn)));
-          // A gentle vignette, so the eye goes to the middle of the screen.
-          vec2 d = vUv - 0.5;
-          c.rgb *= 1.0 - uVig * smoothstep(0.35, 0.85, length(d * vec2(1.0, 0.8)) * 1.25);
-          // Soft rays of sunlight fanning down from the sun's corner (top right), slowly shifting.
-          if (uRays > 0.0) {
-            vec2 sv = (uv - vec2(1.05, 1.08)) * vec2(uAspect, 1.0);
-            float ang = atan(sv.y, sv.x), fall = smoothstep(0.85, 0.0, length(sv));
-            float bands = 0.55 + 0.45 * sin(ang * 26.0 + uT * 0.25) * sin(ang * 11.0 - uT * 0.17);
-            c.rgb += vec3(1.0, 0.95, 0.8) * fall * fall * bands * uRays;
-          }
-          // Sunset: a warm golden light over everything.
-          c.rgb = mix(c.rgb, c.rgb * vec3(1.12, 0.96, 0.8) + vec3(0.04, 0.015, 0.0), uWarm);
-          gl_FragColor = c;
-        }`,
-    });
+    // Tone mapping, sharpen, colour grade, vignette and (in town) the tilt-shift, in one pass.
+    this.grade = new GradePass();
     this.composer.addPass(this.grade);
 
-    this.skyCanvas.width = 64; this.skyCanvas.height = 256;
+    // (The town's sky has clouds drawn in, so it needs a few more pixels.)
+    this.skyCanvas.width = HAS_CITY ? 192 : 64; this.skyCanvas.height = HAS_CITY ? 384 : 256;
     this.skyTex = new THREE.CanvasTexture(this.skyCanvas);
     this.skyTex.colorSpace = THREE.SRGBColorSpace;
     this.scene.background = this.skyTex;
@@ -398,7 +371,8 @@ export class Renderer3D {
     const sc = this.sun.shadow.camera;
     sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 260;
     this.sun.shadow.bias = -0.0004;
-    this.sun.shadow.radius = 2;
+    // (The town's shadows are a little softer: a sunny afternoon, not a spotlight.)
+    this.sun.shadow.radius = HAS_CITY ? 3 : 2;
     this.sun.shadow.normalBias = 0.03;
 
     // The landing shadow takes the exact shape of the overlap, so it is rebuilt in place.
@@ -435,10 +409,53 @@ export class Renderer3D {
     const c = document.createElement("canvas");
     c.width = this.canvas.width; c.height = this.canvas.height;
     const g = c.getContext("2d")!;
-    this.gl.render(this.scene, this.cam);
+    // (Drawn the way the screen is, through the colour grade when it's on: a plain draw to
+    // the screen needs its own variant of every shader, dozens compiled just for the picture.)
+    this.present();
     g.drawImage(this.gl.domElement, 0, 0, c.width, c.height);
     g.drawImage(this.canvas, 0, 0);
     return c;
+  }
+
+  /** Runs fn (preparing shaders) with the image the frame is really drawn into bound: the
+   *  glow and grade passes' off-screen image unless direct(). Shaders prepared against the
+   *  screen are a different variant (tone mapping, colour space) that a graded frame never
+   *  uses, so preparing them that way only doubled the work. */
+  private forTarget<T>(fn: () => T): T {
+    const prev = this.gl.getRenderTarget();
+    if (!this.direct()) this.gl.setRenderTarget(this.composer.readBuffer);
+    try { return fn(); } finally { this.gl.setRenderTarget(prev); }
+  }
+  /** Before the very first frame: every shader that frame needs is handed to the graphics
+   *  driver in one go, then the frame is drawn. (Left to the draw, each shader is prepared
+   *  and waited for in turn; handed over together, the driver can work on them side by side,
+   *  which took about a third off the first frame's wait on a slow phone.) Only what that
+   *  frame shows: hidden things and things out of view are set aside meanwhile, so nothing
+   *  extra is prepared at launch; they get theirs when they first show, as before. */
+  private prepareFirstFrame(): void {
+    const cam = this.cam;
+    this.scene.updateMatrixWorld();
+    cam.updateMatrixWorld();
+    const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const aside: [THREE.Object3D, THREE.Object3D, number][] = [];
+    const walk = (o: THREE.Object3D): void => {
+      for (let i = o.children.length - 1; i >= 0; i--) {
+        const c = o.children[i], m = c as THREE.Mesh;
+        const outOfView = (m.isMesh || (c as THREE.Points).isPoints || (c as THREE.Line).isLine) && !c.children.length && c.frustumCulled && !view.intersectsObject(c);
+        if (!c.visible || outOfView) { aside.push([o, c, i]); o.children.splice(i, 1); } else walk(c);
+      }
+    };
+    walk(this.scene);
+    try { this.forTarget(() => this.gl.compile(this.scene, cam)); } catch { /* best effort: the draw prepares the rest */ }
+    // (Put back exactly where they were, parents and order unchanged.)
+    for (let k = aside.length - 1; k >= 0; k--) { const [p, c, i] = aside[k]; p.children.splice(i, 0, c); }
+  }
+  /** Whether the frame is drawn straight to the screen (no glow or grade passes). */
+  private direct(): boolean { return this.low || (!HAS_CITY && this.env.nf < 0.12); }
+  /** Draws the scene to the screen, through the glow and grade passes unless direct(). */
+  private present(): void {
+    if (this.direct()) this.gl.render(this.scene, this.cam);
+    else this.composer.render();
   }
 
   resize(low: boolean, scale = 1): void {
@@ -462,7 +479,6 @@ export class Renderer3D {
     this.bloom.resolution.set(Math.round(v.W * this.dpr / 2), Math.round(v.H * this.dpr / 2));
     this.grade.uniforms.uTexel.value.set(1 / Math.max(1, v.W * this.dpr), 1 / Math.max(1, v.H * this.dpr));
     this.gl.shadowMap.enabled = !low;
-    this.grade.enabled = !low;
     this.sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048);
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
@@ -476,7 +492,8 @@ export class Renderer3D {
   /** Eases the camera toward the framing for the current shot (same framing as before). */
   camera(dt: number, shot: Shot, level: number, full = false, follow = 0): void {
     const v = this.view, { W, H, s, th } = v;
-    let tZoom = 1, tLevel = Math.max(0, level - Math.floor(H * 0.2 / th)), tOrigin = H * 0.6, tCx = W / 2;
+    // (While building, the camera eases back as the tower grows: see playZoom.)
+    let tZoom = shot === "play" ? playZoom(level) : 1, tLevel = Math.max(0, level - Math.floor(H * 0.2 / th)), tOrigin = H * 0.6, tCx = W / 2;
     // follow: how far the top floor sits off the middle (x - z, world units). Past the last
     // landmark the camera slides over to keep the tower centered.
     if (shot === "play" && follow) tCx = W / 2 - follow * ISO_X * s * tZoom;
@@ -647,23 +664,35 @@ export class Renderer3D {
     // (A young town, only a block or two, comes closer still: there's little else to see.)
     // Close-ups (the neighbor, a landmark) lift the limit; it comes back smoothly, never in a jump.
     const zk = Math.max(0, Math.min(1, (this.bizLook.zoom - 1.12) / 0.23));
-    const tb = townBounds(true), fitS = ((v.W * 0.94) / (tb.tMax - tb.tMin)) * (1.16 + 0.24 * zk);
+    const tb = townBounds(true), fitS = ((v.W * 0.94) / (tb.tMax - tb.tMin)) * (1.16 + 0.24 * zk) * (HAS_CITY ? TOWN_CLOSER : 1);
     const rawS = ISO_SCALE * v.s * BIZ_ZOOM * this.bizLook.zoom;
     const bizS = lerp(Math.min(rawS, fitS), rawS, this.bizFrameK);
+    this.townS = bizS;
     const S = lerp(ISO_SCALE * v.s * v.zoom, bizS, k);
     // Over the business district, the camera looks at its plaza instead of the tower.
     const target = this.tmpA.set(lerp(0, BIZ_SLOT.x + this.bizLook.x, k), lerp(v.level * FH, BIZ_SLOT.y + 2, k), lerp(0, BIZ_SLOT.z + this.bizLook.z, k));
     // Straight isometric while playing; on the home screen the camera can swing around the
     // island (nothing on the overlay needs to line up there).
-    const d = CAM_DIST / Math.sqrt(3), a = this.azimuth;
-    this.cam.position.copy(target).add(this.tmpB.set(d * (Math.cos(a) + Math.sin(a)), d, d * (Math.cos(a) - Math.sin(a))));
-    this.cam.up.set(0, 1, 0);
-    this.cam.lookAt(target);
     const sx = shake ? rand(-1, 1) * 10 * shake : 0, sy = shake ? rand(-1, 1) * 10 * shake : 0;
     const cx = lerp(v.cx, v.W / 2, k) + sx, cy = lerp(v.originY, v.H * this.selCy, k) + sy;
-    this.cam.left = -cx / S; this.cam.right = (v.W - cx) / S;
-    this.cam.top = cy / S; this.cam.bottom = -(v.H - cy) / S;
-    this.cam.updateProjectionMatrix();
+    if (HAS_CITY) {
+      // The town: a long-lens perspective view with the same framing (see atmos.ts). Only
+      // the far edge of the island fades a touch into the haze.
+      this.cam = this.pcam;
+      const D = placeTownCamera(this.pcam, target, this.azimuth, S, cx, cy, v.W, v.H);
+      const fog = this.scene.fog as THREE.Fog;
+      fog.near = D + 80; fog.far = D + 280;
+    } else {
+      const d = CAM_DIST / Math.sqrt(3), a = this.azimuth, cam = this.ocam;
+      this.cam = cam;
+      cam.position.copy(target).add(this.tmpB.set(d * (Math.cos(a) + Math.sin(a)), d, d * (Math.cos(a) - Math.sin(a))));
+      cam.up.set(0, 1, 0);
+      cam.lookAt(target);
+      cam.left = -cx / S; cam.right = (v.W - cx) / S;
+      cam.top = cy / S; cam.bottom = -(v.H - cy) / S;
+      cam.updateProjectionMatrix();
+    }
+    this.renderPass.camera = this.cam;
     // The sun follows what the camera looks at, so shadows stay sharp where you are.
     const focus = this.tmpA.set(lerp(0, BIZ_SLOT.x + this.bizLook.x, k), lerp(Math.max(0, v.level) * FH, BIZ_SLOT.y, k), lerp(0, BIZ_SLOT.z + this.bizLook.z, k));
     // (In the town the sun's aim moves in steps of a few meters, with a wider shadow area to
@@ -674,7 +703,7 @@ export class Renderer3D {
     const span = k >= 1 ? Math.max(10, (v.H / S) * 0.95) + 4 : Math.max(34, view);
     if (k >= 1) { const STEP = Math.max(1, Math.min(5, span * 0.12)); focus.x = Math.round(focus.x / STEP) * STEP; focus.z = Math.round(focus.z / STEP) * STEP; }
     this.sun.target.position.copy(focus);
-    this.sun.position.copy(focus).add(this.tmpB.set(35, 120, -100));
+    this.sun.position.copy(focus).add(HAS_CITY ? SUN_OFFSET : this.tmpB.set(35, 120, -100));
     const sc = this.sun.shadow.camera;
     if (k > 0.99) this.fitTownShadow(sc);
     else if (Math.abs(sc.top - span) > Math.max(0.6, span * 0.08) || sc.left !== -sc.right || sc.top !== -sc.bottom) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); this.shadowAt.set(1e9, 0, 0); }
@@ -689,6 +718,8 @@ export class Renderer3D {
     } else this.gl.shadowMap.autoUpdate = true;
   }
   private shadowAt = new THREE.Vector3(1e9, 0, 0);
+  /** The town's scale on screen right now (px per metre), so a touch starts from exactly it. */
+  private townS = 0;
   /** The sun's view, to work out where the screen's corners fall in the shadow map. */
   private readonly lightCam = new THREE.OrthographicCamera();
   /** In the town the shadow map covers exactly what's on screen, corners and all (the square
@@ -798,6 +829,7 @@ export class Renderer3D {
     }
     this.updateEnvironment(n); // before the tower, so its shaders are prepared against it
     this.updateTower(f);
+    this.updateSway(f); // before the sliding floor, which follows it
     this.updateMover(f);
     this.updateDebris(f.shape);
     this.updateLandmark(f);
@@ -808,8 +840,12 @@ export class Renderer3D {
     const wallGlow = (m: THREE.MeshStandardMaterial) => (m.userData.alwaysLit ? Math.max(0.6, env.nf * 0.9) : env.nf * 0.85);
     for (const m of this.wallMats) m.emissiveIntensity = wallGlow(m);
 
-    // Top floor squash when it lands
-    if (this.topMesh) this.topMesh.scale.y = n > 1 ? 1 - fx.bounce * 0.3 : 1;
+    // The floor that just landed drops the last bit onto the tower and squashes (feel.ts).
+    if (this.topMesh && this.topOf) {
+      const fresh = n > 1;
+      this.topMesh.scale.y = fresh ? squashScale(fx.landAge, fx.landPerfect) : 1;
+      this.topMesh.position.y = (this.topOf.y + (fresh ? fallOffset(fx.landAge) : 0)) * FH;
+    }
 
     for (const o of this.floaters) o.visible = f.shot !== "menu";
     this.updateRoof(f);
@@ -834,18 +870,23 @@ export class Renderer3D {
     // Still preparing the first island's shaders: wait (the scene isn't shown yet).
     if ((this.compiling || this.kitWaiting) && !this.shown) return;
     // By day the glow barely shows, so it's skipped there: a cheaper frame.
-    if (this.low || env.nf < 0.12) this.gl.render(this.scene, this.cam);
-    else {
+    // (Buildaroo's town keeps its final grade by day too on high graphics: the colour grade
+    // and the tilt-shift are part of its look. The glow pass only runs at night.)
+    if (!this.direct()) {
+      this.bloom.enabled = env.nf >= 0.12;
       // Subtle by day (only sun glints), stronger at night when windows glow.
       this.bloom.strength = 0.12 + env.nf * 0.16;
       this.bloom.threshold = lerp(0.95, 0.88, env.nf);
-      this.composer.render();
     }
+    if (!this.shown) this.prepareFirstFrame();
+    this.present();
     if (this.oldIsland) { disposeTree(this.oldIsland); this.oldIsland = null; }
     this.drawOverlay(dt, f);
     // Show the scene only once its first complete frame is drawn, so the island, camera and
     // layout never appear half-set-up.
-    if (!this.shown) { this.shown = true; requestAnimationFrame(() => document.body.classList.add("scene-ready")); }
+    if (!this.shown) { this.shown = true; this.shownAt = performance.now(); requestAnimationFrame(() => document.body.classList.add("scene-ready")); }
+    // The tower's floor shaders: a few seconds after the scene is up, or as a game starts.
+    else if (this.warmLater && (f.shot === "play" || performance.now() - this.shownAt > 4000)) { const w = this.warmLater; this.warmLater = null; w(); }
   }
 
   /** The glass reflects the real sky: rebuilt as the sky changes color with height. */
@@ -860,6 +901,17 @@ export class Renderer3D {
     const u = (this.envSky.material as THREE.ShaderMaterial).uniforms;
     u.top.value.copy(toColor(env.skyTop)).convertSRGBToLinear();
     u.bot.value.copy(toColor(env.skyBot)).convertSRGBToLinear();
+    u.gnd.value.copy(u.bot.value).multiplyScalar(0.55);
+    // Buildaroo's town by day: the light bouncing up from the ground is warm (sunlit lawns
+    // and paving), not sky blue, so walls and shadows don't all turn cyan.
+    if (HAS_CITY) u.gnd.value.lerp(this.tmpC.setRGB(0.42, 0.33, 0.22), 0.6 * (1 - env.nf));
+    // (The town's reflections by day and at dusk: a soft neutral-warm sky, so snow and pale
+    // walls don't pick up the sunset sky's pink. Night keeps its own dark blue.)
+    if (HAS_CITY) {
+      const k = 0.6 * (1 - env.nf);
+      u.top.value.lerp(this.tmpC.setRGB(0.62, 0.68, 0.78), k);
+      u.bot.value.lerp(this.tmpC.setRGB(0.92, 0.86, 0.76), k);
+    }
     u.sun.value.set(0.35, lerp(0.6, 0.12, sunset), -1).normalize();
     u.sunCol.value.setRGB(1, lerp(0.95, 0.6, sunset), lerp(0.85, 0.4, sunset)).multiplyScalar(1 - env.nf * 0.85);
     const old = this.envTarget;
@@ -876,8 +928,17 @@ export class Renderer3D {
     if (key === this.skyKey) return;
     this.skyKey = key;
     const c = this.skyCanvas, g = c.getContext("2d")!, W = c.width, H = c.height;
+    // Buildaroo's town: its own soft sky with a few stylised clouds (see atmos.ts).
+    if (HAS_CITY) {
+      paintTownSky(g, W, H, env.skyTop, env.skyBot, env.nf);
+      this.skyTex.needsUpdate = true;
+      (this.scene.fog as THREE.Fog).color.copy(toColor(mixRgb(env.skyBot, env.skyTop, 0.3)));
+      return;
+    }
     const grad = g.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, rgb(env.skyTop));
+    // By day a soft warm haze low in the sky, so it isn't one flat blue (cheap: drawn once).
+    if (env.nf < 1) grad.addColorStop(0.72, rgb(mixRgb(mixRgb(env.skyTop, env.skyBot, 0.8), [255, 236, 214], 0.28 * (1 - env.nf))));
     grad.addColorStop(1, rgb(env.skyBot));
     g.fillStyle = grad;
     g.fillRect(0, 0, W, H);
@@ -907,11 +968,32 @@ export class Renderer3D {
     const nf = this.env.nf * (1 - 0.55 * this.bizK), sunset = Math.max(clamp((n - 18) / 30, 0, 1) * (1 - nf), this.townDusk * this.bizK * 0.8);
     this.sun.color.setRGB(1, 0.97, 0.9).lerp(this.tmpC.setRGB(1, 0.62, 0.38), sunset).lerp(this.tmpC.setRGB(0.55, 0.65, 1), nf);
     if (this.isle && this.bizK > 0.01) { const [r, g, b] = this.isle.sun, k = this.bizK * (1 - nf); this.sun.color.multiply(this.tmpC.setRGB(lerp(1, r, k), lerp(1, g, k), lerp(1, b, k))); }
+    // (Over the town by day, a touch of golden-hour warmth: soft cream light instead of a
+    // cool white one, so lawns, roofs and roads don't read grey-blue.)
+    const warm = this.bizK * (1 - nf);
+    if (HAS_CITY) this.sun.color.multiply(this.tmpC.setRGB(1, 1, 1).lerp(SUN_WARM, warm));
+    else this.sun.color.multiply(this.tmpC.setRGB(1, lerp(1, 0.95, warm), lerp(1, 0.86, warm)));
     this.sun.intensity = lerp(2.4, 0.95, nf);   // moonlight, not darkness
     const top = this.env.skyTop;
-    this.hemi.color.setRGB(top[0] / 255, top[1] / 255, top[2] / 255).lerp(this.tmpC.setRGB(1, 1, 1), 0.5);
-    this.hemi.groundColor.set(0x6a5a4a).lerp(this.tmpC.set(0x2a3466), nf);
+    this.hemi.color.setRGB(top[0] / 255, top[1] / 255, top[2] / 255).lerp(this.tmpC.setRGB(1, lerp(1, 0.96, warm), lerp(1, 0.86, warm)), lerp(0.5, 0.7, warm));
+    this.hemi.groundColor.set(0x6a5a4a).lerp(this.tmpC.set(0x86684a), warm * 0.6).lerp(this.tmpC.set(0x2a3466), nf);
     this.hemi.intensity = lerp(0.85, 0.62, nf);
+    // (Buildaroo's town by day: a soft lilac-blue sky fill and a warm bounce from the ground,
+    // so shade reads cosy rather than grey, and a little more of it, for softer shadows.)
+    if (HAS_CITY) {
+      this.hemi.color.lerp(HEMI_SKY, 0.6 * warm);
+      this.hemi.groundColor.lerp(HEMI_GROUND, 0.7 * warm);
+      this.hemi.intensity = lerp(this.hemi.intensity, 0.98, warm);
+      // The town's evening (the real clock's late afternoon and sunset): golden light, not the
+      // tower game's orange sunset under a pink sky, which turned the snow pink and the roads
+      // mauve. The sun warms to honey, the fill stays a soft cream instead of taking the
+      // sky's pink, so white snow stays white in a warm light. (See atmos.ts.)
+      const dusk = this.townDusk * warm;
+      if (dusk > 0) {
+        this.sun.color.lerp(TOWN_DUSK_SUN, dusk);
+        this.hemi.color.lerp(TOWN_DUSK_FILL, dusk * 0.85);
+      }
+    }
     this.gl.toneMappingExposure = lerp(0.95, 1, nf);
   }
 
@@ -934,6 +1016,10 @@ export class Renderer3D {
   // ---------- Island and skyline ----------
 
   private updateIsland(f: Frame): void {
+    // (Buildaroo is always in its town, where the tower game's island is never shown: it
+    // isn't built at all. Building it and preparing its shaders cost old phones a few
+    // seconds at every launch, for an island nobody saw. See inTown.)
+    if (HAS_CITY) return;
     const key = `${f.theme.id}|${f.islandLevel}|${f.city.join()}|${JSON.stringify(f.place ?? {})}`;
     if (key === this.islandKey) return;
     this.islandKey = key;
@@ -959,7 +1045,7 @@ export class Renderer3D {
       this.compiling = true;
       const done = () => { this.compiling = false; };
       setTimeout(done, 4000); // never wait longer than this
-      this.gl.compileAsync(this.scene, this.cam).then(done, done);
+      this.forTarget(() => this.gl.compileAsync(this.scene, this.cam)).then(done, done);
     }
   }
 
@@ -1078,7 +1164,7 @@ export class Renderer3D {
       s.fragmentShader = s.fragmentShader.replace("void main() {", "uniform float uTownSnow;\nvoid main() {").replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
   if (uTownSnow > 0.001) {
     float up = (vec4(normal, 0.0) * viewMatrix).y;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.94, 1.0), uTownSnow * smoothstep(0.55, 0.85, up));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.965, 0.955), min(1.0, uTownSnow * 1.6) * smoothstep(0.55, 0.85, up));
   }`);
     };
     const pk = sm.customProgramCacheKey;
@@ -1111,7 +1197,7 @@ export class Renderer3D {
       this.bizCafeIn = f.bizCafe;
       this.bizStyleKey = styleKey;
       const cafe = f.bizCafe ?? null;
-      const key = JSON.stringify(lots) + styleKey + JSON.stringify(cafe ? { b: cafe.starter?.b, f: cafe.starter?.floors, t: cafe.terrace, c: cafe.contract, d: cafe.done, o: cafe.offered, gt: cafe.ghostTerrace, dc: cafe.decor, rk: cafe.rank, hl: cafe.hall, sn: cafe.season, pl: cafe.placed, ax: cafe.annex, ld: cafe.land, pp: cafe.props, tw: cafe.tower, h: cafe.hq ? Object.entries(cafe.hq).map(([k, v]) => [k, v.b.length, v.glass, v.b[0]]) : null } : null);
+      const key = JSON.stringify(lots) + styleKey + JSON.stringify(cafe ? { b: cafe.starter?.b, f: cafe.starter?.floors, t: cafe.terrace, c: cafe.contract, d: cafe.done, o: cafe.offered, gt: cafe.ghostTerrace, dc: cafe.decor, rk: cafe.rank, hl: cafe.hall, sn: cafe.season, pl: cafe.placed, ax: cafe.annex, ld: cafe.land, pp: cafe.props, tw: cafe.tower, id: cafe.identity, h: cafe.hq ? Object.entries(cafe.hq).map(([k, v]) => [k, v.b.length, v.glass, v.b[0]]) : null } : null);
       if (key !== this.bizKey) {
         this.bizKey = key;
         // (The old town is let go only after the new one is in the scene: its materials keep
@@ -1247,7 +1333,7 @@ export class Renderer3D {
       cu.vs *= k; cu.vt *= k;
       if (Math.abs(cu.vs) + Math.abs(cu.vt) < 0.05) cu.vs = cu.vt = 0;
     }
-    if (mine) this.bizLook.tzoom = Math.min(2.6, Math.max(1.0, fo.zoom * cu.zoom));
+    if (mine) this.bizLook.tzoom = HAS_CITY ? Math.min(TOWN_ZOOM_MAX, Math.max(TOWN_ZOOM_MIN, fo.zoom * cu.zoom)) : Math.min(2.6, Math.max(1.0, fo.zoom * cu.zoom));
     // (A tapped building keeps the camera on it: only the player's own view and the overview
     // are held to the town's middle.)
     if (!framing && !lm && !picked) {
@@ -1266,7 +1352,15 @@ export class Renderer3D {
         if (sv - sv0 !== cu.ds) cu.vs = 0;
         cu.ds = sv - sv0;
         tv = tc + cu.dt;
-      } else sv = Math.min(tb.sMax - 6, Math.max(tb.sMin + 6, sv));
+      } else {
+        sv = Math.min(tb.sMax - 6, Math.max(tb.sMin + 6, sv));
+        // (Buildaroo's closer view no longer shows the island's whole width: it leans toward
+        // the player's own blocks, as far as the island's edge allows.)
+        if (HAS_CITY && this.townS > 0) {
+          const fit = (this.view.W * 0.94) / (tb.tMax - tb.tMin), room = Math.max(0, ((tb.tMax - tb.tMin) / 2) * (1 - fit / this.townS));
+          tv = tc + clamp((this.bizLook.tx - this.bizLook.tz) * Math.SQRT1_2 - tc, -room, room);
+        }
+      }
       this.bizLook.tx = (sv + tv) * Math.SQRT1_2;
       this.bizLook.tz = (sv - tv) * Math.SQRT1_2;
     }
@@ -1476,8 +1570,12 @@ export class Renderer3D {
     cu.drag = true;
     {
       const L = this.bizLook, s = (L.x + L.z) * Math.SQRT1_2, t = (L.x - L.z) * Math.SQRT1_2;
+      // (Buildaroo: the town's default view is held to a fit, so the zoom is read off the
+      // picture itself: a touch never pulls the camera in or out.)
+      const unit = ISO_SCALE * this.view.s * BIZ_ZOOM;
+      if (HAS_CITY && this.townS > 0 && unit > 0 && this.bizK > 0.98) L.zoom = this.townS / unit;
       cu.ds = s - this.bizBase.s; cu.dt = t - this.bizBase.t;
-      cu.zoom = Math.min(2.2, Math.max(0.75, L.zoom / (this.bizBase.zoom || 1)));
+      cu.zoom = Math.min(this.userZoomMax, Math.max(this.userZoomMin, L.zoom / (this.bizBase.zoom || 1)));
       L.tx = L.x; L.tz = L.z; L.tzoom = L.zoom;
     }
     cu.on = true;
@@ -1487,7 +1585,7 @@ export class Renderer3D {
     const scale = ISO_SCALE * this.view.s * BIZ_ZOOM * this.bizLook.zoom;
     if (!(scale > 0)) return;
     this.grabTown();
-    const cu = this.camUser, ddt = -dxPx / scale, dds = -dyPx / (scale * 0.62);
+    const cu = this.camUser, ddt = -dxPx / scale, dds = -dyPx / (scale * 0.62 * (HAS_CITY ? TILT_PAN : 1));
     cu.dt += ddt; cu.ds += dds;
     // How fast the finger moves (smoothed), for the glide after letting go.
     const now = performance.now(), gap = Math.max(4, Math.min(100, now - (cu.at || now - 16)));
@@ -1499,12 +1597,16 @@ export class Renderer3D {
   private flick = { s: 0, t: 0 };
   /** How close the town camera is right now (bigger is closer). */
   bizZoomNow(): number { return this.bizLook.zoom; }
+  /** How far the player's own zoom goes, relative to the game's framing. (Buildaroo's town
+   *  pinches out to the whole island and in to a single building.) */
+  private get userZoomMin(): number { return HAS_CITY ? TOWN_ZOOM_MIN / Math.max(0.5, this.bizBase.zoom || 1) : 0.75; }
+  private get userZoomMax(): number { return HAS_CITY ? TOWN_ZOOM_MAX / Math.max(0.5, this.bizBase.zoom || 1) : 2.2; }
   /** Zooms the town by a factor (pinch, mouse wheel). */
   bizZoom(f: number): void {
     const cu = this.camUser, held = cu.drag;
     this.grabTown();
     cu.drag = held;
-    cu.zoom = Math.min(2.2, Math.max(0.75, cu.zoom * f));
+    cu.zoom = Math.min(this.userZoomMax, Math.max(this.userZoomMin, cu.zoom * f));
   }
   /** Two fingers on the town: the camera follows them (no easing) until they lift. */
   bizHold(): void { this.grabTown(); this.flick.s = this.flick.t = 0; }
@@ -1670,8 +1772,18 @@ export class Renderer3D {
   private updateGrade(): void {
     const u = this.grade.uniforms, k = this.bizK;
     u.uT.value = this.env.time;
-    u.uWarm.value = this.townDusk * k * 0.5;
+    // Over the town: a little more vibrance and contrast than the tower game, and a faint
+    // warm grade by day that deepens into the sunset one.
+    u.uWarm.value = k * Math.max(this.townDusk * (HAS_CITY ? 0.26 : 0.5), 0.14 * (1 - this.env.nf));
+    u.uVib.value = 0.14 + 0.08 * k;
+    u.uCon.value = 0.07 + (HAS_CITY ? 0.07 : 0.04) * k;
     u.uRays.value = k * (1 - this.env.nf) * (this.weather.kind === "clear" ? 1 : 0) * (0.05 + this.townDusk * 0.03);
+    // The town's own grade, and the tilt-shift: sharp where the camera looks (or round the
+    // tapped building), softly blurred toward the top and bottom of the screen.
+    u.uTown.value = HAS_CITY ? k : 0;
+    u.uTilt.value = HAS_CITY ? k * 1.6 : 0;
+    u.uFocus.value = 1 - this.selCy;
+    u.uBand.value = 0.2;
     const bs = this.biz?.beach(), clear = this.weather.kind === "clear" ? 1 : 0;
     const heat = k * (1 - this.env.nf) * (1 - this.townDusk) * clear * (this.calm ? 0 : 1);
     if (!bs || heat < 0.01) { u.uShim.value.w = 0; return; }
@@ -1832,7 +1944,12 @@ export class Renderer3D {
     if (key !== this.towerKey) {
       this.towerKey = key;
       this.clearTower();
-      this.warmUp(f);
+      // (Before the first frame it waits: the scene's own shaders come first, and the tower's
+      // floors aren't needed until a game starts. Buildaroo never shows this tower (see
+      // inTown), so there's nothing to prepare there.)
+      const skin = f.skin;
+      if (HAS_CITY) this.warmLater = null;
+      else if (this.shown) this.warmUp(skin); else this.warmLater = () => this.warmUp(skin);
     }
     const covered = this.chunks.length * CHUNK + this.tail.length;
     const lastBuilt = this.tail.length ? this.tail[this.tail.length - 1].floor : this.chunks.length ? this.chunks[this.chunks.length - 1].floors[CHUNK - 1] : null;
@@ -1893,12 +2010,12 @@ export class Renderer3D {
   /** Prepares everything a tower in this skin can show (every floor kind's look, the
    *  see-through foggy floor, falling pieces) before play, so the first gold or icy floor
    *  doesn't freeze the game for a moment while the phone gets its shaders ready. */
-  private warmUp(f: Frame): void {
+  private warmUp(skin: Frame["skin"]): void {
     const g = new THREE.Group(), box = new THREE.BoxGeometry(0.01, 0.01, 0.01);
     box.addGroup(0, box.index!.count, 0);
     const kinds: FloorKind[] = ["normal", "gold", "ice", "garden", "shrink", "magnet", "ghost"];
     for (const kind of kinds) {
-      const look = lookFor(f.skin, kind), mats = this.floorMats(look, kind);
+      const look = lookFor(skin, kind), mats = this.floorMats(look, kind);
       g.add(new THREE.Mesh(box, [mats.wall, mats.roof]));
       const see = [mats.wall.clone(), mats.roof.clone()];
       see.forEach((m, i) => { m.transparent = true; this.addFx(m, i === 0 ? "wall" : "roof"); });
@@ -1908,7 +2025,8 @@ export class Renderer3D {
     }
     g.position.set(0, -500, 0);
     this.scene.add(g);
-    try { this.gl.compile(this.scene, this.cam); } catch { /* best effort */ }
+    // (Only these, lit like the scene: the rest of the scene already has its shaders.)
+    try { this.forTarget(() => this.gl.compile(g, this.cam, this.scene)); } catch { /* best effort */ }
     this.scene.remove(g);
     // The extra materials are kept (not thrown away) until the next skin: throwing one away
     // would also throw away the ready shader it was made for.
@@ -1922,6 +2040,22 @@ export class Renderer3D {
   private isShared(m: THREE.Material): boolean {
     for (const v of this.mats.values()) if (v.wall === m || v.roof === m) return true;
     return false;
+  }
+
+  /** How far the tower's top has swayed (world units), for the sliding floor to follow. */
+  private swayX = 0;
+  private swayZ = 0;
+
+  /** The tower leans a touch after each landing and rocks back (feel.ts): it pivots at its
+   *  foot, so the top moves most. None with reduced motion, or away from the game. */
+  private updateSway(f: Frame): void {
+    const sw = this.fx.sway, top = f.sim.stack.length ? f.sim.top : null;
+    const h = top ? (top.y + 1) * FH : 0;
+    const d = this.calm || f.shot !== "play" || h <= 0 ? 0 : swayAt(sw.age, sw.amp);
+    this.swayX = sw.axis === "x" ? d : 0;
+    this.swayZ = sw.axis === "z" ? d : 0;
+    // (Turning about z moves the top along -x; turning about x moves it along +z.)
+    this.tower.rotation.set(h > 0 ? Math.asin(clamp(this.swayZ / h, -1, 1)) : 0, 0, h > 0 ? -Math.asin(clamp(this.swayX / h, -1, 1)) : 0);
   }
 
   private updateMover(f: Frame): void {
@@ -1950,7 +2084,9 @@ export class Renderer3D {
     // Shrinking floors get narrower along the way they slide.
     const w = m.axis === "x" ? m.x1 - m.x0 : m.z1 - m.z0, k = w / (mesh.userData.width || w);
     mesh.scale.set(m.axis === "x" ? k : 1, 1, m.axis === "z" ? k : 1);
-    mesh.position.set((m.x0 + m.x1) / 2, m.y * FH, (m.z0 + m.z1) / 2);
+    // (It rides a little above where it will land, and moves with the tower's sway so the
+    // two always line up the way the rules see them.)
+    mesh.position.set((m.x0 + m.x1) / 2 + this.swayX, (m.y + HOVER) * FH, (m.z0 + m.z1) / 2 + this.swayZ);
     if (m.kind === "ghost") {
       const a = 0.1 + 0.9 * Math.max(0, Math.sin(this.env.time * 4.2)) ** 0.6;
       for (const mat of mesh.material as THREE.MeshStandardMaterial[]) mat.opacity = a;
@@ -1974,7 +2110,7 @@ export class Renderer3D {
       }
       attr.needsUpdate = true;
       this.landShadow.geometry.setDrawRange(0, tris * 3);
-      this.landShadow.position.set(0, (top.y + 1) * FH + 0.06 - this.fx.bounce * 0.3 * FH, 0);
+      this.landShadow.position.set(this.swayX, (top.y + 1) * FH + 0.06, this.swayZ);
     }
   }
 
@@ -1997,7 +2133,7 @@ export class Renderer3D {
         this.debrisMeshes.set(d, m);
         this.scene.add(m);
       }
-      m.position.set((d.x0 + d.x1) / 2, d.y * FH + FH / 2, (d.z0 + d.z1) / 2);
+      m.position.set((d.x0 + d.x1) / 2, (d.y + (d.lift ?? 0)) * FH + FH / 2, (d.z0 + d.z1) / 2);
       // Tumbles as it falls.
       const fall = clamp((1.4 - d.life) / 1.4, 0, 1);
       if (d.axis === "x") m.rotation.z = m.userData.spin * fall * 1.6; else m.rotation.x = -m.userData.spin * fall * 1.6;

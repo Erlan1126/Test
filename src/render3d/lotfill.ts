@@ -130,15 +130,26 @@ export function fillLot(put: (geo: THREE.BufferGeometry, m: THREE.Material) => v
   if (kind === "meadow") {
     // Open land the town hasn't reached: long grass in two greens, a mown path the surveyors
     // walked, a few clumps of wildflowers and a tree or two (where they stand varies by lot).
+    // (Toy-diorama tidy: a neat, raked plot of warm gravel inside a low picket fence, open at
+    // the front, a lawn border round it and one tree in a back corner. It reads as land that's
+    // been readied on purpose, quiet beside the player's buildings.)
     put(k.slab(), k.grass);
-    const tall = C(["#7cc35a", "#6ab84e", "#86c862"][sd % 3], 1);
-    for (let i = 0; i < 3; i++) box(1.0 + r() * 0.9, 0.05, 0.8 + r() * 0.7, -1.2 + i * 1.2 + (r() - 0.5) * 0.4, 0, -1.3 + r() * 2.4, tall);
-    for (let i = 0; i < 3; i++) flowers(-1.6 + r() * 2.6, -1.6 + r() * 3.0, 3 + (i % 2), r() < 0.5 ? "x" : "z");
-    const trees = 1 + (sd % 2);
-    for (let i = 0; i < trees; i++) tree(i ? -1.45 : 1.45, i ? 1.35 : -1.4 + r() * 0.4, 0.55 + r() * 0.25);
-    // A little survey peg with a ribbon: this land is waiting to be built on.
-    box(0.05, 0.36, 0.05, 1.7, 0, 1.7, k.wood);
-    box(0.14, 0.08, 0.02, 1.77, 0.28, 1.7, C("#ff8a3b", 0.75));
+    // (Mostly mown lawn, so a town of waiting lots stays green and calm: just a raked pad of
+    // gravel where the building will stand, and a short gravel walk in from the gate.)
+    const gravel = C(["#d8c6a6", "#d2bf9c", "#dccbae"][sd % 3], 1), rake = C("#c9b592", 1);
+    box(2.3, 0.02, 1.7, 0, 0, -0.55, gravel);
+    for (let i = 0; i < 4; i++) box(2.1, 0.012, 0.03, 0, 0.02, -1.2 + i * 0.43, rake);
+    box(0.7, 0.02, 1.45, 0, 0, 1.1, gravel);
+    const fence = C("#f0e4cc", 0.8), F = 1.85, posts: [number, number][] = [];
+    for (let i = 0; i <= 6; i++) { const t = -F + (i * 2 * F) / 6; posts.push([t, -F], [-F, t], [F, t]); }
+    for (const t of [-F, -F + 0.62, -F + 1.24, F - 1.24, F - 0.62, F]) posts.push([t, F]);
+    for (const [px, pz] of posts) box(0.06, 0.32, 0.06, px, 0, pz, fence);
+    for (const y of [0.12, 0.24]) {
+      box(2 * F, 0.035, 0.03, 0, y, -F, fence);
+      box(0.03, 0.035, 2 * F, -F, y, 0, fence); box(0.03, 0.035, 2 * F, F, y, 0, fence);
+      for (const sx of [-1, 1]) box(1.24, 0.035, 0.03, sx * (F - 0.62), y, F, fence);
+    }
+    tree(sd % 2 ? -1.45 : 1.45, -1.4, 0.55 + r() * 0.15);
     return 1.0;
   }
   if (kind === "park") {

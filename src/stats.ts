@@ -139,3 +139,38 @@ export async function flushStats(lang: string): Promise<void> {
   }
 }
 let sending = false;
+
+// ---------- Sessions and comebacks ----------
+// A phone often keeps the game alive in the background, so "opened the game today" must
+// also be counted when it comes back to the front, not only on a cold launch: otherwise a
+// player who returns the next day without a fresh start is missed, and day-1 retention reads
+// low. Each time in the foreground is also one "session" item (its length in seconds), for
+// the first week only, so the report can show how long new players play on their first day.
+
+/** Sessions shorter than this (a glance, a mis-tap) aren't sent. */
+export const MIN_SESSION_SECS = 3;
+/** Session lengths are sent for the install's first days only. */
+export const SESSION_DAYS = 7;
+/** A session's length in whole seconds, capped at 3 hours (a phone left on). */
+export const sessionSecs = (startMs: number, endMs: number): number => Math.max(0, Math.min(10800, Math.round((endMs - startMs) / 1000)));
+
+let sessionStart = 0;
+let watching = false;
+
+/** Called once at launch: counts comebacks from the background and session lengths. */
+export function watchSessions(towers: () => number): void {
+  if (watching || typeof document === "undefined") return;
+  watching = true;
+  sessionStart = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      sessionStart = Date.now();
+      statsOpen(towers());
+    } else if (sessionStart) {
+      const secs = sessionSecs(sessionStart, Date.now());
+      sessionStart = 0;
+      const l = SERVER_URL ? load() : null;
+      if (l && secs >= MIN_SESSION_SECS && today() - l.first <= SESSION_DAYS) track("session", { secs, towers: towers() }, false);
+    }
+  });
+}

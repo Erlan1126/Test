@@ -23,6 +23,7 @@ import { burst, confetti } from "./fx";
 import { iconSvg } from "./icons";
 import { titleFor } from "../data/titles";
 import { dayKey, dayNumber, duration } from "../logic/rules";
+import { track } from "../stats";
 import { isNative, reminderTime, setReminder, type ReminderInfo } from "../native";
 import type { Online, Row } from "../online";
 import { avatarBadgeFor } from "../data/avatars";
@@ -228,6 +229,7 @@ export class DailySheets {
     this.click();
     const time = reminderTime() ? "" : ($<HTMLInputElement>("reminder-time").value || "19:00");
     const r = await setReminder(time, this.host.reminderInfo());
+    if (r === "on") track("reminder_on", { time, from: "streak" });
     toast(r === "denied" ? t("Notifications are off for {game}. Turn them on in your phone's settings.")
       : r === "on" ? t("We'll remind you at {time} on days you haven't played yet", { time }) : t("Daily reminder turned off"));
     this.renderReminder();

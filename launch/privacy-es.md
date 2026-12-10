@@ -3,7 +3,7 @@
 Buildaroo (el juego de ciudad) y Skyrise (el juego de torres) son de Big Bruce Studios LLC
 (contacto: support@bigbrucestudios.com). Esta política cubre ambos; donde dice Skyrise, lo
 mismo aplica a Buildaroo, que usa el mismo servidor.
-Última actualización: 26 de noviembre de 2026.
+Última actualización: 8 de diciembre de 2026.
 
 En resumen: los juegos no tienen cuentas, ni anuncios, ni rastreo. Tu progreso se guarda en
 tu dispositivo y se respalda en nuestro servidor con un id de jugador aleatorio, para que
@@ -85,7 +85,9 @@ hasta que las atendemos, y nunca se comparten ni se venden.
 
 Para equilibrar el juego (qué tan difíciles son las torres, qué tan rápido llegan las
 recompensas), envía estadísticas anónimas al servidor de Skyrise: una vez al día que se abrió
-el juego y, después de cada torre, su modo, pisos, altura, caídas perfectas, puntuación y tu
+el juego, cuánto duró cada visita (solo en tu primera semana, en segundos), qué primeros pasos
+alcanzaste (por ejemplo tu primer toque, tu primera torre, o activar el recordatorio diario y su
+hora) y, después de cada torre, su modo, pisos, altura, caídas perfectas, puntuación y tu
 nivel de constructor, junto con cuántas torres lleva esta instalación y cuántos días desde
 que se jugó por primera vez. Llevan un id aleatorio creado por esta instalación, que no es tu
 id de jugador ni está vinculado a tu apodo, partida, dispositivo ni nada más, además de la
