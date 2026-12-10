@@ -10,10 +10,10 @@ Cloudreach, sky layers, no city business screens). Age rating and privacy answer
 
 **App ids (Big Bruce Studios on both stores since 2026-11-27, branch `skyrise-app`):**
 
-- **iPhone:** `com.bigbrucestudios.skyrise`. Register the App ID in the Apple Developer site
-  and create a new App Store Connect app for it (Apps → + → New App, fields below). The old
-  Erlan Studios TestFlight app (`com.erlanstudios.skyrise`) is no longer built; if the name
-  is refused as taken, rename or remove that old app first.
+- **iPhone:** the public release will be `com.bigbrucestudios.skyrise` (register the App ID and
+  create the App Store Connect app once the company developer account exists). Until then
+  (decided 2026-12-05) TestFlight builds go into the existing `com.erlanstudios.skyrise` app,
+  which is what Codemagic builds from `skyrise-app` today.
 - **Android:** `com.bigbrucestudios.skyrise`.
 
 **App Store product ids.** Apple product ids are unique across the whole developer account,
