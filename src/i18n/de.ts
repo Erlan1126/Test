@@ -3662,4 +3662,6 @@ export const DE: Record<string, string> = {
   "The lights stayed off. A few neighbors are a little grumpy.": "Das Licht blieb aus. Ein paar Nachbarn sind etwas grummelig.",
   "Nobody found the dog. Its owner is sad today.": "Niemand hat den Hund gefunden. Sein Besitzer ist heute traurig.",
   "Nobody answered the complaint. That neighbor is still upset.": "Niemand hat sich um die Beschwerde gekümmert. Dieser Nachbar ist immer noch verärgert.",
+  "{n} more business for lease": "{n} weiteres Geschäft zu vermieten",
+  "{n} more businesses for lease": "{n} weitere Geschäfte zu vermieten",
 };

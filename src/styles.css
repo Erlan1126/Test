@@ -5355,3 +5355,11 @@ body.city-game #shop .sheet-top { background: linear-gradient(180deg, #fde9f2, #
 #over-city.first .gain { font-size: 17px; padding: 6px 14px; }
 #over-city.first .zephyr { font-size: 13px; font-weight: 700; color: #646a92; max-width: 300px; text-align: center; line-height: 1.3; }
 body.first-payoff #over-actions #again { grid-column: 1 / -1; min-height: 56px; font-size: 19px; }
+
+/* Buildaroo's Company page: the businesses still for lease, folded in one row at the top. */
+.ty-lease-fold { margin: 8px 6px; border-radius: 18px; background: rgba(255, 255, 255, 0.7); box-shadow: 0 2px 0 rgba(42, 31, 110, 0.12); }
+.ty-lease-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 16px; font-weight: 800; color: #4a3aa0; }
+.ty-lease-fold > summary::-webkit-details-marker { display: none; }
+.ty-lease-fold > summary::after { content: "▾"; font-size: 1.1em; transition: transform 0.2s; }
+.ty-lease-fold[open] > summary::after { transform: rotate(180deg); }
+.ty-lease-fold[open] { padding-bottom: 6px; }

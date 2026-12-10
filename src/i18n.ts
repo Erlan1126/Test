@@ -105,6 +105,11 @@ function collect(): void {
   });
 }
 
+/** A last touch on the page's fixed text after translating it (Buildaroo: the player's own
+ *  city name in place of the default "Skyhaven", see logic/townname.ts). */
+let domRewrite: (text: string) => string = x => x;
+export function setDomRewrite(fn: (text: string) => string): void { domRewrite = fn; }
+
 /** Puts the page's fixed text (from index.html) into the current language. Text the game
  *  writes later is translated where it's written. */
 export function translateDom(): void {
@@ -113,8 +118,8 @@ export function translateDom(): void {
   for (const { node, en } of staticText!) {
     if (!node.isConnected) continue;
     const key = en.trim(), lead = en.slice(0, en.indexOf(key)), tail = en.slice(en.indexOf(key) + key.length);
-    node.nodeValue = lead + t(key) + tail;
+    node.nodeValue = lead + domRewrite(t(key)) + tail;
   }
-  for (const { el, attr, en } of staticAttrs) el.setAttribute(attr, t(en));
+  for (const { el, attr, en } of staticAttrs) el.setAttribute(attr, domRewrite(t(en)));
   for (const { el, en } of staticHtml) el.innerHTML = t(en);
 }
