@@ -124,7 +124,8 @@ import type { CrystalPack, Product } from "./data/premium";
 import type { PackPurchase } from "./payments";
 import { chestReady, claimChest, collectRent, lateChest, refreshMissions, rentFullIn, rentPerHour, rentWaiting, streakView } from "./logic/daily";
 import { CHEST } from "./data/daily";
-import { getLang, resolveLang, setLang, t, tn, translateDom } from "./i18n";
+import { getLang, resolveLang, setDomRewrite, setLang, t, tn, translateDom } from "./i18n";
+import { townText } from "./logic/townname";
 import { offerRemindersSoon, reminderList, rescheduleReminders, startReminders } from "./ui/reminders";
 import { offerReminderSoon, reminderOfferDue } from "./ui/skyremind";
 import { askForReview, backupSave, backupSaveNow, isNative, nativeReady, nativeShare, onAppHidden, onBackButton, onOpenUrl, readBackup, scheduleReminders, type ReminderInfo } from "./native";
@@ -312,6 +313,8 @@ export class App implements DailyHost {
     migrateChapters(this.save);
     if (this.save.tycoon.tips < 3) this.freshSince = Date.now();
     setLang(resolveLang(this.save.settings.lang));
+    // (Buildaroo: once the player names the city, the page's fixed text uses that name too.)
+    if (HAS_CITY) setDomRewrite(text => townText(this.save, text));
     translateDom(); this.brandDom();
     refreshMissions(this.save);
     if (!this.save.playerId) this.save.playerId = newPlayerId();

@@ -407,6 +407,17 @@ export const shownBusiness = (s: SaveData, i: number): boolean => {
   return p >= 0 && unlockedBusiness(s, p);
 };
 
+/** Businesses on the Company page that can wait folded away (Buildaroo): every one shown but
+ *  not open yet, except the cheapest the player could open now (or, with none open to them,
+ *  the first one waiting). Empty when fewer than two would fold: one row is no saving. */
+export function leaseLater(s: SaveData): Set<string> {
+  const waiting = BUSINESSES.map((b, i) => ({ b, i })).filter(({ b, i }) => shownBusiness(s, i) && levelOf(s, b.id) === 0);
+  const open = waiting.filter(({ i }) => unlockedBusiness(s, i)).sort((x, y) => costOf(x.b, 0, 1) - costOf(y.b, 0, 1));
+  const keep = (open[0] ?? waiting[0])?.b.id;
+  const later = waiting.map(({ b }) => b.id).filter(id => id !== keep);
+  return new Set(later.length >= 2 ? later : []);
+}
+
 export function earn(s: SaveData, n: number): void {
   if (!(n > 0) || !Number.isFinite(n)) return;
   s.tycoon.coins += n;

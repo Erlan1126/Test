@@ -31,7 +31,7 @@ import { bizColors, PAINTS, paintById, ownsPaint, setPaint } from "../logic/pain
 import { buyPlace, decorRoom, lotFree, movePlace, PLACE_ITEMS, placeItem, placedOn, storePlace, type PlaceItem } from "../logic/placedecor";
 import { addDesigns, bookCount, bookReady, BOOK_CRYSTALS, BOOK_SIZE, claimBook, DESIGN_LEVELS, DESIGNS_PER_LEVEL, hasDesign, LEVEL_NAMES, levelCount, ROW_CRYSTALS } from "../logic/collection";
 import { ADVISORS, BOOM_MULT, CRATE_CRYSTALS, FESTIVAL_MULT, UPGRADES, VAULT_HOURS, type Advisor, BUSINESSES, coins, RUSH_MULT, STAGE_AT, STAGE_LABEL, COIN_BOOST_CRYSTALS, SPEEDUPS_PER_DAY } from "../data/tycoon";
-import { getLang, t, tn } from "../i18n";
+import { getLang, t, tn, translateDom } from "../i18n";
 import { orderFor, ORDER_MULT } from "../logic/orders";
 import { claimSpire, spireReady, SPIRE_GOALS, type SpireNow } from "../logic/spire";
 import { orderText } from "./orders";
@@ -39,7 +39,7 @@ import { fmt } from "../core/util";
 import type { SaveData } from "../logic/save";
 import {
   affordable, buyBoost, buyLevels, officePrice, OFFICE_BLOCK_FLOORS, costOf, cycleOf, eraGems, freeFloors, hireManager, levelOf, multiplier, newEra, nextMilestone, officeFloors, usedFloors, nextGrowAt, townRank,
-  payOf, perSecond, progressOf, goldenArrives, goldenTip, GOLDEN_SECONDS, startOpening, OPENING_MULT, OPENING_MINUTES, runOnce, hurry, rushOn, speedupsLeft, dealGoals, goalStep, offlineHours, GOAL_STARS, GOAL_TIERS, GOALS_BONUS_CRYSTALS, type GoalType, warpPrice, WELCOME_WARP_CRYSTALS, doublePrice, doubleAway, stageName, stageNow, readyStage, hqFloors, startRush, upgradesOnOffer, buyUpgrade, hireAdvisor, vaultCost, buyVault, festivalBiz, vipRate, review, tick, timeWarp, warpGain, unlockedBusiness, shownBusiness, prevBusiness, vipTip, cityGrow, adDoubleAway, payStars, starCash,
+  payOf, perSecond, progressOf, goldenArrives, goldenTip, GOLDEN_SECONDS, startOpening, OPENING_MULT, OPENING_MINUTES, runOnce, hurry, rushOn, speedupsLeft, dealGoals, goalStep, offlineHours, GOAL_STARS, GOAL_TIERS, GOALS_BONUS_CRYSTALS, type GoalType, warpPrice, WELCOME_WARP_CRYSTALS, doublePrice, doubleAway, stageName, stageNow, readyStage, hqFloors, startRush, upgradesOnOffer, buyUpgrade, hireAdvisor, vaultCost, buyVault, festivalBiz, vipRate, review, tick, timeWarp, warpGain, unlockedBusiness, shownBusiness, leaseLater, prevBusiness, vipTip, cityGrow, adDoubleAway, payStars, starCash,
   bizMult, workerBonus, reactionTip, rankHall, hallLevel, hallAwayHours, hallLocked, hallNeed, hallOpens, FLOOR_LIMIT,
 } from "../logic/tycoon";
 import { MILESTONES_AT } from "../data/tycoon";
@@ -470,6 +470,7 @@ export class TycoonUI {
     $("tcy-more").addEventListener("click", e => this.onMoreTap(e));
     // One listener per section (sections are rebuilt, their containers never are).
     $("ty-list").addEventListener("click", e => this.onListClick(e));
+    $("ty-list").addEventListener("toggle", e => { const d = e.target as HTMLDetailsElement; if (d.classList?.contains("ty-lease-fold")) this.leaseOpen = d.open; }, true);
     $("ty-upgrades").addEventListener("click", e => this.onUpgradeClick(e));
     $("ty-advisors").addEventListener("click", e => this.onAdvisorClick(e));
     $("ty-boosts").addEventListener("click", e => this.onBoostClick(e));
@@ -1611,12 +1612,18 @@ export class TycoonUI {
     // Dots on the bar: only for something you can act on.
     const dot = (k: string, on: boolean) => { $("tcy-bar").querySelector<HTMLElement>(`[data-open="${k}"] .dot`)!.hidden = !on; };
     const lit = (id: string) => !!document.querySelector(`#${id}:not([hidden]) .dot:not([hidden])`);
-    dot("shop", lit("shop-btn"));
-    dot("company", !!$("tycoon").querySelector(".ty-tabs .dot:not([hidden])"));
     // Red dots mean "something to collect right now", never "you could buy something".
     dot("build", false);
-    dot("goals", (HAS_CITY && ((gateOpen(s, "event") && eventReady(s).length > 0) || (gateOpen(s, "season") && spReady(s) > 0))) || (spinOpen(s, HAS_CITY) && spinFree(s)) || (HAS_CITY && adventReady(s, gameNow()) > 0) || (!HAS_CITY && !!this.spire && spireReady(s.spire, this.spire) > 0) || (!HAS_CITY && lit("missions-btn")) || (!HAS_CITY && lit("pass-btn")) || ($("mayor-strip").classList.contains("ready") && !$("mayor-strip").hidden));
-    dot("me", lit("ranks-btn") || lit("city-btn") || lit("level-btn") || (HAS_CITY && albumNews(s, gateOpen(s, "album"))));
+    const want: [string, boolean][] = [
+      ["goals", (HAS_CITY && ((gateOpen(s, "event") && eventReady(s).length > 0) || (gateOpen(s, "season") && spReady(s) > 0))) || (spinOpen(s, HAS_CITY) && spinFree(s)) || (HAS_CITY && adventReady(s, gameNow()) > 0) || (!HAS_CITY && !!this.spire && spireReady(s.spire, this.spire) > 0) || (!HAS_CITY && lit("missions-btn")) || (!HAS_CITY && lit("pass-btn")) || ($("mayor-strip").classList.contains("ready") && !$("mayor-strip").hidden)],
+      ["company", !!$("tycoon").querySelector(".ty-tabs .dot:not([hidden])")],
+      ["me", lit("ranks-btn") || lit("city-btn") || lit("level-btn") || (HAS_CITY && albumNews(s, gateOpen(s, "album")))],
+      ["shop", lit("shop-btn")],
+    ];
+    // (Buildaroo: one dot at a time, on the place that matters most. Three or four lit at
+    // once, as a grown town had nearly all day, meant none of them said anything.)
+    const top = HAS_CITY ? want.findIndex(([, on]) => on) : -1;
+    want.forEach(([k, on], i) => dot(k, HAS_CITY ? i === top : on));
     this.unlockTabs();
   }
 
@@ -3592,6 +3599,9 @@ export class TycoonUI {
     dot("boosts", eraGems(s) > 0);
   }
 
+  /** The folded "for lease" row on the Company page is open (kept across redraws). */
+  private leaseOpen = false;
+
   /** The company as a cut-away skyscraper in the sky: a roof with the company sign, one
    *  room per business (newest at the top) and the lobby. The rooms' layout is rebuilt only
    *  when something in it changes; numbers are written in place. */
@@ -3602,12 +3612,18 @@ export class TycoonUI {
     const sky = s.settings.sky;
     $("ty-sky").className = `ty-sky ${sky === "day" ? "tod-day" : sky === "night" ? "tod-night" : h >= 20 || h < 6 ? "tod-night" : h >= 17 || h < 8 ? "tod-dusk" : "tod-day"}`;
     const rows: string[] = [];
+    // (Buildaroo: the businesses still for lease wait folded in one row at the top, all but
+    // the cheapest, so the list is the player's own businesses. A grown town showed a dozen
+    // big "For lease" cards between them, a quarter of a very long list.)
+    const later = HAS_CITY ? leaseLater(s) : new Set<string>();
+    const folded: string[] = [];
     BUSINESSES.forEach((b, i) => {
       if (!shownBusiness(s, i)) return;
-      rows.push(this.roomHtml(b, i, now));
+      (later.has(b.id) ? folded : rows).push(this.roomHtml(b, i, now));
     });
     const step = ty.tips;
     let html = `<div class="tw-roof"><span class="tw-antenna"></span><b>${esc(this.tt(t("Skyhaven Inc.")))}</b><span class="tw-flag"></span></div><div class="tw-shaft" aria-hidden="true"><i class="tw-car"></i></div>`;
+    if (folded.length) html += `<details class="ty-lease-fold"${this.leaseOpen ? " open" : ""}><summary><span>${esc(tn(folded.length, "{n} more business for lease", "{n} more businesses for lease", { n: folded.length }))}</span></summary>${folded.reverse().join("")}</details>`;
     for (const r of rows.reverse()) {
       if (step < 3 && r.includes('data-id="coffee"')) html += this.coach();
       html += r;
@@ -4159,6 +4175,8 @@ export class TycoonUI {
         this.host.persist(); this.host.sound.purchase(); vibrate(this.save.settings.vibrate, [15, 30, 15]); confetti();
         toast(t("🏙️ Welcome to {name}!", { name }));
         track("city_named", {}, false);
+        // (The page's fixed text too: the wallet, the welcome-back card, the help's title.)
+        translateDom();
         this.render(); this.renderGoal(); this.syncCityNameRow();
       }, t("Later"));
   }
@@ -4419,8 +4437,10 @@ export class TycoonUI {
       el.innerHTML = `<span class="tg-ring" style="--k:${((ch ? got / all : 1) * 360).toFixed(1)}deg"><span class="tg-ico">${iconSvg("building")}</span><b class="tg-lv">${hallLevel(s)}</b></span>`
         // (The town's title at this City Hall level: data/story.ts.)
         + `<span class="tg-main"><b>${esc(identityTitle(s, t(hallTitle(hallLevel(s)))))}</b>`
-        // (The story's chapter, by name, with its goals done: the line the whole game follows.)
-        + `<em class="tg-next">${ready ? esc(t("City Hall upgrade ready!")) : ch ? `📖 ${esc(t("Chapter {n}: {title}", { n: ci + 1, title: t(ch.title) }))} · ${got}/${all}` : `🏆 ${esc(t("City complete!"))}`}</em>` + `</span>`
+        // (The next City Hall level, by the same name and number the Story card shows, with its
+        // goals done: the line the whole game follows. Not "Chapter 10: Capital of the sky"
+        // beside a Lv 10 badge, which read as if Capital of the sky were level 10.)
+        + `<em class="tg-next">${ready ? esc(t("City Hall upgrade ready!")) : ch ? `📖 ${esc(t("Next: {title} (Lv {n})", { title: t(hallTitle(ci + 2)), n: ci + 2 }))} · ${got}/${all}` : `🏆 ${esc(t("City complete!"))}`}</em>` + `</span>`
         + (ready ? `<i class="tg-up" aria-hidden="true">▲</i>` : "");
       el.setAttribute("aria-label", t("City Hall level {n}", { n: hallLevel(s) }));
       return;
