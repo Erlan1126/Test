@@ -37,7 +37,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oiE '[0-9a-f]{32}' | head -1)
           export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
           rm -f store/site/press/.gitignore store/site/press/make-downloads.sh
-          if ! npx --yes wrangler@4 pages project list 2>/dev/null | grep -q "bigbrucestudios"; then
+          # (Wrangler's own words are shown when the check fails: a missing permission reads
+          # very differently from a missing project.)
+          list=$(npx --yes wrangler@4 pages project list 2>&1) || true
+          if ! printf '%s' "$list" | grep -q "bigbrucestudios"; then
+            printf '%s\n' "$list" | tail -25
             echo "::error::This Cloudflare account has no Pages project named bigbrucestudios. Add SITE_CLOUDFLARE_API_TOKEN and SITE_CLOUDFLARE_ACCOUNT_ID for the account that holds the site (see the top of this file)."
             exit 1
           fi
