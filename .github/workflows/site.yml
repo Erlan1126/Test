@@ -33,9 +33,13 @@ jobs:
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           # Same clean-up of pasted secrets as the Server workflow.
+          SITE_RAW_LEN="$CLOUDFLARE_API_TOKEN"
           CLOUDFLARE_API_TOKEN=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | grep -oE '[A-Za-z0-9_-]{35,}' | head -1)
           CLOUDFLARE_ACCOUNT_ID=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oiE '[0-9a-f]{32}' | head -1)
           export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
+          # (Lengths and Cloudflare's verdict only, never the token itself.)
+          echo "token length ${#CLOUDFLARE_API_TOKEN} (pasted ${#SITE_RAW_LEN}), account id length ${#CLOUDFLARE_ACCOUNT_ID}"
+          curl -s https://api.cloudflare.com/client/v4/user/tokens/verify -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" | grep -oE '"(status|success|message)":[^,}]*' | head -4 || true
           rm -f store/site/press/.gitignore store/site/press/make-downloads.sh
           # (Wrangler's own words are shown when the check fails: a missing permission reads
           # very differently from a missing project.)
