@@ -28,20 +28,25 @@ describe("features open one City Hall level at a time", () => {
     expect(nextGateHall(s)).toBe(2);
   });
 
-  it("opens daily rewards, golden customers and quests at level 2, the rest of the early extras at level 3", () => {
+  it("opens a handful of extras a level: daily rewards, golden customers, visitors, lot roles and residents at 2, then a few more at each level to 5", () => {
+    // (Before, levels 2 and 3 opened fifteen extras between them, and a quick player reached
+    // both in the same minute: tests/city-playtest.test.ts.)
+    const opens = (h: number) => (Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]).filter(g => GATE_HALL[g] === h);
+    for (let h = 2; h <= 7; h++) expect(opens(h).length).toBeLessThanOrEqual(5);
     const s = at(2);
-    expect(["daily", "golden", "quests"].every(g => gateOpen(s, g as "daily"))).toBe(true);
-    expect(["event", "team", "album", "season"].some(g => gateOpen(s, g as "event"))).toBe(false);
+    expect(["daily", "golden", "visitors", "roles", "people"].every(g => gateOpen(s, g as "daily"))).toBe(true);
+    expect(["quests", "event", "team", "album", "season", "contest"].some(g => gateOpen(s, g as "event"))).toBe(false);
     expect(nextGateHall(s)).toBe(3);
-    const s3 = at(3);
+    expect(["quests", "request", "identity"].every(g => gateOpen(at(3), g as "daily"))).toBe(true);
+    expect(nextGateHall(at(3))).toBe(4);
+    expect(["projects", "event", "season", "big"].every(g => gateOpen(at(4), g as "daily"))).toBe(true);
+    expect(nextGateHall(at(4))).toBe(5);
     // (The mid-game's surprises wait for level 7, where the levels start taking a day or more:
-    // the Arts Quarter, the rare visitors and the Rainbow Tower; the district projects come at
-    // level 4, once the quarters have homes and shops to boost.)
-    const mid = ["arts", "rare", "tower", "projects"];
-    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s3, g)).toBe(!mid.includes(g));
-    expect(nextGateHall(s3)).toBe(4);
-    expect(gateOpen(at(4), "projects")).toBe(true);
-    expect(nextGateHall(at(4))).toBe(7);
+    // the Arts Quarter, the rare visitors and the Rainbow Tower.)
+    const mid = ["arts", "rare", "tower"];
+    const s5 = at(5);
+    for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s5, g)).toBe(!mid.includes(g));
+    expect(nextGateHall(s5)).toBe(7);
     const s7 = at(7);
     for (const g of Object.keys(GATE_HALL) as (keyof typeof GATE_HALL)[]) expect(gateOpen(s7, g)).toBe(true);
     expect(nextGateHall(s7)).toBeUndefined();

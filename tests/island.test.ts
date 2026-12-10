@@ -1,7 +1,7 @@
 // The story's end and the new island (logic/island.ts, data/story.ts, ui/finale.ts's numbers).
 import { describe, expect, it } from "vitest";
 import { CHAPTERS, CHAPTERS_V } from "../src/data/chapters";
-import { HALL_BEATS, HALL_TITLES, ISLAND_BONUS, LAST_HALL } from "../src/data/story";
+import { HALL_BEATS, HALL_TITLES, ISLAND_BONUS, LAST_HALL, NEIGHBOR_BEATS } from "../src/data/story";
 import { ISLAND_HALL, islandOpen } from "../src/logic/gates";
 import { addPlay, cityComplete, cityStats, newIsland, PLAY_STEP_MAX } from "../src/logic/island";
 import { finishGems, gemsFromEarnings } from "../src/logic/prestige";
@@ -62,6 +62,17 @@ describe("the end of the story", () => {
       for (const d of [ES, DE, FR, PT]) { expect(d[title], title).toBeTruthy(); expect(d[beat], beat).toBeTruthy(); }
     }
     expect(new Set(HALL_TITLES.slice(1)).size).toBe(LAST_HALL);
+  });
+
+  it("gives the first neighbor a short line of their own from City Hall 3 to the end, in every language", () => {
+    expect(NEIGHBOR_BEATS.length).toBe(LAST_HALL + 1);
+    for (let lv = 3; lv <= LAST_HALL; lv++) {
+      const line = NEIGHBOR_BEATS[lv];
+      expect(line.length).toBeGreaterThan(10);
+      expect(line.length).toBeLessThanOrEqual(90);
+      for (const d of [ES, DE, FR, PT]) expect(d[line], line).toBeTruthy();
+    }
+    expect(new Set(NEIGHBOR_BEATS.slice(3)).size).toBe(LAST_HALL - 2);
   });
 
   it("counts this island's numbers for the complete card", () => {

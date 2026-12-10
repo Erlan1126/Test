@@ -1,5 +1,6 @@
 // The game controller: screens, input, the frame loop, and turning drops into effects.
 import { isleNow } from "./logic/isles";
+import { HOVER, bigWord, swayKick } from "./logic/feel";
 import { setIsleSkin } from "./data/isles";
 import { LAND } from "./data/land";
 import { landOnSale } from "./logic/land";
@@ -46,7 +47,7 @@ import { Renderer, type Shot } from "./render/renderer";
 import { Renderer3D, webglAvailable } from "./render3d/renderer3d";
 import { deviceTier, readDeviceHints, slowFrames } from "./render3d/quality";
 import { flushDiag, reportError, reportPerf, setDiagState } from "./diag";
-import { flushStats, statsOpen, statsTower, track } from "./stats";
+import { flushStats, statsOpen, statsTower, track, watchSessions } from "./stats";
 import { trackFunnel } from "./funnel";
 import { GAME_NAME, HAS_CITY, playerStarted } from "./edition";
 import { cityEventEndsAt } from "./logic/cityevent";
@@ -75,11 +76,14 @@ function storeSent(s: Sent): void { try { localStorage.setItem(SENT_KEY, JSON.st
 
 /** A new player's first towers use the gentle speed (see TowerSim.speedFor). */
 const EASY_TOWERS = 5;
+/** When the app started (for "seconds from launch to the first tap on Play"). */
+const APP_START = Date.now();
 import { clockSky, nightAt, setSkyMode } from "./render/scenery";
 import { placedMap } from "./logic/placedecor";
 import type { FriendTown, TeamMate } from "./online";
 import { townPeople } from "./logic/props";
 import { projectCells } from "./logic/dprojtown";
+import { identityLook } from "./logic/identity";
 import { Sound } from "./sound";
 import { burst, confetti, countUp, fireworks, isCounting as counting, stopCount } from "./ui/fx";
 import { cityPlacement, moveBuilding, moveTargets } from "./logic/cityplace";
@@ -122,6 +126,7 @@ import { chestReady, claimChest, collectRent, lateChest, refreshMissions, rentFu
 import { CHEST } from "./data/daily";
 import { getLang, resolveLang, setLang, t, tn, translateDom } from "./i18n";
 import { offerRemindersSoon, reminderList, rescheduleReminders, startReminders } from "./ui/reminders";
+import { offerReminderSoon, reminderOfferDue } from "./ui/skyremind";
 import { askForReview, backupSave, backupSaveNow, isNative, nativeReady, nativeShare, onAppHidden, onBackButton, onOpenUrl, readBackup, scheduleReminders, type ReminderInfo } from "./native";
 import { maybeOfferStarter, starterLeft } from "./logic/starter";
 import { formatPrice, packById, STARTER_PACK, STARTER_SKIN } from "./data/premium";
@@ -255,6 +260,8 @@ export class App implements DailyHost {
   private builtSkin = "";
   private builtShape = "";
   private slowmo = 0;
+  /** How the last dropped floor was sliding (its axis and direction). */
+  private slid: { axis: "x" | "z"; dir: 1 | -1 } | null = null;
   /** Slow-motion moment on the falling floor after the last miss. */
   private fallCam = 0;
   /** The video clip being recorded, if any. */
@@ -310,6 +317,7 @@ export class App implements DailyHost {
     this.persist();
     this.tutorial = !this.save.tutorialDone;
     statsOpen(this.save.profile.towers);
+    watchSessions(() => this.save.profile.towers);
     trackFunnel(hallLevel(this.save), hallLevel(this.save) === 1 && !playerStarted(this.save));
     setDiagState(() => `${this.state}${HAS_CITY && this.tycoon.inCity ? " city" : ""}`);
     // Game Center (iPhone): sign in quietly a moment after launch, then send what's earned.
@@ -1180,6 +1188,10 @@ export class App implements DailyHost {
     this.updateContractChip();
     if (this.projectRun) { track("project_started", { project: this.projectRun }); if (!this.save.seenFeatures.includes("try-contract")) this.save.seenFeatures.push("try-contract"); }
     if (this.hq && !this.save.seenFeatures.includes("try-hq")) this.save.seenFeatures.push("try-hq");
+    // A new player's first session, step by step (src/stats.ts; the studio report shows
+    // where new players stop). Each is sent once per install.
+    if (this.save.profile.towers === 0) track("first_tap", { secs: Math.round((Date.now() - APP_START) / 1000), mode });
+    if (mode === "classic" && this.save.profile.towers === 1) track("second_tower_started");
     if (mode === "classic" && this.save.profile.towers === 2) track("third_tower_started");
     if (mode === "daily") { track("first_daily"); track("daily_played", {}, false); }
     // 3, 2, 1, BUILD! (not on the very first guided tower).
@@ -1304,6 +1316,7 @@ export class App implements DailyHost {
 
   private offerRescue(): void {
     this.state = "rescue";
+    if (this.save.profile.towers === 0) track("first_rescue_offered", { floor: this.sim.level });
     this.rescueLeft = RESCUE_TIME;
     this.sound.fail();
     vibrate(this.save.settings.vibrate, [40, 40, 90]);
@@ -1432,7 +1445,8 @@ export class App implements DailyHost {
     // (Skyrise on its own has no café loop: the tower game alone.)
     const cafeR = HAS_CITY ? cafeRun(this.save.cafe, { mode: this.mode, floors: run.floors, stack: this.sim.stack, skin: this.builtSkin || this.save.skin, shape: this.builtShape || "square", wide: this.wideCount, project: this.projectRun })
       : { starter: false, terraceReady: false, projectDone: "" as const };
-    if (!HAS_CITY && this.save.profile.towers === 1) track("first_tower_completed", { floors: run.floors });
+    if (!HAS_CITY && this.save.profile.towers === 1) track("first_tower_completed", { floors: run.floors, secs: Math.round(this.sim.ticks * TICK) });
+    if (!HAS_CITY && this.save.profile.towers === 5) track("fifth_tower_completed", { floors: run.floors });
     this.lastProject = wasProject;
     this.projectRun = "";
     $("contract-chip").hidden = true;
@@ -1485,7 +1499,7 @@ export class App implements DailyHost {
       this.save.ghostScore = run.score;
     }
     this.opened = openedBetween(levelBefore, this.save.profile.level).filter(f => !this.save.seenFeatures.includes(f));
-    if (this.tutorial && run.floors >= 6) { this.tutorial = false; this.save.tutorialDone = true; }
+    if (this.tutorial && run.floors >= 6) { this.tutorial = false; this.save.tutorialDone = true; track("tutorial_done", { towers: this.save.profile.towers }); }
     this.persist();
     this.postScores();
     const fs = this.frameStats;
@@ -1537,11 +1551,18 @@ export class App implements DailyHost {
     if (m && this.sim.tooEarly()) { this.tooEarlyTap(m.y); return; }
     this.timing = m && Math.abs(off) > 0.05 ? (Math.sign(off) === m.dir ? "late" : "early") : "";
     if (this.sim.mover) this.recorder?.drop(this.sim.ticks);
+    // (The way it slid: a landing pushes the tower that way, see landed.)
+    if (m) this.slid = { axis: m.axis, dir: m.dir };
     const out = this.sim.drop();
     if (!out) return;
+    if (this.save.profile.towers === 0) {
+      track("first_drop", { secs: Math.round(this.sim.ticks * TICK) });
+      if (out.type === "land" && out.perfect) track("first_perfect", { floor: this.sim.level });
+    }
     const fx = this.renderer.fx;
     if (out.type === "miss") {
-      fx.debris.push(this.debrisFrom(out.piece, out.side, 3, 1.4));
+      // (It falls from where it was drawn, riding above the tower.)
+      fx.debris.push({ ...this.debrisFrom(out.piece, out.side, 3, 1.4), lift: HOVER });
       if (this.mode === "zen") {
         this.sound.cut();
         fx.shake = 0.3;
@@ -1585,7 +1606,8 @@ export class App implements DailyHost {
       fx.sparkle(f, gold ? 46 : 22, gold ? GOLD : f.kind === "ice" ? "#d8f4ff" : f.kind === "garden" ? "#b8f5a0" : "#ffffff");
       if (out.fever !== "start" && !(this.tutorial && this.sim.perfects === 1)) {
         const w = streakWord(out.combo);
-        fx.popup(gold ? t("PENTHOUSE!") : t(w.text), gold ? `+${out.points}` : out.combo > 1 ? `x${out.combo} · +${out.points}` : `+${out.points}`, f.y + 1, gold ? GOLD : w.color, 1.15, out.combo >= 4 || gold);
+        // (Big only on round streaks and penthouses: between them the word stays small.)
+        fx.popup(gold ? t("PENTHOUSE!") : t(w.text), gold ? `+${out.points}` : out.combo > 1 ? `x${out.combo} · +${out.points}` : `+${out.points}`, f.y + 1, gold ? GOLD : w.color, 1.15, bigWord(out.combo) || gold);
       }
       if (gold) { s.golden(); fx.whiteFlash = 0.35; } else s.perfect(out.combo);
       if ((out.combo === 5 || out.combo === 10 || out.combo === 20) && !out.fever) s.streak();
@@ -1629,6 +1651,13 @@ export class App implements DailyHost {
     }
     fx.dust(f);
     fx.bounce = 1;
+    // The floor drops the last bit onto the tower and squashes, and the tower sways a little:
+    // toward the side that hung over on a sloppy drop, the way it slid on a clean one.
+    const slid = this.slid ?? { axis: "x" as const, dir: 1 as const };
+    const width = slid.axis === "x" ? f.x1 - f.x0 : f.z1 - f.z0;
+    const cut = out.piece ? (slid.axis === "x" ? out.piece.x1 - out.piece.x0 : out.piece.z1 - out.piece.z0) : 0;
+    const lean = out.piece && out.side ? out.side : slid.dir;
+    fx.landed(out.perfect, this.calmMotion ? 0 : lean * swayKick(out.perfect ? 0 : cut / Math.max(0.01, width + cut), this.sim.stack.length), slid.axis);
     fx.punch = Math.max(fx.punch, 0.25);
     this.updateHud(true);
     if (out.power) {
@@ -1710,7 +1739,10 @@ export class App implements DailyHost {
     this.renderer.fx.fever = this.state === "playing" && sim.feverLeft > 0;
     const fev = $("fever"), on = sim.feverLeft > 0, rules5 = (sim.cfg.rules ?? 1) >= 5 && this.mode !== "zen";
     const toward = sim.combo % FEVER_AT;
-    fev.hidden = !rules5 || (!on && toward < 2);
+    fev.hidden = !rules5 || (!on && toward < 3);
+    // Once you know the game, the "people live here" caption fades after the first floors:
+    // fewer words on screen while you build.
+    $("hud").classList.toggle("quiet", this.save.profile.towers >= 3 && sim.level >= 3);
     $("hud").classList.toggle("fevering", on);
     if (!fev.hidden) {
       $("fever-bar").style.width = `${(on ? sim.feverLeft / FEVER_FLOORS : toward / FEVER_AT) * 100}%`;
@@ -1833,7 +1865,11 @@ export class App implements DailyHost {
 
   private renderMenu(): void {
     // After the fifth tower, the Starter Pack is offered once (if purchases work here).
-    if (this.payments && maybeOfferStarter(this.save)) { track("starter_offered"); this.persist(); setTimeout(() => { if (this.state === "menu" && !openModalEl() && !this.moving) this.openStarter(); }, 700); }
+    const starter = !!this.payments && maybeOfferStarter(this.save);
+    if (starter) { track("starter_offered"); this.persist(); setTimeout(() => { if (this.state === "menu" && !openModalEl() && !this.moving) this.openStarter(); }, 700); }
+    // Skyrise: after the third tower, once, "See you tomorrow?" offers the daily reminder
+    // (the phone apps only; it waits for any other card to close first).
+    else if (!HAS_CITY && reminderOfferDue(this.save.profile.towers)) setTimeout(() => offerReminderSoon(this.save.profile.towers, () => this.reminderInfo(), () => this.state === "menu" && !this.moving), 1200);
     const save = this.save, p = save.profile, now = Date.now();
     this.renderCorners();
     // The Tycoon: the business card on the home screen and its dock tile.
@@ -2161,7 +2197,7 @@ export class App implements DailyHost {
     // (A later island's look and its first business's name: data/isles.ts.)
     const isle = isleNow(this.save);
     setIsleSkin(isle?.skin ?? null);
-    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, this.save.dproj, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
+    const c = this.save.cafe, hqs = this.save.orders.towers, key = JSON.stringify([isle?.name, isle?.round, this.hallHold, c.starter, c.terrace, c.contract, c.done, projectsOpen(c), c.asked, hqs, this.save.decor, townRank(this.save), this.save.annex.pick, this.save.land, landOnSale(this.save)?.id, this.save.props, this.save.lotRoles, this.save.dproj, this.save.identity, cityGrow(this.save), townHomes(this.save), citySeason(), this.save.placed, towerLook(this.save)]);
     if (key !== this.cafeCache.key) {
       const sk = c.starter ? skinById(c.starter.s) : null;
       const look = (tw: StarterTower) => { const k = skinById(tw.s); return { b: tw.b, floors: k.floors, glass: k.glass, slab: k.slab, lit: k.lit[0] ?? "#ffd99a", pts: shapeById(tw.h).pts }; };
@@ -2186,6 +2222,7 @@ export class App implements DailyHost {
           props: { ...this.save.props },
           roles: { ...(this.save.lotRoles ?? {}) },
           dproj: projectCells(this.save),
+          identity: identityLook(this.save),
           land: LAND.map(l => ({ id: l.id, bought: this.save.land.includes(l.id), sale: landOnSale(this.save)?.id === l.id })),
           tower: towerLook(this.save),
           isle,

@@ -3,7 +3,7 @@ import { CHAPTERS, GOAL_HOW, GOLDEN_PER_HALL, goalDone, goalName, homeBuilds, mi
 import { defaultSave, normalize } from "../src/logic/save";
 import { goldenTip, hallLevel, hireManager, perSecond } from "../src/logic/tycoon";
 import { BUSINESSES } from "../src/data/tycoon";
-import { longestGap, playedBy, simulate } from "../scripts/pacing-model";
+import { biggestJump, longestGap, playedBy, rateLog, simulate } from "../scripts/pacing-model";
 
 /** The first City Hall goal of a kind (the city game's chapters). */
 const goal = (kind: NonNullable<ChapterGoal["kind"]>, biz?: string): ChapterGoal => {
@@ -107,8 +107,18 @@ describe("saves from before the new goals", () => {
 
 describe("pacing (the model in scripts/pacing-model.ts)", () => {
   // A big step keeps it quick; the timings move by only a minute or two from a 1-second step.
-  const r = simulate({ days: 3, dt: 3, quiet: true });
+  const rates = rateLog();
+  const r = simulate({ days: 3, dt: 3, quiet: true, snap: rates.snap, snapEvery: 1 });
   const at = (n: number) => r.hall[n];
+
+  it("climbs between City Hall 5 and 7 instead of leaping", () => {
+    // (Before the city-wide upgrades were re-cut, the Billboards, the Night Shift and the
+    // Airship Port all came in the first minute of a session at City Hall 6: ×3.4 at once.
+    // A session's first minute still spends two hours of savings, so about ×2 at most:
+    // ×2.14 since the Big City asks for 15 homes instead of 24, which leaves a little more
+    // cash for that first minute.)
+    expect(biggestJump(rates.series, at(5), at(7)).x).toBeLessThanOrEqual(2.15);
+  });
 
   it("raises the City Hall on time", () => {
     // Hall 2 in about 10 minutes, Hall 3 in about 35, Hall 4 in under two hours, Hall 5 in

@@ -25,6 +25,7 @@ import { cityGrow, hallLevel, levelOf, townHomes } from "./tycoon";
 import { landOnSale } from "./land";
 import { homeLevel } from "./neighbors";
 import { projBoost } from "./dprojects";
+import { identityHash, identityModelFx, identityVisitMult, idProjBoost } from "./identity";
 
 export type LotRole = "home" | "park" | "shop";
 export const LOT_ROLES: LotRole[] = ["home", "park", "shop"];
@@ -71,6 +72,8 @@ export interface TownModel {
   arts: Set<string>;
   /** What each quarter's district projects add to its lot homes' rent and its shops (logic/dprojects.ts). */
   proj?: Partial<Record<CityDistrict, { home: number; shop: number }>>;
+  /** What the town's identity adds (logic/identity.ts): homes' rent, parks, shops, landmarks. */
+  idfx?: { home: number; park: number; shop: number; landmark: number; proj: Record<string, number> };
 }
 
 const ck = (c: readonly [number, number]) => `${c[0]},${c[1]}`;
@@ -110,6 +113,7 @@ function fingerprint(s: SaveData): number {
   for (const k in s.props) h = (h + Math.imul(hk(k), s.props[k] + 7)) | 0;
   if (s.lotRoles) for (const k in s.lotRoles) h = (h + Math.imul(hk(k), (ROLE_N[s.lotRoles[k]] ?? 0) + 101)) | 0;
   if (s.dproj) for (const k in s.dproj) h = (h + Math.imul(hk(k), s.dproj[k] + 13)) | 0;
+  h = (Math.imul(h, 31) + identityHash(s)) | 0;
   const pl = s.placed as Record<string, string> | undefined;
   if (pl) for (const k in pl) h = (h + Math.imul(hk(k), pl[k] ? hk(pl[k]) | 1 : 3)) | 0;
   return h;
@@ -130,7 +134,8 @@ function buildModel(s: SaveData): TownModel {
   const grid = gridOf(s), hall = hallLevel(s);
   const m: TownModel = { grid, hall, homes: [], parks: [], shops: [], biz: [], landmarks: new Set(), arts: new Set() };
   if (!HAS_CITY) return m;
-  if (s.dproj) { m.proj = {}; for (const q of ["grove", "seafront", "midtown", "arts"] as CityDistrict[]) { const b = projBoost(s.dproj, q); if (b.home || b.shop) m.proj[q] = b; } }
+  m.idfx = identityModelFx(s);
+  if (s.dproj) { m.proj = {}; for (const q of ["grove", "seafront", "midtown", "arts"] as CityDistrict[]) { const b = m.idfx ? idProjBoost(s.dproj, q, m.idfx.proj) : projBoost(s.dproj, q); if (b.home || b.shop) m.proj[q] = b; } }
   const placedAt = new Set(Object.values(s.placed ?? {}).filter(Boolean));
   const decoAt = new Map(Object.entries(s.placed ?? {}).filter(([, at]) => at).map(([id, at]) => [at, id]));
   // The neighborhoods' homes.
@@ -159,7 +164,7 @@ function buildModel(s: SaveData): TownModel {
     if (placedAt.has(key)) { const id = decoAt.get(key); if (id && PARK_DECOS.includes(id)) m.parks.push({ key, cell: c, lv: 1, city: false, rent: CITY_PARK_RENT, deco: id }); continue; }
     if (lv < 1) continue;
     const role = roleOf(s, key);
-    if (role === "park") m.parks.push({ key, cell: c, lv, city: false, rent: PARK_RENT[lv] });
+    if (role === "park") m.parks.push({ key, cell: c, lv, city: false, rent: PARK_RENT[lv] * (1 + (m.idfx?.park ?? 0)) });
     else if (role === "shop") m.shops.push({ key, cell: c, lv });
     else m.homes.push({ key, cell: c, lv });
   }
@@ -173,7 +178,7 @@ export const quarterAt = (m: TownModel, c: Cell): CityDistrict | "" => (m.grid.s
 /** What a quarter's landmark adds to a home or shop on this block (0: none). */
 export function landmarkBoost(m: TownModel, c: Cell): number {
   const q = quarterAt(m, c);
-  return (q === "grove" || q === "midtown") && m.landmarks.has(q) ? LANDMARK_BOOST : 0;
+  return (q === "grove" || q === "midtown") && m.landmarks.has(q) ? LANDMARK_BOOST + (m.idfx?.landmark ?? 0) : 0;
 }
 
 /** What the district projects of the block's quarter add to a lot home's rent or a lot shop. */
@@ -186,7 +191,7 @@ export function projectBoost(m: TownModel, c: Cell, role: "home" | "shop"): numb
 /** How much more rent the parks in range make a home pay (0.15 = +15%), and which parks. */
 export function parkBoost(m: TownModel, c: Cell, extra?: ParkSpot): { pct: number; parks: ParkSpot[] } {
   const parks = [...m.parks, ...(extra ? [extra] : [])].filter(p => near(p.cell, c));
-  return { pct: Math.min(PARK_CAP, parks.reduce((a, p) => a + p.rent, 0)), parks };
+  return { pct: Math.min(PARK_CAP * (1 + (m.idfx?.park ?? 0)), parks.reduce((a, p) => a + p.rent, 0)), parks };
 }
 /** Homes in range of a block (not counting one on it). */
 export const homesNear = (m: TownModel, c: Cell, extra?: Spot): Spot[] => [...m.homes, ...(extra ? [extra] : [])].filter(h => near(h.cell, c));
@@ -201,11 +206,11 @@ export function customerBoost(m: TownModel, b: BizSpot, extra?: Spot): { pct: nu
 
 /** A home's rent, in units (one unit: one level above Little homes, PROP_BONUS of earnings). */
 export function homeUnits(m: TownModel, h: Spot, lv = h.lv): number {
-  return Math.max(0, lv - 1) * (1 + parkBoost(m, h.cell).pct) * (1 + landmarkBoost(m, h.cell)) * (1 + projectBoost(m, h.cell, "home"));
+  return Math.max(0, lv - 1) * (1 + parkBoost(m, h.cell).pct) * (1 + landmarkBoost(m, h.cell)) * (1 + projectBoost(m, h.cell, "home")) * (h.key.startsWith("g:") ? 1 + (m.idfx?.home ?? 0) : 1);
 }
 /** A shop's earnings, in the same units. */
 export function shopUnits(m: TownModel, sh: Spot, lv = sh.lv): number {
-  return SHOP_UNITS * lv * shopStrength(homesNear(m, sh.cell).length) * (1 + landmarkBoost(m, sh.cell)) * (1 + projectBoost(m, sh.cell, "shop"));
+  return SHOP_UNITS * lv * shopStrength(homesNear(m, sh.cell).length) * (1 + landmarkBoost(m, sh.cell)) * (1 + projectBoost(m, sh.cell, "shop")) * (1 + (m.idfx?.shop ?? 0));
 }
 
 /** Every rent unit in the city: what the properties make every business earn (the multiplier
@@ -241,7 +246,7 @@ export function unitsOf(s: SaveData, key: string, lv?: number): number {
 /** Lot keys of the player's parks standing now. */
 export const parksBuilt = (s: SaveData): number => Object.entries(s.lotRoles ?? {}).filter(([k, r]) => r === "park" && (s.props[k] ?? 0) >= 1).length;
 /** How much shorter the wait between visitors is (0.9: a tenth shorter), from the player's parks. */
-export const visitGapMult = (s: SaveData): number => 1 - Math.min(PARK_VISIT_CAP, PARK_VISIT * parksBuilt(s));
+export const visitGapMult = (s: SaveData): number => (1 - Math.min(PARK_VISIT_CAP, PARK_VISIT * parksBuilt(s))) * identityVisitMult(s);
 
 /** The Harbor District's and the Arts Quarter's businesses with their landmark up: what it adds. */
 export function landmarkBizMult(s: SaveData, id: string): number {
@@ -249,7 +254,7 @@ export function landmarkBizMult(s: SaveData, id: string): number {
   const b = BUSINESSES.find(x => x.id === id);
   if (!b || (b.land !== "meadow" && b.quarter !== "arts")) return 1;
   const m = townModel(s);
-  return (b.land === "meadow" && m.landmarks.has("seafront")) || (b.quarter === "arts" && m.landmarks.has("arts")) ? 1 + LANDMARK_BOOST : 1;
+  return (b.land === "meadow" && m.landmarks.has("seafront")) || (b.quarter === "arts" && m.landmarks.has("arts")) ? 1 + LANDMARK_BOOST + (m.idfx?.landmark ?? 0) : 1;
 }
 
 /** What the homes in range add to a town or Arts Quarter business (for neighbors.ts). */

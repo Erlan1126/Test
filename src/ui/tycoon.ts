@@ -38,7 +38,7 @@ import { orderText } from "./orders";
 import { fmt } from "../core/util";
 import type { SaveData } from "../logic/save";
 import {
-  affordable, buyBoost, buyLevels, officePrice, OFFICE_BLOCK_FLOORS, costOf, cycleOf, eraGems, freeFloors, hireManager, levelOf, multiplier, newEra, nextMilestone, officeFloors, usedFloors, townRank,
+  affordable, buyBoost, buyLevels, officePrice, OFFICE_BLOCK_FLOORS, costOf, cycleOf, eraGems, freeFloors, hireManager, levelOf, multiplier, newEra, nextMilestone, officeFloors, usedFloors, nextGrowAt, townRank,
   payOf, perSecond, progressOf, goldenArrives, goldenTip, GOLDEN_SECONDS, startOpening, OPENING_MULT, OPENING_MINUTES, runOnce, hurry, rushOn, speedupsLeft, dealGoals, goalStep, offlineHours, GOAL_STARS, GOAL_TIERS, GOALS_BONUS_CRYSTALS, type GoalType, warpPrice, WELCOME_WARP_CRYSTALS, doublePrice, doubleAway, stageName, stageNow, readyStage, hqFloors, startRush, upgradesOnOffer, buyUpgrade, hireAdvisor, vaultCost, buyVault, festivalBiz, vipRate, review, tick, timeWarp, warpGain, unlockedBusiness, shownBusiness, prevBusiness, vipTip, cityGrow, adDoubleAway, payStars, starCash,
   bizMult, workerBonus, reactionTip, rankHall, hallLevel, hallAwayHours, hallLocked, hallNeed, hallOpens, FLOOR_LIMIT,
 } from "../logic/tycoon";
@@ -84,19 +84,24 @@ import { loadMemories, saveMemory, thenNowCard } from "./memories";
 import { PhotoMode } from "./photo";
 import { ShareCard } from "./sharecard";
 import { popupFree } from "./popupqueue";
+import { IdentityOffer, idRoleLabel, identityKey, identityTitle, setIdentityHost, type IdentityHost } from "./identityui";
 import { PurposeCtl } from "./purposectl";
+import { PeopleCtl } from "./residentsui";
+import { peopleOpen } from "../logic/residents";
 import { fundProject, projectCard, projectRows, projectStep } from "./dprojui";
+import { countTo } from "./hudnums";
 import { CAT_ICON, CAT_NAME, capFor, classHall, type BuildCat } from "../data/townhall";
-import { capHallNeed, capOf, capRoom, capUsed } from "../logic/caps";
+import { capHallNeed, capOf, capRoom, capUsed, lotHallFor, lotRoom } from "../logic/caps";
 import { bizPurpose, buildLabel, firstLotLine, propPurpose, roleTiles, ROLE_ART, ROLE_ICON, ROLE_NAME, sightPurpose } from "./purposeui";
 import { needText } from "./needs";
 import { PARK_DECOS, homesNear, roleOf, setRole, townModel, CITY_PARK_RENT, type LotRole } from "../logic/lotroles";
-import { buildingPurpose, cityNeeds, freeLots, lotPreview, rolesOpen } from "../logic/purpose";
+import { buildingPurpose, cityNeeds, freeLots, lotAddress, lotPreview, rolesOpen, STREETS } from "../logic/purpose";
 import { nextSpinIn, SpinWheel } from "./spin";
 import { spinAdLeft, spinFree, spinOpen } from "../logic/spin";
 import { AdventCalendar } from "./advent";
 import { adventOn, adventReady } from "../logic/advent";
 import { gameNow } from "../data/season";
+import { afterScene } from "./sceneready";
 
 export interface TycoonHost {
   readonly save: SaveData;
@@ -263,6 +268,8 @@ export class TycoonUI {
   private selectedProp = "";
   /** What buildings do, on screen: the lot chooser's role, its lines, the Needs chip (ui/purposectl.ts). */
   readonly purpose: PurposeCtl;
+  /** The residents and their wishes, the town moments (ui/residentsui.ts, ui/momentsui.ts). */
+  readonly people: PeopleCtl;
   /** A tapped sight (a city block, park, landmark): its key and what it is. */
   private selectedSight = "";
   private sightKind = "";
@@ -384,6 +391,14 @@ export class TycoonUI {
       persist: () => this.host.persist(), openBuild: () => this.openBuild(),
       collected: text => { this.host.sound.purchase(); vibrate(this.save.settings.vibrate, [15, 30, 15]); toast(text); this.render(); },
     });
+    this.people = new PeopleCtl({
+      get save() { return ui.save; }, sound: this.host.sound, bizScreen: (i, h) => this.host.bizScreen(i, h), bizHomes: () => this.host.bizHomes(),
+      selectProp: k => this.selectProp(k), selectBiz: id => this.glance(id), pickRole: (k, r) => this.purpose.pick(k, r), ring: (k, ms) => this.purpose.links.ring(k, ms),
+      look: k => { if (BUSINESSES.some(b => b.id === k)) { this.glance(k); return; } this.selectProp(k); setTimeout(() => { if (this.inCity && this.selectedProp === k) { this.selectedProp = ""; this.render(); } }, 3500); },
+      calm: () => !this.selected && !this.selectedProp && !this.selectedSight && !openModalEl() && !document.body.classList.contains("tabs-open"),
+      inCity: () => this.inCity && HAS_CITY, quiet: () => { const l = this.liveState(); return !l.vip && !l.critic && !l.power && !l.golden && !l.frame; },
+      persist: () => this.host.persist(), render: () => this.render(), helped: () => this.goal("ask"),
+    });
     $("photo-go").addEventListener("click", () => { this.host.sound.click(); this.photoMode(); });
     this.shareCard = new ShareCard(this.host);
     document.getElementById("city-rename")?.addEventListener("click", () => { this.host.sound.click(); closeModal($("settings")); this.nameCity(); });
@@ -463,6 +478,12 @@ export class TycoonUI {
     setInterval(() => this.homeTick(), 1000);
     // Mayor Pip's pick-one offers (logic/choices.ts), when the town is quiet.
     setInterval(() => this.offerChoice(), 5000);
+    // The town's identity (ui/identityui.ts): offered once at a calm moment from City Hall 3.
+    const idHost = (): IdentityHost => ({ save: this.save, persist: () => this.host.persist(), refresh: () => this.render(), lastTap: () => this.lastTapAt, click: () => this.host.sound.click(),
+      busy: () => !this.inCity || this.host.popupBusy() || !!this.selected || document.body.classList.contains("photo-mode") || document.body.classList.contains("tabs-open") });
+    setIdentityHost(idHost);
+    const idOffer = new IdentityOffer(idHost);
+    setInterval(() => idOffer.tick(), 4000);
   }
 
   /** Pip offers the waiting pick-one in the town, once nothing else is going on (`force`:
@@ -583,15 +604,16 @@ export class TycoonUI {
     tick(this.save);
     this.inCity = true;
     // A rank the town reached while away (or with this update) is celebrated on the way in.
-    window.setTimeout(() => this.checkRank(), 2500);
-    window.setTimeout(() => this.neighborNote(), 6000);
+    // (Counted from when the town is first on screen: see afterScene.)
+    afterScene(2500, () => this.checkRank());
+    afterScene(6000, () => this.neighborNote());
     // The very first picture of the town ("then"), once the first tower stands in it and the
     // camera has settled.
-    window.setTimeout(() => {
+    afterScene(5000, () => {
       const s = this.save;
       // (Players who update mid-game get today's town as the picture of the rank they're at.)
       if (this.inCity && s.cafe.starter && !Object.keys(loadMemories()).length && !openModalEl() && !document.body.classList.contains("tabs-open")) saveMemory(townRank(s), this.host.townPicture());
-    }, 5000);
+    });
     // A brand-new company opens with a bang: everything earns more for its first minutes.
     // (A brand-new company's grand opening starts with its first sale: see doAct.)
     if (this.save.tycoon.tips > 0 && startOpening(this.save)) { this.host.persist(); setTimeout(() => toast(t("🎉 Grand opening! Everything earns ×{n} for {m} minutes", { n: OPENING_MULT, m: OPENING_MINUTES })), 1500); }
@@ -1269,8 +1291,10 @@ export class TycoonUI {
       }
       case "park": {
         // A park beside the most homes: the lot with the most homes round it, its card open with Park picked.
+        // (City Hall's park limit reached: a park decoration does it too, from the Build shop, as its star says.)
         const lot = freeLots(s).map(k => ({ k, n: lotPreview(s, k).park.homes.length })).sort((a, b) => b.n - a.n)[0];
-        return lot ? { text: t("Put a park next to {n} homes", { n: fmt(g.need) }), sub: t("{n} of {total} homes beside your best park", { n: fmt(g.have(s)), total: fmt(g.need) }), pct: Math.min(1, g.have(s) / g.need), tone: "grow", act: () => { this.purpose.pick(lot.k, "park"); this.selectProp(lot.k); } } : null;
+        const parkLot = rolesOpen(s) && capRoom(s, "park");
+        return lot ? { text: t("Put a park next to {n} homes", { n: fmt(g.need) }), sub: t("{n} of {total} homes beside your best park", { n: fmt(g.have(s)), total: fmt(g.need) }), pct: Math.min(1, g.have(s) / g.need), tone: "grow", act: () => { if (!parkLot) { this.openBuild("decor"); return; } this.purpose.pick(lot.k, "park"); this.selectProp(lot.k); } } : null;
       }
       case "homes": return propsOpen(s) ? { text: t("Build or upgrade a home"), sub: t("{n} of {total} homes for this chapter", { n: fmt(g.have(s)), total: fmt(g.need) }), pct: Math.min(1, g.have(s) / g.need), tone: "grow", act: () => this.openBuild("home") } : null;
       case "decor": {
@@ -1455,7 +1479,7 @@ export class TycoonUI {
     { const g = HAS_CITY ? saveGoal(s, id => hqPrice(s, id), id => readyStage(s, id)) : null, bar = $("tcy-save");
       bar.hidden = !g || ty.coins >= g.price || ty.tips < 3;
       if (g && !bar.hidden) (bar.firstElementChild as HTMLElement).style.width = `${Math.max(2, Math.min(100, (ty.coins / g.price) * 100)).toFixed(1)}%`; }
-    $("tcy-gems-n").textContent = fmt(s.crystals);
+    countTo($("tcy-gems-n"), s.crystals, fmt);
     if (this.shownCoins < 0) $("tcy-coins").textContent = coins(ty.coins);
     const live = this.liveState();
     const gold = live.golden ? `<button type="button" class="ty-chip golden-chip" data-golden="1">✨ ${esc(t("Golden customer · {n}s", { n: Math.max(0, Math.ceil((this.golden.until - now) / 1000)) }))}</button>` : "";
@@ -1491,7 +1515,7 @@ export class TycoonUI {
       .map((key, idx) => ({ key, idx, lv: propLevel(s, key), price: propPrice(s, key, now) }))
       .filter(h => h.key === this.selectedProp || (!propBlock(s, h.key) && h.price <= ty.coins))
       .sort((a, b) => (a.key === this.selectedProp ? -1 : b.key === this.selectedProp ? 1 : a.price - b.price)).slice(0, this.selectedProp ? 2 : 1)
-      .map(h => `<button type="button" class="tag bub prop-up${h.key === this.selectedProp ? " sel" : " up"}" data-tag="prop-${h.key}" data-i="${-100 - h.idx}" data-h="-1" data-k="${h.key === this.selectedProp ? "info" : "grow"}" data-u="-1"${h.key === this.selectedProp ? ` data-pin="1"` : ""} aria-label="${esc(t("Upgrade this building"))}"><span class="tag-ico">${h.key === this.selectedProp ? this.propIcon(h.key, h.lv) : TAG_ICON.up}</span>${h.key === this.selectedProp ? `<b>${esc(h.lv === 0 && propBlock(s, h.key) === "hall" ? `🔒 ${t("City Hall Lv {n}", { n: propHallNeed(s, h.key) })}` : t("Lv {n}", { n: h.lv }))}</b>` : ""}</button>`).join("")
+      .map(h => `<button type="button" class="tag bub prop-up${h.key === this.selectedProp ? " sel" : " up"}" data-tag="prop-${h.key}" data-i="${-100 - h.idx}" data-h="-1" data-k="${h.key === this.selectedProp ? "info" : "grow"}" data-u="-1"${h.key === this.selectedProp ? ` data-pin="1"` : ""} aria-label="${esc(t("Upgrade this building"))}"><span class="tag-ico">${h.key === this.selectedProp ? this.propIcon(h.key, h.lv) : TAG_ICON.up}</span>${h.key === this.selectedProp ? `<b>${esc(h.lv === 0 ? this.lotLabel(h.key) : t("Lv {n}", { n: h.lv }))}</b>` : ""}</button>`).join("")
       // (The next lots to open, from City Hall level 2: a small lock with the level that opens them.)
       + (closeUp || !HAS_CITY || !gateOpen(s, "roles") ? "" : this.lockTags(homes));
     // Neighbor requests: a speech bubble over the home that asks (a green tick once done).
@@ -1502,7 +1526,7 @@ export class TycoonUI {
     if (HAS_CITY && !s.cityName && hallLevel(s) >= 2 && !s.seenFeatures.includes("name-city") && this.notesOk(2) && $("mayor").hidden && !openModalEl() && !document.body.classList.contains("tabs-open") && !document.querySelector(".hall-banner")) this.nameCity(true);
     this.collectDesigns(now);
     // (A new request waits while anything else is up: a card, a sheet, Pip, another message.)
-    if (!closeUp && now - this.askAt > 3000 && !this.host.popupBusy() && $("toast").hidden) { this.askAt = now; if (newAsk(s, homes, now)) { this.host.persist(); toast(t("💬 A neighbor has a request! Tap the bubble over their home.")); } }
+    if (!closeUp && !peopleOpen(s) && now - this.askAt > 3000 && !this.host.popupBusy() && $("toast").hidden) { this.askAt = now; if (newAsk(s, homes, now)) { this.host.persist(); toast(t("💬 A neighbor has a request! Tap the bubble over their home.")); } }
     const askTags = closeUp ? "" : s.asks.list.map((a, i) => {
       const idx = homes.indexOf(a.home);
       if (idx < 0) return "";
@@ -1536,7 +1560,7 @@ export class TycoonUI {
     // A resident walking in the street, saying something (tap: a little tip).
     const talkTag = !closeUp && this.talk && this.talk.until > now ? `<button type="button" class="tag bub talk" data-tag="talk" data-i="-6" data-h="0.75" data-k="collect" data-u="-1"><b>${esc(this.talk.text)}</b></button>` : "";
     const towerTag = closeUp ? "" : this.towerUI.tag(now);
-    this.put($("tcy-labels"), this.placing ? this.placeTagsHtml(homes) : bottleTag + hallTag + starterTag + landTag + buildTags + towerTag + talkTag + propTags + askTags + (closeUp ? "" : blockTags) + BUSINESSES.map((b, i) => {
+    this.put($("tcy-labels"), this.placing ? this.placeTagsHtml(homes) : bottleTag + hallTag + starterTag + landTag + buildTags + towerTag + talkTag + propTags + askTags + (this.people?.tags(homes, closeUp, now) ?? "") + (closeUp ? "" : blockTags) + BUSINESSES.map((b, i) => {
       if (closeUp && b.id !== "coffee") return "";
       const lv = levelOf(s, b.id), owned = lv > 0, open = unlockedBusiness(s, i);
       // (The next business waiting for the City Hall: a lock with the level it needs.)
@@ -1686,6 +1710,15 @@ export class TycoonUI {
     return y;
   }
   private hudAt = { y: 0, t: 0 };
+  /** The Town needs chip's bottom edge while it shows (0 when hidden or fading away). */
+  private needsBottom(): number {
+    const now = performance.now();
+    if (now - this.needsAt.t < 500) return this.needsAt.y;
+    const el = $("tcy-needs"), y = el.hidden || el.classList.contains("nd-away") || !$("toast").hidden ? 0 : el.getBoundingClientRect().bottom;
+    this.needsAt = { y, t: now };
+    return y;
+  }
+  private needsAt = { y: 0, t: 0 };
 
   /** Keeps each tag floating over its building as the camera moves, and shows only the few
    *  that matter (logic/tags.ts): the rest fade out. */
@@ -1706,7 +1739,8 @@ export class TycoonUI {
     const hide: HTMLElement[] = [];
     // (The money bar's bottom edge, measured: on a small phone it reaches further down, and no
     // bubble may sit on it.)
-    const hudBottom = Math.max(118, this.hudBottom() + 8), W = window.innerWidth, H = window.innerHeight;
+    // (The Town needs chip under it counts too: no bubble hides under the chip.)
+    const hudBottom = Math.max(118, this.hudBottom() + 8, this.needsBottom() + 8), W = window.innerWidth, H = window.innerHeight;
     for (const tag of $("tcy-labels").querySelectorAll<HTMLElement>(".tag")) {
       const p = this.host.bizScreen(Number(tag.dataset.i), Number(tag.dataset.h));
       if (!p) { hide.push(tag); continue; }
@@ -1845,6 +1879,7 @@ export class TycoonUI {
     if (id.startsWith("prop-")) { this.selectProp(id.slice(5)); return; }
     if (id.startsWith("lock-")) { this.selectProp(id.slice(5)); return; }
     if (id.startsWith("ask-")) { this.openAsk(Number(id.slice(4))); return; }
+    if (id.startsWith("res-") && this.people?.tap(id)) return;
     if (id === "starter") {
       const st = this.save.cafe.starter;
       if (st) toast(HAS_CITY && this.save.profile.towers === 0 ? t("Your first apartment building: your neighbor lives here") : tn(st.f, "Your first tower: {n} floor", "Your first tower: {n} floors", { n: st.f }));
@@ -1950,20 +1985,20 @@ export class TycoonUI {
 
   /** A decoration being moved: the next empty lot tapped is where it goes. */
   private movingDecor = "";
-  /** Choose a decoration for an empty lot: the ones put away (free), then the shop. */
+  /** An empty lot's "Decorate": the Build shop's decorations, for this lot (the one way to
+   *  pick a decoration; the one picked goes straight onto the lot). */
+  private decorLot = "";
   private openDecorate(lot: string): void {
+    this.host.sound.click();
+    this.selectedProp = "";
+    this.decorLot = lot;
+    this.openCityShop("decor");
+    this.render();
+  }
+  /** Anything to decorate with now (yours, or one City Hall has opened)? */
+  private decorReady(): boolean {
     const s = this.save, hall = hallLevel(s);
-    // (A decoration that's only won, like the Advent calendar's gingerbread house, shows once it's yours.)
-    const opts = PLACE_ITEMS.filter(it => !it.won || it.id in s.placed).map(it => {
-      const owned = it.id in s.placed, standing = owned && !!s.placed[it.id];
-      const locked = !owned && hall < it.hall, short = !owned && s.tycoon.coins < it.cash;
-      const sub = standing ? t("Already in your city: tap to move it here")
-        : owned ? t("Yours: place it for free")
-        : locked ? t("Opens at City Hall Lv {n}", { n: it.hall })
-        : `${coins(it.cash)} · ${t("+{pct}% earnings", { pct: +(it.bonus * 100).toFixed(1) })}${short ? ` · ${t("not enough cash yet")}` : ""}`;
-      return { label: `${it.icon} ${t(it.name)}`, sub, onPick: () => { this.placeDecor(it.id, lot); } };
-    });
-    mayorChoice(t("Decorate this lot"), t("Place something people love to visit. Every decoration makes all your businesses earn more, and you can move it any time."), opts, t("Not now"));
+    return PLACE_ITEMS.some(it => it.id in s.placed || (!it.won && hall >= it.hall));
   }
 
   /** (Pictures: the lot to show, and placing a role at once with its lines held on screen.) */
@@ -1985,11 +2020,29 @@ export class TycoonUI {
     const r = roleOf(this.save, key);
     return r === "home" ? "🏠" : ROLE_ICON[r];
   }
+  /** A kind's City Hall limit reached, in words: "Shops: 1 of 1, City Hall's limit. One more at
+   *  City Hall Lv 5." (or, for a kind not open yet, the level that opens it). */
+  private capLine(cat: BuildCat): string {
+    const s = this.save, b = capOf(s, cat), n = capHallNeed(s, cat);
+    return b === 0 ? t("Opens at City Hall Lv {n}", { n }) : t("{kind}: {a} of {b}, City Hall's limit. One more at City Hall Lv {n}.", { kind: t(CAT_NAME[cat]), a: capUsed(s, cat), b, n });
+  }
+  /** No empty lot in town yet (the city grid grows with the business levels). */
+  private noLotLine(): string {
+    const s = this.save;
+    return t("No empty lot yet: new lots open at {n} business levels ({have} now).", { n: fmt(nextGrowAt(s)), have: fmt(usedFloors(s)) });
+  }
+  /** The selected empty lot's bubble: the kind picked on its card, or the City Hall level its limit waits for. */
+  private lotLabel(key: string): string {
+    const s = this.save, r: LotRole = HAS_CITY && isLot(key) && rolesOpen(s) ? this.purpose.roleFor(key) : "home";
+    if (!isLot(key) || !HAS_CITY) return propBlock(s, key) === "hall" ? `🔒 ${t("City Hall Lv {n}", { n: propHallNeed(s, key) })}` : t("Lv {n}", { n: 0 });
+    return capRoom(s, r) ? t(ROLE_NAME[r]) : `🔒 ${t("City Hall Lv {n}", { n: capHallNeed(s, r) })}`;
+  }
   /** Bubbles over the next two lots to open (City Hall must grow first): "🔒 Lv 5". */
   private lockTags(homes: string[]): string {
-    const s = this.save, free = freeLots(s), left = Math.max(0, lotsAllowed(s) - lotsBuilt(s) - (s.tycoon.builds ?? []).filter(b => b.kind === "home" && isLot(b.id) && propLevel(s, b.id) === 0).length);
+    // (Room left under each kind's City Hall limit: logic/caps.ts, the one lot limit.)
+    const s = this.save, free = freeLots(s), left = lotRoom(s);
     return free.slice(left, left + 2).map((k, j) => {
-      const idx = homes.indexOf(k), need = (() => { let h = hallLevel(s) + 1; while (lotsFor(h) <= lotsBuilt(s) + j && h < 40) h++; return h; })();
+      const idx = homes.indexOf(k), need = lotHallFor(s, left + j);
       return idx < 0 || k === this.selectedProp ? "" : `<button type="button" class="tag bub lot-lock" data-tag="lock-${k}" data-i="${-100 - idx}" data-h="-1" data-k="info" aria-label="${esc(t("This lot opens at City Hall Lv {n} (it lets you build on {m} lots).", { n: need, m: lotsFor(need) }))}"><span class="tag-ico">🔒</span><b>${esc(t("Lv {n}", { n: need }))}</b></button>`;
     }).join("");
   }
@@ -2019,10 +2072,10 @@ export class TycoonUI {
     const sel = choose ? this.purpose.roleFor(key) : role;
     const tiers = role === "park" ? PARK_TIERS : role === "shop" ? SHOP_TIERS : PROP_TIERS;
     const purpose = lot
-      ? (HAS_CITY && isLot(key) ? firstLotLine() : t("Build Little homes here. {n} people move in: they shop at your businesses and pay you rent.", { n: fmt(PROP_PEOPLE[1]) }))
+      ? (HAS_CITY && isLot(key) && lotsBuilt(s) === 0 ? firstLotLine() : t("Build Little homes here. {n} people move in: they shop at your businesses and pay you rent.", { n: fmt(PROP_PEOPLE[1]) }))
       : t("{n} people live and work here. They are your customers: each level makes every business earn +{pct}%, and they pay rent.", { n: fmt(PROP_PEOPLE[lv]), pct: Math.round(PROP_BONUS * 100) });
     const info = max ? (role === "home" ? t("Fully grown! A glass skyscraper, and all of it yours.") : t("Fully grown!"))
-      : why === "hall" ? (lot ? (pickRole && !capRoom(s, pickRole) ? t("{kind}: {a} of {b}, City Hall's limit. One more at City Hall Lv {n}.", { kind: t(CAT_NAME[pickRole]), a: capUsed(s, pickRole), b: capOf(s, pickRole), n: need }) : t("This lot opens at City Hall Lv {n} (it lets you build on {m} lots).", { n: need, m: lotsFor(need) })) : t("{tier} opens at City Hall Lv {n}.", { tier: t(tiers[lv + 1]), n: need }))
+      : why === "hall" ? (lot ? (pickRole && !capRoom(s, pickRole) ? this.capLine(pickRole) : t("This lot opens at City Hall Lv {n} (it lets you build on {m} lots).", { n: need, m: lotsFor(need) })) : t("{tier} opens at City Hall Lv {n}.", { tier: t(tiers[lv + 1]), n: need }))
       : lot ? (pickRole || HAS_CITY ? t("{kind} in your town: {a} of {b} (City Hall's limit).", { kind: t(CAT_NAME[pickRole ?? "home"]), a: capUsed(s, pickRole ?? "home"), b: capOf(s, pickRole ?? "home") }) : t("Lots built: {a} of {b}.", { a: lotsBuilt(s), b: lotsAllowed(s) }))
       : role === "park" ? t("Upgrade it into a {tier}: the homes round it pay more rent.", { tier: t(tiers[lv + 1]) })
       : role === "shop" ? t("Upgrade it into a {tier}: it earns +{n}/s more.", { tier: t(tiers[lv + 1]), n: coins(next) })
@@ -2068,7 +2121,7 @@ export class TycoonUI {
           : why === "hall" ? `<button type="button" class="card-main short" data-card="hallgo"><b>🔒 ${esc(t("City Hall Lv {n}", { n: need }))}</b><small>${esc(t("See City Hall goals"))}</small></button>`
           : choose ? `<button type="button" class="card-main${can ? "" : " short"}" data-card="pup"><b>${esc(verb)}</b><small>⏱ ${esc(fmtLeft(buildTime(s, "home", key, now)))} · ${COIN_SVG}${esc(coins(price))}</small></button>`
           : `<button type="button" class="card-main${can ? "" : " short"}" data-card="pup"><b>${esc(verb)} · ⏱ ${esc(fmtLeft(buildTime(s, "home", key, now)))}</b><small>${COIN_SVG}${esc(coins(price))}</small></button>`}
-        ${lot && HAS_CITY && !job ? `<button type="button" class="card-small" data-card="decorate">🌳 ${esc(t("Decorate"))}</button>` : ""}
+        ${lot && HAS_CITY && !job && this.decorReady() ? `<button type="button" class="card-small" data-card="decorate">🌳 ${esc(t("Decorate"))}</button>` : ""}
       </div>`);
   }
 
@@ -2222,15 +2275,19 @@ export class TycoonUI {
       tick(this.save);
       const job = buildOf(this.save, "home", key);
       if (job) { this.finishBuild("home", key); return; }
-      // (An empty lot is built as the role picked on its card: homes until the chooser opens.)
+      // (An empty lot is built as the role picked on its card, the same way as placing it
+      // from the Build shop: buildLot. Homes until the chooser opens.)
       const fresh = HAS_CITY && isLot(key) && propLevel(this.save, key) === 0;
-      if (fresh) setRole(this.save, key, rolesOpen(this.save) ? this.purpose.roleFor(key) : "home");
-      if (this.startCityBuild("home", key)) {
+      if (fresh) {
+        if (!this.buildLot(key, this.purpose.roleFor(key))) { this.nope(el); return; }
         // (The card steps aside so the lines to what it boosts are in view.)
-        if (fresh) { this.selectedProp = ""; this.render(); this.purpose.placed(key); }
+        this.selectedProp = ""; this.render(); this.purpose.placed(key);
+        return;
+      }
+      if (this.startCityBuild("home", key)) {
         this.pulse = { id: key, at: Date.now() };
         requestAnimationFrame(() => { const b = $("tcy-card").querySelector(".card-main"); if (b) burst(b, 12); });
-      } else { if (fresh) setRole(this.save, key, "home"); this.nope(el); }
+      } else this.nope(el);
       return;
     }
     if (what === "amt") {
@@ -2635,6 +2692,7 @@ export class TycoonUI {
    *  project") lists the block's projects first and points at them, rather than leaving a new
    *  player to find them under businesses they can't afford yet. */
   private openBuild(focus?: "project" | ShopTab): void {
+    this.decorLot = "";
     const s = this.save, ty = s.tycoon, rows: string[] = [];
     // (A brand-new player's first tower comes before the city; the city game has no towers.)
     if (!HAS_CITY && !playerStarted(s)) { this.leave(); this.host.play("classic"); return; }
@@ -2774,7 +2832,7 @@ export class TycoonUI {
     };
     /** Something City Hall hasn't opened yet: greyed, with the level that opens it. */
     const locked = (ico: string, title: string, sub: string, need: number) =>
-      rows.push(`<button type="button" class="tcy-mode city locked" data-build="locked" data-msg="${esc(sub)}"><span class="mode-ico">${ico}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="mode-lock">🔒 ${esc(t("Lv {n}", { n: need }))}</span></button>`);
+      rows.push(`<button type="button" class="tcy-mode city locked" data-build="locked" data-msg="${esc(sub)}"><span class="mode-ico">${ico}</span><span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="mode-lock">🔒${need ? ` ${esc(t("Lv {n}", { n: need }))}` : ""}</span></button>`);
     const time = (kind: BuildKind, id = "") => " · ⏱ " + fmtLeft(buildTime(s, kind, id, now));
     // The shelves.
     rows.push(`<div class="bs-tabs" role="tablist">${SHOP_TABS.map(x => `<button type="button" role="tab" class="bs-tab${x.id === tab ? " on" : ""}" data-shoptab="${x.id}" aria-selected="${x.id === tab}"><span class="bs-tab-ico" aria-hidden="true">${x.icon}</span><small>${esc(t(x.name))}</small>${x.id === goalTab && x.id !== tab ? `<i class="bs-star" aria-hidden="true">⭐</i>` : ""}</button>`).join("")}</div>`);
@@ -2855,7 +2913,9 @@ export class TycoonUI {
       locked(ROLE_ICON[cat], buildLabel(cat), !propsOpen(s) ? t("Finish your first steps first") : hall < 2 ? t("Opens at City Hall Lv {n}", { n: need }) : t("Build your first homes first"), need);
     } else if (!room) {
       const need = capHallNeed(s, cat);
-      locked(ROLE_ICON[cat], buildLabel(cat), t("{kind}: {a} of {b}, City Hall's limit. One more at City Hall Lv {n}.", { kind: t(CAT_NAME[cat]), a: used, b: cap, n: need }), need);
+      locked(ROLE_ICON[cat], buildLabel(cat), this.capLine(cat), need);
+    } else if (!freeLots(s).length) {
+      locked(ROLE_ICON[cat], buildLabel(cat), this.noLotLine(), 0);
     } else item(`data-build="place" data-cat="${cat}"`, ROLE_ICON[cat], buildLabel(cat), t("Then tap a lot in town to place it") + time("home", "g:999,999"), propPrice(s, "g:999,999"), star);
     // The classes it grows through.
     rows.push(`<h3 class="tcy-build-head">${esc(t("Building classes"))}</h3><ol class="bs-classes">${CAT_TIERS[cat].slice(1).map((name, i) => {
@@ -2867,7 +2927,12 @@ export class TycoonUI {
       const best = this.host.bizHomes().filter(key => propLevel(s, key) >= 1 && roleOf(s, key) === cat && !buildOf(s, "home", key) && !propBlock(s, key))
         .map(key => ({ key, lv: propLevel(s, key), price: propPrice(s, key) })).sort((a, b) => a.price - b.price)[0];
       // (Upgrading counts for the story's homes goal too: the star goes here when no new one fits.)
-      if (best) item(`data-build="home" data-id="${esc(best.key)}"`, this.propIcon(best.key, best.lv), t("Upgrade to {tier}", { tier: t(CAT_TIERS[cat][best.lv + 1]) }), t("A bigger building: more people, more rent, +{pct}% to every business", { pct: Math.round(PROP_BONUS * 100) }) + time("home", best.key), best.price, open && room ? "" : star);
+      // (What the upgrade does, in the words and numbers of the building's own card.)
+      const tier = t(CAT_TIERS[cat][(best?.lv ?? 0) + 1] ?? ""), more = best ? propRent(s, best.key, Date.now(), best.lv + 1) - propRent(s, best.key) : 0;
+      const what = cat === "park" ? t("Upgrade it into a {tier}: the homes round it pay more rent.", { tier })
+        : cat === "shop" ? t("Upgrade it into a {tier}: it earns +{n}/s more.", { tier, n: coins(more) })
+        : t("Upgrade it into a bigger building: {tier}. More people move in and pay rent: +{n}/s.", { tier, n: coins(more) });
+      if (best) item(`data-build="home" data-id="${esc(best.key)}"`, this.propIcon(best.key, best.lv), t("Upgrade to {tier}", { tier }), what + time("home", best.key), best.price, open && room && freeLots(s).length ? "" : star);
     }
     // What the next City Hall level allows.
     const more = capFor(hall + 1, cat);
@@ -2879,7 +2944,8 @@ export class TycoonUI {
   private decorShelf(rows: string[], goal: boolean): void {
     const s = this.save, hall = hallLevel(s), used = capUsed(s, "decor"), cap = capOf(s, "decor"), room = used < cap;
     rows.push(`<div class="bs-hero decor"><span class="bs-art bs-art-emoji" aria-hidden="true">⛲</span><span class="bs-hero-txt"><b>${esc(t("Decorations"))}</b><small>${esc(t(CAT_BLURB.decor))}</small></span><span class="bs-cnt${room ? "" : " full"}"><b>${used}/${cap}</b><small>${esc(t("City Hall limit"))}</small></span></div>`);
-    if (!room) rows.push(`<p class="bs-next">🏛️ ${esc(t("{kind}: {a} of {b}, City Hall's limit. One more at City Hall Lv {n}.", { kind: t("Decorations"), a: used, b: cap, n: capHallNeed(s, "decor") }))}</p>`);
+    if (!room) rows.push(`<p class="bs-next">🏛️ ${esc(this.capLine("decor"))}</p>`);
+    if (this.decorLot) { const a = lotAddress(this.decorLot); rows.push(`<p class="bs-next">📍 ${esc(t("Decorate this lot"))}: ${esc(t("{street} Street {n}", { street: t(STREETS[a.street]), n: a.n }))}</p>`); }
     const tiles = PLACE_ITEMS.filter(it => !it.won || it.id in s.placed).map(it => {
       const owned = it.id in s.placed, standing = owned && !!s.placed[it.id], lock = !owned && hall < it.hall, short = !owned && !lock && s.tycoon.coins < it.cash;
       const price = standing ? `📍 ${t("In town")}` : owned ? t("Free") : lock ? `🔒 ${t("Lv {n}", { n: it.hall })}` : coins(it.cash);
@@ -2899,8 +2965,10 @@ export class TycoonUI {
   /** Picked in the shop: the shop closes and every empty lot in view gets a "+" to tap. */
   private startPlacing(cat: BuildCat, id = ""): void {
     const s = this.save;
+    if (!freeLots(s).length) { this.host.sound.click(); toast(this.noLotLine()); return; }
     if (cat !== "decor" && freeBuilders(s) < 1) { this.builderOffer(); return; }
     this.placing = { cat, id };
+    this.placeVals = null;
     closeModal($("tcy-buildsheet"));
     this.selected = ""; this.selectedProp = ""; this.selectedSight = "";
     document.body.classList.add("lot-placing");
@@ -2932,38 +3000,66 @@ export class TycoonUI {
     const it: PlaceItem | undefined = p.cat === "decor" ? placeItem(p.id) : undefined;
     const name = it ? `${it.icon} ${t(it.name)}` : `${ROLE_ICON[p.cat as LotRole]} ${t(CAT_NAME[p.cat])}`;
     const price = it ? (it.id in s.placed ? t("Free") : coins(it.cash)) : coins(propPrice(s, "g:999,999"));
-    bar.innerHTML = `<span class="pb-ico" aria-hidden="true">📍</span><span class="pb-txt"><b>${esc(t("Tap a lot to place it"))}</b><small>${esc(name)} · ${esc(price)}</small></span><button type="button" class="pb-x" data-place="cancel">${esc(t("Cancel"))}</button>`;
+    bar.innerHTML = `<span class="pb-ico" aria-hidden="true">📍</span><span class="pb-txt"><b>${esc(t("Tap a lot to place it"))}</b><small>${esc(name)} · ${esc(price)}${((l: string) => (l ? ` · ${esc(l)}` : ""))(idRoleLabel(s, p.cat))}</small></span><button type="button" class="pb-x" data-place="cancel">${esc(t("Cancel"))}</button>`;
   }
-  /** The "+" over every empty lot while placing. */
+  /** The "+" over every empty lot while placing: for homes, a park or a shop, what it would
+   *  do on that lot (the lot chooser's numbers, logic/purpose.ts lotPreview), the best lot starred. */
   private placeTagsHtml(homes: string[]): string {
-    const s = this.save;
-    return homes.map((k, idx) => (isLot(k) && lotFree(s, k)
-      ? `<button type="button" class="tag bub lot-place" data-tag="place-${k}" data-i="${-100 - idx}" data-h="-1" data-k="goal" data-u="2" aria-label="${esc(t("Place it here"))}"><span class="tag-ico">＋</span></button>` : "")).join("");
+    const s = this.save, p = this.placing, role = p && p.cat !== "decor" && HAS_CITY && rolesOpen(s) ? (p.cat as LotRole) : null;
+    const free = homes.filter(k => isLot(k) && lotFree(s, k));
+    const ck = `${role}|${identityKey(s)}|${free.join(";")}`;
+    if (role && this.placeVals?.key !== ck) {
+      const vals = new Map<string, { label: string; v: number }>();
+      for (const k of free) {
+        const r = lotPreview(s, k)[role];
+        if (role === "home") { const top = Math.max(0, ...r.biz.map(b => b.pct)); vals.set(k, { label: top > 0 ? `+${Math.round(top * 100)}%` : r.shops.length ? "🛍️" : "", v: r.biz.reduce((a, b) => a + b.pct, 0) + 0.01 * r.shops.length }); }
+        else if (role === "park") vals.set(k, { label: r.homes.length ? `+${Math.round(r.rentPct * 100)}%` : "", v: r.cash + r.homes.length * 1e-9 });
+        else vals.set(k, { label: t("{n}/s", { n: coins(r.cash) }), v: r.cash });
+      }
+      let best = "", bv = 0;
+      for (const [k, x] of vals) if (x.v > bv) { bv = x.v; best = k; }
+      this.placeVals = { key: ck, vals, best };
+    }
+    const pv = role ? this.placeVals : null;
+    return homes.map((k, idx) => {
+      if (!isLot(k) || !lotFree(s, k)) return "";
+      const x = pv?.vals.get(k), best = !!pv && pv.best === k;
+      return `<button type="button" class="tag bub lot-place${best ? " best" : ""}" data-tag="place-${k}" data-i="${-100 - idx}" data-h="-1" data-k="goal" data-u="2" aria-label="${esc(t("Place it here"))}${x?.label ? ` · ${esc(x.label)}` : ""}"><span class="tag-ico">＋</span>${x?.label ? `<b>${best ? "⭐ " : ""}${esc(x.label)}</b>` : ""}</button>`;
+    }).join("");
   }
+  /** (The numbers on the placing bubbles, worked out once per placing.) */
+  private placeVals: { key: string; vals: Map<string, { label: string; v: number }>; best: string } | null = null;
   /** A lot tapped while placing: the building goes up there (or the decoration stands there). */
   private placeAt(key: string): void {
     const p = this.placing, s = this.save;
     if (!p) return;
     if (!isLot(key) || !lotFree(s, key)) { toast(t("Pick an empty lot (no building on it)")); return; }
     if (p.cat === "decor") { if (this.placeDecor(p.id, key)) this.stopPlacing(); return; }
-    const role = p.cat as LotRole;
-    setRole(s, key, role);
-    const why = propBlock(s, key);
-    if (why) {
-      setRole(s, key, "home");
-      toast(why === "hall" ? t("{kind}: {a} of {b}, City Hall's limit. One more at City Hall Lv {n}.", { kind: t(CAT_NAME[role]), a: capUsed(s, role), b: capOf(s, role), n: capHallNeed(s, role) }) : t("Not yet!"));
-      this.stopPlacing();
-      return;
-    }
-    tick(s);
-    if (!this.startCityBuild("home", key)) { setRole(s, key, "home"); this.stopPlacing(); return; }
-    // (A little burst where it was placed, before the lot bubbles go.)
     const spot = $("tcy-labels").querySelector(`[data-tag="place-${key}"]`);
+    if (!this.buildLot(key, p.cat as LotRole)) { this.stopPlacing(); return; }
+    // (A little burst where it was placed, before the lot bubbles go.)
     if (spot) burst(spot, 12);
     this.stopPlacing();
     // (The lines to what it boosts show at once, as when it's built from its lot's card.)
     this.purpose.placed(key);
+  }
+  /** Builds an empty lot as `role` (homes, a park or a shop): the one way a lot is built,
+   *  placed from the Build shop or from the lot's own card, under City Hall's limit for that
+   *  kind (logic/caps.ts). False (and a word why) when it can't. */
+  private buildLot(key: string, role: LotRole): boolean {
+    const s = this.save;
+    const r: LotRole = HAS_CITY && rolesOpen(s) ? role : "home";
+    setRole(s, key, r);
+    const why = propBlock(s, key);
+    if (why) {
+      setRole(s, key, "home");
+      toast(why === "hall" ? this.capLine(r) : t("Not yet!"));
+      return false;
+    }
+    tick(s);
+    if (!this.startCityBuild("home", key)) { setRole(s, key, "home"); return false; }
     this.pulse = { id: key, at: Date.now() };
+    return true;
   }
   /** Places a decoration (bought now, or one of the player's) on an empty lot. */
   private placeDecor(id: string, lot: string): boolean {
@@ -2981,7 +3077,7 @@ export class TycoonUI {
     }
     if (r === "short") { this.shortOffer(it.cash - s.tycoon.coins); return false; }
     toast(r === "hall" ? t("Opens at City Hall Lv {n}", { n: it.hall })
-      : r === "full" ? t("{kind}: {a} of {b}, City Hall's limit. One more at City Hall Lv {n}.", { kind: t("Decorations"), a: capUsed(s, "decor"), b: capOf(s, "decor"), n: capHallNeed(s, "decor") })
+      : r === "full" ? this.capLine("decor")
       : t("Pick an empty lot (no building on it)"));
     return false;
   }
@@ -3009,9 +3105,17 @@ export class TycoonUI {
       if (!it) return;
       const owned = id in s.placed;
       if (!owned && hallLevel(s) < it.hall) { this.host.sound.click(); this.nope(el); toast(t("Opens at City Hall Lv {n}", { n: it.hall })); return; }
+      // (From an empty lot's "Decorate": it goes straight onto that lot, bought or moved.)
+      const lot = this.decorLot;
+      if (lot && lotFree(s, lot)) {
+        if (!(owned && s.placed[id]) && !decorRoom(s)) { this.host.sound.click(); this.nope(el); toast(this.capLine("decor")); return; }
+        if (!owned && s.tycoon.coins < it.cash) { this.host.sound.click(); this.nope(el); this.shortOffer(it.cash - s.tycoon.coins); return; }
+        if (this.placeDecor(id, lot)) { this.decorLot = ""; closeModal($("tcy-buildsheet")); }
+        return;
+      }
       // (One in town already: it moves, to the next empty lot tapped.)
       if (owned && s.placed[id]) { closeModal($("tcy-buildsheet")); this.movingDecor = id; this.host.sound.click(); toast(t("Tap any empty lot to move the {name} there", { name: t(it.name) })); this.render(); return; }
-      if (!decorRoom(s)) { this.host.sound.click(); this.nope(el); toast(t("{kind}: {a} of {b}, City Hall's limit. One more at City Hall Lv {n}.", { kind: t("Decorations"), a: capUsed(s, "decor"), b: capOf(s, "decor"), n: capHallNeed(s, "decor") })); return; }
+      if (!decorRoom(s)) { this.host.sound.click(); this.nope(el); toast(this.capLine("decor")); return; }
       if (!owned && s.tycoon.coins < it.cash) { this.host.sound.click(); this.nope(el); this.shortOffer(it.cash - s.tycoon.coins); return; }
       this.startPlacing("decor", id);
       return;
@@ -3363,7 +3467,7 @@ export class TycoonUI {
     const pick = () => owned[Math.floor(Math.random() * owned.length)];
     const busy = () => (this.vip.id && this.vip.until > now) || (this.critic.id && this.critic.until > now) || (this.power.id && this.power.until > now) || rushOn(s, s.tycoon.rush.id, now) || bigHold
       // (Nor while a card or a celebration covers the town: a visitor would leave unseen behind it.)
-      || !popupFree();
+      || !popupFree() || !!this.people?.moments.mo;
     // (Visitors come from City Hall level 2, one every few minutes at most: see gates.ts.)
     const come = () => !busy() && visitorMayCome(s, this.visitorAt, now) ? (this.visitorAt = now, true) : false;
     if (this.vip.id && this.vip.until < now) { this.vip.id = ""; this.render(); }
@@ -4095,7 +4199,7 @@ export class TycoonUI {
     neighbourNote(who, h, t("A neighbor's request"), `${text}${a.kind === "more" ? ` (${pct}%)` : ""}`, reward, t("Show me"), () => {
       if (a.kind === "grow") this.selectProp(a.home);
       else if (a.kind === "more" && b) { this.selected = b.id; this.selectedProp = ""; this.selectedSight = ""; this.render(); }
-      else this.openBuild();
+      else this.openBuild(a.kind === "home" && HAS_CITY ? "home" : a.kind === "shop" && HAS_CITY ? "biz" : undefined);
     }, t("Later"));
   }
 
@@ -4298,7 +4402,7 @@ export class TycoonUI {
       // (Its goals all done: the badge glows gold and says so, until the level-up is claimed.)
       const ready = hallUpgradeReady(s);
       el.classList.toggle("hall-ready", ready);
-      const hv = `h${hallLevel(s)}|${got}|${rk}|${getLang()}|${s.cityName}|${ready}`;
+      const hv = `h${hallLevel(s)}|${got}|${rk}|${getLang()}|${s.cityName}|${ready}|${identityKey(s)}`;
       // A City Hall goal just got done: say so, and the ring gives a pulse (all of them: the
       // City Hall is ready to level up, with fireworks).
       const was = this.goalsSeen;
@@ -4314,7 +4418,7 @@ export class TycoonUI {
       el.dataset.v = hv;
       el.innerHTML = `<span class="tg-ring" style="--k:${((ch ? got / all : 1) * 360).toFixed(1)}deg"><span class="tg-ico">${iconSvg("building")}</span><b class="tg-lv">${hallLevel(s)}</b></span>`
         // (The town's title at this City Hall level: data/story.ts.)
-        + `<span class="tg-main"><b>${esc(s.cityName || t(hallTitle(hallLevel(s))))}</b>`
+        + `<span class="tg-main"><b>${esc(identityTitle(s, t(hallTitle(hallLevel(s)))))}</b>`
         // (The story's chapter, by name, with its goals done: the line the whole game follows.)
         + `<em class="tg-next">${ready ? esc(t("City Hall upgrade ready!")) : ch ? `📖 ${esc(t("Chapter {n}: {title}", { n: ci + 1, title: t(ch.title) }))} · ${got}/${all}` : `🏆 ${esc(t("City complete!"))}`}</em>` + `</span>`
         + (ready ? `<i class="tg-up" aria-hidden="true">▲</i>` : "");

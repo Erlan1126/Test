@@ -10,10 +10,10 @@ Cloudreach, sky layers, no city business screens). Age rating and privacy answer
 
 **App ids (Big Bruce Studios on both stores since 2026-11-27, branch `skyrise-app`):**
 
-- **iPhone:** `com.bigbrucestudios.skyrise`. Register the App ID in the Apple Developer site
-  and create a new App Store Connect app for it (Apps → + → New App, fields below). The old
-  Erlan Studios TestFlight app (`com.erlanstudios.skyrise`) is no longer built; if the name
-  is refused as taken, rename or remove that old app first.
+- **iPhone:** the public release will be `com.bigbrucestudios.skyrise` (register the App ID and
+  create the App Store Connect app once the company developer account exists). Until then
+  (decided 2026-12-05) TestFlight builds go into the existing `com.erlanstudios.skyrise` app,
+  which is what Codemagic builds from `skyrise-app` today.
 - **Android:** `com.bigbrucestudios.skyrise`.
 
 **App Store product ids.** Apple product ids are unique across the whole developer account,
@@ -37,7 +37,7 @@ prefix instead.
 
 ## 2. App information
 
-- **Subtitle** (30 max): `Stack floors. Touch the sky.` (28)
+- **Subtitle** (30 max): `One-tap skyscraper builder` (26). (Was `Stack floors. Touch the sky.`: "stack" is already in the name, and Apple counts each word once, so the old subtitle added only "floors", "touch" and "sky". The new one adds "one-tap", "skyscraper" and "builder", the words people type for this kind of game.)
 - **Category:** Games → primary **Casual**, secondary **Arcade**.
 - **Content rights:** "No, it does not contain, show, or access third-party content."
   (Landmarks are named for height comparison only; the models are our own.)
@@ -114,6 +114,26 @@ Skyrise build.
 | 5 | 53 tower skins to collect | Glass, neon, candy, crystal and more |
 | 6 | A journey to the clouds | 60 stages from Downtown to Cloud City |
 
+### Soft-launch screenshot plan (December 8 review)
+
+Apple shows the first one to three portrait screenshots in search results when there is no
+app preview, and the preview autoplays muted on the product page
+([Apple: product page](https://developer.apple.com/app-store/product-page/)). So the first
+three images do most of the work and must sell the game without the rest:
+
+| Slot | Keep or change | Why |
+|---|---|---|
+| 1 Tap to drop | keep | the whole game in one picture: the sliding floor, the tower, the caption says the rule |
+| 2 Landmarks | keep | the goal and the next landmark to beat ("33 m to CN Tower"), the near miss that brings players back |
+| 3 Sky city → **a new "Cloud Sea" shot** | change | slot 3 is the last one seen in search, and today it's a menu screen with a small island. A tall tower breaking through the clouds shows the game itself. Capture: a 40+ floor tower entering the Cloud Sea, caption `Climb above the clouds` / subline `Five sky layers, from meadow to stars` |
+| 4 Zephyr, 5 Skins, 6 Journey | keep | depth for players who open the page |
+
+- "53 tower skins" matches the count the Skyrise shop shows ("1 of 53 tower skins unlocked"); update captions and text together if that number changes.
+- Portrait only on both stores: in Rovio's test portrait beat landscape for a casual audience
+  ([SplitMetrics](https://splitmetrics.com/blog/angry-birds-2-as-a-case-study-for-aso-and-ab-testing/)).
+- After the soft launch has about two weeks of traffic, run one App Store Product Page
+  Optimization test: current slot 3 against the Cloud Sea shot. Change one thing per test.
+
 ---
 
 ## 7. Store text
@@ -123,10 +143,10 @@ the description is the full description.
 
 ### English (U.S.)
 
-- **Subtitle:** Stack floors. Touch the sky.
+- **Subtitle:** One-tap skyscraper builder
 - **Google Play short description:** Tap to drop each floor, stack the tallest tower and race past real landmarks!
 - **Promotional text (170 max):** Fly with Zephyr the swift! Stack towers through the Cloud Sea and the Jet Stream up to the Starfield, and grow Cloudreach into the capital of the sky.
-- **Keywords (100 max):** `tower,stack,stacker,skyscraper,building,tap,timing,arcade,casual,blocks,landmarks,city,zen,relaxing`
+- **Keywords (100 bytes max):** `stacker,building,blocks,drop,timing,landmarks,city,zen,relaxing,offline,tall,clouds,height,sky,floor` (100). No word from the name or subtitle (Apple already indexes those), no category names ("arcade", "casual": Apple asks not to), no plurals of words already there.
 - **Description:**
 
 > Build the tallest skyscraper in the world, one tap at a time.
@@ -135,7 +155,7 @@ the description is the full description.
 > Each floor slides across the sky. Tap to drop it. Whatever hangs over the edge falls away, so every miss makes your tower narrower. Land it perfectly and the floor keeps its full width, and wider floors fit more people.
 >
 > RACE PAST REAL LANDMARKS
-> Climb past 18 famous sights, from Big Ben and the Statue of Liberty to the Eiffel Tower, Taipei 101 and the Burj Khalifa. The next one waits beside your tower as you rise.
+> Climb past 16 famous landmarks, from Big Ben and the Statue of Liberty to the Eiffel Tower, Taipei 101 and the Burj Khalifa. The next one waits beside your tower as you rise.
 >
 > SPECIAL FLOORS
 > Golden penthouses pay five times as much when you place them perfectly. Icy floors slide fast but hold more people. Garden terraces drift slowly and widen your tower again.
@@ -152,7 +172,7 @@ the description is the full description.
 > PLAY YOUR WAY
 > Chase a perfect stack in Classic, take on 60 stages of the Skyline Journey, or relax in Zen, where you can't lose. Collect 53 tower skins, shapes and island looks, and climb the worldwide leaderboard.
 >
-> Free to play, with no ads. Optional purchases of Sky Crystals, a Starter Pack and a VIP subscription. You always see exactly what you get, and nothing you buy helps you score.
+> Free to play, with no ads. Optional purchases of Sky Crystals, a Starter Pack and a VIP subscription. You always see exactly what you get, and nothing you buy is random. Purchases are looks only, except VIP, which adds one free rewind a day.
 
 ### Spanish (Mexico)
 
@@ -169,7 +189,7 @@ the description is the full description.
 > Cada piso se desliza por el cielo. Toca para soltarlo. Lo que sobresale se cae, así que cada error hace tu torre más angosta. Colócalo perfecto y conserva todo su ancho; en pisos más anchos cabe más gente.
 >
 > SUPERA MONUMENTOS REALES
-> Sube más allá de 18 lugares famosos, del Big Ben y la Estatua de la Libertad a la Torre Eiffel, Taipei 101 y el Burj Khalifa.
+> Sube más allá de 16 monumentos famosos, del Big Ben y la Estatua de la Libertad a la Torre Eiffel, Taipei 101 y el Burj Khalifa.
 >
 > PISOS ESPECIALES
 > Los penthouses dorados pagan cinco veces más si los colocas perfecto. Los pisos de hielo se deslizan rápido pero caben más personas. Las terrazas jardín van lento y vuelven a ensanchar tu torre.
@@ -186,7 +206,7 @@ the description is the full description.
 > JUEGA A TU MANERA
 > Clásico, los 60 niveles del Viaje por el horizonte o el modo Zen, en el que no puedes perder. Colecciona 53 aspectos de torre, formas e islas, y sube en la clasificación mundial.
 >
-> Gratis y sin anuncios. Compras opcionales de Cristales celestes, un Pack de inicio y una suscripción VIP. Siempre ves exactamente lo que recibes, y nada de lo que compras te ayuda a puntuar.
+> Gratis y sin anuncios. Compras opcionales de Cristales celestes, un Pack de inicio y una suscripción VIP. Siempre ves exactamente lo que recibes, y nada de lo que compras es al azar. Las compras solo cambian el aspecto, salvo el VIP, que suma un retroceso gratis al día.
 
 ### Portuguese (Brazil)
 
@@ -203,7 +223,7 @@ the description is the full description.
 > Cada andar desliza pelo céu. Toque para soltá-lo. O que passar da borda cai, então cada erro deixa sua torre mais estreita. Encaixe perfeito e o andar mantém toda a largura, e andares mais largos cabem mais gente.
 >
 > PASSE DE MONUMENTOS REAIS
-> Suba além de 18 lugares famosos, do Big Ben e da Estátua da Liberdade à Torre Eiffel, ao Taipei 101 e ao Burj Khalifa.
+> Suba além de 16 monumentos famosos, do Big Ben e da Estátua da Liberdade à Torre Eiffel, ao Taipei 101 e ao Burj Khalifa.
 >
 > ANDARES ESPECIAIS
 > Coberturas douradas pagam cinco vezes mais quando encaixadas com perfeição. Andares de gelo deslizam rápido, mas cabem mais pessoas. Terraços-jardim vão devagar e alargam sua torre de novo.
@@ -220,7 +240,7 @@ the description is the full description.
 > JOGUE DO SEU JEITO
 > Clássico, as 60 fases da Jornada do horizonte ou o modo Zen, em que você não perde. Colecione 53 visuais de torre, formas e ilhas, e suba no ranking mundial.
 >
-> Grátis e sem anúncios. Compras opcionais de Cristais celestes, um Pacote inicial e uma assinatura VIP. Você sempre vê exatamente o que recebe, e nada que você compra ajuda na pontuação.
+> Grátis e sem anúncios. Compras opcionais de Cristais celestes, um Pacote inicial e uma assinatura VIP. Você sempre vê exatamente o que recebe, e nada que você compra é aleatório. As compras só mudam o visual, exceto o VIP, que dá um retrocesso grátis por dia.
 
 ### French (France)
 
@@ -237,7 +257,7 @@ the description is the full description.
 > Chaque étage glisse dans le ciel. Touche pour le lâcher. Ce qui dépasse tombe, alors chaque erreur rend ta tour plus étroite. Pose-le parfaitement et il garde toute sa largeur, et plus un étage est large, plus il accueille de monde.
 >
 > DÉPASSE DE VRAIS MONUMENTS
-> Grimpe au-delà de 18 lieux célèbres, de Big Ben et la statue de la Liberté à la tour Eiffel, Taipei 101 et le Burj Khalifa.
+> Grimpe au-delà de 16 monuments célèbres, de Big Ben et la statue de la Liberté à la tour Eiffel, Taipei 101 et le Burj Khalifa.
 >
 > ÉTAGES SPÉCIAUX
 > Les penthouses dorés rapportent cinq fois plus s'ils sont posés parfaitement. Les étages de glace glissent vite mais accueillent plus de monde. Les terrasses jardin avancent lentement et élargissent à nouveau ta tour.
@@ -254,7 +274,7 @@ the description is the full description.
 > JOUE À TA FAÇON
 > Classique, les 60 étapes du Voyage dans le ciel, ou le mode Zen où l'on ne perd jamais. Collectionne 53 apparences de tour, des formes et des îles, et grimpe au classement mondial.
 >
-> Gratuit et sans publicité. Achats facultatifs de Cristaux célestes, d'un Pack de départ et d'un abonnement VIP. Tu vois toujours exactement ce que tu reçois, et rien de ce que tu achètes n'aide à marquer des points.
+> Gratuit et sans publicité. Achats facultatifs de Cristaux célestes, d'un Pack de départ et d'un abonnement VIP. Tu vois toujours exactement ce que tu reçois, et rien de ce que tu achètes n'est aléatoire. Les achats sont purement esthétiques, sauf le VIP, qui ajoute un retour en arrière gratuit par jour.
 
 ### German
 
@@ -271,7 +291,7 @@ the description is the full description.
 > Jedes Stockwerk gleitet über den Himmel. Tippe, um es fallen zu lassen. Was über den Rand ragt, fällt ab, also macht jeder Fehler deinen Turm schmaler. Triffst du perfekt, behält das Stockwerk seine volle Breite, und auf breiteren Etagen wohnen mehr Menschen.
 >
 > ECHTE WAHRZEICHEN ÜBERHOLEN
-> Klettere an 18 berühmten Bauwerken vorbei, von Big Ben und der Freiheitsstatue bis zum Eiffelturm, Taipei 101 und Burj Khalifa.
+> Klettere an 16 berühmten Wahrzeichen vorbei, von Big Ben und der Freiheitsstatue bis zum Eiffelturm, Taipei 101 und Burj Khalifa.
 >
 > BESONDERE STOCKWERKE
 > Goldene Penthäuser bringen das Fünffache, wenn du sie perfekt setzt. Eisetagen gleiten schnell, fassen aber mehr Menschen. Gartenterrassen sind langsam und machen deinen Turm wieder breiter.
@@ -288,7 +308,7 @@ the description is the full description.
 > SPIEL, WIE DU WILLST
 > Klassisch, die 60 Etappen der Skyline-Reise oder der Zen-Modus, in dem du nicht verlieren kannst. Sammle 53 Turm-Designs, Formen und Inseln und klettere in der weltweiten Rangliste.
 >
-> Kostenlos und ohne Werbung. Optionale Käufe von Himmelskristallen, einem Startpaket und einem VIP-Abo. Du siehst immer genau, was du bekommst, und nichts davon hilft dir beim Punkten.
+> Kostenlos und ohne Werbung. Optionale Käufe von Himmelskristallen, einem Startpaket und einem VIP-Abo. Du siehst immer genau, was du bekommst, und nichts davon ist zufällig. Käufe ändern nur das Aussehen, außer VIP mit einem Gratis-Zurückspulen pro Tag.
 
 ---
 

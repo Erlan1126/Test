@@ -12,6 +12,10 @@ import * as fx from "./ui/fx";
 import { startLeaving } from "./ui/motion";
 import { hallBanner } from "./ui/mayor";
 import { citySeason, seasonDebug } from "./data/season";
+// The look pass's shared visual system: loaded after every other stylesheet (ui/look.css).
+import "./ui/look.css";
+// The UI polish pass (icons, buttons, numbers, contrast, tap targets): after the look pass.
+import "./ui/polish.css";
 
 // Skyrise edition: the page title and splash say Skyrise.
 if (EDITION === "skyrise") {

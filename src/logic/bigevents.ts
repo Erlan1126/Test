@@ -112,7 +112,7 @@ export function normalizeBig(raw: unknown): BigSave | undefined {
 
 /** What one tick of the clock knows. */
 export interface BigClock {
-  /** Big events are open (City Hall level 2, past the first steps). */
+  /** Big events are open (City Hall level 4, past the first steps). */
   open: boolean;
   /** The player is in the town with nothing covering it (a big event can start). */
   calm: boolean;

@@ -1,7 +1,8 @@
 # Putting Skyrise on the App Store and Google Play
 
-> **Where the Skyrise app lives.** Skyrise is its own Big Bruce Studios app (iPhone and Android
-> `com.bigbrucestudios.skyrise`) on
+> **Where the Skyrise app lives.** Skyrise is its own app (Android `com.bigbrucestudios.skyrise`;
+> iPhone TestFlight builds use `com.erlanstudios.skyrise` until the company developer account
+> exists, then `com.bigbrucestudios.skyrise`) on
 > the `skyrise-app` branch. The shared game code is still made on `claude/new-session-klw8t6`
 > (which builds Buildaroo, `com.bigbrucestudios.buildaroo`). To bring new game work into
 > Skyrise, merge that branch into `skyrise-app`; never merge `skyrise-app` back, or Buildaroo
@@ -89,14 +90,13 @@ store's own testing tracks.
 
 - [ ] Join the Apple Developer Program at https://developer.apple.com/programs/enroll
       (Individual, $99 a year).
-- [ ] App id: in the Apple Developer site → **Certificates, Identifiers & Profiles** →
-      **Identifiers** → **+** → App IDs → App, register `com.bigbrucestudios.skyrise`
-      (description "Skyrise", tick **In-App Purchase**, which is on by default).
-- [ ] App Store Connect app: **Apps** → **+** → New App, with the fields in
-      `store/skyrise/LISTING.md` (bundle ID `com.bigbrucestudios.skyrise`). Codemagic makes
-      the signing profile for it by itself on the next build. The old TestFlight app with the
-      Erlan Studios id (`com.erlanstudios.skyrise`) is no longer built. If the new app's name
-      is refused as taken, rename or remove that old app first.
+- [x] App id and App Store Connect app (TestFlight, for now): Skyrise's iPhone builds go into
+      its original record, `com.erlanstudios.skyrise` (the "Skyrise" app in TestFlight). Its
+      signing profile is already in Codemagic, so nothing to register. Decided 2026-12-05: the
+      Big Bruce Studios record (`com.bigbrucestudios.skyrise`) is created once the company
+      developer account exists, and the public release goes out under that one. Switching then
+      means changing the id in `codemagic.yaml`, `ios/App/App.xcodeproj/project.pbxproj` and
+      `ios/App/App/Info.plist`.
 - [ ] **Let GitHub sign and upload builds:** in App Store Connect → **Users and Access**
       → **Integrations** → **App Store Connect API** → Team Keys → **+**. Name it
       "GitHub", access **Admin**, then download the `.p8` file. It can only be downloaded once.
@@ -124,6 +124,7 @@ Every push to the branch makes new builds with a higher build number. For an upd
 upload the new `.aab` to Google Play, and pick the new TestFlight build for a new App
 Store version.
 
-The app ids can't change once the first build is uploaded: `com.bigbrucestudios.skyrise` on
-both iPhone and Android.
+The app ids can't change once the first build is uploaded to a record: Android
+`com.bigbrucestudios.skyrise`; iPhone TestFlight testing uses `com.erlanstudios.skyrise` for now,
+and the public release will be a new record with `com.bigbrucestudios.skyrise`.
 Players never see these ids; the store shows the seller, Big Bruce Studios LLC.

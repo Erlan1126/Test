@@ -97,8 +97,8 @@ describe.runIf(HAS_CITY)("the City Hall's level-up", () => {
   it("lists what a level opens", () => {
     const u = hallUnlocks(3);
     expect(u.businesses.map(b => b.id).sort()).toEqual(BUSINESSES.filter(b => !b.land).filter(b => ["cinema", "hotel"].includes(b.id)).map(b => b.id).sort());
-    expect(u.gates).toContain("event");
+    expect(u.gates).toContain("quests");
     expect(u.rank).toBeGreaterThan(0);
-    expect(hallUnlocks(2).gates).toEqual(expect.arrayContaining(["daily", "golden", "quests"]));
+    expect(hallUnlocks(2).gates).toEqual(expect.arrayContaining(["daily", "golden", "visitors"]));
   });
 });

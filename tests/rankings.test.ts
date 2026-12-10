@@ -313,6 +313,59 @@ describe("anonymous stats", () => {
   });
 });
 
+describe("the stats report for Skyrise's launch gate", () => {
+  const get = async (q = "") => {
+    const res = await worker.fetch(new Request(`https://api.example/stats/report${q}`, { headers: { "x-stats-key": "studio-key" } }), { ...env, STATS_KEY: "studio-key" } as never);
+    return await res.json() as Record<string, any>;
+  };
+  const add = (at: number, install: string, kind: string, day: number, data: unknown = {}, v = "skyrise-1.0 (5)", towers = 0) =>
+    env.DB.prepare("INSERT INTO stats (at, install, kind, day, towers, v, lang, data) VALUES (?, ?, ?, ?, ?, ?, 'en', ?)").bind(at, install, kind, day, towers, v, JSON.stringify(data)).run();
+  const dayStart = (d: number) => (Math.floor(Date.now() / 864e5) - d) * 864e5 + 3600e3; // 01:00 UTC, d days ago
+
+  it("keeps the two games apart and leaves out installs whose day 1 isn't over", async () => {
+    // Skyrise: s1 and s2 started 5 days ago (s1 came back the next day); s3 started
+    // yesterday and can't have had its day 1 yet, so it isn't in the cohort.
+    await add(dayStart(5), "s1", "open", 0); await add(dayStart(4), "s1", "open", 1);
+    await add(dayStart(5), "s2", "open", 0);
+    await add(dayStart(1), "s3", "open", 0);
+    // Buildaroo: b1 started 5 days ago and never came back.
+    await add(dayStart(5), "b1", "open", 0, {}, "1.4 (40)");
+    const sky = await get("?game=skyrise");
+    expect(sky.game).toBe("skyrise");
+    expect(sky.day1).toEqual({ cohort: 2, returned: 1, percent: 50 });
+    const bud = await get("?game=buildaroo");
+    expect(bud.day1).toEqual({ cohort: 1, returned: 0, percent: 0 });
+    expect((await get()).day1.cohort).toBe(3);
+    expect(sky.gate).toEqual({ target: 35, minCohort: 200, verdict: "too few installs yet" });
+  });
+
+  it("splits day-1 returns by day-0 towers and the reminder, and lists the first session in order", async () => {
+    await add(dayStart(3), "a", "open", 0);
+    await add(dayStart(3), "a", "event", 0, { name: "first_tap", secs: 4 }, undefined, 0);
+    await add(dayStart(3), "a", "event", 0, { name: "first_tower_completed" }, undefined, 1);
+    await add(dayStart(3), "a", "tower", 0, { floors: 30 }, undefined, 3);
+    await add(dayStart(3), "a", "event", 0, { name: "reminder_on", time: "18:30" }, undefined, 3);
+    await add(dayStart(3), "a", "event", 0, { name: "session", secs: 400 }, undefined, 3);
+    await add(dayStart(2), "a", "open", 1, {}, undefined, 3);
+    await add(dayStart(3), "b", "open", 0);
+    await add(dayStart(3), "b", "event", 0, { name: "first_tap", secs: 10 }, undefined, 0);
+    await add(dayStart(3), "b", "tower", 0, { floors: 12 }, undefined, 1);
+    await add(dayStart(3), "b", "event", 0, { name: "session", secs: 90 }, undefined, 1);
+    const r = await get("?game=skyrise");
+    expect(r.day1).toEqual({ cohort: 2, returned: 1, percent: 50 });
+    expect(r.day1By.reminder).toEqual([
+      { group: "reminder on", cohort: 1, returned: 1, percent: 100 },
+      { group: "no reminder", cohort: 1, returned: 0, percent: 0 },
+    ]);
+    expect(r.day1By.towersOnDay0).toContainEqual({ group: "1 tower", cohort: 1, returned: 0, percent: 0 });
+    expect(r.day1By.towersOnDay0).toContainEqual({ group: "2-3 towers", cohort: 1, returned: 1, percent: 100 });
+    expect(r.firstSession[0]).toEqual({ step: "first_tap", installs: 2, percent: 100 });
+    expect(r.firstSession).toContainEqual({ step: "first_tower_completed", installs: 1, percent: 50 });
+    expect(r.medians.secsToFirstTap).toBe(10);
+    expect(r.medians.day0PlaySecs).toBe(400);
+  });
+});
+
 describe("friends' cities", () => {
   it("gives each player a friend code and shows their city to anyone with it", async () => {
     const token = await register(P1);

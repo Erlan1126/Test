@@ -65,6 +65,10 @@ export function cityPlaytest(days = 3, opts: { sessions?: number; sessionMin?: n
     // Builders first (what Pip's goals ask for most), then managers, then levels.
     if (s.cafe.terrace === 0) build("terrace");
     if (projectsOpen(s.cafe)) { const p = PROJECTS.find(x => !s.cafe.done.includes(x)); if (p) build("project", p); }
+    // (When Pip asks for homes, the Next step card sends the builder to the homes first, and
+    // a guided player follows it: headquarters wait for a builder the homes don't need.)
+    const wantsHomes = goal?.kind === "builds" || goal?.kind === "homes";
+    if (wantsHomes) buildHomes(true);
     for (const b of BUSINESSES) if (readyStage(s, b.id)) build("hq", b.id);
     // (Offices full: "Build more floors", as the card says.)
     if (freeFloors(s) < 10) build("office");
@@ -72,11 +76,14 @@ export function cityPlaytest(days = 3, opts: { sessions?: number; sessionMin?: n
     if (sale && (goal?.kind === "land")) build("land", sale.id);
     // (Saving a builder for the district Pip asks for.)
     if (goal?.kind === "land" && sale) return levelsAndManagers(goal, sale);
-    const lot = lots.find(k => propLevel(s, k) === 0 && !propBlock(s, k));
-    if (lot && (goal?.kind === "builds" || s.tycoon.coins > buildPrice(s, "home", lot, now) * 3)) build("home", lot);
-    const home = [...keys, ...lots].filter(k => !propBlock(s, k) && propLevel(s, k) >= 1).sort((a, b) => propLevel(s, a) - propLevel(s, b))[0];
-    if (home && (goal?.kind === "builds" || s.tycoon.coins > buildPrice(s, "home", home, now) * 3)) build("home", home);
+    buildHomes(wantsHomes);
     levelsAndManagers(goal, sale);
+  };
+  const buildHomes = (wanted: boolean) => {
+    const lot = lots.find(k => propLevel(s, k) === 0 && !propBlock(s, k));
+    if (lot && (wanted || s.tycoon.coins > buildPrice(s, "home", lot, now) * 3)) build("home", lot);
+    const home = [...keys, ...lots].filter(k => !propBlock(s, k) && propLevel(s, k) >= 1).sort((a, b) => propLevel(s, a) - propLevel(s, b))[0];
+    if (home && (wanted || s.tycoon.coins > buildPrice(s, "home", home, now) * 3)) build("home", home);
   };
   const levelsAndManagers = (goal: ReturnType<typeof CHAPTERS[number]["goals"]["find"]>, sale: ReturnType<typeof landOnSale>) => {
     for (let g = 0; g < 400; g++) {

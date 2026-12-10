@@ -1,0 +1,177 @@
+/* ==========================================================================
+   UI polish (r13): the HUD, cards and sheets as one mobile-game kit.
+   Loaded after look.css (main.ts), so these win over the older rounds' rules they name.
+
+   - Icons: one style everywhere (ui/icons.ts: rounded, outlined in ink, two-tone gradient
+     fills). The Build shop's shelves, chips and card rows draw them in place of emoji; the
+     bottom bar's line icons get the same two tones (a soft fill under the stroke).
+   - Buttons, three steps: primary (pink, one per card, for the action), secondary (white,
+     ink text: Close, Later), tertiary (a tinted row button). A card that only closes says so
+     quietly (ui/mayor.ts).
+   - Numbers: tabular figures, so counting money doesn't jitter; crystals count up with a
+     bump (ui/hudnums.ts).
+   - Text: hints are at least --c-ink-3 (AA, 4.5:1, on white and on the lavender ground);
+     tap targets are 44px, with an invisible ring where the drawn button is smaller.
+   ========================================================================== */
+:root {
+  --c-ink-3: #574f87;
+  --c-hint: #5d5590;
+  --c-gold-ink: #8a4b00;
+  --c-green-ink: #11794a;
+  --sh-press: 0 1px 0 rgba(36, 27, 77, 0.12);
+}
+
+/* ---- 1. Icons ---- */
+/* The bottom bar: a soft tone under each line icon; the open tab's fills in gold. */
+#tcy-bar > button svg .nf { fill: currentColor; stroke: none; opacity: 0.3; transition: opacity var(--t-small, 0.2s), fill var(--t-small, 0.2s); }
+#tcy-bar > button.on:not(.tcy-build) svg .nf { fill: #ffe27a; opacity: 0.95; }
+#tcy-bar > .tcy-build svg .nf { fill: #fff; opacity: 0.32; }
+/* The Build shop's shelves and rows: drawn icons, a touch bigger than the emoji were. */
+.bs-tab .bs-tab-ico svg.ic { width: 24px; height: 24px; vertical-align: 0; filter: drop-shadow(0 1px 0 rgba(42, 18, 112, 0.12)); }
+.bs-tab .bs-tab-ico { height: 24px; display: grid; place-items: center; }
+.tcy-mode .mode-ico svg.ic { width: 30px; height: 30px; vertical-align: 0; }
+.tcy-mode.small .mode-ico svg.ic { width: 24px; height: 24px; }
+#tycity .tcy-needs .nd-ico svg.ic { width: 20px; height: 20px; vertical-align: 0; }
+.card-ico svg.ic, .mode-ico svg.ic, .nd-ico svg.ic { filter: drop-shadow(0 1px 1px rgba(42, 18, 112, 0.16)); }
+
+/* ---- 2. Numbers ---- */
+#tcy-coins, #tcy-gems-n, #tcy-rate, #tycity :is(.tcy-builds, .tcy-happy) b, .tcy-mode .mode-price, #tycity .card-stat b, #tcy-card .bc-lv b, .lr-cnt { font-variant-numeric: tabular-nums; }
+#tcy-gems-n { display: inline-block; }
+#tcy-gems-n.num-bump { animation: num-bump 0.46s var(--ease-pop, ease-out); }
+@keyframes num-bump { 0% { transform: scale(1); } 35% { transform: scale(1.24); color: #fff3a6; } 100% { transform: scale(1); } }
+
+/* ---- 3. HUD ---- */
+/* The chips on the right: 44px pills (a whole thumb), one 8px step apart. */
+#tycity :is(.tcy-builds, .tcy-happy) { height: 44px; padding: 0 14px 0 8px; }
+#tycity .tcy-builds .bc-ico { width: 28px; height: 28px; }
+#tycity .tcy-happy span { font-size: 19px; }
+#tycity .tcy-happy { top: calc(var(--hud-row) + 52px); }
+#tcy-events .golden-chip { position: relative; }
+#tcy-events .golden-chip::before { content: ""; position: absolute; inset: -6px; }
+#tycity:has(.tcy-builds[hidden]) .tcy-happy { top: var(--hud-row); }
+#tycity :is(.tcy-builds, .tcy-happy, .tcy-needs):active { transform: scale(0.96); transition: transform var(--t-press, 70ms) var(--ease-out, ease-out); }
+#tycity :is(.tcy-builds, .tcy-happy, .tcy-needs) { transition: transform var(--t-release, 240ms) var(--ease-spring, ease-out); }
+/* The crystals: a 44px tap. */
+#tycity #tcy-top .tcy-gems { position: relative; }
+#tycity #tcy-top .tcy-gems::before { content: ""; position: absolute; inset: -4px; border-radius: 999px; }
+/* The next step at the bottom: 44px. */
+#tycity .tcy-next { min-height: 44px; }
+
+/* ---- 4. Cards ---- */
+/* Sub-titles under a card's name (a home's class, "Empty lot", "Part of Pipton"): readable amber. */
+#tycity .card-name small { color: var(--c-gold-ink); }
+/* A card's close: 34px drawn, 46px to tap. */
+.card-x { position: relative; }
+.card-x::before { content: ""; position: absolute; inset: -6px; border-radius: 16px; }
+#tcy-card .bc-paint::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+/* Stat tiles: readable labels, and a lone stat (a sight's "City") spans the row, so a long
+   rank name ("Metropolis") isn't cut. */
+#tycity .card-stat small, .card-stats small { color: var(--c-hint); }
+#tycity .card-stat:only-child { grid-column: 1 / -1; }
+#tycity .card-stat.money b { color: var(--c-green-ink); }
+#tcy-card .bc-lv small { color: var(--c-hint); }
+
+/* Mayor-style cards (City Hall, residents, a resident): rows in the reading face. */
+#mayor.res-card .mayor-goals li.rs-row { font: 800 14px/1.25 var(--ui); letter-spacing: 0; text-transform: none; color: var(--c-ink); background: #fff; box-shadow: var(--sh-1); }
+#mayor.res-card .mayor-goals li.rs-row.mem { background: #fff6f8; }
+#mayor.res-card .mayor-goals li.rs-row em { font: 700 12.5px/1.3 var(--ui); font-style: normal; color: var(--c-ink-3); }
+/* The list comes in one row after another. */
+#mayor:not([hidden]):is(.res-town, .res-card) .mayor-goals > li { animation: row-in 0.32s var(--ease-out, ease-out) backwards; }
+#mayor:not([hidden]):is(.res-town, .res-card) .mayor-goals > li:nth-child(2) { animation-delay: 0.035s; }
+#mayor:not([hidden]):is(.res-town, .res-card) .mayor-goals > li:nth-child(3) { animation-delay: 0.07s; }
+#mayor:not([hidden]):is(.res-town, .res-card) .mayor-goals > li:nth-child(4) { animation-delay: 0.1s; }
+#mayor:not([hidden]):is(.res-town, .res-card) .mayor-goals > li:nth-child(n+5) { animation-delay: 0.13s; }
+@keyframes row-in { from { opacity: 0; transform: translateY(10px); } }
+/* The quiet button: white, ink text, no glow (a card that only closes). */
+#mayor #mayor-ok.btn-secondary { text-shadow: none; }
+#mayor #mayor-ok.btn-secondary::after { content: none; }
+
+/* ---- 5. Build shop ---- */
+/* A price the town can't pay yet: a calm lavender pill, still readable (was white on grey). */
+.tcy-mode.short .mode-price { color: #4a3f86; background: linear-gradient(180deg, #efeafd, #e2dbfa); box-shadow: 0 3px 0 #c6bdee; text-shadow: none; }
+.tcy-mode.short .mode-price svg { opacity: 0.85; }
+.tcy-mode .mode-lock { color: #4f4785; }
+/* (The lock pill keeps its width: a shared rule let it shrink, and "Lv 15" ran out of the row.) */
+#tcy-modes .tcy-mode > span.mode-lock { flex: none; min-width: max-content; }
+
+/* ---- 6. Segmented controls and "Got it": 44px to tap ---- */
+.page-intro button { min-height: 44px; }
+.modal .seg button { min-height: 44px; }
+#tcy-card .bc-amt button { position: relative; }
+#tcy-card .bc-amt button::before { content: ""; position: absolute; inset: -7px 0; }
+
+/* ---- 7. Sheets: hints AA on the lavender ground ---- */
+.sheet .sheet-sub, .sheet .sheet-note, .sheet-sub { color: var(--c-hint); }
+
+/* ---- 8. Contrast: every hint and label at least 4.5:1 (found with a page audit) ---- */
+/* Sheet hints: the shared muted inks, one step darker. */
+.modal > .sheet, body:is(.tabs-open, .tabs-closing) .modal.tab-page { --pg-muted: #5d5590; }
+.modal, .dialog { --muted: #555b84; }
+.bs-note, .ev-step small, .spin-entry small { color: var(--c-hint); }
+.bs-cnt small { color: var(--c-hint); font-family: var(--ui); }
+.bs-classes em { color: var(--c-green-ink); }
+.bs-cl-lv, .bs-tab.on { background: linear-gradient(160deg, #6f44f0, #5228d8); }
+.bs-item small { color: var(--c-green-ink); }
+.lr-tile .lr-cnt, .lr-tile.full small { color: #625a8c; font-family: var(--ui); }
+.lr-tile small { font-family: var(--ui); }
+.lr-tile.home small { color: #9a5600; } .lr-tile.park small { color: var(--c-green-ink); } .lr-tile.shop small { color: #2457b8; }
+.mayor-goal small { color: #5a3fe0; }
+#shop .sf-bonus, #shop h3 .sub-count { color: var(--c-green-ink); }
+#toast.toast-good { --tb: #0b7a52; }
+#toast.toast-money { --tb: #13804a; }
+#toast.toast-gold { --tb: #9a5600; }
+/* Money on green: the buy pills are a deeper green, so white figures read (was 1.9:1). */
+.tcy-mode .mode-price, .bs-item .bs-item-price { background: linear-gradient(180deg, #15824a, #0f6f3c); box-shadow: 0 3px 0 #0b5e35; text-shadow: 0 1px 0 rgba(0, 40, 20, 0.35); }
+.bs-item.short .bs-item-price { color: #4a3f86; background: linear-gradient(180deg, #efeafd, #e2dbfa); box-shadow: 0 2px 0 #c6bdee; text-shadow: none; }
+/* The business card: its earnings line in the reading face, a readable green. */
+#tcy-card :is(.bc-money small, .bc-meta) { font-family: var(--ui); color: var(--c-green-ink); }
+#tcy-card .bc-tile small { font-family: var(--ui); color: var(--c-hint); }
+#tcy-card .bc-tile.done small { color: var(--c-green-ink); }
+#tcy-card .bc-title :is(b, small) { text-shadow: 0 1px 0 rgba(60, 20, 0, 0.28), 0 1px 6px rgba(60, 20, 0, 0.35); }
+/* A card's main button that can't be pressed yet (City Hall too low, short of cash): a calm
+   lavender with ink text instead of white on grey. */
+#tcy-card .card-main.short { background: linear-gradient(180deg, #ece6ff, #ddd4fb); box-shadow: 0 4px 0 #bfb3ee; }
+#tcy-card .card-main.short :is(b, small) { color: #3f3478; text-shadow: none; }
+/* The HUD help button and the purple pills: a deeper violet. */
+#tycity #tcy-top .tcy-help { background: linear-gradient(180deg, #7a4cff, #5228d8) !important; }
+/* Names on Pip's cards: deeper pink and green. */
+body.city-game #mayor #mayor-name { color: #d62f6e; }
+#mayor.neighbour #mayor-name { color: var(--c-green-ink) !important; }
+/* The town-moment chip: a deeper coral, so its white lines read; the reading face. */
+.mo-chip { background: linear-gradient(135deg, #c43a24, #ac2a62); }
+.mo-chip :is(b, small, .mo-time) { font-family: var(--ui); }
+.mo-chip small { opacity: 1; }
+/* Company sheet: the business stats' labels and the buy row's small print. */
+body:is(.tabs-open, .tabs-closing) #tycoon .room-stats small { color: var(--c-hint); }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-auto { background: linear-gradient(180deg, #15824a, #0f6f3c); }
+/* Tabs and segmented controls: unselected labels in the darker hint ink. */
+.tab-seg button:not(.on), .ty-tabs button:not([aria-selected="true"]), .modal .seg.tabs button:not([aria-selected="true"]), .ty-amount button:not([aria-checked="true"]) { color: #4f4787; }
+.tab-seg button.on, .ty-amount button[aria-checked="true"], .modal .seg.tabs button[aria-selected="true"] small { text-shadow: 0 1px 1px rgba(40, 10, 90, 0.35); }
+/* Shop buttons and feedback: 44px to tap. */
+#shop .buy.p-gem, body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy { min-height: 44px !important; }
+#shop .buy.p-gem:not(:disabled) { background: linear-gradient(180deg, #7146f5, #5228d8) !important; }
+.modal .seg.tabs button:not([aria-selected="true"]), .ty-tabs button:not([aria-selected="true"]) { color: #4f4787 !important; }
+.ty-tabs button:not([aria-selected="true"]) > span { color: #4f4787 !important; }
+.modal .seg.tabs button[aria-selected="true"], .ty-tabs button[aria-selected="true"], .tab-seg button.on { background: linear-gradient(135deg, #5a2fe8, #8f35c0) !important; }
+body:is(.tabs-open, .tabs-closing) #tycoon .room-bar .ty-buy small em { color: #fff6c8; }
+/* Identity choices: each one's colour a step deeper under its white "Choose". */
+.id-card .id-go { background: linear-gradient(180deg, color-mix(in srgb, var(--ida) 80%, #000), color-mix(in srgb, var(--ida) 62%, #000)); }
+#feedback-me { min-height: 44px; }
+
+/* ---- 9. A narrow phone (320px) ---- */
+@media (max-width: 359px) {
+  /* The Build shop's shelves: still 44px wide each (the row scrolls if it must). */
+  .bs-tab { min-width: 44px; padding-left: 2px; padding-right: 2px; }
+  /* A shelf's header: the picture goes, so its line isn't squeezed to a word a line. */
+  .bs-hero .bs-art { display: none; }
+  .bs-cnt small { white-space: normal; max-width: 64px; text-align: center; }
+  /* A card's main button: one size down, so "City Hall Lv 15" doesn't stack four lines. */
+  #tcy-card .card-main b { font-size: 14px; }
+  #tcy-card .card-main small { font-size: 10.5px; }
+}
+
+/* ---- Less motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  #tcy-gems-n.num-bump, #mayor .mayor-goals > li { animation: none !important; }
+}
+html.still :is(#tcy-gems-n.num-bump, #mayor .mayor-goals > li) { animation: none !important; }

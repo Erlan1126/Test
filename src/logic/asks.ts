@@ -11,6 +11,9 @@ import { BUSINESSES, PAY_K } from "../data/tycoon";
 import type { SaveData } from "./save";
 import { costOf, earn, levelOf, perSecond, unlockedBusiness } from "./tycoon";
 import { isLot, lotsAllowed, lotsBuilt, propBlock, propLevel, propsOpen } from "./props";
+import { capRoom } from "./caps";
+import { freeLots } from "./purpose";
+import { HAS_CITY } from "../edition";
 
 export type AskKind = "grow" | "shop" | "more" | "home";
 export interface Ask {
@@ -68,7 +71,8 @@ export function newAsk(s: SaveData, homes: string[], now = Date.now(), rnd = Mat
   const owned = BUSINESSES.filter((b, i) => i < 10 && levelOf(s, b.id) > 0 && !st.list.some(a => a.biz === b.id));
   if (owned.length) { const b = owned[Math.floor(rnd() * owned.length) % owned.length], lv = levelOf(s, b.id); options.push({ kind: "more", biz: b.id, target: (Math.floor(lv / 10) + 1) * 10 + 5, from: 0, crystals: 3 }); }
   // A home for our friends: an empty lot City Hall allows.
-  if (lotsBuilt(s) < lotsAllowed(s) && !st.list.some(a => a.kind === "home")) options.push({ kind: "home", biz: "", target: 1, from: lotsBuilt(s), crystals: 5 });
+  // (In the city, a home needs room under City Hall's limit for homes, logic/caps.ts, and an empty lot.)
+  if ((HAS_CITY ? capRoom(s, "home") && freeLots(s).length > 0 : lotsBuilt(s) < lotsAllowed(s)) && !st.list.some(a => a.kind === "home")) options.push({ kind: "home", biz: "", target: 1, from: lotsBuilt(s), crystals: 5 });
   if (!options.length) return null;
   const o = options[Math.floor(rnd() * options.length) % options.length];
   const a: Ask = { ...o, home, at: now };
