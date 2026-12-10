@@ -1,6 +1,15 @@
 // Spanish (neutral Latin American, informal "tú"). Keys are the English text; anything
 // missing here shows in English. Keep every {placeholder} from the key.
 export const ES: Record<string, string> = {
+  // Skyrise's first-tower results card (logic/firstpayoff.ts).
+  "{n} person moved into {city}": "{n} persona se mudó a {city}",
+  "{n} people moved into {city}": "{n} personas se mudaron a {city}",
+  "No one moved into {city} this time": "Esta vez nadie se mudó a {city}",
+  "Zephyr: {city}'s first neighbors! Build again and more will follow.": "Zephyr: ¡Los primeros vecinos de {city}! Construye otra vez y llegarán más.",
+  "Zephyr: Land a few floors and people will move in.": "Zephyr: Coloca unos pisos y la gente se mudará.",
+  "Next: {goal}": "Siguiente: {goal}",
+  " (best {n} m)": " (récord {n} m)",
+  " ({n} so far)": " ({n} hasta ahora)",
   // Town identity (logic/identity.ts, ui/identityui.ts).
   "Town identity": "Identidad del pueblo",
   "Change direction": "Cambiar de rumbo",

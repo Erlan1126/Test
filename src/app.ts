@@ -1,6 +1,7 @@
 // The game controller: screens, input, the frame loop, and turning drops into effects.
 import { isleNow } from "./logic/isles";
 import { HOVER, bigWord, swayKick } from "./logic/feel";
+import { firstPayoffDue, nextTowerGoal } from "./logic/firstpayoff";
 import { setIsleSkin } from "./data/isles";
 import { LAND } from "./data/land";
 import { landOnSale } from "./logic/land";
@@ -289,6 +290,8 @@ export class App implements DailyHost {
   private ghostAhead = false;
   /** What the finished tower added to the city, for the results card's count-up. */
   private cityGain: { before: number; people: number; district: string } | null = null;
+  /** This results card is a new player's first finished tower (shown once: firstpayoff.ts). */
+  private firstPayoff = false;
   private countTimer = 0;
   /** A landmark just passed, shown on the progress bar until `until`. */
   private passed: { name: string; until: number } | null = null;
@@ -984,7 +987,10 @@ export class App implements DailyHost {
       $<HTMLDetailsElement>("cloud").open = true;
       $("restore-box").focus();
     });
-    $("again").addEventListener("click", () => this.start(this.mode, this.challenge?.id));
+    $("again").addEventListener("click", () => {
+      if (this.firstPayoff) track("first_results_again", { people: this.cityGain?.people ?? 0 });
+      this.start(this.mode, this.challenge?.id);
+    });
     $("next-challenge").addEventListener("click", () => {
       const next = nextChallenge(this.save);
       if (next) this.start("challenge", next.id);
@@ -1128,6 +1134,7 @@ export class App implements DailyHost {
   }
 
   private start(mode: Mode, challengeId?: string): void {
+    this.firstPayoff = false;
     this.tycoon.exitCity();
     clearTimeout(this.evolveTimer);
     const evo = document.getElementById("evolve");
@@ -1406,6 +1413,9 @@ export class App implements DailyHost {
     const district = currentTheme(this.save), people = peopleFrom(run.score, this.mode === "zen");
     this.cityGain = { before: this.save.population, people, district: district.name };
     this.save.lastTower = { f: run.floors, m: run.meters, p: people, d: district.id };
+    // A new player's first tower: its card says what it changed in Cloudreach, once per save.
+    this.firstPayoff = firstPayoffDue(this.save, this.mode, !!this.challenge, HAS_CITY);
+    if (this.firstPayoff) this.save.firstPayoff = true;
     if (people > 0) {
       const opened = addPopulation(this.save, people);
       // (The card's '+N residents' line shows the move into the city.)
@@ -2526,6 +2536,20 @@ export class App implements DailyHost {
   /** "+1,340 residents" and the city total counting up from before the tower to after. */
   private showCityGain(): void {
     const g = this.cityGain, el = $("over-city");
+    el.classList.toggle("first", this.firstPayoff);
+    if (this.firstPayoff && g) {
+      // The first tower: how many people it actually moved into the city (the population it
+      // was awarded), in words, with Zephyr's word on it. Nothing to count up.
+      cancelAnimationFrame(this.countTimer);
+      el.hidden = false;
+      el.classList.add("done");
+      const moved = g.people > 0
+        ? tn(g.people, "{n} person moved into {city}", "{n} people moved into {city}", { n: fmt(g.people), city: t(CITY_NAME) })
+        : t("No one moved into {city} this time", { city: t(CITY_NAME) });
+      const zephyr = g.people > 0 ? t("Zephyr: {city}'s first neighbors! Build again and more will follow.", { city: t(CITY_NAME) }) : t("Zephyr: Land a few floors and people will move in.");
+      el.innerHTML = `<span class="gain">${esc(moved)}</span><span class="zephyr">${esc(zephyr)}</span>`;
+      return;
+    }
     el.hidden = !g || g.people <= 0;
     if (!g || g.people <= 0) return;
     const after = g.before + g.people;
@@ -2633,8 +2657,11 @@ export class App implements DailyHost {
     rewards.hidden = !kids.length;
 
     const near = $("over-near");
-    near.hidden = !o.near || !!c;
-    near.textContent = o.near;
+    // The first tower's card names one next target: the Cloudreach plan's next tower goal.
+    const goal = this.firstPayoff ? nextTowerGoal(save) : null;
+    const nearText = this.firstPayoff ? (goal ? t("Next: {goal}", { goal: t(goal.goal.text, { n: goal.goal.need }) }) + (goal.goal.kind === "height" ? t(" (best {n} m)", { n: goal.have }) : t(" ({n} so far)", { n: goal.have })) : "") : o.near;
+    near.hidden = !nearText || !!c;
+    near.textContent = nearText;
     $("xp-level").textContent = t("Builder level {n}", { n: o.xp.level });
     $("xp-gain").textContent = `+${o.xp.gained} XP${sim.cfg.xpMultiplier && sim.cfg.xpMultiplier > 1 ? ` (x${sim.cfg.xpMultiplier})` : ""}`;
     // Your title and how close the next one is.
@@ -2683,7 +2710,8 @@ export class App implements DailyHost {
     // A new player's first towers: a simpler card (the level bar, extra rewards and sharing
     // come once the loop is known).
     document.body.classList.toggle("simple-results", save.profile.towers <= 3 && mode !== "challenge");
-    const go = $("go-town"), dest = mode === "challenge" ? "" : this.overDest;
+    document.body.classList.toggle("first-payoff", this.firstPayoff);
+    const go = $("go-town"), dest = mode === "challenge" || this.firstPayoff ? "" : this.overDest;
     go.hidden = !dest;
     if (dest) {
       go.textContent = dest === "tower" ? t("See my tower in Skyhaven") : dest === "terrace" ? t("Open my café terrace") : dest === "project" ? t("See it in your block") : t("See my café");
