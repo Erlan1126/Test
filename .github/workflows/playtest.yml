@@ -1,7 +1,8 @@
 # Public playtest links for strangers (Alejandro approved Dec 9 2026, on the studio's Cloudflare):
-# builds Lumen Rush (main) and Skyrise (claude/new-session-klw8t6) and serves both from one free
-# Cloudflare Worker with static assets, at https://play.erlanstudios.workers.dev/ :
-#   /lumen-rush/   Lumen Rush       /skyrise/   Skyrise
+# builds Skyrise (claude/new-session-klw8t6) and serves it from one free Cloudflare Worker with
+# static assets, at https://play.erlanstudios.workers.dev/skyrise/ .
+# Lumen Rush is NOT public (Alejandro, Dec 10 2026: keep the flagship's idea private). The old
+# /lumen-rush/ address redirects to the landing page.
 # Pages are kept out of search results (X-Robots-Tag: noindex). Testers send notes from each
 # game's Settings > Send feedback; they arrive on the report server (Diagnostics workflow).
 name: Playtest links
@@ -24,8 +25,6 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: self }
       - uses: actions/checkout@v4
-        with: { ref: main, path: lumen }
-      - uses: actions/checkout@v4
         with: { ref: claude/new-session-klw8t6, path: sky }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -34,12 +33,12 @@ jobs:
         run: npm ci --no-audit --no-fund && npx vite build --mode skyrise
       - name: Put the site together
         run: |
-          mkdir -p site/lumen-rush site/skyrise
-          cp -r lumen/echo lumen/echo-icon.svg lumen/echo-icon-192.png lumen/echo-icon-512.png lumen/echo-apple-touch-icon.png lumen/echo.webmanifest lumen/lumen-rush-privacy.html site/lumen-rush/
-          cp lumen/echo.html site/lumen-rush/index.html
+          mkdir -p site/skyrise
           cp -r sky/dist/. site/skyrise/
           cp self/tools/playtest-index.html site/index.html
           printf '/*\n  X-Robots-Tag: noindex\n' > site/_headers
+          printf '/lumen-rush /  302\n/lumen-rush/* /  302\n' > site/_redirects
+          if find site -iname '*lumen*' -o -iname 'echo*' | grep -q .; then echo "Lumen Rush must not be public"; exit 1; fi
           printf '{ "name": "play", "compatibility_date": "2026-12-01", "assets": { "directory": "./site" }, "workers_dev": true }\n' > wrangler.jsonc
           du -sh site
       - name: Upload to Cloudflare
