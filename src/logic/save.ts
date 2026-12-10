@@ -250,6 +250,9 @@ export interface SaveData {
   history: RunRecord[];
   settings: Settings;
   tutorialDone: boolean;
+  /** Skyrise: the first finished tower's results card ("N people moved into Cloudreach") has
+   *  been shown. It shows once (logic/firstpayoff.ts). */
+  firstPayoff: boolean;
   /** Features whose "New" badge has been seen. */
   seenFeatures: string[];
   /** Days in a row with at least one tower. */
@@ -359,6 +362,7 @@ export function defaultSave(): SaveData {
     history: [],
     settings: { sound: true, music: true, vibrate: true, quality: "auto", autoLow: false, gfx: GFX, flat: false, lang: "auto", sky: "auto", saver: false, colorblind: false, bigText: false, oneHand: false, still: false },
     tutorialDone: false,
+    firstPayoff: false,
     seenFeatures: [],
     streak: { count: 0, best: 0, last: "", freezes: 0, freezeWeek: -1, claimed: [] },
     rent: { last: 0 },
@@ -539,6 +543,8 @@ export function normalize(raw: unknown): SaveData {
       still: bool(set.still, false),
     },
     tutorialDone: bool(r.tutorialDone, false),
+    // (A save from before it existed that already has a tower never gets it.)
+    firstPayoff: bool(r.firstPayoff, int(obj(r.profile).towers, 0) > 0),
     seenFeatures: strList(r.seenFeatures),
     streak: {
       count: int(st.count, 0), best: int(st.best, 0), last: str(st.last, ""),

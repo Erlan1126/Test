@@ -5348,3 +5348,10 @@ body.city-game #shop .sheet-top { background: linear-gradient(180deg, #fde9f2, #
 /* A calmer HUD while building (see updateHud): the caption under the count fades away. */
 .people-label { transition: opacity 0.6s ease; }
 #hud.quiet .people-label { opacity: 0; }
+
+/* A new player's first tower (App.showCityGain): what it changed in the city, said big, with
+   Zephyr's word under it; Build again is the one big button. */
+#over-city.first { flex-direction: column; gap: 4px; }
+#over-city.first .gain { font-size: 17px; padding: 6px 14px; }
+#over-city.first .zephyr { font-size: 13px; font-weight: 700; color: #646a92; max-width: 300px; text-align: center; line-height: 1.3; }
+body.first-payoff #over-actions #again { grid-column: 1 / -1; min-height: 56px; font-size: 19px; }
