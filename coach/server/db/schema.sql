@@ -67,3 +67,10 @@ create table if not exists feedback (
   created_at timestamptz not null default now()
 );
 create index if not exists feedback_created_idx on feedback (created_at desc);
+
+-- Sately 4: the phone sends an id with each meal and log it saves offline, so a retry after a lost
+-- answer never logs the same thing twice.
+alter table meals add column if not exists client_id text;
+alter table logs add column if not exists client_id text;
+create unique index if not exists meals_user_client_idx on meals (user_id, client_id) where client_id is not null;
+create unique index if not exists logs_user_client_idx on logs (user_id, client_id) where client_id is not null;

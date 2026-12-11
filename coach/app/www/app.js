@@ -115,15 +115,18 @@ async function api(path, opts = {}) {
 const NEW_KINDS = new Set(["weight", "waist", "strength"]);
 async function saveOutbox() { if (state.uid) await store.put(K("outbox"), state.outbox); }
 /** POST a log or a one-tap meal. If it can't reach the server it is kept on the phone and sent later. */
-async function send(path, body) {
+async function send(path, body0) {
   state.hist = null;
+  // One id per item, sent every time, so the server keeps it once however often it is retried.
+  const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const body = { ...body0, client_id: id };
   try { return await api(path, { body }); }
   catch (e) {
     if (e.quiet) throw e;
     const keep = e.offline || (e.status === 400 && (NEW_KINDS.has(body.kind) || body.quick));
     if (!keep) throw e;
     if (!state.uid) throw e;
-    const item = { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, path, body };
+    const item = { id, path, body };
     state.outbox.push(item); await saveOutbox();
     return { id: item.id, local: true, ...(body.quick || {}) };
   }
@@ -141,7 +144,11 @@ async function sync() {
   syncing = (async () => {
     for (const item of [...state.outbox]) {
       if (state.uid !== uid) return; // signed out mid-sync: stop
-      try { await api(item.path, { body: item.body }); state.outbox = state.outbox.filter((i) => i.id !== item.id); }
+      try {
+        await api(item.path, { body: { ...item.body, client_id: item.body.client_id || item.id } });
+        state.outbox = state.outbox.filter((i) => i.id !== item.id);
+        if (state.uid === uid) await saveOutbox(); // after each item, so a closed app resends as little as possible
+      }
       catch (e) {
         if (e.offline) break;
         // The server will never accept this one: drop it instead of retrying forever.

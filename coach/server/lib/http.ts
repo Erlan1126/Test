@@ -42,3 +42,7 @@ export async function body<T>(req: Request, schema: { safeParse: (v: unknown) =>
 /** Database ids are uuids. Anything else can't exist, so answer 404 instead of letting Postgres fail the cast (500). */
 export const isId = (id: unknown): id is string =>
   typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+/** The phone's id for an item it may send more than once (offline retries). */
+export const clientId = (v: unknown): string | null =>
+  typeof v === "string" && /^[A-Za-z0-9_-]{6,64}$/.test(v) ? v : null;

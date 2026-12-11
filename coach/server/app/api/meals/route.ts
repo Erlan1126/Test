@@ -4,7 +4,7 @@ import { requireUser, HttpError } from "@/lib/auth.ts";
 import { withCheck } from "@/lib/checks.ts";
 import { analyzeMeal } from "@/lib/ai.ts";
 import { Day } from "@/lib/nutrition.ts";
-import { handle, preflight, body } from "@/lib/http.ts";
+import { handle, preflight, body, clientId } from "@/lib/http.ts";
 
 const Body = z.object({
   day: Day,
@@ -12,6 +12,7 @@ const Body = z.object({
   image: z.string().max(1_500_000).regex(/^[A-Za-z0-9+/=]+$/, "Bad photo.").optional(),
   text: z.string().trim().max(500).optional(),
   // One-tap foods with known label values: no AI, and no free check used.
+  client_id: z.string().optional(),
   quick: z.object({ name: z.string().trim().min(1).max(80), protein_g: z.number().min(0).max(300), fiber_g: z.number().min(0).max(100), calories: z.number().int().min(0).max(5000) }).optional(),
 }).refine((b) => b.image || b.text || b.quick, "Add a photo or describe the meal.");
 
@@ -22,9 +23,11 @@ export const POST = handle(async (req) => {
   const b = await body(req, Body);
   if (b.quick) {
     const k = b.quick;
+    // Same client_id again (a retry whose first answer was lost): return the meal already saved.
     const [row] = await q<{ id: string }>(
-      "insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source) values ($1,$2,$3,$4,$5,$6,'','quick') returning id",
-      [u.id, b.day, k.name, k.protein_g, k.fiber_g, k.calories]);
+      `insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source, client_id) values ($1,$2,$3,$4,$5,$6,'','quick',$7)
+       on conflict (user_id, client_id) where client_id is not null do update set client_id = excluded.client_id returning id`,
+      [u.id, b.day, k.name, k.protein_g, k.fiber_g, k.calories, clientId(b.client_id)]);
     return { id: row.id, ...k, tip: "" };
   }
   // A free check is reserved before the AI call and given back if it fails or the photo isn't food.
