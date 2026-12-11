@@ -43,7 +43,7 @@ through the App Store pays for it. Owner: Erlen & Co. LLC. It ships on Alejandro
    Instagram `@sately`, TikTok `@satelyapp`. If the name ever changes, update `server/lib/brand.ts`,
    `app/www/config.js`, `app/capacitor.config.json`, `Info.plist`, the Xcode project and `codemagic.yaml`.
 2. **Server on Vercel:** new project from this repo, **Root Directory `coach/server`**. Add Neon Postgres
-   (sets `DATABASE_URL`), then run `npm run db:migrate` once with that URL. Set `ANTHROPIC_API_KEY`.
+   (sets `DATABASE_URL`), the schema is applied automatically on every Vercel build (`vercel-build` runs `scripts/migrate.mjs`, which is safe to repeat). Set `ANTHROPIC_API_KEY`.
 3. **App Store Connect:** register bundle id `com.erlenco.sately`. Create the app (iPhone only) and an
    auto-renewable subscription "Pro Monthly" at $9.99 with a 1-week free introductory offer.
    Privacy URL is `https://<server>/privacy`, Terms URL is `https://<server>/terms`.
