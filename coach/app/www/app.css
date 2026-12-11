@@ -485,6 +485,12 @@ button.toggle .chev{color:var(--ink-3);width:16px;height:16px}
 .checkin{margin-top:var(--s5)}
 .checkin .feel-label{margin-top:0}
 
+/* ---------- 15. Long unbroken text (QA): never wider than the phone ---------- */
+h1,h2,h3,p,li,td,label,.meal .n,.usual .un,.easy .scroller button,.list>*,.weekhead b,.toggle>span,.milestone b,.focus-text,.status,#toast{overflow-wrap:anywhere;min-width:0}
+.sheet,.sheet>.panel{max-width:100%;overflow-x:hidden}
+main{overflow-x:clip}
+.meal>div:first-child{min-width:0;flex:1}
+
 /* screen change: one quiet fade, no stagger, no movement */
 main>*{animation:fade var(--d-base) var(--ease-out) both}
 
