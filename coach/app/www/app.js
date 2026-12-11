@@ -680,7 +680,7 @@ async function today() {
   const doseCard = stopped() ? "" : pill() ? pillCard(t) : `<div class="card">
       <div class="weekhead"><b>${shotTitle}</b>
         ${t.shot ? `<span class="pill">${ic("check", "sm")}Logged</span>` : `<button class="small" id="shot">Log shot</button>`}</div>
-      <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` aria-label="Shot day"` : ""}>${d.shot ? ic("syringe", "sm") : d.n}</span></div>`).join("")}</div>
+      <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` aria-label="Shot day"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
       ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(shots).toLowerCase())}.</p>` : ""}
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : ""}
     </div>`;
