@@ -59,6 +59,8 @@ workflows:
       node: 22
       xcode: latest
     scripts:
+      - name: QA release gate must have passed on this commit (coach/qa)
+        script: bash scripts/require-qa-gate.sh
       - name: Install and copy the screens into the iPhone project
         script: |
           npm ci

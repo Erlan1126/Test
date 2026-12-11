@@ -1,0 +1,105 @@
+// Stand-ins for everything outside our code, so the gate never touches real accounts, real money
+// or the real AI:
+//   :4010  Anthropic Messages API + RevenueCat subscribers API (the server points at it by env)
+//   :5173  the iPhone app's screens (coach/app/www), with config.js pointed at the local server
+// Control endpoints (tests only): GET /__ai/requests, POST /__ai/reset, POST /__ai/config {delayMs},
+// POST /__rc/subscribe {id}, POST /__rc/unsubscribe {id}.
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const PORTS = { stub: 4010, app: 5173, server: Number(process.env.QA_SERVER_PORT || 3100) };
+const WWW = fileURLToPath(new URL("../../app/www/", import.meta.url));
+
+const aiRequests = [];
+let aiDelayMs = 0;
+const subscribed = new Set();
+
+const send = (res, status, data, headers = {}) => {
+  res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", ...headers });
+  res.end(typeof data === "string" ? data : JSON.stringify(data));
+};
+const readBody = (req) => new Promise((ok) => { let b = ""; req.on("data", (c) => (b += c)); req.on("end", () => { try { ok(JSON.parse(b || "{}")); } catch { ok({}); } }); });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** A fake Claude: deterministic answers shaped by the schema the server asked for. */
+function fakeClaude(body) {
+  const schema = JSON.stringify(body.output_config?.format?.schema || {});
+  const text = (body.messages?.[0]?.content && (typeof body.messages[0].content === "string" ? body.messages[0].content
+    : body.messages[0].content.filter((c) => c.type === "text").map((c) => c.text).join("\n"))) || "";
+  const hasImage = Array.isArray(body.messages?.[0]?.content) && body.messages[0].content.some((c) => c.type === "image");
+  let out;
+  if (schema.includes('"ideas"')) {
+    out = { ideas: [
+      { name: "Cottage cheese with pineapple", why: "Cool and mild, easy when nausea shows up.", protein_g: 24, fiber_g: 2, how: "One cup cottage cheese with a few pineapple chunks." },
+      { name: "Lentil soup with chicken sausage", why: "Closes most of today's fiber gap.", protein_g: 27, fiber_g: 12, how: "Warm a cup of lentil soup and slice in a cooked chicken sausage." },
+      { name: "Protein shake with chia", why: "Sipping is easier than chewing when appetite is low.", protein_g: 30, fiber_g: 6, how: "Ready-to-drink shake plus a tablespoon of chia." },
+    ] };
+  } else {
+    const note = /<note>([\s\S]*?)<\/note>/.exec(text)?.[1] || "";
+    const notFood = /\b(shoe|keyboard|not food)\b/i.test(note);
+    const heavy = /\b(fried|burger|pizza)\b/i.test(note);
+    out = notFood ? { is_food: false, name: "", protein_g: 0, fiber_g: 0, calories: 0, tip: "", gentle: true, gentle_note: "" }
+      : hasImage ? { is_food: true, name: "Grilled salmon, quinoa and broccoli", protein_g: 38, fiber_g: 8, calories: 540, tip: "Great protein. Small bites, and stop when you feel full.", gentle: true, gentle_note: "" }
+      : { is_food: true, name: note ? note.slice(0, 60).replace(/^./, (c) => c.toUpperCase()) : "Meal", protein_g: heavy ? 22 : 31, fiber_g: heavy ? 2 : 6, calories: heavy ? 820 : 430,
+          tip: "Add a side of greens for fiber.", gentle: !heavy, gentle_note: heavy ? "Fried and large, which can bring on nausea. Try a grilled version." : "" };
+  }
+  return { id: `msg_qa_${aiRequests.length}`, type: "message", role: "assistant", model: body.model, stop_reason: "end_turn", stop_sequence: null,
+    content: [{ type: "text", text: JSON.stringify(out) }], usage: { input_tokens: 10, output_tokens: 10 } };
+}
+
+export function startStubs() {
+  const stub = http.createServer(async (req, res) => {
+    const url = new URL(req.url, "http://x");
+    if (req.method === "OPTIONS") return send(res, 204, "");
+    if (url.pathname === "/v1/messages" && req.method === "POST") {
+      const body = await readBody(req);
+      aiRequests.push({ at: Date.now(), body });
+      if (aiDelayMs) await wait(aiDelayMs);
+      return send(res, 200, fakeClaude(body));
+    }
+    const sub = /^\/v1\/subscribers\/(.+)$/.exec(url.pathname);
+    if (sub) {
+      const id = decodeURIComponent(sub[1]);
+      const ent = subscribed.has(id) ? { pro: { expires_date: new Date(Date.now() + 7 * 864e5).toISOString() } } : {};
+      return send(res, 200, { subscriber: { entitlements: ent } });
+    }
+    if (url.pathname === "/__ai/requests") return send(res, 200, aiRequests);
+    if (url.pathname === "/__ai/reset") { aiRequests.length = 0; aiDelayMs = 0; return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__ai/config") { aiDelayMs = Number((await readBody(req)).delayMs || 0); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__rc/subscribe") { subscribed.add(String((await readBody(req)).id)); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__rc/unsubscribe") { subscribed.delete(String((await readBody(req)).id)); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/health") return send(res, 200, { ok: true });
+    send(res, 404, { error: "stub: unknown route " + url.pathname });
+  });
+
+  const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json" };
+  const app = http.createServer(async (req, res) => {
+    const path = new URL(req.url, "http://x").pathname;
+    if (path === "/config.js") {
+      // Same shape as the real config, but every address is local. The real file is read so new keys carry over.
+      const real = await readFile(join(WWW, "config.js"), "utf8");
+      const local = real.replace(/https:\/\/[a-z0-9.-]+\.vercel\.app\/api/g, `http://localhost:${PORTS.server}/api`)
+        .replace(/https:\/\/[a-z0-9.-]+\.vercel\.app/g, `http://localhost:${PORTS.server}`);
+      res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
+      return res.end(local);
+    }
+    const file = normalize(join(WWW, path === "/" ? "index.html" : path));
+    if (!file.startsWith(WWW)) { res.writeHead(403); return res.end(); }
+    try {
+      const data = await readFile(file);
+      res.writeHead(200, { "content-type": TYPES[extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      res.end(data);
+    } catch { res.writeHead(404); res.end("not found"); }
+  });
+
+  stub.listen(PORTS.stub, "127.0.0.1");
+  app.listen(PORTS.app, "127.0.0.1");
+  return { stub, app };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  startStubs();
+  console.log(`stubs on :${PORTS.stub}, app screens on :${PORTS.app}`);
+}

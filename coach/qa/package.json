@@ -1,0 +1,17 @@
+{
+  "name": "sately-qa",
+  "private": true,
+  "description": "Sately release gate: end-to-end journeys, screenshots, tap bot, accessibility and API tests. Nothing reaches TestFlight unless this passes.",
+  "type": "module",
+  "scripts": {
+    "stubs": "node harness/stubs.mjs",
+    "api": "node --test --test-concurrency=1 api/server.test.mjs",
+    "e2e": "playwright test",
+    "gate": "node harness/gate.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "pg": "^8.23.1"
+  }
+}
