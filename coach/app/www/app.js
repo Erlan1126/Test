@@ -931,6 +931,7 @@ async function progress() {
   const max = Math.max(g.protein, ...last14.map((d) => d.protein_g)) || 1;
   const hit = last14.filter((d) => d.protein_g >= g.protein).length;
   const garden = days.slice(-28);
+  const flowers = garden.filter((d) => d.protein_g >= g.protein).length;
   const pots = gardenPots(days, g.protein);
   const keep = keeping(ws), range = keepRange(ws), ms = keep ? maintainStatus(myWeights(), range) : null;
   screen.innerHTML = `<h1>Progress</h1>
@@ -947,7 +948,7 @@ async function progress() {
       <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
       ${ms.state === "above" ? `<p class="small hint">Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</p>` : ""}` : `<p class="small muted">Weigh in weekly and Sprout shows how often you stay in range.</p>`}
       <button class="ghost small" id="plan" style="margin-top:8px">My keep-it-off plan</button></div>` : ""}
-    <div class="card"><div class="weekhead"><b>Sprout's garden</b><span class="pill">${streak ? `${streak}-day protein streak` : "Plant your first flower"}</span></div>
+    <div class="card"><div class="weekhead"><b>Sprout's garden</b><span class="pill">${streak ? `${streak}-day protein streak` : flowers ? `${flowers} flower${flowers > 1 ? "s" : ""} so far` : "Plant your first flower"}</span></div>
       <p class="small muted">A flower for every protein day. Five in one week fills a pot: <b>${pots ? `${pots} pot${pots > 1 ? "s" : ""} grown 🪴` : "your first pot is waiting"}</b>.</p>
       <div class="garden">${garden.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : d.protein_g > 0 ? "some" : ""}" title="${d.day}">${d.protein_g >= g.protein ? FLOWER : d.protein_g > 0 ? SPROUTLING : ""}</div>`).join("")}</div>
       <div class="badges">${BADGES.map(([id, name, how]) => `<div class="badge ${got.has(id) ? "on" : ""}" title="${esc(how)}">${badgeIcon(id)}<b>${esc(name)}</b>${got.has(id) ? "" : `<small>${esc(how)}</small>`}</div>`).join("")}</div>
