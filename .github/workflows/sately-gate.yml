@@ -15,7 +15,8 @@ on:
         type: boolean
         default: false
 
-concurrency: { group: "sately-gate-${{ github.ref }}", cancel-in-progress: true }
+# Screenshot approval runs in its own group, so the gate run it starts at the end does not cancel it.
+concurrency: { group: "sately-gate-${{ github.ref }}-${{ inputs.update_screenshots && 'approve' || 'gate' }}", cancel-in-progress: true }
 
 jobs:
   gate:
