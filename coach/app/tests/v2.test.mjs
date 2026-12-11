@@ -163,3 +163,16 @@ test("Open Food Facts product to numbers", () => {
   assert.equal(offFood({ product_name: "Water", nutriments: {} }).per, null);
   assert.equal(offFood(null), null);
 });
+
+test("progress photos: index, order, pair", async () => {
+  const { addPhoto, dropPhoto, photoPair } = await import("../www/lib.js");
+  let l = addPhoto([], { id: "b", day: "2026-12-10", lb: 200 });
+  l = addPhoto(l, { id: "a", day: "2026-10-01", lb: 212.5 });
+  assert.deepEqual(l.map((x) => x.id), ["a", "b"]);
+  l = addPhoto(l, { id: "b", day: "2026-12-10", lb: 199 });
+  assert.equal(l.length, 2);
+  const p = photoPair(l);
+  assert.equal(p.days, 70); assert.equal(p.lost, 13.5);
+  assert.equal(photoPair(dropPhoto(l, "a")), null);
+  assert.equal(photoPair([{ id: "x", day: "2026-01-01" }, { id: "y", day: "2026-01-08" }]).lost, null);
+});

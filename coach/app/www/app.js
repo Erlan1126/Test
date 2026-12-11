@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
   sprout, sproutMood, sproutSays, weeklyLetter, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -120,7 +120,7 @@ async function history(force) {
 }
 
 // ---------- the user's settings beyond the basics ----------
-const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, pots: 0, book: {} };
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, pots: 0, book: {}, photos: [] };
 async function loadPrefs() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
   // The server is the source of truth once it knows these fields.
@@ -870,6 +870,12 @@ async function lookupBarcode(code) {
 }
 
 async function capture(source) {
+  const b64 = await pickImage(source);
+  if (b64) await sendMeal({ image: b64 }, "Sprout is reading your plate…");
+}
+
+// Camera or photo library → shrunk JPEG as base64 (null if cancelled).
+async function pickImage(source, max = 1024) {
   const opts = { quality: 70, targetWidth: 1024, targetHeight: 1024, correctOrientation: true };
   let b64;
   try {
@@ -879,26 +885,26 @@ async function capture(source) {
     let path;
     if (source === "camera") path = (await P.Camera.takePhoto(opts)).webPath;
     else path = (await P.Camera.chooseFromGallery({ ...opts, mediaType: 0, limit: 1, allowMultipleSelection: false })).results?.[0]?.webPath;
-    if (!path) return;
-    b64 = await shrink(path);
+    if (!path) return null;
+    b64 = await shrink(path, max);
   } catch (e) {
     if (/cancel/i.test(e?.message || "")) return;
     // Older plugin builds: fall back to the classic call.
     try {
       const photo = await P.Camera.getPhoto({ quality: 70, width: 1024, height: 1024, resultType: "base64", source: source === "camera" ? "CAMERA" : "PHOTOS", correctOrientation: true });
-      b64 = await shrink(`data:image/${photo.format || "jpeg"};base64,${photo.base64String}`);
+      b64 = await shrink(`data:image/${photo.format || "jpeg"};base64,${photo.base64String}`, max);
     } catch (e2) {
       if (!/cancel/i.test(e2?.message || "")) toast(`Couldn't open the ${source === "camera" ? "camera" : "photos"}: ${e2?.message || e?.message || "unknown error"}`);
-      return;
+      return null;
     }
   }
-  if (b64) await sendMeal({ image: b64 }, "Sprout is reading your plate…");
+  return b64 || null;
 }
 
-function pickFileInBrowser() {
+function pickFileInBrowser(max = 1024) {
   return new Promise((resolve) => {
     const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.capture = "environment";
-    i.onchange = () => { const f = i.files[0]; if (!f) return resolve(null); const r = new FileReader(); r.onload = async () => resolve(await shrink(r.result)); r.readAsDataURL(f); };
+    i.onchange = () => { const f = i.files[0]; if (!f) return resolve(null); const r = new FileReader(); r.onload = async () => resolve(await shrink(r.result, max)); r.readAsDataURL(f); };
     i.click();
   });
 }
@@ -1046,6 +1052,7 @@ async function progress() {
         ${ws.regain && !keep ? `<p class="small hint">Up a little from your low of ${ws.lowest} lb. Common, especially when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</p>` : ""}`
       : `<div class="stat"><div><b>Your weight trend</b><p class="small muted">Weigh in once a week and Sprout draws the line.</p></div><button class="small purple" id="weigh">Weigh in</button></div>`}
     </div>
+    ${photosCard()}
     ${keep ? `<div class="card"><div class="weekhead"><b>Keep it off</b><button class="link small" id="range">${range ? `${range.low}–${range.high} lb` : "Set range"}</button></div>
       ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${ms.over} lb above your range` : "Below your range"}</b></p>
       <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
@@ -1077,6 +1084,7 @@ async function progress() {
   $("#howlv")?.addEventListener("click", howLevels);
   $("#csv").onclick = exportCSV;
   $("#weigh").onclick = weighIn;
+  wirePhotos();
   $("#doc").onclick = () => {
     const text = doctorSummary(days.slice(-28), g, state.me.medication, { weight: ws, pattern: pattern.text });
     const panel = openSheet(`<h1>Summary for your doctor</h1><p class="small muted">Last 4 weeks.</p><textarea rows="10" readonly>${esc(text)}</textarea><button class="big" id="share" style="margin-top:10px">Share or copy</button>`);
@@ -1088,6 +1096,99 @@ async function progress() {
       } catch {}
     };
   };
+}
+
+// ---------- progress photos: saved on the phone only, never uploaded ----------
+const photoFiles = {
+  path: (id) => `photos/${id}.jpg`,
+  async save(id, b64) {
+    if (P.Filesystem && !DEMO) await P.Filesystem.writeFile({ path: this.path(id), data: b64, directory: "DATA", recursive: true });
+    else localStorage.setItem(`ph_${id}`, b64);
+  },
+  async load(id) {
+    try {
+      const b64 = P.Filesystem && !DEMO ? (await P.Filesystem.readFile({ path: this.path(id), directory: "DATA" })).data : localStorage.getItem(`ph_${id}`);
+      return b64 ? `data:image/jpeg;base64,${b64}` : null;
+    } catch { return null; }
+  },
+  async remove(id) {
+    try { if (P.Filesystem && !DEMO) await P.Filesystem.deleteFile({ path: this.path(id), directory: "DATA" }); else localStorage.removeItem(`ph_${id}`); } catch {}
+  },
+};
+const photoDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+function photosCard() {
+  const list = state.prefs.photos || [], last = list.slice(-4).reverse(), pair = photoPair(list);
+  return `<div class="card"><div class="weekhead"><b>Progress photos</b><span class="small muted">🔒 Only on this phone</span></div>
+    ${list.length ? `<div class="thumbs">${last.map((p) => `<button data-ph="${esc(p.id)}" aria-label="Photo from ${esc(photoDay(p.day))}"><img alt=""><span>${esc(photoDay(p.day).replace(/,? \d{4}$/, ""))}</span></button>`).join("")}</div>`
+      : `<p class="small muted">The scale misses a lot. Same spot, same light, once a month, and you'll see the change for yourself. Photos stay on this phone and are never uploaded.</p>`}
+    <div class="row" style="margin-top:10px"><button class="ghost small" id="addph">📷 Add a photo</button>${pair ? `<button class="small purple" id="cmp">Before and now</button>` : ""}</div></div>`;
+}
+
+function wirePhotos() {
+  for (const b of screen.querySelectorAll("[data-ph]")) {
+    photoFiles.load(b.dataset.ph).then((src) => { if (src) b.querySelector("img").src = src; });
+    b.onclick = () => viewPhoto(b.dataset.ph);
+  }
+  $("#addph")?.addEventListener("click", addProgressPhoto);
+  $("#cmp")?.addEventListener("click", comparePhotos);
+}
+
+function addProgressPhoto() {
+  const go = async (source) => {
+    closeSheet();
+    const b64 = native ? await pickImage(source, 1200) : await pickFileInBrowser(1200).catch(() => null);
+    if (!b64) return;
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    try {
+      await photoFiles.save(id, b64);
+      const lb = myWeights().slice(-1)[0]?.lb ?? null;
+      await savePrefs({ photos: addPhoto(state.prefs.photos, { id, day: localDay(), lb }) });
+      tap("MEDIUM"); toast(state.prefs.photos.length > 1 ? "Saved. Tap Before and now to compare." : "First photo saved. Future you will thank you.");
+      if (state.tab === "progress") progress();
+    } catch (e) { toast(`Couldn't save the photo: ${e?.message || "unknown error"}`); }
+  };
+  if (!native) return go("photos");
+  const panel = openSheet(`<h1>Progress photo</h1><p class="muted">Tip: same spot, same light, same clothes each time. It stays on this phone.</p>
+    <button class="big" id="cam">📷 Take a photo</button><button class="ghost" id="lib" style="margin-top:10px">Choose from photos</button>`);
+  panel.querySelector("#cam").onclick = () => go("camera");
+  panel.querySelector("#lib").onclick = () => go("photos");
+}
+
+async function viewPhoto(id) {
+  const p = (state.prefs.photos || []).find((x) => x.id === id); if (!p) return;
+  const panel = openSheet(`<h1>${esc(photoDay(p.day))}</h1>${p.lb ? `<p class="muted">${p.lb} lb that day</p>` : ""}
+    <img class="photo-big" alt="Progress photo"><button class="ghost" id="delph" style="margin-top:12px">Delete this photo</button>`);
+  const src = await photoFiles.load(id); if (src) panel.querySelector("img").src = src;
+  const del = panel.querySelector("#delph");
+  del.onclick = async () => {
+    if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "Tap again to delete for good"; return; }
+    await photoFiles.remove(id);
+    await savePrefs({ photos: dropPhoto(state.prefs.photos, id) });
+    closeSheet(); toast("Photo deleted"); progress();
+  };
+}
+
+async function comparePhotos() {
+  const list = state.prefs.photos || [], pair = photoPair(list); if (!pair) return;
+  const opts = list.map((p, i) => `<option value="${i}">${esc(photoDay(p.day))}</option>`).join("");
+  const panel = openSheet(`<h1>Before and now</h1>
+    <p class="muted" id="cmpnote"></p>
+    <div class="cmp"><img id="ca" alt="Before"><img id="cb" alt="Now"><div class="cmp-line"></div></div>
+    <input type="range" id="slide" min="0" max="100" value="50" aria-label="Slide between before and now">
+    <div class="row"><div><label for="pa">Before</label><select id="pa">${opts}</select></div><div><label for="pb">Now</label><select id="pb">${opts}</select></div></div>`);
+  const pa = panel.querySelector("#pa"), pb = panel.querySelector("#pb"), cb = panel.querySelector("#cb"), line = panel.querySelector(".cmp-line");
+  pa.value = "0"; pb.value = String(list.length - 1);
+  const slide = () => { const v = +panel.querySelector("#slide").value; cb.style.clipPath = `inset(0 0 0 ${v}%)`; line.style.left = `${v}%`; };
+  const load = async () => {
+    const a = list[+pa.value], b = list[+pb.value];
+    const p2 = photoPair([a, b].sort((x, y) => (x.day < y.day ? -1 : 1)));
+    panel.querySelector("#cmpnote").textContent = p2 ? `${p2.days ? `${p2.days} day${p2.days === 1 ? "" : "s"} apart` : "Same day"}${p2.lost > 0 ? ` · ${p2.lost} lb down` : ""}. Slide to see the change.` : "Pick two photos.";
+    const [sa, sb] = await Promise.all([photoFiles.load(a.id), photoFiles.load(b.id)]);
+    if (sa) panel.querySelector("#ca").src = sa; if (sb) cb.src = sb;
+  };
+  panel.querySelector("#slide").oninput = slide; pa.onchange = load; pb.onchange = load;
+  slide(); load();
 }
 
 // Spreadsheet of the last 3 months: a file the user can keep, send or open anywhere.
@@ -1165,7 +1266,7 @@ function settings() {
       ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings → your name → Subscriptions so you aren't charged again.</p>` : ""}
       <button class="danger" id="confirm">Delete everything</button>`);
     panel.querySelector("#confirm").onclick = async () => {
-      try { await api("/account", { method: "DELETE" }); state.outbox = []; await saveOutbox(); await store.del("prefs"); closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { toast(err.message); }
+      try { await api("/account", { method: "DELETE" }); state.outbox = []; await saveOutbox(); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); await store.del("prefs"); closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { toast(err.message); }
     };
   };
 }

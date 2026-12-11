@@ -459,3 +459,18 @@ export function offFood(p, servings = 1) {
   const r1 = (x) => Math.round((x ?? 0) * s * 10) / 10;
   return { name, per, protein_g: r1(protein), fiber_g: r1(fiber), calories: Math.round((kcal ?? 0) * s) };
 }
+
+// Progress photos: a small index kept on the phone (the pictures never leave it).
+export function addPhoto(list, p) {
+  const out = (list || []).filter((x) => x.id !== p.id).concat([{ id: p.id, day: p.day, lb: p.lb ?? null }]);
+  return out.sort((a, b) => (a.day === b.day ? (a.id < b.id ? -1 : 1) : a.day < b.day ? -1 : 1)).slice(-200);
+}
+export function dropPhoto(list, id) { return (list || []).filter((x) => x.id !== id); }
+// First and latest photo, and what changed between them.
+export function photoPair(list) {
+  if (!list || list.length < 2) return null;
+  const a = list[0], b = list[list.length - 1];
+  const days = Math.round((new Date(b.day) - new Date(a.day)) / 864e5);
+  const lost = a.lb != null && b.lb != null ? Math.round((a.lb - b.lb) * 10) / 10 : null;
+  return { a, b, days, lost };
+}

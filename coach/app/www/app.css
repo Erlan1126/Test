@@ -212,3 +212,12 @@ nav#tabs button{transition:color .2s,background .25s}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .stats div{background:var(--accent-2);border-radius:14px;padding:10px 4px}
 .stats b{display:block;font-size:1.15rem}.stats span{color:var(--muted);font-size:.8rem}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.thumbs button{padding:0;border:0;background:none;border-radius:12px;overflow:hidden;position:relative;aspect-ratio:3/4;box-shadow:none}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block;background:var(--accent-2)}
+.thumbs span{position:absolute;left:0;right:0;bottom:0;font-size:.7rem;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55));padding:10px 4px 4px}
+.photo-big{width:100%;border-radius:16px;display:block;max-height:60vh;object-fit:contain;background:var(--accent-2)}
+.cmp{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:3/4;background:var(--accent-2);margin:8px 0}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cmp-line{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.4)}
+#slide{width:100%;margin:6px 0 10px}
