@@ -54,6 +54,7 @@
       if (b.name) db.me.name = b.name; db.me.email = b.email; db.me.id = `demo-${b.email.toLowerCase()}`; return { token: "demo", userId: db.me.id };
     }
     if (route === "/auth/logout") return { ok: true };
+    if (route === "/feedback" && method === "POST") return { id: nid() };
     if (route === "/me" && method === "PUT") {
       if (!b.medication) fail("Choose your medicine.");
       Object.assign(db.me, { medication: b.medication, proteinGoal: b.proteinGoal || 100, fiberGoal: b.fiberGoal || 25, waterGoal: b.waterGoal || 64 });

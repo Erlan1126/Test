@@ -73,7 +73,10 @@ workflows:
       - name: Give each build a new number (date-based, always goes up)
         script: |
           cd ios/App
-          agvtool new-version -all $(date -u +%y%m%d%H%M)
+          N=$(date -u +%y%m%d%H%M)
+          agvtool new-version -all $N
+          # The app sends this with feedback, so we know which build a note is about.
+          echo "window.APP_CONFIG.build = \"$N\";" >> App/public/config.js
       - name: Build the app
         script: |
           xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App" || {

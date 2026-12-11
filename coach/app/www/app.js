@@ -171,7 +171,7 @@ async function history(force) {
 }
 
 // ---------- the user's settings beyond the basics ----------
-const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false };
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null };
 async function loadPrefs() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
   // The server is the source of truth once it knows these fields.
@@ -424,6 +424,10 @@ function howLevels() {
 // ---------- sheet ----------
 // Bottom sheets are real dialogs: named, focus moves in and comes back, the page behind is inert, Escape closes.
 let sheetReturn = null, sheetTimer = null;
+// For sheets the app opens on its own (milestones, the survey): they wait for a calm moment.
+let lastSheetClose = 0, lastTouch = 0;
+document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
+const calmOnToday = () => $("#sheet").hidden && state.tab === "today" && Date.now() - lastSheetClose > 2500 && Date.now() - lastTouch > 1200;
 function openSheet(html, closeLabel = "Close") {
   const s = $("#sheet");
   clearTimeout(sheetTimer); s.classList.remove("closing");
@@ -443,6 +447,7 @@ function closeSheet() {
   for (const el of [screen, $("#tabs")]) el.inert = false;
   if (sheetReturn?.isConnected) sheetReturn.focus({ preventScroll: true });
   sheetReturn = null;
+  lastSheetClose = Date.now();
   const hide = () => { s.hidden = true; s.innerHTML = ""; s.classList.remove("closing"); };
   if (reduceMotion()) return hide();
   s.classList.add("closing");
@@ -727,7 +732,7 @@ async function today() {
     <div class="card">
       <div class="goal"><div class="t"><span class="lead">Protein ${Math.round(t.protein_g)} / ${g.protein} g</span><span>${pct >= 1 ? "Done" : `${Math.ceil(left)} g to go`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%"></i></div></div>
       <div class="goal"><div class="t"><span class="lead">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g</span><span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%"></i></div></div>
-      <div class="goal"><div class="t"><span class="lead">Water ${Math.round(t.water_oz)} / ${g.water} oz</span><span>Tap to add 8 oz</span></div><div class="drops" id="drops">${[...Array(drops)].map((_, i) => `<button class="${i < full ? "full" : ""}" aria-label="${i < full ? `Remove 8 ounces of water (${(i + 1) * 8} ounces logged)` : "Add 8 ounces of water"}"></button>`).join("")}</div></div>
+      <div class="goal"><div class="t"><span class="lead">Water ${Math.round(t.water_oz)} / ${g.water} oz</span><span>${full} of ${drops} glasses</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove 8 ounces of water" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add 8 oz of water">${ic("plus", "sm")}8 oz</button></div></div>
     </div>
     <div class="duo">
       <button class="tile ${t.strength ? "done" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : "Strength"}</b><span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
@@ -759,7 +764,9 @@ async function today() {
   $("#ideas").onclick = ideas;
   $("#strength").onclick = () => toggleStrength(logs);
   $("#weigh").onclick = weighIn;
-  document.querySelectorAll("#drops button").forEach((b, i) => (b.onclick = () => (i < full ? removeLogs(logs.filter((l) => l.kind === "water").slice(-1)) : addLog({ kind: "water", amount: 8 }, "Water added"))));
+  $("#water-more").onclick = () => addLog({ kind: "water", amount: 8 }, "Water added");
+  maybeSurvey(isToday);
+  $("#water-less").onclick = () => removeLogs(logs.filter((l) => l.kind === "water").slice(-1));
   document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(EASY_PROTEIN[+b.dataset.easy])));
   document.querySelectorAll("[data-usual]").forEach((b) => (b.onclick = () => logUsual(mine[+b.dataset.usual])));
   $("#upgrade")?.addEventListener("click", () => showPaywall());
@@ -768,7 +775,7 @@ async function today() {
   document.querySelectorAll(".hero-ring .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f); }));
   document.querySelectorAll("#symptoms button").forEach((b) => (b.onclick = () => rateSymptom(b.dataset.s)));
   document.querySelectorAll("[data-meal]").forEach((b) => (b.onclick = () => editMeal(meals.find((m) => m.id === b.dataset.meal))));
-  if (hist && isToday) celebrate(hist, t, meals.length);
+  if (hist && isToday) celebrate(hist, t, meals.length).then(showMilestoneWhenCalm);
   if (pill() && state.prefs.pillAt && isToday) tickPillTimer();
 }
 
@@ -887,13 +894,21 @@ async function celebrate(hist, t, mealsToday) {
   await savePrefs({ badges: [...seen, ...fresh], earned: { ...(state.prefs.earned || {}), ...Object.fromEntries(fresh.map((b) => [b, localDay()])) } });
   if (!seen.size && fresh.length > 1) return; // returning user on a new phone: no flood
   if (state.prefs.milestoneDay === localDay()) return;
-  await savePrefs({ milestoneDay: localDay() });
-  const [id, name, , icon] = BADGES.find(([b]) => b === fresh[fresh.length - 1]);
+  await savePrefs({ milestoneDay: localDay(), pendingMilestone: fresh[fresh.length - 1] });
+}
+// A milestone never jumps in front of a tap. It waits until Today is calm: no sheet open,
+// none closed in the last few seconds, and no touch while it waits.
+function showMilestoneWhenCalm() {
+  const id0 = state.prefs?.pendingMilestone; if (!id0) return;
   setTimeout(() => {
-    if (!$("#sheet").hidden || state.tab !== "today") return;
+    if (!calmOnToday() || state.prefs.pendingMilestone !== id0) return; // try again on the next calm visit to Today
+    const b = BADGES.find(([x]) => x === id0);
+    savePrefs({ pendingMilestone: null });
+    if (!b) return;
+    const [id, name, , icon] = b;
     notify("SUCCESS");
     openSheet(`<div class="center">${anchor(milestoneIcon(id, icon))}<h1>${esc(name)}</h1><p class="muted">${esc(MILESTONE_LINE[id] || "")}</p></div>`, "Done");
-  }, 600);
+  }, 1200);
 }
 
 // The feeling control: Queasy and Low appetite log a mild symptom; Good clears both.
@@ -907,7 +922,7 @@ async function setFeeling(f) {
   } catch (e) { fail(e.message); }
 }
 
-const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [52, 122], "Right arm": [168, 122] };
+const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [61, 96], "Right arm": [159, 96] };
 async function shotSheet() {
   const shots = await myShots();
   const last = parseShot(shots[0]?.label);
@@ -918,7 +933,7 @@ async function shotSheet() {
       <path class="outline" d="M70 64 Q110 54 150 64 L160 170 Q110 182 60 170 Z"/>
       <path class="outline" d="M70 66 L44 156 M150 66 L176 156" style="fill:none;stroke:var(--fill);stroke-width:18;stroke-linecap:round"/>
       <path class="outline" d="M66 170 L74 292 L102 292 L108 186 L112 186 L118 292 L146 292 L154 170 Z"/>
-      ${SITES.map((s) => `<g class="site ${s === last.site ? "last" : ""}" data-site="${s}" tabindex="0" role="button" aria-label="${s}"><circle cx="${SITE_XY[s][0]}" cy="${SITE_XY[s][1]}" r="13"/></g>`).join("")}
+      ${SITES.map((s) => `<g class="site ${s === last.site ? "last" : ""}" data-site="${s}" tabindex="0" role="button" aria-label="${s}"><circle class="hit" cx="${SITE_XY[s][0]}" cy="${SITE_XY[s][1]}" r="22"/><circle cx="${SITE_XY[s][0]}" cy="${SITE_XY[s][1]}" r="13"/></g>`).join("")}
     </svg>
     <div class="legend">${last.site ? `<span><i class="last"></i>Last: ${esc(last.site.toLowerCase())}</span>` : ""}<span><i class="on"></i>This shot: <b id="site-name"></b></span></div>
     <label for="dose">Dose</label><input id="dose" placeholder="5 mg" maxlength="30" value="${esc(last.dose)}" aria-describedby="dosehelp">
@@ -1206,6 +1221,65 @@ async function ideas() {
   } catch (e) { if (!e.quiet) { notify("WARNING"); panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("alert")}${esc(e.message)}</div><button data-close>Close</button>`; } }
 }
 
+// ---------- beta: feedback and the day-3 survey (stored privately on our server) ----------
+const appBuild = () => String(CFG.build || "web");
+function sendFeedback(screenName) {
+  let shot = null;
+  const panel = openSheet(`<h1>Send feedback</h1><p class="muted">What's broken, confusing or missing? It goes to the Sately team only.</p>
+    <label for="fb-text">Your note</label><textarea id="fb-text" maxlength="500" rows="5" aria-describedby="fb-count"></textarea>
+    <p class="small muted" id="fb-count">0 of 500</p>
+    <div class="list"><button id="fb-shot">${ic("photos")}<span class="grow1" id="fb-shot-l">Add a screenshot (optional)</span>${ic("chevron-right", "chev")}</button></div>
+    <p class="err" id="fb-err" role="alert"></p><button class="big" id="fb-send" disabled>Send</button>`, "Cancel");
+  const text = panel.querySelector("#fb-text"), btn = panel.querySelector("#fb-send");
+  text.oninput = () => { panel.querySelector("#fb-count").textContent = `${text.value.length} of 500`; btn.disabled = !text.value.trim() && !shot; };
+  panel.querySelector("#fb-shot").onclick = async () => {
+    const b64 = native && !DEMO ? await pickImage("photos", 800) : await pickFileInBrowser(800).catch(() => null);
+    if (!b64) return;
+    if (b64.length > 400000) { panel.querySelector("#fb-err").textContent = "That screenshot is too big. Try another one."; return; }
+    shot = b64; panel.querySelector("#fb-shot-l").textContent = "Screenshot added"; btn.disabled = false; select();
+  };
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      await api("/feedback", { body: { kind: "feedback", text: text.value.trim(), screen: screenName || state.tab, build: appBuild(), ...(shot ? { image: shot } : {}) } });
+      closeSheet(); notify("SUCCESS"); toast("Thanks. Your feedback was sent.", "check");
+    } catch (e) { panel.querySelector("#fb-err").textContent = e.message; btn.disabled = false; btn.textContent = "Send"; }
+  };
+}
+
+const DAY3 = 3 * 864e5;
+async function maybeSurvey(isToday) {
+  const pr = state.prefs;
+  if (!isToday || pr.surveyDone || state.offline) return;
+  if (!pr.surveyFrom) { await savePrefs({ surveyFrom: Date.now() }); return; }
+  if (Date.now() - pr.surveyFrom < DAY3 || pr.pendingMilestone) return;
+  await new Promise((r) => setTimeout(r, 1500));
+  if (!calmOnToday() || state.prefs.surveyDone) return; // next calm visit to Today
+  await savePrefs({ surveyDone: true }); // shown once, answered or not
+  const opts = (name, vals) => `<div class="seg" role="radiogroup" aria-label="${esc(name)}">${vals.map(([v, l]) => `<button type="button" role="radio" aria-checked="false" data-q="${name}" data-v="${v}">${l}</button>`).join("")}</div>`;
+  const panel = openSheet(`<h1>Three days in. How's it going?</h1><p class="muted">Five quick questions. It helps us fix what matters.</p>
+    <label id="q1">How easy is logging a meal?</label>${opts("easy", [1, 2, 3, 4, 5].map((n) => [n, String(n)]))}
+    <p class="small muted">1 is hard, 5 is easy.</p>
+    <label id="q2">Did the protein numbers look right?</label>${opts("numbers", [["yes", "Yes"], ["mostly", "Mostly"], ["no", "No"]])}
+    <label for="q-stop">What almost made you stop using it?</label><textarea id="q-stop" maxlength="500" rows="2"></textarea>
+    <label id="q4">Would you pay $9.99 a month or $49.99 a year?</label>${opts("pay", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]])}
+    <label for="q-change">One thing you'd change</label><textarea id="q-change" maxlength="500" rows="2"></textarea>
+    <p class="err" id="sv-err" role="alert"></p><button class="big" id="sv-send">Send answers</button>`, "Not now");
+  const answers = {};
+  panel.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => {
+    select(); answers[b.dataset.q] = b.dataset.q === "easy" ? +b.dataset.v : b.dataset.v;
+    panel.querySelectorAll(`[data-q="${b.dataset.q}"]`).forEach((o) => { o.setAttribute("aria-checked", String(o === b)); o.classList.toggle("on", o === b); });
+  }));
+  panel.querySelector("#sv-send").onclick = async (e) => {
+    const stop = panel.querySelector("#q-stop").value.trim(), change = panel.querySelector("#q-change").value.trim();
+    const body = { ...answers, ...(stop ? { stop } : {}), ...(change ? { change } : {}) };
+    if (!Object.keys(body).length) { panel.querySelector("#sv-err").textContent = "Answer at least one question, or tap Not now."; return; }
+    e.target.disabled = true;
+    try { await api("/feedback", { body: { kind: "survey", screen: "survey", build: appBuild(), answers: body } }); closeSheet(); notify("SUCCESS"); toast("Thanks. That really helps.", "check"); }
+    catch (err) { panel.querySelector("#sv-err").textContent = err.message; e.target.disabled = false; }
+  };
+}
+
 // ---------- Progress ----------
 function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
   if (points.length < 2) return "";
@@ -1281,7 +1355,7 @@ async function progress() {
   const miles = BADGES.slice().sort((x, y) => Number(got.has(y[0])) - Number(got.has(x[0])));
   screen.innerHTML = `<h1>Progress</h1>
     <div class="card">
-      ${ws ? `<div class="stat"><div><div class="big-num">${ws.count > 1 ? `${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(ws.lost)}` : ws.latest}<small>lb</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${ws.perWeek} lb a week` : ""}` : "Your starting point. Weigh in weekly."}</p></div>
+      ${ws ? `<div class="stat"><div><div class="big-num">${ws.count > 1 ? `${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(ws.lost)}` : ws.latest}<small>lb</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${ws.perWeek} lb a week` : ""}` : "Starting weight. Weigh in weekly."}</p></div>
         <button class="small" id="weigh">Weigh in</button></div>
         ${lineChart(weights.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: w.lb })), { goal: state.prefs.goalWeight })}
         ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${ws.toGo} lb to your ${state.prefs.goalWeight} lb goal.` : "You reached your goal weight."}</p>` : ""}
@@ -1495,7 +1569,8 @@ function settings() {
     <div class="list">
       <a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
-      <a href="${CFG.site}/support" target="_blank">${ic("info")}<span class="grow1">Support</span>${ic("external", "chev")}</a></div>
+      <a href="${CFG.site}/support" target="_blank">${ic("info")}<span class="grow1">Support</span>${ic("external", "chev")}</a>
+      <button id="feedback">${ic("pencil")}<span class="grow1">Send feedback</span>${ic("chevron-right", "chev")}</button></div>
     <p class="section-label">Account</p>
     <div class="list"><button id="out" class="center-row">Log out</button><button id="delete" class="center-row bad">Delete account</button></div>
     <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.${CFG.version ? `<br>Version ${esc(CFG.version)}` : ""}</p>`;
@@ -1532,6 +1607,7 @@ function settings() {
     scheduleReminders();
   }));
   $("#out").onclick = () => signOut(false);
+  $("#feedback").onclick = () => sendFeedback("you");
   $("#delete").onclick = () => {
     const panel = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
       ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings, your name, Subscriptions, so you aren't charged again.</p>` : ""}
@@ -1541,6 +1617,22 @@ function settings() {
     };
   };
 }
+
+// Registered once for the whole session, so they also work after a fresh signup or login.
+// Signal is back: send what was saved on the phone and refresh.
+window.addEventListener("online", async () => {
+  if (!state.me) return;
+  if (state.offline) await loadMe().catch(() => {});
+  await sync(); state.hist = null;
+  if (state.tab === "today") today();
+});
+// Coming back to the app: send anything saved offline, and jump to a new day.
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || !state.me) return;
+  if (state.outbox.length) { await sync(); state.hist = null; if (state.tab === "today") today(); }
+  if (await healthPull()) render();
+  if (state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }
+});
 
 // ---------- start ----------
 (async function start() {
@@ -1560,18 +1652,4 @@ function settings() {
     return;
   }
   healthPull().then((n) => { if (n) render(); });
-  // Signal is back: send what was saved on the phone and refresh.
-  window.addEventListener("online", async () => {
-    if (!state.me) return;
-    if (state.offline) await loadMe().catch(() => {});
-    await sync(); state.hist = null;
-    if (state.tab === "today") today();
-  });
-  // Coming back to the app: send anything saved offline, and jump to a new day.
-  document.addEventListener("visibilitychange", async () => {
-    if (document.visibilityState !== "visible" || !state.me) return;
-    if (state.outbox.length) { await sync(); state.hist = null; }
-    if (await healthPull()) render();
-    if (state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }
-  });
 })();

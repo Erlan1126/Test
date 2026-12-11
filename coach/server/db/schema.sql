@@ -52,3 +52,18 @@ create index if not exists logs_user_day_idx on logs (user_id, day);
 -- Sately 2: goal weight (lb) and where the user is with their medicine (on, tapering, stopped).
 alter table users add column if not exists goal_weight numeric(5,1);
 alter table users add column if not exists med_status text not null default 'on';
+
+-- Sately 4 beta: in-app feedback and the day-3 survey. Private: read only by the team, never shown publicly.
+-- Deleted with the account (on delete cascade).
+create table if not exists feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  kind text not null default 'feedback',
+  app_build text not null default '',
+  screen text not null default '',
+  body text not null default '',
+  answers jsonb,
+  image_jpeg text,
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_created_idx on feedback (created_at desc);
