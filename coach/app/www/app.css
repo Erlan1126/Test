@@ -10,13 +10,13 @@
   --surface:#FFFFFF;       /* cards, sheets content */
   --surface-2:#F7F7F9;     /* nested surface inside a card */
   --ink:#0B0B0F;           /* primary text */
-  --ink-2:#6E6E73;         /* secondary text: 5.07:1 on surface, 4.54:1 on bg */
+  --ink-2:#636368;         /* secondary text: 5.2:1+ on every light surface and fill */
   --ink-3:#AEAEB2;         /* placeholder, disabled, axis lines (never body text) */
   --sep:rgba(60,60,67,.18);/* hairlines */
   --fill:rgba(118,118,128,.12);   /* control fills: inputs, segmented track, chips */
   --fill-2:rgba(118,118,128,.20); /* pressed state, meter track */
-  --accent:#1F7A57;        /* the ONE accent: progress, selection, primary action. 5.28:1 on white */
-  --accent-soft:rgba(31,122,87,.10);
+  --accent:#1A6B4C;        /* the ONE accent. 6.46:1 on white, 5.29:1 on fills */
+  --accent-soft:rgba(26,107,76,.10);
   --on-accent:#FFFFFF;
   --warn:#A35200;  --warn-soft:rgba(255,149,0,.12);   /* semantic only: above range, heavy meal */
   --bad:#D70015;   --bad-soft:rgba(255,59,48,.10);    /* semantic only: errors, delete */
@@ -65,7 +65,7 @@
 @media (prefers-color-scheme:dark){
   :root{
     --bg:#000000;--surface:#1C1C1E;--surface-2:#2C2C2E;
-    --ink:#FFFFFF;--ink-2:#98989F;--ink-3:#5A5A5F;--sep:rgba(84,84,88,.55);
+    --ink:#FFFFFF;--ink-2:#A1A1A8;--ink-3:#5A5A5F;--sep:rgba(84,84,88,.55);
     --fill:rgba(118,118,128,.24);--fill-2:rgba(118,118,128,.36);
     --accent:#4CC38A;--accent-soft:rgba(76,195,138,.14);--on-accent:#00180D;
     --warn:#FFB340;--warn-soft:rgba(255,179,64,.14);--bad:#FF6961;--bad-soft:rgba(255,105,97,.14);
@@ -441,6 +441,23 @@ nav#tabs button:active{transform:none;opacity:1;background:var(--fill)}
 form button.big,form>button:last-child{margin-top:var(--s6)}
 .seg button{white-space:nowrap}
 @media (max-width:380px){.seg span,.seg button{font-size:var(--t-footnote)}}
+
+/* ---------- 13. QA gate fixes (8735538): 44pt targets, links ---------- */
+/* Compact controls keep their look but get a 44pt box: a transparent border, background clipped inside it. */
+button.small,.chip,button.icon,.daybar button{border:5px solid transparent;background-clip:padding-box;box-sizing:content-box}
+button.small{min-height:34px;padding-top:2px;padding-bottom:2px;margin:-5px}
+.chip{min-height:34px;padding-top:0;padding-bottom:0;margin:-5px 0}
+.chips{gap:0 var(--s2);margin:0 -5px}
+.chips .chip{margin:0}
+button.icon,.daybar button{width:36px;height:36px;min-height:36px;padding:0;margin:-4px}
+button.icon:after,.daybar button:after{content:none}
+.seg{padding:0;border-radius:11px}
+.seg span,.seg button{min-height:44px;border:2px solid transparent;background-clip:padding-box;border-radius:9px;box-sizing:border-box}
+.meal button.link{min-height:44px;min-width:44px;margin:-6px -4px 0 0}
+.bodymap .site circle.hit{fill:transparent;stroke:none}
+.water-row{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}
+.water-row .meter{flex:1;margin:0}
+p a,.legal a,.small a,label a{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 
 /* screen change: one quiet fade, no stagger, no movement */
 main>*{animation:fade var(--d-base) var(--ease-out) both}

@@ -25,11 +25,11 @@ Tokens live only in `:root` of `www/app.css`. Never hard-code a color, size, rad
 | `--surface` | #FFFFFF | #1C1C1E | Cards, list groups, sheet content |
 | `--surface-2` | #F7F7F9 | #2C2C2E | Nested surface inside a card |
 | `--ink` | #0B0B0F | #FFFFFF | Primary text |
-| `--ink-2` | #6E6E73 | #98989F | Secondary text (5.07:1 / 7.33:1) |
+| `--ink-2` | #636368 | #A1A1A8 | Secondary text (5.2:1+ on every light surface and fill, 4.97:1+ on dark fills) |
 | `--ink-3` | #AEAEB2 | #5A5A5F | Placeholder, disabled, chevrons. Never body text |
 | `--sep` | rgba(60,60,67,.18) | rgba(84,84,88,.55) | 0.5px hairlines |
 | `--fill` / `--fill-2` | grey 12% / 20% | grey 24% / 36% | Inputs, segmented track, meter track, pressed |
-| `--accent` | #1F7A57 | #4CC38A | THE accent (5.28:1 on white, 7.68:1 on #1C1C1E) |
+| `--accent` | #1A6B4C | #4CC38A | THE accent (6.46:1 on white, 5.29:1 on fills, 7.68:1 on #1C1C1E) |
 | `--accent-soft` | accent 10% | accent 14% | Selected backgrounds, pills |
 | `--on-accent` | #FFFFFF | #00180D | Text on accent |
 | `--warn` / `--warn-soft` | #A35200 | #FFB340 | Above range, heavy meal, rough day dot |
@@ -147,7 +147,8 @@ All live in `www/app.css`. Class names kept where the component survives.
 ## 5. Accessibility
 
 - Text contrast at least 4.5:1 (checked for every token pair above), large numerals 3:1.
-- Tap targets at least 44x44.
+- Tap targets at least 44x44 measured on the element box (QA checks bounding boxes). Compact controls (`.small`, `.chip`, icon buttons) reach 44 with a transparent 5px border, so they look smaller than they are.
+- Links inside sentences are underlined, never color alone.
 - Every icon-only control has `aria-label`. Decorative icons get `aria-hidden="true"`.
 - The ring has `role="img"` and an `aria-label` with the numbers.
 - Layout must hold at Dynamic Type sizes up to AX1 without clipping: rows wrap, tiles grow, nothing has fixed text heights.

@@ -76,7 +76,9 @@ Plain `.card` look (no green gradient). Header **Keep it off** + `.pill` ("In yo
 Three `.goal` rows separated by hairlines:
 - **Protein** "52 / 110 g" right: "58 g to go" or "Done". Meter accent.
 - **Fiber** "12 / 25 g" right: "Beans, berries, chia" or "Done".
-- **Water** "32 / 64 oz" right: "Tap to add 8 oz". `.drops` capsules (6px radius) filled accent.
+- **Water** "32 / 64 oz" right: "4 of 8 glasses". Replaces `.drops` (drops were under 44pt wide on SE):
+  `<div class="water-row"><button class="icon" aria-label="Remove 8 ounces">minus icon sm</button><div class="meter"><i style="width:50%"></i></div><button class="small" aria-label="Add 8 ounces of water">plus icon sm + "8 oz"</button></div>`
+  Minus is disabled at 0. Add: LIGHT haptic.
 Remove inline gradient/colors on meters.
 
 ## 8. Tiles (`.duo`), equal height
@@ -116,7 +118,7 @@ Summary row "Side effects" with the chevron, footnote "Tap to rate: once mild, t
 
 **Meal ideas (`ideas`)**: h1 **Ideas for your next meal**; each idea a `.card` with name, "30 g protein" in accent `b`, one-line why in footnote grey. No left green border.
 
-**Log shot (`shotSheet`)**: h1 **Log your shot**; muted "Tap where it went. Sately suggests the next spot so you rotate."; body map (`.bodymap`) with neutral outline `.outline`, sites per CSS; legend (Last / Suggested / Chosen); dose select; date row; primary **Log shot**.
+**Log shot (`shotSheet`)**: h1 **Log your shot**; muted "Tap where it went. Sately suggests the next spot so you rotate."; body map (`.bodymap`) with neutral outline `.outline`, sites per CSS; each `.site` group gets a first child `<circle class="hit" r="22">` so the target is 44pt; legend (Last / Suggested / Chosen); dose select; date row; primary **Log shot**.
 
 **Weigh in (`weighIn`)**: no mascot. h1 **Weigh in** (+ " for yesterday"); muted "Same time, same scale. The trend matters more than one day."; Weight (lb) and Waist (in, optional); primary **Save**. Success toast: "Saved. Down 2 lb since you started." or "Saved".
 
