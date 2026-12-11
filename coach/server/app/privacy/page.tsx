@@ -14,6 +14,12 @@ export default function Privacy() {
       </ul>
       <h2>Meal photos</h2>
       <p>Photos are sent to our AI provider (Anthropic) to read the meal, then thrown away. We never store your photos. Anthropic does not use this data to train its models.</p>
+      <h2>Barcode lookups</h2>
+      <p>When you scan a barcode, only the barcode number is sent to Open Food Facts, a free public food database, to look up the product. Nothing about you is sent with it.</p>
+      <h2>Feedback and surveys</h2>
+      <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
+      <h2>Progress photos</h2>
+      <p>Progress photos stay on your phone. They are never uploaded.</p>
       <h2>Apple Health</h2>
       <p>Apple Health is off unless you turn it on in the app. If you do, Sately saves the weights you log to Apple Health, and reads your weight and strength workouts from it to fill in days you didn't log. Those entries are stored with your other logs. Data from Apple Health is never used for advertising or marketing, never sold, and never shared with anyone. You can turn it off in the app or in the Health app at any time.</p>
       <h2>Your data, your copy</h2>
@@ -23,7 +29,7 @@ export default function Privacy() {
       <h2>Subscriptions</h2>
       <p>Apple handles payment. RevenueCat tells us whether your subscription is active, using a random user ID. We never see your card.</p>
       <h2>Deleting your data</h2>
-      <p>In the app: Settings, then Delete account. Your account and every log are deleted right away.</p>
+      <p>In the app: the You tab, then Delete account. Your account, every log and any feedback you sent are deleted right away.</p>
       <h2>Contact</h2>
       <p>Questions: use the contact link on the App Store page.</p>
     </main>
