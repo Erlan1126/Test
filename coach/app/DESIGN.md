@@ -75,6 +75,17 @@ Rules: only 400, 500, 600, 700. All numbers use `font-variant-numeric: tabular-n
 
 Curves: `--ease` (0.2,0,0,1), `--ease-out` (0,0,0.2,1), `--ease-sheet` (0.32,0.72,0,1). No overshoot. No looping animation except the loading spinner and skeleton. No staggered entrances. Screens fade in once (opacity only). `prefers-reduced-motion` turns everything off. Never block input on an animation [2].
 
+### Motion rules (Sately 5)
+
+1. **Animate arrivals, not repetitions.** A screen fades in only when you arrive at a new screen. Redrawing the same screen after a log has no entrance animation (the `lastScreenKey` guard in app.js).
+2. **Repeated taps get haptics, not motion.** Water +/-, easy protein, usuals and segment changes: no scale pop, count-up or toast on the 2nd and later taps within 3 seconds. The haptic still fires every time. The value changes instantly.
+3. **Data moves once.** The ring and meters animate (600ms, `--ease`) only when the value changes by 10% of the goal or more, or on first draw that day. Smaller changes jump.
+4. **One moving thing at a time.** If a sheet is opening, nothing else on the screen animates. A milestone sheet never opens within 2 seconds of another sheet closing.
+5. **Nothing loops** except the spinner and the skeleton shimmer, which stop as soon as content arrives.
+6. **Never block input.** Every animation can be interrupted. A tap during a sheet animation is handled immediately.
+7. **Reduce Motion** (`prefers-reduced-motion: reduce`, read on each render): no transforms or scale. Sheets and the toast cross-fade over 160ms instead of sliding. The ring and meters jump to their value. Count-ups show the final number. Shimmer becomes a static `--skel` block. Haptics are unchanged. The CSS global rule already removes CSS animation. JS-driven motion (count-up, ring offset) must check `reduceMotion()`.
+8. **Low Power Mode or slow devices:** never drop haptics; drop count-ups first.
+
 ### Haptics (Capacitor Haptics)
 
 | Moment | Call |
@@ -132,6 +143,9 @@ All live in `www/app.css`. Class names kept where the component survives.
 | Tab bar | `nav#tabs` | Floating material capsule, icons 24px |
 | Loading | `.skel`, `.spinner` | Neutral |
 | Empty state | `.empty` (new) | Icon 28px + one line |
+| Focus card | `.card.focus`, `.eyebrow`, `.focus-text` (Sately 5) | One sentence + optional action, top of Today |
+| Setup checklist | `.card.checklist`, `.steps-list`, `.tick` (Sately 5) | 3 steps, dismissible |
+| Check-in | `.checkin` (Sately 5) | Fine / Queasy / Rough in the ring card |
 
 ### Removed classes (delete the markup that uses them)
 
