@@ -6,7 +6,7 @@ Owned by the Platform & AI team. Plain-language runbook.
 
 | What | Limit | Why |
 | --- | --- | --- |
-| Login | 10 tries per email and 30 per network every 15 min | Stops password guessing |
+| Login | Per 15 min: 10 tries per email from one network, 30 per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
 | Signup | 10 accounts per network per hour | Each account gets free AI checks |
 | AI per person | 60 calls a day (`AI_CALLS_PER_USER_DAY`) | A stolen token or script can't drain the budget |
 | AI for everyone | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) | Hard cost ceiling inside the $200/month API credit |
@@ -35,6 +35,10 @@ Run on the live server (uses the production key, about $1):
 The phone sends named steps to `/api/events` (first party; no health values, meal names or typed text).
 `GET /api/admin/metrics?days=30` with the admin token returns: signup funnel, D1 and D7 retention,
 paywall view to purchase, trials vs paid by plan, AI calls, failures, cost per day and per person.
+
+## Retention
+
+`events` and `ai_calls` rows older than 13 months are deleted by the nightly backup job (stated in the privacy policy).
 
 ## Backups and restore
 

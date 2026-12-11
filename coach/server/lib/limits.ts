@@ -20,6 +20,8 @@ export async function limit(key: string, max: number, windowSec: number, message
 }
 
 /**
+ * Trusts x-forwarded-for, which is only safe behind Vercel's edge (it overwrites the header with the real
+ * client IP). Don't reuse this on a host where the caller can set that header themselves.
  * A short hash of the caller's IP as Vercel reports it, for per-network limits. The IP itself is never stored.
  * Null when there is no proxy header (local runs and the QA gate), and per-network limits are then skipped.
  */

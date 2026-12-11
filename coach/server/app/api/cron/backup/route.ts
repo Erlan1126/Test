@@ -24,6 +24,10 @@ export const GET = handle(async () => {
   const same = Object.entries(b.counts).every(([t, n]) => back.counts[t] === n && back.tables[t].length === n);
   if (!same) throw new Error("Backup read back with different row counts");
 
+  // Retention: usage counts and AI call records are kept 13 months (privacy policy), then deleted.
+  await q("delete from events where created_at < now() - interval '13 months'");
+  await q("delete from ai_calls where created_at < now() - interval '13 months'");
+
   const { blobs } = await list({ prefix: "backups/" });
   const old = blobs.map((x) => x.pathname).sort().reverse().slice(KEEP);
   if (old.length) await del(old);

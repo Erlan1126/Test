@@ -10,11 +10,16 @@ const Body = z.object({ email: z.string().trim().toLowerCase().email("Enter a va
 export const OPTIONS = preflight;
 export const POST = handle(async (req) => {
   const { email, password } = await body(req, Body);
-  // Password guessing: 10 tries per email and 30 per network every 15 minutes.
+  // Password guessing, every 15 minutes: 10 tries per email from one network, 30 per network, and 50 per
+  // email overall. The per-email cap is high on purpose, so a stranger can't lock a real person out by
+  // spamming wrong passwords for their address; the tight limit is per email AND network.
   const wait = "Too many tries. Please wait 15 minutes and try again.";
-  await limit(`login:${sha256(email).slice(0, 24)}`, 10, 900, wait);
-  const ip = ipKey(req);
-  if (ip) await limit(`login-ip:${ip}`, 30, 900, wait);
+  const em = sha256(email).slice(0, 24), ip = ipKey(req);
+  if (ip) {
+    await limit(`login:${em}:${ip}`, 10, 900, wait);
+    await limit(`login-ip:${ip}`, 30, 900, wait);
+  }
+  await limit(`login:${em}`, 50, 900, wait);
   const [u] = await q<{ id: string; password_hash: string }>("select id, password_hash from users where email = $1", [email]);
   // Check a dummy hash when there's no such account, so the answer takes as long either way.
   const ok = verifyPassword(password, u?.password_hash ?? DUMMY_HASH) && !!u;

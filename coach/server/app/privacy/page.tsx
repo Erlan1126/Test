@@ -17,6 +17,7 @@ export default function Privacy() {
       <h2>How the app is used</h2>
       <p>To make the app better we count steps like opening the app, finishing setup, seeing the subscription screen and logging a meal. These counts go only to our own server, tied to a random ID made on your phone (and to your account once you sign in). They never include what you ate, your weight, your medicine or anything you type, and we use no outside analytics or advertising company.</p>
       <p>For each AI request we also keep its size, cost, speed and whether it worked, so we can keep the service fast and affordable. Not the photo or the words.</p>
+      <p>These usage counts and AI request records are deleted after 13 months, or right away when you delete your account.</p>
       <h2>Barcode lookups</h2>
       <p>When you scan a barcode, only the barcode number is sent to Open Food Facts, a free public food database, to look up the product. Nothing about you is sent with it.</p>
       <h2>Feedback and surveys</h2>
