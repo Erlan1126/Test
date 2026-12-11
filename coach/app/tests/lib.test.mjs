@@ -63,3 +63,25 @@ test("week summary only from real data, no greeting", () => {
   assert.equal(l.lines[0], "Protein goal on 5 of 7 days"); assert.match(l.lines.join(" "), /1 strength session/); assert.match(l.lines.join(" "), /Side effects on 1 day\./);
   assert.equal(l.greeting, undefined);
 });
+
+import { normSchedule, nextDueDay, scheduleLabel } from "../www/lib.js";
+test("dose schedules: every N days and chosen weekdays", () => {
+  assert.deepEqual(normSchedule(undefined), { every: 7 });
+  assert.deepEqual(normSchedule({ every: 0 }), { every: 7 });
+  assert.deepEqual(normSchedule({ weekdays: [4, 1, 1, 9] }), { weekdays: [1, 4] });
+  assert.equal(nextDueDay("2026-12-08", { every: 10 }), "2026-12-18");
+  assert.equal(nextDueDay(null, { every: 10 }, "2026-12-11"), "2026-12-11");
+  // 2026-12-07 is a Monday: Mon/Thu schedule -> Thursday the 10th, then Monday the 14th.
+  assert.equal(nextDueDay("2026-12-07", { weekdays: [1, 4] }), "2026-12-10");
+  assert.equal(nextDueDay("2026-12-10", { weekdays: [1, 4] }), "2026-12-14");
+  assert.equal(scheduleLabel({ weekdays: [1, 4] }), "Mon and Thu");
+  assert.equal(scheduleLabel({}), "Weekly");
+  assert.equal(scheduleLabel({ every: 10 }), "Every 10 days");
+  const twice = shotWeek("2026-12-07", "2026-12-09", { weekdays: [1, 4] });
+  assert.equal(twice.due, false); assert.equal(twice.nextDue, "2026-12-10");
+  assert.equal(twice.days.find((d) => d.next).day, "2026-12-10");
+  assert.equal(shotWeek("2026-12-07", "2026-12-10", { weekdays: [1, 4] }).due, true);
+  const ten = shotWeek("2026-12-01", "2026-12-09", { every: 10 });
+  assert.equal(ten.due, false); assert.equal(ten.dayOfWeek, 9); assert.equal(ten.days[0].day, "2026-12-09");
+  assert.equal(shotWeek("2026-12-01", "2026-12-11", { every: 10 }).due, true);
+});

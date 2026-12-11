@@ -1,7 +1,7 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
 import {
-  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
+  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf,
 } from "./lib.js";
@@ -178,7 +178,7 @@ async function history(force) {
 }
 
 // ---------- the user's settings beyond the basics ----------
-const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null };
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null, schedule: { every: 7 } };
 async function loadPrefs() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
   // The server is the source of truth once it knows these fields.
@@ -324,8 +324,8 @@ async function scheduleReminders() {
     else {
       const last = (await myShots())[0];
       if (last) {
-        const next = addDays(last.day, 7);
-        if (next >= localDay()) list.push({ id: 1, title: "Shot day", body: "It's been a week since your last shot. Log it to see the next site.", schedule: { on: { ...ymd(next), hour: 9, minute: 0 }, allowWhileIdle: true } });
+        const next = nextDueDay(last.day, state.prefs.schedule);
+        if (next >= localDay()) list.push({ id: 1, title: "Dose day", body: "Your next dose is due today. Log it to see the next site.", schedule: { on: { ...ymd(next), hour: 9, minute: 0 }, allowWhileIdle: true } });
       }
     }
   }
@@ -674,7 +674,7 @@ async function today() {
   const queasy = !!t.symptoms.nausea, lowApp = !!t.symptoms["no appetite"];
   const shots = await myShots();
   if (gen !== state.gen) return;
-  const week = shotWeek(shots[0]?.day, state.day);
+  const week = shotWeek(shots[0]?.day, state.day, state.prefs.schedule);
   const pattern = hist && !pill() ? cyclePattern(hist.days) : { days: [] };
   const roughDay = !week.due && pattern.days.includes(week.dayOfWeek);
   const ws = weightStats(myWeights(), state.prefs.goalWeight);
@@ -706,11 +706,13 @@ async function today() {
       <p class="small muted">${state.prefs.medStatus === "stopped" ? "Off the medicine, protein, strength and a weekly weigh-in do the work." : state.prefs.medStatus === "tapering" ? "Tapering is the time to lock in the habits." : "You reached your goal. Now the goal is staying here."}</p></button>`;
   })() : "";
   const waiting = state.outbox.length;
-  const shotTitle = week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : `Day ${week.dayOfWeek} of your shot week`;
+  const weekly = normSchedule(state.prefs.schedule).every === 7;
+  const shotTitle = week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : weekly ? `Day ${week.dayOfWeek} of your shot week` : `Day ${week.dayOfWeek} since your shot`;
   const doseCard = stopped() ? "" : pill() ? pillCard(t) : `<div class="card">
       <div class="weekhead"><b>${shotTitle}</b>
         ${t.shot ? `<span class="pill">${ic("check", "sm")}Logged</span>` : `<button class="small" id="shot">Log shot</button>`}</div>
-      <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` aria-label="Shot day"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
+      <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.next ? "next" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` aria-label="Shot day"` : d.next ? ` aria-label="Next dose"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
+      ${!weekly && !week.due ? `<p class="small muted">Next dose: ${esc(addDays(localDay(), 1) === week.nextDue ? "tomorrow" : dayTitle(week.nextDue))}.</p>` : ""}
       ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(shots).toLowerCase())}.</p>` : ""}
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : ""}
     </div>`;
@@ -1228,6 +1230,38 @@ async function ideas() {
   } catch (e) { if (!e.quiet) { notify("WARNING"); panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("alert")}${esc(e.message)}</div><button data-close>Close</button>`; } }
 }
 
+// ---------- dose schedule: weekly, every N days, or chosen weekdays ----------
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function scheduleSheet() {
+  const cur = normSchedule(state.prefs.schedule);
+  const mode = cur.weekdays ? "days" : cur.every === 7 ? "weekly" : "every";
+  const panel = openSheet(`<h1>Dose schedule</h1><p class="muted">Match what your prescriber told you. Sately uses it for the shot strip and your reminder.</p>
+    ${seg("smode", [["weekly", "Weekly"], ["every", "Every few days"], ["days", "Set days"]], mode)}
+    <div id="s-every" ${mode === "every" ? "" : "hidden"}><label for="s-n">Every how many days?</label><input id="s-n" type="number" inputmode="numeric" min="1" max="28" value="${cur.every && cur.every !== 7 ? cur.every : 10}"></div>
+    <div id="s-days" ${mode === "days" ? "" : "hidden"}><label id="s-days-l">On which days?</label>
+      <div class="seg" role="group" aria-labelledby="s-days-l">${WEEKDAYS.map((d, i) => `<label><input type="checkbox" name="sday" value="${i}" ${cur.weekdays?.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></div>
+    <p class="err" id="s-err" role="alert"></p><button class="big" id="s-save">Save</button>`, "Cancel");
+  const q = (sel) => panel.querySelector(sel);
+  panel.querySelectorAll('input[name="smode"]').forEach((r) => (r.onchange = () => { q("#s-every").hidden = r.value !== "every"; q("#s-days").hidden = r.value !== "days"; select(); }));
+  q("#s-save").onclick = async () => {
+    const m = q('input[name="smode"]:checked').value;
+    let next = { every: 7 };
+    if (m === "every") {
+      const n = Math.round(Number(q("#s-n").value));
+      if (!(n >= 1 && n <= 28)) { q("#s-err").textContent = "Pick a number from 1 to 28."; return; }
+      next = { every: n };
+    } else if (m === "days") {
+      const days = [...panel.querySelectorAll('input[name="sday"]:checked')].map((c) => Number(c.value));
+      if (!days.length) { q("#s-err").textContent = "Pick at least one day."; return; }
+      next = { weekdays: days };
+    }
+    await savePrefs({ schedule: normSchedule(next) });
+    closeSheet(); notify("SUCCESS"); toast(`Dose schedule: ${scheduleLabel(next)}.`, "check");
+    const l = $("#sched-l"); if (l) l.textContent = scheduleLabel(next);
+    scheduleReminders();
+  };
+}
+
 // ---------- beta: feedback and the day-3 survey (stored privately on our server) ----------
 const appBuild = () => String(CFG.build || "web");
 function sendFeedback(screenName) {
@@ -1561,7 +1595,8 @@ function settings() {
       <p class="err" id="err" role="alert"></p><div class="actions"><button id="gsave" disabled>Save</button></div></form>
     <p class="section-label">Reminders</p>
     <div class="card">
-      ${toggleRow("dose", pill() ? "Daily pill reminder" : "Shot day reminder", pr.reminders.dose, pill() ? "Every day, 8 AM" : "On shot day, 9 AM")}
+      ${toggleRow("dose", pill() ? "Daily pill reminder" : "Dose day reminder", pr.reminders.dose, pill() ? "Every day, 8 AM" : "On dose day, 9 AM")}
+      ${pill() ? "" : `<button class="toggle" id="sched"><span>Dose schedule<small id="sched-l">${esc(scheduleLabel(pr.schedule))}</small></span>${ic("chevron-right", "chev")}</button>`}
       ${toggleRow("protein", "Afternoon protein check", pr.reminders.protein, "4 PM")}
       ${toggleRow("weigh", "Monday weigh-in", pr.reminders.weigh, "8 AM")}</div>
     <p class="section-label">Apple Health</p>
@@ -1615,6 +1650,7 @@ function settings() {
   }));
   $("#out").onclick = () => signOut(false);
   $("#feedback").onclick = () => sendFeedback("you");
+  const sch = $("#sched"); if (sch) sch.onclick = () => scheduleSheet();
   $("#delete").onclick = () => {
     const panel = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
       ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings, your name, Subscriptions, so you aren't charged again.</p>` : ""}

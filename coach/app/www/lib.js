@@ -91,20 +91,53 @@ const daysBetween = (a, b) => {
 };
 
 /**
- * The 7 days of the current shot week. With a shot in the last 7 days the week starts on
- * that shot day; otherwise it starts today and `due` is true (no shot logged this week).
+ * How often the dose is due. `{ every: N }` = every N days (7 = weekly, the default);
+ * `{ weekdays: [1, 4] }` = on chosen weekdays (0 = Sunday). Bad input falls back to weekly.
  */
-export function shotWeek(lastShotDay, today = localDay()) {
+export function normSchedule(s) {
+  const wd = Array.isArray(s?.weekdays) ? [...new Set(s.weekdays.map(Number).filter((d) => d >= 0 && d <= 6))].sort() : [];
+  if (wd.length) return { weekdays: wd };
+  const n = Math.round(Number(s?.every));
+  return { every: n >= 1 && n <= 28 ? n : 7 };
+}
+
+const weekdayOf = (day) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d).getDay(); };
+
+/** The day the next dose is due after `lastShotDay` (or today when there is none). */
+export function nextDueDay(lastShotDay, schedule, today = localDay()) {
+  const s = normSchedule(schedule);
+  if (!lastShotDay) return today;
+  if (s.every) return addDays(lastShotDay, s.every);
+  for (let i = 1; i <= 7; i++) { const d = addDays(lastShotDay, i); if (s.weekdays.includes(weekdayOf(d))) return d; }
+  return addDays(lastShotDay, 7);
+}
+
+/** "Weekly", "Every 10 days", "Mon and Thu". */
+export function scheduleLabel(schedule) {
+  const s = normSchedule(schedule);
+  if (s.weekdays) {
+    const n = s.weekdays.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]);
+    return n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0];
+  }
+  return s.every === 7 ? "Weekly" : s.every === 1 ? "Daily" : `Every ${s.every} days`;
+}
+
+/**
+ * The 7 days shown in the shot strip. With a dose logged that is not yet overdue, the strip
+ * starts on that dose day; otherwise it starts today and `due` is true. `next` marks the
+ * day the next dose is due when it falls inside the strip.
+ */
+export function shotWeek(lastShotDay, today = localDay(), schedule) {
+  const nextDue = nextDueDay(lastShotDay, schedule, today);
   const since = lastShotDay ? daysBetween(lastShotDay, today) : Infinity;
-  const inWeek = since >= 0 && since < 7;
-  const start = inWeek ? lastShotDay : today;
+  const inCycle = since >= 0 && today < nextDue;
+  const start = inCycle && since < 7 ? lastShotDay : today;
   const letters = ["S", "M", "T", "W", "T", "F", "S"];
   const days = [...Array(7)].map((_, i) => {
     const day = addDays(start, i);
-    const [y, m, d] = day.split("-").map(Number);
-    return { day, letter: letters[new Date(y, m - 1, d).getDay()], n: i + 1, shot: inWeek && i === 0, today: day === today };
+    return { day, letter: letters[weekdayOf(day)], n: i + 1, shot: inCycle && day === lastShotDay, next: inCycle && day === nextDue, today: day === today };
   });
-  return { days, dayOfWeek: inWeek ? since + 1 : 0, due: !inWeek, since: lastShotDay ? since : null };
+  return { days, dayOfWeek: inCycle ? since + 1 : 0, due: !inCycle, since: lastShotDay ? since : null, nextDue };
 }
 
 /** Every day the protein goal was hit, kept on the phone so growth never shrinks. */
