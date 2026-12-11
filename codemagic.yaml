@@ -86,3 +86,15 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: false
+  sately-store-listing:
+    name: Sately App Store listing (text, screenshots, age rating, price)
+    max_build_duration: 15
+    instance_type: mac_mini_m2
+    working_directory: coach/store
+    integrations:
+      app_store_connect: App Store Connect key
+    scripts:
+      - name: Fill in the App Store listing through Apple's API
+        script: |
+          python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
+          python3 push-listing.py
