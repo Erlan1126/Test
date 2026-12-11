@@ -204,3 +204,92 @@ test.describe("logging the rest", () => {
     await expect(page.locator("#screen .daybar")).toHaveCount(0);
   });
 });
+
+test.describe("beta feedback", () => {
+  test("Send feedback on the You tab: needs words, sends the note, screen, build and an optional screenshot", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await UI.tabMe(page).click();
+    await page.locator("#screen").getByRole("button", { name: /send feedback/i }).click();
+    const sheet = UI.sheet(page);
+    await expect(sheet).toContainText(/send feedback/i);
+    const send = sheet.getByRole("button", { name: /^send$/i });
+    await expect(send, "nothing to send yet").toBeDisabled();
+    await sheet.getByLabel(/your note/i).fill("   ");
+    await expect(send, "spaces alone are not feedback").toBeDisabled();
+    await sheet.getByLabel(/your note/i).fill("The water button is hard to hit");
+    await expect(sheet).toContainText(/31 of 500/);
+    await sheet.getByRole("button", { name: /screenshot/i }).click();
+    await expect(sheet).toContainText(/screenshot added/i);
+    const req = page.waitForRequest((r) => r.url().endsWith("/api/feedback") && r.method() === "POST");
+    await send.click();
+    const body = (await req).postDataJSON();
+    expect(body).toMatchObject({ kind: "feedback", text: "The water button is hard to hit", screen: "you" });
+    expect(typeof body.build).toBe("string");
+    expect(body.image, "screenshot is a small base64 JPEG").toMatch(/^[A-Za-z0-9+/=]{100,400000}$/);
+    await expect(UI.toast(page)).toContainText(/feedback was sent/i);
+    await expect(sheet).toBeHidden();
+  });
+
+  test("Send feedback with no signal keeps the note and says why", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await UI.tabMe(page).click();
+    await page.locator("#screen").getByRole("button", { name: /send feedback/i }).click();
+    await UI.sheet(page).getByLabel(/your note/i).fill("Crashes when I tap Progress");
+    await page.route("**/api/feedback", (r) => r.abort("internetdisconnected"));
+    await UI.sheet(page).getByRole("button", { name: /^send$/i }).click();
+    await expect(UI.sheet(page).getByRole("alert")).not.toBeEmpty();
+    await expect(UI.sheet(page).getByLabel(/your note/i), "the note is not lost").toHaveValue("Crashes when I tap Progress");
+    await expect(UI.sheet(page).getByRole("button", { name: /^send$/i })).toBeEnabled();
+  });
+
+  const threeDaysIn = async (page) => {
+    await page.evaluate(() => {
+      const uid = localStorage.getItem("CapacitorStorage.uid");
+      const k = `CapacitorStorage.prefs:${uid}`;
+      const p = JSON.parse(localStorage.getItem(k) || "{}");
+      localStorage.setItem(k, JSON.stringify({ ...p, surveyFrom: Date.now() - 4 * 864e5, surveyDone: false, pendingMilestone: null }));
+    });
+    await page.reload();
+  };
+
+  test("day-3 survey: shows once on Today, single-choice answers, sends them, never shows again", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await expect(UI.sheet(page).filter({ hasText: /three days in/i }), "not on day one").toBeHidden();
+    await threeDaysIn(page);
+    const sheet = UI.sheet(page).filter({ hasText: /three days in/i });
+    await expect(sheet).toBeVisible({ timeout: 10_000 });
+    // Nothing chosen: says so instead of sending an empty survey.
+    await sheet.getByRole("button", { name: /send answers/i }).click();
+    await expect(sheet.getByRole("alert")).toContainText(/at least one/i);
+    const easy = sheet.getByRole("radiogroup", { name: "easy" });
+    await easy.getByRole("radio", { name: "2" }).click();
+    await easy.getByRole("radio", { name: "4" }).click();
+    await expect(easy.getByRole("radio", { checked: true }), "one answer per question").toHaveCount(1);
+    await expect(easy.getByRole("radio", { name: "4" })).toHaveAttribute("aria-checked", "true");
+    await sheet.getByRole("radiogroup", { name: "pay" }).getByRole("radio", { name: /maybe/i }).click();
+    await sheet.getByLabel(/one thing you'd change/i).fill("Bigger numbers");
+    const req = page.waitForRequest((r) => r.url().endsWith("/api/feedback") && r.method() === "POST");
+    await sheet.getByRole("button", { name: /send answers/i }).click();
+    expect((await req).postDataJSON()).toMatchObject({ kind: "survey", answers: { easy: 4, pay: "maybe", change: "Bigger numbers" } });
+    await expect(UI.toast(page)).toContainText(/thanks/i);
+    await page.reload();
+    await expect(page.locator("#screen")).toContainText(/today/i);
+    await page.waitForTimeout(3000);
+    await expect(UI.sheet(page).filter({ hasText: /three days in/i }), "asked once only").toBeHidden();
+  });
+
+  test("day-3 survey: Not now closes it for good and sends nothing", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    let sent = 0;
+    page.on("request", (r) => { if (r.url().endsWith("/api/feedback")) sent++; });
+    await threeDaysIn(page);
+    const sheet = UI.sheet(page).filter({ hasText: /three days in/i });
+    await expect(sheet).toBeVisible({ timeout: 10_000 });
+    await sheet.getByRole("button", { name: /not now/i }).click();
+    await expect(sheet).toBeHidden();
+    await page.reload();
+    await page.waitForTimeout(3000);
+    await expect(UI.sheet(page).filter({ hasText: /three days in/i })).toBeHidden();
+    expect(sent).toBe(0);
+  });
+});

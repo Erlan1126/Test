@@ -29,8 +29,11 @@ Locally: start a Postgres, then `cd coach/qa && npm ci && QA_DATABASE_URL=postgr
 ## When the design changes on purpose
 
 Screens will differ from the approved screenshots. Run the workflow by hand (Actions → Sately release
-gate → Run workflow → "Approve the current look"), which saves and commits the new screenshots. QA
-reviews the changed images in the pull request before the next release.
+gate → Run workflow → "Approve the current look"), which saves and commits the new screenshots and then
+starts the full gate on that commit. QA reviews the changed images before the next release.
+
+The approved screenshots are always made on GitHub's runner. A local run draws fonts slightly
+differently, so locally only the layout and accessibility lines of a screens failure count.
 
 ## For the Coding team
 
