@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { q } from "@/lib/db.ts";
 import { requireUser, HttpError } from "@/lib/auth.ts";
-import { handle, preflight, body } from "@/lib/http.ts";
+import { handle, preflight, body, isId } from "@/lib/http.ts";
 
 const Edit = z.object({
   name: z.string().trim().min(1).max(80),
@@ -13,6 +13,7 @@ export const OPTIONS = preflight;
 export const PUT = handle(async (req, ctx) => {
   const u = await requireUser();
   const { id } = await ctx.params;
+  if (!isId(id)) throw new HttpError(404, "Meal not found.");
   const b = await body(req, Edit);
   const rows = await q("update meals set name=$3, protein_g=$4, fiber_g=$5, calories=$6 where id = $1 and user_id = $2 returning id", [id, u.id, b.name, b.protein_g, b.fiber_g, b.calories]);
   if (!rows.length) throw new HttpError(404, "Meal not found.");
@@ -20,6 +21,7 @@ export const PUT = handle(async (req, ctx) => {
 export const DELETE = handle(async (_req, ctx) => {
   const u = await requireUser();
   const { id } = await ctx.params;
+  if (!isId(id)) throw new HttpError(404, "Meal not found.");
   const rows = await q("delete from meals where id = $1 and user_id = $2 returning id", [id, u.id]);
   if (!rows.length) throw new HttpError(404, "Meal not found.");
 });

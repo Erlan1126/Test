@@ -79,10 +79,10 @@ function countUp(root = document) {
 const skeleton = (n = 4) => `<div class="skel h"></div>${Array.from({ length: n }, (_, i) => `<div class="skel" style="height:${[150, 96, 120, 80][i % 4]}px"></div>`).join("")}`;
 
 // ---------- API ----------
-const state = { token: null, uid: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0, gen: 0 };
+const state = { offline: false, token: null, uid: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0, gen: 0 };
 // Everything kept on the phone is filed under the account it belongs to, so two people on one phone never mix.
 const K = (k) => (state.uid ? `${k}:${state.uid}` : `${k}:none`);
-const ACCOUNT_KEYS = ["prefs", "outbox", "shots"];
+const ACCOUNT_KEYS = ["prefs", "outbox", "shots", "me", "day"];
 async function useAccount(uid) {
   state.uid = String(uid); await store.set("uid", state.uid);
   // One-time move of data saved before accounts were separated.
@@ -498,7 +498,7 @@ function authForm(mode) {
       const body = Object.fromEntries(new FormData(e.target).entries());
       const r = await api(`/auth/${mode}`, { body });
       state.token = r.token; await store.set("token", r.token);
-      await loadMe();
+      await loadMe(); await sync().catch(() => {});
       if (signup) setup(); else { state.tab = "today"; render(); }
     } catch (err) { $("#err").textContent = err.message; btn.disabled = false; btn.textContent = label; }
   };
@@ -588,9 +588,17 @@ function finishSetup() {
 }
 
 async function loadMe() {
-  const me = await api("/me");
+  let me;
+  try { me = await api("/me"); state.offline = false; }
+  catch (e) {
+    // No signal: keep going with the account as it was last seen on this phone.
+    const cached = e.offline && state.uid ? await store.json(K("me"), null) : null;
+    if (!cached) throw e;
+    me = cached; state.offline = true;
+  }
   if (me.id != null && String(me.id) !== state.uid) await useAccount(me.id);
-  state.me = me; await loadPrefs(); await rcSetup();
+  state.me = me; if (!state.offline && state.uid) await store.put(K("me"), me);
+  await loadPrefs(); await rcSetup();
 }
 // Recent shots: from the server when it sends them, else the ones remembered on this phone.
 async function myShots() {
@@ -632,11 +640,21 @@ async function today() {
   try {
     const [day, h] = await Promise.all([api(`/day?day=${forDay}`), history().catch(() => null)]);
     if (gen !== state.gen || forDay !== state.day || !state.me) return; // the user moved on: drop this answer
-    state.data = withLocal(day); hist = h;
+    state.offline = false; state.data = withLocal(day); hist = h;
+    if (state.uid) store.put(K("day"), day).catch(() => {});
   } catch (e) {
     if (gen !== state.gen || !state.me) return;
+    if (e.offline) {
+      // No signal: show the last copy of this day plus anything saved on the phone, never a blank error.
+      const cached = await store.json(K("day"), null);
+      const base = cached?.day === forDay ? cached : { day: forDay, meals: [], logs: [], totals: dayTotals([], []),
+        goals: cached?.goals || { protein: state.me.proteinGoal, fiber: state.me.fiberGoal, water: state.me.waterGoal } };
+      if (gen !== state.gen || forDay !== state.day) return;
+      state.offline = true; state.data = withLocal(base); hist = state.hist;
+    } else {
     screen.innerHTML = `<div class="card"><div class="empty">${ic("cloud-off")}${esc(e.message)}</div><button class="ghost" id="retry">Try again</button></div>`;
     $("#retry").onclick = today; return;
+    }
   }
   const { totals: t, goals: g, meals, logs } = state.data;
   const a = state.me.access;
@@ -701,6 +719,7 @@ async function today() {
       <p class="feel-label" id="feel-l">How do you feel today?</p>
       <div class="seg" role="group" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button data-f="${k}" aria-pressed="${feeling === k}">${l}</button>`).join("")}</div>
     </section>
+    ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>You're offline. What you log is saved on this phone.</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${easyFirst ? easy : ""}
     ${doseCard}
@@ -1183,7 +1202,7 @@ async function ideas() {
       ${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
       <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p class="small muted">${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
       <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button data-close>Close</button>`;
-    state.me = await api("/me");
+    state.me = await api("/me"); if (state.tab === "today") today();
   } catch (e) { if (!e.quiet) { notify("WARNING"); panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("alert")}${esc(e.message)}</div><button data-close>Close</button>`; } }
 }
 
@@ -1227,11 +1246,11 @@ function consistencyGrid(days, goal) {
   const dow = (new Date(`${now}T12:00:00`).getDay() + 6) % 7, start = addDays(now, -dow - 21);
   const cells = Array.from({ length: 28 }, (_, i) => {
     const day = addDays(start, i), p = byDay[day] || 0;
-    if (day > now) return `<div class="future" aria-label="${shortDate(day)}: upcoming"></div>`;
+    if (day > now) return `<div class="future" role="img" aria-label="${shortDate(day)}: upcoming"></div>`;
     const cls = p >= goal ? "hit" : p > 0 ? "some" : "";
-    return `<div class="${cls}${day === now ? " today" : ""}" aria-label="${shortDate(day)}: ${p >= goal ? "goal reached" : p > 0 ? `${Math.round(p)} g` : "nothing logged"}"></div>`;
+    return `<div class="${cls}${day === now ? " today" : ""}" role="img" aria-label="${shortDate(day)}: ${p >= goal ? "goal reached" : p > 0 ? `${Math.round(p)} g` : "nothing logged"}"></div>`;
   }).join("");
-  return `<div class="grid28" role="img" aria-label="Protein goal, last 4 weeks">${cells}</div><div class="grid28-x" aria-hidden="true">${"MTWTFSS".split("").map((l) => `<span>${l}</span>`).join("")}</div>`;
+  return `<div class="grid28" role="group" aria-label="Protein goal, last 4 weeks">${cells}</div><div class="grid28-x" aria-hidden="true">${"MTWTFSS".split("").map((l) => `<span>${l}</span>`).join("")}</div>`;
 }
 
 async function progress() {
@@ -1262,7 +1281,7 @@ async function progress() {
   const miles = BADGES.slice().sort((x, y) => Number(got.has(y[0])) - Number(got.has(x[0])));
   screen.innerHTML = `<h1>Progress</h1>
     <div class="card">
-      ${ws ? `<div class="stat"><div><div class="big-num">${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(ws.lost)}<small>lb</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${ws.perWeek} lb a week` : ""}` : "Your starting point. Weigh in weekly."}</p></div>
+      ${ws ? `<div class="stat"><div><div class="big-num">${ws.count > 1 ? `${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(ws.lost)}` : ws.latest}<small>lb</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${ws.perWeek} lb a week` : ""}` : "Your starting point. Weigh in weekly."}</p></div>
         <button class="small" id="weigh">Weigh in</button></div>
         ${lineChart(weights.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: w.lb })), { goal: state.prefs.goalWeight })}
         ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${ws.toGo} lb to your ${state.prefs.goalWeight} lb goal.` : "You reached your goal weight."}</p>` : ""}
@@ -1530,8 +1549,24 @@ function settings() {
   if (!state.token) return welcome();
   const uid = await store.get("uid");
   if (uid) await useAccount(uid);
-  try { await sync(); await loadMe(); render(); scheduleReminders(); } catch { return welcome(); }
+  try { await sync(); await loadMe(); render(); if (!state.offline) scheduleReminders(); }
+  catch (e) {
+    if (!state.token) return; // a 401 already signed out and showed Welcome
+    // Signed in but nothing cached to show yet: say so and retry, never look logged out.
+    $("#tabs").hidden = true;
+    screen.innerHTML = `<div class="card"><div class="empty">${ic("cloud-off")}${esc(e.message || "No connection.")}</div><button class="ghost" id="retry">Try again</button></div>`;
+    $("#retry").onclick = () => location.reload();
+    window.addEventListener("online", () => location.reload(), { once: true });
+    return;
+  }
   healthPull().then((n) => { if (n) render(); });
+  // Signal is back: send what was saved on the phone and refresh.
+  window.addEventListener("online", async () => {
+    if (!state.me) return;
+    if (state.offline) await loadMe().catch(() => {});
+    await sync(); state.hist = null;
+    if (state.tab === "today") today();
+  });
   // Coming back to the app: send anything saved offline, and jump to a new day.
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible" || !state.me) return;

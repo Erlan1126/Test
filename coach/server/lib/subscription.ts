@@ -42,7 +42,15 @@ export async function access(u: CurrentUser, force = false): Promise<Access> {
   return { subscribed, freeChecksLeft: u.freeChecksLeft, allowed: subscribed || u.freeChecksLeft > 0 };
 }
 
-/** Call after an AI request succeeds for a user who is not subscribed. */
-export async function useFreeCheck(u: CurrentUser) {
-  await q("update users set free_checks_left = greatest(free_checks_left - 1, 0) where id = $1", [u.id]);
+/**
+ * Reserve one free check before calling the AI. Atomic in Postgres, so requests sent at the same moment
+ * can't spend more checks than are left. Returns false when none are left.
+ */
+export async function reserveFreeCheck(u: CurrentUser): Promise<boolean> {
+  const rows = await q("update users set free_checks_left = free_checks_left - 1 where id = $1 and free_checks_left > 0 returning free_checks_left", [u.id]);
+  return rows.length > 0;
+}
+/** Give a reserved check back when the AI call failed or the photo wasn't food. */
+export async function refundFreeCheck(u: CurrentUser) {
+  await q("update users set free_checks_left = free_checks_left + 1 where id = $1", [u.id]);
 }

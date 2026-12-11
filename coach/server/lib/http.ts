@@ -38,3 +38,7 @@ export async function body<T>(req: Request, schema: { safeParse: (v: unknown) =>
   if (!parsed.success) throw new HttpError(400, parsed.error.issues[0]?.message ?? "Check what you entered.");
   return parsed.data;
 }
+
+/** Database ids are uuids. Anything else can't exist, so answer 404 instead of letting Postgres fail the cast (500). */
+export const isId = (id: unknown): id is string =>
+  typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);

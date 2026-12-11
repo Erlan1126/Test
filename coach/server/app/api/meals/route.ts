@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { q } from "@/lib/db.ts";
 import { requireUser, HttpError } from "@/lib/auth.ts";
-import { access, useFreeCheck } from "@/lib/subscription.ts";
+import { withCheck } from "@/lib/checks.ts";
 import { analyzeMeal } from "@/lib/ai.ts";
 import { Day } from "@/lib/nutrition.ts";
 import { handle, preflight, body } from "@/lib/http.ts";
@@ -27,11 +27,9 @@ export const POST = handle(async (req) => {
       [u.id, b.day, k.name, k.protein_g, k.fiber_g, k.calories]);
     return { id: row.id, ...k, tip: "" };
   }
-  const a = await access(u);
-  if (!a.allowed) throw new HttpError(402, "Your free checks are used up. Start your free week to keep going.");
-  const m = await analyzeMeal({ imageJpegBase64: b.image, text: b.text });
+  // A free check is reserved before the AI call and given back if it fails or the photo isn't food.
+  const m = await withCheck(u, () => analyzeMeal({ imageJpegBase64: b.image, text: b.text }), (r) => r.is_food);
   if (!m.is_food) throw new HttpError(422, "That doesn't look like food. Try another photo or type what you ate.");
-  if (!a.subscribed) await useFreeCheck(u);
   const [row] = await q<{ id: string }>(
     "insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id",
     [u.id, b.day, m.name, m.protein_g, m.fiber_g, m.calories, m.tip, b.image ? "photo" : "text"]);
