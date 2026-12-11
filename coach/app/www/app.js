@@ -2,7 +2,7 @@
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
-  statusLine, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
+  statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf,
 } from "./lib.js";
 
@@ -178,7 +178,7 @@ async function history(force) {
 }
 
 // ---------- the user's settings beyond the basics ----------
-const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null, schedule: { every: 7 } };
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null, schedule: { every: 7 }, setup: { seen: false, finished: false, hidden: false, widget: false }, checkin: null };
 async function loadPrefs() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
   // The server is the source of truth once it knows these fields.
@@ -641,7 +641,8 @@ function render() {
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; select(); render(); }));
 
 // ---------- Today ----------
-const FEELINGS = [["good", "Good"], ["nausea", "Queasy"], ["no appetite", "Low appetite"]];
+const FEELINGS = [["fine", "Fine"], ["nausea", "Queasy"], ["rough", "Rough"]];
+let lastFocus = null;
 let lastProtein = null, lastPct = null, lastRingDay = null;
 
 async function today() {
@@ -682,18 +683,51 @@ async function today() {
   const left = Math.max(0, g.protein - t.protein_g);
   const status = statusLine({ isToday, dayName: dayTitle(state.day), proteinLeft: g.protein - t.protein_g, perMeal: proteinPerMeal(g.protein), queasy, lowAppetite: lowApp,
     week: pill() ? null : week, shotLogged: t.shot, mealsCount: meals.length, status: state.prefs.medStatus, roughDay, roughDays: pattern.days, regain: !!ws?.regain, hour: new Date().getHours() });
-  const feeling = queasy ? "nausea" : lowApp ? "no appetite" : "good";
+  const ck = state.prefs.checkin;
+  const feeling = queasy ? "nausea" : lowApp ? "rough" : ck?.day === state.day && ck.f === "fine" ? "fine" : null;
+  const gentle = isToday && (queasy || lowApp);
+  const pillDays = pill() && shots.length ? Math.max(0, Math.round((new Date(`${state.day}T12:00:00`) - new Date(`${shots[shots.length - 1].day}T12:00:00`)) / 864e5)) : 0;
+  const askNow = isToday && !stopped() && !feeling && checkinDue({ pill: pill(), dayOfWeek: week.dayOfWeek, pillDays, gentleBefore: !!state.prefs.gentleBefore });
+  const feelLabel = askNow && !pill() ? `Day ${week.dayOfWeek - 1} after your shot. How are you feeling?` : "How do you feel today?";
   const drops = Math.max(4, Math.min(12, Math.round(g.water / 8)));
   const full = Math.min(drops, Math.floor(t.water_oz / 8));
   const lastSite = parseShot(shots[0]?.label).site;
   const strength = hist ? strengthThisWeek(hist.days.map((d) => (d.day === state.day ? { ...d, strength: t.strength } : d)), state.day) : t.strength;
   const easyFirst = queasy || lowApp || roughDay;
-  // The ring animates from where it was on this day, so a new meal fills it in place.
+  // Setup checklist (spec 07 A): first meal, shot day (or pill reminder), widget when the app has one.
+  const su = state.prefs.setup || {};
+  const steps = [
+    { id: "cl-meal", label: "Log your first meal", done: meals.length > 0 || !!hist?.days.some((d) => d.protein_g > 0) },
+    pill() ? { id: "cl-pill", label: "Check your pill reminder", sub: "Same time each day keeps it simple", done: !!su.pill || shots.length > 0 }
+      : { id: "cl-shot", label: "Set your shot day", sub: "So reminders and your shot week line up", done: shots.length > 0 },
+    ...(CFG.widget ? [{ id: "cl-widget", label: "Add the widget", sub: "Protein left and your next shot, on your Home Screen", done: !!su.widget }] : []),
+  ];
+  const nDone = steps.filter((x) => x.done).length, allDone = nDone === steps.length;
+  if (isToday && !su.finished && !su.hidden && allDone && !su.seen) savePrefs({ setup: { ...su, finished: true } }); // set up before Sately 5: never shown
+  const showList = isToday && !su.finished && !su.hidden && (!allDone || su.seen);
+  if (showList && !allDone && !su.seen) savePrefs({ setup: { ...su, seen: true } });
+  const checklist = !showList ? "" : allDone ? `<section class="card checklist" id="checklist"><p class="focus-text">${ic("check", "sm")} You're set up.</p></section>` : `<section class="card checklist" id="checklist" aria-labelledby="cl-h">
+      <div class="weekhead"><b id="cl-h">Get set up</b><button class="icon" id="cl-close" aria-label="Hide setup steps">${ic("x", "sm")}</button></div>
+      <p class="small muted">${nDone} of ${steps.length} done</p><div class="meter"><i style="width:${Math.round((nDone / steps.length) * 100)}%"></i></div>
+      <ol class="steps-list">${steps.map((x) => x.done ? `<li class="done"><span class="tick">${ic("check", "sm")}</span><span class="grow1">${x.label}</span></li>`
+        : `<li><button id="${x.id}"><span class="tick"></span><span class="grow1">${x.label}${x.sub ? `<small>${x.sub}</small>` : ""}</span>${ic("chevron-right", "sm chev")}</button></li>`).join("")}</ol></section>`;
+  // Today's one focus (spec 07 C). The checklist's first-meal step covers the "first meal" focus.
+  const pa = state.prefs.pillAt;
+  const pillWaitMin = pa && pa.day === localDay() && waitToEat(state.me.medication) ? Math.max(0, Math.ceil((pa.t + 30 * 60000 - Date.now()) / 60000)) : 0;
+  const focus = focusFor({ isToday, shotDue: !pill() && !stopped() && week.due, shotLogged: t.shot, gentle, pillWaitMin, roughDay, roughDays: pattern.days, dayOfWeek: week.dayOfWeek,
+    protein: t.protein_g, goal: g.protein, perMeal: proteinPerMeal(g.protein), mealsCount: meals.length, strengthWeek: strength, weekday: new Date().getDay(), hour: new Date().getHours(),
+    skip: showList && !allDone ? [...(!steps[0].done ? ["first"] : []), ...(steps[1].id === "cl-shot" && !steps[1].done ? ["shot"] : [])] : [] });
+  const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "I did strength"] };
+  const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}</p>${focus.act ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
+  const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
+  // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
+  // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
   const off = 100 - Math.min(100, pct * 100);
-  const fromOff = lastRingDay === state.day && lastPct !== null ? 100 - Math.min(100, lastPct * 100) : off;
+  const bigMove = !reduceMotion() && lastRingDay === state.day && lastPct !== null && Math.abs(Math.min(1, pct) - Math.min(1, lastPct)) >= 0.1;
+  const fromOff = bigMove ? 100 - Math.min(100, lastPct * 100) : off;
   const reached = isToday && pct >= 1 && lastRingDay === state.day && lastPct !== null && lastPct < 1;
   const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">One tap, no photo</span></div>
-      <div class="scroller">${EASY_PROTEIN.map((f, i) => `<button data-easy="${i}">${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
+      <div class="scroller">${easyList.map((f, i) => `<button data-easy="${i}">${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
   { let book = state.prefs.book || {}; const before = book;
     for (const m of meals) if (!String(m.id).startsWith("local-")) book = remember(book, m, { bump: false });
     if (book !== before) savePrefs({ book }); }
@@ -716,33 +750,38 @@ async function today() {
       ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(shots).toLowerCase())}.</p>` : ""}
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : ""}
     </div>`;
+  const waterRow = `<div class="goal"><div class="t"><span class="lead">${gentle ? "Fluids" : "Water"} ${Math.round(t.water_oz)} / ${g.water} oz</span><span>${gentle ? "Small sips all day" : `${full} of ${drops} glasses`}</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove 8 ounces of water" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add 8 oz of water">${ic("plus", "sm")}8 oz</button></div></div>`;
+  const goalsCard = `<div class="card">${gentle ? waterRow : ""}
+      <div class="goal"><div class="t"><span class="lead">Protein ${Math.round(t.protein_g)} / ${g.protein} g</span><span>${pct >= 1 ? "Done" : `${Math.ceil(left)} g to go`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%"></i></div></div>
+      <div class="goal"><div class="t"><span class="lead">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g</span><span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%"></i></div></div>
+      ${gentle ? "" : waterRow}
+    </div>`;
   screen.innerHTML = `
     <div class="daybar">
-      <div><span class="date">${esc(longDate(state.day))}</span><h1>${esc(dayTitle(state.day))}</h1></div>
+      <div><span class="date">${esc(longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span><h1>${esc(dayTitle(state.day))}</h1></div>
       <div class="nav">
         <button class="icon" id="prev" aria-label="Previous day">${ic("chevron-left", "sm")}</button>
         <button class="icon" id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>${ic("chevron-right", "sm")}</button>
       </div>
     </div>
+    ${checklist}
+    ${focusCard}
     <section class="hero-ring">
       <div class="ring" role="img" aria-label="${Math.round(t.protein_g)} of ${g.protein} grams of protein">
         <svg viewBox="0 0 184 184" aria-hidden="true"><circle class="track" cx="92" cy="92" r="80"/><circle class="val" cx="92" cy="92" r="80" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:${fromOff}${pct <= 0 ? ";opacity:0" : ""}"/></svg>
-        <div class="mid"><b data-count="${Math.round(t.protein_g)}" data-from="${lastRingDay === state.day ? lastProtein ?? Math.round(t.protein_g) : Math.round(t.protein_g)}">${Math.round(t.protein_g)}</b><span>of ${g.protein} g protein</span></div>
+        <div class="mid"><b data-count="${Math.round(t.protein_g)}" data-from="${bigMove ? lastProtein ?? Math.round(t.protein_g) : Math.round(t.protein_g)}">${Math.round(t.protein_g)}</b><span>of ${g.protein} g protein</span></div>
       </div>
-      <p class="status">${esc(status)}</p>
-      <p class="feel-label" id="feel-l">How do you feel today?</p>
-      <div class="seg" role="group" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button data-f="${k}" aria-pressed="${feeling === k}">${l}</button>`).join("")}</div>
+      ${focus ? "" : `<p class="status">${esc(status)}</p>`}
+      ${isToday ? `<div class="checkin"><p class="feel-label" id="feel-l">${esc(feelLabel)}</p>
+      <div class="seg" role="radiogroup" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button role="radio" data-f="${k}" aria-checked="${feeling === k}">${l}</button>`).join("")}</div></div>` : ""}
     </section>
     ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>You're offline. What you log is saved on this phone.</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${easyFirst ? easy : ""}
+    ${gentle ? goalsCard : ""}
     ${doseCard}
     ${keepCard}
-    <div class="card">
-      <div class="goal"><div class="t"><span class="lead">Protein ${Math.round(t.protein_g)} / ${g.protein} g</span><span>${pct >= 1 ? "Done" : `${Math.ceil(left)} g to go`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%"></i></div></div>
-      <div class="goal"><div class="t"><span class="lead">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g</span><span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%"></i></div></div>
-      <div class="goal"><div class="t"><span class="lead">Water ${Math.round(t.water_oz)} / ${g.water} oz</span><span>${full} of ${drops} glasses</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove 8 ounces of water" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add 8 oz of water">${ic("plus", "sm")}8 oz</button></div></div>
-    </div>
+    ${gentle ? "" : goalsCard}
     <div class="duo">
       <button class="tile ${t.strength ? "done" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : "Strength"}</b><span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
       <button class="tile" id="weigh">${ws ? `<b class="big-num">${ws.latest}<small>lb</small></b><b>Weigh in</b><span>${ws.count > 1 && ws.lost ? `${ws.lost > 0 ? "−" : "+"}${Math.abs(ws.lost)} lb since start` : "Weekly is enough"}</span>` : `${ic("scale")}<b>Add your weight</b><span>Weekly is enough</span>`}</button>
@@ -776,12 +815,26 @@ async function today() {
   $("#water-more").onclick = () => addLog({ kind: "water", amount: 8 }, "Water added");
   maybeSurvey(isToday);
   $("#water-less").onclick = () => removeLogs(logs.filter((l) => l.kind === "water").slice(-1));
-  document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(EASY_PROTEIN[+b.dataset.easy])));
+  document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(easyList[+b.dataset.easy])));
   document.querySelectorAll("[data-usual]").forEach((b) => (b.onclick = () => logUsual(mine[+b.dataset.usual])));
   $("#upgrade")?.addEventListener("click", () => showPaywall());
   $("#shot")?.addEventListener("click", shotSheet);
   $("#pill")?.addEventListener("click", takePill);
-  document.querySelectorAll(".hero-ring .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f); }));
+  document.querySelectorAll(".hero-ring .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling); }));
+  $("#focus-act")?.addEventListener("click", () => ({ shot: shotSheet, meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy:not(.usual)")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
+  { const ft = screen.querySelector('.focus-text[style*="opacity"]'); if (ft) requestAnimationFrame(() => requestAnimationFrame(() => { ft.style.opacity = ""; })); }
+  lastFocus = focus?.text || null;
+  $("#cl-close")?.addEventListener("click", () => { select(); savePrefs({ setup: { ...state.prefs.setup, hidden: true } }); $("#checklist")?.remove(); });
+  $("#cl-meal")?.addEventListener("click", snapMeal);
+  $("#cl-shot")?.addEventListener("click", shotSheet);
+  $("#cl-pill")?.addEventListener("click", async () => { await savePrefs({ setup: { ...state.prefs.setup, pill: true } }); tap(); go("you"); });
+  $("#cl-widget")?.addEventListener("click", widgetSheet);
+  if (showList && allDone) setTimeout(async () => {
+    await savePrefs({ setup: { ...state.prefs.setup, finished: true } });
+    const el = $("#checklist"); if (!el) return;
+    if (reduceMotion()) return el.remove();
+    el.style.transition = "opacity var(--d-base) var(--ease)"; el.style.opacity = "0"; setTimeout(() => el.remove(), 320);
+  }, 2000);
   document.querySelectorAll("#symptoms button").forEach((b) => (b.onclick = () => rateSymptom(b.dataset.s)));
   document.querySelectorAll("[data-meal]").forEach((b) => (b.onclick = () => editMeal(meals.find((m) => m.id === b.dataset.meal))));
   if (hist && isToday) celebrate(hist, t, meals.length).then(showMilestoneWhenCalm);
@@ -921,14 +974,27 @@ function showMilestoneWhenCalm() {
 }
 
 // The feeling control: Queasy and Low appetite log a mild symptom; Good clears both.
-async function setFeeling(f) {
-  const logs = state.data.logs.filter((l) => l.kind === "symptom" && (l.label === "nausea" || l.label === "no appetite"));
+// Fine / Queasy / Rough. Rough logs "no appetite" and "fatigue" at level 1. Queasy or Rough = gentle mode for the day.
+async function setFeeling(f, was) {
+  const labels = was === "rough" ? ["nausea", "no appetite", "fatigue"] : ["nausea", "no appetite"];
+  const logs = state.data.logs.filter((l) => l.kind === "symptom" && labels.includes(l.label));
   select();
   try {
     for (const l of logs) await removeItem("/logs", l.id);
-    if (f !== "good") await send("/logs", { day: state.day, kind: "symptom", label: f, amount: 1 });
+    if (f === "nausea") await send("/logs", { day: state.day, kind: "symptom", label: "nausea", amount: 1 });
+    if (f === "rough") { await send("/logs", { day: state.day, kind: "symptom", label: "no appetite", amount: 1 }); await send("/logs", { day: state.day, kind: "symptom", label: "fatigue", amount: 1 }); }
+    await savePrefs({ checkin: { day: state.day, f }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
     today();
   } catch (e) { fail(e.message); }
+}
+
+function widgetSheet() {
+  const panel = openSheet(`<div class="anchor">${ic("today")}</div><h1>Add the Sately widget</h1>
+    <div class="plan"><b>1</b><span>Touch and hold an empty area of your Home Screen</span></div>
+    <div class="plan"><b>2</b><span>Tap Edit, then Add Widget</span></div>
+    <div class="plan"><b>3</b><span>Search for Sately and pick a size</span></div>
+    <button class="big" id="w-done">Done, I added it</button>`, "Not now");
+  panel.querySelector("#w-done").onclick = async () => { await savePrefs({ setup: { ...state.prefs.setup, widget: true } }); closeSheet(); tap(); today(); };
 }
 
 const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [61, 96], "Right arm": [159, 96] };
@@ -1222,7 +1288,8 @@ async function ideas() {
   const panel = openSheet(working("Finding ideas for your next meal"), "Cancel");
   try {
     const r = await api("/ideas", { body: { day: state.day } });
-    panel.innerHTML = `<div class="grab"></div><h1>Ideas for your next meal</h1><p class="muted">Based on today's protein, fiber and how you feel.</p>
+    const soft = state.data?.totals?.symptoms?.nausea || state.data?.totals?.symptoms?.["no appetite"];
+    panel.innerHTML = `<div class="grab"></div><h1>${soft ? "Gentle ideas" : "Ideas for your next meal"}</h1><p class="muted">Based on today's protein, fiber and how you feel.</p>
       ${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
       <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p class="small muted">${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
       <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button data-close>Close</button>`;

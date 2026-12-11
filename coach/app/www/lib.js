@@ -546,3 +546,36 @@ export function textPdf(title, body, opts = {}) {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return out;
 }
+
+// ---------- Sately 5: the one focus on Today, the shot-week check-in, gentle mode ----------
+/** Easy protein, gentle picks first (cool, soft, small) for queasy or rough days. */
+const GENTLE = ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "Bone broth, 1 cup", "2 boiled eggs"];
+export const gentleFirst = (list) => [...list].sort((a, b) => (GENTLE.includes(b.name) ? 1 : 0) - (GENTLE.includes(a.name) ? 1 : 0) || GENTLE.indexOf(a.name) - GENTLE.indexOf(b.name));
+
+/**
+ * Today's one focus: the first rule that matches (spec 07, section C). Returns
+ * `{ key, text, act }` where act is "shot" | "easy" | "meal" | "strength" | null.
+ * `skip` lists focus keys the setup checklist already covers.
+ */
+export function focusFor({ isToday = true, shotDue = false, shotLogged = false, gentle = false, pillWaitMin = 0, roughDay = false, roughDays = [], dayOfWeek = 0,
+  protein = 0, goal = 0, perMeal = 30, mealsCount = 0, strengthWeek = 0, weekday = 1, hour = 12, skip = [] } = {}) {
+  if (!isToday) return null;
+  const list = [
+    [shotDue && !shotLogged, "shot", "It's shot day. Log it when it's done.", "shot"],
+    [gentle, "gentle", "Go gentle: small, cool, high-protein bites and steady sips.", "easy"],
+    [pillWaitMin > 0, "pill", `${pillWaitMin} min until you can eat. Start with protein after.`, null],
+    [roughDay, "rough", (() => { const l = roughDays.length ? roughDays : [dayOfWeek].filter(Boolean);
+      return `${l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`} to be harder. Keep easy protein close.`; })(), null],
+    [goal > 0 && protein < goal * 0.25 && hour >= 14 && mealsCount > 0, "low", `You're at ${Math.round(protein)} of ${goal} g. A shake or yogurt gets you 20 to 30 g fast.`, "meal"],
+    [!mealsCount, "first", `Start with protein at your first meal, about ${perMeal} g.`, "meal"],
+    [strengthWeek === 0 && (weekday >= 4 || weekday === 0), "strength", "One short strength session this week protects muscle.", "strength"],
+    [goal > 0 && protein < goal, "left", `${Math.ceil(goal - protein)} g to go. Aim for about ${perMeal} g at your next meal.`, null],
+    [true, "done", "Protein goal reached. Water and an early night are your focus now.", null],
+  ];
+  const hit = list.find(([on, key]) => on && !skip.includes(key));
+  return { key: hit[1], text: hit[2], act: hit[3] };
+}
+
+/** When the shot-week check-in asks: injectables on days 2 to 4 of the shot week (shot day +1 to +3). */
+export const checkinDue = ({ pill = false, dayOfWeek = 0, pillDays = 0, gentleBefore = false }) =>
+  pill ? pillDays <= 14 || gentleBefore : dayOfWeek >= 2 && dayOfWeek <= 4;
