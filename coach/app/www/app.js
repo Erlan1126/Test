@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
   sprout, sproutMood, sproutSays, weeklyLetter, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, growStage, mergeGoalDays, knownDrug, yearlySaving,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, growStage, mergeGoalDays, knownDrug, yearlySaving, textPdf,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -1215,7 +1215,22 @@ async function progress() {
   wirePhotos();
   $("#doc").onclick = () => {
     const text = doctorSummary(days.slice(-28), g, state.me.medication, { weight: ws, pattern: pattern.text });
-    const panel = openSheet(`<h1>Summary for your doctor</h1><p class="small muted">Last 4 weeks.</p><textarea rows="10" readonly>${esc(text)}</textarea><button class="big" id="share" style="margin-top:10px">Share or copy</button>`);
+    const panel = openSheet(`<h1>Summary for your doctor</h1><p class="small muted">Last 4 weeks.</p><textarea rows="10" readonly>${esc(text)}</textarea><button class="big purple" id="pdf" style="margin-top:10px">Save or send as PDF</button><button class="ghost" id="share" style="margin-top:8px">Share as text</button>`);
+    panel.querySelector("#pdf").onclick = async () => {
+      const day = localDay();
+      const pdf = textPdf("My GLP-1 summary", `Made on ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}\n\n${text}`, { footer: "Made with Sately. Not medical advice" });
+      const name = `GLP-1-summary-${day}.pdf`;
+      try {
+        if (P.Filesystem && P.Share && !DEMO) {
+          const f = await P.Filesystem.writeFile({ path: name, data: btoa(pdf), directory: "CACHE" });
+          await P.Share.share({ title: "My GLP-1 summary", files: [f.uri], dialogTitle: "Send to your doctor or save" });
+        } else {
+          const bytes = Uint8Array.from(pdf, (c) => c.charCodeAt(0));
+          const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), download: name });
+          document.body.append(a); a.click(); a.remove(); toast("PDF saved");
+        }
+      } catch (e) { if (!/cancel/i.test(e?.message || "")) toast("Couldn't make the PDF."); }
+    };
     panel.querySelector("#share").onclick = async () => {
       try {
         if (P.Share) await P.Share.share({ title: "My GLP-1 log", text, dialogTitle: "Share with your doctor" });

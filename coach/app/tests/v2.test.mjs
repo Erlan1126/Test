@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proteinFor, halfLife, doseNumber, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek, earnedBadges, doctorSummary, addDays } from "../www/lib.js";
-import { yearlySaving } from "../www/lib.js";
+import { yearlySaving, textPdf } from "../www/lib.js";
 
 test("protein from goal weight", () => {
   assert.equal(proteinFor(160), 100); // 72.6 kg x 1.4 = 101.6 -> 100
@@ -204,4 +204,19 @@ test("yearly saving vs twelve months", () => {
   assert.equal(yearlySaving(9.99, 119.88), 0);
   assert.equal(yearlySaving(0, 49.99), 0);
   assert.equal(yearlySaving(undefined, 49.99), 0);
+});
+
+test("doctor summary PDF is a valid multi-page text PDF", () => {
+  const body = Array.from({ length: 120 }, (_, i) => `Line ${i + 1}: protein (avg) 98 g – water 64 oz → fine`).join("\n");
+  const pdf = textPdf("GLP-1 summary", body, { footer: "Made with Sately" });
+  assert.ok(pdf.startsWith("%PDF-1.4"));
+  assert.ok(pdf.trimEnd().endsWith("%%EOF"));
+  assert.match(pdf, /\/Count 3 /);
+  assert.ok(!/[^\x00-\xff]/.test(pdf), "only single-byte characters");
+  assert.match(pdf, /\\\(avg\\\)/);
+  // xref offsets point at the objects
+  const start = +/startxref\n(\d+)/.exec(pdf)[1];
+  assert.ok(pdf.slice(start).startsWith("xref"));
+  const offs = [...pdf.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].map((m) => +m[1]);
+  offs.forEach((o, i) => assert.ok(pdf.slice(o).startsWith(`${i + 1} 0 obj`)));
 });

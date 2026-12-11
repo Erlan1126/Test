@@ -527,3 +527,46 @@ export function yearlySaving(monthly, yearly) {
   const pct = Math.floor((1 - y / (m * 12)) * 100);
   return pct > 0 ? pct : 0;
 }
+
+// A small text-only PDF (US Letter, Helvetica) so the doctor summary can be saved or printed
+// without a PDF library. Lines wrap at the page width and run onto more pages as needed.
+const PDF_MAP = { "–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "•": "-", "…": "...", "→": "->", "≈": "~", "°": " deg", "·": "-", "✓": "v" };
+export function pdfText(s) {
+  return String(s).replace(/[^\x20-\x7e\n]/g, (c) => PDF_MAP[c] ?? (/[ -ÿ]/.test(c) ? c : ""));
+}
+export function textPdf(title, body, opts = {}) {
+  const W = 612, H = 792, M = 56, size = 11, lead = 15, maxChars = opts.width || 92;
+  const wrap = (line) => {
+    const out = []; let cur = "";
+    for (const w of line.split(/ +/)) {
+      if (!cur) cur = w;
+      else if ((cur + " " + w).length <= maxChars) cur += " " + w;
+      else { out.push(cur); cur = w; }
+      while (cur.length > maxChars) { out.push(cur.slice(0, maxChars)); cur = cur.slice(maxChars); }
+    }
+    out.push(cur); return out;
+  };
+  const lines = pdfText(body).split("\n").flatMap(wrap);
+  const perPage = Math.floor((H - 2 * M - 34) / lead);
+  const pages = []; for (let i = 0; i < Math.max(lines.length, 1); i += perPage) pages.push(lines.slice(i, i + perPage));
+  const esc = (t) => t.replace(/[\\()]/g, (c) => "\\" + c);
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", null, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
+  const kids = [];
+  pages.forEach((pl, i) => {
+    let s = `BT /F2 16 Tf ${M} ${H - M} Td (${esc(pdfText(title))}) Tj ET\n`;
+    s += `BT /F1 ${size} Tf ${lead} TL ${M} ${H - M - 34} Td\n` + pl.map((l) => `(${esc(l)}) Tj T*`).join("\n") + "\nET\n";
+    s += `BT /F1 9 Tf ${M} ${M - 20} Td (${esc(pdfText(opts.footer || ""))}${opts.footer ? " - " : ""}Page ${i + 1} of ${pages.length}) Tj ET\n`;
+    objs.push(`<< /Length ${s.length} >>\nstream\n${s}endstream`);
+    const content = objs.length;
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${content} 0 R >>`);
+    kids.push(`${objs.length} 0 R`);
+  });
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("");
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return out;
+}
