@@ -2,8 +2,8 @@
 // public Apple API key (safe to ship in the app). Empty rcKey = no paywall (testing builds).
 window.APP_CONFIG = {
   brand: "Sately",
-  api: "https://REPLACE-ME.vercel.app/api",
+  api: "https://sately-erlanrios26-3734.vercel.app/api",
   rcKey: "",
-  site: "https://REPLACE-ME.vercel.app",
+  site: "https://sately-erlanrios26-3734.vercel.app",
   price: "$9.99/month",
 };
