@@ -20,8 +20,10 @@ try {
   await up(`http://127.0.0.1:${PORTS.stub}/health`, 30_000);
   await up(`http://127.0.0.1:${PORTS.server}/privacy`, 300_000);
   const api = await run("node", ["--test", "--test-concurrency=1", "api/server.test.mjs"]);
+  const store = await run("node", ["--test", "store/binary.test.mjs"]);
+  const listing = await run("node", ["--test", "store/listing.test.mjs"]);
   const e2e = await run("npx", ["playwright", "test", ...process.argv.slice(2)]);
-  code = api || e2e;
-  console.log(`\nSately release gate: API ${api ? "FAILED" : "passed"}, app ${e2e ? "FAILED" : "passed"}. ${code ? "Blocked: do not ship." : "Clear to ship."}`);
+  code = api || store || e2e || (process.env.QA_STORE_SUBMIT ? listing : 0);
+  console.log(`\nSately release gate: API ${api ? "FAILED" : "passed"}, App Store review ${store ? "FAILED" : "passed"}, app ${e2e ? "FAILED" : "passed"}, App Store listing ${listing ? (process.env.QA_STORE_SUBMIT ? "FAILED" : "needs fixes before submission") : "ready"}. ${code ? "Blocked: do not ship." : "Clear to ship."}`);
 } catch (e) { console.error(e); } finally { stop(); }
 process.exit(code);
