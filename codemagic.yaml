@@ -50,6 +50,14 @@ workflows:
     max_build_duration: 60
     instance_type: mac_mini_m2
     working_directory: coach/app
+    # Release builds start when a tag like sately-4-rc1 is pushed (only after Design and QA
+    # sign off). The first script step still refuses to build unless the QA gate passed.
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: sately-*
+          include: true
     integrations:
       app_store_connect: App Store Connect key
     environment:
