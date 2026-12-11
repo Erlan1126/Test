@@ -344,7 +344,8 @@ details.more[open]{padding-bottom:var(--s4)}
 .stats div{padding:0 var(--s2) 0 0}
 .stats div+div{padding-left:var(--s3);border-left:.5px solid var(--sep)}
 .stats b{display:block;font:600 var(--t-title2)/1.1 var(--font-display);font-variant-numeric:tabular-nums}
-.stats span{color:var(--ink-2);font-size:var(--t-caption)}
+.stats div>span{color:var(--ink-2);font-size:var(--t-caption)}
+.card>.stats:first-child,.panel>.stats:first-child{border-top:0;margin-top:0;padding-top:0}
 /* milestones (replace badges) */
 .milestones{margin-top:var(--s2)}
 .milestone{display:flex;align-items:center;gap:var(--s3);padding:10px 0;border-top:.5px solid var(--sep)}
