@@ -37,6 +37,8 @@ export const UI = {
   mealsList: (p: Page) => p.locator("#meals"),
   editMeal: (p: Page, name: RegExp) => p.getByRole("button", { name: new RegExp(`edit .*${name.source}`, "i") }),
   freeChecksNote: (p: Page) => p.getByText(/free AI checks? left/i),
+  feeling: (p: Page, name: RegExp) => p.locator("#screen").getByRole("radio", { name }),
+  checklist: (p: Page) => p.locator("#checklist"),
   syncNote: (p: Page) => p.getByText(/saved on this phone/i).first(),
   // sheets
   sheet,

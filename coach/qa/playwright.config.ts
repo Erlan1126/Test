@@ -27,8 +27,10 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never", outputFolder: "report" }], ["json", { outputFile: "results/results.json" }]],
   use: { trace: "retain-on-failure", screenshot: "only-on-failure", baseURL: "http://localhost:5173" },
   projects: [
-    { name: "journeys", testMatch: /journeys|offline|paywall/, use: phone("std", "light") },
+    { name: "journeys", testMatch: /journeys|offline|paywall|sately5/, use: phone("std", "light") },
     { name: "bot", testMatch: /monkey/, use: phone("std", "light") },
+    // The deep sweep runs on demand (QA_SWEEP=1); tests that prove stable move into the gate.
+    ...(process.env.QA_SWEEP ? [{ name: "sweep", testMatch: /sweep/, use: phone("se", "light") }] : []),
     ...(["se", "std", "max"] as const).flatMap((s) => (["light", "dark"] as const).map((c) => ({
       name: `screens-${s}-${c}`, testMatch: /screens/, use: phone(s, c),
     }))),

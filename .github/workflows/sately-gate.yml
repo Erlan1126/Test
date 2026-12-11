@@ -36,6 +36,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }  # the App Store check compares file dates
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Server unit tests and type check
