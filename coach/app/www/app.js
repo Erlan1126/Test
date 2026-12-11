@@ -54,6 +54,18 @@ function toast(msg, icon) {
 /** A failure: a warning haptic and the message. */
 const fail = (msg) => { notify("WARNING"); toast(msg || "Something went wrong.", "alert"); };
 /** Confirms a save, and says plainly when it is waiting on the phone for a connection. */
+/** Motion rule 2: repeated taps on the same control within 3 seconds get the haptic only. The toast shows on the first
+ * tap and its text is updated in place (no new animation) while it's still up, e.g. "24 oz added". */
+let lastRepeat = { key: null, total: 0, at: 0 };
+function repeatSaved(r, key, add, fmt) {
+  const t = $("#toast"), now = Date.now();
+  const again = lastRepeat.key === key && now - lastRepeat.at < 3000 && !t.hidden && !r?.local;
+  lastRepeat = { key, total: (again ? lastRepeat.total : 0) + add, at: now };
+  const msg = fmt(lastRepeat.total);
+  if (!again) return saved(r, msg);
+  const span = t.querySelector("span"); if (span) span.textContent = msg;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2200);
+}
 const saved = (r, msg) => (r?.local ? toast(`${msg} Saved on this phone. Syncs when you're online.`, "cloud-off") : toast(msg, "check"));
 const cap1 = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 const longDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
@@ -114,6 +126,13 @@ async function api(path, opts = {}) {
 // ---------- saved on the phone first (offline, or a server that doesn't know a log type yet) ----------
 const NEW_KINDS = new Set(["weight", "waist", "strength"]);
 async function saveOutbox() { if (state.uid) await store.put(K("outbox"), state.outbox); }
+/** Runs a save once at a time: the button is disabled until it finishes, so a double tap on a slow connection saves once. */
+const guard = (fn) => async function (e) {
+  const b = e?.type === "submit" ? e.submitter || e.currentTarget?.querySelector("button[type=submit], button.big") : e?.currentTarget;
+  if (b?.dataset.busy) return;
+  if (b) { b.dataset.busy = "1"; b.disabled = true; b.setAttribute("aria-busy", "true"); }
+  try { return await fn.call(this, e); } finally { if (b) { delete b.dataset.busy; b.disabled = false; b.removeAttribute("aria-busy"); } }
+};
 /** POST a log or a one-tap meal. If it can't reach the server it is kept on the phone and sent later. */
 async function send(path, body0) {
   state.hist = null;
@@ -812,7 +831,7 @@ async function today() {
   $("#ideas").onclick = ideas;
   $("#strength").onclick = () => toggleStrength(logs);
   $("#weigh").onclick = weighIn;
-  $("#water-more").onclick = () => addLog({ kind: "water", amount: 8 }, "Water added");
+  $("#water-more").onclick = async () => { try { const r = await send("/logs", { day: state.day, kind: "water", amount: 8 }); tap(); repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added")); today(); } catch (e) { if (!e.quiet) fail(e.message); } };
   maybeSurvey(isToday);
   $("#water-less").onclick = () => removeLogs(logs.filter((l) => l.kind === "water").slice(-1));
   document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(easyList[+b.dataset.easy])));
@@ -827,7 +846,7 @@ async function today() {
   $("#cl-close")?.addEventListener("click", () => { select(); savePrefs({ setup: { ...state.prefs.setup, hidden: true } }); $("#checklist")?.remove(); });
   $("#cl-meal")?.addEventListener("click", snapMeal);
   $("#cl-shot")?.addEventListener("click", shotSheet);
-  $("#cl-pill")?.addEventListener("click", async () => { await savePrefs({ setup: { ...state.prefs.setup, pill: true } }); tap(); go("you"); });
+  $("#cl-pill")?.addEventListener("click", async () => { await savePrefs({ setup: { ...state.prefs.setup, pill: true } }); tap(); state.tab = "settings"; render(); });
   $("#cl-widget")?.addEventListener("click", widgetSheet);
   if (showList && allDone) setTimeout(async () => {
     await savePrefs({ setup: { ...state.prefs.setup, finished: true } });
@@ -877,7 +896,7 @@ async function takePill() {
 async function easyProtein(f) {
   try {
     const r = await send("/meals", { day: state.day, quick: { name: f.name, protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories } });
-    tap(); saved(r, `${f.name}: +${f.protein_g} g protein.`); today();
+    tap(); repeatSaved(r, `easy:${f.name}`, f.protein_g, (g) => `${f.name}: +${g} g protein.`); today();
   } catch (e) { if (!e.quiet) fail(e.message); }
 }
 
@@ -887,7 +906,7 @@ async function logUsual(u) {
   try {
     const r = await send("/meals", { day: state.day, quick: { name: u.name, protein_g: Math.min(300, u.protein_g), fiber_g: Math.min(100, u.fiber_g), calories: Math.min(5000, u.calories) } });
     await savePrefs({ book: remember(state.prefs.book, u) });
-    tap(); saved(r, `${u.name}: +${u.protein_g} g protein.`); today();
+    tap(); repeatSaved(r, `usual:${u.name}`, u.protein_g, (g) => `${u.name}: +${g} g protein.`); today();
   } catch (e) { if (!e.quiet) fail(e.message); }
 }
 async function toggleUsual(name, btn) {
@@ -897,7 +916,12 @@ async function toggleUsual(name, btn) {
   select(); toast(fav ? "Pinned to your usuals" : "Unpinned", fav ? "check" : "");
 }
 
+let strengthBusy = false, feelBusy = false;
 async function toggleStrength(logs) {
+  if (strengthBusy) return; strengthBusy = true;
+  try { await toggleStrengthNow(logs); } finally { strengthBusy = false; }
+}
+async function toggleStrengthNow(logs) {
   const mine = logs.filter((l) => l.kind === "strength");
   try {
     if (mine.length) { for (const l of mine) await removeItem("/logs", l.id); toast("Strength removed"); }
@@ -915,7 +939,7 @@ function weighIn() {
     <div><label for="waist">Waist (in, optional)</label><input id="waist" type="number" inputmode="decimal" min="15" max="90"></div></div>
     <div class="actions"><button class="big" id="save">Save</button></div>`, "Cancel");
   panel.querySelector("#lb").focus();
-  panel.querySelector("#save").onclick = async () => {
+  panel.querySelector("#save").onclick = guard(async () => {
     const lb = +panel.querySelector("#lb").value, waist = +panel.querySelector("#waist").value;
     if (!(lb >= 70 && lb <= 700)) return fail("Enter pounds between 70 and 700.");
     try {
@@ -928,7 +952,7 @@ function weighIn() {
       saved(r, now && now.count > 1 && now.lost > 0 ? `Saved. Down ${now.lost} lb since you started.` : "Saved");
       render();
     } catch (e) { fail(e.message); }
-  };
+  });
 }
 
 // One line under each milestone's name in its sheet.
@@ -976,6 +1000,10 @@ function showMilestoneWhenCalm() {
 // The feeling control: Queasy and Low appetite log a mild symptom; Good clears both.
 // Fine / Queasy / Rough. Rough logs "no appetite" and "fatigue" at level 1. Queasy or Rough = gentle mode for the day.
 async function setFeeling(f, was) {
+  if (feelBusy) return; feelBusy = true;
+  try { await setFeelingNow(f, was); } finally { feelBusy = false; }
+}
+async function setFeelingNow(f, was) {
   const labels = was === "rough" ? ["nausea", "no appetite", "fatigue"] : ["nausea", "no appetite"];
   const logs = state.data.logs.filter((l) => l.kind === "symptom" && labels.includes(l.label));
   select();
@@ -1017,7 +1045,7 @@ async function shotSheet() {
   const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => g.classList.toggle("on", g.dataset.site === s)); panel.querySelector("#site-name").textContent = s.toLowerCase(); };
   panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { select(); pick(g.dataset.site); }; g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") pick(g.dataset.site); }; });
   pick(site);
-  panel.querySelector("#save").onclick = async () => {
+  panel.querySelector("#save").onclick = guard(async () => {
     try {
       const label = shotLabel(panel.querySelector("#dose").value, site);
       const r = await send("/logs", { day: state.day, kind: "shot", label });
@@ -1026,7 +1054,7 @@ async function shotSheet() {
       state.me = await api("/me").catch(() => state.me);
       scheduleReminders(); today();
     } catch (e) { fail(e.message); }
-  };
+  });
 }
 
 const mealRow = (m) => `<div class="meal"><div><div class="n">${esc(m.name)}</div>
@@ -1144,14 +1172,14 @@ async function lookupBarcode(code) {
     const fits = (k) => { const x = offFood(prod, k); return x.protein_g <= 300 && x.fiber_g <= 100 && x.calories <= 5000; };
     panel.querySelector("#more").disabled = n >= 10 || !fits(n + 0.5);
     panel.querySelector("#more").onclick = () => { if (n < 10 && fits(n + 0.5)) { n += 0.5; select(); draw(); } };
-    panel.querySelector("#log").onclick = async () => {
+    panel.querySelector("#log").onclick = guard(async () => {
       const m = { name: f.name.slice(0, 80), protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories };
       try {
         const r = await send("/meals", { day: state.day, quick: m });
         await savePrefs({ book: remember(state.prefs.book, m) });
         closeSheet(); tap(); saved(r, `${m.name}, ${m.protein_g} g protein`); today();
       } catch (e) { if (!e.quiet) fail(e.message); }
-    };
+    });
   };
   draw();
 }
@@ -1263,7 +1291,7 @@ function editMeal(m) {
     <p class="err" id="err" role="alert"></p><div class="actions"><button class="big">Save</button></div></form>`}
     <div class="actions"><button class="ghost" id="star">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button><button class="danger" id="del">${ic("trash", "sm")}Delete meal</button></div>`, "Cancel");
   panel.querySelector("#star").onclick = async (ev) => { const b = ev.currentTarget; await savePrefs({ book: remember(state.prefs.book, m, { bump: false }) }); toggleUsual(m.name, b); };
-  panel.querySelector("#em")?.addEventListener("submit", async (e) => {
+  panel.querySelector("#em")?.addEventListener("submit", guard(async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target).entries());
     try {
@@ -1274,12 +1302,12 @@ function editMeal(m) {
       state.hist = null; closeSheet(); toast("Saved", "check"); today();
     }
     catch (err) { panel.querySelector("#err").textContent = err.message; }
-  });
+  }));
   const del = panel.querySelector("#del");
-  del.onclick = async () => {
+  del.onclick = guard(async () => {
     if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.innerHTML = `${ic("trash", "sm")}Tap again to delete`; return; }
     try { await removeItem("/meals", m.id); closeSheet(); toast("Meal deleted"); today(); } catch (err) { fail(err.message); }
-  };
+  });
 }
 
 async function ideas() {
@@ -1310,7 +1338,7 @@ function scheduleSheet() {
     <p class="err" id="s-err" role="alert"></p><button class="big" id="s-save">Save</button>`, "Cancel");
   const q = (sel) => panel.querySelector(sel);
   panel.querySelectorAll('input[name="smode"]').forEach((r) => (r.onchange = () => { q("#s-every").hidden = r.value !== "every"; q("#s-days").hidden = r.value !== "days"; select(); }));
-  q("#s-save").onclick = async () => {
+  q("#s-save").onclick = guard(async () => {
     const m = q('input[name="smode"]:checked').value;
     let next = { every: 7 };
     if (m === "every") {
@@ -1326,7 +1354,7 @@ function scheduleSheet() {
     closeSheet(); notify("SUCCESS"); toast(`Dose schedule: ${scheduleLabel(next)}.`, "check");
     const l = $("#sched-l"); if (l) l.textContent = scheduleLabel(next);
     scheduleReminders();
-  };
+  });
 }
 
 // ---------- beta: feedback and the day-3 survey (stored privately on our server) ----------
@@ -1378,14 +1406,14 @@ async function maybeSurvey(isToday) {
     select(); answers[b.dataset.q] = b.dataset.q === "easy" ? +b.dataset.v : b.dataset.v;
     panel.querySelectorAll(`[data-q="${b.dataset.q}"]`).forEach((o) => { o.setAttribute("aria-checked", String(o === b)); o.classList.toggle("on", o === b); });
   }));
-  panel.querySelector("#sv-send").onclick = async (e) => {
+  panel.querySelector("#sv-send").onclick = guard(async (e) => {
     const stop = panel.querySelector("#q-stop").value.trim(), change = panel.querySelector("#q-change").value.trim();
     const body = { ...answers, ...(stop ? { stop } : {}), ...(change ? { change } : {}) };
     if (!Object.keys(body).length) { panel.querySelector("#sv-err").textContent = "Answer at least one question, or tap Not now."; return; }
     e.target.disabled = true;
     try { await api("/feedback", { body: { kind: "survey", screen: "survey", build: appBuild(), answers: body } }); closeSheet(); notify("SUCCESS"); toast("Thanks. That really helps.", "check"); }
     catch (err) { panel.querySelector("#sv-err").textContent = err.message; e.target.disabled = false; }
-  };
+  });
 }
 
 // ---------- Progress ----------
@@ -1722,9 +1750,9 @@ function settings() {
     const panel = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
       ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings, your name, Subscriptions, so you aren't charged again.</p>` : ""}
       <div class="actions"><button class="danger" id="confirm">Delete everything</button></div>`, "Cancel");
-    panel.querySelector("#confirm").onclick = async () => {
+    panel.querySelector("#confirm").onclick = guard(async () => {
       try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of ACCOUNT_KEYS) await store.del(K(k)); state.outbox = []; closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }
-    };
+    });
   };
 }
 

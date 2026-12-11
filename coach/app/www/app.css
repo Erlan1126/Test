@@ -477,8 +477,19 @@ p a,.legal a,.small a,label a{text-decoration:underline;text-underline-offset:2p
 .steps-list li.done .tick{background:var(--accent);box-shadow:none}
 .steps-list li.done .grow1{color:var(--ink-2)}
 .daybar .date .pill{text-transform:none;letter-spacing:0;margin-left:6px;vertical-align:1px}
+button.toggle{background:none;color:var(--ink);font-weight:400;border-radius:0;padding:var(--s2) 0;min-height:52px;width:100%;justify-content:space-between;text-align:left}
+.card>button.toggle{border-top:.5px solid var(--sep)}
+.panel .seg{margin:var(--s4) 0 var(--s5)}
+button.toggle:active{transform:none;opacity:.6}
+button.toggle .chev{color:var(--ink-3);width:16px;height:16px}
 .checkin{margin-top:var(--s5)}
 .checkin .feel-label{margin-top:0}
+
+/* ---------- 15. Long unbroken text (QA): never wider than the phone ---------- */
+h1,h2,h3,p,li,td,label,.meal .n,.usual .un,.easy .scroller button,.list>*,.weekhead b,.toggle>span,.milestone b,.focus-text,.status,#toast{overflow-wrap:anywhere;min-width:0}
+.sheet,.sheet>.panel{max-width:100%;overflow-x:hidden}
+main{overflow-x:clip}
+.meal>div:first-child{min-width:0;flex:1}
 
 /* screen change: one quiet fade, no stagger, no movement */
 main>*{animation:fade var(--d-base) var(--ease-out) both}
