@@ -64,6 +64,8 @@ workflows:
           npm ci
           npm test
           npx cap sync ios
+      - name: Turn on Apple Health for the app ID and make a matching profile
+        script: python3 scripts/ci-signing.py
       - name: Set up code signing
         script: xcode-project use-profiles --project "ios/App/App.xcodeproj"
       - name: Give each build a new number (date-based, always goes up)
