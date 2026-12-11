@@ -13,8 +13,35 @@ API = "https://api.appstoreconnect.apple.com"
 results = []
 
 
+def pem_key(raw):
+    """The integration's key can arrive as a file path, with escaped or flattened newlines, or as
+    bare base64. Rebuild a clean PKCS#8 PEM in every case (never prints the key itself)."""
+    import base64, re
+    raw = (raw or "").strip()
+    if raw.startswith("@file:"):
+        raw = raw[6:]
+    if len(raw) < 400 and os.path.isfile(os.path.expanduser(raw)):
+        raw = open(os.path.expanduser(raw)).read().strip()
+    raw = raw.replace("\\n", "\n").strip().strip('"').strip("'")
+    if "BEGIN" not in raw:
+        try:
+            dec = base64.b64decode(raw, validate=False).decode("utf-8", "ignore")
+            if "BEGIN" in dec:
+                raw = dec
+        except Exception:
+            pass
+    body = re.sub(r"-----(BEGIN|END)[^-]*-----", "", raw)
+    body = re.sub(r"[^A-Za-z0-9+/=]", "", body)
+    return "-----BEGIN PRIVATE KEY-----\n" + "\n".join(body[i:i + 64] for i in range(0, len(body), 64)) + "\n-----END PRIVATE KEY-----\n"
+
+
+KEY = pem_key(os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY"))
+_raw = os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY") or ""
+print(f"key: {len(_raw)} chars, header={'BEGIN' in _raw}, newlines={_raw.count(chr(10))}, escaped={chr(92) + 'n' in _raw}", flush=True)
+
+
 def token():
-    key = os.environ["APP_STORE_CONNECT_PRIVATE_KEY"]
+    key = KEY
     now = int(time.time())
     return jwt.encode({"iss": os.environ["APP_STORE_CONNECT_ISSUER_ID"], "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"},
                       key, algorithm="ES256", headers={"kid": os.environ["APP_STORE_CONNECT_KEY_IDENTIFIER"], "typ": "JWT"})
