@@ -7,9 +7,10 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let id = 100; const nid = () => "d" + ++id;
   const db = {
-    me: { id: "demo-user", email: "maria@example.com", name: "Maria", medication: "Zepbound", proteinGoal: 100, fiberGoal: 25, waterGoal: 64 },
+    me: { id: "demo-user", email: "maria@example.com", name: "Maria", medication: "Zepbound", proteinGoal: 100, fiberGoal: 25, waterGoal: 64, goalWeight: 170, medStatus: "on" },
     subscribed: false, freeUsed: 1,
-    shots: [{ day: day(-3), label: "5 mg · Left belly" }],
+    shots: [{ day: day(-3), label: "5 mg · Left belly" }, { day: day(-10), label: "5 mg · Right thigh" }, { day: day(-17), label: "2.5 mg · Left arm" }],
+    weights: [[-56, 214], [-49, 212.4], [-42, 210], [-35, 208.2], [-28, 206.6], [-21, 205], [-14, 203.8], [-7, 202.2]].map(([o, lb]) => ({ day: day(o), lb })),
     meals: [
       { id: nid(), day: day(), name: "Greek yogurt with berries and walnuts", protein_g: 24, fiber_g: 5, calories: 310, tip: "Strong start. Yogurt is gentle on a queasy stomach." },
       { id: nid(), day: day(), name: "Turkey and avocado wrap", protein_g: 28, fiber_g: 7, calories: 450, tip: "" },
@@ -26,7 +27,7 @@
     const symptoms = {}; for (const l of logs) if (l.kind === "symptom") symptoms[l.label] = l.amount;
     return { meals, logs, totals: {
       protein_g: meals.reduce((s, m) => s + m.protein_g, 0), fiber_g: meals.reduce((s, m) => s + m.fiber_g, 0), calories: meals.reduce((s, m) => s + m.calories, 0),
-      water_oz: logs.filter((l) => l.kind === "water").reduce((s, l) => s + l.amount, 0), shot: logs.some((l) => l.kind === "shot"), symptoms } };
+      water_oz: logs.filter((l) => l.kind === "water").reduce((s, l) => s + l.amount, 0), shot: logs.some((l) => l.kind === "shot"), strength: logs.filter((l) => l.kind === "strength").length, weight: logs.filter((l) => l.kind === "weight").map((l) => l.amount).pop() ?? null, symptoms } };
   };
   const goals = () => ({ protein: db.me.proteinGoal, fiber: db.me.fiberGoal, water: db.me.waterGoal });
   const fail = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
@@ -55,12 +56,14 @@
     if (route === "/auth/logout") return { ok: true };
     if (route === "/me" && method === "PUT") {
       if (!b.medication) fail("Choose your medicine.");
-      Object.assign(db.me, { medication: b.medication, proteinGoal: b.proteinGoal || 100, fiberGoal: b.fiberGoal || 25, waterGoal: b.waterGoal || 64 }); return { ok: true };
+      Object.assign(db.me, { medication: b.medication, proteinGoal: b.proteinGoal || 100, fiberGoal: b.fiberGoal || 25, waterGoal: b.waterGoal || 64 });
+      if ("goalWeight" in b) db.me.goalWeight = b.goalWeight; if (b.medStatus) db.me.medStatus = b.medStatus; return { ok: true };
     }
-    if (route === "/me") return { ...db.me, access: access(), shots: db.shots };
+    if (route === "/me") return { ...db.me, access: access(), shots: db.shots, weights: db.weights };
     if (route === "/day") return { ...totals(q.day), goals: goals() };
-    if (route === "/logs" && method === "POST") { db.logs.push({ id: nid(), ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); return { ok: true }; }
+    if (route === "/logs" && method === "POST") { db.logs.push({ id: nid(), ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); if (b.kind === "weight") { db.weights = db.weights.filter((w) => w.day !== b.day); db.weights.push({ day: b.day, lb: b.amount }); } return { ok: true }; }
     if (route.startsWith("/logs/")) { db.logs = db.logs.filter((l) => l.id !== route.slice(6)); return { ok: true }; }
+    if (route === "/meals" && method === "POST" && b.quick) { const meal = { id: nid(), day: b.day, ...b.quick, tip: "" }; db.meals.push(meal); return meal; }
     if (route === "/meals" && method === "POST") {
       useCheck(); await wait(1600);
       const m = b.image ? { ...PHOTO } : { name: (b.text || "Your meal").replace(/^./, (c) => c.toUpperCase()).slice(0, 60), protein_g: 21, fiber_g: 4, calories: 380, tip: "Solid protein. Add a vegetable for fiber." };
@@ -75,8 +78,10 @@
     if (route === "/ideas") { useCheck(); await wait(1800); return { ideas: IDEAS }; }
     if (route === "/summary") {
       const t = totals(day());
-      const days = [...Array(13)].map((_, i) => hist(i));
-      days.push({ day: day(), protein_g: t.totals.protein_g, fiber_g: t.totals.fiber_g, water_oz: t.totals.water_oz, shot: t.totals.shot, shots: [], symptoms: t.totals.symptoms });
+      const n = Math.round((new Date(q.to) - new Date(q.from)) / 864e5);
+      const days = [...Array(n)].map((_, k) => { const i = k % 13, off = k - n; const h = hist(i); return { ...h, day: day(off), shot: db.shots.some((s) => s.day === day(off)), strength: off % 3 === 0 ? 1 : 0,
+        symptoms: [-2, -9, -16].includes(off) ? { nausea: 2 } : [-1, -8, -15].includes(off) ? { fatigue: 1 } : {} }; });
+      days.push({ day: day(), protein_g: t.totals.protein_g, fiber_g: t.totals.fiber_g, water_oz: t.totals.water_oz, shot: t.totals.shot, shots: [], strength: t.totals.strength, symptoms: t.totals.symptoms });
       return { goals: goals(), days };
     }
     if (route === "/account") { db.meals = []; db.logs = []; return { ok: true }; }

@@ -1,6 +1,10 @@
-// The whole app: sign-in, Today, History, Settings and the paywall.
+// The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
-import { esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, sprout, sproutMood, sproutSays, weeklyLetter } from "./lib.js";
+import {
+  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
+  sprout, sproutMood, sproutSays, weeklyLetter, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, unitsFor,
+} from "./lib.js";
 
 const CFG = window.APP_CONFIG;
 const Cap = window.Capacitor;
@@ -10,7 +14,10 @@ if (DEMO) await import("./demo.js");
 const native = DEMO || Boolean(Cap?.isNativePlatform?.());
 // Native plugins by name. registerPlugin works without a bundler, so the plugin's own JS isn't needed.
 const plugin = (name) => (Cap?.registerPlugin ? Cap.registerPlugin(name) : Cap?.Plugins?.[name]);
-const P = DEMO ? window.DEMO_P : native ? { Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases") } : {};
+const P = DEMO ? window.DEMO_P : native ? {
+  Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
+  LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"),
+} : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
 
@@ -19,6 +26,8 @@ const store = {
   async get(k) { return P.Preferences ? (await P.Preferences.get({ key: k })).value : localStorage.getItem(k); },
   async set(k, v) { return P.Preferences ? P.Preferences.set({ key: k, value: v }) : localStorage.setItem(k, v); },
   async del(k) { return P.Preferences ? P.Preferences.remove({ key: k }) : localStorage.removeItem(k); },
+  async json(k, d) { try { return JSON.parse((await this.get(k)) || "null") ?? d; } catch { return d; } },
+  async put(k, v) { return this.set(k, JSON.stringify(v)); },
 };
 const tap = (style = "LIGHT") => { try { P.Haptics?.impact({ style }); } catch {} };
 let toastTimer;
@@ -28,7 +37,7 @@ function toast(msg) {
 }
 
 // ---------- API ----------
-const state = { token: null, me: null, day: localDay(), tab: "today", data: null };
+const state = { token: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0 };
 
 async function api(path, opts = {}) {
   if (DEMO) {
@@ -39,12 +48,79 @@ async function api(path, opts = {}) {
     method: opts.method || (opts.body ? "POST" : "GET"),
     headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
-  }).catch(() => { throw new Error("No connection. Check your internet and try again."); });
+  }).catch(() => { throw Object.assign(new Error("No connection. Check your internet and try again."), { offline: true }); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && state.token) { await signOut(true); throw new Error("Please log in again."); }
-  if (res.status === 402) { showPaywall(); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true }); }
-  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  if (res.status === 402) { showPaywall(); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
+  if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: res.status });
   return data;
+}
+
+// ---------- saved on the phone first (offline, or a server that doesn't know a log type yet) ----------
+const NEW_KINDS = new Set(["weight", "waist", "strength"]);
+async function saveOutbox() { await store.put("outbox", state.outbox); }
+/** POST a log or a one-tap meal. If it can't reach the server it is kept on the phone and sent later. */
+async function send(path, body) {
+  state.hist = null;
+  try { return await api(path, { body }); }
+  catch (e) {
+    if (e.quiet) throw e;
+    const keep = e.offline || (e.status === 400 && (NEW_KINDS.has(body.kind) || body.quick));
+    if (!keep) throw e;
+    const item = { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, path, body };
+    state.outbox.push(item); await saveOutbox();
+    return { id: item.id, local: true, ...(body.quick || {}) };
+  }
+}
+async function removeItem(path, id) {
+  state.hist = null;
+  if (String(id).startsWith("local-")) { state.outbox = state.outbox.filter((i) => i.id !== id); return saveOutbox(); }
+  return api(`${path}/${id}`, { method: "DELETE" });
+}
+async function sync() {
+  if (!state.token || !state.outbox.length) return;
+  for (const item of [...state.outbox]) {
+    try { await api(item.path, { body: item.body }); state.outbox = state.outbox.filter((i) => i.id !== item.id); }
+    catch (e) { if (e.offline) break; }
+  }
+  await saveOutbox();
+}
+/** Today's server data plus anything still on the phone. */
+function withLocal(data) {
+  const mine = state.outbox.filter((i) => i.body.day === data.day);
+  if (!mine.length) return data;
+  const meals = [...data.meals, ...mine.filter((i) => i.path === "/meals").map((i) => ({ id: i.id, ...i.body.quick, tip: "" }))];
+  const logs = [...data.logs, ...mine.filter((i) => i.path === "/logs").map((i) => ({ id: i.id, ...i.body }))];
+  return { ...data, meals, logs, totals: dayTotals(meals, logs) };
+}
+/** The last 8 weeks of days, cached for a few minutes: streaks, strength, the shot-day pattern, badges. */
+async function history(force) {
+  if (!force && state.hist && Date.now() - state.histAt < 180000) return state.hist;
+  const to = localDay(), from = addDays(to, -55);
+  const r = await api(`/summary?from=${from}&to=${to}`);
+  state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
+  state.histAt = Date.now();
+  return state.hist;
+}
+
+// ---------- the user's settings beyond the basics ----------
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null };
+async function loadPrefs() {
+  state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
+  // The server is the source of truth once it knows these fields.
+  if (state.me?.goalWeight != null) state.prefs.goalWeight = state.me.goalWeight;
+  if (state.me?.medStatus) state.prefs.medStatus = state.me.medStatus;
+}
+async function savePrefs(patch) { state.prefs = { ...state.prefs, ...patch }; await store.put("prefs", state.prefs); }
+const pill = () => isPill(state.me?.medication);
+const stopped = () => state.prefs.medStatus === "stopped";
+
+// Weights: from the server when it sends them, plus any still on the phone.
+function myWeights() {
+  const list = (state.me?.weights || []).map((w) => ({ day: w.day, lb: Number(w.lb) }));
+  for (const i of state.outbox) if (i.body.kind === "weight") list.push({ day: i.body.day, lb: i.body.amount });
+  const byDay = {}; for (const w of list) byDay[w.day] = w; // one per day, the latest
+  return Object.values(byDay).sort((a, b) => (a.day < b.day ? -1 : 1));
 }
 
 // ---------- subscriptions (RevenueCat) ----------
@@ -57,47 +133,93 @@ async function rcSetup() {
   } catch (e) { console.warn("RevenueCat", e); }
 }
 
-async function showPaywall() {
-  const panel = openSheet(`<div class="center">${sprout("happy", 3, 110)}</div><h1 class="center">Grow with Sprout, free for a week</h1>
-    <ul class="bullets"><li>Unlimited meal photo checks</li><li>Feel-better meal ideas for today</li><li>Shot-week tracking and site rotation</li><li>Sprout's weekly letter and your doctor summary</li></ul>
-    <div id="pw-body"><div class="spinner"></div></div>`);
+async function showPaywall(fromSetup) {
+  const goal = state.me?.proteinGoal || 100;
+  const panel = openSheet(`<div class="center">${sprout("proud", 4, 104)}</div>
+    <h1 class="center">${fromSetup ? "Your plan is ready" : "Grow with Sprout"}</h1>
+    <p class="center muted">${goal} g of protein a day, with Sprout checking every plate.</p>
+    <div class="timeline">
+      <div><i class="on"></i><b>Today</b><span>Unlimited photo checks and meal ideas</span></div>
+      <div><i></i><b>Day 5</b><span>We remind you before the trial ends</span></div>
+      <div><i></i><b>Day 7</b><span>Your plan starts. Cancel anytime before</span></div>
+    </div>
+    <p class="small muted center">Logging doses, weight, water, side effects and easy protein stays free, always.</p>
+    <div id="pw-body"><div class="spinner"></div></div>`, fromSetup ? "Maybe later" : "Close");
   const body = panel.querySelector("#pw-body");
-  if (!native || !CFG.rcKey) { body.innerHTML = `<p class="muted">Subscriptions open when the app is in the App Store.</p>`; return; }
+  if (!native || !CFG.rcKey) { body.innerHTML = `<p class="muted center">Subscriptions open when the app is in the App Store.</p>`; return; }
   try {
     const off = await P.Purchases.getOfferings();
     const pkg = off.current?.monthly || off.current?.availablePackages?.[0];
     if (!pkg) throw new Error("No plan available right now.");
     const p = pkg.product, intro = p.introPrice;
     const trial = intro && intro.price === 0 ? `${intro.periodNumberOfUnits} ${String(intro.periodUnit).toLowerCase()}${intro.periodNumberOfUnits > 1 ? "s" : ""} free, then ` : "";
-    body.innerHTML = `<button class="big purple" id="pw-buy">${trial ? "Try it free" : "Subscribe"}</button>
+    body.innerHTML = `<p class="center nopay">${trial ? "✓ No payment due now" : ""}</p>
+      <button class="big purple" id="pw-buy">${trial ? "Start my free week" : "Subscribe"}</button>
       <p class="center small muted">${esc(trial)}${esc(p.priceString)} per month. Cancel anytime.</p>
       <button class="link" id="pw-restore">Restore purchase</button>
       <p class="legal">Payment is charged to your Apple ID. The subscription renews automatically each month unless you cancel at least 24 hours before the end of the period, in Settings → your name → Subscriptions. ${trial ? "When the free trial ends, the paid subscription starts. " : ""}
       <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
-    body.querySelector("#pw-buy").onclick = () => buy(pkg);
+    body.querySelector("#pw-buy").onclick = () => buy(pkg, !!trial);
     body.querySelector("#pw-restore").onclick = restore;
   } catch (e) { body.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
-async function afterPurchase() {
+async function afterPurchase(trial) {
   state.me = await api("/me?refresh=1");
   closeSheet();
-  if (state.me.access.subscribed) { tap("MEDIUM"); toast("You're all set. Welcome!"); }
+  if (state.me.access.subscribed) {
+    tap("MEDIUM"); toast("You're all set. Welcome!");
+    if (trial) trialReminder();
+  }
   render();
 }
-async function buy(pkg) {
-  try { await P.Purchases.purchasePackage({ aPackage: pkg }); await afterPurchase(); }
+async function buy(pkg, trial) {
+  try { await P.Purchases.purchasePackage({ aPackage: pkg }); await afterPurchase(trial); }
   catch (e) { if (!e?.userCancelled && !/cancel/i.test(e?.message || "")) toast(e.message || "Purchase didn't go through."); }
 }
 async function restore() {
-  try { await P.Purchases.restorePurchases(); await afterPurchase(); if (!state.me.access.subscribed) toast("No subscription found for this Apple ID."); }
+  try { await P.Purchases.restorePurchases(); await afterPurchase(false); if (!state.me.access.subscribed) toast("No subscription found for this Apple ID."); }
   catch (e) { toast(e.message || "Couldn't restore."); }
 }
 
+// ---------- reminders (on the phone, nothing sent to a server) ----------
+const LN = () => P.LocalNotifications;
+const ymd = (day) => { const [year, month, d] = day.split("-").map(Number); return { year, month, day: d }; };
+async function notifyAllowed(ask) {
+  if (!LN()) return false;
+  try {
+    let p = await LN().checkPermissions();
+    if (p.display !== "granted" && ask) p = await LN().requestPermissions();
+    return p.display === "granted";
+  } catch { return false; }
+}
+async function scheduleReminders() {
+  if (!state.me || !(await notifyAllowed(false))) return;
+  const r = state.prefs.reminders, list = [];
+  try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }] }); } catch {}
+  if (r.dose && !stopped()) {
+    if (pill()) list.push({ id: 1, title: "Pill time 💊", body: "Take today's pill, then log it so Sprout can keep your streak.", schedule: { on: { hour: 8, minute: 0 }, allowWhileIdle: true } });
+    else {
+      const last = (await myShots())[0];
+      if (last) {
+        const next = addDays(last.day, 7);
+        if (next >= localDay()) list.push({ id: 1, title: "Shot day 💉", body: "It's been a week since your last shot. Log it and Sprout will suggest the next site.", schedule: { on: { ...ymd(next), hour: 9, minute: 0 }, allowWhileIdle: true } });
+      }
+    }
+  }
+  if (r.protein) list.push({ id: 2, title: "Protein check 🌱", body: "How's your protein today? A shake or a yogurt is an easy win.", schedule: { on: { hour: 16, minute: 0 }, allowWhileIdle: true } });
+  if (r.weigh) list.push({ id: 3, title: "Weekly weigh-in", body: "Step on the scale before breakfast and tell Sprout. Trends beat single days.", schedule: { on: { weekday: 2, hour: 8, minute: 0 }, allowWhileIdle: true } });
+  if (list.length) try { await LN().schedule({ notifications: list }); } catch (e) { console.warn("reminders", e); }
+}
+async function trialReminder() {
+  if (!(await notifyAllowed(true))) return;
+  try { await LN().schedule({ notifications: [{ id: 4, title: "Your free week ends in 2 days", body: "Keep Sately, or cancel in Settings → your name → Subscriptions. No hard feelings from Sprout.", schedule: { on: { ...ymd(addDays(localDay(), 5)), hour: 10, minute: 0 } } }] }); } catch {}
+}
+
 // ---------- sheet ----------
-function openSheet(html) {
+function openSheet(html, closeLabel = "Close") {
   const s = $("#sheet");
-  s.innerHTML = `<div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${html}<button class="ghost" data-close style="margin-top:14px">Close</button></div>`;
+  s.innerHTML = `<div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${html}<button class="ghost" data-close style="margin-top:14px">${esc(closeLabel)}</button></div>`;
   s.hidden = false;
   s.onclick = (e) => { if (e.target === s || e.target.closest("[data-close]")) closeSheet(); };
   return s.querySelector(".panel");
@@ -110,12 +232,12 @@ function welcome() {
   screen.innerHTML = `<section class="hero">
     <div class="logo">${esc(CFG.brand)}</div>
     ${sprout("happy", 2, 150)}
-    <h1>Meet Sprout, your GLP-1 buddy</h1>
-    <p class="muted">Snap your plate, hit your protein and feel better through every shot week.</p>
+    <h1>Keep the muscle. Keep the results.</h1>
+    <p class="muted">Sprout is your GLP-1 buddy for protein, strength and the days after your shot.</p>
     <ul class="bullets">
-      <li>Photo to protein and fiber in seconds</li>
-      <li>Kind meal ideas for queasy or no-appetite days</li>
-      <li>Your shot week, injection sites and a summary for your doctor</li>
+      <li>Snap your plate, see your protein in seconds</li>
+      <li>Easy protein for queasy days, in one tap</li>
+      <li>Your shot or pill, weight and muscle in one place</li>
     </ul>
     <button class="big purple" id="go-signup">Get started</button>
     <p class="center"><button class="link" id="go-login">I already have an account</button></p>
@@ -128,6 +250,7 @@ function authForm(mode) {
   const signup = mode === "signup";
   screen.innerHTML = `<button class="link" id="back">‹ Back</button>
     <h1>${signup ? "Create your account" : "Welcome back"}</h1>
+    ${signup ? `<p class="muted">Your log is saved to your account, so it's safe if you change phones.</p>` : ""}
     <form id="f" novalidate>
       ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name">` : ""}
       <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" required>
@@ -145,49 +268,103 @@ function authForm(mode) {
       const r = await api(`/auth/${mode}`, { body });
       state.token = r.token; await store.set("token", r.token);
       await loadMe();
-      if (signup) onboarding(); else { state.tab = "today"; render(); }
+      if (signup) setup(); else { state.tab = "today"; render(); }
     } catch (err) { $("#err").textContent = err.message; btn.disabled = false; }
   };
 }
 
-function goalsForm(me) {
-  return `<label for="medication">Your GLP-1 medicine</label>
-    <select id="medication" name="medication"><option value="">Choose one</option>${MEDICATIONS.map((m) => `<option ${me.medication === m ? "selected" : ""}>${m}</option>`).join("")}</select>
-    <label for="proteinGoal">Daily protein goal (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${me.proteinGoal}">
-    <p class="small muted">Many dietitians suggest about 0.7 to 1 gram per pound of your goal weight. Ask yours what fits you.</p>
-    <label for="fiberGoal">Daily fiber goal (grams)</label><input id="fiberGoal" name="fiberGoal" type="number" inputmode="numeric" min="5" max="80" value="${me.fiberGoal}">
-    <label for="waterGoal">Daily water goal (oz)</label><input id="waterGoal" name="waterGoal" type="number" inputmode="numeric" min="16" max="200" value="${me.waterGoal}">`;
-}
-const readGoals = (form) => {
-  const f = Object.fromEntries(new FormData(form).entries());
-  return { name: state.me.name, medication: f.medication, proteinGoal: +f.proteinGoal, fiberGoal: +f.fiberGoal, waterGoal: +f.waterGoal };
-};
+// ---------- setup: four short steps, then the plan and the paywall ----------
+const STATUS = [["on", "Taking it"], ["tapering", "Tapering"], ["stopped", "Stopped"]];
+const seg = (name, opts, value) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${v === value ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>`;
+const medSelect = (value) => `<select id="medication" name="medication"><option value="">Choose one</option>${MEDICATIONS.map((m) => `<option ${value === m ? "selected" : ""}>${m}</option>`).join("")}</select>`;
 
-function onboarding() {
+function setup(step = 1, draft = {}) {
   $("#tabs").hidden = true;
-  screen.innerHTML = `<div class="center">${sprout("happy", 1, 90)}</div><h1>Let's set your daily goals</h1><p class="muted">Sprout grows as you hit them. You can change these anytime.</p>
-    <form id="g">${goalsForm(state.me)}<p class="err" id="err"></p><button class="big purple">Save and start</button></form>`;
-  $("#g").onsubmit = async (e) => {
+  const me = state.me;
+  const d = { medication: me.medication || "", medStatus: state.prefs.medStatus, weight: "", goalWeight: state.prefs.goalWeight || "", proteinGoal: me.proteinGoal, ...draft };
+  const dots = `<div class="steps">${[1, 2, 3, 4].map((i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
+  const back = step > 1 ? `<button class="link" id="back">‹ Back</button>` : "";
+  let html = "";
+  if (step === 1) html = `<div class="center">${sprout("happy", 1, 96)}</div><h1>${me.name ? `Hi ${esc(me.name)}! ` : ""}Which medicine are you on?</h1>
+    <p class="muted">Sprout tunes everything to it: shot week or daily pill, and what to eat when.</p>
+    <form id="s"><label for="medication">Medicine</label>${medSelect(d.medication)}
+    <label>Where are you with it?</label>${seg("medStatus", STATUS, d.medStatus)}
+    <p class="err" id="err"></p><button class="big purple">Next</button></form>`;
+  if (step === 2) html = `<div class="center">${sprout("happy", 2, 96)}</div><h1>Where are you now, and where to?</h1>
+    <p class="muted">Pounds. Your goal weight sets your protein, the number that protects your muscle.</p>
+    <form id="s"><div class="row"><div><label for="weight">Weight now</label><input id="weight" name="weight" type="number" inputmode="decimal" min="70" max="700" value="${esc(d.weight)}" placeholder="e.g. 212"></div>
+    <div><label for="goalWeight">Goal weight</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" min="70" max="700" value="${esc(d.goalWeight)}" placeholder="e.g. 170"></div></div>
+    <p class="err" id="err"></p><button class="big purple">Next</button><p class="center"><button class="link" type="button" id="skip">Skip for now</button></p></form>`;
+  if (step === 3) {
+    const sug = proteinFor(d.goalWeight) || d.proteinGoal || 100;
+    html = `<div class="center">${sprout("proud", 4, 96)}</div><h1>Your protein goal</h1>
+    <div class="card result center"><div class="num">${sug}<small> g a day</small></div>
+    <p class="small muted">${d.goalWeight ? `About 0.8 g per pound of your ${esc(d.goalWeight)} lb goal.` : "A common starting point."} On GLP-1s, a big share of weight lost can be muscle. Protein and strength work help keep it.</p></div>
+    <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${sug}">
+    <p class="small muted">Your doctor or dietitian may suggest a different number. Use theirs.</p>
+    <p class="err" id="err"></p><button class="big purple">Looks good</button></form>`;
+  }
+  if (step === 4) html = `<div class="center">${sprout("happy", 3, 96)}</div><h1>Little nudges, only when they help</h1>
+    <div class="card">
+      ${toggleRow("dose", pill() || isPill(d.medication) ? "Daily pill reminder" : "Shot day reminder", true)}
+      ${toggleRow("protein", "Afternoon protein check", true)}
+      ${toggleRow("weigh", "Monday weigh-in", true)}
+    </div>
+    <button class="big purple" id="allow">Turn on reminders</button>
+    <p class="center"><button class="link" id="skip">Not now</button></p>`;
+  screen.innerHTML = `${dots}${back}${html}`;
+  $("#back")?.addEventListener("click", () => setup(step - 1, d));
+  const f = $("#s");
+  if (f) f.onsubmit = async (e) => {
     e.preventDefault();
-    try { await api("/me", { method: "PUT", body: readGoals(e.target) }); await loadMe(); state.tab = "today"; render(); }
-    catch (err) { $("#err").textContent = err.message; }
+    const v = Object.fromEntries(new FormData(f).entries());
+    $("#err").textContent = "";
+    if (step === 1) { if (!v.medication) return ($("#err").textContent = "Choose your medicine, or Other."); return setup(2, { ...d, ...v }); }
+    if (step === 2) {
+      const w = +v.weight, g = +v.goalWeight;
+      if ((v.weight && !(w >= 70 && w <= 700)) || (v.goalWeight && !(g >= 70 && g <= 700))) return ($("#err").textContent = "Enter pounds between 70 and 700.");
+      return setup(3, { ...d, ...v });
+    }
+    if (step === 3) {
+      const pg = Math.round(+v.proteinGoal);
+      if (!(pg >= 20 && pg <= 300)) return ($("#err").textContent = "Pick a number from 20 to 300.");
+      try {
+        await api("/me", { method: "PUT", body: { name: me.name, medication: d.medication, proteinGoal: pg, fiberGoal: me.fiberGoal, waterGoal: me.waterGoal, goalWeight: d.goalWeight ? +d.goalWeight : null, medStatus: d.medStatus } });
+        await savePrefs({ goalWeight: d.goalWeight ? +d.goalWeight : null, medStatus: d.medStatus });
+        if (d.weight) await send("/logs", { day: localDay(), kind: "weight", amount: +d.weight });
+        await loadMe();
+        setup(4, d);
+      } catch (err) { $("#err").textContent = err.message; }
+    }
   };
+  $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
+  $("#allow")?.addEventListener("click", async () => {
+    const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
+    await savePrefs({ reminders: r });
+    if (await notifyAllowed(true)) await scheduleReminders();
+    finishSetup();
+  });
+}
+const toggleRow = (key, label, on) => `<label class="toggle"><span>${label}</span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>`;
+function finishSetup() {
+  state.tab = "today"; render();
+  if (!state.me.access.subscribed) setTimeout(() => showPaywall(true), 450);
 }
 
-async function loadMe() { state.me = await api("/me"); await rcSetup(); }
+async function loadMe() { state.me = await api("/me"); await loadPrefs(); await rcSetup(); }
 // Recent shots: from the server when it sends them, else the ones remembered on this phone.
 async function myShots() {
   if (Array.isArray(state.me?.shots)) return state.me.shots;
-  try { return JSON.parse((await store.get("shots")) || "[]"); } catch { return []; }
+  return store.json("shots", []);
 }
 async function rememberShot(day, label) {
-  const list = [{ day, label }, ...(await myShots())].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 4);
-  await store.set("shots", JSON.stringify(list));
+  const list = [{ day, label }, ...(await myShots())].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 20);
+  await store.put("shots", list);
 }
 
 async function signOut(silent) {
   if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
-  state.token = null; state.me = null; await store.del("token");
+  state.token = null; state.me = null; state.hist = null; await store.del("token");
   if (rcReady) P.Purchases.logOut().catch(() => {});
   welcome();
 }
@@ -196,7 +373,7 @@ async function signOut(silent) {
 function render() {
   $("#tabs").hidden = false;
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
-  ({ today, history, settings })[state.tab]();
+  ({ today, progress, settings })[state.tab]();
 }
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; tap(); render(); }));
 
@@ -207,27 +384,46 @@ const FACES = [
   ["no appetite", "No appetite", `<circle cx="15" cy="15" r="13" fill="#d9d2f7"/><path d="M8.5 13 h4 M17.5 13 h4 M11 20 h8" stroke="#231942" stroke-width="2" stroke-linecap="round"/>`],
 ];
 const CAMERA_ICON = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>`;
+const ARM_ICON = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c3 1 9 1 12-2 2-2 2-6-1-7-2-.6-3 .6-4 2-1-3-1-6 1-8-2-1-5 0-6 3-1 3 0 6 1 8"/></svg>`;
 let lastLeaves = null;
 
 async function today() {
   if (!state.data) screen.innerHTML = `<div class="spinner"></div>`;
-  try { state.data = await api(`/day?day=${state.day}`); } catch (e) { screen.innerHTML = `<p class="err">${esc(e.message)}</p><button id="retry">Try again</button>`; $("#retry").onclick = today; return; }
+  let hist = null;
+  try {
+    const [day, h] = await Promise.all([api(`/day?day=${state.day}`), history().catch(() => null)]);
+    state.data = withLocal(day); hist = h;
+  } catch (e) { screen.innerHTML = `<p class="err">${esc(e.message)}</p><button id="retry">Try again</button>`; $("#retry").onclick = today; return; }
   const { totals: t, goals: g, meals, logs } = state.data;
-  const a = state.me.access;
+  const a = state.me.access, me = state.me;
   const isToday = state.day === localDay();
   const queasy = !!t.symptoms.nausea, lowApp = !!t.symptoms["no appetite"];
   const shots = await myShots();
   const week = shotWeek(shots[0]?.day, state.day);
+  const pattern = hist && !pill() ? cyclePattern(hist.days) : { days: [] };
+  const roughDay = !week.due && pattern.days.includes(week.dayOfWeek);
+  const ws = weightStats(myWeights(), state.prefs.goalWeight);
   const pct = g.protein ? t.protein_g / g.protein : 0;
   const leaves = Math.min(5, Math.floor(pct * 5));
   const grew = lastLeaves !== null && leaves > lastLeaves; lastLeaves = leaves;
   const says = isToday
-    ? sproutSays({ name: state.me.name, hour: new Date().getHours(), proteinLeft: g.protein - t.protein_g, queasy, lowAppetite: lowApp, week, shotLogged: t.shot, mealsCount: meals.length })
+    ? sproutSays({ name: me.name, hour: new Date().getHours(), proteinLeft: g.protein - t.protein_g, queasy, lowAppetite: lowApp, week: pill() ? null : week, shotLogged: t.shot, mealsCount: meals.length, status: state.prefs.medStatus, roughDay, regain: !!ws?.regain })
     : `Here's how ${dayLabel(state.day).toLowerCase() === "yesterday" ? "yesterday" : dayLabel(state.day)} went.`;
   const feeling = queasy ? "nausea" : lowApp ? "no appetite" : meals.length || t.water_oz ? "good" : "";
   const drops = Math.max(4, Math.min(12, Math.round(g.water / 8)));
   const full = Math.min(drops, Math.floor(t.water_oz / 8));
   const lastSite = parseShot(shots[0]?.label).site;
+  const strength = hist ? strengthThisWeek(hist.days.map((d) => (d.day === state.day ? { ...d, strength: t.strength } : d)), state.day) : t.strength;
+  const easyFirst = queasy || lowApp || roughDay;
+  const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">One tap, no photo</span></div>
+      <div class="scroller">${EASY_PROTEIN.map((f, i) => `<button data-easy="${i}"><span class="e">${f.e}</span>${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
+  const doseCard = stopped() ? "" : pill() ? pillCard(t, logs) : `<div class="card">
+      <div class="weekhead"><b>${week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : `Day ${week.dayOfWeek} of your shot week`}</b>
+        ${t.shot ? `<span class="pill">✓ Shot logged</span>` : `<button class="small purple" id="shot">Log shot</button>`}</div>
+      <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span>${d.shot ? "💉" : d.n}</span></div>`).join("")}</div>
+      ${lastSite ? `<p class="small muted" style="margin-top:8px">Last site: ${esc(lastSite)}. Next: ${esc(nextSite(shots))}.</p>` : ""}
+      ${pattern.text ? `<p class="small hint">🌿 ${esc(pattern.text)}</p>` : ""}
+    </div>`;
   screen.innerHTML = `
     <div class="daybar"><button id="prev" aria-label="Previous day">‹</button><h1>${dayLabel(state.day)}</h1><button id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>›</button></div>
     <section class="buddy">
@@ -235,20 +431,21 @@ async function today() {
       <div class="bubble">${esc(says)}</div>
       <div class="faces" role="group" aria-label="How do you feel?">${FACES.map(([k, l, svg]) => `<button data-f="${k}" class="${feeling === k ? "on" : ""}" aria-pressed="${feeling === k}"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">${svg}</svg>${l}</button>`).join("")}</div>
     </section>
-    <div class="card">
-      <div class="weekhead"><b>${week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : `Day ${week.dayOfWeek} of your shot week`}</b>
-        ${t.shot ? `<span class="pill">✓ Shot logged</span>` : `<button class="small purple" id="shot">Log shot</button>`}</div>
-      <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.day === state.day ? "now" : ""}">${d.letter}<span>${d.shot ? "💉" : d.n}</span></div>`).join("")}</div>
-      ${lastSite ? `<p class="small muted" style="margin-top:8px">Last site: ${esc(lastSite)}. Next: ${esc(nextSite(shots))}.</p>` : ""}
-    </div>
+    ${easyFirst ? easy : ""}
+    ${doseCard}
     <div class="card">
       <div class="goal"><div class="t">Protein ${Math.round(t.protein_g)} / ${g.protein} g<span>${pct >= 1 ? "Goal hit 🌱" : `${5 - leaves} ${5 - leaves === 1 ? "leaf" : "leaves"} to grow`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%;background:linear-gradient(90deg,#7c5cff,#a48bff)"></i></div></div>
       <div class="goal"><div class="t">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g<span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%;background:#ff9f43"></i></div></div>
       <div class="goal"><div class="t">Water ${Math.round(t.water_oz)} / ${g.water} oz<span>Tap a drop for 8 oz</span></div><div class="drops" id="drops">${[...Array(drops)].map((_, i) => `<button class="${i < full ? "full" : ""}" aria-label="Add 8 ounces of water"></button>`).join("")}</div></div>
     </div>
+    <div class="duo">
+      <button class="tile ${t.strength ? "done" : ""}" id="strength">${ARM_ICON}<b>${t.strength ? "Strength done" : "I did strength"}</b><span>Muscle shield ${Math.min(strength, 2)}/2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
+      <button class="tile" id="weigh"><b class="big-num">${ws ? `${ws.latest}` : "—"}<small> lb</small></b><b>${ws ? "Weigh in" : "Add your weight"}</b><span>${ws && ws.count > 1 ? `${ws.lost >= 0 ? "▼" : "▲"} ${Math.abs(ws.lost)} lb since start` : "Weekly is plenty"}</span></button>
+    </div>
     <button class="big purple snap" id="snap">${CAMERA_ICON}Show Sprout your plate</button>
     <div class="row" style="margin-top:10px"><button class="ghost" id="type">Type a meal</button><button class="ghost" id="ideas">💡 What to eat</button></div>
-    ${!a.subscribed ? `<p class="small muted center" style="margin-top:8px">${a.freeChecksLeft} free check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Start free week</button></p>` : ""}
+    ${!a.subscribed ? `<p class="small muted center" style="margin-top:8px">${a.freeChecksLeft} free photo check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Start free week</button></p>` : ""}
+    ${easyFirst ? "" : easy}
     <h2>Meals</h2>
     <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<p class="muted">Nothing yet. Snap your next plate and Sprout will read it.</p>`}</div>
     <details class="more"${Object.keys(t.symptoms).some((k) => k !== "nausea" && k !== "no appetite") ? " open" : ""}><summary>More side effects</summary>
@@ -262,12 +459,107 @@ async function today() {
   $("#snap").onclick = snapMeal;
   $("#type").onclick = typeMeal;
   $("#ideas").onclick = ideas;
+  $("#strength").onclick = () => toggleStrength(logs);
+  $("#weigh").onclick = weighIn;
   document.querySelectorAll("#drops button").forEach((b, i) => (b.onclick = () => (i < full ? removeLogs(logs.filter((l) => l.kind === "water").slice(-1)) : addLog({ kind: "water", amount: 8 }, "Water added"))));
-  $("#upgrade")?.addEventListener("click", showPaywall);
+  document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(EASY_PROTEIN[+b.dataset.easy])));
+  $("#upgrade")?.addEventListener("click", () => showPaywall());
   $("#shot")?.addEventListener("click", shotSheet);
+  $("#pill")?.addEventListener("click", takePill);
   document.querySelectorAll(".faces button").forEach((b) => (b.onclick = () => setFeeling(b.dataset.f)));
   document.querySelectorAll("#symptoms button").forEach((b) => (b.onclick = () => rateSymptom(b.dataset.s)));
   document.querySelectorAll("[data-meal]").forEach((b) => (b.onclick = () => editMeal(meals.find((m) => m.id === b.dataset.meal))));
+  if (hist && isToday) celebrate(hist, t, meals.length);
+  if (pill() && state.prefs.pillAt) tickPillTimer();
+}
+
+// Daily pill: a check-in instead of the shot week, with the 30-minute wait for oral semaglutide.
+function pillCard(t, logs) {
+  const wait = waitToEat(state.me.medication);
+  const at = state.prefs.pillAt && state.prefs.pillAt.day === state.day ? state.prefs.pillAt.t : null;
+  return `<div class="card"><div class="weekhead"><b>Today's pill</b>${t.shot ? `<span class="pill">✓ Taken</span>` : `<button class="small purple" id="pill">Took my pill</button>`}</div>
+    ${wait ? `<p class="small muted" id="pilltimer">${at ? "" : "Take it on an empty stomach with a sip of water, then wait 30 minutes to eat or drink."}</p>` : `<p class="small muted">Same time each day keeps it simple.</p>`}</div>`;
+}
+let pillTimer;
+function tickPillTimer() {
+  clearInterval(pillTimer);
+  const el = () => $("#pilltimer");
+  const run = () => {
+    const at = state.prefs.pillAt; if (!el() || !at || at.day !== localDay()) return clearInterval(pillTimer);
+    const left = Math.ceil((at.t + 30 * 60000 - Date.now()) / 60000);
+    el().innerHTML = left > 0 ? `⏳ <b>${left} min</b> until you can eat or drink. Sprout will ping you.` : "✓ You can eat now. Start with protein.";
+  };
+  run(); pillTimer = setInterval(run, 30000);
+}
+async function takePill() {
+  try {
+    await send("/logs", { day: state.day, kind: "shot", label: "pill" });
+    await rememberShot(state.day, "pill");
+    if (waitToEat(state.me.medication) && state.day === localDay()) {
+      const t = Date.now();
+      await savePrefs({ pillAt: { day: state.day, t } });
+      if (await notifyAllowed(false)) try { await LN().schedule({ notifications: [{ id: 5, title: "You can eat now 🍳", body: "30 minutes are up. Start with protein.", schedule: { at: new Date(t + 30 * 60000) } }] }); } catch {}
+    }
+    tap("MEDIUM"); toast("Pill logged"); today();
+  } catch (e) { toast(e.message); }
+}
+
+// One tap on an easy protein food: no AI, no free check used.
+async function easyProtein(f) {
+  try {
+    await send("/meals", { day: state.day, quick: { name: f.name, protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories } });
+    tap("MEDIUM"); toast(`+${f.protein_g} g protein. Nice and easy.`); today();
+  } catch (e) { if (!e.quiet) toast(e.message); }
+}
+
+async function toggleStrength(logs) {
+  const mine = logs.filter((l) => l.kind === "strength");
+  try {
+    if (mine.length) { for (const l of mine) await removeItem("/logs", l.id); toast("Strength unchecked"); }
+    else { await send("/logs", { day: state.day, kind: "strength", amount: 30 }); tap("MEDIUM"); toast("Muscle shield up! Strength protects what you're keeping."); }
+    today();
+  } catch (e) { toast(e.message); }
+}
+
+function weighIn() {
+  const ws = weightStats(myWeights(), state.prefs.goalWeight);
+  const panel = openSheet(`<div class="center">${sprout("happy", 2, 80)}</div><h1>Weigh in</h1>
+    <p class="muted">Same time, same scale, before breakfast is best. One day never tells the story; the trend does.</p>
+    <div class="row"><div><label for="lb">Weight (lb)</label><input id="lb" type="number" inputmode="decimal" min="70" max="700" value="${ws ? ws.latest : ""}"></div>
+    <div><label for="waist">Waist (in, optional)</label><input id="waist" type="number" inputmode="decimal" min="15" max="90"></div></div>
+    <button class="big purple" id="save" style="margin-top:14px">Save</button>`);
+  panel.querySelector("#lb").focus();
+  panel.querySelector("#save").onclick = async () => {
+    const lb = +panel.querySelector("#lb").value, waist = +panel.querySelector("#waist").value;
+    if (!(lb >= 70 && lb <= 700)) return toast("Enter pounds between 70 and 700.");
+    try {
+      await send("/logs", { day: localDay(), kind: "weight", amount: Math.round(lb * 10) / 10 });
+      if (waist >= 15 && waist <= 90) await send("/logs", { day: localDay(), kind: "waist", amount: Math.round(waist * 10) / 10 });
+      await loadMe().catch(() => {});
+      closeSheet(); tap("MEDIUM");
+      const now = weightStats(myWeights(), state.prefs.goalWeight);
+      toast(now && now.count > 1 && now.lost > 0 ? `Down ${now.lost} lb since you started. Proud of you!` : "Saved. Sprout will draw your trend.");
+      render();
+    } catch (e) { toast(e.message); }
+  };
+}
+
+// New badges get a moment of their own, once.
+async function celebrate(hist, t, mealsToday) {
+  const days = hist.days.map((d) => (d.day === localDay() ? { ...d, protein_g: Math.max(d.protein_g, t.protein_g), strength: Math.max(d.strength || 0, t.strength), shot: d.shot || t.shot } : d));
+  const got = earnedBadges({ days, goals: hist.goals, weights: myWeights().length, meals: mealsToday });
+  const seen = new Set(state.prefs.badges || []);
+  const fresh = got.filter((b) => !seen.has(b));
+  if (!fresh.length) return;
+  await savePrefs({ badges: [...seen, ...fresh] });
+  if (!seen.size && fresh.length > 1) return; // returning user on a new phone: no flood of badges
+  const [id, name, how] = BADGES.find(([b]) => b === fresh[0]);
+  setTimeout(() => {
+    if (!$("#sheet").hidden) return;
+    tap("HEAVY");
+    openSheet(`<div class="center celebrate">${sprout("proud", 5, 120)}<div class="badge big on">${badgeIcon(id)}</div>
+      <h1>${esc(name)}!</h1><p class="muted">${esc(how)}. It's planted in your garden on the Progress tab.</p></div>`, "Yay!");
+  }, 600);
 }
 
 // The three faces: Queasy and No appetite log a mild symptom; Great clears both.
@@ -275,17 +567,19 @@ async function setFeeling(f) {
   const logs = state.data.logs.filter((l) => l.kind === "symptom" && (l.label === "nausea" || l.label === "no appetite"));
   try {
     const turnOff = f !== "good" && logs.some((l) => l.label === f);
-    for (const l of logs) if (f === "good" || l.label === f) await api(`/logs/${l.id}`, { method: "DELETE" });
-    if (f !== "good" && !turnOff) await api("/logs", { body: { day: state.day, kind: "symptom", label: f, amount: 1 } });
+    for (const l of logs) if (f === "good" || l.label === f) await removeItem("/logs", l.id);
+    if (f !== "good" && !turnOff) await send("/logs", { day: state.day, kind: "symptom", label: f, amount: 1 });
     tap(); today();
   } catch (e) { toast(e.message); }
 }
 
 const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [52, 122], "Right arm": [168, 122] };
+const compounded = () => /compounded/i.test(state.me?.medication || "");
 async function shotSheet() {
   const shots = await myShots();
   const last = parseShot(shots[0]?.label);
   let site = nextSite(shots);
+  const vial = state.prefs.vial || "";
   const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Tap where it went. Sprout suggests the next spot so you rotate.</p>
     <svg class="bodymap" width="220" height="300" viewBox="0 0 220 300" role="group" aria-label="Injection sites">
       <circle cx="110" cy="34" r="22" fill="#e4def9"/>
@@ -296,17 +590,27 @@ async function shotSheet() {
     </svg>
     <div class="legend">${last.site ? `<span><i style="background:#231942"></i>Last: ${esc(last.site)}</span>` : ""}<span><i style="background:#7c5cff"></i>Today: <b id="site-name"></b></span></div>
     <label for="dose">Dose</label><input id="dose" placeholder="e.g. 5 mg" maxlength="30" value="${esc(last.dose)}">
+    ${compounded() ? `<details class="more"><summary>Units helper for a compounded vial</summary>
+      <div class="row"><div><label for="mg">Dose (mg)</label><input id="mg" type="number" inputmode="decimal" value="${esc(String(parseFloat(last.dose) || ""))}"></div>
+      <div><label for="conc">Vial (mg per mL)</label><input id="conc" type="number" inputmode="decimal" value="${esc(vial)}"></div></div>
+      <p class="units" id="units"></p><p class="legal">Math for a U-100 insulin syringe. Always confirm the dose and units with your pharmacist or prescriber.</p></details>` : ""}
     <button class="big purple" id="save" style="margin-top:14px">Log shot</button>`);
   const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => g.classList.toggle("on", g.dataset.site === s)); panel.querySelector("#site-name").textContent = s; };
   panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { tap(); pick(g.dataset.site); }; g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") pick(g.dataset.site); }; });
   pick(site);
+  const calc = () => {
+    const u = unitsFor(panel.querySelector("#mg").value, panel.querySelector("#conc").value);
+    panel.querySelector("#units").innerHTML = u ? `<b>${u.units} units</b> (${u.ml} mL)` : "Enter both numbers.";
+  };
+  if (compounded()) { panel.querySelector("#mg").oninput = calc; panel.querySelector("#conc").oninput = () => { calc(); savePrefs({ vial: panel.querySelector("#conc").value }); }; calc(); }
   panel.querySelector("#save").onclick = async () => {
     try {
       const label = shotLabel(panel.querySelector("#dose").value, site);
-      await api("/logs", { body: { day: state.day, kind: "shot", label } });
+      await send("/logs", { day: state.day, kind: "shot", label });
       await rememberShot(state.day, label);
       closeSheet(); tap("MEDIUM"); toast("Shot logged. Sprout will track your week.");
-      state.me = await api("/me"); today();
+      state.me = await api("/me").catch(() => state.me);
+      scheduleReminders(); today();
     } catch (e) { toast(e.message); }
   };
 }
@@ -316,17 +620,17 @@ const mealRow = (m) => `<div class="meal"><div><div class="n">${esc(m.name)}</di
   ${m.tip ? `<div class="tip">${esc(m.tip)}</div>` : ""}</div><button class="link small" data-meal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button></div>`;
 
 async function addLog(body, msg) {
-  try { await api("/logs", { body: { day: state.day, ...body } }); tap(); toast(msg); today(); } catch (e) { if (!e.quiet) toast(e.message); }
+  try { await send("/logs", { day: state.day, ...body }); tap(); toast(msg); today(); } catch (e) { if (!e.quiet) toast(e.message); }
 }
 async function removeLogs(list) {
-  try { for (const l of list) await api(`/logs/${l.id}`, { method: "DELETE" }); today(); } catch (e) { toast(e.message); }
+  try { for (const l of list) await removeItem("/logs", l.id); today(); } catch (e) { toast(e.message); }
 }
 async function rateSymptom(name) {
   const logs = state.data.logs.filter((l) => l.kind === "symptom" && l.label === name);
   const next = nextLevel(state.data.totals.symptoms[name] || 0);
   try {
-    for (const l of logs) await api(`/logs/${l.id}`, { method: "DELETE" });
-    if (next) await api("/logs", { body: { day: state.day, kind: "symptom", label: name, amount: next } });
+    for (const l of logs) await removeItem("/logs", l.id);
+    if (next) await send("/logs", { day: state.day, kind: "symptom", label: name, amount: next });
     tap(); today();
   } catch (e) { toast(e.message); }
 }
@@ -401,6 +705,7 @@ async function sendMeal(body, waitMsg) {
   const panel = openSheet(`<div class="center">${sprout("happy", 1, 90)}<div class="spinner"></div><p class="muted">${esc(waitMsg)}</p></div>`);
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
+    state.hist = null;
     tap("MEDIUM");
     panel.innerHTML = `<div class="grab"></div><div class="center">${sprout(m.protein_g >= 25 ? "proud" : "happy", Math.min(5, Math.round(m.protein_g / 10)), 90)}</div>
       <div class="card result"><div class="num">${Math.round(m.protein_g)}<small> g protein</small></div><h1 style="font-size:1.3rem;margin:.4em 0 .2em">${esc(m.name)}</h1>
@@ -415,19 +720,20 @@ async function sendMeal(body, waitMsg) {
 }
 
 function editMeal(m) {
-  const panel = openSheet(`<h1>Edit meal</h1><form id="em">
+  const local = String(m.id).startsWith("local-");
+  const panel = openSheet(`<h1>Edit meal</h1>${local ? `<p class="small muted">Saved on this phone. It syncs when you're back online.</p>` : `<form id="em">
     <label for="mn">Name</label><input id="mn" name="name" value="${esc(m.name)}" maxlength="80">
     <div class="row"><div><label for="mp">Protein g</label><input id="mp" name="protein_g" type="number" inputmode="decimal" value="${Math.round(m.protein_g)}"></div>
     <div><label for="mf">Fiber g</label><input id="mf" name="fiber_g" type="number" inputmode="decimal" value="${Math.round(m.fiber_g)}"></div>
     <div><label for="mc">Calories</label><input id="mc" name="calories" type="number" inputmode="numeric" value="${m.calories}"></div></div>
-    <p class="err" id="err"></p><button class="big">Save</button></form><button class="danger" id="del" style="margin-top:10px">Delete meal</button>`);
-  panel.querySelector("#em").onsubmit = async (e) => {
+    <p class="err" id="err"></p><button class="big">Save</button></form>`}<button class="danger" id="del" style="margin-top:10px">Delete meal</button>`);
+  panel.querySelector("#em")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target).entries());
-    try { await api(`/meals/${m.id}`, { method: "PUT", body: { name: f.name, protein_g: +f.protein_g, fiber_g: +f.fiber_g, calories: Math.round(+f.calories) } }); closeSheet(); today(); }
+    try { await api(`/meals/${m.id}`, { method: "PUT", body: { name: f.name, protein_g: +f.protein_g, fiber_g: +f.fiber_g, calories: Math.round(+f.calories) } }); state.hist = null; closeSheet(); today(); }
     catch (err) { panel.querySelector("#err").textContent = err.message; }
-  };
-  panel.querySelector("#del").onclick = async () => { try { await api(`/meals/${m.id}`, { method: "DELETE" }); closeSheet(); toast("Meal deleted"); today(); } catch (err) { toast(err.message); } };
+  });
+  panel.querySelector("#del").onclick = async () => { try { await removeItem("/meals", m.id); closeSheet(); toast("Meal deleted"); today(); } catch (err) { toast(err.message); } };
 }
 
 async function ideas() {
@@ -442,71 +748,166 @@ async function ideas() {
   } catch (e) { if (!e.quiet) panel.innerHTML = `<div class="grab"></div><p class="err">${esc(e.message)}</p><button data-close>OK</button>`; }
 }
 
-// ---------- History ----------
-async function history() {
-  screen.innerHTML = `<h1>History</h1><div class="spinner"></div>`;
-  const to = localDay(), from = addDays(to, -13);
-  let r;
-  try { r = await api(`/summary?from=${from}&to=${to}`); } catch (e) { screen.innerHTML = `<h1>History</h1><p class="err">${esc(e.message)}</p>`; return; }
-  const g = r.goals, max = Math.max(g.protein, ...r.days.map((d) => d.protein_g)) || 1;
-  const hit = r.days.filter((d) => d.protein_g >= g.protein).length;
-  const letter = weeklyLetter(r.days, g, state.me.name);
-  screen.innerHTML = `<h1>History</h1>
+// ---------- Progress ----------
+function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
+  if (points.length < 2) return "";
+  const xs = points.map((p) => p.x), ys = points.map((p) => p.y).concat(goal ? [goal] : []);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 2, y1 = Math.max(...ys) + 2;
+  const X = (x) => 8 + ((x - x0) / (x1 - x0 || 1)) * (w - 16), Y = (y) => 10 + (1 - (y - y0) / (y1 - y0 || 1)) * (h - 24);
+  const d = points.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join(" ");
+  const area = `${d} L${X(x1).toFixed(1)} ${h - 14} L${X(x0).toFixed(1)} ${h - 14} Z`;
+  const last = points[points.length - 1];
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Weight trend">
+    <defs><linearGradient id="wg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7c5cff" stop-opacity=".28"/><stop offset="1" stop-color="#7c5cff" stop-opacity="0"/></linearGradient></defs>
+    ${goal ? `<line x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="#5cc98a" stroke-width="2" stroke-dasharray="5 5"/><text x="${w - 10}" y="${Y(goal) - 5}" text-anchor="end" class="lbl">goal ${goal}</text>` : ""}
+    <path d="${area}" fill="url(#wg)"/><path d="${d}" fill="none" stroke="#7c5cff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="${X(last.x)}" cy="${Y(last.y)}" r="5" fill="#7c5cff" stroke="#fff" stroke-width="2.5"/></svg>`;
+}
+function levelChart(shots, medication) {
+  const to = addDays(localDay(), 7), from = addDays(localDay(), -21);
+  const lv = medLevels(shots.filter((s) => s.day >= addDays(from, -56)), medication, addDays(from, -56), to).slice(-57);
+  if (!lv.some((p) => p.v > 0)) return "";
+  const w = 320, h = 110, n = lv.length - 1, X = (i) => 6 + (i / n) * (w - 12), Y = (v) => 8 + (1 - v) * (h - 26);
+  const todayI = n - 14; // 7 days (14 half-days) ahead
+  const path = (a, b) => lv.slice(a, b + 1).map((p, i) => `${i ? "L" : "M"}${X(a + i).toFixed(1)} ${Y(p.v).toFixed(1)}`).join(" ");
+  const shotXs = shots.filter((s) => s.day >= from && s.day <= localDay()).map((s) => { const i = lv.length - 1 - 14 - ((new Date(localDay()) - new Date(s.day)) / 864e5) * 2; return X(i); });
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Estimated medicine level">
+    <path d="${path(0, todayI)} L${X(todayI)} ${h - 18} L${X(0)} ${h - 18} Z" fill="#ece6ff"/>
+    <path d="${path(0, todayI)}" fill="none" stroke="#7c5cff" stroke-width="3" stroke-linecap="round"/>
+    <path d="${path(todayI, n)}" fill="none" stroke="#7c5cff" stroke-width="3" stroke-dasharray="4 5" stroke-linecap="round" opacity=".6"/>
+    ${shotXs.map((x) => `<circle cx="${x}" cy="${h - 10}" r="4" fill="#231942"/>`).join("")}
+    <line x1="${X(todayI)}" x2="${X(todayI)}" y1="4" y2="${h - 16}" stroke="#231942" stroke-width="1.5" stroke-dasharray="2 3"/>
+    <text x="${X(todayI)}" y="${h - 2}" text-anchor="middle" class="lbl">today</text></svg>`;
+}
+const FLOWER = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="5" r="4" fill="#ff9fb8"/><circle cx="15" cy="10" r="4" fill="#ff9fb8"/><circle cx="10" cy="15" r="4" fill="#ff9fb8"/><circle cx="5" cy="10" r="4" fill="#ff9fb8"/><circle cx="10" cy="10" r="3.2" fill="#ffc83d"/></svg>`;
+const SPROUTLING = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17 V10" stroke="#5cc98a" stroke-width="2" stroke-linecap="round"/><path d="M10 11 C6 6 3 9 5 11 C7 13 9 12 10 11Z M10 10 C14 5 17 8 15 10 C13 12 11 11 10 10Z" fill="#7ad9a2"/></svg>`;
+const BADGE_ICONS = { "first-meal": "🍽️", "first-shot": "💉", "protein-1": "🌸", "streak-3": "🔥", "streak-7": "🏆", "strong-2": "💪", "water-5": "💧", "weigh-4": "📈" };
+const badgeIcon = (id) => `<span>${BADGE_ICONS[id] || "🌱"}</span>`;
+
+async function progress() {
+  screen.innerHTML = `<h1>Progress</h1><div class="spinner"></div>`;
+  let h;
+  try { h = await history(); } catch (e) { screen.innerHTML = `<h1>Progress</h1><p class="err">${esc(e.message)}</p>`; return; }
+  const g = h.goals, days = h.days, last14 = days.slice(-14);
+  const ws = weightStats(myWeights(), state.prefs.goalWeight);
+  const weights = myWeights().filter((w) => w.day >= addDays(localDay(), -180));
+  const streak = proteinStreak(days, g.protein);
+  const got = new Set(earnedBadges({ days, goals: g, weights: myWeights().length }));
+  const shots = (await myShots()).filter((s) => s.label !== "pill");
+  const showLevel = !pill() && !stopped() && shots.length;
+  const pattern = !pill() ? cyclePattern(days) : { text: "" };
+  const letter = weeklyLetter(days, g, state.me.name);
+  const max = Math.max(g.protein, ...last14.map((d) => d.protein_g)) || 1;
+  const hit = last14.filter((d) => d.protein_g >= g.protein).length;
+  const garden = days.slice(-28);
+  screen.innerHTML = `<h1>Progress</h1>
+    <div class="card">
+      ${ws ? `<div class="stat"><div><div class="big-num">${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(ws.lost)}<small> lb</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% ${ws.lost >= 0 ? "down" : "up"} since ${dayLabel(ws.first)}${ws.perWeek > 0 ? ` · ${ws.perWeek} lb a week` : ""}` : "Your starting point. Weigh in weekly."}</p></div>
+        <button class="small purple" id="weigh">Weigh in</button></div>
+        ${lineChart(weights.map((w) => ({ x: new Date(w.day).getTime(), y: w.lb })), { goal: state.prefs.goalWeight })}
+        ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${ws.toGo} lb to your ${state.prefs.goalWeight} lb goal.` : "You reached your goal weight! Now protein and strength help you stay here."}</p>` : ""}
+        ${ws.regain ? `<p class="small hint">Up a little from your low of ${ws.lowest} lb. Common, especially when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</p>` : ""}`
+      : `<div class="stat"><div><b>Your weight trend</b><p class="small muted">Weigh in once a week and Sprout draws the line.</p></div><button class="small purple" id="weigh">Weigh in</button></div>`}
+    </div>
+    <div class="card"><div class="weekhead"><b>Sprout's garden</b><span class="pill">${streak ? `${streak}-day protein streak` : "Plant your first flower"}</span></div>
+      <p class="small muted">A flower for every day you hit protein. Last 4 weeks.</p>
+      <div class="garden">${garden.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : d.protein_g > 0 ? "some" : ""}" title="${d.day}">${d.protein_g >= g.protein ? FLOWER : d.protein_g > 0 ? SPROUTLING : ""}</div>`).join("")}</div>
+      <div class="badges">${BADGES.map(([id, name, how]) => `<div class="badge ${got.has(id) ? "on" : ""}" title="${esc(how)}">${badgeIcon(id)}<b>${esc(name)}</b>${got.has(id) ? "" : `<small>${esc(how)}</small>`}</div>`).join("")}</div>
+    </div>
+    ${showLevel ? `<div class="card"><div class="weekhead"><b>Your shot cycle</b><span class="small muted">${esc(state.me.medication || "")}</span></div>
+      ${levelChart(shots, state.me.medication) || `<p class="small muted">Log a shot to see your curve.</p>`}
+      <p class="small muted">Rough estimate from your logged shots and the medicine's published half-life. Not a blood test.</p>
+      ${pattern.text ? `<p class="small hint">🌿 ${esc(pattern.text)}</p>` : `<p class="small muted">Log how you feel for 2 shot weeks and Sprout will spot your rough days.</p>`}</div>` : ""}
     ${letter ? `<section class="letter"><div class="top">${sprout("proud", letter.leaves, 56)}<h3>Your week, from Sprout</h3></div>
-      <p>${esc(letter.greeting)}</p><ul>${letter.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
-      <p class="sig">Proud of you. Same time next week? — Sprout</p></section>` : `<div class="card center">${sprout("happy", 0, 70)}<p>Log a couple of days and Sprout will write you a letter about your week.</p></div>`}
+      <p>${esc(letter.greeting)}</p><ul>${letter.lines.map((l) => `<li>${esc(l)}</li>`).join("")}${strengthThisWeek(days) ? `<li>${strengthThisWeek(days)} strength session${strengthThisWeek(days) > 1 ? "s" : ""} this week. Your muscles thank you.</li>` : ""}</ul>
+      <p class="sig">Proud of you. Same time next week? — Sprout</p></section>` : ""}
     <div class="card"><b>Protein, last 14 days</b><p class="small muted">Goal hit on ${hit} of 14 days</p>
-      <div class="bars">${r.days.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%" title="${d.day}: ${d.protein_g} g"></div>`).join("")}</div>
-      <div class="bars-x">${r.days.map((d) => `<span>${+d.day.slice(8)}</span>`).join("")}</div></div>
-    <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Fiber</th><th>Water</th><th></th></tr>
-      ${r.days.slice().reverse().map((d) => `<tr><td>${dayLabel(d.day)}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.fiber_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? "💉" : ""}${Object.keys(d.symptoms).length ? " ⚠︎" : ""}</td></tr>`).join("")}</table></div>
+      <div class="bars">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%" title="${d.day}: ${d.protein_g} g"></div>`).join("")}</div>
+      <div class="bars-x">${last14.map((d) => `<span>${+d.day.slice(8)}</span>`).join("")}</div></div>
+    <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th></th></tr>
+      ${last14.slice().reverse().map((d) => `<tr><td>${dayLabel(d.day)}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? (pill() ? "💊" : "💉") : ""}${d.strength ? " 💪" : ""}${Object.keys(d.symptoms || {}).length ? " ⚠︎" : ""}</td></tr>`).join("")}</table></div>
     <button class="big purple" id="doc">Summary for my doctor</button>`;
-  $("#doc").onclick = async () => {
-    const text = doctorSummary(r.days, g, state.me.medication);
-    const panel = openSheet(`<h1>Summary for your doctor</h1><textarea rows="9" readonly>${esc(text)}</textarea><button class="big" id="share" style="margin-top:10px">Share or copy</button>`);
+  $("#weigh").onclick = weighIn;
+  $("#doc").onclick = () => {
+    if (!state.me.access.subscribed && CFG.rcKey) return showPaywall();
+    const text = doctorSummary(days.slice(-28), g, state.me.medication, { weight: ws, pattern: pattern.text });
+    const panel = openSheet(`<h1>Summary for your doctor</h1><p class="small muted">Last 4 weeks.</p><textarea rows="10" readonly>${esc(text)}</textarea><button class="big" id="share" style="margin-top:10px">Share or copy</button>`);
     panel.querySelector("#share").onclick = async () => {
-      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("Copied"); } } catch {}
+      try {
+        if (P.Share) await P.Share.share({ title: "My GLP-1 log", text, dialogTitle: "Share with your doctor" });
+        else if (navigator.share) await navigator.share({ text });
+        else { await navigator.clipboard.writeText(text); toast("Copied"); }
+      } catch {}
     };
   };
 }
 
-// ---------- Settings ----------
+// ---------- Me ----------
 function settings() {
-  const me = state.me, a = me.access;
-  screen.innerHTML = `<div class="buddy" style="grid-template-columns:auto 1fr">${sprout("happy", 3, 80)}<div><h1 style="margin:0">${esc(me.name || "You")}</h1><p class="small muted" style="margin:0">${esc(me.medication || "Add your medicine below")}</p></div></div>
-    <div class="card"><b>${esc(me.email)}</b><p class="small muted">${!CFG.rcKey ? "Test build: everything unlocked" : a.subscribed ? "Pro: active" : `${a.freeChecksLeft} free checks left`}</p>
+  const me = state.me, a = me.access, pr = state.prefs;
+  screen.innerHTML = `<div class="buddy" style="grid-template-columns:auto 1fr">${sprout("happy", 3, 80)}<div><h1 style="margin:0">${esc(me.name || "You")}</h1><p class="small muted" style="margin:0">${esc(me.medication || "Add your medicine below")}${pr.medStatus !== "on" ? ` · ${pr.medStatus}` : ""}</p></div></div>
+    <div class="card"><b>${esc(me.email)}</b><p class="small muted">${!CFG.rcKey ? "Test build: everything unlocked" : a.subscribed ? "Pro: active" : `${a.freeChecksLeft} free photo checks left`}</p>
       ${a.subscribed ? `<button class="ghost small" id="manage">Manage subscription</button>` : `<button class="small" id="sub">Start free week</button>`}
       ${native && CFG.rcKey ? `<button class="link small" id="restore">Restore purchase</button>` : ""}</div>
-    <form id="g" class="card">${goalsForm(me)}<p class="err" id="err"></p><button style="margin-top:12px">Save goals</button></form>
+    <form id="g" class="card"><b>Your plan</b>
+      <label for="medication">Your GLP-1 medicine</label>${medSelect(me.medication)}
+      <label>Where are you with it?</label>${seg("medStatus", STATUS, pr.medStatus)}
+      <div class="row"><div><label for="goalWeight">Goal weight (lb)</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" min="70" max="700" value="${pr.goalWeight ?? ""}"></div>
+      <div><label for="proteinGoal">Protein (g/day)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${me.proteinGoal}"></div></div>
+      <p class="small muted" id="psug"></p>
+      <div class="row"><div><label for="fiberGoal">Fiber (g/day)</label><input id="fiberGoal" name="fiberGoal" type="number" inputmode="numeric" min="5" max="80" value="${me.fiberGoal}"></div>
+      <div><label for="waterGoal">Water (oz/day)</label><input id="waterGoal" name="waterGoal" type="number" inputmode="numeric" min="16" max="200" value="${me.waterGoal}"></div></div>
+      <p class="err" id="err"></p><button style="margin-top:12px">Save</button></form>
+    <div class="card"><b>Reminders</b>
+      ${toggleRow("dose", pill() ? "Daily pill reminder (8 AM)" : "Shot day reminder (9 AM)", pr.reminders.dose)}
+      ${toggleRow("protein", "Afternoon protein check (4 PM)", pr.reminders.protein)}
+      ${toggleRow("weigh", "Monday weigh-in (8 AM)", pr.reminders.weigh)}</div>
     <div class="card"><a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a> · <a href="${CFG.site}/terms" target="_blank">Terms of Use</a></div>
     <button class="ghost" id="out">Log out</button>
     <button class="danger" id="delete" style="margin-top:10px">Delete my account</button>
-    <p class="legal center">${esc(CFG.brand)} is a food tracker, not medical advice.</p>`;
-  $("#sub")?.addEventListener("click", showPaywall);
+    <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.</p>`;
+  const gw = $("#goalWeight"), sug = () => { const s = proteinFor(gw.value); $("#psug").textContent = s ? `Sprout suggests about ${s} g for a ${gw.value} lb goal.` : ""; };
+  gw.oninput = sug; sug();
+  $("#sub")?.addEventListener("click", () => showPaywall());
   $("#restore")?.addEventListener("click", restore);
   $("#manage")?.addEventListener("click", () => { location.href = "itms-apps://apps.apple.com/account/subscriptions"; });
   $("#g").onsubmit = async (e) => {
     e.preventDefault();
-    try { await api("/me", { method: "PUT", body: readGoals(e.target) }); await loadMe(); toast("Goals saved"); } catch (err) { $("#err").textContent = err.message; }
+    const f = Object.fromEntries(new FormData(e.target).entries());
+    const goalWeight = f.goalWeight ? +f.goalWeight : null;
+    try {
+      await api("/me", { method: "PUT", body: { name: me.name, medication: f.medication, proteinGoal: +f.proteinGoal, fiberGoal: +f.fiberGoal, waterGoal: +f.waterGoal, goalWeight, medStatus: f.medStatus } });
+      await savePrefs({ goalWeight, medStatus: f.medStatus });
+      await loadMe(); state.hist = null; scheduleReminders(); toast("Saved"); settings();
+    } catch (err) { $("#err").textContent = err.message; }
   };
+  document.querySelectorAll("[data-rem]").forEach((c) => (c.onchange = async () => {
+    await savePrefs({ reminders: { ...state.prefs.reminders, [c.dataset.rem]: c.checked } });
+    if (c.checked && !(await notifyAllowed(true))) { toast("Turn on notifications for Sately in iPhone Settings."); }
+    scheduleReminders();
+  }));
   $("#out").onclick = () => signOut(false);
   $("#delete").onclick = () => {
     const panel = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
       ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings → your name → Subscriptions so you aren't charged again.</p>` : ""}
       <button class="danger" id="confirm">Delete everything</button>`);
     panel.querySelector("#confirm").onclick = async () => {
-      try { await api("/account", { method: "DELETE" }); closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { toast(err.message); }
+      try { await api("/account", { method: "DELETE" }); state.outbox = []; await saveOutbox(); await store.del("prefs"); closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { toast(err.message); }
     };
   };
 }
 
 // ---------- start ----------
 (async function start() {
+  state.outbox = await store.json("outbox", []);
+  state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
   state.token = await store.get("token");
   if (!state.token) return welcome();
-  try { await loadMe(); render(); } catch { welcome(); }
-  // Coming back to the app on a new day jumps to the new day.
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && state.me && state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }
+  try { await sync(); await loadMe(); render(); scheduleReminders(); } catch { welcome(); }
+  // Coming back to the app: send anything saved offline, and jump to a new day.
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible" || !state.me) return;
+    if (state.outbox.length) { await sync(); state.hist = null; }
+    if (state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }
   });
 })();

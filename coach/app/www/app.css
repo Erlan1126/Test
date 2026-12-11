@@ -116,3 +116,53 @@ nav#tabs button.on{color:var(--accent);background:var(--accent-2)}
 table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:8px 4px;border-top:2px solid var(--bg);text-align:left}th{color:var(--muted);font-weight:800}
 .spinner{width:30px;height:30px;border:4px solid var(--accent-2);border-top-color:var(--accent);border-radius:50%;animation:s .8s linear infinite;margin:18px auto}@keyframes s{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+
+/* Sately 2: setup, easy protein, muscle + weight tiles, Progress */
+.steps{display:flex;gap:6px;margin:4px 0 8px}.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--accent)}
+.seg{display:flex;background:var(--accent-2);border-radius:16px;padding:4px;gap:4px}
+.seg label{flex:1;margin:0;font-size:.9rem}.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:block;text-align:center;padding:10px 4px;border-radius:12px;cursor:pointer;color:var(--accent-ink)}
+.seg input:checked+span{background:#fff;color:var(--ink);box-shadow:0 2px 0 #d9d0fb}
+.seg input:focus-visible+span{outline:2px solid var(--accent)}
+.toggle{display:flex;justify-content:space-between;align-items:center;margin:0;padding:12px 0;border-top:2px solid var(--bg);font-weight:800;cursor:pointer}.toggle:first-of-type{border-top:0}
+.toggle input{position:absolute;opacity:0;width:1px;height:1px}
+.toggle i{flex:none;width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;transition:background .2s}
+.toggle i:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
+.toggle input:checked+i{background:var(--leaf)}.toggle input:checked+i:after{transform:translateX(20px)}
+.toggle input:focus-visible+i{outline:2px solid var(--accent)}
+.timeline{margin:14px 0;padding-left:8px}
+.timeline div{position:relative;padding:0 0 14px 28px;border-left:3px solid var(--line);margin-left:7px}
+.timeline div:last-child{border-left-color:transparent;padding-bottom:0}
+.timeline i{position:absolute;left:-10px;top:0;width:17px;height:17px;border-radius:50%;background:#fff;border:3px solid var(--line)}
+.timeline i.on{background:var(--accent);border-color:var(--accent)}
+.timeline b{display:block;font-weight:900}.timeline span{color:var(--muted);font-size:.9rem}
+.nopay{color:var(--leaf);font-weight:900;margin-bottom:6px}
+.easy .scroller{display:flex;gap:8px;overflow-x:auto;margin:10px -16px -4px;padding:0 16px 6px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.easy .scroller::-webkit-scrollbar{display:none}
+.easy .scroller button{flex:none;width:118px;scroll-snap-align:start;background:var(--accent-2);color:var(--ink);border-radius:18px;padding:10px 8px;font-size:.8rem;font-weight:800;box-shadow:none;line-height:1.2}
+.easy .scroller .e{display:block;font-size:1.6rem;margin-bottom:4px}.easy .scroller b{display:block;color:var(--accent-ink);margin-top:3px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.tile{background:var(--card);color:var(--ink);box-shadow:var(--shadow);text-align:left;border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:3px}
+.tile b{font-weight:900}.tile span{font-size:.8rem;color:var(--muted);font-weight:700}
+.tile.done{background:linear-gradient(160deg,#dff7e8,#f3fcf6);box-shadow:0 3px 0 #c2ebd2}.tile.done svg{color:var(--leaf)}
+.tile svg{color:var(--accent)}
+.mini{height:6px;border-radius:3px;background:var(--accent-2);overflow:hidden;margin-top:4px}.mini i{display:block;height:100%;background:var(--leaf);border-radius:3px}
+.big-num{font-size:1.9rem;font-weight:900;line-height:1}.big-num small{font-size:.9rem;color:var(--muted)}
+.hint{background:#eefaf2;border-radius:14px;padding:9px 12px;color:#25734a;font-weight:800;margin-top:10px}
+.week .rough span{box-shadow:inset 0 -4px 0 #b7e4c7}
+.stat{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.chart{display:block;width:100%;height:auto;margin:10px 0 4px;overflow:visible}
+.chart .lbl{font-size:10px;font-weight:800;fill:var(--muted);font-family:inherit}
+.garden{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:10px 0}
+.garden div{aspect-ratio:1;border-radius:12px;background:#f1eefb;display:grid;place-items:center}
+.garden div.hit{background:#fff0f4}.garden div.some{background:#eefaf2}
+.garden svg{width:72%;height:72%;animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
+.badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.badge{text-align:center;font-size:.7rem;line-height:1.15;color:var(--muted);padding:8px 2px;border-radius:16px;background:#f6f4fc}
+.badge span{display:block;font-size:1.5rem;filter:grayscale(1);opacity:.35;margin-bottom:3px}
+.badge small{display:block;font-size:.62rem;font-weight:700;margin-top:2px}
+.badge.on{background:var(--sun-2);color:var(--ink)}.badge.on span{filter:none;opacity:1}
+.badge.big{display:inline-block;width:auto;padding:8px 16px;margin-top:-10px}.badge.big span{font-size:2.4rem}
+.celebrate h1{margin-top:.4em}
+.units{font-size:1.1rem;font-weight:900;color:var(--accent-ink);margin:8px 0 0}
+.stat button{white-space:nowrap;flex:none}

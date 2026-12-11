@@ -30,13 +30,23 @@ export function ring(value, goal, color, unit) {
 }
 
 export const SYMPTOMS = ["nausea", "constipation", "diarrhea", "heartburn", "fatigue", "headache", "no appetite", "food noise"];
-export const MEDICATIONS = ["Ozempic", "Wegovy", "Mounjaro", "Zepbound", "Compounded semaglutide", "Compounded tirzepatide", "Other"];
+export const MEDICATIONS = ["Ozempic", "Wegovy", "Mounjaro", "Zepbound", "Wegovy pill", "Foundayo", "Rybelsus", "Compounded semaglutide", "Compounded tirzepatide", "Other"];
+/** Daily pills (Wegovy pill launched Jan 2026; Foundayo approved Apr 2026). */
+export const isPill = (med = "") => /pill|foundayo|rybelsus/i.test(med);
+/** Oral semaglutide is taken on an empty stomach with a 30-minute wait before eating. */
+export const waitToEat = (med = "") => /wegovy pill|rybelsus/i.test(med);
+/** Syringe units (U-100) for a prescribed mg dose from a vial of mg per mL. */
+export function unitsFor(doseMg, mgPerMl) {
+  const d = Number(doseMg), c = Number(mgPerMl);
+  if (!(d > 0) || !(c > 0)) return null;
+  return { units: Math.round((d / c) * 1000) / 10, ml: Math.round((d / c) * 1000) / 1000 };
+}
 
 /** Next rating when a symptom chip is tapped: 0 → 1 → 2 → 3 → 0. */
 export const nextLevel = (n) => (n >= 3 ? 0 : n + 1);
 
 /** Plain-text summary a user can paste into a message to their doctor. */
-export function doctorSummary(days, goals, medication) {
+export function doctorSummary(days, goals, medication, extra = {}) {
   const logged = days.filter((d) => d.protein_g || d.water_oz || d.shot || Object.keys(d.symptoms).length);
   if (!logged.length) return "No days logged in this period yet.";
   const avg = (k) => Math.round(logged.reduce((s, d) => s + d[k], 0) / logged.length);
@@ -48,8 +58,13 @@ export function doctorSummary(days, goals, medication) {
     `Average protein ${avg("protein_g")} g/day (goal ${goals.protein}), fiber ${avg("fiber_g")} g/day (goal ${goals.fiber}), water ${avg("water_oz")} oz/day (goal ${goals.water}).`,
     `Shots logged: ${days.filter((d) => d.shot).map((d) => `${d.day}${d.shots?.[0] ? ` (${d.shots[0]})` : ""}`).join(", ") || "none"}.`,
     `Side effects: ${Object.entries(sym).map(([k, [n, w]]) => `${k} on ${n} day${n > 1 ? "s" : ""} (worst: ${words[w]})`).join("; ") || "none logged"}.`,
-    "Nutrition numbers are AI estimates from meal photos.",
   ];
+  const w = extra.weight;
+  if (w && w.count > 1) lines.push(`Weight: ${w.start} lb on ${w.first} to ${w.latest} lb on ${w.last} (${w.lost >= 0 ? "down" : "up"} ${Math.abs(w.lost)} lb, ${Math.abs(w.pct)}%).`);
+  const st = days.reduce((n, d) => n + (d.strength || 0), 0);
+  if (st) lines.push(`Strength sessions: ${st}.`);
+  if (extra.pattern) lines.push(`Pattern: ${extra.pattern}`);
+  lines.push("Nutrition numbers are AI estimates from meal photos.");
   return lines.join("\n");
 }
 
@@ -128,12 +143,16 @@ export function sprout(mood = "happy", leaves = 0, size = 120) {
 }
 
 /** What Sprout says at the top of Today. Plain, kind, never judging. */
-export function sproutSays({ name = "", hour = 12, proteinLeft = 0, queasy = false, lowAppetite = false, week = null, shotLogged = false, mealsCount = 0 }) {
+export function sproutSays({ name = "", hour = 12, proteinLeft = 0, queasy = false, lowAppetite = false, week = null, shotLogged = false, mealsCount = 0, status = "on", roughDay = false, regain = false }) {
   const hi = hour < 12 ? "Good morning" : hour < 18 ? "Hi" : "Evening";
   const who = name ? `, ${name}` : "";
-  if (week?.due && !shotLogged) return `${hi}${who}! Is today shot day? Log it below and I'll keep track of your week.`;
+  if (status !== "stopped" && week?.due && !shotLogged) return `${hi}${who}! Is today shot day? Log it below and I'll keep track of your week.`;
   if (proteinLeft <= 0) return `You hit your protein today${who}! Look, a new leaf.`;
-  if (queasy) return `Sorry your tummy's off${who}. Small, cool bites today, like yogurt or a protein shake.`;
+  if (queasy) return `Sorry your tummy's off${who}. Small, cool bites today. Tap an easy protein below.`;
+  if (regain) return `Your weight crept up a little. That's common, and protein plus strength is how we steady it. I've got you.`;
+  if (roughDay && week && !mealsCount) return `Day ${week.dayOfWeek} is often a rough one for you. Easy protein is ready below if you need it.`;
+  if (status === "stopped" && !mealsCount) return `${hi}${who}! Off the shots now, protein and strength keep your progress. Let's start with a good breakfast.`;
+  if (status === "tapering" && !mealsCount) return `${hi}${who}! Tapering goes best with steady protein. Let's plan your first bite.`;
   if (lowAppetite) return `Not hungry? That's normal on a GLP-1. Even a few bites of protein count. Want an idea?`;
   if (week && week.dayOfWeek >= 2 && week.dayOfWeek <= 3 && !mealsCount) return `Day ${week.dayOfWeek} after your shot. Appetite is often low now, so start with protein.`;
   if (!mealsCount) return `${hi}${who}! How's your tummy today?`;
@@ -155,4 +174,177 @@ export function weeklyLetter(days, goals, name = "") {
   lines.push(fiberAvg >= goals.fiber ? `Fiber averaged ${fiberAvg} g a day, right on goal.` : `Fiber averaged ${fiberAvg} g a day (goal ${goals.fiber} g). Beans, berries and chia help.`);
   if (sick) lines.push(`You felt off on ${sick} day${sick > 1 ? "s" : ""}. If it gets worse or won't stop, tell your doctor.`);
   return { greeting: `Dear ${name || "friend"},`, lines, leaves: hit };
+}
+
+// ---------- Sately 2: body, muscle, shot cycle, garden ----------
+
+/**
+ * Suggested daily protein from goal weight in pounds: about 0.8 g per pound (inside the
+ * 0.7 to 1 g/lb many dietitians use), kept between 60 and 180 g.
+ */
+export function proteinFor(goalLb) {
+  const w = Number(goalLb);
+  if (!w || w < 70 || w > 700) return null;
+  return Math.max(60, Math.min(180, Math.round((w * 0.8) / 5) * 5));
+}
+
+/** Half-life in days by medicine (FDA labels: semaglutide ~1 week, tirzepatide ~5 days). */
+export function halfLife(medication = "") {
+  if (/ozempic|wegovy|semaglutide/i.test(medication)) return 7;
+  if (/mounjaro|zepbound|tirzepatide/i.test(medication)) return 5;
+  return 6;
+}
+
+/** The number in a dose like "2.5 mg" (1 when there isn't one, so the curve still has a shape). */
+export function doseNumber(label = "") {
+  const m = String(parseShot(label).dose || label).match(/(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : 1;
+}
+
+const dayNum = (day) => { const [y, m, d] = day.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+
+/**
+ * Rough medicine level for each day from `from` to `to`, from the logged shots and the
+ * medicine's half-life. Each shot rises over ~1-2 days, then halves every half-life.
+ * Values are relative (the highest point is 1). Not a blood test.
+ */
+export function medLevels(shots, medication, from, to) {
+  const hl = halfLife(medication), ka = Math.log(2) / 0.8, ke = Math.log(2) / hl;
+  const pts = shots.map((s) => ({ t: dayNum(s.day), dose: doseNumber(s.label) }));
+  const out = [];
+  for (let t = dayNum(from), end = dayNum(to); t <= end && out.length < 200; t += 0.5) {
+    let v = 0;
+    for (const p of pts) { const dt = t - p.t; if (dt >= 0) v += p.dose * (ka / (ka - ke)) * (Math.exp(-ke * dt) - Math.exp(-ka * dt)); }
+    out.push({ t: t - dayNum(from), v });
+  }
+  const max = Math.max(...out.map((p) => p.v), 0);
+  return out.map((p) => ({ t: p.t, v: max ? p.v / max : 0 }));
+}
+
+/**
+ * Which day of the shot week side effects tend to show up, from history days that carry
+ * `shot` and `symptoms`. Needs at least 2 shot weeks with a symptom logged.
+ */
+export function cyclePattern(days) {
+  let start = null; const byDay = Array.from({ length: 7 }, () => ({ n: 0, sick: 0 })); let weeks = 0;
+  for (const d of days) {
+    if (d.shot) { start = d.day; weeks++; }
+    if (!start) continue;
+    const i = Math.round(dayNum(d.day) - dayNum(start));
+    if (i < 0 || i > 6) continue;
+    byDay[i].n++;
+    if (d.symptoms?.nausea || d.symptoms?.["no appetite"] || d.symptoms?.fatigue) byDay[i].sick++;
+  }
+  const sickDays = byDay.map((b, i) => ({ day: i + 1, rate: b.n ? b.sick / b.n : 0, sick: b.sick })).filter((b) => b.sick >= 2 && b.rate >= 0.5);
+  if (weeks < 2 || !sickDays.length) return { weeks, days: [], text: "" };
+  const list = sickDays.map((b) => b.day);
+  const span = list.length === 1 ? `day ${list[0]}` : list.length === 2 ? `days ${list[0]} and ${list[1]}` : `days ${list[0]} to ${list[list.length - 1]}`;
+  return { weeks, days: list, text: `You tend to feel off on ${span} after your shot. Plan easy protein for then.` };
+}
+
+/** Weight trend from [{day, lb}] (any order). */
+export function weightStats(entries, goalLb = 0) {
+  const list = entries.filter((e) => e.lb > 0).slice().sort((a, b) => (a.day < b.day ? -1 : 1));
+  if (!list.length) return null;
+  const first = list[0], last = list[list.length - 1];
+  const lowest = list.reduce((m, e) => (e.lb < m.lb ? e : m), first);
+  const weeks = Math.max(1, (dayNum(last.day) - dayNum(first.day)) / 7);
+  const lost = +(first.lb - last.lb).toFixed(1);
+  // Regain watch: up 3% or more from the lowest point logged in the last 60 days.
+  const recentLow = list.filter((e) => dayNum(last.day) - dayNum(e.day) <= 60).reduce((m, e) => (e.lb < m.lb ? e : m), last);
+  const regain = last.lb >= recentLow.lb * 1.03 && last.day !== recentLow.day;
+  const toGo = goalLb > 0 ? +Math.max(0, last.lb - goalLb).toFixed(1) : null;
+  return { start: first.lb, latest: last.lb, lost, pct: +((lost / first.lb) * 100).toFixed(1), perWeek: list.length > 1 ? +(lost / weeks).toFixed(1) : 0,
+    lowest: lowest.lb, regain, toGo, count: list.length, first: first.day, last: last.day };
+}
+
+/** Days in a row (ending today or yesterday) where protein reached the goal. */
+export function proteinStreak(days, goal) {
+  let n = 0;
+  const list = days.slice().sort((a, b) => (a.day < b.day ? 1 : -1));
+  for (let i = 0; i < list.length; i++) {
+    const hit = list[i].protein_g >= goal;
+    if (i === 0 && !hit) continue; // today isn't over yet
+    if (!hit || (i > 0 && dayNum(list[i - 1].day) - dayNum(list[i].day) !== 1)) break;
+    n++;
+  }
+  return n;
+}
+
+/** Strength sessions in the 7 days ending on `today`. */
+export const strengthThisWeek = (days, today = localDay()) =>
+  days.filter((d) => dayNum(today) - dayNum(d.day) < 7 && dayNum(today) >= dayNum(d.day)).reduce((s, d) => s + (d.strength || 0), 0);
+
+/** Sprout's garden badges, earned from history. Each has an id, a name and how to earn it. */
+export const BADGES = [
+  ["first-meal", "First bite", "Log your first meal"],
+  ["first-shot", "Shot day", "Log your first shot"],
+  ["protein-1", "First flower", "Hit your protein goal once"],
+  ["streak-3", "Three in a row", "Hit protein 3 days in a row"],
+  ["streak-7", "Full week", "Hit protein 7 days in a row"],
+  ["strong-2", "Muscle shield", "Do 2 strength sessions in a week"],
+  ["water-5", "Well watered", "Hit your water goal on 5 days"],
+  ["weigh-4", "Steady steps", "Log your weight 4 times"],
+];
+export function earnedBadges({ days = [], goals = { protein: 100, water: 64 }, weights = 0, meals = 0, today = localDay() }) {
+  const got = new Set();
+  if (meals > 0 || days.some((d) => d.protein_g > 0)) got.add("first-meal");
+  if (days.some((d) => d.shot)) got.add("first-shot");
+  if (days.some((d) => d.protein_g >= goals.protein)) got.add("protein-1");
+  let run = 0, best = 0, prev = null;
+  for (const d of days.slice().sort((a, b) => (a.day < b.day ? -1 : 1))) {
+    const next = prev !== null && dayNum(d.day) - prev === 1;
+    run = d.protein_g >= goals.protein ? (next ? run + 1 : 1) : 0;
+    prev = dayNum(d.day); best = Math.max(best, run);
+  }
+  if (best >= 3) got.add("streak-3");
+  if (best >= 7) got.add("streak-7");
+  for (const d of days) if (strengthThisWeek(days, d.day) >= 2) { got.add("strong-2"); break; }
+  if (days.filter((d) => d.water_oz >= goals.water).length >= 5) got.add("water-5");
+  if (weights >= 4) got.add("weigh-4");
+  return BADGES.filter(([id]) => got.has(id)).map(([id]) => id);
+}
+
+/** One-tap foods that go down easy on queasy or low-appetite days. Typical US label values. */
+export const EASY_PROTEIN = [
+  { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160, e: "🥤" },
+  { name: "Greek yogurt cup", protein_g: 16, fiber_g: 0, calories: 120, e: "🥣" },
+  { name: "Cottage cheese, ½ cup", protein_g: 13, fiber_g: 0, calories: 100, e: "🧀" },
+  { name: "2 boiled eggs", protein_g: 12, fiber_g: 0, calories: 140, e: "🥚" },
+  { name: "String cheese", protein_g: 7, fiber_g: 0, calories: 80, e: "🧀" },
+  { name: "Bone broth, 1 cup", protein_g: 9, fiber_g: 0, calories: 45, e: "🍵" },
+  { name: "Turkey slices, 2 oz", protein_g: 12, fiber_g: 0, calories: 60, e: "🦃" },
+  { name: "Protein bar", protein_g: 20, fiber_g: 5, calories: 200, e: "🍫" },
+];
+
+/** Day totals, same as the server's, so things saved on the phone add up too. */
+export function dayTotals(meals, logs) {
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const symptoms = {};
+  for (const l of logs) if (l.kind === "symptom") symptoms[l.label] = Math.max(symptoms[l.label] ?? 0, Number(l.amount));
+  const w = logs.filter((l) => l.kind === "weight").map((l) => Number(l.amount));
+  return {
+    protein_g: r1(meals.reduce((s, m) => s + Number(m.protein_g), 0)), fiber_g: r1(meals.reduce((s, m) => s + Number(m.fiber_g), 0)),
+    calories: Math.round(meals.reduce((s, m) => s + Number(m.calories), 0)),
+    water_oz: r1(logs.filter((l) => l.kind === "water").reduce((s, l) => s + Number(l.amount), 0)),
+    shot: logs.some((l) => l.kind === "shot"), strength: logs.filter((l) => l.kind === "strength").length, weight: w.length ? w[w.length - 1] : null, symptoms,
+  };
+}
+
+/** Adds what is saved on the phone (not yet on the server) to the history days. */
+export function mergeDays(days, items) {
+  return days.map((d) => {
+    const mine = items.filter((i) => i.body.day === d.day);
+    if (!mine.length) return { strength: 0, weight: null, ...d };
+    const out = { strength: 0, weight: null, ...d, symptoms: { ...(d.symptoms || {}) } };
+    for (const { path, body: b } of mine) {
+      if (path === "/meals" && b.quick) { out.protein_g += b.quick.protein_g; out.fiber_g += b.quick.fiber_g; out.calories = (out.calories || 0) + b.quick.calories; }
+      else if (b.kind === "water") out.water_oz += b.amount;
+      else if (b.kind === "strength") out.strength++;
+      else if (b.kind === "weight") out.weight = b.amount;
+      else if (b.kind === "shot") { out.shot = true; out.shots = [...(out.shots || []), b.label]; }
+      else if (b.kind === "symptom") out.symptoms[b.label] = Math.max(out.symptoms[b.label] || 0, b.amount);
+    }
+    return out;
+  });
 }

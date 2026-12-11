@@ -4,13 +4,18 @@ import { z } from "zod";
 export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bad date.").refine((s) => !Number.isNaN(Date.parse(s + "T00:00:00Z")), "Bad date.");
 
 export const SYMPTOMS = ["nausea", "constipation", "diarrhea", "heartburn", "fatigue", "headache", "no appetite", "food noise"] as const;
-export const MEDICATIONS = ["Ozempic", "Wegovy", "Mounjaro", "Zepbound", "Compounded semaglutide", "Compounded tirzepatide", "Other", ""] as const;
+export const MEDICATIONS = ["Ozempic", "Wegovy", "Mounjaro", "Zepbound", "Wegovy pill", "Foundayo", "Rybelsus", "Compounded semaglutide", "Compounded tirzepatide", "Other", ""] as const;
 
 export const LogInput = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("water"), day: Day, amount: z.number().min(1).max(64), label: z.literal("").default("") }),
   z.object({ kind: z.literal("shot"), day: Day, amount: z.literal(0).default(0), label: z.string().trim().max(60).default("") }),
   z.object({ kind: z.literal("symptom"), day: Day, amount: z.number().int().min(1).max(3), label: z.enum(SYMPTOMS) }),
+  // Body weight in pounds, and a strength session (minutes) to protect muscle.
+  z.object({ kind: z.literal("weight"), day: Day, amount: z.number().min(50).max(800), label: z.literal("").default("") }),
+  z.object({ kind: z.literal("waist"), day: Day, amount: z.number().min(15).max(90), label: z.literal("").default("") }),
+  z.object({ kind: z.literal("strength"), day: Day, amount: z.number().int().min(1).max(300).default(30), label: z.string().trim().max(40).default("") }),
 ]);
+export const MED_STATUS = ["on", "tapering", "stopped"] as const;
 export type LogInput = z.infer<typeof LogInput>;
 
 export type Meal = { protein_g: number; fiber_g: number; calories: number };
@@ -25,6 +30,8 @@ export function dayTotals(meals: Meal[], logs: Log[]) {
     calories: Math.round(meals.reduce((s, m) => s + Number(m.calories), 0)),
     water_oz: r1(logs.filter((l) => l.kind === "water").reduce((s, l) => s + Number(l.amount), 0)),
     shot: logs.some((l) => l.kind === "shot"),
+    strength: logs.filter((l) => l.kind === "strength").length,
+    weight: logs.filter((l) => l.kind === "weight").map((l) => Number(l.amount)).pop() ?? null,
     symptoms: worstSymptoms(logs),
   };
 }

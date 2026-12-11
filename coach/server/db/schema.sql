@@ -48,3 +48,7 @@ create table if not exists logs (
   created_at timestamptz not null default now()
 );
 create index if not exists logs_user_day_idx on logs (user_id, day);
+
+-- Sately 2: goal weight (lb) and where the user is with their medicine (on, tapering, stopped).
+alter table users add column if not exists goal_weight numeric(5,1);
+alter table users add column if not exists med_status text not null default 'on';

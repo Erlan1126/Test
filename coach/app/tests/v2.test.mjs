@@ -1,0 +1,93 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { proteinFor, halfLife, doseNumber, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek, earnedBadges, doctorSummary, addDays } from "../www/lib.js";
+
+test("protein from goal weight", () => {
+  assert.equal(proteinFor(160), 130);
+  assert.equal(proteinFor(300), 180);
+  assert.equal(proteinFor(90), 70);
+  assert.equal(proteinFor(""), null);
+});
+test("half-life by medicine", () => {
+  assert.equal(halfLife("Wegovy"), 7);
+  assert.equal(halfLife("Compounded tirzepatide"), 5);
+  assert.equal(halfLife(""), 6);
+});
+test("dose number", () => {
+  assert.equal(doseNumber("2.5 mg · Left belly"), 2.5);
+  assert.equal(doseNumber("Left belly"), 1);
+});
+test("medicine level rises after a shot and falls later", () => {
+  const lv = medLevels([{ day: "2026-12-01", label: "5 mg" }], "Zepbound", "2026-12-01", "2026-12-15");
+  assert.equal(lv[0].v, 0);
+  const peak = lv.findIndex((p) => p.v === 1);
+  assert.ok(peak > 0 && peak <= 6, `peak at ${peak}`);
+  assert.ok(lv[lv.length - 1].v < 0.3);
+  assert.deepEqual(medLevels([], "Ozempic", "2026-12-01", "2026-12-02").map((p) => p.v), [0, 0, 0]);
+});
+test("cycle pattern needs two weeks and repeats", () => {
+  const days = [];
+  for (let i = 0; i < 21; i++) {
+    const day = addDays("2026-11-01", i), c = i % 7;
+    days.push({ day, shot: c === 0, symptoms: c === 1 || c === 2 ? { nausea: 1 } : {} });
+  }
+  const p = cyclePattern(days);
+  assert.deepEqual(p.days, [2, 3]);
+  assert.match(p.text, /days 2 and 3/);
+  assert.equal(cyclePattern(days.slice(0, 7)).text, "");
+});
+test("weight stats and regain watch", () => {
+  const w = weightStats([{ day: "2026-11-01", lb: 220 }, { day: "2026-11-29", lb: 210 }, { day: "2026-11-15", lb: 214 }], 180);
+  assert.equal(w.lost, 10);
+  assert.equal(w.perWeek, 2.5);
+  assert.equal(w.toGo, 30);
+  assert.equal(w.regain, false);
+  assert.equal(weightStats([{ day: "2026-11-01", lb: 200 }, { day: "2026-11-10", lb: 206.5 }]).regain, true);
+  assert.equal(weightStats([]), null);
+});
+test("protein streak ignores an unfinished today", () => {
+  const d = (day, p) => ({ day, protein_g: p });
+  assert.equal(proteinStreak([d("2026-12-09", 100), d("2026-12-10", 100), d("2026-12-11", 20)], 90), 2);
+  assert.equal(proteinStreak([d("2026-12-09", 10), d("2026-12-10", 100), d("2026-12-11", 95)], 90), 2);
+});
+test("strength this week and badges", () => {
+  const days = [{ day: "2026-12-05", strength: 1, protein_g: 100, water_oz: 70 }, { day: "2026-12-09", strength: 1, protein_g: 100, water_oz: 70, shot: true }, { day: "2026-12-11", protein_g: 100, water_oz: 10 }];
+  assert.equal(strengthThisWeek(days, "2026-12-11"), 2);
+  assert.equal(strengthThisWeek(days, "2026-12-13"), 1);
+  const b = earnedBadges({ days, goals: { protein: 90, water: 64 }, weights: 1 });
+  assert.deepEqual(b, ["first-meal", "first-shot", "protein-1", "strong-2"]);
+});
+test("doctor summary adds weight and strength", () => {
+  const s = doctorSummary([{ day: "2026-12-10", protein_g: 80, fiber_g: 10, water_oz: 40, shot: false, symptoms: {}, strength: 1 }], { protein: 90, fiber: 25, water: 64 }, "Ozempic",
+    { weight: { count: 2, start: 200, first: "2026-11-01", latest: 190, last: "2026-12-01", lost: 10, pct: 5 } });
+  assert.match(s, /down 10 lb, 5%/);
+  assert.match(s, /Strength sessions: 1/);
+});
+import { dayTotals, mergeDays, sproutSays } from "../www/lib.js";
+test("client day totals match the server's", () => {
+  const t = dayTotals([{ protein_g: 20, fiber_g: 2, calories: 100 }], [{ kind: "water", amount: 8 }, { kind: "weight", amount: 190 }, { kind: "strength", amount: 30 }, { kind: "symptom", label: "nausea", amount: 2 }]);
+  assert.deepEqual(t, { protein_g: 20, fiber_g: 2, calories: 100, water_oz: 8, shot: false, strength: 1, weight: 190, symptoms: { nausea: 2 } });
+});
+test("phone-saved items join history days", () => {
+  const days = [{ day: "2026-12-10", protein_g: 50, fiber_g: 5, water_oz: 0, shot: false, symptoms: {} }];
+  const m = mergeDays(days, [{ path: "/meals", body: { day: "2026-12-10", quick: { name: "Shake", protein_g: 30, fiber_g: 1, calories: 160 } } }, { path: "/logs", body: { day: "2026-12-10", kind: "strength", amount: 30 } }, { path: "/logs", body: { day: "2026-12-11", kind: "weight", amount: 180 } }]);
+  assert.equal(m[0].protein_g, 80);
+  assert.equal(m[0].strength, 1);
+  assert.equal(m[0].weight, null);
+});
+test("Sprout talks about rough days, stopping and regain", () => {
+  const week = { dayOfWeek: 2, due: false };
+  assert.match(sproutSays({ proteinLeft: 50, week, roughDay: true }), /Day 2 is often/);
+  assert.match(sproutSays({ proteinLeft: 50, week: { due: true }, status: "stopped" }), /Off the shots/);
+  assert.match(sproutSays({ proteinLeft: 50, regain: true, mealsCount: 2 }), /crept up/);
+});
+import { unitsFor, isPill, waitToEat } from "../www/lib.js";
+test("compounded units and pills", () => {
+  assert.deepEqual(unitsFor(2.5, 5), { units: 50, ml: 0.5 });
+  assert.deepEqual(unitsFor(0.25, 2.5), { units: 10, ml: 0.1 });
+  assert.equal(unitsFor(0, 5), null);
+  assert.equal(isPill("Foundayo"), true);
+  assert.equal(isPill("Zepbound"), false);
+  assert.equal(waitToEat("Wegovy pill"), true);
+  assert.equal(waitToEat("Foundayo"), false);
+});
