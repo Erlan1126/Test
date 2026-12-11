@@ -34,7 +34,7 @@ run("app-store-connect", "bundle-ids", "enable-capabilities", bid, "--capability
 print(f"App ID {BUNDLE}: {', '.join(CAPS)} on")
 
 # The distribution certificate whose private key is in the keychain (installed by ios_signing).
-local = {c["serial"] for c in json.loads(run("keychain", "list-certificates", "--json"))}
+local = {c["serial"] for c in json.loads(run("keychain", "list-certificates"))}
 certs = asc("certificates", "list", "--type", "DISTRIBUTION", "IOS_DISTRIBUTION")
 match = [c["id"] for c in certs if int(c["attributes"]["serialNumber"], 16) in local]
 if not match:
