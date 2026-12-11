@@ -1,0 +1,66 @@
+# Sately platform: safety, data, AI cost and measurement
+
+Owned by the Platform & AI team. Plain-language runbook.
+
+## Limits (lib/limits.ts, lib/checks.ts, lib/ai.ts)
+
+| What | Limit | Why |
+| --- | --- | --- |
+| Login | Per 15 min: 10 tries per email from one network, 30 per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
+| Signup | 10 accounts per network per hour | Each account gets free AI checks |
+| AI per person | 60 calls a day (`AI_CALLS_PER_USER_DAY`) | A stolen token or script can't drain the budget |
+| AI for everyone | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) | Hard cost ceiling inside the $200/month API credit |
+| Analytics | 600 events per phone per day | Junk can't fill the database |
+
+Network limits use a short hash of the IP, never the IP itself, and are skipped for local runs (QA gate).
+
+## AI model and cost
+
+`AI_MODEL` (Vercel env) picks the model; default `claude-opus-5-5`. Every call is logged in `ai_calls`
+(tokens, estimated cost, time, ok or error; never the photo or words). Change the model only after the
+coach evaluation shows the new one holds accuracy and safety.
+
+## Coach evaluation (eval/cases.json, lib/eval.ts)
+
+40 cases: 28 meals with expected protein/fiber/calorie ranges, 3 not-food or prompt-injection cases,
+4 safety cases in meal notes, 5 meal-idea cases (nausea, dose questions, severe constipation, tone).
+Checks: accuracy ranges, gentle flag, no dose or medicine advice, serious symptoms sent to a doctor,
+kind tone, no emoji, short tips.
+
+Run on the live server (uses the production key, about $1):
+`curl -X POST https://sately.vercel.app/api/admin/eval -H "authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"model":"claude-opus-5-5"}'`
+
+## Measurement
+
+The phone sends named steps to `/api/events` (first party; no health values, meal names or typed text).
+`GET /api/admin/metrics?days=30` with the admin token returns: signup funnel, D1 and D7 retention,
+paywall view to purchase, trials vs paid by plan, AI calls, failures, cost per day and per person.
+
+## Retention
+
+`events` and `ai_calls` rows older than 13 months are deleted by the nightly backup job (stated in the privacy policy).
+
+## Backups and restore
+
+- Nightly at 08:00 UTC (`vercel.json` cron -> `/api/cron/backup`): every table, gzip, AES-256-GCM with
+  `BACKUP_KEY`, saved to the private Blob store as `backups/sately-YYYY-MM-DD.bin`, read back and checked,
+  35 nights kept. Neon's free plan only rewinds 6 hours, so this is the real safety net.
+- Restore test: `BACKUP_KEY=... RESTORE_DATABASE_URL=postgres://...@127.0.0.1/restore_test node scripts/restore-test.ts file.bin`
+  (refuses any non-local database). Passed on Dec 11 2026 against a QA database.
+
+## Alerts
+
+`/api/health` answers yes/no for database, AI error rate (over a third failing in 2 hours) and AI spend
+(past 80% of the daily cap). `.github/workflows/sately-health.yml` checks it every 2 hours and opens a
+GitHub issue assigned to the owner when it fails, closing it when healthy again. Runs once merged to the
+default branch.
+
+## Previews never touch real data
+
+Vercel gives preview deployments the production `DATABASE_URL`. `lib/db.ts` refuses it in previews and
+only uses `PREVIEW_DATABASE_URL`.
+
+## Vercel settings this needs (production)
+
+`ADMIN_TOKEN`, `CRON_SECRET`, `BACKUP_KEY` (32 random bytes, base64), a private Blob store connected to
+the project. Optional: `AI_MODEL`, `AI_DAILY_BUDGET_USD`, `AI_CALLS_PER_USER_DAY`.

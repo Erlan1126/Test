@@ -14,6 +14,10 @@ export default function Privacy() {
       </ul>
       <h2>Meal photos</h2>
       <p>Photos are sent to our AI provider (Anthropic) to read the meal, then thrown away. We never store your photos. Anthropic does not use this data to train its models.</p>
+      <h2>How the app is used</h2>
+      <p>To make the app better we count steps like opening the app, finishing setup, seeing the subscription screen and logging a meal. These counts go only to our own server, tied to a random ID made on your phone (and to your account once you sign in). They never include what you ate, your weight, your medicine or anything you type, and we use no outside analytics or advertising company.</p>
+      <p>For each AI request we also keep its size, cost, speed and whether it worked, so we can keep the service fast and affordable. Not the photo or the words.</p>
+      <p>These usage counts and AI request records are deleted after 13 months, or right away when you delete your account.</p>
       <h2>Barcode lookups</h2>
       <p>When you scan a barcode, only the barcode number is sent to Open Food Facts, a free public food database, to look up the product. Nothing about you is sent with it.</p>
       <h2>Feedback and surveys</h2>
@@ -28,8 +32,10 @@ export default function Privacy() {
       <p>We do not sell your data, show ads, or share your health logs with anyone. We use no tracking or advertising SDKs in the app.</p>
       <h2>Subscriptions</h2>
       <p>Apple handles payment. RevenueCat tells us whether your subscription is active, using a random user ID. We never see your card.</p>
+      <h2>Security and backups</h2>
+      <p>Everything travels encrypted (HTTPS) and is stored encrypted by our database provider. Each night we save an encrypted backup so your log survives a mistake or outage. Backups are kept for 35 days and then deleted.</p>
       <h2>Deleting your data</h2>
-      <p>In the app: the You tab, then Delete account. Your account, every log and any feedback you sent are deleted right away.</p>
+      <p>In the app: the You tab, then Delete account. Your account, every log and any feedback you sent are deleted right away from the live service, and drop out of the encrypted backups within 35 days.</p>
       <h2>Contact</h2>
       <p>Questions: use the contact link on the App Store page.</p>
     </main>

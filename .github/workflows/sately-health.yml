@@ -1,0 +1,46 @@
+# Sately uptime watch: every 2 hours, asks the live server whether the database, the AI and the AI budget
+# are healthy (/api/health answers yes/no only). If not, it opens one GitHub issue assigned to the owner,
+# so GitHub emails him. It closes the issue itself once the server is healthy again.
+name: Sately health
+on:
+  schedule: [{ cron: "17 */2 * * *" }]
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the server
+        id: h
+        run: |
+          set +e
+          body=$(curl -s -m 30 -w '\n%{http_code}' https://sately.vercel.app/api/health)
+          code=$(echo "$body" | tail -1); json=$(echo "$body" | head -n -1)
+          echo "$json"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          { echo 'json<<EOF'; echo "$json"; echo EOF; } >> "$GITHUB_OUTPUT"
+      - name: Open or close the alert issue
+        uses: actions/github-script@v7
+        env:
+          CODE: ${{ steps.h.outputs.code }}
+          JSON: ${{ steps.h.outputs.json }}
+        with:
+          script: |
+            const title = "Sately server needs attention";
+            const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, state: "open", labels: "sately-health", per_page: 5 });
+            const healthy = process.env.CODE === "200";
+            if (healthy) {
+              for (const i of open) {
+                await github.rest.issues.createComment({ ...context.repo, issue_number: i.number, body: "Healthy again: " + process.env.JSON });
+                await github.rest.issues.update({ ...context.repo, issue_number: i.number, state: "closed" });
+              }
+              return;
+            }
+            const body = `The health check at https://sately.vercel.app/api/health answered HTTP ${process.env.CODE}.\n\n\`\`\`\n${process.env.JSON}\n\`\`\`\n\n` +
+              "db false = database down. ai_errors_ok false = more than a third of AI calls failed in the last 2 hours. " +
+              "ai_budget_ok false = today's AI spend passed 80% of the daily cap (the AI pauses at 100%).";
+            if (open.length) await github.rest.issues.createComment({ ...context.repo, issue_number: open[0].number, body });
+            else await github.rest.issues.create({ ...context.repo, title, body, labels: ["sately-health"], assignees: ["Erlan1126"] });
+            core.setFailed("Sately is not healthy");

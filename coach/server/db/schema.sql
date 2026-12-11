@@ -74,3 +74,43 @@ alter table meals add column if not exists client_id text;
 alter table logs add column if not exists client_id text;
 create unique index if not exists meals_user_client_idx on meals (user_id, client_id) where client_id is not null;
 create unique index if not exists logs_user_client_idx on logs (user_id, client_id) where client_id is not null;
+
+-- Platform: limits on logins, signups and AI calls (fixed time windows). Rows older than a day are removed as they go.
+create table if not exists rate_limits (
+  key text not null,
+  window_start timestamptz not null,
+  hits integer not null default 0,
+  primary key (key, window_start)
+);
+
+-- Platform: one row per AI call, for cost limits, error alerts and the coach-quality numbers. No photos or text, only counts.
+create table if not exists ai_calls (
+  id bigserial primary key,
+  user_id uuid references users(id) on delete set null,
+  kind text not null,
+  model text not null,
+  input_tokens integer not null default 0,
+  output_tokens integer not null default 0,
+  cost_usd numeric(10,5) not null default 0,
+  ms integer not null default 0,
+  ok boolean not null default true,
+  error text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_calls_created_idx on ai_calls (created_at);
+create index if not exists ai_calls_user_created_idx on ai_calls (user_id, created_at);
+
+-- Platform: product analytics, first party (no third-party SDK, no ad ids, no IP addresses).
+-- anon_id is a random id the phone makes on first launch, so steps before signup can be counted.
+create table if not exists events (
+  id bigserial primary key,
+  anon_id text not null,
+  user_id uuid references users(id) on delete cascade,
+  name text not null,
+  props jsonb,
+  app_build text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists events_name_created_idx on events (name, created_at);
+create index if not exists events_anon_idx on events (anon_id);
+create index if not exists events_user_created_idx on events (user_id, created_at);

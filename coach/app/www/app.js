@@ -123,6 +123,33 @@ async function api(path, opts = {}) {
   return data;
 }
 
+// ---------- product analytics: named steps only, sent to our own server (api/events), no third parties ----------
+// No health values, meal names or text ever go in an event. anon_id is a random id made on this phone.
+const evq = [];
+let anonId = null;
+function track(name, props) {
+  if (DEMO) return;
+  evq.push(props ? { name, props } : { name });
+  if (evq.length >= 10) flushEvents();
+}
+async function flushEvents() {
+  if (DEMO || !evq.length) return;
+  try {
+    if (!anonId) {
+      anonId = await store.get("anon_id");
+      if (!anonId) { anonId = `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`; await store.set("anon_id", anonId); }
+    }
+    const events = evq.splice(0, 25);
+    await fetch(CFG.api + "/events", {
+      method: "POST", keepalive: true,
+      headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
+      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), events }),
+    });
+  } catch { /* analytics never gets in the way */ }
+}
+setInterval(flushEvents, 15000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushEvents(); });
+
 // ---------- saved on the phone first (offline, or a server that doesn't know a log type yet) ----------
 const NEW_KINDS = new Set(["weight", "waist", "strength"]);
 async function saveOutbox() { if (state.uid) await store.put(K("outbox"), state.outbox); }
@@ -227,6 +254,7 @@ async function rcSetup() {
 }
 
 async function showPaywall(fromSetup, page = 1) {
+  track("paywall_view", { from: fromSetup ? "setup" : "app", page });
   const goal = state.me?.proteinGoal || 100;
   if (fromSetup && page === 1) {
     const gw = state.prefs.goalWeight, med = state.me?.medication || "";
@@ -315,11 +343,17 @@ async function afterPurchase(trial) {
   render();
 }
 async function buy(pkg, trial) {
-  try { await P.Purchases.purchasePackage({ aPackage: pkg }); await afterPurchase(trial); }
-  catch (e) { if (!e?.userCancelled && !/cancel/i.test(e?.message || "")) fail(e.message || "Purchase didn't go through."); }
+  const plan = String(pkg?.packageType || pkg?.identifier || "?").slice(0, 30);
+  track("purchase_start", { plan, trial: Boolean(trial) });
+  try { await P.Purchases.purchasePackage({ aPackage: pkg }); track("purchase_done", { plan, trial: Boolean(trial) }); flushEvents(); await afterPurchase(trial); }
+  catch (e) {
+    const cancelled = e?.userCancelled || /cancel/i.test(e?.message || "");
+    track(cancelled ? "purchase_cancel" : "purchase_fail", { plan });
+    if (!cancelled) fail(e.message || "Purchase didn't go through.");
+  }
 }
 async function restore() {
-  try { await P.Purchases.restorePurchases(); await afterPurchase(false); if (!state.me.access.subscribed) toast("No subscription found for this Apple ID."); }
+  try { await P.Purchases.restorePurchases(); track("restore_done"); await afterPurchase(false); if (!state.me.access.subscribed) toast("No subscription found for this Apple ID."); }
   catch (e) { fail(e.message || "Couldn't restore."); }
 }
 
@@ -487,6 +521,7 @@ const MARK = `<svg class="mark" viewBox="0 0 1024 1024" role="img" aria-label="S
   <rect width="1024" height="1024" rx="230" fill="url(#mk-bg)"/><circle cx="512" cy="512" r="300" fill="none" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="112"/>
   <circle cx="512" cy="512" r="300" fill="none" stroke="#4CC38A" stroke-width="112" stroke-linecap="round" pathLength="100" stroke-dasharray="78 100" transform="rotate(-90 512 512)"/></svg>`;
 function welcome() {
+  track("welcome_view");
   $("#tabs").hidden = true;
   screen.innerHTML = `<section class="hero">
     ${MARK}
@@ -508,6 +543,7 @@ function welcome() {
 
 function authForm(mode) {
   const signup = mode === "signup";
+  if (signup) track("signup_view");
   screen.innerHTML = `<button class="link back" id="back">${ic("chevron-left", "sm")}Back</button>
     <h1>${signup ? "Create your account" : "Welcome back"}</h1>
     ${signup ? `<p class="muted">Your log is saved to your account, so it moves with you to a new phone.</p>` : ""}
@@ -529,6 +565,7 @@ function authForm(mode) {
       const body = Object.fromEntries(new FormData(e.target).entries());
       const r = await api(`/auth/${mode}`, { body });
       state.token = r.token; await store.set("token", r.token);
+      track(signup ? "signup_done" : "login_done");
       await loadMe(); await sync().catch(() => {});
       if (signup) setup(); else { state.tab = "today"; render(); }
     } catch (err) { $("#err").textContent = err.message; btn.disabled = false; btn.textContent = label; }
@@ -541,6 +578,7 @@ const seg = (name, opts, value) => `<div class="seg" role="radiogroup">${opts.ma
 const medSelect = (value) => `<select id="medication" name="medication"><option value="">Choose one</option>${MEDICATIONS.map((m) => `<option ${value === m ? "selected" : ""}>${m}</option>`).join("")}</select>`;
 
 function setup(step = 1, draft = {}) {
+  track("setup_step", { step });
   $("#tabs").hidden = true;
   const me = state.me;
   const d = { medication: me.medication || "", medStatus: state.prefs.medStatus, weight: "", goalWeight: state.prefs.goalWeight || "", proteinGoal: me.proteinGoal, ...draft };
@@ -614,6 +652,7 @@ function setup(step = 1, draft = {}) {
 }
 const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>`;
 function finishSetup() {
+  track("setup_done");
   state.tab = "today"; render();
   if (!state.me.access.subscribed) setTimeout(() => showPaywall(true), 450);
 }
@@ -1257,6 +1296,7 @@ async function sendMeal(body, waitMsg) {
   const panel = openSheet(working(waitMsg), "Cancel");
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
+    track("meal_logged", { source: body.image ? "photo" : "text" });
     state.hist = null;
     if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
     tap("MEDIUM");
@@ -1316,6 +1356,7 @@ async function ideas() {
   const panel = openSheet(working("Finding ideas for your next meal"), "Cancel");
   try {
     const r = await api("/ideas", { body: { day: state.day } });
+    track("ideas_used");
     const soft = state.data?.totals?.symptoms?.nausea || state.data?.totals?.symptoms?.["no appetite"];
     panel.innerHTML = `<div class="grab"></div><h1>${soft ? "Gentle ideas" : "Ideas for your next meal"}</h1><p class="muted">Based on today's protein, fiber and how you feel.</p>
       ${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
@@ -1774,6 +1815,7 @@ document.addEventListener("visibilitychange", async () => {
 
 // ---------- start ----------
 (async function start() {
+  track("app_open");
   state.prefs = { ...DEFAULT_PREFS };
   state.token = await store.get("token");
   if (!state.token) return welcome();

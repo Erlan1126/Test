@@ -5,8 +5,11 @@ type Query = (text: string, params: unknown[]) => Promise<unknown[]>;
 let _query: Query | null = null;
 
 function connect(): Query {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set");
+  // Vercel gives preview deployments the same DATABASE_URL as production. A preview must never touch real
+  // people's data, so it only runs against PREVIEW_DATABASE_URL (a separate database) or not at all.
+  const preview = process.env.VERCEL_ENV === "preview";
+  const url = preview ? process.env.PREVIEW_DATABASE_URL : process.env.DATABASE_URL;
+  if (!url) throw new Error(preview ? "Preview deployments need PREVIEW_DATABASE_URL (never the production database)" : "DATABASE_URL is not set");
   // Local development and tests use a plain Postgres; production uses Neon over HTTPS.
   if (/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
     const pool = new Pool({ connectionString: url, max: 1 });

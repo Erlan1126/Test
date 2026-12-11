@@ -15,5 +15,8 @@ export function verifyPassword(pw: string, stored: string): boolean {
   return timingSafeEqual(got, expected);
 }
 
+// A real scrypt hash of a random password, checked when an email has no account.
+export const DUMMY_HASH = hashPassword(randomBytes(12).toString("hex"));
+
 export const newToken = (bytes = 32) => randomBytes(bytes).toString("base64url");
 export const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
