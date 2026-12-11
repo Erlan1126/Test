@@ -53,7 +53,20 @@ function countUp(root = document) {
 const skeleton = (n = 4) => `<div class="skel h"></div>${Array.from({ length: n }, (_, i) => `<div class="skel" style="height:${[150, 96, 120, 80][i % 4]}px"></div>`).join("")}`;
 
 // ---------- API ----------
-const state = { token: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0 };
+const state = { token: null, uid: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0, gen: 0 };
+// Everything kept on the phone is filed under the account it belongs to, so two people on one phone never mix.
+const K = (k) => (state.uid ? `${k}:${state.uid}` : `${k}:none`);
+const ACCOUNT_KEYS = ["prefs", "outbox", "shots"];
+async function useAccount(uid) {
+  state.uid = String(uid); await store.set("uid", state.uid);
+  // One-time move of data saved before accounts were separated.
+  for (const k of ACCOUNT_KEYS) {
+    const old = await store.get(k);
+    if (old != null) { if ((await store.get(K(k))) == null) await store.set(K(k), old); await store.del(k); }
+  }
+  state.outbox = await store.json(K("outbox"), []);
+  state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
+}
 
 async function api(path, opts = {}) {
   if (DEMO) {
@@ -74,7 +87,7 @@ async function api(path, opts = {}) {
 
 // ---------- saved on the phone first (offline, or a server that doesn't know a log type yet) ----------
 const NEW_KINDS = new Set(["weight", "waist", "strength"]);
-async function saveOutbox() { await store.put("outbox", state.outbox); }
+async function saveOutbox() { if (state.uid) await store.put(K("outbox"), state.outbox); }
 /** POST a log or a one-tap meal. If it can't reach the server it is kept on the phone and sent later. */
 async function send(path, body) {
   state.hist = null;
@@ -83,6 +96,7 @@ async function send(path, body) {
     if (e.quiet) throw e;
     const keep = e.offline || (e.status === 400 && (NEW_KINDS.has(body.kind) || body.quick));
     if (!keep) throw e;
+    if (!state.uid) throw e;
     const item = { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, path, body };
     state.outbox.push(item); await saveOutbox();
     return { id: item.id, local: true, ...(body.quick || {}) };
@@ -93,13 +107,24 @@ async function removeItem(path, id) {
   if (String(id).startsWith("local-")) { state.outbox = state.outbox.filter((i) => i.id !== id); return saveOutbox(); }
   return api(`${path}/${id}`, { method: "DELETE" });
 }
+let syncing = null;
 async function sync() {
-  if (!state.token || !state.outbox.length) return;
-  for (const item of [...state.outbox]) {
-    try { await api(item.path, { body: item.body }); state.outbox = state.outbox.filter((i) => i.id !== item.id); }
-    catch (e) { if (e.offline) break; }
-  }
-  await saveOutbox();
+  if (!state.token || !state.uid || !state.outbox.length) return;
+  if (syncing) return syncing; // one replay at a time, so nothing is sent twice
+  const uid = state.uid;
+  syncing = (async () => {
+    for (const item of [...state.outbox]) {
+      if (state.uid !== uid) return; // signed out mid-sync: stop
+      try { await api(item.path, { body: item.body }); state.outbox = state.outbox.filter((i) => i.id !== item.id); }
+      catch (e) {
+        if (e.offline) break;
+        // The server will never accept this one: drop it instead of retrying forever.
+        if (e.status === 400 || e.status === 404 || e.status === 422) state.outbox = state.outbox.filter((i) => i.id !== item.id);
+      }
+    }
+    if (state.uid === uid) await saveOutbox();
+  })();
+  try { await syncing; } finally { syncing = null; }
 }
 /** Today's server data plus anything still on the phone. */
 function withLocal(data) {
@@ -122,12 +147,12 @@ async function history(force) {
 // ---------- the user's settings beyond the basics ----------
 const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, pots: 0, book: {}, photos: [], goalDays: [], stage: null };
 async function loadPrefs() {
-  state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
+  state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
   // The server is the source of truth once it knows these fields.
   if (state.me?.goalWeight != null) state.prefs.goalWeight = state.me.goalWeight;
   if (state.me?.medStatus) state.prefs.medStatus = state.me.medStatus;
 }
-async function savePrefs(patch) { state.prefs = { ...state.prefs, ...patch }; await store.put("prefs", state.prefs); }
+async function savePrefs(patch) { state.prefs = { ...state.prefs, ...patch }; if (state.uid) await store.put(K("prefs"), state.prefs); }
 const pill = () => isPill(state.me?.medication);
 const stopped = () => state.prefs.medStatus === "stopped";
 
@@ -472,20 +497,27 @@ function finishSetup() {
   if (!state.me.access.subscribed) setTimeout(() => showPaywall(true), 450);
 }
 
-async function loadMe() { state.me = await api("/me"); await loadPrefs(); await rcSetup(); }
+async function loadMe() {
+  const me = await api("/me");
+  if (me.id != null && String(me.id) !== state.uid) await useAccount(me.id);
+  state.me = me; await loadPrefs(); await rcSetup();
+}
 // Recent shots: from the server when it sends them, else the ones remembered on this phone.
 async function myShots() {
   if (Array.isArray(state.me?.shots)) return state.me.shots;
-  return store.json("shots", []);
+  return store.json(K("shots"), []);
 }
 async function rememberShot(day, label) {
   const list = [{ day, label }, ...(await myShots())].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 20);
-  await store.put("shots", list);
+  if (state.uid) await store.put(K("shots"), list);
 }
 
 async function signOut(silent) {
   if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
-  state.token = null; state.me = null; state.hist = null; await store.del("token");
+  state.token = null; state.me = null; state.hist = null; state.data = null; state.gen++;
+  state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS };
+  await store.del("token"); await store.del("uid");
+  try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] }); } catch {}
   if (rcReady) P.Purchases.logOut().catch(() => {});
   welcome();
 }
@@ -509,17 +541,21 @@ const ARM_ICON = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" st
 let lastLeaves = null, lastProtein = null;
 
 async function today() {
+  if (state.tab !== "today" || !state.me) return; // a late refresh from another screen
+  const gen = ++state.gen, forDay = state.day;
   if (!state.data) screen.innerHTML = skeleton(4);
   let hist = null;
   try {
-    const [day, h] = await Promise.all([api(`/day?day=${state.day}`), history().catch(() => null)]);
+    const [day, h] = await Promise.all([api(`/day?day=${forDay}`), history().catch(() => null)]);
+    if (gen !== state.gen || forDay !== state.day || !state.me) return; // the user moved on: drop this answer
     state.data = withLocal(day); hist = h;
-  } catch (e) { screen.innerHTML = `<p class="err">${esc(e.message)}</p><button id="retry">Try again</button>`; $("#retry").onclick = today; return; }
+  } catch (e) { if (gen !== state.gen || !state.me) return; screen.innerHTML = `<p class="err">${esc(e.message)}</p><button id="retry">Try again</button>`; $("#retry").onclick = today; return; }
   const { totals: t, goals: g, meals, logs } = state.data;
   const a = state.me.access, me = state.me;
   const isToday = state.day === localDay();
   const queasy = !!t.symptoms.nausea, lowApp = !!t.symptoms["no appetite"];
   const shots = await myShots();
+  if (gen !== state.gen) return;
   const week = shotWeek(shots[0]?.day, state.day);
   const pattern = hist && !pill() ? cyclePattern(hist.days) : { days: [] };
   const roughDay = !week.due && pattern.days.includes(week.dayOfWeek);
@@ -1036,15 +1072,17 @@ const BADGE_ICONS = { "first-meal": "🍽️", "first-shot": "💉", "protein-1"
 const badgeIcon = (id) => `<span>${BADGE_ICONS[id] || "🌱"}</span>`;
 
 async function progress() {
+  const gen = ++state.gen;
   screen.innerHTML = `<h1>Progress</h1>${skeleton(3)}`;
   let h;
-  try { h = await history(); } catch (e) { screen.innerHTML = `<h1>Progress</h1><p class="err">${esc(e.message)}</p>`; return; }
+  try { h = await history(); if (gen !== state.gen || !state.me) return; } catch (e) { if (gen !== state.gen || !state.me) return; screen.innerHTML = `<h1>Progress</h1><p class="err">${esc(e.message)}</p>`; return; }
   const g = h.goals, days = h.days, last14 = days.slice(-14);
   const ws = weightStats(myWeights(), state.prefs.goalWeight);
   const weights = myWeights().filter((w) => w.day >= addDays(localDay(), -180));
   const streak = proteinStreak(days, g.protein);
   const got = new Set(earnedBadges({ days, goals: g, weights: myWeights().length }));
   const shots = (await myShots()).filter((s) => s.label !== "pill");
+  if (gen !== state.gen) return;
   const showLevel = !pill() && !stopped() && shots.length;
   const pattern = !pill() ? cyclePattern(days) : { text: "" };
   const letter = weeklyLetter(days, g, state.me.name);
@@ -1222,6 +1260,7 @@ async function exportCSV() {
 
 // ---------- Me ----------
 function settings() {
+  state.gen++;
   const me = state.me, a = me.access, pr = state.prefs;
   screen.innerHTML = `<div class="buddy" style="grid-template-columns:auto 1fr">${sprout("happy", 3, 80)}<div><h1 style="margin:0">${esc(me.name || "You")}</h1><p class="small muted" style="margin:0">${esc(me.medication || "Add your medicine below")}${pr.medStatus !== "on" ? ` · ${pr.medStatus}` : ""}</p></div></div>
     <div class="card"><b>${esc(me.email)}</b><p class="small muted">${!CFG.rcKey ? "Test build: everything unlocked" : a.subscribed ? "Pro: active" : `${a.freeChecksLeft} free photo checks left`}</p>
@@ -1278,17 +1317,18 @@ function settings() {
       ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings → your name → Subscriptions so you aren't charged again.</p>` : ""}
       <button class="danger" id="confirm">Delete everything</button>`);
     panel.querySelector("#confirm").onclick = async () => {
-      try { await api("/account", { method: "DELETE" }); state.outbox = []; await saveOutbox(); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); await store.del("prefs"); closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { toast(err.message); }
+      try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of ACCOUNT_KEYS) await store.del(K(k)); state.outbox = []; closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { toast(err.message); }
     };
   };
 }
 
 // ---------- start ----------
 (async function start() {
-  state.outbox = await store.json("outbox", []);
-  state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
+  state.prefs = { ...DEFAULT_PREFS };
   state.token = await store.get("token");
   if (!state.token) return welcome();
+  const uid = await store.get("uid");
+  if (uid) await useAccount(uid);
   try { await sync(); await loadMe(); render(); scheduleReminders(); } catch { return welcome(); }
   healthPull().then((n) => { if (n) render(); });
   // Coming back to the app: send anything saved offline, and jump to a new day.

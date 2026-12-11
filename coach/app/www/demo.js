@@ -51,7 +51,7 @@
     if (route === "/auth/signup" || route === "/auth/login") {
       if (!/.+@.+\..+/.test(b.email || "")) fail("Enter a valid email.");
       if ((b.password || "").length < 8) fail("Password needs at least 8 characters.");
-      if (b.name) db.me.name = b.name; db.me.email = b.email; return { token: "demo", userId: db.me.id };
+      if (b.name) db.me.name = b.name; db.me.email = b.email; db.me.id = `demo-${b.email.toLowerCase()}`; return { token: "demo", userId: db.me.id };
     }
     if (route === "/auth/logout") return { ok: true };
     if (route === "/me" && method === "PUT") {
