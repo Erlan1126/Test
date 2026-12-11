@@ -4,10 +4,13 @@ import { esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doc
 
 const CFG = window.APP_CONFIG;
 const Cap = window.Capacitor;
-const native = Boolean(Cap?.isNativePlatform?.());
+// Web previews (a Vercel preview link or ?demo) run on sample data so nothing touches real accounts.
+const DEMO = !Cap?.isNativePlatform?.() && (/-git-/.test(location.hostname) || /[?&]demo\b/.test(location.search));
+if (DEMO) await import("./demo.js");
+const native = DEMO || Boolean(Cap?.isNativePlatform?.());
 // Native plugins by name. registerPlugin works without a bundler, so the plugin's own JS isn't needed.
 const plugin = (name) => (Cap?.registerPlugin ? Cap.registerPlugin(name) : Cap?.Plugins?.[name]);
-const P = native ? { Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases") } : {};
+const P = DEMO ? window.DEMO_P : native ? { Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases") } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
 
@@ -28,6 +31,10 @@ function toast(msg) {
 const state = { token: null, me: null, day: localDay(), tab: "today", data: null };
 
 async function api(path, opts = {}) {
+  if (DEMO) {
+    try { return await window.mockApi(path, opts); }
+    catch (e) { if (e.status === 402) { showPaywall(); throw Object.assign(e, { quiet: true }); } throw e; }
+  }
   const res = await fetch(CFG.api + path, {
     method: opts.method || (opts.body ? "POST" : "GET"),
     headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },

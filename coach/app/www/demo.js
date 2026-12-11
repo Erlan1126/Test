@@ -1,0 +1,101 @@
+// Sample-data mode for web previews only (never in the iPhone app): a pretend server and
+// pretend camera and App Store, so the app can be tried at phone size in a browser.
+// Demo only: a pretend server in the page, with sample data. Nothing leaves this page.
+(() => {
+  const p2 = (n) => String(n).padStart(2, "0");
+  const day = (off = 0) => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let id = 100; const nid = () => "d" + ++id;
+  const db = {
+    me: { id: "demo-user", email: "maria@example.com", name: "Maria", medication: "Zepbound", proteinGoal: 100, fiberGoal: 25, waterGoal: 64 },
+    subscribed: false, freeUsed: 1,
+    shots: [{ day: day(-3), label: "5 mg · Left belly" }],
+    meals: [
+      { id: nid(), day: day(), name: "Greek yogurt with berries and walnuts", protein_g: 24, fiber_g: 5, calories: 310, tip: "Strong start. Yogurt is gentle on a queasy stomach." },
+      { id: nid(), day: day(), name: "Turkey and avocado wrap", protein_g: 28, fiber_g: 7, calories: 450, tip: "" },
+    ],
+    logs: [
+      { id: nid(), day: day(), kind: "water", amount: 8 }, { id: nid(), day: day(), kind: "water", amount: 8 },
+      { id: nid(), day: day(), kind: "water", amount: 8 }, { id: nid(), day: day(), kind: "water", amount: 8 },
+      { id: nid(), day: day(), kind: "symptom", label: "nausea", amount: 1 },
+    ],
+  };
+  const access = () => { const left = Math.max(0, 3 - db.freeUsed); return { subscribed: db.subscribed, freeChecksLeft: left, allowed: db.subscribed || left > 0 }; };
+  const totals = (d) => {
+    const meals = db.meals.filter((m) => m.day === d), logs = db.logs.filter((l) => l.day === d);
+    const symptoms = {}; for (const l of logs) if (l.kind === "symptom") symptoms[l.label] = l.amount;
+    return { meals, logs, totals: {
+      protein_g: meals.reduce((s, m) => s + m.protein_g, 0), fiber_g: meals.reduce((s, m) => s + m.fiber_g, 0), calories: meals.reduce((s, m) => s + m.calories, 0),
+      water_oz: logs.filter((l) => l.kind === "water").reduce((s, l) => s + l.amount, 0), shot: logs.some((l) => l.kind === "shot"), symptoms } };
+  };
+  const goals = () => ({ protein: db.me.proteinGoal, fiber: db.me.fiberGoal, water: db.me.waterGoal });
+  const fail = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
+  const useCheck = () => { if (!access().allowed) fail("You've used your 3 free checks.", 402); if (!db.subscribed) db.freeUsed++; };
+  const PHOTO = { name: "Grilled salmon, quinoa and roasted broccoli", protein_g: 38, fiber_g: 8, calories: 540, tip: "Great protein. Small bites and stop when you feel full." };
+  const IDEAS = [
+    { name: "Cottage cheese with pineapple", protein_g: 24, fiber_g: 2, why: "Cool, mild and high in protein, easy when nausea shows up.", how: "1 cup cottage cheese, a few pineapple chunks. Eat slowly." },
+    { name: "Lentil soup with a chicken sausage", protein_g: 27, fiber_g: 12, why: "You are behind on fiber today. Lentils close most of that gap.", how: "Warm a cup of lentil soup, slice in one cooked chicken sausage." },
+    { name: "Protein shake with chia", protein_g: 30, fiber_g: 6, why: "Sipping is easier than chewing when appetite is low.", how: "Ready-to-drink shake plus 1 tbsp chia seeds, shaken well." },
+  ];
+  const hist = (i) => { // the 13 days before today, made up but steady
+    const d = day(i - 13);
+    const p = [72, 88, 101, 64, 95, 110, 79, 104, 92, 58, 99, 107, 86][i];
+    return { day: d, protein_g: p, fiber_g: [14, 19, 22, 11, 25, 27, 16, 24, 21, 9, 23, 26, 18][i], water_oz: [40, 56, 64, 32, 64, 72, 48, 64, 56, 24, 64, 72, 56][i],
+      shot: i === 3 || i === 10, shots: i === 3 || i === 10 ? ["5 mg"] : [], symptoms: i === 3 ? { nausea: 2 } : i === 9 ? { nausea: 1, fatigue: 2 } : i === 10 ? { constipation: 1 } : {} };
+  };
+  window.mockApi = async (path, opts = {}) => {
+    const method = opts.method || (opts.body ? "POST" : "GET"), b = opts.body || {};
+    const [route, qs] = path.split("?"), q = Object.fromEntries(new URLSearchParams(qs || ""));
+    await wait(250);
+    if (route === "/auth/signup" || route === "/auth/login") {
+      if (!/.+@.+\..+/.test(b.email || "")) fail("Enter a valid email.");
+      if ((b.password || "").length < 8) fail("Password needs at least 8 characters.");
+      if (b.name) db.me.name = b.name; db.me.email = b.email; return { token: "demo", userId: db.me.id };
+    }
+    if (route === "/auth/logout") return { ok: true };
+    if (route === "/me" && method === "PUT") {
+      if (!b.medication) fail("Choose your medicine.");
+      Object.assign(db.me, { medication: b.medication, proteinGoal: b.proteinGoal || 100, fiberGoal: b.fiberGoal || 25, waterGoal: b.waterGoal || 64 }); return { ok: true };
+    }
+    if (route === "/me") return { ...db.me, access: access(), shots: db.shots };
+    if (route === "/day") return { ...totals(q.day), goals: goals() };
+    if (route === "/logs" && method === "POST") { db.logs.push({ id: nid(), ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); return { ok: true }; }
+    if (route.startsWith("/logs/")) { db.logs = db.logs.filter((l) => l.id !== route.slice(6)); return { ok: true }; }
+    if (route === "/meals" && method === "POST") {
+      useCheck(); await wait(1600);
+      const m = b.image ? { ...PHOTO } : { name: (b.text || "Your meal").replace(/^./, (c) => c.toUpperCase()).slice(0, 60), protein_g: 21, fiber_g: 4, calories: 380, tip: "Solid protein. Add a vegetable for fiber." };
+      const meal = { id: nid(), day: b.day, ...m }; db.meals.push(meal); return meal;
+    }
+    if (route.startsWith("/meals/")) {
+      const mid = route.slice(7);
+      if (method === "DELETE") db.meals = db.meals.filter((m) => m.id !== mid);
+      else Object.assign(db.meals.find((m) => m.id === mid) || {}, b);
+      return { ok: true };
+    }
+    if (route === "/ideas") { useCheck(); await wait(1800); return { ideas: IDEAS }; }
+    if (route === "/summary") {
+      const t = totals(day());
+      const days = [...Array(13)].map((_, i) => hist(i));
+      days.push({ day: day(), protein_g: t.totals.protein_g, fiber_g: t.totals.fiber_g, water_oz: t.totals.water_oz, shot: t.totals.shot, shots: [], symptoms: t.totals.symptoms });
+      return { goals: goals(), days };
+    }
+    if (route === "/account") { db.meals = []; db.logs = []; return { ok: true }; }
+    fail("Not in the demo.");
+  };
+  const PLATE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#3b302a"/><circle cx="300" cy="300" r="250" fill="#f4f2ee"/><path d="M180 220 Q280 160 400 200 Q440 240 390 280 Q280 310 200 280 Q160 250 180 220Z" fill="#f08a5d"/><g fill="#e9d8a6"><circle cx="230" cy="380" r="14"/><circle cx="260" cy="400" r="14"/><circle cx="210" cy="410" r="14"/><circle cx="245" cy="430" r="14"/></g><g fill="#3f8f3a"><circle cx="380" cy="380" r="30"/><circle cx="420" cy="410" r="26"/><circle cx="370" cy="425" r="24"/></g></svg>');
+  const mem = {};
+  window.DEMO_P = {
+    Preferences: { async get({ key }) { return { value: mem[key] ?? null }; }, async set({ key, value }) { mem[key] = value; }, async remove({ key }) { delete mem[key]; } },
+    Camera: {
+      async requestPermissions() { return { camera: "granted", photos: "granted" }; },
+      async takePhoto() { await wait(400); return { webPath: PLATE }; },
+      async chooseFromGallery() { await wait(400); return { results: [{ webPath: PLATE }] }; },
+    },
+    Purchases: {
+      async configure() {}, async logIn() {}, async logOut() {},
+      async getOfferings() { await wait(300); return { current: { monthly: { product: { priceString: "$9.99", introPrice: { price: 0, periodNumberOfUnits: 1, periodUnit: "WEEK" } } } } }; },
+      async purchasePackage() { await wait(900); db.subscribed = true; return {}; },
+      async restorePurchases() { await wait(500); },
+    },
+  };
+})();
