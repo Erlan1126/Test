@@ -66,7 +66,7 @@ export function doctorSummary(days, goals, medication, extra = {}) {
   return lines.join("\n");
 }
 
-// ---------- Sprout and the shot week ----------
+// ---------- the shot week ----------
 
 /** Injection sites in the order Sately suggests rotating them. */
 export const SITES = ["Left belly", "Right belly", "Left thigh", "Right thigh", "Left arm", "Right arm"];
@@ -107,62 +107,6 @@ export function shotWeek(lastShotDay, today = localDay()) {
   return { days, dayOfWeek: inWeek ? since + 1 : 0, due: !inWeek, since: lastShotDay ? since : null };
 }
 
-/** Sprout's mood from how the day is going. */
-export function sproutMood({ proteinPct = 0, queasy = false, lowAppetite = false } = {}) {
-  if (proteinPct >= 1) return "proud";
-  if (queasy || lowAppetite) return "care";
-  return "happy";
-}
-
-/** Sprout as an SVG string. leaves: 0-5 small leaves that grow in with protein. */
-export function sprout(mood = "happy", leaves = 0, size = 120, stage = 0) {
-  const L = Math.max(0, Math.min(5, Math.round(leaves)));
-  const spots = [[24, 58, -40], [96, 58, 40], [18, 80, -60], [102, 80, 60], [60, 22, 0]];
-  const small = spots.slice(0, L).map(([x, y, r], i) =>
-    `<ellipse class="leaf" style="animation-delay:${i * 80}ms" cx="${x}" cy="${y}" rx="7" ry="12" fill="${i % 2 ? "#5cc98a" : "#7ad9a2"}" transform="rotate(${r} ${x} ${y})"/>`).join("");
-  const eyes = mood === "proud"
-    ? `<path d="M41 64 Q47 57 53 64 M67 64 Q73 57 79 64" stroke="#231942" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
-    : `<circle cx="47" cy="63" r="5.5" fill="#231942"/><circle cx="73" cy="63" r="5.5" fill="#231942"/><circle cx="49" cy="61" r="1.8" fill="#fff"/><circle cx="75" cy="61" r="1.8" fill="#fff"/>`;
-  const mouth = mood === "care"
-    ? `<path d="M54 77 Q60 73 66 77" stroke="#231942" stroke-width="3" fill="none" stroke-linecap="round"/>`
-    : mood === "proud"
-      ? `<path d="M50 73 Q60 85 70 73 Z" fill="#231942"/><path d="M55 78 Q60 82 65 78" fill="#ff8fab"/>`
-      : `<path d="M52 74 Q60 81 68 74" stroke="#231942" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  const top = stage >= 1 ? 12 : 0;
-  return `<svg class="sprout ${mood}" width="${size}" height="${Math.round(size * (108 + top) / 120)}" viewBox="0 ${-top} 120 ${108 + top}" role="img" aria-label="Sprout looks ${mood === "care" ? "caring" : mood}">
-    <ellipse cx="60" cy="101" rx="34" ry="5" fill="#231942" opacity=".1"/>
-    <g class="body">
-      <path d="M60 32 C40 6 24 16 29 27 C35 39 52 35 60 32 Z" fill="#5cc98a"/><path d="M60 32 C80 6 97 15 91 27 C85 39 68 35 60 32 Z" fill="#7ad9a2"/>
-      ${small}${crown(stage)}
-      <path d="M60 32 Q19 32 21 66 Q23 99 60 99 Q97 99 99 66 Q101 32 60 32 Z" fill="#8be0ae"/>
-      <path d="M33 52 Q39 40 51 38" stroke="#c6f2d8" stroke-width="5" fill="none" stroke-linecap="round"/>
-      ${eyes}${mouth}
-      <ellipse cx="38" cy="74" rx="6.5" ry="3.8" fill="#ff9fb8" opacity=".75"/><ellipse cx="82" cy="74" rx="6.5" ry="3.8" fill="#ff9fb8" opacity=".75"/>
-    </g></svg>`;
-}
-
-// What Sprout wears as it grows: a bud, then a flower, then a full bloom.
-function flower(cx, cy, r, petal = "#ff9fb8") {
-  const ps = [0, 72, 144, 216, 288].map((a) => `<ellipse cx="${cx}" cy="${cy - r}" rx="${r * 0.55}" ry="${r * 0.8}" fill="${petal}" transform="rotate(${a} ${cx} ${cy})"/>`).join("");
-  return `${ps}<circle cx="${cx}" cy="${cy}" r="${r * 0.55}" fill="#ffd166"/>`;
-}
-function crown(stage) {
-  if (!stage) return "";
-  if (stage === 1) return `<g class="crown"><path d="M60 30 L60 12" stroke="#5cc98a" stroke-width="3" stroke-linecap="round"/><ellipse cx="60" cy="6" rx="5.5" ry="7.5" fill="#ff9fb8"/><path d="M54 9 Q60 16 66 9" fill="#7ad9a2"/></g>`;
-  if (stage === 2) return `<g class="crown"><path d="M60 30 L60 18" stroke="#5cc98a" stroke-width="3" stroke-linecap="round"/>${flower(60, 13, 7)}</g>`;
-  return `<g class="crown"><path d="M60 30 L60 18" stroke="#5cc98a" stroke-width="3" stroke-linecap="round"/>${flower(60, 12, 8.5)}${flower(31, 24, 5, "#c9b6ff")}${flower(89, 24, 5, "#c9b6ff")}
-    <path d="M14 20 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 Z M104 8 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5 Z" fill="#ffd166"/></g>`;
-}
-
-/** How grown Sprout is, from the number of protein-goal days ever. */
-export const STAGES = [[0, "Seedling"], [7, "Bud"], [21, "Bloom"], [45, "Full bloom"]];
-export function growStage(goalDays) {
-  const n = Math.max(0, goalDays | 0);
-  let stage = 0;
-  for (let i = 0; i < STAGES.length; i++) if (n >= STAGES[i][0]) stage = i;
-  const next = STAGES[stage + 1];
-  return { stage, name: STAGES[stage][1], next: next ? next[1] : null, toNext: next ? next[0] - n : 0 };
-}
 /** Every day the protein goal was hit, kept on the phone so growth never shrinks. */
 export function mergeGoalDays(prev, days, goal) {
   const set = new Set(prev || []);
@@ -170,25 +114,24 @@ export function mergeGoalDays(prev, days, goal) {
   return [...set].sort().slice(-1000);
 }
 
-/** What Sprout says at the top of Today. Plain, kind, never judging. */
-export function sproutSays({ name = "", hour = 12, proteinLeft = 0, queasy = false, lowAppetite = false, week = null, shotLogged = false, mealsCount = 0, status = "on", roughDay = false, regain = false }) {
-  const hi = hour < 12 ? "Good morning" : hour < 18 ? "Hi" : "Evening";
-  const who = name ? `, ${name}` : "";
-  if (status !== "stopped" && week?.due && !shotLogged) return `${hi}${who}! Is today shot day? Log it below and I'll keep track of your week.`;
-  if (proteinLeft <= 0) return `You hit your protein today${who}! Look, a new leaf.`;
-  if (queasy) return `Sorry your tummy's off${who}. Small, cool bites today. Tap an easy protein below.`;
-  if (regain) return `Your weight crept up a little. That's common, and protein plus strength is how we steady it. I've got you.`;
-  if (roughDay && week && !mealsCount) return `Day ${week.dayOfWeek} is often a rough one for you. Easy protein is ready below if you need it.`;
-  if (status === "stopped" && !mealsCount) return `${hi}${who}! Off the shots now, protein and strength keep your progress. Let's start with a good breakfast.`;
-  if (status === "tapering" && !mealsCount) return `${hi}${who}! Tapering goes best with steady protein. Let's plan your first bite.`;
-  if (lowAppetite) return `Not hungry? That's normal on a GLP-1. Even a few bites of protein count. Want an idea?`;
-  if (week && week.dayOfWeek >= 2 && week.dayOfWeek <= 3 && !mealsCount) return `Day ${week.dayOfWeek} after your shot. Appetite is often low now, so start with protein.`;
-  if (!mealsCount) return `${hi}${who}! How's your tummy today?`;
-  return `${Math.ceil(proteinLeft)} g of protein to go. You've got this${who}.`;
+/** The one-line status under the protein ring on Today. Plain, calm, first match wins. */
+export function statusLine({ isToday = true, dayName = "", proteinLeft = 0, perMeal = 30, queasy = false, lowAppetite = false, week = null, shotLogged = false, mealsCount = 0, status = "on", roughDays = [], roughDay = false, regain = false, hour = 12 }) {
+  if (!isToday) return `Here's how ${dayName} went.`;
+  if (queasy || lowAppetite) return "Go gentle today: small, cool, high-protein bites. Easy picks are below.";
+  if (status !== "stopped" && week?.due && !shotLogged) return "Shot day. Log it when it's done.";
+  if (roughDay) {
+    const l = roughDays.length ? roughDays : [week?.dayOfWeek].filter(Boolean);
+    const span = l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`;
+    return `${span} to be harder. Plan easy protein.`;
+  }
+  if (regain) return "Up a little from your low. Keep protein and strength steady.";
+  if (proteinLeft <= 0) return "Goal reached. Nice work today.";
+  if (!mealsCount && hour < 11) return `Start with protein at breakfast, about ${perMeal} g.`;
+  return `${Math.ceil(proteinLeft)} g to go. Aim for about ${perMeal} g at your next meal.`;
 }
 
-/** Sprout's weekly letter, from the last 7 days of the summary. Only says what the data shows. */
-export function weeklyLetter(days, goals, name = "") {
+/** "This week" on Progress, from the last 7 days of the summary. Only says what the data shows. */
+export function weekSummary(days, goals) {
   const week = days.slice(-7);
   const logged = week.filter((d) => d.protein_g || d.water_oz || d.shot || Object.keys(d.symptoms || {}).length);
   if (logged.length < 2) return null;
@@ -196,15 +139,15 @@ export function weeklyLetter(days, goals, name = "") {
   const water = week.filter((d) => d.water_oz >= goals.water).length;
   const fiberAvg = Math.round(logged.reduce((s, d) => s + d.fiber_g, 0) / logged.length);
   const sick = week.filter((d) => Object.keys(d.symptoms || {}).length).length;
-  const lines = [];
-  lines.push(hit ? `You hit your protein goal on ${hit} of 7 days.${hit >= 5 ? " That's a great week!" : ""}` : "Protein was hard this week. Let's aim for one more good day.");
-  lines.push(water >= 4 ? `Water goal on ${water} days. Nice sipping.` : `Water goal on ${water} of 7 days. Small sips all day add up.`);
-  lines.push(fiberAvg >= goals.fiber ? `Fiber averaged ${fiberAvg} g a day, right on goal.` : `Fiber averaged ${fiberAvg} g a day (goal ${goals.fiber} g). Beans, berries and chia help.`);
-  if (sick) lines.push(`You felt off on ${sick} day${sick > 1 ? "s" : ""}. If it gets worse or won't stop, tell your doctor.`);
-  return { greeting: `Dear ${name || "friend"},`, lines, leaves: hit };
+  const strength = week.reduce((s, d) => s + (d.strength || 0), 0);
+  const lines = [`Protein goal on ${hit} of 7 days`, `Water goal on ${water} of 7 days`,
+    fiberAvg >= goals.fiber ? `Fiber averaged ${fiberAvg} g a day, on goal` : `Fiber averaged ${fiberAvg} g a day (goal ${goals.fiber} g)`];
+  if (strength) lines.push(`${strength} strength session${strength > 1 ? "s" : ""}`);
+  if (sick) lines.push(`Side effects on ${sick} day${sick > 1 ? "s" : ""}. If they get worse or don't stop, tell your doctor.`);
+  return { lines, hit };
 }
 
-// ---------- Sately 2: body, muscle, shot cycle, garden ----------
+// ---------- body, muscle, shot cycle ----------
 
 /**
  * Suggested daily protein from goal weight in pounds. The 2025 joint GLP-1 nutrition advisory
@@ -232,17 +175,6 @@ export function maintainStatus(entries, range) {
   const inside = (lb) => lb >= range.low && lb <= range.high;
   return { latest: last.lb, state: inside(last.lb) ? "in" : last.lb > range.high ? "above" : "below",
     inRange: recent.filter((e) => inside(e.lb)).length, of: recent.length, over: +Math.max(0, last.lb - range.high).toFixed(1) };
-}
-
-/** Pots in Sprout's garden: one for every calendar week (Mon-Sun) with 5+ protein days. */
-export function gardenPots(days, goal) {
-  const weeks = {};
-  for (const d of days) {
-    if (!(d.protein_g >= goal)) continue;
-    const t = dayNum(d.day), monday = t - ((new Date(t * 864e5).getUTCDay() + 6) % 7);
-    weeks[monday] = (weeks[monday] || 0) + 1;
-  }
-  return Object.values(weeks).filter((n) => n >= 5).length;
 }
 
 /** A spreadsheet (CSV) of the days and weigh-ins, for the user to keep or share. */
@@ -345,20 +277,31 @@ export function proteinStreak(days, goal) {
   return n;
 }
 
+/** Longest run of consecutive protein-goal days in the list. */
+export function bestStreak(days, goal) {
+  let run = 0, best = 0, prev = null;
+  for (const d of days.slice().sort((a, b) => (a.day < b.day ? -1 : 1))) {
+    const next = prev !== null && dayNum(d.day) - prev === 1;
+    run = d.protein_g >= goal ? (next ? run + 1 : 1) : 0;
+    prev = dayNum(d.day); best = Math.max(best, run);
+  }
+  return best;
+}
+
 /** Strength sessions in the 7 days ending on `today`. */
 export const strengthThisWeek = (days, today = localDay()) =>
   days.filter((d) => dayNum(today) - dayNum(d.day) < 7 && dayNum(today) >= dayNum(d.day)).reduce((s, d) => s + (d.strength || 0), 0);
 
-/** Sprout's garden badges, earned from history. Each has an id, a name and how to earn it. */
+/** Milestones, earned from history: id, name, how to earn it, line icon. */
 export const BADGES = [
-  ["first-meal", "First bite", "Log your first meal"],
-  ["first-shot", "Shot day", "Log your first shot"],
-  ["protein-1", "First flower", "Hit your protein goal once"],
-  ["streak-3", "Three in a row", "Hit protein 3 days in a row"],
-  ["streak-7", "Full week", "Hit protein 7 days in a row"],
-  ["strong-2", "Muscle shield", "Do 2 strength sessions in a week"],
-  ["water-5", "Well watered", "Hit your water goal on 5 days"],
-  ["weigh-4", "Steady steps", "Log your weight 4 times"],
+  ["first-meal", "First meal logged", "Log your first meal", "utensils"],
+  ["first-shot", "First dose logged", "Log your first shot or pill", "syringe"],
+  ["protein-1", "First protein goal", "Reach your protein goal once", "target"],
+  ["streak-3", "3-day streak", "Protein goal 3 days in a row", "flame"],
+  ["streak-7", "7-day streak", "Protein goal 7 days in a row", "trophy"],
+  ["strong-2", "Two strength days", "2 strength sessions in one week", "dumbbell"],
+  ["water-5", "Hydrated", "Water goal on 5 days", "drop"],
+  ["weigh-4", "Four weigh-ins", "Log your weight 4 times", "scale"],
 ];
 export function earnedBadges({ days = [], goals = { protein: 100, water: 64 }, weights = 0, meals = 0, today = localDay() }) {
   const got = new Set();
@@ -381,14 +324,14 @@ export function earnedBadges({ days = [], goals = { protein: 100, water: 64 }, w
 
 /** One-tap foods that go down easy on queasy or low-appetite days. Typical US label values. */
 export const EASY_PROTEIN = [
-  { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160, e: "🥤" },
-  { name: "Greek yogurt cup", protein_g: 16, fiber_g: 0, calories: 120, e: "🥣" },
-  { name: "Cottage cheese, ½ cup", protein_g: 13, fiber_g: 0, calories: 100, e: "🧀" },
-  { name: "2 boiled eggs", protein_g: 12, fiber_g: 0, calories: 140, e: "🥚" },
-  { name: "String cheese", protein_g: 7, fiber_g: 0, calories: 80, e: "🧀" },
-  { name: "Bone broth, 1 cup", protein_g: 9, fiber_g: 0, calories: 45, e: "🍵" },
-  { name: "Turkey slices, 2 oz", protein_g: 12, fiber_g: 0, calories: 60, e: "🦃" },
-  { name: "Protein bar", protein_g: 20, fiber_g: 5, calories: 200, e: "🍫" },
+  { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160 },
+  { name: "Greek yogurt cup", protein_g: 16, fiber_g: 0, calories: 120 },
+  { name: "Cottage cheese, ½ cup", protein_g: 13, fiber_g: 0, calories: 100 },
+  { name: "2 boiled eggs", protein_g: 12, fiber_g: 0, calories: 140 },
+  { name: "String cheese", protein_g: 7, fiber_g: 0, calories: 80 },
+  { name: "Bone broth, 1 cup", protein_g: 9, fiber_g: 0, calories: 45 },
+  { name: "Turkey slices, 2 oz", protein_g: 12, fiber_g: 0, calories: 60 },
+  { name: "Protein bar", protein_g: 20, fiber_g: 5, calories: 200 },
 ];
 
 /** Day totals, same as the server's, so things saved on the phone add up too. */
@@ -530,7 +473,7 @@ export function yearlySaving(monthly, yearly) {
 
 // A small text-only PDF (US Letter, Helvetica) so the doctor summary can be saved or printed
 // without a PDF library. Lines wrap at the page width and run onto more pages as needed.
-const PDF_MAP = { "–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "•": "-", "…": "...", "→": "->", "≈": "~", "°": " deg", "·": "-", "✓": "v" };
+const PDF_MAP = { "–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "•": "-", "…": "...", "→": "->", "≈": "~", "°": " deg", "·": "-", "\u2713": "v" };
 export function pdfText(s) {
   return String(s).replace(/[^\x20-\x7e\n]/g, (c) => PDF_MAP[c] ?? (/[ -ÿ]/.test(c) ? c : ""));
 }

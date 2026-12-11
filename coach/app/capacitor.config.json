@@ -2,9 +2,7 @@
   "appId": "com.erlenco.sately",
   "appName": "Sately",
   "webDir": "www",
-  "backgroundColor": "#f2efff",
   "ios": {
-    "contentInset": "never",
-    "backgroundColor": "#f2efff"
+    "contentInset": "never"
   }
 }
