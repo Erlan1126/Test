@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f2efff">
+  <link rel="preload" href="fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
   <title>Sately</title>
   <link rel="stylesheet" href="app.css">
   <script src="config.js"></script>
@@ -11,9 +13,9 @@
 <body>
   <main id="screen" aria-live="polite"></main>
   <nav id="tabs" hidden>
-    <button data-tab="today" aria-label="Today"><span class="ico">◎</span>Today</button>
-    <button data-tab="history" aria-label="History"><span class="ico">▤</span>History</button>
-    <button data-tab="settings" aria-label="Settings"><span class="ico">⚙</span>Settings</button>
+    <button data-tab="today" aria-label="Today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 21c-4.5 0-7-3-7-7.5S8 6 12 6s7 3 7 7.5S16.5 21 12 21z"/><path d="M12 6C10 3 7 3 7 5s3 2 5 1m0 0c2-3 5-3 5-1s-3 2-5 1"/></svg>Today</button>
+    <button data-tab="history" aria-label="History"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>History</button>
+    <button data-tab="settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>Me</button>
   </nav>
   <div id="sheet" class="sheet" hidden></div>
   <div id="toast" role="status" hidden></div>

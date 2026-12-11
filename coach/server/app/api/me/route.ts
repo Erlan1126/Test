@@ -18,7 +18,10 @@ export const GET = handle(async (req) => {
   const u = await requireUser();
   // ?refresh=1 right after a purchase so the new subscription shows at once.
   const a = await access(u, new URL(req.url).searchParams.get("refresh") === "1");
-  return { id: u.id, email: u.email, name: u.name, medication: u.medication, proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal, waterGoal: u.waterGoal, access: a };
+  // The last few shots drive the shot-week strip and the injection-site rotation.
+  const shots = await q<{ day: string; label: string }>(
+    "select to_char(day, 'YYYY-MM-DD') as day, label from logs where user_id = $1 and kind = 'shot' order by day desc, created_at desc limit 4", [u.id]);
+  return { id: u.id, email: u.email, name: u.name, medication: u.medication, proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal, waterGoal: u.waterGoal, access: a, shots };
 });
 export const PUT = handle(async (req) => {
   const u = await requireUser();

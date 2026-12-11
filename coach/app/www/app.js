@@ -1,6 +1,6 @@
 // The whole app: sign-in, Today, History, Settings and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
-import { esc, localDay, addDays, dayLabel, ring, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary } from "./lib.js";
+import { esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, sprout, sproutMood, sproutSays, weeklyLetter } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
 const Cap = window.Capacitor;
@@ -51,8 +51,8 @@ async function rcSetup() {
 }
 
 async function showPaywall() {
-  const panel = openSheet(`<h1>Start your free week</h1>
-    <ul class="bullets"><li>Unlimited meal photo checks</li><li>Feel-better meal ideas for today</li><li>History and your doctor summary</li></ul>
+  const panel = openSheet(`<div class="center">${sprout("happy", 3, 110)}</div><h1 class="center">Grow with Sprout, free for a week</h1>
+    <ul class="bullets"><li>Unlimited meal photo checks</li><li>Feel-better meal ideas for today</li><li>Shot-week tracking and site rotation</li><li>Sprout's weekly letter and your doctor summary</li></ul>
     <div id="pw-body"><div class="spinner"></div></div>`);
   const body = panel.querySelector("#pw-body");
   if (!native || !CFG.rcKey) { body.innerHTML = `<p class="muted">Subscriptions open when the app is in the App Store.</p>`; return; }
@@ -62,7 +62,7 @@ async function showPaywall() {
     if (!pkg) throw new Error("No plan available right now.");
     const p = pkg.product, intro = p.introPrice;
     const trial = intro && intro.price === 0 ? `${intro.periodNumberOfUnits} ${String(intro.periodUnit).toLowerCase()}${intro.periodNumberOfUnits > 1 ? "s" : ""} free, then ` : "";
-    body.innerHTML = `<button class="big" id="pw-buy">${trial ? "Try it free" : "Subscribe"}</button>
+    body.innerHTML = `<button class="big purple" id="pw-buy">${trial ? "Try it free" : "Subscribe"}</button>
       <p class="center small muted">${esc(trial)}${esc(p.priceString)} per month. Cancel anytime.</p>
       <button class="link" id="pw-restore">Restore purchase</button>
       <p class="legal">Payment is charged to your Apple ID. The subscription renews automatically each month unless you cancel at least 24 hours before the end of the period, in Settings → your name → Subscriptions. ${trial ? "When the free trial ends, the paid subscription starts. " : ""}
@@ -102,13 +102,15 @@ function welcome() {
   $("#tabs").hidden = true;
   screen.innerHTML = `<section class="hero">
     <div class="logo">${esc(CFG.brand)}</div>
-    <h1>Snap your plate. Hit your protein. Feel better on your GLP-1.</h1>
+    ${sprout("happy", 2, 150)}
+    <h1>Meet Sprout, your GLP-1 buddy</h1>
+    <p class="muted">Snap your plate, hit your protein and feel better through every shot week.</p>
     <ul class="bullets">
-      <li>Photo → protein, fiber and calories in seconds</li>
-      <li>Easy meals for nausea, constipation or no appetite</li>
-      <li>Shot day, water and side effects, plus a summary for your doctor</li>
+      <li>Photo to protein and fiber in seconds</li>
+      <li>Kind meal ideas for queasy or no-appetite days</li>
+      <li>Your shot week, injection sites and a summary for your doctor</li>
     </ul>
-    <button class="big" id="go-signup">Get started</button>
+    <button class="big purple" id="go-signup">Get started</button>
     <p class="center"><button class="link" id="go-login">I already have an account</button></p>
     <p class="legal center">Not medical advice. Always follow your doctor.</p></section>`;
   $("#go-signup").onclick = () => authForm("signup");
@@ -124,7 +126,7 @@ function authForm(mode) {
       <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" required>
       <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="8" required>
       <p class="err" id="err"></p>
-      <button class="big" id="submit">${signup ? "Create account" : "Log in"}</button>
+      <button class="big purple" id="submit">${signup ? "Create account" : "Log in"}</button>
       ${signup ? `<p class="legal">By continuing you agree to the <a href="${CFG.site}/terms" target="_blank">Terms</a> and <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a>.</p>` : ""}
     </form>`;
   $("#back").onclick = welcome;
@@ -156,8 +158,8 @@ const readGoals = (form) => {
 
 function onboarding() {
   $("#tabs").hidden = true;
-  screen.innerHTML = `<h1>Set your daily goals</h1><p class="muted">You can change these anytime in Settings.</p>
-    <form id="g">${goalsForm(state.me)}<p class="err" id="err"></p><button class="big">Save and start</button></form>`;
+  screen.innerHTML = `<div class="center">${sprout("happy", 1, 90)}</div><h1>Let's set your daily goals</h1><p class="muted">Sprout grows as you hit them. You can change these anytime.</p>
+    <form id="g">${goalsForm(state.me)}<p class="err" id="err"></p><button class="big purple">Save and start</button></form>`;
   $("#g").onsubmit = async (e) => {
     e.preventDefault();
     try { await api("/me", { method: "PUT", body: readGoals(e.target) }); await loadMe(); state.tab = "today"; render(); }
@@ -183,42 +185,112 @@ function render() {
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; tap(); render(); }));
 
 // ---------- Today ----------
+const FACES = [
+  ["good", "Great", `<circle cx="15" cy="15" r="13" fill="#ffc83d"/><circle cx="10.5" cy="13" r="1.8" fill="#231942"/><circle cx="19.5" cy="13" r="1.8" fill="#231942"/><path d="M10 18 Q15 23 20 18" stroke="#231942" stroke-width="2" fill="none" stroke-linecap="round"/>`],
+  ["nausea", "Queasy", `<circle cx="15" cy="15" r="13" fill="#b7e4c7"/><circle cx="10.5" cy="13" r="1.8" fill="#231942"/><circle cx="19.5" cy="13" r="1.8" fill="#231942"/><path d="M10 20 Q12.5 17 15 20 Q17.5 23 20 20" stroke="#231942" stroke-width="2" fill="none" stroke-linecap="round"/>`],
+  ["no appetite", "No appetite", `<circle cx="15" cy="15" r="13" fill="#d9d2f7"/><path d="M8.5 13 h4 M17.5 13 h4 M11 20 h8" stroke="#231942" stroke-width="2" stroke-linecap="round"/>`],
+];
+const CAMERA_ICON = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>`;
+let lastLeaves = null;
+
 async function today() {
-  screen.innerHTML = `<div class="spinner"></div>`;
+  if (!state.data) screen.innerHTML = `<div class="spinner"></div>`;
   try { state.data = await api(`/day?day=${state.day}`); } catch (e) { screen.innerHTML = `<p class="err">${esc(e.message)}</p><button id="retry">Try again</button>`; $("#retry").onclick = today; return; }
   const { totals: t, goals: g, meals, logs } = state.data;
   const a = state.me.access;
   const isToday = state.day === localDay();
+  const queasy = !!t.symptoms.nausea, lowApp = !!t.symptoms["no appetite"];
+  const shots = state.me.shots || [];
+  const week = shotWeek(shots[0]?.day, state.day);
+  const pct = g.protein ? t.protein_g / g.protein : 0;
+  const leaves = Math.min(5, Math.floor(pct * 5));
+  const grew = lastLeaves !== null && leaves > lastLeaves; lastLeaves = leaves;
+  const says = isToday
+    ? sproutSays({ name: state.me.name, hour: new Date().getHours(), proteinLeft: g.protein - t.protein_g, queasy, lowAppetite: lowApp, week, shotLogged: t.shot, mealsCount: meals.length })
+    : `Here's how ${dayLabel(state.day).toLowerCase() === "yesterday" ? "yesterday" : dayLabel(state.day)} went.`;
+  const feeling = queasy ? "nausea" : lowApp ? "no appetite" : meals.length || t.water_oz ? "good" : "";
+  const drops = Math.max(4, Math.min(12, Math.round(g.water / 8)));
+  const full = Math.min(drops, Math.floor(t.water_oz / 8));
+  const lastSite = parseShot(shots[0]?.label).site;
   screen.innerHTML = `
     <div class="daybar"><button id="prev" aria-label="Previous day">‹</button><h1>${dayLabel(state.day)}</h1><button id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>›</button></div>
-    <div class="card rings">
-      <div>${ring(t.protein_g, g.protein, "var(--protein)", "g")}<div class="ring-label">Protein</div></div>
-      <div>${ring(t.fiber_g, g.fiber, "var(--fiber)", "g")}<div class="ring-label">Fiber</div></div>
-      <div>${ring(t.water_oz, g.water, "var(--water)", "oz")}<div class="ring-label">Water</div></div>
+    <section class="buddy">
+      ${sprout(sproutMood({ proteinPct: pct, queasy, lowAppetite: lowApp }), leaves, 96)}
+      <div class="bubble">${esc(says)}</div>
+      <div class="faces" role="group" aria-label="How do you feel?">${FACES.map(([k, l, svg]) => `<button data-f="${k}" class="${feeling === k ? "on" : ""}" aria-pressed="${feeling === k}"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">${svg}</svg>${l}</button>`).join("")}</div>
+    </section>
+    <div class="card">
+      <div class="weekhead"><b>${week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : `Day ${week.dayOfWeek} of your shot week`}</b>
+        ${t.shot ? `<span class="pill">✓ Shot logged</span>` : `<button class="small purple" id="shot">Log shot</button>`}</div>
+      <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.day === state.day ? "now" : ""}">${d.letter}<span>${d.shot ? "💉" : d.n}</span></div>`).join("")}</div>
+      ${lastSite ? `<p class="small muted" style="margin-top:8px">Last site: ${esc(lastSite)}. Next: ${esc(nextSite(shots))}.</p>` : ""}
     </div>
-    <button class="big" id="snap">📷 Snap a meal</button>
-    <div class="row" style="margin-top:10px"><button class="ghost" id="type">Type a meal</button><button class="ghost" id="water">+ 8 oz water</button></div>
+    <div class="card">
+      <div class="goal"><div class="t">Protein ${Math.round(t.protein_g)} / ${g.protein} g<span>${pct >= 1 ? "Goal hit 🌱" : `${5 - leaves} ${5 - leaves === 1 ? "leaf" : "leaves"} to grow`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%;background:linear-gradient(90deg,#7c5cff,#a48bff)"></i></div></div>
+      <div class="goal"><div class="t">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g<span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%;background:#ff9f43"></i></div></div>
+      <div class="goal"><div class="t">Water ${Math.round(t.water_oz)} / ${g.water} oz<span>Tap a drop for 8 oz</span></div><div class="drops" id="drops">${[...Array(drops)].map((_, i) => `<button class="${i < full ? "full" : ""}" aria-label="Add 8 ounces of water"></button>`).join("")}</div></div>
+    </div>
+    <button class="big purple snap" id="snap">${CAMERA_ICON}Show Sprout your plate</button>
+    <div class="row" style="margin-top:10px"><button class="ghost" id="type">Type a meal</button><button class="ghost" id="ideas">💡 What to eat</button></div>
     ${!a.subscribed ? `<p class="small muted center" style="margin-top:8px">${a.freeChecksLeft} free check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Start free week</button></p>` : ""}
     <h2>Meals</h2>
-    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<p class="muted">Nothing logged yet. Snap your next plate.</p>`}</div>
-    <button class="ghost" id="ideas">💡 What should I eat next?</button>
-    <h2>How do you feel?</h2>
-    <p class="small muted">Tap to rate: once mild, twice moderate, three times bad.</p>
-    <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}">${s}${l ? " " + "•".repeat(l) : ""}</button>`; }).join("")}</div>
-    <h2>Shot day</h2>
-    <div class="card">${t.shot ? `<p>✓ Shot logged${logs.find((l) => l.kind === "shot")?.label ? `: ${esc(logs.find((l) => l.kind === "shot").label)}` : ""} <button class="link small" id="unshot">Undo</button></p>` : `<div class="row"><input id="dose" placeholder="Dose, e.g. 5 mg" maxlength="60"><button class="small" id="shot" style="flex:0 0 auto">Log shot</button></div>`}</div>
+    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<p class="muted">Nothing yet. Snap your next plate and Sprout will read it.</p>`}</div>
+    <details class="more"${Object.keys(t.symptoms).some((k) => k !== "nausea" && k !== "no appetite") ? " open" : ""}><summary>More side effects</summary>
+      <p class="small muted">Tap to rate: once mild, twice moderate, three times bad.</p>
+      <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}">${s}${l ? " " + "•".repeat(l) : ""}</button>`; }).join("")}</div>
+    </details>
     <p class="legal center">Estimates from AI can be off. Not medical advice.</p>`;
+  if (grew) { tap("MEDIUM"); toast(pct >= 1 ? "Protein goal hit! Sprout is so proud." : "Sprout grew a new leaf!"); }
   $("#prev").onclick = () => { state.day = addDays(state.day, -1); today(); };
   $("#next").onclick = () => { if (!isToday) { state.day = addDays(state.day, 1); today(); } };
   $("#snap").onclick = snapMeal;
   $("#type").onclick = typeMeal;
-  $("#water").onclick = () => addLog({ kind: "water", amount: 8 }, "Water added");
   $("#ideas").onclick = ideas;
+  document.querySelectorAll("#drops button").forEach((b, i) => (b.onclick = () => (i < full ? removeLogs(logs.filter((l) => l.kind === "water").slice(-1)) : addLog({ kind: "water", amount: 8 }, "Water added"))));
   $("#upgrade")?.addEventListener("click", showPaywall);
-  $("#shot")?.addEventListener("click", () => addLog({ kind: "shot", label: $("#dose").value.trim() }, "Shot logged"));
-  $("#unshot")?.addEventListener("click", () => removeLogs(logs.filter((l) => l.kind === "shot")));
+  $("#shot")?.addEventListener("click", shotSheet);
+  document.querySelectorAll(".faces button").forEach((b) => (b.onclick = () => setFeeling(b.dataset.f)));
   document.querySelectorAll("#symptoms button").forEach((b) => (b.onclick = () => rateSymptom(b.dataset.s)));
   document.querySelectorAll("[data-meal]").forEach((b) => (b.onclick = () => editMeal(meals.find((m) => m.id === b.dataset.meal))));
+}
+
+// The three faces: Queasy and No appetite log a mild symptom; Great clears both.
+async function setFeeling(f) {
+  const logs = state.data.logs.filter((l) => l.kind === "symptom" && (l.label === "nausea" || l.label === "no appetite"));
+  try {
+    const turnOff = f !== "good" && logs.some((l) => l.label === f);
+    for (const l of logs) if (f === "good" || l.label === f) await api(`/logs/${l.id}`, { method: "DELETE" });
+    if (f !== "good" && !turnOff) await api("/logs", { body: { day: state.day, kind: "symptom", label: f, amount: 1 } });
+    tap(); today();
+  } catch (e) { toast(e.message); }
+}
+
+const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [52, 122], "Right arm": [168, 122] };
+function shotSheet() {
+  const shots = state.me.shots || [];
+  const last = parseShot(shots[0]?.label);
+  let site = nextSite(shots);
+  const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Tap where it went. Sprout suggests the next spot so you rotate.</p>
+    <svg class="bodymap" width="220" height="300" viewBox="0 0 220 300" role="group" aria-label="Injection sites">
+      <circle cx="110" cy="34" r="22" fill="#e4def9"/>
+      <path d="M70 64 Q110 54 150 64 L160 170 Q110 182 60 170 Z" fill="#e4def9"/>
+      <path d="M70 66 L44 156 M150 66 L176 156" stroke="#e4def9" stroke-width="18" stroke-linecap="round"/>
+      <path d="M66 170 L74 292 L102 292 L108 186 L112 186 L118 292 L146 292 L154 170 Z" fill="#e4def9"/>
+      ${SITES.map((s) => `<g class="site ${s === last.site ? "last" : ""}" data-site="${s}" tabindex="0" role="button" aria-label="${s}"><circle cx="${SITE_XY[s][0]}" cy="${SITE_XY[s][1]}" r="13"/></g>`).join("")}
+    </svg>
+    <div class="legend">${last.site ? `<span><i style="background:#231942"></i>Last: ${esc(last.site)}</span>` : ""}<span><i style="background:#7c5cff"></i>Today: <b id="site-name"></b></span></div>
+    <label for="dose">Dose</label><input id="dose" placeholder="e.g. 5 mg" maxlength="30" value="${esc(last.dose)}">
+    <button class="big purple" id="save" style="margin-top:14px">Log shot</button>`);
+  const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => g.classList.toggle("on", g.dataset.site === s)); panel.querySelector("#site-name").textContent = s; };
+  panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { tap(); pick(g.dataset.site); }; g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") pick(g.dataset.site); }; });
+  pick(site);
+  panel.querySelector("#save").onclick = async () => {
+    try {
+      await api("/logs", { body: { day: state.day, kind: "shot", label: shotLabel(panel.querySelector("#dose").value, site) } });
+      closeSheet(); tap("MEDIUM"); toast("Shot logged. Sprout will track your week.");
+      state.me = await api("/me"); today();
+    } catch (e) { toast(e.message); }
+  };
 }
 
 const mealRow = (m) => `<div class="meal"><div><div class="n">${esc(m.name)}</div>
@@ -312,10 +384,13 @@ async function sendMeal(body, waitMsg) {
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     tap("MEDIUM");
-    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1>
-      <div class="card"><p><span class="pill">${m.protein_g} g protein</span></p><p>${m.fiber_g} g fiber · ${m.calories} calories</p>${m.tip ? `<p class="tip" style="color:var(--accent)">${esc(m.tip)}</p>` : ""}</div>
-      <button class="big" data-close>Done</button><p class="center"><button class="link" id="fix">Numbers look off? Edit</button></p>`;
+    panel.innerHTML = `<div class="grab"></div><div class="center">${sprout(m.protein_g >= 25 ? "proud" : "happy", Math.min(5, Math.round(m.protein_g / 10)), 90)}</div>
+      <div class="card result"><div class="num">${Math.round(m.protein_g)}<small> g protein</small></div><h1 style="font-size:1.3rem;margin:.4em 0 .2em">${esc(m.name)}</h1>
+      <p class="muted">${Math.round(m.fiber_g)} g fiber · ${m.calories} calories</p></div>
+      ${m.tip ? `<div class="bubble" style="margin:10px 0 14px">${esc(m.tip)}</div>` : ""}
+      <button class="big purple" data-close>Nice!</button><p class="center"><button class="link" id="fix">Numbers look off? Edit</button></p>`;
     panel.querySelector("#fix").onclick = () => editMeal({ ...m });
+    lastLeaves = lastLeaves ?? 0;
     state.me = await api("/me");
     today();
   } catch (e) { if (e.quiet) return; panel.innerHTML = `<div class="grab"></div><p class="err">${esc(e.message)}</p><button data-close>OK</button>`; }
@@ -357,13 +432,17 @@ async function history() {
   try { r = await api(`/summary?from=${from}&to=${to}`); } catch (e) { screen.innerHTML = `<h1>History</h1><p class="err">${esc(e.message)}</p>`; return; }
   const g = r.goals, max = Math.max(g.protein, ...r.days.map((d) => d.protein_g)) || 1;
   const hit = r.days.filter((d) => d.protein_g >= g.protein).length;
+  const letter = weeklyLetter(r.days, g, state.me.name);
   screen.innerHTML = `<h1>History</h1>
+    ${letter ? `<section class="letter"><div class="top">${sprout("proud", letter.leaves, 56)}<h3>Your week, from Sprout</h3></div>
+      <p>${esc(letter.greeting)}</p><ul>${letter.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+      <p class="sig">Proud of you. Same time next week? — Sprout</p></section>` : `<div class="card center">${sprout("happy", 0, 70)}<p>Log a couple of days and Sprout will write you a letter about your week.</p></div>`}
     <div class="card"><b>Protein, last 14 days</b><p class="small muted">Goal hit on ${hit} of 14 days</p>
       <div class="bars">${r.days.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%" title="${d.day}: ${d.protein_g} g"></div>`).join("")}</div>
       <div class="bars-x">${r.days.map((d) => `<span>${+d.day.slice(8)}</span>`).join("")}</div></div>
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Fiber</th><th>Water</th><th></th></tr>
       ${r.days.slice().reverse().map((d) => `<tr><td>${dayLabel(d.day)}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.fiber_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? "💉" : ""}${Object.keys(d.symptoms).length ? " ⚠︎" : ""}</td></tr>`).join("")}</table></div>
-    <button class="big" id="doc">Summary for my doctor</button>`;
+    <button class="big purple" id="doc">Summary for my doctor</button>`;
   $("#doc").onclick = async () => {
     const text = doctorSummary(r.days, g, state.me.medication);
     const panel = openSheet(`<h1>Summary for your doctor</h1><textarea rows="9" readonly>${esc(text)}</textarea><button class="big" id="share" style="margin-top:10px">Share or copy</button>`);

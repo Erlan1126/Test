@@ -24,3 +24,37 @@ test("doctor summary", () => {
   assert.match(s, /nausea on 2 days \(worst: moderate\)/);
   assert.equal(doctorSummary([d("2026-12-09", 0, { water_oz: 0 })], { protein: 90, fiber: 25, water: 64 }, ""), "No days logged in this period yet.");
 });
+
+import { parseShot, shotLabel, nextSite, shotWeek, sproutSays, weeklyLetter, sprout } from "../www/lib.js";
+test("shot labels round-trip", () => {
+  assert.deepEqual(parseShot("5 mg · Right belly"), { dose: "5 mg", site: "Right belly" });
+  assert.deepEqual(parseShot("5 mg"), { dose: "5 mg", site: "" });
+  assert.deepEqual(parseShot("Left arm"), { dose: "", site: "Left arm" });
+  assert.equal(shotLabel("5 mg", "Left thigh"), "5 mg · Left thigh");
+  assert.equal(shotLabel("", "Left thigh"), "Left thigh");
+});
+test("site rotation", () => {
+  assert.equal(nextSite([]), "Left belly");
+  assert.equal(nextSite([{ label: "5 mg · Left belly" }]), "Right belly");
+  assert.equal(nextSite([{ label: "5 mg" }, { label: "Right arm" }]), "Left belly");
+});
+test("shot week", () => {
+  const w = shotWeek("2026-12-08", "2026-12-11");
+  assert.equal(w.dayOfWeek, 4); assert.equal(w.due, false);
+  assert.equal(w.days[0].shot, true); assert.equal(w.days[3].today, true); assert.equal(w.days[0].letter, "T");
+  const late = shotWeek("2026-12-01", "2026-12-11");
+  assert.equal(late.due, true); assert.equal(late.days[0].today, true); assert.equal(late.since, 10);
+  assert.equal(shotWeek(null, "2026-12-11").since, null);
+});
+test("sprout speaks and draws", () => {
+  assert.match(sproutSays({ name: "Maria", proteinLeft: 0 }), /hit your protein/);
+  assert.match(sproutSays({ queasy: true, proteinLeft: 40, mealsCount: 1 }), /cool bites/);
+  assert.match(sproutSays({ week: { due: true }, proteinLeft: 40 }), /shot day/);
+  assert.equal((sprout("happy", 3).match(/class="leaf"/g) || []).length, 3);
+});
+test("weekly letter only from real data", () => {
+  const d = (p, extra = {}) => ({ protein_g: p, fiber_g: 20, water_oz: 64, shot: false, symptoms: {}, ...extra });
+  assert.equal(weeklyLetter([d(0, { water_oz: 0, fiber_g: 0 })], { protein: 100, fiber: 25, water: 64 }), null);
+  const l = weeklyLetter([d(100), d(110), d(50, { symptoms: { nausea: 1 } }), d(100), d(100), d(105), d(90)], { protein: 100, fiber: 25, water: 64 }, "Maria");
+  assert.match(l.lines[0], /5 of 7 days/); assert.match(l.lines.join(" "), /felt off on 1 day\./); assert.equal(l.greeting, "Dear Maria,");
+});
