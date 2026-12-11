@@ -43,7 +43,10 @@ workflows:
       - name: Give each build a new number
         script: |
           cd ios/App
-          agvtool new-version -all $BUILD_NUMBER
+          # The date and time (UTC, yyMMddHHmm), the same scheme as builds uploaded from the Mac
+          # (Dec 4: 2612042350). Codemagic's own counter (195) is lower, so Apple turned down
+          # every upload since then and TestFlight kept showing the Dec 4 build.
+          agvtool new-version -all "$(date -u +%y%m%d%H%M)"
       - name: Build the app
         script: |
           # If it fails, print Xcode's own error lines so the reason shows in this log.
