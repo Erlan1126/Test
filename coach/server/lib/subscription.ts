@@ -17,7 +17,9 @@ export function entitlementActive(subscriber: unknown, now = Date.now()): boolea
 }
 
 async function fetchActive(userId: string): Promise<boolean> {
-  const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
+  // REVENUECAT_API_URL is only set by the QA gate (coach/qa), which points it at a local stand-in.
+  const base = process.env.REVENUECAT_API_URL || "https://api.revenuecat.com";
+  const res = await fetch(`${base}/v1/subscribers/${encodeURIComponent(userId)}`, {
     headers: { Authorization: `Bearer ${process.env.REVENUECAT_SECRET_KEY}` },
   });
   if (!res.ok) throw new Error(`RevenueCat ${res.status}`);

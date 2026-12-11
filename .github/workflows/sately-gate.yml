@@ -1,0 +1,72 @@
+# Sately release gate (QA team, Dec 11 2026). Runs on every push that touches Sately. Codemagic's
+# TestFlight workflow checks this result for the exact commit it builds and refuses to build without
+# a pass (coach/app/scripts/require-qa-gate.sh). What it runs: coach/qa/README.md.
+name: Sately release gate
+
+on:
+  push:
+    paths: ["coach/**", ".github/workflows/sately-gate.yml"]
+  pull_request:
+    paths: ["coach/**", ".github/workflows/sately-gate.yml"]
+  workflow_dispatch:
+    inputs:
+      update_screenshots:
+        description: "Approve the current look: save new screenshots and commit them (design changes only)"
+        type: boolean
+        default: false
+
+concurrency: { group: "sately-gate-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  gate:
+    name: Sately release gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: { contents: write }
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: sately_qa }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      QA_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/sately_qa
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Server unit tests and type check
+        working-directory: coach/server
+        run: npm ci --no-audit --no-fund && npm test && npx tsc --noEmit
+      - name: App unit tests
+        working-directory: coach/app
+        run: npm ci --no-audit --no-fund && npm test
+      - name: Build the server
+        working-directory: coach/server
+        run: npx next build
+      - name: Install the gate
+        working-directory: coach/qa
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Run the gate (API, journeys, screens, tap bot, accessibility)
+        if: ${{ !inputs.update_screenshots }}
+        working-directory: coach/qa
+        run: npm run gate
+      - name: Save the approved screenshots
+        if: ${{ inputs.update_screenshots }}
+        working-directory: coach/qa
+        run: |
+          npm run gate -- --project='screens-*' --update-snapshots || true
+          git config user.name "sately-qa-bot"; git config user.email "sately-qa-bot@users.noreply.github.com"
+          git add e2e/__screens__
+          git diff --cached --quiet || { git commit -m "QA: approve current Sately screenshots" && git push; }
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sately-gate-report
+          path: |
+            coach/qa/report
+            coach/qa/test-results
+          retention-days: 14

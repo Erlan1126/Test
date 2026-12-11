@@ -1,0 +1,40 @@
+// Sately release gate. Runs the real app screens (coach/app/www) in a phone-sized browser with a fake
+// iPhone bridge (harness/cap-shim.js), against the real server (coach/server) on a throwaway local
+// Postgres, with stand-ins for the AI and the App Store. No production data, no real AI, no real money.
+import { defineConfig, devices } from "@playwright/test";
+
+const PORT = Number(process.env.QA_SERVER_PORT || 3100);
+// Phone sizes that matter: the smallest still sold (SE), the standard one, and the biggest.
+export const PHONES = {
+  se: { viewport: { width: 375, height: 667 } },
+  std: { viewport: { width: 393, height: 852 } },
+  max: { viewport: { width: 440, height: 956 } },
+} as const;
+const phone = (size: keyof typeof PHONES, colorScheme: "light" | "dark") => ({
+  ...devices["iPhone 15"], browserName: "chromium" as const, ...PHONES[size], colorScheme,
+  deviceScaleFactor: 2, locale: "en-US", timezoneId: "America/New_York",
+});
+
+export default defineConfig({
+  testDir: "e2e",
+  outputDir: "test-results",
+  snapshotPathTemplate: "{testDir}/__screens__/{projectName}/{arg}{ext}",
+  timeout: 60_000,
+  expect: { timeout: 10_000, toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled", caret: "hide" } },
+  fullyParallel: true,
+  workers: process.env.CI ? 2 : 3,
+  retries: 0, // a flaky check is a bug in the app or the gate: fix it, never retry it away
+  reporter: [["list"], ["html", { open: "never", outputFolder: "report" }], ["json", { outputFile: "results/results.json" }]],
+  use: { trace: "retain-on-failure", screenshot: "only-on-failure", baseURL: "http://localhost:5173" },
+  projects: [
+    { name: "journeys", testMatch: /journeys|offline|paywall/, use: phone("std", "light") },
+    { name: "bot", testMatch: /monkey/, use: phone("std", "light") },
+    ...(["se", "std", "max"] as const).flatMap((s) => (["light", "dark"] as const).map((c) => ({
+      name: `screens-${s}-${c}`, testMatch: /screens/, use: phone(s, c),
+    }))),
+  ],
+  webServer: [
+    { command: "node harness/stubs.mjs", url: "http://127.0.0.1:4010/health", reuseExistingServer: !process.env.CI || !!process.env.QA_REUSE },
+    { command: "node harness/server.mjs", url: `http://127.0.0.1:${PORT}/privacy`, timeout: 240_000, reuseExistingServer: !process.env.CI || !!process.env.QA_REUSE },
+  ],
+});

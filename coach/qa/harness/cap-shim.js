@@ -1,0 +1,129 @@
+// Pretends to be the iPhone: a fake Capacitor with every native plugin Sately uses, so the gate drives
+// the same code paths as the real app (camera, barcode, App Store, Health, files, reminders).
+// Tests steer it through window.__qa (set before the app loads with page.addInitScript) and read
+// back what the app asked for from window.__qa.calls.
+(() => {
+  const qa = (window.__qa = Object.assign({
+    calls: [],
+    camera: "photo",          // "photo" | "denied" | "cancel"
+    barcode: "0041196910759", // what the scanner reads; null = user cancels
+    offerings: "both",        // "both" | "monthly" | "none"
+    introEligible: true,
+    purchase: "ok",           // "ok" | "cancel" | "fail"
+    notifications: "granted",
+    health: true,
+  }, window.__qaInit || {}));
+  const log = (plugin, method, args) => { qa.calls.push({ plugin, method, args: JSON.parse(JSON.stringify(args ?? null)) }); };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let appUserID = null;
+
+  // A plate-like test photo, drawn on the fly so no binary file is needed.
+  const photo = () => {
+    const c = document.createElement("canvas"); c.width = 1600; c.height = 1200;
+    const g = c.getContext("2d");
+    g.fillStyle = "#e9e4da"; g.fillRect(0, 0, 1600, 1200);
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(800, 600, 480, 0, 7); g.fill();
+    g.fillStyle = "#e07a5f"; g.fillRect(560, 420, 300, 180);
+    g.fillStyle = "#81b29a"; g.beginPath(); g.arc(950, 720, 120, 0, 7); g.fill();
+    return c.toDataURL("image/jpeg", 0.8);
+  };
+  const cameraResult = async () => {
+    await wait(50);
+    if (qa.camera === "cancel") throw new Error("User cancelled photos app");
+    return photo();
+  };
+
+  // Preferences lives in localStorage under its own prefix, so it survives reloads like the real one.
+  const PK = (k) => `CapacitorStorage.${k}`;
+  const FS = (d, p) => `__fs:${d}:${p}`;
+
+  const Plugins = {
+    Preferences: {
+      async get({ key }) { return { value: localStorage.getItem(PK(key)) }; },
+      async set({ key, value }) { localStorage.setItem(PK(key), value); },
+      async remove({ key }) { localStorage.removeItem(PK(key)); },
+      async keys() { return { keys: Object.keys(localStorage).filter((k) => k.startsWith("CapacitorStorage.")).map((k) => k.slice(17)) }; },
+      async clear() { for (const k of Object.keys(localStorage)) if (k.startsWith("CapacitorStorage.")) localStorage.removeItem(k); },
+    },
+    Camera: {
+      async requestPermissions(a) { log("Camera", "requestPermissions", a); const s = qa.camera === "denied" ? "denied" : "granted"; return { camera: s, photos: s }; },
+      async checkPermissions() { const s = qa.camera === "denied" ? "denied" : "granted"; return { camera: s, photos: s }; },
+      async takePhoto(a) { log("Camera", "takePhoto", a); return { webPath: await cameraResult() }; },
+      async chooseFromGallery(a) { log("Camera", "chooseFromGallery", a); return { results: [{ webPath: await cameraResult() }] }; },
+      async getPhoto(a) { log("Camera", "getPhoto", a); const d = await cameraResult(); return { base64String: d.split(",")[1], format: "jpeg" }; },
+    },
+    CapacitorBarcodeScanner: {
+      async scanBarcode(a) { log("Barcode", "scanBarcode", a); await wait(50); if (!qa.barcode) throw new Error("User cancelled"); return { ScanResult: qa.barcode, format: 14 }; },
+    },
+    Purchases: {
+      async configure(a) { log("Purchases", "configure", a); appUserID = a.appUserID; },
+      async logIn(a) { log("Purchases", "logIn", a); appUserID = a.appUserID; return { customerInfo: {}, created: false }; },
+      async logOut() { log("Purchases", "logOut"); appUserID = null; },
+      async getOfferings() {
+        log("Purchases", "getOfferings");
+        const intro = { price: 0, priceString: "$0.00", period: "P1W", periodNumberOfUnits: 1, periodUnit: "WEEK", cycles: 1 };
+        const annual = { identifier: "$rc_annual", packageType: "ANNUAL", product: { identifier: "sately_pro_yearly", title: "Pro Yearly", price: 49.99, currencyCode: "USD", priceString: "$49.99", pricePerMonthString: "$4.16", subscriptionPeriod: "P1Y", introPrice: intro } };
+        const monthly = { identifier: "$rc_monthly", packageType: "MONTHLY", product: { identifier: "sately_pro_monthly", title: "Pro Monthly", price: 9.99, currencyCode: "USD", priceString: "$9.99", subscriptionPeriod: "P1M", introPrice: intro } };
+        if (qa.offerings === "none") return { current: null, all: {} };
+        const current = qa.offerings === "monthly" ? { identifier: "default", monthly, availablePackages: [monthly] } : { identifier: "default", annual, monthly, availablePackages: [annual, monthly] };
+        return { current, all: { default: current } };
+      },
+      async checkTrialOrIntroductoryPriceEligibility({ productIdentifiers }) {
+        return Object.fromEntries(productIdentifiers.map((id) => [id, { status: qa.introEligible ? 2 : 1 }]));
+      },
+      async purchasePackage(a) {
+        log("Purchases", "purchasePackage", { id: a?.aPackage?.identifier, product: a?.aPackage?.product?.identifier });
+        await wait(100);
+        if (qa.purchase === "cancel") throw Object.assign(new Error("Purchase was cancelled."), { userCancelled: true });
+        if (qa.purchase === "fail") throw new Error("The App Store couldn't complete the purchase.");
+        await fetch("http://127.0.0.1:4010/__rc/subscribe", { method: "POST", body: JSON.stringify({ id: appUserID }) });
+        return { customerInfo: { entitlements: { active: { pro: {} } } }, productIdentifier: a?.aPackage?.product?.identifier };
+      },
+      async restorePurchases() { log("Purchases", "restorePurchases"); return { customerInfo: {} }; },
+      async getCustomerInfo() { return { customerInfo: {} }; },
+    },
+    Health: {
+      async isAvailable() { return { available: !!qa.health }; },
+      async requestAuthorization(a) { log("Health", "requestAuthorization", a); return {}; },
+      async checkAuthorization() { return {}; },
+      async readSamples(a) { log("Health", "readSamples", a); return { samples: qa.healthSamples || [] }; },
+      async queryWorkouts(a) { log("Health", "queryWorkouts", a); return { workouts: qa.healthWorkouts || [] }; },
+      async saveSample(a) { log("Health", "saveSample", a); return {}; },
+    },
+    LocalNotifications: {
+      async checkPermissions() { return { display: qa.notifications }; },
+      async requestPermissions() { log("LocalNotifications", "requestPermissions"); return { display: qa.notifications }; },
+      async schedule(a) { log("LocalNotifications", "schedule", a); return { notifications: (a?.notifications || []).map((n) => ({ id: n.id })) }; },
+      async cancel(a) { log("LocalNotifications", "cancel", a); },
+      async getPending() { return { notifications: [] }; },
+    },
+    Filesystem: {
+      async writeFile(a) { log("Filesystem", "writeFile", { path: a.path, directory: a.directory, bytes: String(a.data).length }); localStorage.setItem(FS(a.directory, a.path), a.data); return { uri: `file:///${a.directory}/${a.path}` }; },
+      async readFile(a) { const d = localStorage.getItem(FS(a.directory, a.path)); if (d == null) throw new Error("File does not exist"); return { data: d }; },
+      async deleteFile(a) { log("Filesystem", "deleteFile", a); localStorage.removeItem(FS(a.directory, a.path)); },
+      async mkdir() {}, async readdir() { return { files: [] }; },
+    },
+    Share: { async share(a) { log("Share", "share", a); return {}; }, async canShare() { return { value: true }; } },
+    Haptics: { async impact(a) { log("Haptics", "impact", a); }, async notification() {}, async vibrate() {} },
+    CapacitorHttp: {
+      async get(a) {
+        log("CapacitorHttp", "get", { url: a.url });
+        const r = await fetch(a.url);
+        const text = await r.text();
+        let data = text; try { data = JSON.parse(text); } catch {}
+        return { status: r.status, data, headers: {} };
+      },
+    },
+    App: { async addListener() { return { remove() {} }; }, async getInfo() { return { version: "qa", build: "qa" }; } },
+  };
+  Plugins.CapacitorBarcodeScanner && (Plugins.Barcode = Plugins.CapacitorBarcodeScanner);
+
+  window.Capacitor = {
+    isNativePlatform: () => true,
+    getPlatform: () => "ios",
+    isPluginAvailable: (n) => n in Plugins,
+    registerPlugin: (n) => Plugins[n] || new Proxy({}, { get: (_, m) => async () => { log(n, String(m)); throw new Error(`QA shim: plugin ${n} not implemented`); } }),
+    Plugins,
+    convertFileSrc: (p) => p,
+  };
+})();

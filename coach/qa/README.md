@@ -1,0 +1,38 @@
+# Sately release gate (QA)
+
+Nothing goes to TestFlight unless this passes. GitHub Actions runs it on every push that touches
+`coach/` (workflow **Sately release gate**), and Codemagic's TestFlight build checks the result for the
+exact commit first (`coach/app/scripts/require-qa-gate.sh`). The QA team never writes features.
+
+## What it checks
+
+| Part | Where | What |
+| --- | --- | --- |
+| API suite | `api/server.test.mjs` | Accounts, every route needs a login, bad input gives a clear 400 (never a 500), one person can't touch another's data, logging round trip, not-food, 3 free checks then 402, no overspending by tapping twice, what the AI is sent, CORS, account deletion, public pages. |
+| Journeys | `e2e/journeys.spec.ts`, `paywall.spec.ts`, `offline.spec.ts` | Sign up, setup, log in, typed meal, photo meal, camera denied, barcode (found, unknown, missing protein), ideas, water, shot, slow answers, both paid plans, no trial for returning people, cancelled purchase, store outage, restore, offline logging and sync, offline launch, two people on one phone, delete account. |
+| Screens | `e2e/screens.spec.ts` | 16 screens on iPhone SE, standard and Pro Max, light and dark. Each one: screenshot compared with the approved one, accessibility (WCAG 2.2 AA via axe: contrast, labels, names), and the "looks finished" checks in `e2e/audit.ts` (no undefined/NaN, no emoji, no sideways scroll, nothing cut off or overlapping, 44 pt tap targets). |
+| Tap bot | `e2e/monkey.spec.ts` | Random taps (seeded, so failures replay) looking for crashes, server errors, broken text, blank screens. |
+
+After every test it also fails on any JavaScript error, any server 5xx, and any request that leaves the
+phone for a non-local address.
+
+## How it runs
+
+- The real screens (`coach/app/www`) in a phone-sized browser, with a fake iPhone bridge
+  (`harness/cap-shim.js`: camera, barcode, App Store, Health, files, reminders).
+- The real server (`coach/server`) on a throwaway local Postgres. It refuses any non-local database.
+- Stand-ins for the AI and RevenueCat (`harness/stubs.mjs`). No real AI calls, no real money, no
+  production data.
+
+Locally: start a Postgres, then `cd coach/qa && npm ci && QA_DATABASE_URL=postgres://...@127.0.0.1:5432/sately_qa npm run gate`.
+
+## When the design changes on purpose
+
+Screens will differ from the approved screenshots. Run the workflow by hand (Actions → Sately release
+gate → Run workflow → "Approve the current look"), which saves and commits the new screenshots. QA
+reviews the changed images in the pull request before the next release.
+
+## For the Coding team
+
+`e2e/ui.ts` is the map of every control the journeys use, found by its visible or spoken name. If a
+redesign renames a button, update it there. If a control has no accessible name, that is a bug.
