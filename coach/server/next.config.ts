@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  async redirects() {
+    return [{ source: "/phone", destination: "/phone/index.html", permanent: false }];
+  },
   async headers() {
     return [{
       source: "/(.*)",
