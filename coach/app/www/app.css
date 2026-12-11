@@ -139,8 +139,8 @@ input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 2px var(--
 @media (prefers-color-scheme:dark){.seg input:checked+span{background:#636366}}
 .seg input:focus-visible+span{outline:2px solid var(--accent)}
 .seg button{background:none;color:var(--ink);min-height:32px;padding:6px 4px;font-size:var(--t-subhead);font-weight:500;border-radius:7px}
-.seg button.on,.seg button[aria-pressed=true]{background:var(--surface);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12)}
-@media (prefers-color-scheme:dark){.seg button.on,.seg button[aria-pressed=true]{background:#636366}}
+.seg button.on,.seg button[aria-pressed=true],.seg button[aria-checked=true]{background:var(--surface);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12)}
+@media (prefers-color-scheme:dark){.seg button.on,.seg button[aria-pressed=true],.seg button[aria-checked=true]{background:#636366}}
 /* switch row */
 .toggle{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);margin:0;min-height:52px;padding:var(--s2) 0;border-top:.5px solid var(--sep);font-size:var(--t-body);font-weight:400;color:var(--ink);cursor:pointer}
 .toggle:first-of-type{border-top:0}
@@ -330,7 +330,7 @@ details.more[open]{padding-bottom:var(--s4)}
 .chart{display:block;width:100%;height:auto;margin:var(--s4) 0 var(--s1);overflow:visible}
 .chart .lbl{font-size:10px;font-weight:500;fill:var(--ink-2);font-family:var(--font)}
 .chart .line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.chart .area{fill:var(--accent-soft);stroke:none}
+.chart .area{fill:var(--accent);fill-opacity:.10;stroke:none}
 .chart .goal-line{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:3 3}
 .chart .dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
 /* 28-day consistency grid (replaces the garden) */
