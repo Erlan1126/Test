@@ -222,6 +222,138 @@ def _():
            os.path.join(HERE, "paywall-review.png"))
 
 
+# ---------- yearly plan (he approved $49.99/yr on Dec 11 2026) ----------
+Y = L.get("yearly")
+YID = None
+MONTHLY = L["subscriptionId"]
+
+
+def get_all(path):
+    out, url = [], path
+    while url:
+        r = call("GET", url)
+        out += r.get("data", [])
+        url = r.get("links", {}).get("next")
+    return out
+
+
+@step("yearly plan: create")
+def _():
+    global YID
+    if not Y:
+        return "not configured"
+    subs = get_all(f"/v1/subscriptionGroups/{L['subscriptionGroupId']}/subscriptions?limit=50")
+    hit = next((x for x in subs if x["attributes"]["productId"] == Y["productId"]), None)
+    if hit:
+        YID = hit["id"]
+        return f"already there ({YID}, {hit['attributes'].get('state')})"
+    YID = call("POST", "/v1/subscriptions", {"data": {"type": "subscriptions", "attributes": {
+        "name": Y["refName"], "productId": Y["productId"], "subscriptionPeriod": Y["period"], "familySharable": False, "reviewNote": Y["reviewNote"]},
+        "relationships": {"group": {"data": {"type": "subscriptionGroups", "id": L["subscriptionGroupId"]}}}}})["data"]["id"]
+    return f"created {YID}"
+
+
+@step("yearly plan: name and description")
+def _():
+    if not YID:
+        raise RuntimeError("no yearly subscription")
+    locs = call("GET", f"/v1/subscriptions/{YID}/subscriptionLocalizations")["data"]
+    attrs = {"name": Y["name"], "description": Y["description"]}
+    loc = next((l for l in locs if l["attributes"]["locale"] == L["locale"]), None)
+    if loc:
+        call("PATCH", f"/v1/subscriptionLocalizations/{loc['id']}", {"data": {"type": "subscriptionLocalizations", "id": loc["id"], "attributes": attrs}})
+        return "updated"
+    call("POST", "/v1/subscriptionLocalizations", {"data": {"type": "subscriptionLocalizations", "attributes": {"locale": L["locale"], **attrs},
+        "relationships": {"subscription": {"data": {"type": "subscriptions", "id": YID}}}}})
+
+
+TERR = []
+
+
+@step("yearly plan: availability (same countries as monthly)")
+def _():
+    global TERR
+    if not YID:
+        raise RuntimeError("no yearly subscription")
+    m = call("GET", f"/v1/subscriptions/{MONTHLY}/subscriptionAvailability")["data"]
+    TERR = [t["id"] for t in get_all(f"/v1/subscriptionAvailabilities/{m['id']}/availableTerritories?limit=200")]
+    r = S.get(API + f"/v1/subscriptions/{YID}/subscriptionAvailability", headers={"Authorization": f"Bearer {token()}"}, timeout=60)
+    if r.ok and r.json().get("data"):
+        return f"already set ({len(TERR)} countries on monthly)"
+    call("POST", "/v1/subscriptionAvailabilities", {"data": {"type": "subscriptionAvailabilities", "attributes": {"availableInNewTerritories": True},
+        "relationships": {"subscription": {"data": {"type": "subscriptions", "id": YID}},
+                          "availableTerritories": {"data": [{"type": "territories", "id": t} for t in TERR]}}}})
+    return f"{len(TERR)} countries"
+
+
+@step("yearly plan: price $49.99 (USA) with Apple's equal prices elsewhere")
+def _():
+    if not YID:
+        raise RuntimeError("no yearly subscription")
+    have = call("GET", f"/v1/subscriptions/{YID}/prices?limit=200&include=territory")
+    done = {p["relationships"]["territory"]["data"]["id"] for p in have.get("data", []) if p.get("relationships", {}).get("territory", {}).get("data")}
+    pts = get_all(f"/v1/subscriptions/{YID}/pricePoints?filter[territory]=USA&limit=200")
+    usa = next((p for p in pts if p["attributes"]["customerPrice"] in (Y["price"], Y["price"] + "0")), None)
+    if not usa:
+        raise RuntimeError(f"no {Y['price']} price point in USA")
+    eq = get_all(f"/v1/subscriptionPricePoints/{usa['id']}/equalizations?limit=200&include=territory")
+    plan = [("USA", usa["id"])] + [(e["relationships"]["territory"]["data"]["id"], e["id"]) for e in eq if e.get("relationships", {}).get("territory", {}).get("data")]
+    want = set(TERR) or {t for t, _ in plan}
+    n = errs = 0
+    for terr, pp in plan:
+        if terr in done or terr not in want:
+            continue
+        try:
+            call("POST", "/v1/subscriptionPrices", {"data": {"type": "subscriptionPrices", "attributes": {"preserveCurrentPrice": False},
+                "relationships": {"subscription": {"data": {"type": "subscriptions", "id": YID}},
+                                  "subscriptionPricePoint": {"data": {"type": "subscriptionPricePoints", "id": pp}},
+                                  "territory": {"data": {"type": "territories", "id": terr}}}}})
+            n += 1
+        except Exception as e:
+            errs += 1
+            if errs <= 3:
+                print("price", terr, e)
+    if errs and not n and not done:
+        raise RuntimeError(f"{errs} price errors")
+    return f"{n} new prices, {len(done)} already set, {errs} errors"
+
+
+@step("yearly plan: 1-week free trial for new subscribers")
+def _():
+    if not YID:
+        raise RuntimeError("no yearly subscription")
+    have = call("GET", f"/v1/subscriptions/{YID}/introductoryOffers?limit=200&include=territory")
+    done = {o["relationships"]["territory"]["data"]["id"] for o in have.get("data", []) if o.get("relationships", {}).get("territory", {}).get("data")}
+    n = errs = 0
+    for terr in (TERR or ["USA"]):
+        if terr in done:
+            continue
+        try:
+            call("POST", "/v1/subscriptionIntroductoryOffers", {"data": {"type": "subscriptionIntroductoryOffers", "attributes": {
+                "duration": Y["trial"], "offerMode": "FREE_TRIAL", "numberOfPeriods": 1},
+                "relationships": {"subscription": {"data": {"type": "subscriptions", "id": YID}}, "territory": {"data": {"type": "territories", "id": terr}}}}})
+            n += 1
+        except Exception as e:
+            errs += 1
+            if errs <= 3:
+                print("trial", terr, e)
+    if errs and not n and not done:
+        raise RuntimeError(f"{errs} trial errors")
+    return f"{n} new, {len(done)} already set, {errs} errors"
+
+
+@step("yearly plan: review note and screenshot")
+def _():
+    if not YID:
+        raise RuntimeError("no yearly subscription")
+    call("PATCH", f"/v1/subscriptions/{YID}", {"data": {"type": "subscriptions", "id": YID, "attributes": {"reviewNote": Y["reviewNote"]}}})
+    r = S.get(API + f"/v1/subscriptions/{YID}/appStoreReviewScreenshot", headers={"Authorization": f"Bearer {token()}"}, timeout=60)
+    if r.ok and r.json().get("data"):
+        return "screenshot already there"
+    upload("/v1/subscriptionAppStoreReviewScreenshots", "subscription", "subscriptions", YID, "subscriptionAppStoreReviewScreenshots",
+           os.path.join(HERE, "paywall-review.png"))
+
+
 print("\n===== App Store listing =====")
 print("\n".join(results))
 print("Not possible through Apple's API: the App Privacy answers (website only).")

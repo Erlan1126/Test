@@ -13,5 +13,15 @@
   "subscriptionId": "6845858798",
   "subscriptionGroupId": "22690455",
   "subscriptionGroupName": "Sately Pro",
-  "subscriptionReviewNote": "Pro Monthly unlocks unlimited AI photo meal checks and meal ideas. The paywall appears after setup and from the Today tab once the free checks are used. Logging doses, weight, water, side effects and easy protein stays free. Restore purchase is on the paywall and in the Me tab."
+  "subscriptionReviewNote": "Pro Monthly unlocks unlimited AI photo meal checks and meal ideas. The paywall appears after setup and from the Today tab once the free checks are used. Logging doses, weight, water, side effects and easy protein stays free. Restore purchase is on the paywall and in the Me tab.",
+  "yearly": {
+    "productId": "sately_pro_yearly",
+    "refName": "Pro Yearly",
+    "name": "Sately Pro (yearly)",
+    "description": "Unlimited AI meal checks and ideas, billed yearly.",
+    "price": "49.99",
+    "period": "ONE_YEAR",
+    "trial": "ONE_WEEK",
+    "reviewNote": "Pro Yearly is the same as Pro Monthly (unlimited AI photo and typed meal checks and meal ideas), billed once a year. Both plans are on the paywall, which appears after setup and from the Today tab once the free checks are used. Logging doses, weight, water, side effects, easy protein, usuals and barcode scans stays free. Restore purchase is on the paywall and in the Me tab."
+  }
 }
