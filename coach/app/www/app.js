@@ -175,6 +175,15 @@ function onboarding() {
 }
 
 async function loadMe() { state.me = await api("/me"); await rcSetup(); }
+// Recent shots: from the server when it sends them, else the ones remembered on this phone.
+async function myShots() {
+  if (Array.isArray(state.me?.shots)) return state.me.shots;
+  try { return JSON.parse((await store.get("shots")) || "[]"); } catch { return []; }
+}
+async function rememberShot(day, label) {
+  const list = [{ day, label }, ...(await myShots())].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 4);
+  await store.set("shots", JSON.stringify(list));
+}
 
 async function signOut(silent) {
   if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
@@ -207,7 +216,7 @@ async function today() {
   const a = state.me.access;
   const isToday = state.day === localDay();
   const queasy = !!t.symptoms.nausea, lowApp = !!t.symptoms["no appetite"];
-  const shots = state.me.shots || [];
+  const shots = await myShots();
   const week = shotWeek(shots[0]?.day, state.day);
   const pct = g.protein ? t.protein_g / g.protein : 0;
   const leaves = Math.min(5, Math.floor(pct * 5));
@@ -273,8 +282,8 @@ async function setFeeling(f) {
 }
 
 const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [52, 122], "Right arm": [168, 122] };
-function shotSheet() {
-  const shots = state.me.shots || [];
+async function shotSheet() {
+  const shots = await myShots();
   const last = parseShot(shots[0]?.label);
   let site = nextSite(shots);
   const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Tap where it went. Sprout suggests the next spot so you rotate.</p>
@@ -293,7 +302,9 @@ function shotSheet() {
   pick(site);
   panel.querySelector("#save").onclick = async () => {
     try {
-      await api("/logs", { body: { day: state.day, kind: "shot", label: shotLabel(panel.querySelector("#dose").value, site) } });
+      const label = shotLabel(panel.querySelector("#dose").value, site);
+      await api("/logs", { body: { day: state.day, kind: "shot", label } });
+      await rememberShot(state.day, label);
       closeSheet(); tap("MEDIUM"); toast("Shot logged. Sprout will track your week.");
       state.me = await api("/me"); today();
     } catch (e) { toast(e.message); }
@@ -323,7 +334,7 @@ async function rateSymptom(name) {
 // Photo → shrink to 1024px JPEG on the phone → server → AI.
 async function snapMeal() {
   if (!state.me.access.allowed) return showPaywall();
-  if (!native) { const b64 = await pickFileInBrowser().catch(() => null); if (b64) await sendMeal({ image: b64 }, "Reading your plate…"); return; }
+  if (!native) { const b64 = await pickFileInBrowser().catch(() => null); if (b64) await sendMeal({ image: b64 }, "Sprout is reading your plate…"); return; }
   const panel = openSheet(`<h1>Add a meal</h1>
     <button class="big" id="cam">📷 Take a photo</button>
     <button class="ghost" id="lib" style="margin-top:10px">Choose from photos</button>`);
@@ -354,7 +365,7 @@ async function capture(source) {
       return;
     }
   }
-  if (b64) await sendMeal({ image: b64 }, "Reading your plate…");
+  if (b64) await sendMeal({ image: b64 }, "Sprout is reading your plate…");
 }
 
 function pickFileInBrowser() {
@@ -383,11 +394,11 @@ function typeMeal() {
   const panel = openSheet(`<h1>What did you eat?</h1><textarea id="desc" rows="3" maxlength="500" placeholder="e.g. 2 scrambled eggs, a slice of toast and half an avocado"></textarea>
     <button class="big" id="send" style="margin-top:12px">Check it</button>`);
   panel.querySelector("#desc").focus();
-  panel.querySelector("#send").onclick = () => { const text = panel.querySelector("#desc").value.trim(); if (text) { closeSheet(); sendMeal({ text }, "Checking…"); } };
+  panel.querySelector("#send").onclick = () => { const text = panel.querySelector("#desc").value.trim(); if (text) { closeSheet(); sendMeal({ text }, "Sprout is checking your meal…"); } };
 }
 
 async function sendMeal(body, waitMsg) {
-  const panel = openSheet(`<div class="center"><div class="spinner"></div><p>${esc(waitMsg)}</p></div>`);
+  const panel = openSheet(`<div class="center">${sprout("happy", 1, 90)}<div class="spinner"></div><p class="muted">${esc(waitMsg)}</p></div>`);
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     tap("MEDIUM");
@@ -421,10 +432,10 @@ function editMeal(m) {
 
 async function ideas() {
   if (!state.me.access.allowed) return showPaywall();
-  const panel = openSheet(`<h1>What to eat next</h1><div class="center"><div class="spinner"></div><p class="muted">Looking at today's protein, fiber and how you feel…</p></div>`);
+  const panel = openSheet(`<div class="center">${sprout("happy", 2, 90)}<div class="spinner"></div><p class="muted">Sprout is thinking about your next bite…</p></div>`);
   try {
     const r = await api("/ideas", { body: { day: state.day } });
-    panel.innerHTML = `<div class="grab"></div><h1>What to eat next</h1>${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
+    panel.innerHTML = `<div class="grab"></div><div class="buddy" style="grid-template-columns:auto 1fr">${sprout("happy", 2, 70)}<div class="bubble">Here's what I'd eat next, based on today's protein, fiber and how you feel.</div></div>${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
       <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p>${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
       <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button class="ghost" data-close>Close</button>`;
     state.me = await api("/me");
@@ -462,7 +473,7 @@ async function history() {
 // ---------- Settings ----------
 function settings() {
   const me = state.me, a = me.access;
-  screen.innerHTML = `<h1>Settings</h1>
+  screen.innerHTML = `<div class="buddy" style="grid-template-columns:auto 1fr">${sprout("happy", 3, 80)}<div><h1 style="margin:0">${esc(me.name || "You")}</h1><p class="small muted" style="margin:0">${esc(me.medication || "Add your medicine below")}</p></div></div>
     <div class="card"><b>${esc(me.email)}</b><p class="small muted">${!CFG.rcKey ? "Test build: everything unlocked" : a.subscribed ? "Pro: active" : `${a.freeChecksLeft} free checks left`}</p>
       ${a.subscribed ? `<button class="ghost small" id="manage">Manage subscription</button>` : `<button class="small" id="sub">Start free week</button>`}
       ${native && CFG.rcKey ? `<button class="link small" id="restore">Restore purchase</button>` : ""}</div>
