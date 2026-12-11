@@ -27,7 +27,7 @@ test("doctor summary", () => {
   assert.equal(doctorSummary([d("2026-12-09", 0, { water_oz: 0, fiber_g: 0 })], { protein: 90, fiber: 25, water: 64 }, ""), "No days logged in this period yet.");
 });
 
-import { parseShot, shotLabel, nextSite, shotWeek, sproutSays, weeklyLetter, sprout } from "../www/lib.js";
+import { parseShot, shotLabel, nextSite, shotWeek, statusLine, weekSummary } from "../www/lib.js";
 test("shot labels round-trip", () => {
   assert.deepEqual(parseShot("5 mg · Right belly"), { dose: "5 mg", site: "Right belly" });
   assert.deepEqual(parseShot("5 mg"), { dose: "5 mg", site: "" });
@@ -48,15 +48,18 @@ test("shot week", () => {
   assert.equal(late.due, true); assert.equal(late.days[0].today, true); assert.equal(late.since, 10);
   assert.equal(shotWeek(null, "2026-12-11").since, null);
 });
-test("sprout speaks and draws", () => {
-  assert.match(sproutSays({ name: "Maria", proteinLeft: 0 }), /hit your protein/);
-  assert.match(sproutSays({ queasy: true, proteinLeft: 40, mealsCount: 1 }), /cool bites/);
-  assert.match(sproutSays({ week: { due: true }, proteinLeft: 40 }), /shot day/);
-  assert.equal((sprout("happy", 3).match(/class="leaf"/g) || []).length, 3);
+test("status line is plain and picks the first match", () => {
+  assert.equal(statusLine({ proteinLeft: 0, mealsCount: 3 }), "Goal reached. Nice work today.");
+  assert.match(statusLine({ queasy: true, proteinLeft: 40, mealsCount: 1 }), /cool, high-protein bites/);
+  assert.equal(statusLine({ week: { due: true }, proteinLeft: 40 }), "Shot day. Log it when it's done.");
+  assert.equal(statusLine({ isToday: false, dayName: "Tuesday" }), "Here's how Tuesday went.");
+  assert.equal(statusLine({ proteinLeft: 58, perMeal: 30, mealsCount: 1, hour: 15 }), "58 g to go. Aim for about 30 g at your next meal.");
+  assert.equal(statusLine({ proteinLeft: 100, perMeal: 25, mealsCount: 0, hour: 8 }), "Start with protein at breakfast, about 25 g.");
 });
-test("weekly letter only from real data", () => {
+test("week summary only from real data, no greeting", () => {
   const d = (p, extra = {}) => ({ protein_g: p, fiber_g: 20, water_oz: 64, shot: false, symptoms: {}, ...extra });
-  assert.equal(weeklyLetter([d(0, { water_oz: 0, fiber_g: 0 })], { protein: 100, fiber: 25, water: 64 }), null);
-  const l = weeklyLetter([d(100), d(110), d(50, { symptoms: { nausea: 1 } }), d(100), d(100), d(105), d(90)], { protein: 100, fiber: 25, water: 64 }, "Maria");
-  assert.match(l.lines[0], /5 of 7 days/); assert.match(l.lines.join(" "), /felt off on 1 day\./); assert.equal(l.greeting, "Dear Maria,");
+  assert.equal(weekSummary([d(0, { water_oz: 0, fiber_g: 0 })], { protein: 100, fiber: 25, water: 64 }), null);
+  const l = weekSummary([d(100), d(110), d(50, { symptoms: { nausea: 1 } }), d(100, { strength: 1 }), d(100), d(105), d(90)], { protein: 100, fiber: 25, water: 64 });
+  assert.equal(l.lines[0], "Protein goal on 5 of 7 days"); assert.match(l.lines.join(" "), /1 strength session/); assert.match(l.lines.join(" "), /Side effects on 1 day\./);
+  assert.equal(l.greeting, undefined);
 });

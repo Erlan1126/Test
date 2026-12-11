@@ -68,7 +68,7 @@ test("doctor summary adds weight and strength", () => {
   assert.match(s, /down 10 lb, 5%/);
   assert.match(s, /Strength training on 1 day/);
 });
-import { dayTotals, mergeDays, sproutSays } from "../www/lib.js";
+import { dayTotals, mergeDays, statusLine } from "../www/lib.js";
 test("client day totals match the server's", () => {
   const t = dayTotals([{ protein_g: 20, fiber_g: 2, calories: 100 }], [{ kind: "water", amount: 8 }, { kind: "weight", amount: 190 }, { kind: "strength", amount: 30 }, { kind: "symptom", label: "nausea", amount: 2 }]);
   assert.deepEqual(t, { protein_g: 20, fiber_g: 2, calories: 100, water_oz: 8, shot: false, strength: 1, weight: 190, symptoms: { nausea: 2 } });
@@ -80,11 +80,12 @@ test("phone-saved items join history days", () => {
   assert.equal(m[0].strength, 1);
   assert.equal(m[0].weight, null);
 });
-test("Sprout talks about rough days, stopping and regain", () => {
+test("status line covers rough days, stopping and regain", () => {
   const week = { dayOfWeek: 2, due: false };
-  assert.match(sproutSays({ proteinLeft: 50, week, roughDay: true }), /Day 2 is often/);
-  assert.match(sproutSays({ proteinLeft: 50, week: { due: true }, status: "stopped" }), /Off the shots/);
-  assert.match(sproutSays({ proteinLeft: 50, regain: true, mealsCount: 2 }), /crept up/);
+  assert.equal(statusLine({ proteinLeft: 50, week, roughDay: true, roughDays: [2, 3] }), "Days 2 and 3 after your shot tend to be harder. Plan easy protein.");
+  assert.equal(statusLine({ proteinLeft: 50, week, roughDay: true }), "Day 2 after your shot tends to be harder. Plan easy protein.");
+  assert.notEqual(statusLine({ proteinLeft: 50, week: { due: true }, status: "stopped", mealsCount: 1 }), "Shot day. Log it when it's done.");
+  assert.match(statusLine({ proteinLeft: 50, regain: true, mealsCount: 2 }), /Up a little from your low/);
 });
 import { isPill, waitToEat } from "../www/lib.js";
 test("compounded units and pills", () => {
@@ -94,7 +95,7 @@ test("compounded units and pills", () => {
   assert.equal(waitToEat("Foundayo"), false);
 });
 
-import { proteinPerMeal, maintainStatus, gardenPots, toCSV } from "../www/lib.js";
+import { proteinPerMeal, maintainStatus, bestStreak, toCSV } from "../www/lib.js";
 test("protein per meal", () => { assert.equal(proteinPerMeal(100), 25); assert.equal(proteinPerMeal(120), 30); assert.equal(proteinPerMeal(60), 20); });
 test("maintenance range", () => {
   const e = [{ day: "2026-11-20", lb: 171 }, { day: "2026-11-27", lb: 169 }, { day: "2026-12-04", lb: 174 }];
@@ -103,9 +104,10 @@ test("maintenance range", () => {
   assert.equal(maintainStatus(e, null), null);
   assert.equal(maintainStatus([{ day: "2026-12-04", lb: 168 }], { low: 165, high: 172 }).state, "in");
 });
-test("garden pots count weeks with 5+ protein days", () => {
-  const days = []; for (let i = 0; i < 14; i++) days.push({ day: addDays("2026-11-30", i), protein_g: i < 7 ? (i < 5 ? 110 : 50) : (i < 10 ? 110 : 40) });
-  assert.equal(gardenPots(days, 100), 1); // Nov 30 is a Monday: week 1 has 5 hits, week 2 has 3
+test("best streak counts consecutive goal days", () => {
+  const days = []; for (let i = 0; i < 14; i++) days.push({ day: addDays("2026-11-30", i), protein_g: [3, 4, 5, 6, 10].includes(i) ? 50 : 110 });
+  assert.equal(bestStreak(days, 100), 3);
+  assert.equal(bestStreak([], 100), 0);
 });
 test("csv export", () => {
   const c = toCSV([{ day: "2026-12-10", protein_g: 90.4, fiber_g: 20, calories: 1500, water_oz: 64, shot: true, strength: 1, symptoms: { nausea: 2 } }], [{ day: "2026-12-10", lb: 200.2 }]);
@@ -185,18 +187,23 @@ test("progress photos: index, order, pair", async () => {
   assert.equal(photoPair([{ id: "x", day: "2026-01-01" }, { id: "y", day: "2026-01-08" }]).lost, null);
 });
 
-test("Sprout grows with goal days and never shrinks", async () => {
-  const { growStage, mergeGoalDays, sprout } = await import("../www/lib.js");
-  assert.deepEqual(growStage(0), { stage: 0, name: "Seedling", next: "Bud", toNext: 7 });
-  assert.equal(growStage(7).name, "Bud"); assert.equal(growStage(20).toNext, 1);
-  assert.equal(growStage(21).name, "Bloom"); assert.equal(growStage(500).next, null);
+test("goal days are kept and never shrink", async () => {
+  const { mergeGoalDays } = await import("../www/lib.js");
   let g = mergeGoalDays([], [{ day: "2026-12-01", protein_g: 110 }, { day: "2026-12-02", protein_g: 40 }], 100);
   assert.deepEqual(g, ["2026-12-01"]);
   g = mergeGoalDays(g, [{ day: "2026-12-03", protein_g: 100 }], 100);
   assert.equal(g.length, 2);
   assert.equal(mergeGoalDays(g, [], 100).length, 2);
-  for (const st of [0, 1, 2, 3]) assert.match(sprout("happy", 2, 90, st), /<svg/);
-  assert.match(sprout("happy", 0, 90, 3), /crown/);
+});
+
+test("no emoji, mascot or glyph icons in the app's code", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["app.js", "lib.js", "index.html"]) {
+    const src = readFileSync(new URL(`../www/${f}`, import.meta.url), "utf8");
+    assert.doesNotMatch(src, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B50}\u{23F3}\u{2705}]/u, `${f} has an emoji`);
+    assert.doesNotMatch(src, /[✓★☆▼▲▥‹›]/u, `${f} has a glyph icon`);
+    assert.doesNotMatch(src, /Sprout|sprout\(|Nunito|nunito/, `${f} mentions the old look`);
+  }
 });
 
 test("yearly saving vs twelve months", () => {
@@ -219,4 +226,17 @@ test("doctor summary PDF is a valid multi-page text PDF", () => {
   assert.ok(pdf.slice(start).startsWith("xref"));
   const offs = [...pdf.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].map((m) => +m[1]);
   offs.forEach((o, i) => assert.ok(pdf.slice(o).startsWith(`${i + 1} 0 obj`)));
+});
+
+test("inline icon sprite in index.html matches icons.svg", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { inlineSprite, START, END } = await import("../scripts/inline-icons.mjs");
+  const html = readFileSync(new URL("../www/index.html", import.meta.url), "utf8");
+  const svg = readFileSync(new URL("../www/icons.svg", import.meta.url), "utf8");
+  const got = html.slice(html.indexOf(START) + START.length, html.indexOf(END)).trim();
+  assert.equal(got, inlineSprite(svg).trim(), "run: node scripts/inline-icons.mjs");
+  const app = readFileSync(new URL("../www/app.js", import.meta.url), "utf8");
+  const ids = new Set([...svg.matchAll(/id="i-([a-z-]+)"/g)].map((m) => m[1]));
+  for (const m of app.matchAll(/(?:ic|anchor|listRow\("\w+",)\s*\(?"([a-z-]+)"/g)) assert.ok(ids.has(m[1]), `icon ${m[1]} is not in icons.svg`);
+  for (const m of html.matchAll(/href="#i-([a-z-]+)"/g)) assert.ok(ids.has(m[1]), `icon ${m[1]} is not in icons.svg`);
 });
