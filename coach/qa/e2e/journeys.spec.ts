@@ -95,6 +95,7 @@ test.describe("logging food", () => {
     await UI.editMeal(page, /two eggs/).click();
     await page.getByLabel(/protein (g|\(g\))/i).fill("40");
     await UI.sheet(page).getByRole("button", { name: /^save$/i }).click();
+    await expect(UI.sheet(page)).toBeHidden(); // the PUT finishes before the sheet closes; reloading earlier aborts it
     await page.reload();
     await expect(UI.mealsList(page)).toContainText("40 g protein");
     // Delete it.

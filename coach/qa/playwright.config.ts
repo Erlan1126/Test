@@ -29,8 +29,10 @@ export default defineConfig({
   projects: [
     { name: "journeys", testMatch: /journeys|offline|paywall|sately5/, use: phone("std", "light") },
     { name: "bot", testMatch: /monkey/, use: phone("std", "light") },
-    // The deep sweep runs on demand (QA_SWEEP=1); tests that prove stable move into the gate.
-    ...(process.env.QA_SWEEP ? [{ name: "sweep", testMatch: /sweep/, use: phone("se", "light") }] : []),
+    // Edge cases on the smallest phone: big text, hostile input, double taps on slow networks, errors.
+    { name: "sweep", testMatch: /sweep/, use: phone("se", "light") },
+    // App Store screenshots, 6.9" (1320 x 2868), on demand (QA_STORE_SHOTS=1). Writes coach/store/screenshots.
+    ...(process.env.QA_STORE_SHOTS ? [{ name: "store-shots", testMatch: /store-shots/, use: { ...phone("max", "light"), deviceScaleFactor: 3 } }] : []),
     ...(["se", "std", "max"] as const).flatMap((s) => (["light", "dark"] as const).map((c) => ({
       name: `screens-${s}-${c}`, testMatch: /screens/, use: phone(s, c),
     }))),
