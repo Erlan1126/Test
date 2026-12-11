@@ -435,3 +435,27 @@ export function usuals(book = {}, limit = 8) {
     .slice(0, limit);
 }
 export const isStarred = (book = {}, name) => !!book[bookKey(name)]?.fav;
+
+// Open Food Facts product → numbers for one serving (or 100 g when the label has no serving size).
+export function offFood(p, servings = 1) {
+  if (!p) return null;
+  const n = p.nutriments || {};
+  const num = (v) => (v === undefined || v === null || v === "" || isNaN(+v) ? null : +v);
+  const name = [String(p.brands || "").split(",")[0].trim(), String(p.product_name || p.generic_name || "").trim()].filter(Boolean).join(" ").slice(0, 80) || "Scanned food";
+  const sq = num(p.serving_quantity);
+  let per, protein, fiber, kcal;
+  if (num(n.proteins_serving) !== null || num(n["energy-kcal_serving"]) !== null) {
+    per = p.serving_size ? `1 serving (${p.serving_size})` : "1 serving";
+    protein = num(n.proteins_serving); fiber = num(n.fiber_serving); kcal = num(n["energy-kcal_serving"]);
+  } else if (sq && (num(n.proteins_100g) !== null || num(n["energy-kcal_100g"]) !== null)) {
+    per = `1 serving (${p.serving_size || `${sq} g`})`;
+    const k = sq / 100;
+    protein = num(n.proteins_100g) * k; fiber = (num(n.fiber_100g) ?? 0) * k; kcal = (num(n["energy-kcal_100g"]) ?? 0) * k;
+  } else if (num(n.proteins_100g) !== null || num(n["energy-kcal_100g"]) !== null) {
+    per = "100 g";
+    protein = num(n.proteins_100g); fiber = num(n.fiber_100g); kcal = num(n["energy-kcal_100g"]);
+  } else return { name, per: null };
+  const s = Math.max(0.25, Math.min(10, +servings || 1));
+  const r1 = (x) => Math.round((x ?? 0) * s * 10) / 10;
+  return { name, per, protein_g: r1(protein), fiber_g: r1(fiber), calories: Math.round((kcal ?? 0) * s) };
+}

@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
   sprout, sproutMood, sproutSays, weeklyLetter, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -17,6 +17,7 @@ const plugin = (name) => (Cap?.registerPlugin ? Cap.registerPlugin(name) : Cap?.
 const P = DEMO ? window.DEMO_P : native ? {
   Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
   LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: plugin("Health"), Filesystem: plugin("Filesystem"),
+  Barcode: plugin("CapacitorBarcodeScanner"),
 } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
@@ -790,13 +791,82 @@ async function rateSymptom(name) {
 
 // Photo → shrink to 1024px JPEG on the phone → server → AI.
 async function snapMeal() {
-  if (!state.me.access.allowed) return showPaywall();
-  if (!native) { const b64 = await pickFileInBrowser().catch(() => null); if (b64) await sendMeal({ image: b64 }, "Sprout is reading your plate…"); return; }
+  if (!native) {
+    if (!state.me.access.allowed) return showPaywall();
+    const b64 = await pickFileInBrowser().catch(() => null); if (b64) await sendMeal({ image: b64 }, "Sprout is reading your plate…"); return;
+  }
   const panel = openSheet(`<h1>Add a meal</h1>
     <button class="big" id="cam">📷 Take a photo</button>
-    <button class="ghost" id="lib" style="margin-top:10px">Choose from photos</button>`);
-  panel.querySelector("#cam").onclick = () => { closeSheet(); capture("camera"); };
-  panel.querySelector("#lib").onclick = () => { closeSheet(); capture("photos"); };
+    <div class="row" style="margin-top:10px"><button class="ghost" id="lib">Choose from photos</button><button class="ghost" id="bar">▥ Scan a barcode</button></div>
+    <p class="muted small" style="margin-top:10px">Packaged food? Scan the barcode (free), or snap the nutrition label.</p>`);
+  const gated = (fn) => () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(); fn(); };
+  panel.querySelector("#cam").onclick = gated(() => capture("camera"));
+  panel.querySelector("#lib").onclick = gated(() => capture("photos"));
+  panel.querySelector("#bar").onclick = () => { closeSheet(); scanFood(); };
+}
+
+// Barcode → Open Food Facts → numbers. Free: no AI, no free check used.
+async function scanFood() {
+  let code;
+  try {
+    if (!P.Barcode) return toast("Barcode scanning needs the latest Sately.");
+    const r = await P.Barcode.scanBarcode({ hint: 17, scanInstructions: "Point at the barcode", scanButton: false, scanText: " ", cameraDirection: 1, scanOrientation: 3 });
+    code = String(r?.ScanResult || "").replace(/\D/g, "");
+  } catch (e) {
+    const msg = e?.message || "";
+    if (/cancel/i.test(msg)) return;
+    if (/permission|denied|authori/i.test(msg)) return toast("Sately can't use your camera. Turn it on in Settings → Sately.");
+    return toast(`Couldn't scan: ${msg || "unknown error"}`);
+  }
+  if (code) lookupBarcode(code);
+}
+
+async function lookupBarcode(code) {
+  const panel = openSheet(`<div class="center">${sprout("happy", 1, 80)}<div class="spinner"></div><p class="muted">Looking it up…</p></div>`);
+  let food = null, prod = null;
+  try {
+    const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,generic_name,brands,serving_size,serving_quantity,nutriments`;
+    const nativeHttp = !DEMO && Cap?.Plugins?.CapacitorHttp;
+    let j;
+    if (nativeHttp) {
+      // Native request: no CORS, and Open Food Facts asks apps to name themselves.
+      const r = await nativeHttp.get({ url, headers: { "User-Agent": "Sately/1.0 (iOS)" }, connectTimeout: 8000, readTimeout: 8000 });
+      j = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+    } else {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+      j = await (await fetch(url, { signal: ctl.signal })).json();
+      clearTimeout(t);
+    }
+    if (j?.status === 1 && j.product) { prod = j.product; food = offFood(prod); }
+  } catch { /* offline or slow: show the fallback below */ }
+  if (!food || !food.name || !food.per) {
+    panel.innerHTML = `<h1>Not found</h1><p class="muted">That barcode isn't in the food database yet. Type it in and Sprout will work it out.</p>
+      <button class="big" id="typeit">Type it instead</button>`;
+    panel.querySelector("#typeit").onclick = () => { closeSheet(); typeMeal(); };
+    return;
+  }
+  let n = 1;
+  const draw = () => {
+    const f = offFood(prod, n);
+    panel.innerHTML = `<h1>${esc(f.name)}</h1><p class="muted">${esc(f.per)}</p>
+      <div class="row center" style="align-items:center;margin:12px 0"><button class="ghost" id="less" aria-label="Less">−</button>
+      <div><b style="font-size:1.4em">${n}</b><div class="muted small">serving${n === 1 ? "" : "s"}</div></div>
+      <button class="ghost" id="more" aria-label="More">+</button></div>
+      <div class="stats"><div><b>${f.protein_g} g</b><span>protein</span></div><div><b>${f.fiber_g} g</b><span>fiber</span></div><div><b>${f.calories}</b><span>kcal</span></div></div>
+      <button class="big purple" id="log" style="margin-top:14px">Log it</button>
+      <p class="muted small" style="margin-top:8px">From Open Food Facts. Check the label if it looks off.</p>`;
+    panel.querySelector("#less").onclick = () => { n = Math.max(0.5, n - 0.5); draw(); };
+    panel.querySelector("#more").onclick = () => { n = Math.min(10, n + 0.5); draw(); };
+    panel.querySelector("#log").onclick = async () => {
+      const m = { name: f.name.slice(0, 120), protein_g: Math.min(300, f.protein_g), fiber_g: Math.min(100, f.fiber_g), calories: Math.min(5000, f.calories) };
+      try {
+        const r = await send("/meals", { day: state.day, quick: m });
+        await savePrefs({ book: remember(state.prefs.book, m) });
+        closeSheet(); tap("MEDIUM"); saved(r, `${m.name}: +${m.protein_g} g protein.`); today();
+      } catch (e) { if (!e.quiet) toast(e.message); }
+    };
+  };
+  draw();
 }
 
 async function capture(source) {

@@ -209,3 +209,6 @@ nav#tabs button{transition:color .2s,background .25s}
   .sheet{background:rgba(0,0,0,.55)}
   input,select,textarea{border-color:var(--line)}
 }
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats div{background:var(--accent-2);border-radius:14px;padding:10px 4px}
+.stats b{display:block;font-size:1.15rem}.stats span{color:var(--muted);font-size:.8rem}

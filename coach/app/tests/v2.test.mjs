@@ -151,3 +151,15 @@ test("usuals: remember, star, order, cap", () => {
   assert.equal(Object.keys(big).length, 60);
   assert.ok(!big["meal 0"] && big["meal 69"]);
 });
+
+import { offFood } from "../www/lib.js";
+test("Open Food Facts product to numbers", () => {
+  const yog = { product_name: "Greek Yogurt", brands: "Fage, Total", serving_size: "170 g", serving_quantity: 170, nutriments: { proteins_100g: 10.3, fiber_100g: 0, "energy-kcal_100g": 54 } };
+  assert.deepEqual(offFood(yog), { name: "Fage Greek Yogurt", per: "1 serving (170 g)", protein_g: 17.5, fiber_g: 0, calories: 92 });
+  const bar = { product_name: "Protein bar", serving_size: "1 bar (60 g)", nutriments: { proteins_serving: 20, fiber_serving: 9, "energy-kcal_serving": 200 } };
+  assert.deepEqual(offFood(bar, 2), { name: "Protein bar", per: "1 serving (1 bar (60 g))", protein_g: 40, fiber_g: 18, calories: 400 });
+  const plain = { product_name: "Oats", nutriments: { proteins_100g: 13, fiber_100g: 10, "energy-kcal_100g": 380 } };
+  assert.equal(offFood(plain).per, "100 g");
+  assert.equal(offFood({ product_name: "Water", nutriments: {} }).per, null);
+  assert.equal(offFood(null), null);
+});

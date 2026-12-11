@@ -96,6 +96,7 @@
       async takePhoto() { await wait(400); return { webPath: PLATE }; },
       async chooseFromGallery() { await wait(400); return { results: [{ webPath: PLATE }] }; },
     },
+    Barcode: { async scanBarcode() { await wait(500); return { ScanResult: "0041196910759", format: 14 }; } },
     Purchases: {
       async configure() {}, async logIn() {}, async logOut() {},
       async getOfferings() { await wait(300); return { current: { monthly: { product: { priceString: "$9.99", introPrice: { price: 0, periodNumberOfUnits: 1, periodUnit: "WEEK" } } } } }; },
