@@ -1,0 +1,50 @@
+-- GLP-1 meal coach schema. Safe to run more than once.
+create extension if not exists pgcrypto;
+
+create table if not exists users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  password_hash text not null,
+  name text not null default '',
+  medication text not null default '',
+  protein_goal integer not null default 100,
+  fiber_goal integer not null default 25,
+  water_goal integer not null default 64,
+  free_checks_left integer not null default 3,
+  subscription_status text not null default 'none',
+  subscription_checked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists sessions (
+  id text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
+
+-- One row per meal. Photos are never stored: only what the AI read from them.
+create table if not exists meals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  day date not null,
+  name text not null,
+  protein_g numeric(6,1) not null default 0,
+  fiber_g numeric(6,1) not null default 0,
+  calories integer not null default 0,
+  tip text not null default '',
+  source text not null default 'text',
+  created_at timestamptz not null default now()
+);
+create index if not exists meals_user_day_idx on meals (user_id, day);
+
+-- Water (oz), shots (dose as the user typed it) and side effects (0-3).
+create table if not exists logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  day date not null,
+  kind text not null,
+  label text not null default '',
+  amount numeric(6,1) not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists logs_user_day_idx on logs (user_id, day);

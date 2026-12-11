@@ -1,0 +1,63 @@
+// Bearer-token sessions: the app keeps the token on the phone and sends it on every request.
+import { headers } from "next/headers";
+import { q } from "./db.ts";
+import { newToken, sha256 } from "./crypto.ts";
+
+const SESSION_DAYS = 180;
+
+export type CurrentUser = {
+  id: string; email: string; name: string; medication: string;
+  proteinGoal: number; fiberGoal: number; waterGoal: number;
+  subscriptionStatus: string; subscriptionCheckedAt: Date | null; freeChecksLeft: number;
+};
+
+export async function startSession(userId: string): Promise<string> {
+  const token = newToken();
+  const expires = new Date(Date.now() + SESSION_DAYS * 864e5);
+  await q("insert into sessions (id, user_id, expires_at) values ($1, $2, $3)", [sha256(token), userId, expires]);
+  return token;
+}
+
+async function bearer(): Promise<string | null> {
+  const h = (await headers()).get("authorization") ?? "";
+  const m = /^Bearer\s+([A-Za-z0-9_-]{20,})$/.exec(h);
+  return m ? m[1] : null;
+}
+
+export async function endSession() {
+  const token = await bearer();
+  if (token) await q("delete from sessions where id = $1", [sha256(token)]);
+}
+
+type Row = { id: string; email: string; name: string; medication: string; protein_goal: number; fiber_goal: number; water_goal: number; subscription_status: string; subscription_checked_at: Date | null; free_checks_left: number };
+
+export async function currentUser(): Promise<CurrentUser | null> {
+  const token = await bearer();
+  if (!token) return null;
+  const rows = await q<Row>(
+    `select u.id, u.email, u.name, u.medication, u.protein_goal, u.fiber_goal, u.water_goal,
+            u.subscription_status, u.subscription_checked_at, u.free_checks_left
+       from sessions s join users u on u.id = s.user_id
+      where s.id = $1 and s.expires_at > now()`,
+    [sha256(token)],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    id: r.id, email: r.email, name: r.name, medication: r.medication,
+    proteinGoal: r.protein_goal, fiberGoal: r.fiber_goal, waterGoal: r.water_goal,
+    subscriptionStatus: r.subscription_status,
+    subscriptionCheckedAt: r.subscription_checked_at ? new Date(r.subscription_checked_at) : null,
+    freeChecksLeft: r.free_checks_left,
+  };
+}
+
+export async function requireUser(): Promise<CurrentUser> {
+  const u = await currentUser();
+  if (!u) throw new HttpError(401, "Please log in again.");
+  return u;
+}
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}

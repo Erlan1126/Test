@@ -1,0 +1,391 @@
+// The whole app: sign-in, Today, History, Settings and the paywall.
+// Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
+import { esc, localDay, addDays, dayLabel, ring, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary } from "./lib.js";
+
+const CFG = window.APP_CONFIG;
+const Cap = window.Capacitor;
+const native = Boolean(Cap?.isNativePlatform?.());
+const P = (native && Cap.Plugins) || {};
+const $ = (sel) => document.querySelector(sel);
+const screen = $("#screen");
+
+// ---------- storage, haptics, toast ----------
+const store = {
+  async get(k) { return P.Preferences ? (await P.Preferences.get({ key: k })).value : localStorage.getItem(k); },
+  async set(k, v) { return P.Preferences ? P.Preferences.set({ key: k, value: v }) : localStorage.setItem(k, v); },
+  async del(k) { return P.Preferences ? P.Preferences.remove({ key: k }) : localStorage.removeItem(k); },
+};
+const tap = (style = "LIGHT") => { try { P.Haptics?.impact({ style }); } catch {} };
+let toastTimer;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600);
+}
+
+// ---------- API ----------
+const state = { token: null, me: null, day: localDay(), tab: "today", data: null };
+
+async function api(path, opts = {}) {
+  const res = await fetch(CFG.api + path, {
+    method: opts.method || (opts.body ? "POST" : "GET"),
+    headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  }).catch(() => { throw new Error("No connection. Check your internet and try again."); });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && state.token) { await signOut(true); throw new Error("Please log in again."); }
+  if (res.status === 402) { showPaywall(); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true }); }
+  if (!res.ok) throw new Error(data.error || "Something went wrong.");
+  return data;
+}
+
+// ---------- subscriptions (RevenueCat) ----------
+let rcReady = false;
+async function rcSetup() {
+  if (!native || !CFG.rcKey || !P.Purchases || !state.me) return;
+  try {
+    if (!rcReady) { await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id }); rcReady = true; }
+    else await P.Purchases.logIn({ appUserID: state.me.id });
+  } catch (e) { console.warn("RevenueCat", e); }
+}
+
+async function showPaywall() {
+  const panel = openSheet(`<h1>Start your free week</h1>
+    <ul class="bullets"><li>Unlimited meal photo checks</li><li>Feel-better meal ideas for today</li><li>History and your doctor summary</li></ul>
+    <div id="pw-body"><div class="spinner"></div></div>`);
+  const body = panel.querySelector("#pw-body");
+  if (!native || !CFG.rcKey) { body.innerHTML = `<p class="muted">Subscriptions open when the app is in the App Store.</p>`; return; }
+  try {
+    const off = await P.Purchases.getOfferings();
+    const pkg = off.current?.monthly || off.current?.availablePackages?.[0];
+    if (!pkg) throw new Error("No plan available right now.");
+    const p = pkg.product, intro = p.introPrice;
+    const trial = intro && intro.price === 0 ? `${intro.periodNumberOfUnits} ${String(intro.periodUnit).toLowerCase()}${intro.periodNumberOfUnits > 1 ? "s" : ""} free, then ` : "";
+    body.innerHTML = `<button class="big" id="pw-buy">${trial ? "Try it free" : "Subscribe"}</button>
+      <p class="center small muted">${esc(trial)}${esc(p.priceString)} per month. Cancel anytime.</p>
+      <button class="link" id="pw-restore">Restore purchase</button>
+      <p class="legal">Payment is charged to your Apple ID. The subscription renews automatically each month unless you cancel at least 24 hours before the end of the period, in Settings → your name → Subscriptions. ${trial ? "When the free trial ends, the paid subscription starts. " : ""}
+      <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
+    body.querySelector("#pw-buy").onclick = () => buy(pkg);
+    body.querySelector("#pw-restore").onclick = restore;
+  } catch (e) { body.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+
+async function afterPurchase() {
+  state.me = await api("/me?refresh=1");
+  closeSheet();
+  if (state.me.access.subscribed) { tap("MEDIUM"); toast("You're all set. Welcome!"); }
+  render();
+}
+async function buy(pkg) {
+  try { await P.Purchases.purchasePackage({ aPackage: pkg }); await afterPurchase(); }
+  catch (e) { if (!e?.userCancelled && !/cancel/i.test(e?.message || "")) toast(e.message || "Purchase didn't go through."); }
+}
+async function restore() {
+  try { await P.Purchases.restorePurchases(); await afterPurchase(); if (!state.me.access.subscribed) toast("No subscription found for this Apple ID."); }
+  catch (e) { toast(e.message || "Couldn't restore."); }
+}
+
+// ---------- sheet ----------
+function openSheet(html) {
+  const s = $("#sheet");
+  s.innerHTML = `<div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${html}<button class="ghost" data-close style="margin-top:14px">Close</button></div>`;
+  s.hidden = false;
+  s.onclick = (e) => { if (e.target === s || e.target.closest("[data-close]")) closeSheet(); };
+  return s.querySelector(".panel");
+}
+function closeSheet() { $("#sheet").hidden = true; $("#sheet").innerHTML = ""; }
+
+// ---------- sign in ----------
+function welcome() {
+  $("#tabs").hidden = true;
+  screen.innerHTML = `<section class="hero">
+    <div class="logo">${esc(CFG.brand)}</div>
+    <h1>Snap your plate. Hit your protein. Feel better on your GLP-1.</h1>
+    <ul class="bullets">
+      <li>Photo → protein, fiber and calories in seconds</li>
+      <li>Easy meals for nausea, constipation or no appetite</li>
+      <li>Shot day, water and side effects, plus a summary for your doctor</li>
+    </ul>
+    <button class="big" id="go-signup">Get started</button>
+    <p class="center"><button class="link" id="go-login">I already have an account</button></p>
+    <p class="legal center">Not medical advice. Always follow your doctor.</p></section>`;
+  $("#go-signup").onclick = () => authForm("signup");
+  $("#go-login").onclick = () => authForm("login");
+}
+
+function authForm(mode) {
+  const signup = mode === "signup";
+  screen.innerHTML = `<button class="link" id="back">‹ Back</button>
+    <h1>${signup ? "Create your account" : "Welcome back"}</h1>
+    <form id="f" novalidate>
+      ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name">` : ""}
+      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" required>
+      <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="8" required>
+      <p class="err" id="err"></p>
+      <button class="big" id="submit">${signup ? "Create account" : "Log in"}</button>
+      ${signup ? `<p class="legal">By continuing you agree to the <a href="${CFG.site}/terms" target="_blank">Terms</a> and <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a>.</p>` : ""}
+    </form>`;
+  $("#back").onclick = welcome;
+  $("#f").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $("#submit"); btn.disabled = true; $("#err").textContent = "";
+    try {
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      const r = await api(`/auth/${mode}`, { body });
+      state.token = r.token; await store.set("token", r.token);
+      await loadMe();
+      if (signup) onboarding(); else { state.tab = "today"; render(); }
+    } catch (err) { $("#err").textContent = err.message; btn.disabled = false; }
+  };
+}
+
+function goalsForm(me) {
+  return `<label for="medication">Your GLP-1 medicine</label>
+    <select id="medication" name="medication"><option value="">Choose one</option>${MEDICATIONS.map((m) => `<option ${me.medication === m ? "selected" : ""}>${m}</option>`).join("")}</select>
+    <label for="proteinGoal">Daily protein goal (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${me.proteinGoal}">
+    <p class="small muted">Many dietitians suggest about 0.7 to 1 gram per pound of your goal weight. Ask yours what fits you.</p>
+    <label for="fiberGoal">Daily fiber goal (grams)</label><input id="fiberGoal" name="fiberGoal" type="number" inputmode="numeric" min="5" max="80" value="${me.fiberGoal}">
+    <label for="waterGoal">Daily water goal (oz)</label><input id="waterGoal" name="waterGoal" type="number" inputmode="numeric" min="16" max="200" value="${me.waterGoal}">`;
+}
+const readGoals = (form) => {
+  const f = Object.fromEntries(new FormData(form).entries());
+  return { name: state.me.name, medication: f.medication, proteinGoal: +f.proteinGoal, fiberGoal: +f.fiberGoal, waterGoal: +f.waterGoal };
+};
+
+function onboarding() {
+  $("#tabs").hidden = true;
+  screen.innerHTML = `<h1>Set your daily goals</h1><p class="muted">You can change these anytime in Settings.</p>
+    <form id="g">${goalsForm(state.me)}<p class="err" id="err"></p><button class="big">Save and start</button></form>`;
+  $("#g").onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api("/me", { method: "PUT", body: readGoals(e.target) }); await loadMe(); state.tab = "today"; render(); }
+    catch (err) { $("#err").textContent = err.message; }
+  };
+}
+
+async function loadMe() { state.me = await api("/me"); await rcSetup(); }
+
+async function signOut(silent) {
+  if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
+  state.token = null; state.me = null; await store.del("token");
+  if (rcReady) P.Purchases.logOut().catch(() => {});
+  welcome();
+}
+
+// ---------- tabs ----------
+function render() {
+  $("#tabs").hidden = false;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
+  ({ today, history, settings })[state.tab]();
+}
+document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; tap(); render(); }));
+
+// ---------- Today ----------
+async function today() {
+  screen.innerHTML = `<div class="spinner"></div>`;
+  try { state.data = await api(`/day?day=${state.day}`); } catch (e) { screen.innerHTML = `<p class="err">${esc(e.message)}</p><button id="retry">Try again</button>`; $("#retry").onclick = today; return; }
+  const { totals: t, goals: g, meals, logs } = state.data;
+  const a = state.me.access;
+  const isToday = state.day === localDay();
+  screen.innerHTML = `
+    <div class="daybar"><button id="prev" aria-label="Previous day">‹</button><h1>${dayLabel(state.day)}</h1><button id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>›</button></div>
+    <div class="card rings">
+      <div>${ring(t.protein_g, g.protein, "var(--protein)", "g")}<div class="ring-label">Protein</div></div>
+      <div>${ring(t.fiber_g, g.fiber, "var(--fiber)", "g")}<div class="ring-label">Fiber</div></div>
+      <div>${ring(t.water_oz, g.water, "var(--water)", "oz")}<div class="ring-label">Water</div></div>
+    </div>
+    <button class="big" id="snap">📷 Snap a meal</button>
+    <div class="row" style="margin-top:10px"><button class="ghost" id="type">Type a meal</button><button class="ghost" id="water">+ 8 oz water</button></div>
+    ${!a.subscribed ? `<p class="small muted center" style="margin-top:8px">${a.freeChecksLeft} free check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Start free week</button></p>` : ""}
+    <h2>Meals</h2>
+    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<p class="muted">Nothing logged yet. Snap your next plate.</p>`}</div>
+    <button class="ghost" id="ideas">💡 What should I eat next?</button>
+    <h2>How do you feel?</h2>
+    <p class="small muted">Tap to rate: once mild, twice moderate, three times bad.</p>
+    <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}">${s}${l ? " " + "•".repeat(l) : ""}</button>`; }).join("")}</div>
+    <h2>Shot day</h2>
+    <div class="card">${t.shot ? `<p>✓ Shot logged${logs.find((l) => l.kind === "shot")?.label ? `: ${esc(logs.find((l) => l.kind === "shot").label)}` : ""} <button class="link small" id="unshot">Undo</button></p>` : `<div class="row"><input id="dose" placeholder="Dose, e.g. 5 mg" maxlength="60"><button class="small" id="shot" style="flex:0 0 auto">Log shot</button></div>`}</div>
+    <p class="legal center">Estimates from AI can be off. Not medical advice.</p>`;
+  $("#prev").onclick = () => { state.day = addDays(state.day, -1); today(); };
+  $("#next").onclick = () => { if (!isToday) { state.day = addDays(state.day, 1); today(); } };
+  $("#snap").onclick = snapMeal;
+  $("#type").onclick = typeMeal;
+  $("#water").onclick = () => addLog({ kind: "water", amount: 8 }, "Water added");
+  $("#ideas").onclick = ideas;
+  $("#upgrade")?.addEventListener("click", showPaywall);
+  $("#shot")?.addEventListener("click", () => addLog({ kind: "shot", label: $("#dose").value.trim() }, "Shot logged"));
+  $("#unshot")?.addEventListener("click", () => removeLogs(logs.filter((l) => l.kind === "shot")));
+  document.querySelectorAll("#symptoms button").forEach((b) => (b.onclick = () => rateSymptom(b.dataset.s)));
+  document.querySelectorAll("[data-meal]").forEach((b) => (b.onclick = () => editMeal(meals.find((m) => m.id === b.dataset.meal))));
+}
+
+const mealRow = (m) => `<div class="meal"><div><div class="n">${esc(m.name)}</div>
+  <div class="m"><span class="pill">${Math.round(m.protein_g)} g protein</span> · ${Math.round(m.fiber_g)} g fiber · ${m.calories} cal</div>
+  ${m.tip ? `<div class="tip">${esc(m.tip)}</div>` : ""}</div><button class="link small" data-meal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button></div>`;
+
+async function addLog(body, msg) {
+  try { await api("/logs", { body: { day: state.day, ...body } }); tap(); toast(msg); today(); } catch (e) { if (!e.quiet) toast(e.message); }
+}
+async function removeLogs(list) {
+  try { for (const l of list) await api(`/logs/${l.id}`, { method: "DELETE" }); today(); } catch (e) { toast(e.message); }
+}
+async function rateSymptom(name) {
+  const logs = state.data.logs.filter((l) => l.kind === "symptom" && l.label === name);
+  const next = nextLevel(state.data.totals.symptoms[name] || 0);
+  try {
+    for (const l of logs) await api(`/logs/${l.id}`, { method: "DELETE" });
+    if (next) await api("/logs", { body: { day: state.day, kind: "symptom", label: name, amount: next } });
+    tap(); today();
+  } catch (e) { toast(e.message); }
+}
+
+// Photo → shrink to 1024px JPEG on the phone → server → AI.
+async function snapMeal() {
+  if (!state.me.access.allowed) return showPaywall();
+  let b64;
+  try {
+    if (P.Camera) {
+      const photo = await P.Camera.getPhoto({ quality: 70, width: 1024, height: 1024, resultType: "base64", source: "PROMPT", correctOrientation: true,
+        promptLabelHeader: "Add a meal", promptLabelPhoto: "Choose from photos", promptLabelPicture: "Take a photo" });
+      b64 = await shrink(`data:image/${photo.format || "jpeg"};base64,${photo.base64String}`);
+    } else b64 = await pickFileInBrowser();
+  } catch (e) { if (!/cancel/i.test(e?.message || "")) toast("Couldn't open the camera. Check Settings → Privacy → Camera."); return; }
+  if (!b64) return;
+  await sendMeal({ image: b64 }, "Reading your plate…");
+}
+
+function pickFileInBrowser() {
+  return new Promise((resolve) => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.capture = "environment";
+    i.onchange = () => { const f = i.files[0]; if (!f) return resolve(null); const r = new FileReader(); r.onload = async () => resolve(await shrink(r.result)); r.readAsDataURL(f); };
+    i.click();
+  });
+}
+function shrink(dataUrl, max = 1024) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL("image/jpeg", 0.75).split(",")[1]);
+    };
+    img.onerror = () => reject(new Error("Couldn't read that photo."));
+    img.src = dataUrl;
+  });
+}
+
+function typeMeal() {
+  if (!state.me.access.allowed) return showPaywall();
+  const panel = openSheet(`<h1>What did you eat?</h1><textarea id="desc" rows="3" maxlength="500" placeholder="e.g. 2 scrambled eggs, a slice of toast and half an avocado"></textarea>
+    <button class="big" id="send" style="margin-top:12px">Check it</button>`);
+  panel.querySelector("#desc").focus();
+  panel.querySelector("#send").onclick = () => { const text = panel.querySelector("#desc").value.trim(); if (text) { closeSheet(); sendMeal({ text }, "Checking…"); } };
+}
+
+async function sendMeal(body, waitMsg) {
+  const panel = openSheet(`<div class="center"><div class="spinner"></div><p>${esc(waitMsg)}</p></div>`);
+  try {
+    const m = await api("/meals", { body: { day: state.day, ...body } });
+    tap("MEDIUM");
+    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1>
+      <div class="card"><p><span class="pill">${m.protein_g} g protein</span></p><p>${m.fiber_g} g fiber · ${m.calories} calories</p>${m.tip ? `<p class="tip" style="color:var(--accent)">${esc(m.tip)}</p>` : ""}</div>
+      <button class="big" data-close>Done</button><p class="center"><button class="link" id="fix">Numbers look off? Edit</button></p>`;
+    panel.querySelector("#fix").onclick = () => editMeal({ ...m });
+    state.me = await api("/me");
+    today();
+  } catch (e) { if (e.quiet) return; panel.innerHTML = `<div class="grab"></div><p class="err">${esc(e.message)}</p><button data-close>OK</button>`; }
+}
+
+function editMeal(m) {
+  const panel = openSheet(`<h1>Edit meal</h1><form id="em">
+    <label for="mn">Name</label><input id="mn" name="name" value="${esc(m.name)}" maxlength="80">
+    <div class="row"><div><label for="mp">Protein g</label><input id="mp" name="protein_g" type="number" inputmode="decimal" value="${Math.round(m.protein_g)}"></div>
+    <div><label for="mf">Fiber g</label><input id="mf" name="fiber_g" type="number" inputmode="decimal" value="${Math.round(m.fiber_g)}"></div>
+    <div><label for="mc">Calories</label><input id="mc" name="calories" type="number" inputmode="numeric" value="${m.calories}"></div></div>
+    <p class="err" id="err"></p><button class="big">Save</button></form><button class="danger" id="del" style="margin-top:10px">Delete meal</button>`);
+  panel.querySelector("#em").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target).entries());
+    try { await api(`/meals/${m.id}`, { method: "PUT", body: { name: f.name, protein_g: +f.protein_g, fiber_g: +f.fiber_g, calories: Math.round(+f.calories) } }); closeSheet(); today(); }
+    catch (err) { panel.querySelector("#err").textContent = err.message; }
+  };
+  panel.querySelector("#del").onclick = async () => { try { await api(`/meals/${m.id}`, { method: "DELETE" }); closeSheet(); toast("Meal deleted"); today(); } catch (err) { toast(err.message); } };
+}
+
+async function ideas() {
+  if (!state.me.access.allowed) return showPaywall();
+  const panel = openSheet(`<h1>What to eat next</h1><div class="center"><div class="spinner"></div><p class="muted">Looking at today's protein, fiber and how you feel…</p></div>`);
+  try {
+    const r = await api("/ideas", { body: { day: state.day } });
+    panel.innerHTML = `<div class="grab"></div><h1>What to eat next</h1>${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
+      <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p>${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
+      <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button class="ghost" data-close>Close</button>`;
+    state.me = await api("/me");
+  } catch (e) { if (!e.quiet) panel.innerHTML = `<div class="grab"></div><p class="err">${esc(e.message)}</p><button data-close>OK</button>`; }
+}
+
+// ---------- History ----------
+async function history() {
+  screen.innerHTML = `<h1>History</h1><div class="spinner"></div>`;
+  const to = localDay(), from = addDays(to, -13);
+  let r;
+  try { r = await api(`/summary?from=${from}&to=${to}`); } catch (e) { screen.innerHTML = `<h1>History</h1><p class="err">${esc(e.message)}</p>`; return; }
+  const g = r.goals, max = Math.max(g.protein, ...r.days.map((d) => d.protein_g)) || 1;
+  const hit = r.days.filter((d) => d.protein_g >= g.protein).length;
+  screen.innerHTML = `<h1>History</h1>
+    <div class="card"><b>Protein, last 14 days</b><p class="small muted">Goal hit on ${hit} of 14 days</p>
+      <div class="bars">${r.days.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%" title="${d.day}: ${d.protein_g} g"></div>`).join("")}</div>
+      <div class="bars-x">${r.days.map((d) => `<span>${+d.day.slice(8)}</span>`).join("")}</div></div>
+    <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Fiber</th><th>Water</th><th></th></tr>
+      ${r.days.slice().reverse().map((d) => `<tr><td>${dayLabel(d.day)}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.fiber_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? "💉" : ""}${Object.keys(d.symptoms).length ? " ⚠︎" : ""}</td></tr>`).join("")}</table></div>
+    <button class="big" id="doc">Summary for my doctor</button>`;
+  $("#doc").onclick = async () => {
+    const text = doctorSummary(r.days, g, state.me.medication);
+    const panel = openSheet(`<h1>Summary for your doctor</h1><textarea rows="9" readonly>${esc(text)}</textarea><button class="big" id="share" style="margin-top:10px">Share or copy</button>`);
+    panel.querySelector("#share").onclick = async () => {
+      try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("Copied"); } } catch {}
+    };
+  };
+}
+
+// ---------- Settings ----------
+function settings() {
+  const me = state.me, a = me.access;
+  screen.innerHTML = `<h1>Settings</h1>
+    <div class="card"><b>${esc(me.email)}</b><p class="small muted">${!CFG.rcKey ? "Test build: everything unlocked" : a.subscribed ? "Pro: active" : `${a.freeChecksLeft} free checks left`}</p>
+      ${a.subscribed ? `<button class="ghost small" id="manage">Manage subscription</button>` : `<button class="small" id="sub">Start free week</button>`}
+      ${native && CFG.rcKey ? `<button class="link small" id="restore">Restore purchase</button>` : ""}</div>
+    <form id="g" class="card">${goalsForm(me)}<p class="err" id="err"></p><button style="margin-top:12px">Save goals</button></form>
+    <div class="card"><a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a> · <a href="${CFG.site}/terms" target="_blank">Terms of Use</a></div>
+    <button class="ghost" id="out">Log out</button>
+    <button class="danger" id="delete" style="margin-top:10px">Delete my account</button>
+    <p class="legal center">${esc(CFG.brand)} is a food tracker, not medical advice.</p>`;
+  $("#sub")?.addEventListener("click", showPaywall);
+  $("#restore")?.addEventListener("click", restore);
+  $("#manage")?.addEventListener("click", () => { location.href = "itms-apps://apps.apple.com/account/subscriptions"; });
+  $("#g").onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api("/me", { method: "PUT", body: readGoals(e.target) }); await loadMe(); toast("Goals saved"); } catch (err) { $("#err").textContent = err.message; }
+  };
+  $("#out").onclick = () => signOut(false);
+  $("#delete").onclick = () => {
+    const panel = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
+      ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings → your name → Subscriptions so you aren't charged again.</p>` : ""}
+      <button class="danger" id="confirm">Delete everything</button>`);
+    panel.querySelector("#confirm").onclick = async () => {
+      try { await api("/account", { method: "DELETE" }); closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { toast(err.message); }
+    };
+  };
+}
+
+// ---------- start ----------
+(async function start() {
+  state.token = await store.get("token");
+  if (!state.token) return welcome();
+  try { await loadMe(); render(); } catch { welcome(); }
+  // Coming back to the app on a new day jumps to the new day.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && state.me && state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }
+  });
+})();

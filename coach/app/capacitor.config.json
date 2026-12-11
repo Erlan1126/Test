@@ -1,0 +1,10 @@
+{
+  "appId": "com.erlenco.fuel",
+  "appName": "Fuel",
+  "webDir": "www",
+  "backgroundColor": "#f5f8f6",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f5f8f6"
+  }
+}

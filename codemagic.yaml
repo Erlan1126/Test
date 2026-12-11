@@ -41,3 +41,46 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: false
+
+  # GLP-1 meal coach (Erlen & Co.), working name "Fuel". Lives in coach/app. Same
+  # "App Store Connect key" integration. Before the first run: register the bundle id
+  # and create the app in App Store Connect (coach/README.md, "First TestFlight build").
+  glp-coach-ios:
+    name: GLP-1 meal coach iPhone app → TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    working_directory: coach/app
+    integrations:
+      app_store_connect: App Store Connect key
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.erlenco.fuel
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Install and copy the screens into the iPhone project
+        script: |
+          npm ci
+          npm test
+          npx cap sync ios
+      - name: Set up code signing
+        script: xcode-project use-profiles --project "ios/App/App.xcodeproj"
+      - name: Give each build a new number (date-based, always goes up)
+        script: |
+          cd ios/App
+          agvtool new-version -all $(date -u +%y%m%d%H%M)
+      - name: Build the app
+        script: |
+          xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App" || {
+            echo "===== Xcode errors ====="
+            grep -hE "error:|requires a provisioning profile|doesn't (include|support)|entitlement" /tmp/xcodebuild_logs/*.log | sort -u | head -40
+            exit 1
+          }
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - coach/app/build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>Fuel</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <main id="screen" aria-live="polite"></main>
+  <nav id="tabs" hidden>
+    <button data-tab="today" aria-label="Today"><span class="ico">◎</span>Today</button>
+    <button data-tab="history" aria-label="History"><span class="ico">▤</span>History</button>
+    <button data-tab="settings" aria-label="Settings"><span class="ico">⚙</span>Settings</button>
+  </nav>
+  <div id="sheet" class="sheet" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
