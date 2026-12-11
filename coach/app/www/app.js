@@ -5,7 +5,9 @@ import { esc, localDay, addDays, dayLabel, ring, SYMPTOMS, MEDICATIONS, nextLeve
 const CFG = window.APP_CONFIG;
 const Cap = window.Capacitor;
 const native = Boolean(Cap?.isNativePlatform?.());
-const P = (native && Cap.Plugins) || {};
+// Native plugins by name. registerPlugin works without a bundler, so the plugin's own JS isn't needed.
+const plugin = (name) => (Cap?.registerPlugin ? Cap.registerPlugin(name) : Cap?.Plugins?.[name]);
+const P = native ? { Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases") } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
 
@@ -242,16 +244,38 @@ async function rateSymptom(name) {
 // Photo → shrink to 1024px JPEG on the phone → server → AI.
 async function snapMeal() {
   if (!state.me.access.allowed) return showPaywall();
+  if (!native) { const b64 = await pickFileInBrowser().catch(() => null); if (b64) await sendMeal({ image: b64 }, "Reading your plate…"); return; }
+  const panel = openSheet(`<h1>Add a meal</h1>
+    <button class="big" id="cam">📷 Take a photo</button>
+    <button class="ghost" id="lib" style="margin-top:10px">Choose from photos</button>`);
+  panel.querySelector("#cam").onclick = () => { closeSheet(); capture("camera"); };
+  panel.querySelector("#lib").onclick = () => { closeSheet(); capture("photos"); };
+}
+
+async function capture(source) {
+  const opts = { quality: 70, targetWidth: 1024, targetHeight: 1024, correctOrientation: true };
   let b64;
   try {
-    if (P.Camera) {
-      const photo = await P.Camera.getPhoto({ quality: 70, width: 1024, height: 1024, resultType: "base64", source: "PROMPT", correctOrientation: true,
-        promptLabelHeader: "Add a meal", promptLabelPhoto: "Choose from photos", promptLabelPicture: "Take a photo" });
+    const perm = await P.Camera.requestPermissions({ permissions: [source] }).catch(() => null);
+    const st = perm?.[source];
+    if (st === "denied") return toast(`Sately can't use your ${source === "camera" ? "camera" : "photos"}. Turn it on in Settings → Sately.`);
+    let path;
+    if (source === "camera") path = (await P.Camera.takePhoto(opts)).webPath;
+    else path = (await P.Camera.chooseFromGallery({ ...opts, mediaType: 0, limit: 1, allowMultipleSelection: false })).results?.[0]?.webPath;
+    if (!path) return;
+    b64 = await shrink(path);
+  } catch (e) {
+    if (/cancel/i.test(e?.message || "")) return;
+    // Older plugin builds: fall back to the classic call.
+    try {
+      const photo = await P.Camera.getPhoto({ quality: 70, width: 1024, height: 1024, resultType: "base64", source: source === "camera" ? "CAMERA" : "PHOTOS", correctOrientation: true });
       b64 = await shrink(`data:image/${photo.format || "jpeg"};base64,${photo.base64String}`);
-    } else b64 = await pickFileInBrowser();
-  } catch (e) { if (!/cancel/i.test(e?.message || "")) toast("Couldn't open the camera. Check Settings → Privacy → Camera."); return; }
-  if (!b64) return;
-  await sendMeal({ image: b64 }, "Reading your plate…");
+    } catch (e2) {
+      if (!/cancel/i.test(e2?.message || "")) toast(`Couldn't open the ${source === "camera" ? "camera" : "photos"}: ${e2?.message || e?.message || "unknown error"}`);
+      return;
+    }
+  }
+  if (b64) await sendMeal({ image: b64 }, "Reading your plate…");
 }
 
 function pickFileInBrowser() {
