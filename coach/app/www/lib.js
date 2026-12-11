@@ -91,20 +91,53 @@ const daysBetween = (a, b) => {
 };
 
 /**
- * The 7 days of the current shot week. With a shot in the last 7 days the week starts on
- * that shot day; otherwise it starts today and `due` is true (no shot logged this week).
+ * How often the dose is due. `{ every: N }` = every N days (7 = weekly, the default);
+ * `{ weekdays: [1, 4] }` = on chosen weekdays (0 = Sunday). Bad input falls back to weekly.
  */
-export function shotWeek(lastShotDay, today = localDay()) {
+export function normSchedule(s) {
+  const wd = Array.isArray(s?.weekdays) ? [...new Set(s.weekdays.map(Number).filter((d) => d >= 0 && d <= 6))].sort() : [];
+  if (wd.length) return { weekdays: wd };
+  const n = Math.round(Number(s?.every));
+  return { every: n >= 1 && n <= 28 ? n : 7 };
+}
+
+const weekdayOf = (day) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d).getDay(); };
+
+/** The day the next dose is due after `lastShotDay` (or today when there is none). */
+export function nextDueDay(lastShotDay, schedule, today = localDay()) {
+  const s = normSchedule(schedule);
+  if (!lastShotDay) return today;
+  if (s.every) return addDays(lastShotDay, s.every);
+  for (let i = 1; i <= 7; i++) { const d = addDays(lastShotDay, i); if (s.weekdays.includes(weekdayOf(d))) return d; }
+  return addDays(lastShotDay, 7);
+}
+
+/** "Weekly", "Every 10 days", "Mon and Thu". */
+export function scheduleLabel(schedule) {
+  const s = normSchedule(schedule);
+  if (s.weekdays) {
+    const n = s.weekdays.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]);
+    return n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0];
+  }
+  return s.every === 7 ? "Weekly" : s.every === 1 ? "Daily" : `Every ${s.every} days`;
+}
+
+/**
+ * The 7 days shown in the shot strip. With a dose logged that is not yet overdue, the strip
+ * starts on that dose day; otherwise it starts today and `due` is true. `next` marks the
+ * day the next dose is due when it falls inside the strip.
+ */
+export function shotWeek(lastShotDay, today = localDay(), schedule) {
+  const nextDue = nextDueDay(lastShotDay, schedule, today);
   const since = lastShotDay ? daysBetween(lastShotDay, today) : Infinity;
-  const inWeek = since >= 0 && since < 7;
-  const start = inWeek ? lastShotDay : today;
+  const inCycle = since >= 0 && today < nextDue;
+  const start = inCycle && since < 7 ? lastShotDay : today;
   const letters = ["S", "M", "T", "W", "T", "F", "S"];
   const days = [...Array(7)].map((_, i) => {
     const day = addDays(start, i);
-    const [y, m, d] = day.split("-").map(Number);
-    return { day, letter: letters[new Date(y, m - 1, d).getDay()], n: i + 1, shot: inWeek && i === 0, today: day === today };
+    return { day, letter: letters[weekdayOf(day)], n: i + 1, shot: inCycle && day === lastShotDay, next: inCycle && day === nextDue, today: day === today };
   });
-  return { days, dayOfWeek: inWeek ? since + 1 : 0, due: !inWeek, since: lastShotDay ? since : null };
+  return { days, dayOfWeek: inCycle ? since + 1 : 0, due: !inCycle, since: lastShotDay ? since : null, nextDue };
 }
 
 /** Every day the protein goal was hit, kept on the phone so growth never shrinks. */
@@ -513,3 +546,36 @@ export function textPdf(title, body, opts = {}) {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return out;
 }
+
+// ---------- Sately 5: the one focus on Today, the shot-week check-in, gentle mode ----------
+/** Easy protein, gentle picks first (cool, soft, small) for queasy or rough days. */
+const GENTLE = ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "Bone broth, 1 cup", "2 boiled eggs"];
+export const gentleFirst = (list) => [...list].sort((a, b) => (GENTLE.includes(b.name) ? 1 : 0) - (GENTLE.includes(a.name) ? 1 : 0) || GENTLE.indexOf(a.name) - GENTLE.indexOf(b.name));
+
+/**
+ * Today's one focus: the first rule that matches (spec 07, section C). Returns
+ * `{ key, text, act }` where act is "shot" | "easy" | "meal" | "strength" | null.
+ * `skip` lists focus keys the setup checklist already covers.
+ */
+export function focusFor({ isToday = true, shotDue = false, shotLogged = false, gentle = false, pillWaitMin = 0, roughDay = false, roughDays = [], dayOfWeek = 0,
+  protein = 0, goal = 0, perMeal = 30, mealsCount = 0, strengthWeek = 0, weekday = 1, hour = 12, skip = [] } = {}) {
+  if (!isToday) return null;
+  const list = [
+    [shotDue && !shotLogged, "shot", "It's shot day. Log it when it's done.", "shot"],
+    [gentle, "gentle", "Go gentle: small, cool, high-protein bites and steady sips.", "easy"],
+    [pillWaitMin > 0, "pill", `${pillWaitMin} min until you can eat. Start with protein after.`, null],
+    [roughDay, "rough", (() => { const l = roughDays.length ? roughDays : [dayOfWeek].filter(Boolean);
+      return `${l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`} to be harder. Keep easy protein close.`; })(), null],
+    [goal > 0 && protein < goal * 0.25 && hour >= 14 && mealsCount > 0, "low", `You're at ${Math.round(protein)} of ${goal} g. A shake or yogurt gets you 20 to 30 g fast.`, "meal"],
+    [!mealsCount, "first", `Start with protein at your first meal, about ${perMeal} g.`, "meal"],
+    [strengthWeek === 0 && (weekday >= 4 || weekday === 0), "strength", "One short strength session this week protects muscle.", "strength"],
+    [goal > 0 && protein < goal, "left", `${Math.ceil(goal - protein)} g to go. Aim for about ${perMeal} g at your next meal.`, null],
+    [true, "done", "Protein goal reached. Water and an early night are your focus now.", null],
+  ];
+  const hit = list.find(([on, key]) => on && !skip.includes(key));
+  return { key: hit[1], text: hit[2], act: hit[3] };
+}
+
+/** When the shot-week check-in asks: injectables on days 2 to 4 of the shot week (shot day +1 to +3). */
+export const checkinDue = ({ pill = false, dayOfWeek = 0, pillDays = 0, gentleBefore = false }) =>
+  pill ? pillDays <= 14 || gentleBefore : dayOfWeek >= 2 && dayOfWeek <= 4;

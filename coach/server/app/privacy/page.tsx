@@ -17,8 +17,12 @@ export default function Privacy() {
       <h2>How the app is used</h2>
       <p>To make the app better we count steps like opening the app, finishing setup, seeing the subscription screen and logging a meal. These counts go only to our own server, tied to a random ID made on your phone (and to your account once you sign in). They never include what you ate, your weight, your medicine or anything you type, and we use no outside analytics or advertising company.</p>
       <p>For each AI request we also keep its size, cost, speed and whether it worked, so we can keep the service fast and affordable. Not the photo or the words.</p>
-      <h2>Feedback</h2>
-      <p>If you send feedback or answer the in-app survey, we keep what you write and any screenshot you attach, only for our team, and delete it with your account.</p>
+      <h2>Barcode lookups</h2>
+      <p>When you scan a barcode, only the barcode number is sent to Open Food Facts, a free public food database, to look up the product. Nothing about you is sent with it.</p>
+      <h2>Feedback and surveys</h2>
+      <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
+      <h2>Progress photos</h2>
+      <p>Progress photos stay on your phone. They are never uploaded.</p>
       <h2>Apple Health</h2>
       <p>Apple Health is off unless you turn it on in the app. If you do, Sately saves the weights you log to Apple Health, and reads your weight and strength workouts from it to fill in days you didn't log. Those entries are stored with your other logs. Data from Apple Health is never used for advertising or marketing, never sold, and never shared with anyone. You can turn it off in the app or in the Health app at any time.</p>
       <h2>Your data, your copy</h2>
@@ -30,7 +34,7 @@ export default function Privacy() {
       <h2>Security and backups</h2>
       <p>Everything travels encrypted (HTTPS) and is stored encrypted by our database provider. Each night we save an encrypted backup so your log survives a mistake or outage. Backups are kept for 35 days and then deleted.</p>
       <h2>Deleting your data</h2>
-      <p>In the app: Settings, then Delete account. Your account and every log are deleted right away from the live service, and drop out of the encrypted backups within 35 days.</p>
+      <p>In the app: the You tab, then Delete account. Your account, every log and any feedback you sent are deleted right away from the live service, and drop out of the encrypted backups within 35 days.</p>
       <h2>Contact</h2>
       <p>Questions: use the contact link on the App Store page.</p>
     </main>

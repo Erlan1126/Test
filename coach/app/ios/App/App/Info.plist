@@ -27,13 +27,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo of your meal so Sately can estimate its protein, fiber and calories.</string>
+	<string>Take a photo of a meal so Sately can estimate its protein, fiber and calories, or a progress photo that stays on this phone.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Sately reads your weight and strength workouts from Apple Health so your trend and muscle check-ins fill in on their own.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Sately saves the weight you log to Apple Health so it stays in one place.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a meal photo so Sately can estimate its protein, fiber and calories.</string>
+	<string>Choose a meal photo for Sately to estimate, a progress photo that stays on this phone, or a screenshot to attach to feedback.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

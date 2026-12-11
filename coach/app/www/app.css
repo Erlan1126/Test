@@ -459,6 +459,32 @@ button.icon:after,.daybar button:after{content:none}
 .water-row .meter{flex:1;margin:0}
 p a,.legal a,.small a,label a{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px}
 
+/* ---------- 14. Sately 5: focus card, setup checklist, check-in ---------- */
+.eyebrow{display:block;font-size:var(--t-footnote);font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.02em}
+.focus{padding:var(--s4) var(--s4) var(--s4)}
+.focus-text{font-size:var(--t-body);font-weight:600;line-height:1.35;color:var(--ink);margin:var(--s1) 0 0;transition:opacity var(--d-fast) var(--ease)}
+.focus button.small{margin-top:var(--s3)}
+.checklist .meter{margin:var(--s2) 0 var(--s2)}
+.steps-list{list-style:none;margin:0;padding:0}
+.steps-list li{border-top:.5px solid var(--sep)}
+.steps-list li:first-child{border-top:0}
+.steps-list li,.steps-list li>button{display:flex;align-items:center;gap:var(--s3);min-height:52px;width:100%}
+.steps-list li>button{background:none;color:var(--ink);font-weight:400;padding:var(--s2) 0;border-radius:0;text-align:left;justify-content:flex-start}
+.steps-list .grow1{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.steps-list small{font-size:var(--t-footnote);color:var(--ink-2)}
+.steps-list .chev{color:var(--ink-3)}
+.tick{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink-3);color:var(--on-accent);transition:background-color var(--d-fast) var(--ease)}
+.steps-list li.done .tick{background:var(--accent);box-shadow:none}
+.steps-list li.done .grow1{color:var(--ink-2)}
+.daybar .date .pill{text-transform:none;letter-spacing:0;margin-left:6px;vertical-align:1px}
+button.toggle{background:none;color:var(--ink);font-weight:400;border-radius:0;padding:var(--s2) 0;min-height:52px;width:100%;justify-content:space-between;text-align:left}
+.card>button.toggle{border-top:.5px solid var(--sep)}
+.panel .seg{margin:var(--s4) 0 var(--s5)}
+button.toggle:active{transform:none;opacity:.6}
+button.toggle .chev{color:var(--ink-3);width:16px;height:16px}
+.checkin{margin-top:var(--s5)}
+.checkin .feel-label{margin-top:0}
+
 /* screen change: one quiet fade, no stagger, no movement */
 main>*{animation:fade var(--d-base) var(--ease-out) both}
 

@@ -63,3 +63,43 @@ test("week summary only from real data, no greeting", () => {
   assert.equal(l.lines[0], "Protein goal on 5 of 7 days"); assert.match(l.lines.join(" "), /1 strength session/); assert.match(l.lines.join(" "), /Side effects on 1 day\./);
   assert.equal(l.greeting, undefined);
 });
+
+import { normSchedule, nextDueDay, scheduleLabel } from "../www/lib.js";
+test("dose schedules: every N days and chosen weekdays", () => {
+  assert.deepEqual(normSchedule(undefined), { every: 7 });
+  assert.deepEqual(normSchedule({ every: 0 }), { every: 7 });
+  assert.deepEqual(normSchedule({ weekdays: [4, 1, 1, 9] }), { weekdays: [1, 4] });
+  assert.equal(nextDueDay("2026-12-08", { every: 10 }), "2026-12-18");
+  assert.equal(nextDueDay(null, { every: 10 }, "2026-12-11"), "2026-12-11");
+  // 2026-12-07 is a Monday: Mon/Thu schedule -> Thursday the 10th, then Monday the 14th.
+  assert.equal(nextDueDay("2026-12-07", { weekdays: [1, 4] }), "2026-12-10");
+  assert.equal(nextDueDay("2026-12-10", { weekdays: [1, 4] }), "2026-12-14");
+  assert.equal(scheduleLabel({ weekdays: [1, 4] }), "Mon and Thu");
+  assert.equal(scheduleLabel({}), "Weekly");
+  assert.equal(scheduleLabel({ every: 10 }), "Every 10 days");
+  const twice = shotWeek("2026-12-07", "2026-12-09", { weekdays: [1, 4] });
+  assert.equal(twice.due, false); assert.equal(twice.nextDue, "2026-12-10");
+  assert.equal(twice.days.find((d) => d.next).day, "2026-12-10");
+  assert.equal(shotWeek("2026-12-07", "2026-12-10", { weekdays: [1, 4] }).due, true);
+  const ten = shotWeek("2026-12-01", "2026-12-09", { every: 10 });
+  assert.equal(ten.due, false); assert.equal(ten.dayOfWeek, 9); assert.equal(ten.days[0].day, "2026-12-09");
+  assert.equal(shotWeek("2026-12-01", "2026-12-11", { every: 10 }).due, true);
+});
+
+import { focusFor, checkinDue, gentleFirst, EASY_PROTEIN } from "../www/lib.js";
+test("Today's focus: first matching rule, checklist skips", () => {
+  assert.equal(focusFor({ shotDue: true, gentle: true }).key, "shot");
+  assert.equal(focusFor({ shotDue: true, shotLogged: true, gentle: true }).act, "easy");
+  assert.match(focusFor({ pillWaitMin: 24, goal: 110 }).text, /^24 min/);
+  assert.match(focusFor({ roughDay: true, roughDays: [2, 3], goal: 110 }).text, /^Days 2 and 3 after/);
+  assert.equal(focusFor({ goal: 110, protein: 22, mealsCount: 1, hour: 15 }).text, "You're at 22 of 110 g. A shake or yogurt gets you 20 to 30 g fast.");
+  assert.equal(focusFor({ goal: 110, mealsCount: 0, perMeal: 30 }).key, "first");
+  assert.equal(focusFor({ goal: 110, mealsCount: 0, skip: ["first"], weekday: 2 }).key, "left");
+  assert.equal(focusFor({ goal: 110, protein: 60, mealsCount: 2, strengthWeek: 0, weekday: 4 }).act, "strength");
+  assert.equal(focusFor({ goal: 110, protein: 60, mealsCount: 2, strengthWeek: 1, weekday: 4, perMeal: 30 }).text, "50 g to go. Aim for about 30 g at your next meal.");
+  assert.equal(focusFor({ goal: 110, protein: 120, mealsCount: 3, strengthWeek: 2 }).key, "done");
+  assert.equal(focusFor({ isToday: false }), null);
+  assert.equal(checkinDue({ dayOfWeek: 1 }), false); assert.equal(checkinDue({ dayOfWeek: 3 }), true); assert.equal(checkinDue({ dayOfWeek: 5 }), false);
+  assert.equal(checkinDue({ pill: true, pillDays: 20 }), false); assert.equal(checkinDue({ pill: true, pillDays: 20, gentleBefore: true }), true);
+  assert.deepEqual(gentleFirst(EASY_PROTEIN).slice(0, 5).map((f) => f.name), ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "Bone broth, 1 cup", "2 boiled eggs"]);
+});
