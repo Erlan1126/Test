@@ -33,10 +33,12 @@ export const UI = {
   typeMeal: (p: Page) => p.locator("#screen").getByRole("button", { name: /type a meal|type it/i }),
   whatToEat: (p: Page) => p.locator("#screen").getByRole("button", { name: /what to eat|meal ideas/i }),
   addWater: (p: Page) => p.locator("#screen").getByRole("button", { name: /add 8 (ounces|oz)/i }).first(),
-  logShot: (p: Page) => p.locator("#screen").getByRole("button", { name: /log shot/i }),
+  logShot: (p: Page) => p.locator("#screen").getByRole("button", { name: /log shot/i }).last(), // the focus card can say "Log shot" too
   mealsList: (p: Page) => p.locator("#meals"),
   editMeal: (p: Page, name: RegExp) => p.getByRole("button", { name: new RegExp(`edit .*${name.source}`, "i") }),
   freeChecksNote: (p: Page) => p.getByText(/free AI checks? left/i),
+  feeling: (p: Page, name: RegExp) => p.locator("#screen").getByRole("radio", { name }),
+  checklist: (p: Page) => p.locator("#checklist"),
   syncNote: (p: Page) => p.getByText(/saved on this phone/i).first(),
   // sheets
   sheet,
