@@ -29,6 +29,26 @@ test("logged offline: kept on the phone, shown as waiting, sent exactly once whe
   expect(day.meals, "easy protein sent once").toHaveLength(1);
 });
 
+test("closed mid-sync: the server saved it but the answer never reached the phone, and it is still not logged twice", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  const token = await tokenOf(page);
+  await offline(page);
+  await easyProtein(page).click();
+  await expect(UI.syncNote(page)).toBeVisible();
+  await online(page);
+  // The meal reaches the server, but the phone is closed before the answer comes back.
+  let reached!: () => void; const atServer = new Promise<void>((r) => (reached = r));
+  await page.route("**/api/meals", async (r) => { if (r.request().method() !== "POST") return r.continue(); await r.fetch().catch(() => {}); reached(); await new Promise(() => {}); });
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await atServer;
+  await page.unroute("**/api/meals");
+  await page.reload();
+  await expect(page.locator("#screen")).toContainText(/today/i);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(UI.syncNote(page)).toHaveCount(0, { timeout: 10_000 });
+  expect((await dayFor(token)).meals, "one meal on the server, not two").toHaveLength(1);
+});
+
 test("opening the app with no signal keeps you signed in", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await offline(page);

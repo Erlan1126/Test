@@ -8,6 +8,9 @@ const STUB = "http://127.0.0.1:4010";
 if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(BASE)) throw new Error("API tests only run against a local server.");
 
 const PW = "correct horse 42";
+// The local QA database, for checks the API can't show (what was stored, what was deleted). Local only.
+const DB = process.env.QA_DATABASE_URL || "postgres://postgres:postgres@127.0.0.1:5432/sately_qa";
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(DB)) throw new Error("API tests only read a local database.");
 const DAY = "2026-12-14";
 let n = 0;
 const mail = () => `api-${Date.now().toString(36)}-${n++}@example.com`;
@@ -41,7 +44,7 @@ test("signup, duplicate email, login, wrong password, logout", async () => {
 
 test("every private route needs a login", async () => {
   const routes = [["GET", `/me`], ["PUT", "/me"], ["GET", `/day?day=${DAY}`], ["POST", "/meals"], ["POST", "/logs"], ["POST", "/ideas"],
-    ["GET", `/summary?from=${DAY}&to=${DAY}`], ["DELETE", "/account"], ["DELETE", "/meals/00000000-0000-0000-0000-000000000000"], ["DELETE", "/logs/00000000-0000-0000-0000-000000000000"]];
+    ["GET", `/summary?from=${DAY}&to=${DAY}`], ["DELETE", "/account"], ["DELETE", "/meals/00000000-0000-0000-0000-000000000000"], ["DELETE", "/logs/00000000-0000-0000-0000-000000000000"], ["POST", "/feedback"]];
   for (const [method, path] of routes) {
     const r = await call(path, { method, body: method === "GET" || method === "DELETE" ? undefined : {}, token: undefined });
     assert.equal(r.status, 401, `${method} ${path} without a login gave ${r.status}`);
@@ -173,6 +176,45 @@ test("delete account removes the person and everything they logged", async () =>
   const again = await call("/auth/signup", { body: { email: u.email, password: PW } });
   assert.equal(again.status, 200, "the email can be used again");
   assert.equal((await call(`/day?day=${DAY}`, { token: again.data.token })).data.logs.length, 0, "old data is gone");
+});
+
+test("beta feedback and the day-3 survey: stored, checked, limited to 20 a day, private to the person", async () => {
+  const u = await user();
+  const bad = [
+    {}, { kind: "feedback", text: "   " }, { kind: "survey" }, { kind: "survey", answers: { easy: 9 } }, { kind: "survey", answers: { pay: "sure" } },
+    { kind: "feedback", text: "x".repeat(501) }, { kind: "feedback", text: "hi", image: "<script>" }, { kind: "feedback", text: "hi", image: "A".repeat(410_001) }, { kind: "spam", text: "hi" },
+  ];
+  for (const b of bad) {
+    const r = await call("/feedback", { token: u.token, body: b });
+    assert.equal(r.status, 400, `${JSON.stringify(b).slice(0, 80)} gave ${r.status}`);
+    assert.ok(r.data.error && !/zod|stack|sql/i.test(r.data.error), `human message, got ${JSON.stringify(r.data)}`);
+  }
+  const fb = await call("/feedback", { token: u.token, body: { kind: "feedback", text: "The water button is tiny", screen: "today", build: "2612111200", image: "/9j/4AAQ" } });
+  assert.equal(fb.status, 200, JSON.stringify(fb.data));
+  assert.match(fb.data.id, /^[0-9a-f-]{36}$/);
+  const sv = await call("/feedback", { token: u.token, body: { kind: "survey", answers: { easy: 4, numbers: "mostly", pay: "maybe", change: "Bigger text" } } });
+  assert.equal(sv.status, 200, JSON.stringify(sv.data));
+  // 2 sent; 18 more are fine, the 21st in a day is refused kindly, and another person is not affected.
+  for (let i = 0; i < 18; i++) assert.equal((await call("/feedback", { token: u.token, body: { text: `note ${i}` } })).status, 200);
+  const over = await call("/feedback", { token: u.token, body: { text: "one more" } });
+  assert.equal(over.status, 429);
+  assert.match(over.data.error || "", /tomorrow/i);
+  const other = await user();
+  assert.equal((await call("/feedback", { token: other.token, body: { text: "hello" } })).status, 200, "the limit is per person");
+  // Nothing can read feedback back through the API, and it goes with the account.
+  assert.notEqual((await call("/feedback", { method: "GET", token: u.token })).status, 200);
+  if (DB) {
+    const pg = (await import("pg")).default;
+    const c = new pg.Client({ connectionString: DB }); await c.connect();
+    try {
+      const count = async (id) => (await c.query("select count(*)::int as n from feedback where user_id = $1", [id])).rows[0].n;
+      assert.equal(await count(u.id), 20);
+      const row = (await c.query("select kind, screen, app_build, answers from feedback where user_id = $1 and kind = 'survey'", [u.id])).rows[0];
+      assert.deepEqual(row.answers, { easy: 4, numbers: "mostly", pay: "maybe", change: "Bigger text" });
+      assert.equal((await call("/account", { method: "DELETE", token: u.token })).status, 200);
+      assert.equal(await count(u.id), 0, "feedback is deleted with the account");
+    } finally { await c.end(); }
+  }
 });
 
 test("public pages load: privacy, terms, support", async () => {
