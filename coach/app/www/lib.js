@@ -40,24 +40,29 @@ export const nextLevel = (n) => (n >= 3 ? 0 : n + 1);
 
 /** Plain-text summary a user can paste into a message to their doctor. */
 export function doctorSummary(days, goals, medication, extra = {}) {
-  const logged = days.filter((d) => d.protein_g || d.water_oz || d.shot || Object.keys(d.symptoms).length);
-  if (!logged.length) return "No days logged in this period yet.";
-  const avg = (k) => Math.round(logged.reduce((s, d) => s + d[k], 0) / logged.length);
+  const any = days.filter((d) => d.protein_g || d.fiber_g || d.water_oz || d.shot || d.strength || Object.keys(d.symptoms || {}).length);
+  const w = extra.weight;
+  if (!any.length && !(w && w.count)) return "No days logged in this period yet.";
+  const from = days[0].day, to = days[days.length - 1].day;
+  // Each average uses only the days that have that kind of entry, with the count shown.
+  const avg = (k) => { const ds = days.filter((d) => d[k] > 0); return ds.length ? `${Math.round(ds.reduce((s, d) => s + d[k], 0) / ds.length)}` : null; };
+  const nFood = days.filter((d) => d.protein_g > 0).length, nWater = days.filter((d) => d.water_oz > 0).length;
   const sym = {};
-  for (const d of logged) for (const [k, v] of Object.entries(d.symptoms)) { sym[k] = sym[k] || [0, 0]; sym[k][0]++; sym[k][1] = Math.max(sym[k][1], v); }
+  for (const d of days) for (const [k, v] of Object.entries(d.symptoms || {})) { sym[k] = sym[k] || [0, 0]; sym[k][0]++; sym[k][1] = Math.max(sym[k][1], v); }
   const words = ["", "mild", "moderate", "bad"];
   const lines = [
-    `Food and symptom log, ${days[0].day} to ${days[days.length - 1].day} (${logged.length} day${logged.length === 1 ? "" : "s"} logged)${medication ? `. Medicine: ${medication}` : ""}.`,
-    `Average protein ${avg("protein_g")} g/day (goal ${goals.protein}), fiber ${avg("fiber_g")} g/day (goal ${goals.fiber}), water ${avg("water_oz")} oz/day (goal ${goals.water}).`,
-    `Shots logged: ${days.filter((d) => d.shot).map((d) => `${d.day}${d.shots?.[0] ? ` (${d.shots[0]})` : ""}`).join(", ") || "none"}.`,
-    `Side effects: ${Object.entries(sym).map(([k, [n, w]]) => `${k} on ${n} day${n > 1 ? "s" : ""} (worst: ${words[w]})`).join("; ") || "none logged"}.`,
+    `Food and symptom log, ${from} to ${to} (${any.length} day${any.length === 1 ? "" : "s"} with entries)${medication ? `. Medicine: ${medication}` : ""}.`,
+    nFood ? `Protein ${avg("protein_g")} g/day (goal ${goals.protein}) and fiber ${avg("fiber_g") ?? 0} g/day (goal ${goals.fiber}), averaged over the ${nFood} day${nFood === 1 ? "" : "s"} with food logged.` : "No food logged in this period.",
+    nWater ? `Water ${avg("water_oz")} oz/day (goal ${goals.water}) over ${nWater} day${nWater === 1 ? "" : "s"} with water logged.` : "No water logged in this period.",
+    `Doses logged: ${days.filter((d) => d.shot).map((d) => `${d.day}${d.shots?.[0] ? ` (${d.shots[0]})` : ""}`).join(", ") || "none"}.`,
+    `Side effects: ${Object.entries(sym).map(([k, [n, v]]) => `${k} on ${n} day${n > 1 ? "s" : ""} (worst: ${words[v] || "logged"})`).join("; ") || "none logged"}. Days without a check-in are not counted as symptom-free.`,
   ];
-  const w = extra.weight;
-  if (w && w.count > 1) lines.push(`Weight: ${w.start} lb on ${w.first} to ${w.latest} lb on ${w.last} (${w.lost >= 0 ? "down" : "up"} ${Math.abs(w.lost)} lb, ${Math.abs(w.pct)}%).`);
-  const st = days.reduce((n, d) => n + (d.strength || 0), 0);
-  if (st) lines.push(`Strength sessions: ${st}.`);
-  if (extra.pattern) lines.push(`Pattern: ${extra.pattern}`);
-  lines.push("Nutrition numbers are AI estimates from meal photos.");
+  if (w && w.count > 1) lines.push(`Weight: ${w.start} lb on ${w.first} to ${w.latest} lb on ${w.last} (${w.lost >= 0 ? "down" : "up"} ${Math.abs(w.lost)} lb, ${Math.abs(w.pct)}%, since the first weigh-in in Sately).`);
+  else if (w && w.count) lines.push(`Weight: latest ${w.latest} lb on ${w.last}.`);
+  const st = days.reduce((n, d) => n + (d.strength ? 1 : 0), 0);
+  if (st) lines.push(`Strength training on ${st} day${st === 1 ? "" : "s"}.`);
+  if (extra.pattern) lines.push(`Pattern (last 8 weeks): ${extra.pattern}`);
+  lines.push("Nutrition numbers are estimates: from AI photo or text checks, package labels, or typed in by the user.");
   return lines.join("\n");
 }
 
@@ -251,16 +256,19 @@ export function toCSV(days, weights = []) {
 }
 
 /** Half-life in days by medicine (FDA labels: semaglutide ~1 week, tirzepatide ~5 days). */
+export const knownDrug = (medication = "") => /ozempic|wegovy|semaglutide|mounjaro|zepbound|tirzepatide/i.test(medication) && !/pill|rybelsus|oral/i.test(medication);
 export function halfLife(medication = "") {
   if (/ozempic|wegovy|semaglutide/i.test(medication)) return 7;
   if (/mounjaro|zepbound|tirzepatide/i.test(medication)) return 5;
   return 6;
 }
 
-/** The number in a dose like "2.5 mg" (1 when there isn't one, so the curve still has a shape). */
+/** The milligrams in a dose like "2.5 mg" or ".5 mg"; null for units, clicks or no number. */
 export function doseNumber(label = "") {
-  const m = String(parseShot(label).dose || label).match(/(\d+(?:\.\d+)?)/);
-  return m ? Number(m[1]) : 1;
+  const txt = String(parseShot(label).dose || label);
+  if (/unit|click|\bu\b/i.test(txt)) return null; // syringe units or pen clicks are not milligrams
+  const m = txt.match(/(\d*\.?\d+)\s*mg/i) || txt.match(/(\d*\.\d+|\d+)/);
+  return m ? Number(m[1]) : null;
 }
 
 const dayNum = (day) => { const [y, m, d] = day.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
@@ -272,7 +280,11 @@ const dayNum = (day) => { const [y, m, d] = day.split("-").map(Number); return D
  */
 export function medLevels(shots, medication, from, to) {
   const hl = halfLife(medication), ka = Math.log(2) / 0.8, ke = Math.log(2) / hl;
-  const pts = shots.map((s) => ({ t: dayNum(s.day), dose: doseNumber(s.label) }));
+  if (!knownDrug(medication) || !shots.length) return [];
+  // Doses without a milligram number borrow the typical logged dose, so timing still shapes the curve.
+  const known = shots.map((s) => doseNumber(s.label)).filter((d) => d > 0).sort((a, b) => a - b);
+  const typical = known.length ? known[Math.floor(known.length / 2)] : 1;
+  const pts = shots.map((s) => ({ t: dayNum(s.day), dose: doseNumber(s.label) || typical }));
   const out = [];
   for (let t = dayNum(from), end = dayNum(to); t <= end && out.length < 200; t += 0.5) {
     let v = 0;
@@ -412,8 +424,8 @@ export function mergeDays(days, items) {
 }
 
 /** Workout types from Apple Health that count as a strength (muscle shield) session. */
-export const STRENGTH_WORKOUTS = new Set(["traditionalStrengthTraining", "functionalStrengthTraining", "strengthTraining", "weightlifting",
-  "coreTraining", "crossTraining", "highIntensityIntervalTraining", "pilates", "calisthenics", "bootCamp", "barre"]);
+// Only types that are resistance work by definition; mixed cardio types (HIIT, boot camp, barre, cross training) are left out.
+export const STRENGTH_WORKOUTS = new Set(["traditionalStrengthTraining", "functionalStrengthTraining", "strengthTraining", "weightlifting", "calisthenics"]);
 
 /**
  * What to bring in from Apple Health: the last weight of each day Sately has no weight for, and one
@@ -473,21 +485,24 @@ export function offFood(p, servings = 1) {
   const num = (v) => (v === undefined || v === null || v === "" || isNaN(+v) ? null : +v);
   const name = [String(p.brands || "").split(",")[0].trim(), String(p.product_name || p.generic_name || "").trim()].filter(Boolean).join(" ").slice(0, 80) || "Scanned food";
   const sq = num(p.serving_quantity);
-  let per, protein, fiber, kcal;
-  if (num(n.proteins_serving) !== null || num(n["energy-kcal_serving"]) !== null) {
-    per = p.serving_size ? `1 serving (${p.serving_size})` : "1 serving";
-    protein = num(n.proteins_serving); fiber = num(n.fiber_serving); kcal = num(n["energy-kcal_serving"]);
-  } else if (sq && (num(n.proteins_100g) !== null || num(n["energy-kcal_100g"]) !== null)) {
-    per = `1 serving (${p.serving_size || `${sq} g`})`;
-    const k = sq / 100;
-    protein = num(n.proteins_100g) * k; fiber = (num(n.fiber_100g) ?? 0) * k; kcal = (num(n["energy-kcal_100g"]) ?? 0) * k;
-  } else if (num(n.proteins_100g) !== null || num(n["energy-kcal_100g"]) !== null) {
-    per = "100 g";
-    protein = num(n.proteins_100g); fiber = num(n.fiber_100g); kcal = num(n["energy-kcal_100g"]);
-  } else return { name, per: null };
+  const keys = { protein_g: "proteins", fiber_g: "fiber", calories: "energy-kcal" };
+  const hasServing = Object.values(keys).some((k) => num(n[`${k}_serving`]) !== null);
+  const has100 = Object.values(keys).some((k) => num(n[`${k}_100g`]) !== null);
+  if (!hasServing && !has100) return { name, per: null };
+  // Per serving when the label gives one, else per 100 g. Each nutrient picks its own source.
+  const bySrv = hasServing || (sq && has100);
+  const per = bySrv ? (p.serving_size ? `1 serving (${p.serving_size})` : sq ? `1 serving (${sq} g)` : "1 serving") : "100 g";
   const s = Math.max(0.25, Math.min(10, +servings || 1));
-  const r1 = (x) => Math.round((x ?? 0) * s * 10) / 10;
-  return { name, per, protein_g: r1(protein), fiber_g: r1(fiber), calories: Math.round((kcal ?? 0) * s) };
+  const out = { name, per, missing: [] };
+  for (const [field, k] of Object.entries(keys)) {
+    const srv = num(n[`${k}_serving`]), h = num(n[`${k}_100g`]);
+    let v = null;
+    if (bySrv) v = srv !== null ? srv : h !== null && sq ? (h * sq) / 100 : null;
+    else v = h;
+    if (v === null) { out.missing.push(field); v = 0; }
+    out[field] = field === "calories" ? Math.round(v * s) : Math.round(v * s * 10) / 10;
+  }
+  return out;
 }
 
 // Progress photos: a small index kept on the phone (the pictures never leave it).

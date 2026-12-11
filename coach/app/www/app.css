@@ -20,7 +20,7 @@ button.ghost{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
 button.link{background:none;color:var(--accent-ink);padding:8px;width:auto;display:inline;box-shadow:none}
 button.small{padding:9px 14px;width:auto;display:inline-block;font-size:.9rem;border-radius:14px}
 button.danger{background:var(--surface);color:var(--bad);box-shadow:0 3px 0 #f6d3da}
-button.purple{background:var(--accent);box-shadow:0 4px 0 #5b4bb5}
+button.purple{background:#6c4cf0;color:#fff;box-shadow:0 4px 0 #4f37b8}
 button:disabled{opacity:.5}
 label{display:block;font-weight:800;font-size:.92rem;margin:14px 0 5px}
 input,select,textarea{width:100%;font:inherit;font-weight:600;padding:14px;border:2px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink)}
@@ -202,7 +202,7 @@ nav#tabs button{transition:color .2s,background .25s}
     --hint-bg:#143224;--hint-ink:#8be0ae;--warn-bg:#3a2414;--warn-ink:#ffb27a;--garden:#211b40;--garden-hit:#3a2034;--garden-some:#16302a;--badge:#221c42;
     --buddy:linear-gradient(160deg,#2a2253,#1b1636);--done:linear-gradient(160deg,#173326,#1a2a2a);--done-edge:#0a0818;
     --glass:rgba(29,24,56,.72);--glass-edge:rgba(255,255,255,.08);--skel:#1f1a3c;--skel-hi:#2a2450}
-  button.purple{box-shadow:0 4px 0 #4a3a9e;color:#fff}
+  button.purple{background:#6c4cf0;box-shadow:0 4px 0 #3f2d96;color:#fff}
   button.danger{box-shadow:0 3px 0 #3a1520}
   .bubble{color:var(--ink)}
   .badge.on{color:var(--ink)}

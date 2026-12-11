@@ -16,7 +16,10 @@ test("half-life by medicine", () => {
 });
 test("dose number", () => {
   assert.equal(doseNumber("2.5 mg · Left belly"), 2.5);
-  assert.equal(doseNumber("Left belly"), 1);
+  assert.equal(doseNumber("Left belly"), null);
+  assert.equal(doseNumber(".5 mg"), 0.5);
+  assert.equal(doseNumber("20 units"), null);
+  assert.deepEqual(medLevels([{ day: "2026-12-01", label: "1 mg" }], "Other", "2026-12-01", "2026-12-08"), []);
 });
 test("medicine level rises after a shot and falls later", () => {
   const lv = medLevels([{ day: "2026-12-01", label: "5 mg" }], "Zepbound", "2026-12-01", "2026-12-15");
@@ -24,7 +27,7 @@ test("medicine level rises after a shot and falls later", () => {
   const peak = lv.findIndex((p) => p.v === 1);
   assert.ok(peak > 0 && peak <= 6, `peak at ${peak}`);
   assert.ok(lv[lv.length - 1].v < 0.3);
-  assert.deepEqual(medLevels([], "Ozempic", "2026-12-01", "2026-12-02").map((p) => p.v), [0, 0, 0]);
+  assert.deepEqual(medLevels([], "Ozempic", "2026-12-01", "2026-12-02"), []);
 });
 test("cycle pattern needs two weeks and repeats", () => {
   const days = [];
@@ -62,7 +65,7 @@ test("doctor summary adds weight and strength", () => {
   const s = doctorSummary([{ day: "2026-12-10", protein_g: 80, fiber_g: 10, water_oz: 40, shot: false, symptoms: {}, strength: 1 }], { protein: 90, fiber: 25, water: 64 }, "Ozempic",
     { weight: { count: 2, start: 200, first: "2026-11-01", latest: 190, last: "2026-12-01", lost: 10, pct: 5 } });
   assert.match(s, /down 10 lb, 5%/);
-  assert.match(s, /Strength sessions: 1/);
+  assert.match(s, /Strength training on 1 day/);
 });
 import { dayTotals, mergeDays, sproutSays } from "../www/lib.js";
 test("client day totals match the server's", () => {
@@ -155,9 +158,13 @@ test("usuals: remember, star, order, cap", () => {
 import { offFood } from "../www/lib.js";
 test("Open Food Facts product to numbers", () => {
   const yog = { product_name: "Greek Yogurt", brands: "Fage, Total", serving_size: "170 g", serving_quantity: 170, nutriments: { proteins_100g: 10.3, fiber_100g: 0, "energy-kcal_100g": 54 } };
-  assert.deepEqual(offFood(yog), { name: "Fage Greek Yogurt", per: "1 serving (170 g)", protein_g: 17.5, fiber_g: 0, calories: 92 });
+  assert.deepEqual(offFood(yog), { name: "Fage Greek Yogurt", per: "1 serving (170 g)", missing: [], protein_g: 17.5, fiber_g: 0, calories: 92 });
   const bar = { product_name: "Protein bar", serving_size: "1 bar (60 g)", nutriments: { proteins_serving: 20, fiber_serving: 9, "energy-kcal_serving": 200 } };
-  assert.deepEqual(offFood(bar, 2), { name: "Protein bar", per: "1 serving (1 bar (60 g))", protein_g: 40, fiber_g: 18, calories: 400 });
+  assert.deepEqual(offFood(bar, 2), { name: "Protein bar", per: "1 serving (1 bar (60 g))", missing: [], protein_g: 40, fiber_g: 18, calories: 400 });
+  // Codex audit 12: serving kcal plus protein only per 100 g must still give protein.
+  const mix = { product_name: "Jerky", serving_quantity: 50, nutriments: { "energy-kcal_serving": 120, proteins_100g: 20 } };
+  const m = offFood(mix);
+  assert.equal(m.protein_g, 10); assert.equal(m.calories, 120); assert.deepEqual(m.missing, ["fiber_g"]);
   const plain = { product_name: "Oats", nutriments: { proteins_100g: 13, fiber_100g: 10, "energy-kcal_100g": 380 } };
   assert.equal(offFood(plain).per, "100 g");
   assert.equal(offFood({ product_name: "Water", nutriments: {} }).per, null);

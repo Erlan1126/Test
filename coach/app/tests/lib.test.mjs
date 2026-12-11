@@ -18,11 +18,13 @@ test("ring caps at full", () => assert.ok(ring(500, 100, "#000", "g").includes("
 test("doctor summary", () => {
   const d = (day, p, extra = {}) => ({ day, protein_g: p, fiber_g: 10, water_oz: 40, shot: false, shots: [], symptoms: {}, ...extra });
   const s = doctorSummary([d("2026-12-09", 0, { water_oz: 0, fiber_g: 0 }), d("2026-12-10", 80, { shot: true, shots: ["5 mg"], symptoms: { nausea: 2 } }), d("2026-12-11", 100, { symptoms: { nausea: 1 } })], { protein: 90, fiber: 25, water: 64 }, "Zepbound");
-  assert.match(s, /2 days logged/);
-  assert.match(s, /Average protein 90 g\/day/);
+  assert.match(s, /2 days with entries/);
+  assert.match(s, /Protein 90 g\/day .*over the 2 days with food logged/);
   assert.match(s, /2026-12-10 \(5 mg\)/);
   assert.match(s, /nausea on 2 days \(worst: moderate\)/);
-  assert.equal(doctorSummary([d("2026-12-09", 0, { water_oz: 0 })], { protein: 90, fiber: 25, water: 64 }, ""), "No days logged in this period yet.");
+  // A strength-only day is still a logged day (Codex audit 13).
+  assert.match(doctorSummary([d("2026-12-09", 0, { water_oz: 0, fiber_g: 0, strength: 1 })], { protein: 90, fiber: 25, water: 64 }, ""), /Strength training on 1 day/);
+  assert.equal(doctorSummary([d("2026-12-09", 0, { water_oz: 0, fiber_g: 0 })], { protein: 90, fiber: 25, water: 64 }, ""), "No days logged in this period yet.");
 });
 
 import { parseShot, shotLabel, nextSite, shotWeek, sproutSays, weeklyLetter, sprout } from "../www/lib.js";
