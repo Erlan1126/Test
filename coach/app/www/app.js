@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
   sprout, sproutMood, sproutSays, weeklyLetter, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, growStage, mergeGoalDays,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -120,7 +120,7 @@ async function history(force) {
 }
 
 // ---------- the user's settings beyond the basics ----------
-const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, pots: 0, book: {}, photos: [] };
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, pots: 0, book: {}, photos: [], goalDays: [], stage: null };
 async function loadPrefs() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
   // The server is the source of truth once it knows these fields.
@@ -560,7 +560,7 @@ async function today() {
   screen.innerHTML = `
     <div class="daybar"><button id="prev" aria-label="Previous day">‹</button><h1>${dayLabel(state.day)}</h1><button id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>›</button></div>
     <section class="buddy">
-      ${sprout(sproutMood({ proteinPct: pct, queasy, lowAppetite: lowApp }), leaves, 96)}
+      ${sprout(sproutMood({ proteinPct: pct, queasy, lowAppetite: lowApp }), leaves, 96, growth().stage)}
       <div class="bubble">${esc(says)}</div>
       <div class="faces" role="group" aria-label="How do you feel?">${FACES.map(([k, l, svg]) => `<button data-f="${k}" class="${feeling === k ? "on" : ""}" aria-pressed="${feeling === k}"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">${svg}</svg>${l}</button>`).join("")}</div>
     </section>
@@ -700,9 +700,20 @@ function weighIn() {
   };
 }
 
+// How grown Sprout is right now (protein-goal days ever, kept on the phone).
+function growth() { return growStage((state.prefs.goalDays || []).length); }
+
 // New badges get a moment of their own, once.
 async function celebrate(hist, t, mealsToday) {
   const days = hist.days.map((d) => (d.day === localDay() ? { ...d, protein_g: Math.max(d.protein_g, t.protein_g), strength: Math.max(d.strength || 0, t.strength), shot: d.shot || t.shot } : d));
+  const goalDays = mergeGoalDays(state.prefs.goalDays, days, hist.goals.protein);
+  if (goalDays.length !== (state.prefs.goalDays || []).length) {
+    const was = state.prefs.stage, now = growStage(goalDays.length);
+    await savePrefs({ goalDays, stage: now.stage });
+    if (was !== null && was !== undefined && now.stage > was) return setTimeout(() => { if (!$("#sheet").hidden) return; tap("HEAVY");
+      openSheet(`<div class="center celebrate">${sprout("proud", 5, 130, now.stage)}<h1>Sprout grew into a ${esc(now.name)}!</h1>
+        <p class="muted">${goalDays.length} protein days so far. Every one of them helps you keep muscle while the weight comes off.${now.next ? ` ${now.toNext} more to become a ${esc(now.next)}.` : " Sprout is fully grown. Look at you!"}</p></div>`, "Yay!"); }, 600);
+  } else if (state.prefs.stage === null || state.prefs.stage === undefined) await savePrefs({ stage: growStage(goalDays.length).stage });
   const pots = gardenPots(days, hist.goals.protein);
   if (pots > (state.prefs.pots || 0)) {
     const first = !state.prefs.pots && pots > 1; // a returning user on a new phone: count quietly
@@ -1059,6 +1070,7 @@ async function progress() {
       ${ms.state === "above" ? `<p class="small hint">Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</p>` : ""}` : `<p class="small muted">Weigh in weekly and Sprout shows how often you stay in range.</p>`}
       <button class="ghost small" id="plan" style="margin-top:8px">My keep-it-off plan</button></div>` : ""}
     <div class="card"><div class="weekhead"><b>Sprout's garden</b><span class="pill">${streak ? `${streak}-day protein streak` : flowers ? `${flowers} flower${flowers > 1 ? "s" : ""} so far` : "Plant your first flower"}</span></div>
+      ${(() => { const gr = growStage(mergeGoalDays(state.prefs.goalDays, days, g.protein).length); return `<div class="grow">${sprout("happy", 3, 64, gr.stage)}<div><b>Sprout is a ${esc(gr.name)}</b><p class="small muted">${gr.next ? `${gr.toNext} more protein day${gr.toNext === 1 ? "" : "s"} to grow into a ${esc(gr.next)}.` : "Fully grown. Every protein day keeps it blooming."}</p></div></div>`; })()}
       <p class="small muted">A flower for every protein day. Five in one week fills a pot: <b>${pots ? `${pots} pot${pots > 1 ? "s" : ""} grown 🪴` : "your first pot is waiting"}</b>.</p>
       <div class="garden">${garden.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : d.protein_g > 0 ? "some" : ""}" title="${d.day}">${d.protein_g >= g.protein ? FLOWER : d.protein_g > 0 ? SPROUTLING : ""}</div>`).join("")}</div>
       <div class="badges">${BADGES.map(([id, name, how]) => `<div class="badge ${got.has(id) ? "on" : ""}" title="${esc(how)}">${badgeIcon(id)}<b>${esc(name)}</b>${got.has(id) ? "" : `<small>${esc(how)}</small>`}</div>`).join("")}</div>

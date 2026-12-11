@@ -221,3 +221,5 @@ nav#tabs button{transition:color .2s,background .25s}
 .cmp img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .cmp-line{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.4)}
 #slide{width:100%;margin:6px 0 10px}
+.grow{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin:6px 0 8px}
+.grow p{margin:2px 0 0}

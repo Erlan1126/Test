@@ -110,7 +110,7 @@ export function sproutMood({ proteinPct = 0, queasy = false, lowAppetite = false
 }
 
 /** Sprout as an SVG string. leaves: 0-5 small leaves that grow in with protein. */
-export function sprout(mood = "happy", leaves = 0, size = 120) {
+export function sprout(mood = "happy", leaves = 0, size = 120, stage = 0) {
   const L = Math.max(0, Math.min(5, Math.round(leaves)));
   const spots = [[24, 58, -40], [96, 58, 40], [18, 80, -60], [102, 80, 60], [60, 22, 0]];
   const small = spots.slice(0, L).map(([x, y, r], i) =>
@@ -123,16 +123,46 @@ export function sprout(mood = "happy", leaves = 0, size = 120) {
     : mood === "proud"
       ? `<path d="M50 73 Q60 85 70 73 Z" fill="#231942"/><path d="M55 78 Q60 82 65 78" fill="#ff8fab"/>`
       : `<path d="M52 74 Q60 81 68 74" stroke="#231942" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  return `<svg class="sprout ${mood}" width="${size}" height="${Math.round(size * 0.9)}" viewBox="0 0 120 108" role="img" aria-label="Sprout looks ${mood === "care" ? "caring" : mood}">
+  const top = stage >= 1 ? 12 : 0;
+  return `<svg class="sprout ${mood}" width="${size}" height="${Math.round(size * (108 + top) / 120)}" viewBox="0 ${-top} 120 ${108 + top}" role="img" aria-label="Sprout looks ${mood === "care" ? "caring" : mood}">
     <ellipse cx="60" cy="101" rx="34" ry="5" fill="#231942" opacity=".1"/>
     <g class="body">
       <path d="M60 32 C40 6 24 16 29 27 C35 39 52 35 60 32 Z" fill="#5cc98a"/><path d="M60 32 C80 6 97 15 91 27 C85 39 68 35 60 32 Z" fill="#7ad9a2"/>
-      ${small}
+      ${small}${crown(stage)}
       <path d="M60 32 Q19 32 21 66 Q23 99 60 99 Q97 99 99 66 Q101 32 60 32 Z" fill="#8be0ae"/>
       <path d="M33 52 Q39 40 51 38" stroke="#c6f2d8" stroke-width="5" fill="none" stroke-linecap="round"/>
       ${eyes}${mouth}
       <ellipse cx="38" cy="74" rx="6.5" ry="3.8" fill="#ff9fb8" opacity=".75"/><ellipse cx="82" cy="74" rx="6.5" ry="3.8" fill="#ff9fb8" opacity=".75"/>
     </g></svg>`;
+}
+
+// What Sprout wears as it grows: a bud, then a flower, then a full bloom.
+function flower(cx, cy, r, petal = "#ff9fb8") {
+  const ps = [0, 72, 144, 216, 288].map((a) => `<ellipse cx="${cx}" cy="${cy - r}" rx="${r * 0.55}" ry="${r * 0.8}" fill="${petal}" transform="rotate(${a} ${cx} ${cy})"/>`).join("");
+  return `${ps}<circle cx="${cx}" cy="${cy}" r="${r * 0.55}" fill="#ffd166"/>`;
+}
+function crown(stage) {
+  if (!stage) return "";
+  if (stage === 1) return `<g class="crown"><path d="M60 30 L60 12" stroke="#5cc98a" stroke-width="3" stroke-linecap="round"/><ellipse cx="60" cy="6" rx="5.5" ry="7.5" fill="#ff9fb8"/><path d="M54 9 Q60 16 66 9" fill="#7ad9a2"/></g>`;
+  if (stage === 2) return `<g class="crown"><path d="M60 30 L60 18" stroke="#5cc98a" stroke-width="3" stroke-linecap="round"/>${flower(60, 13, 7)}</g>`;
+  return `<g class="crown"><path d="M60 30 L60 18" stroke="#5cc98a" stroke-width="3" stroke-linecap="round"/>${flower(60, 12, 8.5)}${flower(31, 24, 5, "#c9b6ff")}${flower(89, 24, 5, "#c9b6ff")}
+    <path d="M14 20 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2 Z M104 8 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 l4 -1.5 Z" fill="#ffd166"/></g>`;
+}
+
+/** How grown Sprout is, from the number of protein-goal days ever. */
+export const STAGES = [[0, "Seedling"], [7, "Bud"], [21, "Bloom"], [45, "Full bloom"]];
+export function growStage(goalDays) {
+  const n = Math.max(0, goalDays | 0);
+  let stage = 0;
+  for (let i = 0; i < STAGES.length; i++) if (n >= STAGES[i][0]) stage = i;
+  const next = STAGES[stage + 1];
+  return { stage, name: STAGES[stage][1], next: next ? next[1] : null, toNext: next ? next[0] - n : 0 };
+}
+/** Every day the protein goal was hit, kept on the phone so growth never shrinks. */
+export function mergeGoalDays(prev, days, goal) {
+  const set = new Set(prev || []);
+  for (const d of days || []) if (goal > 0 && d.protein_g >= goal) set.add(d.day);
+  return [...set].sort().slice(-1000);
 }
 
 /** What Sprout says at the top of Today. Plain, kind, never judging. */

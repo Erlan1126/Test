@@ -176,3 +176,17 @@ test("progress photos: index, order, pair", async () => {
   assert.equal(photoPair(dropPhoto(l, "a")), null);
   assert.equal(photoPair([{ id: "x", day: "2026-01-01" }, { id: "y", day: "2026-01-08" }]).lost, null);
 });
+
+test("Sprout grows with goal days and never shrinks", async () => {
+  const { growStage, mergeGoalDays, sprout } = await import("../www/lib.js");
+  assert.deepEqual(growStage(0), { stage: 0, name: "Seedling", next: "Bud", toNext: 7 });
+  assert.equal(growStage(7).name, "Bud"); assert.equal(growStage(20).toNext, 1);
+  assert.equal(growStage(21).name, "Bloom"); assert.equal(growStage(500).next, null);
+  let g = mergeGoalDays([], [{ day: "2026-12-01", protein_g: 110 }, { day: "2026-12-02", protein_g: 40 }], 100);
+  assert.deepEqual(g, ["2026-12-01"]);
+  g = mergeGoalDays(g, [{ day: "2026-12-03", protein_g: 100 }], 100);
+  assert.equal(g.length, 2);
+  assert.equal(mergeGoalDays(g, [], 100).length, 2);
+  for (const st of [0, 1, 2, 3]) assert.match(sprout("happy", 2, 90, st), /<svg/);
+  assert.match(sprout("happy", 0, 90, 3), /crown/);
+});
