@@ -38,7 +38,7 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600);
 }
 /** Confirms a save, and says plainly when it is waiting on the phone for a connection. */
-const saved = (r, msg) => toast(r?.local ? `${msg} Saved on this phone; it syncs when you're online.` : `✓ ${msg}`);
+const saved = (r, msg) => toast(r?.local ? `${msg} Saved on this phone; it syncs when you're online.` : msg);
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Numbers count up to their value once, so a new total feels earned. */
 function countUp(root = document) {
@@ -285,22 +285,22 @@ async function scheduleReminders() {
   const r = state.prefs.reminders, list = [];
   try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }] }); } catch {}
   if (r.dose && !stopped()) {
-    if (pill()) list.push({ id: 1, title: "Pill time 💊", body: "Take today's pill, then log it so Sprout can keep your streak.", schedule: { on: { hour: 8, minute: 0 }, allowWhileIdle: true } });
+    if (pill()) list.push({ id: 1, title: "Pill time", body: "Take today's pill, then log it to keep your streak.", schedule: { on: { hour: 8, minute: 0 }, allowWhileIdle: true } });
     else {
       const last = (await myShots())[0];
       if (last) {
         const next = addDays(last.day, 7);
-        if (next >= localDay()) list.push({ id: 1, title: "Shot day 💉", body: "It's been a week since your last shot. Log it and Sprout will suggest the next site.", schedule: { on: { ...ymd(next), hour: 9, minute: 0 }, allowWhileIdle: true } });
+        if (next >= localDay()) list.push({ id: 1, title: "Shot day", body: "It's been a week since your last shot. Log it to see the next site.", schedule: { on: { ...ymd(next), hour: 9, minute: 0 }, allowWhileIdle: true } });
       }
     }
   }
-  if (r.protein) list.push({ id: 2, title: "Protein check 🌱", body: "How's your protein today? A shake or a yogurt is an easy win.", schedule: { on: { hour: 16, minute: 0 }, allowWhileIdle: true } });
-  if (r.weigh) list.push({ id: 3, title: "Weekly weigh-in", body: "Step on the scale before breakfast and tell Sprout. Trends beat single days.", schedule: { on: { weekday: 2, hour: 8, minute: 0 }, allowWhileIdle: true } });
+  if (r.protein) list.push({ id: 2, title: "Protein check", body: "How is your protein today? A shake or a yogurt is an easy win.", schedule: { on: { hour: 16, minute: 0 }, allowWhileIdle: true } });
+  if (r.weigh) list.push({ id: 3, title: "Weekly weigh-in", body: "Weigh in before breakfast. The trend matters more than any single day.", schedule: { on: { weekday: 2, hour: 8, minute: 0 }, allowWhileIdle: true } });
   if (list.length) try { await LN().schedule({ notifications: list }); } catch (e) { console.warn("reminders", e); }
 }
 async function trialReminder(days) {
   if (!(days > 3) || !(await notifyAllowed(true))) return;
-  try { await LN().schedule({ notifications: [{ id: 4, title: "Your free trial ends in 2 days", body: "Keep Sately, or cancel in Settings → your name → Subscriptions. No hard feelings from Sprout.", schedule: { on: { ...ymd(addDays(localDay(), days - 2)), hour: 10, minute: 0 } } }] }); } catch {}
+  try { await LN().schedule({ notifications: [{ id: 4, title: "Your free trial ends in 2 days", body: "Keep Sately, or cancel in Settings → your name → Subscriptions.", schedule: { on: { ...ymd(addDays(localDay(), days - 2)), hour: 10, minute: 0 } } }] }); } catch {}
 }
 
 // ---------- Apple Health: optional, off until turned on in Me. Health data is never used for ads or marketing. ----------
@@ -375,7 +375,7 @@ function rangeSheet() {
   panel.querySelector("#save").onclick = async () => {
     const low = +panel.querySelector("#lo").value, high = +panel.querySelector("#hi").value;
     if (!(low >= 70 && high <= 700 && high >= low && high - low <= 30)) return toast("Pick a range in pounds, up to 30 lb wide.");
-    await savePrefs({ keepRange: { low, high } }); closeSheet(); toast("✓ Range saved"); render();
+    await savePrefs({ keepRange: { low, high } }); closeSheet(); toast("Range saved"); render();
   };
 }
 
@@ -719,7 +719,7 @@ async function takePill() {
     if (waitToEat(state.me.medication) && state.day === localDay()) {
       const t = Date.now();
       let ping = false;
-      if (await notifyAllowed(false)) try { await LN().schedule({ notifications: [{ id: 5, title: "You can eat now 🍳", body: "30 minutes are up. Start with protein.", schedule: { at: new Date(t + 30 * 60000) } }] }); ping = true; } catch {}
+      if (await notifyAllowed(false)) try { await LN().schedule({ notifications: [{ id: 5, title: "You can eat now", body: "30 minutes are up. Start with protein.", schedule: { at: new Date(t + 30 * 60000) } }] }); ping = true; } catch {}
       await savePrefs({ pillAt: { day: state.day, t, ping } });
     }
     tap("MEDIUM"); saved(r, "Pill logged."); today();
@@ -730,7 +730,7 @@ async function takePill() {
 async function easyProtein(f) {
   try {
     const r = await send("/meals", { day: state.day, quick: { name: f.name, protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories } });
-    tap("MEDIUM"); saved(r, `+${f.protein_g} g protein. Nice and easy.`); today();
+    tap("MEDIUM"); saved(r, `${f.name}: +${f.protein_g} g protein.`); today();
   } catch (e) { if (!e.quiet) toast(e.message); }
 }
 
@@ -754,7 +754,7 @@ async function toggleStrength(logs) {
   const mine = logs.filter((l) => l.kind === "strength");
   try {
     if (mine.length) { for (const l of mine) await removeItem("/logs", l.id); toast("Strength unchecked"); }
-    else { const r = await send("/logs", { day: state.day, kind: "strength", amount: 30 }); tap("MEDIUM"); saved(r, "Muscle shield up! Strength protects what you're keeping."); }
+    else { const r = await send("/logs", { day: state.day, kind: "strength", amount: 30 }); tap("MEDIUM"); saved(r, "Strength logged."); }
     today();
   } catch (e) { toast(e.message); }
 }
@@ -778,7 +778,7 @@ function weighIn() {
       await loadMe().catch(() => {});
       closeSheet(); tap("MEDIUM");
       const now = weightStats(myWeights(), state.prefs.goalWeight);
-      saved(r, now && now.count > 1 && now.lost > 0 ? `Down ${now.lost} lb since you started. Proud of you!` : "Weight saved. Sprout will draw your trend.");
+      saved(r, now && now.count > 1 && now.lost > 0 ? `Weight saved. Down ${now.lost} lb since you started.` : "Weight saved.");
       render();
     } catch (e) { toast(e.message); }
   };
@@ -857,7 +857,7 @@ async function shotSheet() {
       const label = shotLabel(panel.querySelector("#dose").value, site);
       const r = await send("/logs", { day: state.day, kind: "shot", label });
       await rememberShot(state.day, label);
-      closeSheet(); tap("MEDIUM"); saved(r, "Shot logged. Sprout will track your week.");
+      closeSheet(); tap("MEDIUM"); saved(r, "Shot logged.");
       state.me = await api("/me").catch(() => state.me);
       scheduleReminders(); today();
     } catch (e) { toast(e.message); }
@@ -1287,7 +1287,7 @@ function addProgressPhoto() {
       await photoFiles.save(id, b64);
       const lb = myWeights().slice(-1)[0]?.lb ?? null;
       await savePrefs({ photos: addPhoto(state.prefs.photos, { id, day: localDay(), lb }) });
-      tap("MEDIUM"); toast(state.prefs.photos.length > 1 ? "Saved. Tap Before and now to compare." : "First photo saved. Future you will thank you.");
+      tap("MEDIUM"); toast(state.prefs.photos.length > 1 ? "Saved. Tap Before and now to compare." : "First photo saved.");
       if (state.tab === "progress") progress();
     } catch (e) { toast(`Couldn't save the photo: ${e?.message || "unknown error"}`); }
   };
@@ -1346,7 +1346,7 @@ async function exportCSV() {
       await P.Share.share({ title: "My Sately data", files: [f.uri], dialogTitle: "Save or send your data" });
     } else {
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name; a.click();
-      toast("✓ Spreadsheet saved");
+      toast("Spreadsheet saved");
     }
   } catch (e) { if (!/cancel/i.test(e?.message || "")) toast(e?.message || "Couldn't export."); }
 }
