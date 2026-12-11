@@ -1,0 +1,32 @@
+// Nightly backup (Vercel Cron, see vercel.json). Writes an encrypted copy of the database to the private
+// Blob store, reads it straight back to prove it opens and matches, and drops copies older than 35 nights.
+import { put, get, list, del } from "@vercel/blob";
+import { q } from "@/lib/db.ts";
+import { requireAdmin } from "@/lib/admin.ts";
+import { handle } from "@/lib/http.ts";
+import { dump, seal, open } from "@/lib/backup.ts";
+
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
+const KEEP = 35;
+
+export const GET = handle(async () => {
+  // Vercel Cron sends CRON_SECRET; the team can also run it by hand with the admin token.
+  await requireAdmin("CRON_SECRET").catch(() => requireAdmin());
+  const b = await dump((text, params) => q(text, params ?? []));
+  const path = `backups/sately-${b.made_at.slice(0, 10)}.bin`;
+  await put(path, seal(b), { access: "private", addRandomSuffix: false, allowOverwrite: true, contentType: "application/octet-stream" });
+
+  // Read it back and check it: a backup nobody has opened isn't a backup.
+  const r = await get(path, { access: "private", useCache: false });
+  if (!r || r.statusCode !== 200 || !r.stream) throw new Error("Backup written but can't be read back");
+  const back = open(Buffer.from(await new Response(r.stream).arrayBuffer()));
+  const same = Object.entries(b.counts).every(([t, n]) => back.counts[t] === n && back.tables[t].length === n);
+  if (!same) throw new Error("Backup read back with different row counts");
+
+  const { blobs } = await list({ prefix: "backups/" });
+  const old = blobs.map((x) => x.pathname).sort().reverse().slice(KEEP);
+  if (old.length) await del(old);
+  console.log(`backup ok ${path}`, b.counts);
+  return { ok: true, path, counts: b.counts, kept: Math.min(blobs.length, KEEP) };
+});

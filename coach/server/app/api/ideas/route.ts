@@ -16,6 +16,6 @@ export const POST = handle(async (req) => {
   const meals = await q<{ protein_g: number; fiber_g: number; calories: number }>("select protein_g, fiber_g, calories from meals where user_id=$1 and day=$2", [u.id, b.day]);
   const logs = await q<{ kind: string; label: string; amount: number }>("select kind, label, amount from logs where user_id=$1 and day=$2", [u.id, b.day]);
   const t = dayTotals(meals, logs);
-  const ideas = await withCheck(u, () => mealIdeas({ proteinLeft: u.proteinGoal - t.protein_g, fiberLeft: u.fiberGoal - t.fiber_g, symptoms: t.symptoms, note: b.note }));
+  const ideas = await withCheck(u, () => mealIdeas({ proteinLeft: u.proteinGoal - t.protein_g, fiberLeft: u.fiberGoal - t.fiber_g, symptoms: t.symptoms, note: b.note }, u.id));
   return { ideas };
 });

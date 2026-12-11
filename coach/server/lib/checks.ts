@@ -1,5 +1,10 @@
 import { HttpError, type CurrentUser } from "./auth.ts";
 import { access, reserveFreeCheck, refundFreeCheck } from "./subscription.ts";
+import { limit } from "./limits.ts";
+
+// Fair use: far above what a real person logs in a day (about 6 meals and a few idea requests), low enough
+// that a stolen token or a script can't drain the AI budget.
+const AI_PER_DAY = () => Number(process.env.AI_CALLS_PER_USER_DAY || 60);
 
 const NO_CHECKS = "Your free checks are used up. Start your free week to keep going.";
 /**
@@ -7,6 +12,7 @@ const NO_CHECKS = "Your free checks are used up. Start your free week to keep go
  * refunded if `fn` throws. `keep(result)` false also refunds (for example, a photo that isn't food).
  */
 export async function withCheck<T>(u: CurrentUser, fn: () => Promise<T>, keep: (r: T) => boolean = () => true): Promise<T> {
+  await limit(`ai:${u.id}`, AI_PER_DAY(), 86400, "You've used the coach a lot today. It resets tomorrow, and you can still log meals by hand.");
   const a = await access(u);
   if (a.subscribed) return fn();
   if (!(await reserveFreeCheck(u))) throw new HttpError(402, NO_CHECKS);

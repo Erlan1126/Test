@@ -2,6 +2,7 @@
 import { headers } from "next/headers";
 import { q } from "./db.ts";
 import { newToken, sha256 } from "./crypto.ts";
+import { HttpError } from "./errors.ts";
 
 const SESSION_DAYS = 180;
 
@@ -58,6 +59,4 @@ export async function requireUser(): Promise<CurrentUser> {
   return u;
 }
 
-export class HttpError extends Error {
-  constructor(public status: number, message: string) { super(message); }
-}
+export { HttpError } from "./errors.ts";

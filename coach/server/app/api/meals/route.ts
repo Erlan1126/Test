@@ -31,7 +31,7 @@ export const POST = handle(async (req) => {
     return { id: row.id, ...k, tip: "" };
   }
   // A free check is reserved before the AI call and given back if it fails or the photo isn't food.
-  const m = await withCheck(u, () => analyzeMeal({ imageJpegBase64: b.image, text: b.text }), (r) => r.is_food);
+  const m = await withCheck(u, () => analyzeMeal({ imageJpegBase64: b.image, text: b.text }, u.id), (r) => r.is_food);
   if (!m.is_food) throw new HttpError(422, "That doesn't look like food. Try another photo or type what you ate.");
   const [row] = await q<{ id: string }>(
     "insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id",
