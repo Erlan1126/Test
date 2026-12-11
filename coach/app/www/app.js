@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
   sprout, sproutMood, sproutSays, weeklyLetter, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, unitsFor,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -16,7 +16,7 @@ const native = DEMO || Boolean(Cap?.isNativePlatform?.());
 const plugin = (name) => (Cap?.registerPlugin ? Cap.registerPlugin(name) : Cap?.Plugins?.[name]);
 const P = DEMO ? window.DEMO_P : native ? {
   Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
-  LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"),
+  LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: plugin("Health"), Filesystem: plugin("Filesystem"),
 } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
@@ -33,8 +33,23 @@ const tap = (style = "LIGHT") => { try { P.Haptics?.impact({ style }); } catch {
 let toastTimer;
 function toast(msg) {
   const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  t.classList.remove("in"); void t.offsetWidth; t.classList.add("in");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2600);
 }
+/** Confirms a save, and says plainly when it is waiting on the phone for a connection. */
+const saved = (r, msg) => toast(r?.local ? `${msg} Saved on this phone; it syncs when you're online.` : `✓ ${msg}`);
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Numbers count up to their value once, so a new total feels earned. */
+function countUp(root = document) {
+  if (reduceMotion()) return;
+  root.querySelectorAll("[data-count]").forEach((el) => {
+    const to = +el.dataset.count, from = +(el.dataset.from || 0), t0 = performance.now(), dec = String(el.dataset.count).includes(".") ? 1 : 0;
+    if (!isFinite(to) || to === from) return;
+    const step = (t) => { const k = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - k, 3); el.textContent = (from + (to - from) * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+const skeleton = (n = 4) => `<div class="skel h"></div>${Array.from({ length: n }, (_, i) => `<div class="skel" style="height:${[150, 96, 120, 80][i % 4]}px"></div>`).join("")}`;
 
 // ---------- API ----------
 const state = { token: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0 };
@@ -104,7 +119,7 @@ async function history(force) {
 }
 
 // ---------- the user's settings beyond the basics ----------
-const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null };
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, pots: 0 };
 async function loadPrefs() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
   // The server is the source of truth once it knows these fields.
@@ -133,8 +148,21 @@ async function rcSetup() {
   } catch (e) { console.warn("RevenueCat", e); }
 }
 
-async function showPaywall(fromSetup) {
+async function showPaywall(fromSetup, page = 1) {
   const goal = state.me?.proteinGoal || 100;
+  if (fromSetup && page === 1) {
+    const gw = state.prefs.goalWeight, med = state.me?.medication || "";
+    const p1 = openSheet(`<div class="center">${sprout("proud", 4, 104)}</div><h1 class="center">Here's your plan</h1>
+      <div class="plan">
+        <div><b>🌱</b><p><strong>${goal} g of protein a day</strong>, about ${proteinPerMeal(goal)} g a meal, to protect your muscle.</p></div>
+        <div><b>${pill() ? "💊" : "💉"}</b><p><strong>${pill() ? `Your daily pill check-in${waitToEat(med) ? " with the 30-minute timer" : ""}` : "Your shot week"}</strong>${pill() ? "" : ", site rotation and the days that hit you hardest"}.</p></div>
+        <div><b>💪</b><p><strong>Muscle shield:</strong> two strength sessions a week, tracked.</p></div>
+        <div><b>📈</b><p><strong>${gw ? `A trend line to ${gw} lb` : "Your weight trend"}</strong>, then a keep-it-off range so it stays off.</p></div>
+      </div>`, "Maybe later");
+    const b = document.createElement("button"); b.className = "big purple"; b.textContent = "Continue"; b.style.marginTop = "6px";
+    b.onclick = () => showPaywall(true, 2); p1.insertBefore(b, p1.querySelector("[data-close]"));
+    return;
+  }
   const panel = openSheet(`<div class="center">${sprout("proud", 4, 104)}</div>
     <h1 class="center">${fromSetup ? "Your plan is ready" : "Grow with Sprout"}</h1>
     <p class="center muted">${goal} g of protein a day, with Sprout checking every plate.</p>
@@ -144,7 +172,7 @@ async function showPaywall(fromSetup) {
       <div><i></i><b>Day 7</b><span>Your plan starts. Cancel anytime before</span></div>
     </div>
     <p class="small muted center">Logging doses, weight, water, side effects and easy protein stays free, always.</p>
-    <div id="pw-body"><div class="spinner"></div></div>`, fromSetup ? "Maybe later" : "Close");
+    <div id="pw-body"><div class="skel" style="height:120px"></div></div>`, fromSetup ? "Maybe later" : "Close");
   const body = panel.querySelector("#pw-body");
   if (!native || !CFG.rcKey) { body.innerHTML = `<p class="muted center">Subscriptions open when the app is in the App Store.</p>`; return; }
   try {
@@ -214,6 +242,96 @@ async function scheduleReminders() {
 async function trialReminder() {
   if (!(await notifyAllowed(true))) return;
   try { await LN().schedule({ notifications: [{ id: 4, title: "Your free week ends in 2 days", body: "Keep Sately, or cancel in Settings → your name → Subscriptions. No hard feelings from Sprout.", schedule: { on: { ...ymd(addDays(localDay(), 5)), hour: 10, minute: 0 } } }] }); } catch {}
+}
+
+// ---------- Apple Health: optional, off until turned on in Me. Health data is never used for ads or marketing. ----------
+const healthOn = () => Boolean(state.prefs.health && P.Health && !DEMO);
+async function healthConnect() {
+  if (!P.Health || DEMO) { toast("Apple Health works in the iPhone app."); return false; }
+  try {
+    const av = await P.Health.isAvailable();
+    if (!av?.available) { toast("Apple Health isn't available on this device."); return false; }
+    await P.Health.requestAuthorization({ read: ["weight", "workouts"], write: ["weight"] });
+    await savePrefs({ health: true });
+    const n = await healthPull(true);
+    toast(n ? `Apple Health connected. Brought in ${n} new entr${n === 1 ? "y" : "ies"}.` : "Apple Health connected.");
+    return true;
+  } catch (e) { toast(e?.message || "Couldn't connect Apple Health."); return false; }
+}
+async function healthSaveWeight(lb) {
+  if (!healthOn()) return;
+  try { await P.Health.saveSample({ dataType: "weight", value: Math.round((lb / 2.20462) * 100) / 100 }); } catch {}
+}
+/** New weights and strength workouts from Apple Health, at most once an hour. Returns how many came in. */
+async function healthPull(force) {
+  if (!healthOn() || !state.me) return 0;
+  if (!force && Date.now() - (state.prefs.healthAt || 0) < 3600000) return 0;
+  await savePrefs({ healthAt: Date.now() });
+  try {
+    const start = new Date(Date.now() - 30 * 864e5).toISOString(), end = new Date().toISOString();
+    const [w, wk, h] = await Promise.all([
+      P.Health.readSamples({ dataType: "weight", startDate: start, endDate: end, limit: 200 }).catch(() => ({ samples: [] })),
+      P.Health.queryWorkouts({ startDate: start, endDate: end, limit: 100 }).catch(() => ({ workouts: [] })),
+      history(true),
+    ]);
+    const r = healthImports({ samples: w?.samples || [], workouts: wk?.workouts || [], weightDays: myWeights().map((x) => x.day),
+      strengthDays: h.days.filter((d) => d.strength).map((d) => d.day), seen: state.prefs.healthSeen || [] });
+    for (const x of r.weights) await send("/logs", { day: x.day, kind: "weight", amount: x.lb });
+    for (const x of r.strength) await send("/logs", { day: x.day, kind: "strength", amount: x.minutes, label: "Apple Health" });
+    const n = r.weights.length + r.strength.length;
+    if (n) {
+      await savePrefs({ healthSeen: [...r.weights.map((x) => `w:${x.day}`), ...r.strength.map((x) => `s:${x.day}`), ...(state.prefs.healthSeen || [])].slice(0, 200) });
+      await loadMe().catch(() => {}); state.hist = null;
+    }
+    return n;
+  } catch { return 0; }
+}
+
+// ---------- keep it off: a weight range to hold once at goal, or when tapering or stopping ----------
+const keeping = (ws) => state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0);
+function keepRange(ws) {
+  if (state.prefs.keepRange) return state.prefs.keepRange;
+  // At goal: hold the goal. Tapering or stopped before goal: hold the lowest weight reached so far.
+  const atGoal = ws && ws.toGo != null && ws.toGo <= 0;
+  const mid = atGoal ? state.prefs.goalWeight : ws ? Math.round(ws.lowest) : state.prefs.goalWeight;
+  return mid ? { low: mid - 3, high: mid + 3 } : null;
+}
+function keepPlan() {
+  const ws = weightStats(myWeights(), state.prefs.goalWeight), range = keepRange(ws), g = state.me.proteinGoal;
+  openSheet(`<div class="center">${sprout("proud", 4, 90)}</div><h1>Your keep-it-off plan</h1>
+    <p class="muted">When people stop a GLP-1, hunger usually comes back and weight tends to follow: in one large study, people regained about two-thirds of what they lost within a year of stopping. The habits below are the part you keep.</p>
+    <div class="plan">
+      <div><b>1</b><p><strong>Protein first, ${g} g a day.</strong> About ${proteinPerMeal(g)} g at each meal. It keeps you full and protects muscle.</p></div>
+      <div><b>2</b><p><strong>Strength twice a week.</strong> Muscle burns more than fat and keeps your shape. Sprout counts it as your muscle shield.</p></div>
+      <div><b>3</b><p><strong>Weigh in weekly${range ? ` and stay between ${range.low} and ${range.high} lb` : ""}.</strong> If you drift above it, Sprout tells you early, while it's small.</p></div>
+      <div><b>4</b><p><strong>Fiber, water, slow meals.</strong> Stop at comfortable, not full. It's what the medicine taught you.</p></div>
+    </div>
+    <p class="legal">Any change to your medicine is a decision for you and your doctor. Source: Wilding et al., STEP 1 extension, Diabetes Obes Metab 2022.</p>`, "Got it");
+}
+function rangeSheet() {
+  const ws = weightStats(myWeights(), state.prefs.goalWeight), r = keepRange(ws) || { low: "", high: "" };
+  const panel = openSheet(`<h1>Your keep-it-off range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about 3 lb either side of their goal.</p>
+    <div class="row"><div><label for="lo">Low (lb)</label><input id="lo" type="number" inputmode="decimal" value="${r.low}"></div><div><label for="hi">High (lb)</label><input id="hi" type="number" inputmode="decimal" value="${r.high}"></div></div>
+    <button class="big purple" id="save" style="margin-top:14px">Save range</button>`);
+  panel.querySelector("#save").onclick = async () => {
+    const low = +panel.querySelector("#lo").value, high = +panel.querySelector("#hi").value;
+    if (!(low >= 70 && high <= 700 && high >= low && high - low <= 30)) return toast("Pick a range in pounds, up to 30 lb wide.");
+    await savePrefs({ keepRange: { low, high } }); closeSheet(); toast("✓ Range saved"); render();
+  };
+}
+
+// ---------- how Sately works things out (Apple guideline 1.4.1: say how, point to a doctor) ----------
+function howProtein(goal = state.me?.proteinGoal || 100) {
+  openSheet(`<h1>How Sately picks your protein</h1>
+    <p>We use <b>1.4 g of protein per kg of your goal weight</b>, kept between <b>80 and 120 g a day</b>. That's the middle of the 1.2 to 1.6 g/kg range in a 2025 joint advisory on nutrition for people on GLP-1 medicines, which also names 80 to 120 g a day as a practical target.</p>
+    <p>Spread it out: about <b>${proteinPerMeal(goal)} g at each meal</b> is easier on a small appetite than one big plate.</p>
+    <p class="muted">If you have kidney disease, or your doctor or dietitian gave you a number, use theirs.</p>
+    <p class="legal">Source: Mozaffarian et al., Nutritional priorities to support GLP-1 therapy for obesity, joint advisory of ACLM, ASN, OMA and TOS, 2025. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/" target="_blank">Read it</a></p>`);
+}
+function howLevels() {
+  openSheet(`<h1>How this curve works</h1>
+    <p>Each shot you log is drawn with the medicine's published half-life (about 7 days for semaglutide, about 5 days for tirzepatide), and the shots are added together. The dashed part is where it heads if you don't log another.</p>
+    <p class="muted">It's a shape to help you spot your rough days, not a blood test. It can't tell you your real level, and it's never a reason to change a dose. That's for your doctor.</p>`);
 }
 
 // ---------- sheet ----------
@@ -299,7 +417,8 @@ function setup(step = 1, draft = {}) {
     const sug = proteinFor(d.goalWeight) || d.proteinGoal || 100;
     html = `<div class="center">${sprout("proud", 4, 96)}</div><h1>Your protein goal</h1>
     <div class="card result center"><div class="num">${sug}<small> g a day</small></div>
-    <p class="small muted">${d.goalWeight ? `About 0.8 g per pound of your ${esc(d.goalWeight)} lb goal.` : "A common starting point."} On GLP-1s, a big share of weight lost can be muscle. Protein and strength work help keep it.</p></div>
+    <p class="small muted">${d.goalWeight ? `1.4 g per kg of your ${esc(d.goalWeight)} lb goal, about ${proteinPerMeal(sug)} g a meal.` : "A practical starting point."} On GLP-1s, about a quarter of the weight lost can be muscle. Protein and strength work help keep it.</p>
+    <button class="link small" type="button" id="how">How Sately picks this</button></div>
     <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${sug}">
     <p class="small muted">Your doctor or dietitian may suggest a different number. Use theirs.</p>
     <p class="err" id="err"></p><button class="big purple">Looks good</button></form>`;
@@ -338,6 +457,7 @@ function setup(step = 1, draft = {}) {
     }
   };
   $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
+  $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
   $("#allow")?.addEventListener("click", async () => {
     const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
     await savePrefs({ reminders: r });
@@ -385,10 +505,10 @@ const FACES = [
 ];
 const CAMERA_ICON = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5"/></svg>`;
 const ARM_ICON = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c3 1 9 1 12-2 2-2 2-6-1-7-2-.6-3 .6-4 2-1-3-1-6 1-8-2-1-5 0-6 3-1 3 0 6 1 8"/></svg>`;
-let lastLeaves = null;
+let lastLeaves = null, lastProtein = null;
 
 async function today() {
-  if (!state.data) screen.innerHTML = `<div class="spinner"></div>`;
+  if (!state.data) screen.innerHTML = skeleton(4);
   let hist = null;
   try {
     const [day, h] = await Promise.all([api(`/day?day=${state.day}`), history().catch(() => null)]);
@@ -417,6 +537,12 @@ async function today() {
   const easyFirst = queasy || lowApp || roughDay;
   const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">One tap, no photo</span></div>
       <div class="scroller">${EASY_PROTEIN.map((f, i) => `<button data-easy="${i}"><span class="e">${f.e}</span>${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
+  const keepCard = state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0) ? (() => {
+    const m = maintainStatus(myWeights(), keepRange(ws));
+    return `<button class="card keep" id="keep"><div class="weekhead"><b>Keep it off</b><span class="pill ${m?.state === "above" ? "warn" : ""}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${m.over} lb above` : "Below range") : "Your plan"}</span></div>
+      <p class="small muted">${state.prefs.medStatus === "stopped" ? "Off the medicine: protein, strength and a weekly weigh-in do the work now." : state.prefs.medStatus === "tapering" ? "Tapering: this is the time to lock in the habits." : "You reached your goal. Now the goal is staying here."} Tap for your plan.</p></button>`;
+  })() : "";
+  const waiting = state.outbox.length;
   const doseCard = stopped() ? "" : pill() ? pillCard(t, logs) : `<div class="card">
       <div class="weekhead"><b>${week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : `Day ${week.dayOfWeek} of your shot week`}</b>
         ${t.shot ? `<span class="pill">✓ Shot logged</span>` : `<button class="small purple" id="shot">Log shot</button>`}</div>
@@ -431,10 +557,12 @@ async function today() {
       <div class="bubble">${esc(says)}</div>
       <div class="faces" role="group" aria-label="How do you feel?">${FACES.map(([k, l, svg]) => `<button data-f="${k}" class="${feeling === k ? "on" : ""}" aria-pressed="${feeling === k}"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">${svg}</svg>${l}</button>`).join("")}</div>
     </section>
+    ${waiting ? `<p class="sync-note">⏳ ${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</p>` : ""}
     ${easyFirst ? easy : ""}
     ${doseCard}
+    ${keepCard}
     <div class="card">
-      <div class="goal"><div class="t">Protein ${Math.round(t.protein_g)} / ${g.protein} g<span>${pct >= 1 ? "Goal hit 🌱" : `${5 - leaves} ${5 - leaves === 1 ? "leaf" : "leaves"} to grow`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%;background:linear-gradient(90deg,#7c5cff,#a48bff)"></i></div></div>
+      <div class="goal"><div class="t"><span class="lead">Protein <b data-count="${Math.round(t.protein_g)}" data-from="${lastProtein ?? Math.round(t.protein_g)}">${Math.round(t.protein_g)}</b> / ${g.protein} g</span><span>${pct >= 1 ? "Goal hit 🌱" : `${5 - leaves} ${5 - leaves === 1 ? "leaf" : "leaves"} to grow`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%;background:linear-gradient(90deg,#7c5cff,#a48bff)"></i></div></div>
       <div class="goal"><div class="t">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g<span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%;background:#ff9f43"></i></div></div>
       <div class="goal"><div class="t">Water ${Math.round(t.water_oz)} / ${g.water} oz<span>Tap a drop for 8 oz</span></div><div class="drops" id="drops">${[...Array(drops)].map((_, i) => `<button class="${i < full ? "full" : ""}" aria-label="Add 8 ounces of water"></button>`).join("")}</div></div>
     </div>
@@ -453,7 +581,9 @@ async function today() {
       <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}">${s}${l ? " " + "•".repeat(l) : ""}</button>`; }).join("")}</div>
     </details>
     <p class="legal center">Estimates from AI can be off. Not medical advice.</p>`;
-  if (grew) { tap("MEDIUM"); toast(pct >= 1 ? "Protein goal hit! Sprout is so proud." : "Sprout grew a new leaf!"); }
+  if (grew) { tap("MEDIUM"); toast(pct >= 1 ? "Protein goal hit! You watered today's flower 🌸" : "Sprout grew a new leaf!"); }
+  countUp(screen); lastProtein = Math.round(t.protein_g);
+  $("#keep")?.addEventListener("click", keepPlan);
   $("#prev").onclick = () => { state.day = addDays(state.day, -1); today(); };
   $("#next").onclick = () => { if (!isToday) { state.day = addDays(state.day, 1); today(); } };
   $("#snap").onclick = snapMeal;
@@ -493,22 +623,22 @@ function tickPillTimer() {
 }
 async function takePill() {
   try {
-    await send("/logs", { day: state.day, kind: "shot", label: "pill" });
+    const r = await send("/logs", { day: state.day, kind: "shot", label: "pill" });
     await rememberShot(state.day, "pill");
     if (waitToEat(state.me.medication) && state.day === localDay()) {
       const t = Date.now();
       await savePrefs({ pillAt: { day: state.day, t } });
       if (await notifyAllowed(false)) try { await LN().schedule({ notifications: [{ id: 5, title: "You can eat now 🍳", body: "30 minutes are up. Start with protein.", schedule: { at: new Date(t + 30 * 60000) } }] }); } catch {}
     }
-    tap("MEDIUM"); toast("Pill logged"); today();
+    tap("MEDIUM"); saved(r, "Pill logged."); today();
   } catch (e) { toast(e.message); }
 }
 
 // One tap on an easy protein food: no AI, no free check used.
 async function easyProtein(f) {
   try {
-    await send("/meals", { day: state.day, quick: { name: f.name, protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories } });
-    tap("MEDIUM"); toast(`+${f.protein_g} g protein. Nice and easy.`); today();
+    const r = await send("/meals", { day: state.day, quick: { name: f.name, protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories } });
+    tap("MEDIUM"); saved(r, `+${f.protein_g} g protein. Nice and easy.`); today();
   } catch (e) { if (!e.quiet) toast(e.message); }
 }
 
@@ -516,7 +646,7 @@ async function toggleStrength(logs) {
   const mine = logs.filter((l) => l.kind === "strength");
   try {
     if (mine.length) { for (const l of mine) await removeItem("/logs", l.id); toast("Strength unchecked"); }
-    else { await send("/logs", { day: state.day, kind: "strength", amount: 30 }); tap("MEDIUM"); toast("Muscle shield up! Strength protects what you're keeping."); }
+    else { const r = await send("/logs", { day: state.day, kind: "strength", amount: 30 }); tap("MEDIUM"); saved(r, "Muscle shield up! Strength protects what you're keeping."); }
     today();
   } catch (e) { toast(e.message); }
 }
@@ -533,12 +663,13 @@ function weighIn() {
     const lb = +panel.querySelector("#lb").value, waist = +panel.querySelector("#waist").value;
     if (!(lb >= 70 && lb <= 700)) return toast("Enter pounds between 70 and 700.");
     try {
-      await send("/logs", { day: localDay(), kind: "weight", amount: Math.round(lb * 10) / 10 });
+      const r = await send("/logs", { day: localDay(), kind: "weight", amount: Math.round(lb * 10) / 10 });
+      healthSaveWeight(lb);
       if (waist >= 15 && waist <= 90) await send("/logs", { day: localDay(), kind: "waist", amount: Math.round(waist * 10) / 10 });
       await loadMe().catch(() => {});
       closeSheet(); tap("MEDIUM");
       const now = weightStats(myWeights(), state.prefs.goalWeight);
-      toast(now && now.count > 1 && now.lost > 0 ? `Down ${now.lost} lb since you started. Proud of you!` : "Saved. Sprout will draw your trend.");
+      saved(r, now && now.count > 1 && now.lost > 0 ? `Down ${now.lost} lb since you started. Proud of you!` : "Weight saved. Sprout will draw your trend.");
       render();
     } catch (e) { toast(e.message); }
   };
@@ -547,6 +678,14 @@ function weighIn() {
 // New badges get a moment of their own, once.
 async function celebrate(hist, t, mealsToday) {
   const days = hist.days.map((d) => (d.day === localDay() ? { ...d, protein_g: Math.max(d.protein_g, t.protein_g), strength: Math.max(d.strength || 0, t.strength), shot: d.shot || t.shot } : d));
+  const pots = gardenPots(days, hist.goals.protein);
+  if (pots > (state.prefs.pots || 0)) {
+    const first = !state.prefs.pots && pots > 1; // a returning user on a new phone: count quietly
+    await savePrefs({ pots });
+    if (!first) return setTimeout(() => { if (!$("#sheet").hidden) return; tap("HEAVY");
+      openSheet(`<div class="center celebrate">${sprout("proud", 5, 120)}<div class="pot">🪴</div><h1>A new pot for your garden!</h1>
+        <p class="muted">Five protein days in one week. That's what keeps muscle on while the weight comes off. Pot number ${pots} is planted.</p></div>`, "Yay!"); }, 600);
+  }
   const got = earnedBadges({ days, goals: hist.goals, weights: myWeights().length, meals: mealsToday });
   const seen = new Set(state.prefs.badges || []);
   const fresh = got.filter((b) => !seen.has(b));
@@ -574,12 +713,10 @@ async function setFeeling(f) {
 }
 
 const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [52, 122], "Right arm": [168, 122] };
-const compounded = () => /compounded/i.test(state.me?.medication || "");
 async function shotSheet() {
   const shots = await myShots();
   const last = parseShot(shots[0]?.label);
   let site = nextSite(shots);
-  const vial = state.prefs.vial || "";
   const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Tap where it went. Sprout suggests the next spot so you rotate.</p>
     <svg class="bodymap" width="220" height="300" viewBox="0 0 220 300" role="group" aria-label="Injection sites">
       <circle cx="110" cy="34" r="22" fill="#e4def9"/>
@@ -590,25 +727,17 @@ async function shotSheet() {
     </svg>
     <div class="legend">${last.site ? `<span><i style="background:#231942"></i>Last: ${esc(last.site)}</span>` : ""}<span><i style="background:#7c5cff"></i>Today: <b id="site-name"></b></span></div>
     <label for="dose">Dose</label><input id="dose" placeholder="e.g. 5 mg" maxlength="30" value="${esc(last.dose)}">
-    ${compounded() ? `<details class="more"><summary>Units helper for a compounded vial</summary>
-      <div class="row"><div><label for="mg">Dose (mg)</label><input id="mg" type="number" inputmode="decimal" value="${esc(String(parseFloat(last.dose) || ""))}"></div>
-      <div><label for="conc">Vial (mg per mL)</label><input id="conc" type="number" inputmode="decimal" value="${esc(vial)}"></div></div>
-      <p class="units" id="units"></p><p class="legal">Math for a U-100 insulin syringe. Always confirm the dose and units with your pharmacist or prescriber.</p></details>` : ""}
+    <p class="legal">Log the dose your prescriber gave you. Sately never works out doses or units.</p>
     <button class="big purple" id="save" style="margin-top:14px">Log shot</button>`);
   const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => g.classList.toggle("on", g.dataset.site === s)); panel.querySelector("#site-name").textContent = s; };
   panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { tap(); pick(g.dataset.site); }; g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") pick(g.dataset.site); }; });
   pick(site);
-  const calc = () => {
-    const u = unitsFor(panel.querySelector("#mg").value, panel.querySelector("#conc").value);
-    panel.querySelector("#units").innerHTML = u ? `<b>${u.units} units</b> (${u.ml} mL)` : "Enter both numbers.";
-  };
-  if (compounded()) { panel.querySelector("#mg").oninput = calc; panel.querySelector("#conc").oninput = () => { calc(); savePrefs({ vial: panel.querySelector("#conc").value }); }; calc(); }
   panel.querySelector("#save").onclick = async () => {
     try {
       const label = shotLabel(panel.querySelector("#dose").value, site);
-      await send("/logs", { day: state.day, kind: "shot", label });
+      const r = await send("/logs", { day: state.day, kind: "shot", label });
       await rememberShot(state.day, label);
-      closeSheet(); tap("MEDIUM"); toast("Shot logged. Sprout will track your week.");
+      closeSheet(); tap("MEDIUM"); saved(r, "Shot logged. Sprout will track your week.");
       state.me = await api("/me").catch(() => state.me);
       scheduleReminders(); today();
     } catch (e) { toast(e.message); }
@@ -616,11 +745,11 @@ async function shotSheet() {
 }
 
 const mealRow = (m) => `<div class="meal"><div><div class="n">${esc(m.name)}</div>
-  <div class="m"><span class="pill">${Math.round(m.protein_g)} g protein</span> · ${Math.round(m.fiber_g)} g fiber · ${m.calories} cal</div>
+  <div class="m"><span class="pill">${Math.round(m.protein_g)} g protein</span> · ${Math.round(m.fiber_g)} g fiber · ${m.calories} cal${String(m.id).startsWith("local-") ? ` · <span class="waiting">⏳ syncing</span>` : ""}</div>
   ${m.tip ? `<div class="tip">${esc(m.tip)}</div>` : ""}</div><button class="link small" data-meal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button></div>`;
 
 async function addLog(body, msg) {
-  try { await send("/logs", { day: state.day, ...body }); tap(); toast(msg); today(); } catch (e) { if (!e.quiet) toast(e.message); }
+  try { const r = await send("/logs", { day: state.day, ...body }); tap(); saved(r, msg); today(); } catch (e) { if (!e.quiet) toast(e.message); }
 }
 async function removeLogs(list) {
   try { for (const l of list) await removeItem("/logs", l.id); today(); } catch (e) { toast(e.message); }
@@ -708,11 +837,13 @@ async function sendMeal(body, waitMsg) {
     state.hist = null;
     tap("MEDIUM");
     panel.innerHTML = `<div class="grab"></div><div class="center">${sprout(m.protein_g >= 25 ? "proud" : "happy", Math.min(5, Math.round(m.protein_g / 10)), 90)}</div>
-      <div class="card result"><div class="num">${Math.round(m.protein_g)}<small> g protein</small></div><h1 style="font-size:1.3rem;margin:.4em 0 .2em">${esc(m.name)}</h1>
-      <p class="muted">${Math.round(m.fiber_g)} g fiber · ${m.calories} calories</p></div>
+      <div class="card result"><div class="num"><span data-count="${Math.round(m.protein_g)}">${Math.round(m.protein_g)}</span><small> g protein</small></div><h1 style="font-size:1.3rem;margin:.4em 0 .2em">${esc(m.name)}</h1>
+      <p class="muted">${Math.round(m.fiber_g)} g fiber · ${m.calories} calories</p>
+      ${m.gentle === true ? `<p class="gentle ok">🌿 Gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">⚠︎ ${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
       ${m.tip ? `<div class="bubble" style="margin:10px 0 14px">${esc(m.tip)}</div>` : ""}
       <button class="big purple" data-close>Nice!</button><p class="center"><button class="link" id="fix">Numbers look off? Edit</button></p>`;
     panel.querySelector("#fix").onclick = () => editMeal({ ...m });
+    countUp(panel);
     lastLeaves = lastLeaves ?? 0;
     state.me = await api("/me");
     today();
@@ -785,7 +916,7 @@ const BADGE_ICONS = { "first-meal": "🍽️", "first-shot": "💉", "protein-1"
 const badgeIcon = (id) => `<span>${BADGE_ICONS[id] || "🌱"}</span>`;
 
 async function progress() {
-  screen.innerHTML = `<h1>Progress</h1><div class="spinner"></div>`;
+  screen.innerHTML = `<h1>Progress</h1>${skeleton(3)}`;
   let h;
   try { h = await history(); } catch (e) { screen.innerHTML = `<h1>Progress</h1><p class="err">${esc(e.message)}</p>`; return; }
   const g = h.goals, days = h.days, last14 = days.slice(-14);
@@ -800,23 +931,30 @@ async function progress() {
   const max = Math.max(g.protein, ...last14.map((d) => d.protein_g)) || 1;
   const hit = last14.filter((d) => d.protein_g >= g.protein).length;
   const garden = days.slice(-28);
+  const pots = gardenPots(days, g.protein);
+  const keep = keeping(ws), range = keepRange(ws), ms = keep ? maintainStatus(myWeights(), range) : null;
   screen.innerHTML = `<h1>Progress</h1>
     <div class="card">
       ${ws ? `<div class="stat"><div><div class="big-num">${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(ws.lost)}<small> lb</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% ${ws.lost >= 0 ? "down" : "up"} since ${dayLabel(ws.first)}${ws.perWeek > 0 ? ` · ${ws.perWeek} lb a week` : ""}` : "Your starting point. Weigh in weekly."}</p></div>
         <button class="small purple" id="weigh">Weigh in</button></div>
         ${lineChart(weights.map((w) => ({ x: new Date(w.day).getTime(), y: w.lb })), { goal: state.prefs.goalWeight })}
         ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${ws.toGo} lb to your ${state.prefs.goalWeight} lb goal.` : "You reached your goal weight! Now protein and strength help you stay here."}</p>` : ""}
-        ${ws.regain ? `<p class="small hint">Up a little from your low of ${ws.lowest} lb. Common, especially when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</p>` : ""}`
+        ${ws.regain && !keep ? `<p class="small hint">Up a little from your low of ${ws.lowest} lb. Common, especially when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</p>` : ""}`
       : `<div class="stat"><div><b>Your weight trend</b><p class="small muted">Weigh in once a week and Sprout draws the line.</p></div><button class="small purple" id="weigh">Weigh in</button></div>`}
     </div>
+    ${keep ? `<div class="card"><div class="weekhead"><b>Keep it off</b><button class="link small" id="range">${range ? `${range.low}–${range.high} lb` : "Set range"}</button></div>
+      ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${ms.over} lb above your range` : "Below your range"}</b></p>
+      <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
+      ${ms.state === "above" ? `<p class="small hint">Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</p>` : ""}` : `<p class="small muted">Weigh in weekly and Sprout shows how often you stay in range.</p>`}
+      <button class="ghost small" id="plan" style="margin-top:8px">My keep-it-off plan</button></div>` : ""}
     <div class="card"><div class="weekhead"><b>Sprout's garden</b><span class="pill">${streak ? `${streak}-day protein streak` : "Plant your first flower"}</span></div>
-      <p class="small muted">A flower for every day you hit protein. Last 4 weeks.</p>
+      <p class="small muted">A flower for every protein day. Five in one week fills a pot: <b>${pots ? `${pots} pot${pots > 1 ? "s" : ""} grown 🪴` : "your first pot is waiting"}</b>.</p>
       <div class="garden">${garden.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : d.protein_g > 0 ? "some" : ""}" title="${d.day}">${d.protein_g >= g.protein ? FLOWER : d.protein_g > 0 ? SPROUTLING : ""}</div>`).join("")}</div>
       <div class="badges">${BADGES.map(([id, name, how]) => `<div class="badge ${got.has(id) ? "on" : ""}" title="${esc(how)}">${badgeIcon(id)}<b>${esc(name)}</b>${got.has(id) ? "" : `<small>${esc(how)}</small>`}</div>`).join("")}</div>
     </div>
     ${showLevel ? `<div class="card"><div class="weekhead"><b>Your shot cycle</b><span class="small muted">${esc(state.me.medication || "")}</span></div>
       ${levelChart(shots, state.me.medication) || `<p class="small muted">Log a shot to see your curve.</p>`}
-      <p class="small muted">Rough estimate from your logged shots and the medicine's published half-life. Not a blood test.</p>
+      <p class="small muted">Rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
       ${pattern.text ? `<p class="small hint">🌿 ${esc(pattern.text)}</p>` : `<p class="small muted">Log how you feel for 2 shot weeks and Sprout will spot your rough days.</p>`}</div>` : ""}
     ${letter ? `<section class="letter"><div class="top">${sprout("proud", letter.leaves, 56)}<h3>Your week, from Sprout</h3></div>
       <p>${esc(letter.greeting)}</p><ul>${letter.lines.map((l) => `<li>${esc(l)}</li>`).join("")}${strengthThisWeek(days) ? `<li>${strengthThisWeek(days)} strength session${strengthThisWeek(days) > 1 ? "s" : ""} this week. Your muscles thank you.</li>` : ""}</ul>
@@ -826,10 +964,16 @@ async function progress() {
       <div class="bars-x">${last14.map((d) => `<span>${+d.day.slice(8)}</span>`).join("")}</div></div>
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th></th></tr>
       ${last14.slice().reverse().map((d) => `<tr><td>${dayLabel(d.day)}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? (pill() ? "💊" : "💉") : ""}${d.strength ? " 💪" : ""}${Object.keys(d.symptoms || {}).length ? " ⚠︎" : ""}</td></tr>`).join("")}</table></div>
-    <button class="big purple" id="doc">Summary for my doctor</button>`;
+    <button class="big purple" id="doc">Summary for my doctor</button>
+    <button class="ghost" id="csv" style="margin-top:10px">Export my data (spreadsheet)</button>
+    <p class="small muted center">Both are free, always. Your data is yours.</p>`;
+  countUp(screen);
+  $("#range")?.addEventListener("click", rangeSheet);
+  $("#plan")?.addEventListener("click", keepPlan);
+  $("#howlv")?.addEventListener("click", howLevels);
+  $("#csv").onclick = exportCSV;
   $("#weigh").onclick = weighIn;
   $("#doc").onclick = () => {
-    if (!state.me.access.subscribed && CFG.rcKey) return showPaywall();
     const text = doctorSummary(days.slice(-28), g, state.me.medication, { weight: ws, pattern: pattern.text });
     const panel = openSheet(`<h1>Summary for your doctor</h1><p class="small muted">Last 4 weeks.</p><textarea rows="10" readonly>${esc(text)}</textarea><button class="big" id="share" style="margin-top:10px">Share or copy</button>`);
     panel.querySelector("#share").onclick = async () => {
@@ -840,6 +984,23 @@ async function progress() {
       } catch {}
     };
   };
+}
+
+// Spreadsheet of the last 3 months: a file the user can keep, send or open anywhere.
+async function exportCSV() {
+  try {
+    const to = localDay(), from = addDays(to, -89);
+    const r = await api(`/summary?from=${from}&to=${to}`);
+    const csv = toCSV(mergeDays(r.days, state.outbox), myWeights());
+    const name = `sately-${to}.csv`;
+    if (P.Filesystem && P.Share && !DEMO) {
+      const f = await P.Filesystem.writeFile({ path: name, data: csv, directory: "CACHE", encoding: "utf8" });
+      await P.Share.share({ title: "My Sately data", files: [f.uri], dialogTitle: "Save or send your data" });
+    } else {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name; a.click();
+      toast("✓ Spreadsheet saved");
+    }
+  } catch (e) { if (!/cancel/i.test(e?.message || "")) toast(e?.message || "Couldn't export."); }
 }
 
 // ---------- Me ----------
@@ -854,7 +1015,7 @@ function settings() {
       <label>Where are you with it?</label>${seg("medStatus", STATUS, pr.medStatus)}
       <div class="row"><div><label for="goalWeight">Goal weight (lb)</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" min="70" max="700" value="${pr.goalWeight ?? ""}"></div>
       <div><label for="proteinGoal">Protein (g/day)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${me.proteinGoal}"></div></div>
-      <p class="small muted" id="psug"></p>
+      <p class="small muted"><span id="psug"></span> <button class="link small" type="button" id="how">How</button></p>
       <div class="row"><div><label for="fiberGoal">Fiber (g/day)</label><input id="fiberGoal" name="fiberGoal" type="number" inputmode="numeric" min="5" max="80" value="${me.fiberGoal}"></div>
       <div><label for="waterGoal">Water (oz/day)</label><input id="waterGoal" name="waterGoal" type="number" inputmode="numeric" min="16" max="200" value="${me.waterGoal}"></div></div>
       <p class="err" id="err"></p><button style="margin-top:12px">Save</button></form>
@@ -862,12 +1023,20 @@ function settings() {
       ${toggleRow("dose", pill() ? "Daily pill reminder (8 AM)" : "Shot day reminder (9 AM)", pr.reminders.dose)}
       ${toggleRow("protein", "Afternoon protein check (4 PM)", pr.reminders.protein)}
       ${toggleRow("weigh", "Monday weigh-in (8 AM)", pr.reminders.weigh)}</div>
+    <div class="card"><b>Apple Health</b>
+      <label class="toggle"><span>Sync weight and strength workouts</span><input type="checkbox" id="health" ${pr.health ? "checked" : ""}><i></i></label>
+      <p class="small muted">Weights you log go to Apple Health. Weights and strength workouts from other apps fill in here. Health data stays between you and Sately, and is never used for ads or marketing.</p></div>
     <div class="card"><a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a> · <a href="${CFG.site}/terms" target="_blank">Terms of Use</a></div>
     <button class="ghost" id="out">Log out</button>
     <button class="danger" id="delete" style="margin-top:10px">Delete my account</button>
     <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.</p>`;
   const gw = $("#goalWeight"), sug = () => { const s = proteinFor(gw.value); $("#psug").textContent = s ? `Sprout suggests about ${s} g for a ${gw.value} lb goal.` : ""; };
   gw.oninput = sug; sug();
+  $("#how").onclick = () => howProtein(+$("#proteinGoal").value || undefined);
+  $("#health").onchange = async (e) => {
+    if (e.target.checked) { if (!(await healthConnect())) e.target.checked = false; }
+    else { await savePrefs({ health: false }); toast("Apple Health sync is off. You can also change access in the Health app."); }
+  };
   $("#sub")?.addEventListener("click", () => showPaywall());
   $("#restore")?.addEventListener("click", restore);
   $("#manage")?.addEventListener("click", () => { location.href = "itms-apps://apps.apple.com/account/subscriptions"; });
@@ -903,11 +1072,13 @@ function settings() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
   state.token = await store.get("token");
   if (!state.token) return welcome();
-  try { await sync(); await loadMe(); render(); scheduleReminders(); } catch { welcome(); }
+  try { await sync(); await loadMe(); render(); scheduleReminders(); } catch { return welcome(); }
+  healthPull().then((n) => { if (n) render(); });
   // Coming back to the app: send anything saved offline, and jump to a new day.
   document.addEventListener("visibilitychange", async () => {
     if (document.visibilityState !== "visible" || !state.me) return;
     if (state.outbox.length) { await sync(); state.hist = null; }
+    if (await healthPull()) render();
     if (state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }
   });
 })();

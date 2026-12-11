@@ -35,13 +35,6 @@ export const MEDICATIONS = ["Ozempic", "Wegovy", "Mounjaro", "Zepbound", "Wegovy
 export const isPill = (med = "") => /pill|foundayo|rybelsus/i.test(med);
 /** Oral semaglutide is taken on an empty stomach with a 30-minute wait before eating. */
 export const waitToEat = (med = "") => /wegovy pill|rybelsus/i.test(med);
-/** Syringe units (U-100) for a prescribed mg dose from a vial of mg per mL. */
-export function unitsFor(doseMg, mgPerMl) {
-  const d = Number(doseMg), c = Number(mgPerMl);
-  if (!(d > 0) || !(c > 0)) return null;
-  return { units: Math.round((d / c) * 1000) / 10, ml: Math.round((d / c) * 1000) / 1000 };
-}
-
 /** Next rating when a symptom chip is tapped: 0 → 1 → 2 → 3 → 0. */
 export const nextLevel = (n) => (n >= 3 ? 0 : n + 1);
 
@@ -179,13 +172,52 @@ export function weeklyLetter(days, goals, name = "") {
 // ---------- Sately 2: body, muscle, shot cycle, garden ----------
 
 /**
- * Suggested daily protein from goal weight in pounds: about 0.8 g per pound (inside the
- * 0.7 to 1 g/lb many dietitians use), kept between 60 and 180 g.
+ * Suggested daily protein from goal weight in pounds. The 2025 joint GLP-1 nutrition advisory
+ * (ACLM, ASN, OMA, TOS) cites 1.2-1.6 g/kg during weight loss, or a flat 80-120 g a day for
+ * adherence. We use 1.4 g per kg of goal weight, rounded to 5 and kept between 80 and 120 g.
  */
 export function proteinFor(goalLb) {
   const w = Number(goalLb);
   if (!w || w < 70 || w > 700) return null;
-  return Math.max(60, Math.min(180, Math.round((w * 0.8) / 5) * 5));
+  return Math.max(80, Math.min(120, Math.round(((w / 2.2046) * 1.4) / 5) * 5));
+}
+
+/** About how much protein to aim for at each meal (spread over ~4 eating times, 20-35 g). */
+export const proteinPerMeal = (goal) => Math.max(20, Math.min(35, Math.round(Number(goal || 100) / 4 / 5) * 5));
+
+/**
+ * Maintenance: where the latest weight sits against a kept range {low, high} in pounds, and
+ * how many of the weigh-ins in the last 28 days landed inside it.
+ */
+export function maintainStatus(entries, range) {
+  if (!range || !(range.low > 0) || !(range.high >= range.low) || !entries.length) return null;
+  const list = entries.slice().sort((a, b) => (a.day < b.day ? -1 : 1));
+  const last = list[list.length - 1];
+  const recent = list.filter((e) => dayNum(last.day) - dayNum(e.day) <= 28);
+  const inside = (lb) => lb >= range.low && lb <= range.high;
+  return { latest: last.lb, state: inside(last.lb) ? "in" : last.lb > range.high ? "above" : "below",
+    inRange: recent.filter((e) => inside(e.lb)).length, of: recent.length, over: +Math.max(0, last.lb - range.high).toFixed(1) };
+}
+
+/** Pots in Sprout's garden: one for every calendar week (Mon-Sun) with 5+ protein days. */
+export function gardenPots(days, goal) {
+  const weeks = {};
+  for (const d of days) {
+    if (!(d.protein_g >= goal)) continue;
+    const t = dayNum(d.day), monday = t - ((new Date(t * 864e5).getUTCDay() + 6) % 7);
+    weeks[monday] = (weeks[monday] || 0) + 1;
+  }
+  return Object.values(weeks).filter((n) => n >= 5).length;
+}
+
+/** A spreadsheet (CSV) of the days and weigh-ins, for the user to keep or share. */
+export function toCSV(days, weights = []) {
+  const w = Object.fromEntries(weights.map((e) => [e.day, e.lb]));
+  const q = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const rows = [["date", "protein_g", "fiber_g", "calories", "water_oz", "dose_logged", "strength", "weight_lb", "side_effects"]];
+  for (const d of days) rows.push([d.day, Math.round(d.protein_g), Math.round(d.fiber_g), Math.round(d.calories || 0), Math.round(d.water_oz), d.shot ? "yes" : "", d.strength || 0, w[d.day] ?? d.weight ?? "",
+    Object.entries(d.symptoms || {}).map(([k, v]) => `${k} ${v}/3`).join("; ")]);
+  return rows.map((r) => r.map(q).join(",")).join("\n");
 }
 
 /** Half-life in days by medicine (FDA labels: semaglutide ~1 week, tirzepatide ~5 days). */
@@ -347,4 +379,33 @@ export function mergeDays(days, items) {
     }
     return out;
   });
+}
+
+/** Workout types from Apple Health that count as a strength (muscle shield) session. */
+export const STRENGTH_WORKOUTS = new Set(["traditionalStrengthTraining", "functionalStrengthTraining", "strengthTraining", "weightlifting",
+  "coreTraining", "crossTraining", "highIntensityIntervalTraining", "pilates", "calisthenics", "bootCamp", "barre"]);
+
+/**
+ * What to bring in from Apple Health: the last weight of each day Sately has no weight for, and one
+ * strength session per day Sately has none for. Skips Sately's own writes and anything already imported.
+ */
+export function healthImports({ samples = [], workouts = [], weightDays = [], strengthDays = [], seen = [], own = "com.erlenco.sately" }) {
+  const haveW = new Set(weightDays), haveS = new Set(strengthDays), done = new Set(seen);
+  const byDay = {};
+  for (const s of samples) {
+    if (s.sourceId === own || !(s.value > 20 && s.value < 320)) continue; // kg
+    const day = localDay(new Date(s.startDate));
+    if (haveW.has(day) || done.has(`w:${day}`)) continue;
+    if (!byDay[day] || s.startDate > byDay[day].at) byDay[day] = { at: s.startDate, lb: Math.round(s.value * 2.20462 * 10) / 10 };
+  }
+  const weights = Object.entries(byDay).map(([day, v]) => ({ day, lb: v.lb })).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const sDays = {};
+  for (const w of workouts) {
+    if (!STRENGTH_WORKOUTS.has(w.workoutType) || w.sourceId === own) continue;
+    const day = localDay(new Date(w.startDate));
+    if (haveS.has(day) || done.has(`s:${day}`)) continue;
+    sDays[day] = Math.max(sDays[day] || 0, Math.round((w.duration || 0) / 60));
+  }
+  const strength = Object.entries(sDays).map(([day, minutes]) => ({ day, minutes: Math.max(1, minutes) })).sort((a, b) => (a.day < b.day ? -1 : 1));
+  return { weights, strength };
 }

@@ -35,5 +35,5 @@ export const POST = handle(async (req) => {
   const [row] = await q<{ id: string }>(
     "insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id",
     [u.id, b.day, m.name, m.protein_g, m.fiber_g, m.calories, m.tip, b.image ? "photo" : "text"]);
-  return { id: row.id, name: m.name, protein_g: m.protein_g, fiber_g: m.fiber_g, calories: m.calories, tip: m.tip };
+  return { id: row.id, name: m.name, protein_g: m.protein_g, fiber_g: m.fiber_g, calories: m.calories, tip: m.tip, gentle: m.gentle, gentle_note: m.gentle_note };
 });

@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { proteinFor, halfLife, doseNumber, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek, earnedBadges, doctorSummary, addDays } from "../www/lib.js";
 
 test("protein from goal weight", () => {
-  assert.equal(proteinFor(160), 130);
-  assert.equal(proteinFor(300), 180);
-  assert.equal(proteinFor(90), 70);
+  assert.equal(proteinFor(160), 100); // 72.6 kg x 1.4 = 101.6 -> 100
+  assert.equal(proteinFor(130), 85);
+  assert.equal(proteinFor(300), 120); // capped at the advisory's 120 g
+  assert.equal(proteinFor(90), 80);   // floor 80 g
   assert.equal(proteinFor(""), null);
 });
 test("half-life by medicine", () => {
@@ -81,13 +82,50 @@ test("Sprout talks about rough days, stopping and regain", () => {
   assert.match(sproutSays({ proteinLeft: 50, week: { due: true }, status: "stopped" }), /Off the shots/);
   assert.match(sproutSays({ proteinLeft: 50, regain: true, mealsCount: 2 }), /crept up/);
 });
-import { unitsFor, isPill, waitToEat } from "../www/lib.js";
+import { isPill, waitToEat } from "../www/lib.js";
 test("compounded units and pills", () => {
-  assert.deepEqual(unitsFor(2.5, 5), { units: 50, ml: 0.5 });
-  assert.deepEqual(unitsFor(0.25, 2.5), { units: 10, ml: 0.1 });
-  assert.equal(unitsFor(0, 5), null);
   assert.equal(isPill("Foundayo"), true);
   assert.equal(isPill("Zepbound"), false);
   assert.equal(waitToEat("Wegovy pill"), true);
   assert.equal(waitToEat("Foundayo"), false);
+});
+
+import { proteinPerMeal, maintainStatus, gardenPots, toCSV } from "../www/lib.js";
+test("protein per meal", () => { assert.equal(proteinPerMeal(100), 25); assert.equal(proteinPerMeal(120), 30); assert.equal(proteinPerMeal(60), 20); });
+test("maintenance range", () => {
+  const e = [{ day: "2026-11-20", lb: 171 }, { day: "2026-11-27", lb: 169 }, { day: "2026-12-04", lb: 174 }];
+  const m = maintainStatus(e, { low: 165, high: 172 });
+  assert.equal(m.state, "above"); assert.equal(m.inRange, 2); assert.equal(m.of, 3); assert.equal(m.over, 2);
+  assert.equal(maintainStatus(e, null), null);
+  assert.equal(maintainStatus([{ day: "2026-12-04", lb: 168 }], { low: 165, high: 172 }).state, "in");
+});
+test("garden pots count weeks with 5+ protein days", () => {
+  const days = []; for (let i = 0; i < 14; i++) days.push({ day: addDays("2026-11-30", i), protein_g: i < 7 ? (i < 5 ? 110 : 50) : (i < 10 ? 110 : 40) });
+  assert.equal(gardenPots(days, 100), 1); // Nov 30 is a Monday: week 1 has 5 hits, week 2 has 3
+});
+test("csv export", () => {
+  const c = toCSV([{ day: "2026-12-10", protein_g: 90.4, fiber_g: 20, calories: 1500, water_oz: 64, shot: true, strength: 1, symptoms: { nausea: 2 } }], [{ day: "2026-12-10", lb: 200.2 }]);
+  const lines = c.split("\n"); assert.equal(lines.length, 2);
+  assert.equal(lines[1], "2026-12-10,90,20,1500,64,yes,1,200.2,nausea 2/3");
+});
+
+import { healthImports } from "../www/lib.js";
+test("apple health imports fill gaps only", () => {
+  const at = (d, h) => new Date(`${d}T${String(h).padStart(2, "0")}:00:00`).toISOString();
+  const r = healthImports({
+    samples: [
+      { value: 90, startDate: at("2026-12-08", 7) }, { value: 89.5, startDate: at("2026-12-08", 20) }, // latest of the day wins
+      { value: 91, startDate: at("2026-12-09", 7) },                                                   // Sately already has it
+      { value: 88, startDate: at("2026-12-10", 7), sourceId: "com.erlenco.sately" },                   // our own write
+      { value: 87, startDate: at("2026-12-07", 7) },                                                   // imported before
+    ],
+    workouts: [
+      { workoutType: "traditionalStrengthTraining", duration: 1800, startDate: at("2026-12-08", 18) },
+      { workoutType: "running", duration: 1800, startDate: at("2026-12-09", 18) },
+      { workoutType: "functionalStrengthTraining", duration: 2400, startDate: at("2026-12-10", 18) },
+    ],
+    weightDays: ["2026-12-09"], strengthDays: ["2026-12-10"], seen: ["w:2026-12-07"],
+  });
+  assert.deepEqual(r.weights, [{ day: "2026-12-08", lb: 197.3 }]);
+  assert.deepEqual(r.strength, [{ day: "2026-12-08", minutes: 30 }]);
 });

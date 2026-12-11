@@ -10,10 +10,14 @@ export default function Privacy() {
       <h2>What we keep</h2>
       <ul>
         <li>Your email, a scrambled (hashed) password and the name you enter.</li>
-        <li>What you log: meal names with their protein, fiber and calories; water; shot days with the label you type; side effects you rate; your goals and medicine name.</li>
+        <li>What you log: meal names with their protein, fiber and calories; water; shot days with the label you type; side effects you rate; weight, waist and strength sessions; your goals, goal weight, medicine name and whether you are taking, tapering or stopped.</li>
       </ul>
       <h2>Meal photos</h2>
       <p>Photos are sent to our AI provider (Anthropic) to read the meal, then thrown away. We never store your photos. Anthropic does not use this data to train its models.</p>
+      <h2>Apple Health</h2>
+      <p>Apple Health is off unless you turn it on in the app. If you do, Sately saves the weights you log to Apple Health, and reads your weight and strength workouts from it to fill in days you didn't log. Those entries are stored with your other logs. Data from Apple Health is never used for advertising or marketing, never sold, and never shared with anyone. You can turn it off in the app or in the Health app at any time.</p>
+      <h2>Your data, your copy</h2>
+      <p>You can export your last three months as a spreadsheet, or share a summary with your doctor, from the Progress tab at no cost.</p>
       <h2>What we never do</h2>
       <p>We do not sell your data, show ads, or share your health logs with anyone. We use no tracking or advertising SDKs in the app.</p>
       <h2>Subscriptions</h2>

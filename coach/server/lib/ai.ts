@@ -22,7 +22,7 @@ Hard rules:
 - Food guidance stays general and widely accepted: enough protein to protect muscle, fiber and water for constipation, smaller meals and bland foods when nauseous, less greasy and fried food.
 - Be warm and brief. No shaming about food or weight.`;
 
-export type MealResult = { name: string; protein_g: number; fiber_g: number; calories: number; tip: string; is_food: boolean };
+export type MealResult = { name: string; protein_g: number; fiber_g: number; calories: number; tip: string; is_food: boolean; gentle: boolean; gentle_note: string };
 
 const MEAL_SCHEMA = {
   type: "object",
@@ -31,8 +31,10 @@ const MEAL_SCHEMA = {
     name: { type: "string", description: "Short name, e.g. 'Grilled chicken salad'" },
     protein_g: { type: "number" }, fiber_g: { type: "number" }, calories: { type: "number" },
     tip: { type: "string", description: "One short, practical sentence for someone on a GLP-1, e.g. how to add protein" },
+    gentle: { type: "boolean", description: "true if this meal is usually easy on a GLP-1 stomach: a modest portion, not greasy or deep-fried, not very rich, sugary or spicy" },
+    gentle_note: { type: "string", description: "If gentle is false: one short sentence naming what may sit heavy (e.g. 'Fried and large, which can bring on nausea on these medicines') and a gentler swap. If true: empty string" },
   },
-  required: ["is_food", "name", "protein_g", "fiber_g", "calories", "tip"],
+  required: ["is_food", "name", "protein_g", "fiber_g", "calories", "tip", "gentle", "gentle_note"],
   additionalProperties: false,
 } as const;
 
@@ -48,7 +50,8 @@ export async function analyzeMeal(input: { imageJpegBase64?: string; text?: stri
   } as Anthropic.MessageCreateParamsNonStreaming);
   const r = json<MealResult>(res);
   const clamp = (n: number, max: number) => Math.min(max, Math.max(0, Math.round(Number(n) || 0)));
-  return { ...r, protein_g: clamp(r.protein_g, 300), fiber_g: clamp(r.fiber_g, 100), calories: clamp(r.calories, 5000) };
+  return { ...r, protein_g: clamp(r.protein_g, 300), fiber_g: clamp(r.fiber_g, 100), calories: clamp(r.calories, 5000),
+    gentle: r.gentle !== false, gentle_note: r.gentle === false ? String(r.gentle_note || "").slice(0, 200) : "" };
 }
 
 export type Idea = { name: string; why: string; protein_g: number; fiber_g: number; how: string };
