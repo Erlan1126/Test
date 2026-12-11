@@ -3,7 +3,7 @@
 window.APP_CONFIG = {
   brand: "Sately",
   api: "https://sately.vercel.app/api",
-  rcKey: "",
+  rcKey: "appl_ynHDTeonFUBdZBKlFFxNuZvutSR",
   site: "https://sately.vercel.app",
   price: "$9.99/month",
 };
