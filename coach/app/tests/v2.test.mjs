@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proteinFor, halfLife, doseNumber, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek, earnedBadges, doctorSummary, addDays } from "../www/lib.js";
+import { yearlySaving } from "../www/lib.js";
 
 test("protein from goal weight", () => {
   assert.equal(proteinFor(160), 100); // 72.6 kg x 1.4 = 101.6 -> 100
@@ -196,4 +197,11 @@ test("Sprout grows with goal days and never shrinks", async () => {
   assert.equal(mergeGoalDays(g, [], 100).length, 2);
   for (const st of [0, 1, 2, 3]) assert.match(sprout("happy", 2, 90, st), /<svg/);
   assert.match(sprout("happy", 0, 90, 3), /crown/);
+});
+
+test("yearly saving vs twelve months", () => {
+  assert.equal(yearlySaving(9.99, 49.99), 58);
+  assert.equal(yearlySaving(9.99, 119.88), 0);
+  assert.equal(yearlySaving(0, 49.99), 0);
+  assert.equal(yearlySaving(undefined, 49.99), 0);
 });

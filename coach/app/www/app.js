@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
   sprout, sproutMood, sproutSays, weeklyLetter, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, growStage, mergeGoalDays, knownDrug,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, growStage, mergeGoalDays, knownDrug, yearlySaving,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -198,34 +198,55 @@ async function showPaywall(fromSetup, page = 1) {
   if (!native || !CFG.rcKey) { body.innerHTML = `<p class="muted center">Subscriptions open when the app is in the App Store.</p>`; return; }
   try {
     const off = await P.Purchases.getOfferings();
-    const pkg = off.current?.monthly || off.current?.availablePackages?.[0];
-    if (!pkg) throw new Error("No plan available right now.");
-    const p = pkg.product, intro = p.introPrice;
-    const per = periodWord(p.subscriptionPeriod) || "month";
+    const cur = off.current || {};
+    // Yearly first (better value, picked by default), then monthly.
+    const plans = [cur.annual, cur.monthly].filter(Boolean);
+    if (!plans.length && cur.availablePackages?.[0]) plans.push(cur.availablePackages[0]);
+    if (!plans.length) throw new Error("No plan available right now.");
     // Only promise a free trial when Apple says this Apple ID can get one.
-    let eligible = false;
-    if (intro && intro.price === 0) {
-      try {
-        const el = await P.Purchases.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: [p.identifier] });
-        eligible = el?.[p.identifier]?.status === 2;
-      } catch { eligible = false; }
+    const ids = plans.map((k) => k.product.identifier).filter(Boolean);
+    let elig = {};
+    if (plans.some((k) => k.product.introPrice?.price === 0)) {
+      try { elig = (await P.Purchases.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: ids })) || {}; } catch { elig = {}; }
     }
-    const len = eligible ? `${intro.periodNumberOfUnits} ${String(intro.periodUnit).toLowerCase()}${intro.periodNumberOfUnits > 1 ? "s" : ""}` : "";
-    const days = eligible ? trialDays(intro) : 0;
-    body.innerHTML = `${eligible ? `<div class="timeline">
-        <div><i class="on"></i><b>Today</b><span>Unlimited photo checks, typed checks and meal ideas</span></div>
-        ${days > 3 ? `<div><i></i><b>Day ${days - 2}</b><span>We remind you before the trial ends</span></div>` : ""}
-        <div><i></i><b>Day ${days || "end"}</b><span>Your plan starts at ${esc(p.priceString)} a ${per}. Cancel anytime before</span></div>
-      </div><p class="center nopay">✓ No payment due now</p>` : `<p class="center">Unlimited photo checks, typed checks and meal ideas.</p>`}
-      <button class="big purple" id="pw-buy">${eligible ? `Start my free ${esc(len)}` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
-      <p class="center small muted">${eligible ? `${esc(len)} free, then ` : ""}${esc(p.priceString)} per ${per}. Renews automatically. Cancel anytime.</p>
-      <button class="link" id="pw-restore">Restore purchase</button>
-      <p class="legal">Payment is charged to your Apple ID. The subscription renews automatically each ${per} unless you cancel at least 24 hours before the end of the period, in Settings → your name → Subscriptions. ${eligible ? "When the free trial ends, the paid subscription starts. " : ""}
-      <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
-    body.querySelector("#pw-buy").onclick = () => buy(pkg, eligible ? days : 0);
-    body.querySelector("#pw-restore").onclick = restore;
+    const info = plans.map((k) => {
+      const p = k.product, intro = p.introPrice;
+      const eligible = !!(intro && intro.price === 0 && elig[p.identifier]?.status === 2);
+      const n = intro?.periodNumberOfUnits || 0;
+      return { pkg: k, p, per: periodWord(p.subscriptionPeriod) || "month", eligible, days: eligible ? trialDays(intro) : 0,
+        len: eligible ? `${n} ${String(intro.periodUnit).toLowerCase()}${n > 1 ? "s" : ""}` : "" };
+    });
+    const yr = info.find((x) => x.per === "year"), mo = info.find((x) => x.per === "month");
+    const save = yr && mo ? yearlySaving(mo.p.price, yr.p.price) : 0;
+    const monthly = (x) => x.p.pricePerMonthString || money(x.p.price / 12, x.p.currencyCode);
+    let pick = 0;
+    const draw = () => {
+      const x = info[pick], { p, per, eligible, days, len } = x;
+      body.innerHTML = `${info.length > 1 ? `<div class="plans" role="radiogroup" aria-label="Choose a plan">${info.map((y, i) => `
+          <button class="plan-opt${i === pick ? " on" : ""}" role="radio" aria-checked="${i === pick}" data-i="${i}">
+            ${y.per === "year" && save ? `<em>Save ${save}%</em>` : ""}
+            <b>${y.per === "year" ? "Yearly" : "Monthly"}</b>
+            <span>${esc(y.p.priceString)} a ${y.per}</span>
+            <small>${y.per === "year" ? `${esc(monthly(y))} a month` : "Billed monthly"}</small>
+          </button>`).join("")}</div>` : ""}
+        ${eligible ? `<div class="timeline">
+          <div><i class="on"></i><b>Today</b><span>Unlimited photo checks, typed checks and meal ideas</span></div>
+          ${days > 3 ? `<div><i></i><b>Day ${days - 2}</b><span>We remind you before the trial ends</span></div>` : ""}
+          <div><i></i><b>Day ${days || "end"}</b><span>Your plan starts at ${esc(p.priceString)} a ${per}. Cancel anytime before</span></div>
+        </div><p class="center nopay">✓ No payment due now</p>` : `<p class="center">Unlimited photo checks, typed checks and meal ideas.</p>`}
+        <button class="big purple" id="pw-buy">${eligible ? `Start my free ${esc(len)}` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
+        <p class="center small muted">${eligible ? `${esc(len)} free, then ` : ""}${esc(p.priceString)} per ${per}. Renews automatically. Cancel anytime.</p>
+        <button class="link" id="pw-restore">Restore purchase</button>
+        <p class="legal">Payment is charged to your Apple ID. The subscription renews automatically each ${per} unless you cancel at least 24 hours before the end of the period, in Settings → your name → Subscriptions. ${eligible ? "When the free trial ends, the paid subscription starts. " : ""}
+        <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
+      body.querySelectorAll(".plan-opt").forEach((b) => b.onclick = () => { pick = +b.dataset.i; tap("LIGHT"); draw(); body.querySelector(".plan-opt.on")?.focus(); });
+      body.querySelector("#pw-buy").onclick = () => buy(x.pkg, eligible ? days : 0);
+      body.querySelector("#pw-restore").onclick = restore;
+    };
+    draw();
   } catch (e) { body.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
+function money(n, cur) { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur || "USD" }).format(Math.floor(n * 100) / 100); } catch { return `$${(Math.floor(n * 100) / 100).toFixed(2)}`; } }
 // "P1M" → "month", "P1Y" → "year", "P1W" → "week".
 function periodWord(iso) { const m = /^P1([WMY])$/.exec(iso || ""); return m ? { W: "week", M: "month", Y: "year" }[m[1]] : ""; }
 function trialDays(intro) { const n = intro?.periodNumberOfUnits || 0, u = String(intro?.periodUnit || "").toUpperCase(); return u.startsWith("DAY") ? n : u.startsWith("WEEK") ? n * 7 : u.startsWith("MONTH") ? n * 30 : 0; }

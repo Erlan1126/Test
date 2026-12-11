@@ -99,7 +99,10 @@
     Barcode: { async scanBarcode() { await wait(500); return { ScanResult: "0041196910759", format: 14 }; } },
     Purchases: {
       async configure() {}, async logIn() {}, async logOut() {},
-      async getOfferings() { await wait(300); return { current: { monthly: { product: { priceString: "$9.99", introPrice: { price: 0, periodNumberOfUnits: 1, periodUnit: "WEEK" } } } } }; },
+      async getOfferings() { await wait(300); const intro = { price: 0, periodNumberOfUnits: 1, periodUnit: "WEEK" }; return { current: {
+        annual: { identifier: "$rc_annual", product: { identifier: "sately_pro_yearly", price: 49.99, currencyCode: "USD", priceString: "$49.99", subscriptionPeriod: "P1Y", introPrice: intro } },
+        monthly: { identifier: "$rc_monthly", product: { identifier: "sately_pro_monthly", price: 9.99, currencyCode: "USD", priceString: "$9.99", subscriptionPeriod: "P1M", introPrice: intro } } } }; },
+      async checkTrialOrIntroductoryPriceEligibility({ productIdentifiers }) { return Object.fromEntries(productIdentifiers.map((id) => [id, { status: 2 }])); },
       async purchasePackage() { await wait(900); db.subscribed = true; return {}; },
       async restorePurchases() { await wait(500); },
     },

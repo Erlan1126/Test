@@ -519,3 +519,11 @@ export function photoPair(list) {
   const lost = a.lb != null && b.lb != null ? Math.round((a.lb - b.lb) * 10) / 10 : null;
   return { a, b, days, lost };
 }
+
+// Whole-percent saving of a yearly price against twelve monthly payments (0 when it isn't cheaper).
+export function yearlySaving(monthly, yearly) {
+  const m = Number(monthly), y = Number(yearly);
+  if (!(m > 0) || !(y > 0)) return 0;
+  const pct = Math.floor((1 - y / (m * 12)) * 100);
+  return pct > 0 ? pct : 0;
+}

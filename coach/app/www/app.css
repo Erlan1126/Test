@@ -223,3 +223,10 @@ nav#tabs button{transition:color .2s,background .25s}
 #slide{width:100%;margin:6px 0 10px}
 .grow{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin:6px 0 8px}
 .grow p{margin:2px 0 0}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.plan-opt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px 12px 12px;border:2px solid var(--line);border-radius:16px;background:var(--card);color:inherit;text-align:left;font:inherit}
+.plan-opt.on{border-color:#6c4cf0;box-shadow:0 0 0 3px rgba(108,76,240,.18)}
+.plan-opt b{font-size:16px}
+.plan-opt span{font-weight:600}
+.plan-opt small{opacity:.7}
+.plan-opt em{position:absolute;top:-10px;right:10px;background:#6c4cf0;color:#fff;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
