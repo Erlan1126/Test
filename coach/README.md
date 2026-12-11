@@ -1,4 +1,4 @@
-# GLP-1 meal coach (working name "Fuel")
+# Sately: GLP-1 meal coach
 
 An iPhone app for people on Ozempic, Wegovy, Mounjaro or Zepbound. Snap your plate and the AI
 estimates the protein, fiber and calories. It also suggests easy meals for how you feel today, and
@@ -39,13 +39,12 @@ through the App Store pays for it. Owner: Erlen & Co. LLC. It ships on Alejandro
 
 ## Going live (in order)
 
-1. **Name.** Change `BRAND` in `server/lib/brand.ts`, `brand` in `app/www/config.js`, `appName` in
-   `app/capacitor.config.json`, `CFBundleDisplayName` and the two camera texts in
-   `app/ios/App/App/Info.plist`. If the bundle id changes, update it in `app/capacitor.config.json`,
-   the Xcode project and the root `codemagic.yaml`.
+1. **Name (done: Sately).** Domains to buy later: `sately.app` and `getsately.com`. Social handles:
+   Instagram `@sately`, TikTok `@satelyapp`. If the name ever changes, update `server/lib/brand.ts`,
+   `app/www/config.js`, `app/capacitor.config.json`, `Info.plist`, the Xcode project and `codemagic.yaml`.
 2. **Server on Vercel:** new project from this repo, **Root Directory `coach/server`**. Add Neon Postgres
    (sets `DATABASE_URL`), then run `npm run db:migrate` once with that URL. Set `ANTHROPIC_API_KEY`.
-3. **App Store Connect:** register bundle id `com.erlenco.fuel`. Create the app (iPhone only) and an
+3. **App Store Connect:** register bundle id `com.erlenco.sately`. Create the app (iPhone only) and an
    auto-renewable subscription "Pro Monthly" at $9.99 with a 1-week free introductory offer.
    Privacy URL is `https://<server>/privacy`, Terms URL is `https://<server>/terms`.
 4. **RevenueCat (free under $2.5k/month):** create the project, connect the App Store app, add an entitlement `pro`

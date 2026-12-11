@@ -1,6 +1,6 @@
 {
-  "appId": "com.erlenco.fuel",
-  "appName": "Fuel",
+  "appId": "com.erlenco.sately",
+  "appName": "Sately",
   "webDir": "www",
   "backgroundColor": "#f5f8f6",
   "ios": {

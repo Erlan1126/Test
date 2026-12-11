@@ -42,7 +42,7 @@ workflows:
         auth: integration
         submit_to_testflight: false
 
-  # GLP-1 meal coach (Erlen & Co.), working name "Fuel". Lives in coach/app. Same
+  # GLP-1 meal coach (Erlen & Co.), named Sately. Lives in coach/app. Same
   # "App Store Connect key" integration. Before the first run: register the bundle id
   # and create the app in App Store Connect (coach/README.md, "First TestFlight build").
   glp-coach-ios:
@@ -55,7 +55,7 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.erlenco.fuel
+        bundle_identifier: com.erlenco.sately
       node: 22
       xcode: latest
     scripts:
