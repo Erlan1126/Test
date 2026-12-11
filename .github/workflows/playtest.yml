@@ -1,6 +1,7 @@
 # Public playtest links for strangers (Alejandro approved Dec 9 2026, on the studio's Cloudflare):
 # builds Skyrise (claude/new-session-klw8t6) and serves it from one free Cloudflare Worker with
-# static assets, at https://play.erlanstudios.workers.dev/skyrise/ .
+# static assets, at https://play.erlanstudios.workers.dev/skyrise/ . Buildaroo is there too,
+# unlisted, at /buildaroo/.
 # Lumen Rush is NOT public (Alejandro, Dec 10 2026: keep the flagship's idea private). The old
 # /lumen-rush/ address redirects to the landing page.
 # Pages are kept out of search results (X-Robots-Tag: noindex). Testers send notes from each
@@ -31,10 +32,17 @@ jobs:
       - name: Build Skyrise
         working-directory: sky
         run: npm ci --no-audit --no-fund && npx vite build --mode skyrise
+      - name: Keep the Skyrise build
+        run: mkdir -p site/skyrise && cp -r sky/dist/. site/skyrise/
+      # Buildaroo, unlisted (not on the landing page): for Alejandro to try the latest build
+      # at /buildaroo/ (Dec 11 2026).
+      - name: Build Buildaroo
+        working-directory: sky
+        run: rm -rf dist && npx vite build --mode city
       - name: Put the site together
         run: |
-          mkdir -p site/skyrise
-          cp -r sky/dist/. site/skyrise/
+          mkdir -p site/buildaroo
+          cp -r sky/dist/. site/buildaroo/
           cp self/tools/playtest-index.html site/index.html
           printf '/*\n  X-Robots-Tag: noindex\n' > site/_headers
           printf '/lumen-rush /  302\n/lumen-rush/* /  302\n' > site/_redirects
