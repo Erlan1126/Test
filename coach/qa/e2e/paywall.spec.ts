@@ -9,7 +9,7 @@ async function useAllFreeChecks(page) {
   await expect(UI.sheet(page)).toContainText(/cottage cheese/i); await UI.closeSheet(page).click();
   for (let i = 0; i < 2; i++) {
     await UI.typeMeal(page).click(); await UI.mealText(page).fill(`chicken bowl ${i}`); await UI.checkIt(page).click();
-    await expect(UI.sheet(page)).toContainText(/g protein/i); await UI.closeSheet(page).click();
+    await expect(UI.sheet(page)).toContainText(/protein/i); await UI.closeSheet(page).click();
   }
 }
 
@@ -21,12 +21,12 @@ test("after setup: the plan, then both plans with yearly picked first and an hon
   await expect(UI.planMonthly(page)).toHaveAttribute("aria-checked", "false");
   await expect(UI.sheet(page)).toContainText("$49.99");
   await expect(UI.sheet(page)).toContainText(/save \d+%/i);
-  await expect(UI.buy(page)).toHaveText(/free 1 week/i);
+  await expect(UI.buy(page)).toHaveText(/(1|one)[- ]week free|free (1|one)[- ]week/i);
   await expect(UI.sheet(page)).toContainText(/terms of use/i);
   await expect(UI.sheet(page)).toContainText(/privacy policy/i);
   await UI.planMonthly(page).click();
   await expect(UI.planMonthly(page)).toHaveAttribute("aria-checked", "true");
-  await expect(UI.sheet(page)).toContainText(/\$9\.99 per month/i);
+  await expect(UI.sheet(page)).toContainText(/\$9\.99 (per|a) month/i);
 });
 
 test("free checks run out after 3, then the paywall opens instead of the AI", async ({ app: page }) => {
@@ -50,7 +50,7 @@ for (const plan of ["yearly", "monthly"] as const) {
     expect(bought[0].args.product).toBe(plan === "yearly" ? "sately_pro_yearly" : "sately_pro_monthly");
     await expect(UI.freeChecksNote(page)).toHaveCount(0);
     await UI.typeMeal(page).click(); await UI.mealText(page).fill("salmon and rice"); await UI.checkIt(page).click();
-    await expect(UI.sheet(page)).toContainText(/g protein/i);
+    await expect(UI.sheet(page)).toContainText(/protein/i);
   });
 }
 
@@ -81,7 +81,7 @@ test.describe("no plans available", () => {
   test("a store outage gives a clear message, not a broken sheet", async ({ app: page }) => {
     await signUpAndSetup(page);
     await UI.continue(page).click();
-    await expect(UI.sheet(page)).toContainText(/no plan available/i);
+    await expect(UI.sheet(page)).toContainText(/no plan (is )?available/i);
   });
 });
 

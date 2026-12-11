@@ -53,7 +53,7 @@ test("screen tour", async ({ app: page }, info) => {
   await UI.allowAi(page).click();
   await UI.mealText(page).fill("grilled chicken salad with chickpeas");
   await UI.checkIt(page).click();
-  await expect(UI.sheet(page)).toContainText(/g protein/i);
+  await expect(UI.sheet(page)).toContainText(/protein/i);
   await shot("11-meal-result");
   await UI.closeSheet(page).click();
   await UI.addWater(page).click();

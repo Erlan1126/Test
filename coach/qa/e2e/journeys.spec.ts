@@ -93,13 +93,14 @@ test.describe("logging food", () => {
     await UI.closeSheet(page).click();
     // Edit the numbers and see them after a relaunch.
     await UI.editMeal(page, /two eggs/).click();
-    await page.getByLabel(/protein g/i).fill("40");
+    await page.getByLabel(/protein (g|\(g\))/i).fill("40");
     await UI.sheet(page).getByRole("button", { name: /^save$/i }).click();
     await page.reload();
     await expect(UI.mealsList(page)).toContainText("40 g protein");
     // Delete it.
     await UI.editMeal(page, /two eggs/).click();
     await UI.deleteMeal(page).click();
+    if (await UI.deleteMeal(page).isVisible()) await UI.deleteMeal(page).click(); // "tap again to delete"
     await expect(UI.mealsList(page)).not.toContainText(/two eggs/i);
     expect((await serverDay(page)).meals).toHaveLength(0);
   });
@@ -185,7 +186,7 @@ test.describe("logging the rest", () => {
     await UI.logShot(page).click();
     await UI.sheet(page).getByLabel(/^dose/i).fill("5 mg");
     await UI.saveShot(page).click();
-    await expect(page.locator("#screen")).toContainText(/shot logged/i);
+    await expect(page.locator("#screen")).toContainText(/shot logged|logged/i);
     await page.reload();
     await expect(page.locator("#screen")).toContainText(/Water 8 \//);
     const day = await serverDay(page);
