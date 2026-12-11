@@ -1,0 +1,20 @@
+# 06 App icon and launch screen
+
+The mark is the protein ring: one accent ring, 78% closed, starting at 12 o'clock, round caps, on a near-black field. It ties the icon to the first thing people see on Today.
+
+## Files (masters in `coach/app/design/`)
+
+| File | Use |
+|---|---|
+| `app-icon.svg` | Default icon (dark field #16171B to #0B0B0F, ring #4CC38A, faint track) |
+| `app-icon-light.svg` | Reference for marketing on light backgrounds |
+| `app-icon-tinted.svg` | iOS 18+ tinted appearance (grayscale on black) |
+
+The master is a full-bleed 1024x1024 square with no rounded corners and no transparency; iOS applies the mask. Ring: center 512, radius 300, stroke 112.
+
+## Coding team tasks
+
+1. Render `app-icon.svg` to `AppIcon-1024.png` (sRGB, no alpha) and replace the AppIcon in `ios/App/App/Assets.xcassets/AppIcon.appiconset`. If the asset catalog uses the single-size 1024 format with appearances, add the dark appearance (same file) and the tinted appearance (`app-icon-tinted.svg`).
+2. Launch screen (Splash): solid `#F2F2F7` in light and `#000000` in dark, no logo, no text. This matches the first frame of the app so launch feels instant (Apple HIG: the launch screen should look like the first screen, not a splash ad).
+3. Remove the old cartoon splash images.
+4. App Store screenshots must be re-shot after the redesign (Design will spec them separately).
