@@ -409,3 +409,29 @@ export function healthImports({ samples = [], workouts = [], weightDays = [], st
   const strength = Object.entries(sDays).map(([day, minutes]) => ({ day, minutes: Math.max(1, minutes) })).sort((a, b) => (a.day < b.day ? -1 : 1));
   return { weights, strength };
 }
+
+// "Usuals": meals the person logs again and again, kept on the phone. Favorites first, then most recent.
+const bookKey = (name = "") => String(name).trim().toLowerCase().replace(/\s+/g, " ");
+export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60 } = {}) {
+  const k = bookKey(m?.name);
+  if (!k || EASY_PROTEIN.some((f) => bookKey(f.name) === k)) return book;
+  const old = book[k];
+  if (old && !bump) return book;
+  const next = { ...book, [k]: { name: String(m.name).trim().replace(/\s+/g, " ").slice(0, 80), protein_g: Math.round(+m.protein_g || 0), fiber_g: Math.round(+m.fiber_g || 0), calories: Math.round(+m.calories || 0), n: (old?.n || 0) + (bump ? 1 : 0), last: now, fav: !!old?.fav } };
+  const keys = Object.keys(next);
+  if (keys.length > max) {
+    const drop = keys.filter((x) => !next[x].fav).sort((a, b) => next[a].last - next[b].last).slice(0, keys.length - max);
+    for (const x of drop) delete next[x];
+  }
+  return next;
+}
+export function starMeal(book = {}, name, fav) {
+  const k = bookKey(name);
+  return book[k] ? { ...book, [k]: { ...book[k], fav } } : book;
+}
+export function usuals(book = {}, limit = 8) {
+  return Object.values(book)
+    .sort((a, b) => (b.fav - a.fav) || (a.fav && b.fav ? b.n - a.n : 0) || b.last - a.last)
+    .slice(0, limit);
+}
+export const isStarred = (book = {}, name) => !!book[bookKey(name)]?.fav;

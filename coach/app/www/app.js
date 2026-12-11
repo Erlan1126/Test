@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek,
   sprout, sproutMood, sproutSays, weeklyLetter, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, gardenPots, toCSV, healthImports, remember, starMeal, usuals, isStarred,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -119,7 +119,7 @@ async function history(force) {
 }
 
 // ---------- the user's settings beyond the basics ----------
-const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, pots: 0 };
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, pots: 0, book: {} };
 async function loadPrefs() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json("prefs", {})) };
   // The server is the source of truth once it knows these fields.
@@ -537,6 +537,12 @@ async function today() {
   const easyFirst = queasy || lowApp || roughDay;
   const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">One tap, no photo</span></div>
       <div class="scroller">${EASY_PROTEIN.map((f, i) => `<button data-easy="${i}"><span class="e">${f.e}</span>${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
+  { let book = state.prefs.book || {}; const before = book;
+    for (const m of meals) if (!String(m.id).startsWith("local-")) book = remember(book, m, { bump: false });
+    if (book !== before) savePrefs({ book }); }
+  const mine = usuals(state.prefs.book);
+  const usualCard = mine.length ? `<section class="card easy usual"><div class="weekhead"><b>Your usuals</b><span class="small muted">Tap to log again</span></div>
+      <div class="scroller">${mine.map((u, i) => `<button data-usual="${i}">${u.fav ? `<span class="star" aria-label="Favorite">★</span>` : ""}<span class="un">${esc(u.name)}</span><b>${u.protein_g} g</b></button>`).join("")}</div></section>` : "";
   const keepCard = state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0) ? (() => {
     const m = maintainStatus(myWeights(), keepRange(ws));
     return `<button class="card keep" id="keep"><div class="weekhead"><b>Keep it off</b><span class="pill ${m?.state === "above" ? "warn" : ""}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${m.over} lb above` : "Below range") : "Your plan"}</span></div>
@@ -573,6 +579,7 @@ async function today() {
     <button class="big purple snap" id="snap">${CAMERA_ICON}Show Sprout your plate</button>
     <div class="row" style="margin-top:10px"><button class="ghost" id="type">Type a meal</button><button class="ghost" id="ideas">💡 What to eat</button></div>
     ${!a.subscribed ? `<p class="small muted center" style="margin-top:8px">${a.freeChecksLeft} free photo check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Start free week</button></p>` : ""}
+    ${usualCard}
     ${easyFirst ? "" : easy}
     <h2>Meals</h2>
     <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<p class="muted">Nothing yet. Snap your next plate and Sprout will read it.</p>`}</div>
@@ -593,6 +600,7 @@ async function today() {
   $("#weigh").onclick = weighIn;
   document.querySelectorAll("#drops button").forEach((b, i) => (b.onclick = () => (i < full ? removeLogs(logs.filter((l) => l.kind === "water").slice(-1)) : addLog({ kind: "water", amount: 8 }, "Water added"))));
   document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(EASY_PROTEIN[+b.dataset.easy])));
+  document.querySelectorAll("[data-usual]").forEach((b) => (b.onclick = () => logUsual(mine[+b.dataset.usual])));
   $("#upgrade")?.addEventListener("click", () => showPaywall());
   $("#shot")?.addEventListener("click", shotSheet);
   $("#pill")?.addEventListener("click", takePill);
@@ -640,6 +648,22 @@ async function easyProtein(f) {
     const r = await send("/meals", { day: state.day, quick: { name: f.name, protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories } });
     tap("MEDIUM"); saved(r, `+${f.protein_g} g protein. Nice and easy.`); today();
   } catch (e) { if (!e.quiet) toast(e.message); }
+}
+
+// One tap on a usual: logs the saved numbers again, no AI, no free check used.
+async function logUsual(u) {
+  if (!u) return;
+  try {
+    const r = await send("/meals", { day: state.day, quick: { name: u.name, protein_g: Math.min(300, u.protein_g), fiber_g: Math.min(100, u.fiber_g), calories: Math.min(5000, u.calories) } });
+    await savePrefs({ book: remember(state.prefs.book, u) });
+    tap("MEDIUM"); saved(r, `${u.name}: +${u.protein_g} g protein.`); today();
+  } catch (e) { if (!e.quiet) toast(e.message); }
+}
+async function toggleUsual(name, btn) {
+  const fav = !isStarred(state.prefs.book, name);
+  await savePrefs({ book: starMeal(state.prefs.book, name, fav) });
+  if (btn) btn.textContent = fav ? "★ In your usuals" : "☆ Pin to your usuals";
+  tap(); toast(fav ? "Pinned to your usuals" : "Unpinned");
 }
 
 async function toggleStrength(logs) {
@@ -835,14 +859,16 @@ async function sendMeal(body, waitMsg) {
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     state.hist = null;
+    if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
     tap("MEDIUM");
     panel.innerHTML = `<div class="grab"></div><div class="center">${sprout(m.protein_g >= 25 ? "proud" : "happy", Math.min(5, Math.round(m.protein_g / 10)), 90)}</div>
       <div class="card result"><div class="num"><span data-count="${Math.round(m.protein_g)}">${Math.round(m.protein_g)}</span><small> g protein</small></div><h1 style="font-size:1.3rem;margin:.4em 0 .2em">${esc(m.name)}</h1>
       <p class="muted">${Math.round(m.fiber_g)} g fiber · ${m.calories} calories</p>
       ${m.gentle === true ? `<p class="gentle ok">🌿 Gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">⚠︎ ${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
       ${m.tip ? `<div class="bubble" style="margin:10px 0 14px">${esc(m.tip)}</div>` : ""}
-      <button class="big purple" data-close>Nice!</button><p class="center"><button class="link" id="fix">Numbers look off? Edit</button></p>`;
+      <button class="big purple" data-close>Nice!</button><p class="center"><button class="link" id="pin">☆ Pin to your usuals</button> · <button class="link" id="fix">Numbers look off? Edit</button></p>`;
     panel.querySelector("#fix").onclick = () => editMeal({ ...m });
+    panel.querySelector("#pin").onclick = (ev) => { if (!isStarred(state.prefs.book, m.name)) toggleUsual(m.name, ev.target); };
     countUp(panel);
     lastLeaves = lastLeaves ?? 0;
     state.me = await api("/me");
@@ -857,11 +883,18 @@ function editMeal(m) {
     <div class="row"><div><label for="mp">Protein g</label><input id="mp" name="protein_g" type="number" inputmode="decimal" value="${Math.round(m.protein_g)}"></div>
     <div><label for="mf">Fiber g</label><input id="mf" name="fiber_g" type="number" inputmode="decimal" value="${Math.round(m.fiber_g)}"></div>
     <div><label for="mc">Calories</label><input id="mc" name="calories" type="number" inputmode="numeric" value="${m.calories}"></div></div>
-    <p class="err" id="err"></p><button class="big">Save</button></form>`}<button class="danger" id="del" style="margin-top:10px">Delete meal</button>`);
+    <p class="err" id="err"></p><button class="big">Save</button></form>`}<button class="ghost" id="star" style="margin-top:10px">${isStarred(state.prefs.book, m.name) ? "★ In your usuals" : "☆ Pin to your usuals"}</button><button class="danger" id="del" style="margin-top:10px">Delete meal</button>`);
+  panel.querySelector("#star").onclick = async (ev) => { await savePrefs({ book: remember(state.prefs.book, m, { bump: false }) }); toggleUsual(m.name, ev.target); };
   panel.querySelector("#em")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target).entries());
-    try { await api(`/meals/${m.id}`, { method: "PUT", body: { name: f.name, protein_g: +f.protein_g, fiber_g: +f.fiber_g, calories: Math.round(+f.calories) } }); state.hist = null; closeSheet(); today(); }
+    try {
+      const body = { name: f.name, protein_g: +f.protein_g, fiber_g: +f.fiber_g, calories: Math.round(+f.calories) };
+      await api(`/meals/${m.id}`, { method: "PUT", body });
+      const fav = isStarred(state.prefs.book, m.name) || isStarred(state.prefs.book, body.name);
+      await savePrefs({ book: starMeal(remember(state.prefs.book, body), body.name, fav) });
+      state.hist = null; closeSheet(); today();
+    }
     catch (err) { panel.querySelector("#err").textContent = err.message; }
   });
   panel.querySelector("#del").onclick = async () => { try { await removeItem("/meals", m.id); closeSheet(); toast("Meal deleted"); today(); } catch (err) { toast(err.message); } };

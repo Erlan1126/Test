@@ -129,3 +129,25 @@ test("apple health imports fill gaps only", () => {
   assert.deepEqual(r.weights, [{ day: "2026-12-08", lb: 197.3 }]);
   assert.deepEqual(r.strength, [{ day: "2026-12-08", minutes: 30 }]);
 });
+
+import { remember, starMeal, usuals, isStarred } from "../www/lib.js";
+test("usuals: remember, star, order, cap", () => {
+  let b = {};
+  b = remember(b, { name: "Chicken salad", protein_g: 32.4, fiber_g: 5, calories: 420 }, { now: 1 });
+  b = remember(b, { name: "  chicken  SALAD ", protein_g: 30, fiber_g: 5, calories: 400 }, { now: 2 });
+  b = remember(b, { name: "Tuna wrap", protein_g: 28, fiber_g: 3, calories: 380 }, { now: 3 });
+  b = remember(b, { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160 }, { now: 4 }); // easy protein: skipped
+  assert.equal(Object.keys(b).length, 2);
+  assert.equal(b["chicken salad"].n, 2);
+  assert.equal(b["chicken salad"].protein_g, 30);
+  assert.deepEqual(usuals(b).map((x) => x.name), ["Tuna wrap", "chicken SALAD"]); // most recent first
+  b = starMeal(b, "Chicken Salad", true);
+  assert.ok(isStarred(b, "chicken salad"));
+  assert.equal(usuals(b)[0].fav, true);
+  const seeded = remember(b, { name: "Tuna wrap", protein_g: 99 }, { now: 9, bump: false });
+  assert.equal(seeded["tuna wrap"].protein_g, 28); // seeding never overwrites
+  let big = {};
+  for (let i = 0; i < 70; i++) big = remember(big, { name: `Meal ${i}`, protein_g: 10 }, { now: i, max: 60 });
+  assert.equal(Object.keys(big).length, 60);
+  assert.ok(!big["meal 0"] && big["meal 69"]);
+});
