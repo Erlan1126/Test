@@ -123,15 +123,35 @@ def _():
         attrs["medicalOrTreatmentInformation"] = "INFREQUENT_OR_MILD"
     if "healthOrWellnessTopics" in have:
         attrs["healthOrWellnessTopics"] = True
-    call("PATCH", f"/v1/ageRatingDeclarations/{ar['id']}", {"data": {"type": "ageRatingDeclarations", "id": ar["id"], "attributes": attrs}})
-    return f"{len(attrs)} answers"
+    # Apple adds new required questions over time (e.g. socialMedia). Answer each one it names:
+    # "no" as a boolean, or NONE if it turns out to be a frequency question.
+    import re
+    for _ in range(8):
+        try:
+            call("PATCH", f"/v1/ageRatingDeclarations/{ar['id']}", {"data": {"type": "ageRatingDeclarations", "id": ar["id"], "attributes": attrs}})
+            return f"{len(attrs)} answers"
+        except RuntimeError as e:
+            m = re.search(r"attribute '(\w+)'", str(e)) or re.search(r"/data/attributes/(\w+)", str(e))
+            if not m:
+                raise
+            k = m.group(1)
+            if k not in attrs:
+                attrs[k] = False
+            elif attrs[k] is False:
+                attrs[k] = "NONE"
+            else:
+                raise
+    raise RuntimeError("too many new questions")
 
 
 @step("price: free")
 def _():
     r = S.get(API + f"/v1/apps/{APP}/appPriceSchedule", headers={"Authorization": f"Bearer {token()}"}, timeout=60)
     if r.ok and r.json().get("data"):
-        manual = call("GET", f"/v1/appPriceSchedules/{r.json()['data']['id']}/manualPrices")["data"]
+        try:
+            manual = call("GET", f"/v1/appPriceSchedules/{r.json()['data']['id']}/manualPrices")["data"]
+        except RuntimeError:
+            manual = []  # no schedule yet: Apple answers 404 here
         if manual:
             return "already set"
     pts = call("GET", f"/v1/apps/{APP}/appPricePoints?filter[territory]=USA&limit=200")["data"]
