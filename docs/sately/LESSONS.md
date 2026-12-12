@@ -45,6 +45,8 @@ Kinds: **QA fail** (caught by the gate) · **Slipped** (reached TestFlight or Al
 | L14 | Dec 12 | QA fail | Nightly backup skipped the new coach memory and coach note tables; restore was never tested. | New tables join `lib/backup.ts` TABLES; a real backup-and-restore test runs in every gate. | 1 | active |
 | L15 | Dec 12 | QA fail | Gift-code script printed 500 one-time codes (each a free year) into the build log. | Secrets and codes go to build artifacts, logs print counts only. | 1 | active |
 | L16 | Dec 12 | Process | The new Mac simulator job hung and posted a false release-gate failure twice. | Time limits on every simulator call, one phone instead of two, a retry with fresh simulator + safaridriver; a stalled simulator is a warning, real app problems still block. | 0 | active |
+| L17 | Dec 12 | Design | Alejandro: the app is "all green". Green was on 40+ elements (buttons, links, tabs, pills, meters). | Actions are ink (black/white), green only for progress data (ring, charts, done ticks), fiber violet and water blue as bar-only hues; spec 09 §1 role table; widget numbers ink too. Rule: a screen shows green in at most 1 to 2 places. | 1 | active |
+| L18 | Dec 12 | Design | Alejandro: the buttons "still feel off". iOS WebKit doesn't reliably fire `:active`, and we had removed the tap highlight, so taps showed nothing. | `.is-pressed` set on pointerdown in app.js + per-family press colours (`--press-bg`) that win over component backgrounds; one primary per screen, capsules. Design review dispatches pointerdown on 7 control families and fails if any background doesn't change. | 1 | active |
 
 ## Promoted
 
