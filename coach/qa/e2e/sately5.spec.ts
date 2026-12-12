@@ -86,6 +86,30 @@ test.describe("shot-week check-in and gentle mode", () => {
     await expect(UI.feeling(page, /rough/i)).toHaveAttribute("aria-checked", "true");
   });
 
+  test("taps while the first one is still saving: the last tap wins (radio at once, server after)", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    const token = await tokenOf(page);
+    // Hold every new log for 1.5 s, so the next taps land while the first save is in flight.
+    await page.route(/\/api\/logs\b/, async (r) => { if (r.request().method() === "POST") await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+    await UI.feeling(page, /queasy/i).click();
+    await page.waitForTimeout(200);
+    await UI.feeling(page, /rough/i).click();
+    await expect(UI.feeling(page, /rough/i)).toHaveAttribute("aria-checked", "true", { timeout: 1000 });
+    await expect.poll(() => symptoms(token), { timeout: 15_000 }).toEqual(["fatigue", "no appetite"]);
+    await page.waitForTimeout(2000); // nothing late may undo it
+    expect(await symptoms(token)).toEqual(["fatigue", "no appetite"]);
+    await UI.feeling(page, /queasy/i).click();
+    await page.waitForTimeout(200);
+    await UI.feeling(page, /rough/i).click();
+    await UI.feeling(page, /fine/i).click();
+    await expect(UI.feeling(page, /fine/i)).toHaveAttribute("aria-checked", "true", { timeout: 1000 });
+    await expect.poll(() => symptoms(token), { timeout: 15_000 }).toEqual([]);
+    await page.unroute(/\/api\/logs\b/);
+    await page.reload();
+    await expect(UI.feeling(page, /fine/i)).toHaveAttribute("aria-checked", "true");
+    expect(await symptoms(token)).toEqual([]);
+  });
+
   test("only one feeling can be picked, and the choice survives a relaunch", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.feeling(page, /queasy/i).click();
