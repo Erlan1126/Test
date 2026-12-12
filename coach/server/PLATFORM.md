@@ -72,6 +72,8 @@ AI cost today/7/30 days and AI users. Aggregates only. The team dashboard reads 
 
 ## Backups and restore
 
+Tables backed up: users, meals, logs, feedback, ai_calls, events, coach_prefs, insights (eval_runs is regenerable and skipped).
+
 - Nightly at 08:00 UTC (`vercel.json` cron -> `/api/cron/backup`): every table, gzip, AES-256-GCM with
   `BACKUP_KEY`, saved to the private Blob store as `backups/sately-YYYY-MM-DD.bin`, read back and checked,
   35 nights kept. Neon's free plan only rewinds 6 hours, so this is the real safety net.

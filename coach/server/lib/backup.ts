@@ -6,7 +6,10 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 // Restore order matters: users first, then what points at them. Sessions and rate limits are not kept
 // (everyone simply logs in again after a restore).
-export const TABLES = ["users", "meals", "logs", "feedback", "ai_calls", "events"] as const;
+export const TABLES = ["users", "meals", "logs", "feedback", "ai_calls", "events", "coach_prefs", "insights"] as const;
+// Postgres text[] columns: passed as JS arrays (the driver converts them), never as JSON text.
+const PG_ARRAYS = new Set(["likes", "avoid"]);
+const ORDER: Partial<Record<(typeof TABLES)[number], string>> = { coach_prefs: "updated_at" };
 type Query = (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>;
 
 export type Backup = { version: 1; made_at: string; counts: Record<string, number>; tables: Record<string, Record<string, unknown>[]> };
@@ -20,7 +23,7 @@ function key(): Buffer {
 export async function dump(q: Query): Promise<Backup> {
   const tables: Backup["tables"] = {}, counts: Record<string, number> = {};
   for (const t of TABLES) {
-    tables[t] = await q(`select * from ${t} order by created_at`);
+    tables[t] = await q(`select * from ${t} order by ${ORDER[t] ?? "created_at"}`);
     counts[t] = tables[t].length;
   }
   return { version: 1, made_at: new Date().toISOString(), counts, tables };
@@ -46,12 +49,12 @@ export async function restore(b: Backup, q: Query): Promise<Record<string, numbe
     const rows = b.tables[t] ?? [];
     for (const r of rows) {
       const cols = Object.keys(r);
-      const vals = cols.map((c) => (r[c] !== null && typeof r[c] === "object" && !(r[c] instanceof Date) ? JSON.stringify(r[c]) : r[c]));
+      const vals = cols.map((c) => (PG_ARRAYS.has(c) || r[c] === null || typeof r[c] !== "object" || r[c] instanceof Date ? r[c] : JSON.stringify(r[c])));
       await q(`insert into ${t} (${cols.map((c) => `"${c}"`).join(",")}) values (${cols.map((_, i) => `$${i + 1}`).join(",")})`, vals);
     }
     restored[t] = rows.length;
   }
   // bigserial ids carry on after the restored rows.
-  for (const t of ["ai_calls", "events"]) await q(`select setval(pg_get_serial_sequence('${t}', 'id'), coalesce((select max(id) from ${t}), 1))`);
+  for (const t of ["ai_calls", "events", "insights"]) await q(`select setval(pg_get_serial_sequence('${t}', 'id'), coalesce((select max(id) from ${t}), 1))`);
   return restored;
 }
