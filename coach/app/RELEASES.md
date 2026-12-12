@@ -1,5 +1,10 @@
 # Sately releases (TestFlight)
 
+## Sately 6.3 (Dec 12 2026)
+- Home Screen widget, small and medium: protein left today on a ring, and your next shot day (or today's pill).
+- Shows no medicine name, no name and no email, so it is safe on a locked phone. Clears when you sign out.
+- Today: a third setup step, "Add the widget", shows how to add it.
+
 ## Sately 6.2 (Dec 12 2026)
 - Log meal now sits in the tab bar on every tab, as a round camera button. It never covers anything and never hides while you scroll.
 - VoiceOver reads it as "Log a meal".
