@@ -1,5 +1,9 @@
 # Sately releases (TestFlight)
 
+## Sately 6.1 (Dec 12 2026)
+- Check-in: quick taps between Fine, Queasy and Rough always end on the last one you picked, with nothing left behind.
+- Today: the per-meal protein hint sits on its own line inside the ring.
+
 ## Sately 6 (Dec 12 2026)
 - Honest logging: undo on every quick log, strength counts only with details, remove one session at a time.
 - Guided strength session: 5 moves with easy versions, rest timer, screen stays awake.
