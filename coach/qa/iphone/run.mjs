@@ -35,7 +35,8 @@ function pickDevices() {
 }
 
 async function wd(method, path, body) {
-  const r = await fetch(WD + path, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch(WD + path, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(90_000) })
+    .catch((e) => { throw new Error(`WebDriver ${method} ${path}: no answer (${e.name})`); });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`WebDriver ${method} ${path}: ${r.status} ${JSON.stringify(j.value ?? j).slice(0, 400)}`);
   return j.value;
@@ -76,18 +77,22 @@ const MARK = `const [css, src] = arguments; const re = new RegExp(src, "i");
 const problems = [];
 async function run(udid, device, size) {
   const tag = `${device.replace(/[^A-Za-z0-9]+/g, "-")}-${size}`;
-  try { execFileSync("xcrun", ["simctl", "shutdown", udid], { stdio: "ignore" }); } catch {}
-  simctl("boot", udid); simctl("bootstatus", udid, "-b");
-  // Web Inspector + remote automation on, so safaridriver can attach to Safari on this simulator.
-  for (const k of ["IsEnabled", "RemoteAutomationEnabled"]) simctl("spawn", udid, "defaults", "write", "com.apple.WebInspector", k, "-bool", "true");
-  simctl("ui", udid, "content_size", size);
-  try { simctl("launch", udid, "com.apple.mobilesafari"); } catch {}
-  await sleep(5000);
-  let sessionId;
-  for (let i = 1; !sessionId; i++) {
-    try { ({ sessionId } = await session(udid)); }
-    catch (e) { if (i >= 3) throw e; console.log(`  Safari not ready yet (${e.message.slice(0, 80)}...), retrying`); await sleep(5000); }
+  if (!sessions[udid]) {
+    try { execFileSync("xcrun", ["simctl", "shutdown", udid], { stdio: "ignore" }); } catch {}
+    simctl("boot", udid); simctl("bootstatus", udid, "-b");
+    // Web Inspector + remote automation on, so safaridriver can attach to Safari on this simulator.
+    for (const k of ["IsEnabled", "RemoteAutomationEnabled"]) simctl("spawn", udid, "defaults", "write", "com.apple.WebInspector", k, "-bool", "true");
+    try { simctl("launch", udid, "com.apple.mobilesafari"); } catch {}
+    await sleep(5000);
+    for (let i = 1; !sessions[udid]; i++) {
+      try { sessions[udid] = (await session(udid)).sessionId; }
+      catch (e) { if (i >= 3) throw e; console.log(`  Safari not ready yet (${e.message.slice(0, 80)}...), retrying`); await sleep(5000); }
+    }
   }
+  // Text size changes live on iOS; the page is reloaded after it.
+  simctl("ui", udid, "content_size", size);
+  await sleep(1500);
+  const sessionId = sessions[udid];
   const S = `/session/${sessionId}`;
   const js = (script, args = []) => wd("POST", `${S}/execute/sync`, { script, args });
   const shot = async (name) => writeFileSync(new URL(`${tag}-${name}.png`, OUT), Buffer.from(await wd("GET", `${S}/screenshot`), "base64"));
@@ -95,8 +100,15 @@ async function run(udid, device, size) {
     if (!(await js(MARK, [css, re]))) throw new Error(`${what}: not found on screen`);
     await sleep(300);
     const el = await wd("POST", `${S}/element`, { using: "css selector", value: "[data-qa-tap]" });
-    await wd("POST", `${S}/element/${Object.values(el)[0]}/click`, {});
-    await sleep(900);
+    const id = Object.values(el)[0];
+    // A finger tap (touch pointer), the way a person taps, so iOS does what it does for real taps (focus zoom).
+    try {
+      await wd("POST", `${S}/actions`, { actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [
+        { type: "pointerMove", duration: 0, origin: { "element-6066-11e4-a52e-4f735466cecf": id }, x: 0, y: 0 },
+        { type: "pointerDown", button: 0 }, { type: "pause", duration: 80 }, { type: "pointerUp", button: 0 }] }] });
+      await wd("DELETE", `${S}/actions`).catch(() => {});
+    } catch (e) { console.log(`  touch tap not available (${e.message.slice(0, 120)}), using element click`); await wd("POST", `${S}/element/${id}/click`, {}); }
+    await sleep(1200);
   };
   const check = async (name) => {
     await sleep(700);
@@ -132,17 +144,20 @@ async function run(udid, device, size) {
     await tap("#tabs button", "progress", "Progress tab"); await check("progress");
     await tap("#tabs button", "^\\s*(you|me)\\s*$|you", "You tab"); await check("you");
   } catch (e) {
-    problems.push(`${device}, text ${size}: the check could not finish: ${e.message}`);
+    problems.push(`${device}, text ${size}: the check could not finish: ${e.message}`); console.log(`  ERROR: ${e.message}`);
     await shot("error").catch(() => {});
-  } finally {
-    await wd("DELETE", S).catch(() => {});
   }
 }
+const sessions = {};
 
 for (let i = 0; i < 30; i++) { const r = await fetch(WD + "/status").then((x) => x.json()).catch(() => null); if (r?.value?.ready !== false && r) break; await sleep(1000); }
 const devices = pickDevices();
 console.log(`iPhone Simulator check on ${devices.map((d) => `${d.name} (${d.rt.split(".").pop()})`).join(" and ")}, text sizes ${SIZES.join(", ")}`);
-for (const d of devices) for (const s of SIZES) await run(d.udid, d.name, s);
+for (const d of devices) {
+  for (const s of SIZES) await run(d.udid, d.name, s);
+  if (sessions[d.udid]) await wd("DELETE", `/session/${sessions[d.udid]}`).catch(() => {});
+  try { execFileSync("xcrun", ["simctl", "shutdown", d.udid], { stdio: "ignore" }); } catch {}
+}
 writeFileSync(new URL("summary.json", OUT), JSON.stringify({ devices: devices.map((d) => d.name), sizes: SIZES, problems }, null, 2));
 if (problems.length) { console.log(`\niPhone check FAILED:\n- ${problems.join("\n- ")}`); process.exit(1); }
 console.log("\niPhone check passed: no zoom, no small fields, nothing sideways.");
