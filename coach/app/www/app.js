@@ -854,7 +854,7 @@ async function today() {
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
   const planShown = isToday && phase && phase !== "steady" && !gentle && !(focus && ["shot", "gentle", "rough"].includes(focus.key));
   const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}</span></p>` : "";
-  const perMealCap = isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? ` · about ${Math.round(plan.max_protein_per_meal)} g a meal` : "";
+  const perMealCap = isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? `<br>about ${Math.round(plan.max_protein_per_meal)} g a meal` : "";
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
   // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
   const off = 100 - Math.min(100, pct * 100);
