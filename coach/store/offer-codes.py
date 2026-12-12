@@ -4,7 +4,7 @@ One offer code on the yearly plan, "Creator year": one free year, replaces the 1
 for new and lapsed subscribers. Then one batch of 500 one-time codes (Apple's minimum; about 6 months).
 Apple only makes codes once the app and the yearly plan are approved (409 OFFER_CODE_APP_STATE_INVALID before).
 Safe to run again: it reuses the offer and the batch and just prints the codes.
-The codes are printed between CODES-BEGIN and CODES-END (the build log is private to the account)."""
+The codes go to the build artifact offer-codes.txt, never the log."""
 import csv, io, json, os, sys, time, datetime
 import importlib.util
 
@@ -82,5 +82,7 @@ for _ in range(40):  # Apple makes the codes in the background; wait up to ~10 m
     time.sleep(15)
 if not codes:
     sys.exit("codes still not ready after 10 min; run again later")
-print(f"{len(codes)} codes, expire {batch['attributes'].get('expirationDate') or EXPIRES}")
-print("CODES-BEGIN " + " ".join(codes) + " CODES-END")
+# Each code is a free year: keep them out of the log. They go to a build artifact only.
+out = os.path.join(HERE, "offer-codes.txt")
+open(out, "w").write("\n".join(codes) + "\n")
+print(f"{len(codes)} codes written to the build artifact offer-codes.txt, expire {batch['attributes'].get('expirationDate') or EXPIRES}")
