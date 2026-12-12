@@ -66,4 +66,69 @@ test.describe("strength check-off", () => {
     await expect(tile(page)).toContainText(/class, 45 min/i);
     expect(await strengthLogs(page)).toHaveLength(1);
   });
+
+  test("Undo on the saved toast takes the session back off", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await tile(page).click();
+    await sheet(page).getByRole("button", { name: /^weights$/i }).click();
+    await sheet(page).getByRole("button", { name: /^30$/ }).click();
+    await logBtn(page).click();
+    await page.locator("#toast").getByRole("button", { name: /^undo$/i }).click();
+    await expect(page.locator("#toast")).toContainText(/removed/i);
+    await expect(tile(page)).not.toContainText(/weights/i);
+    expect(await strengthLogs(page)).toHaveLength(0);
+  });
+
+  test("two sessions: each has its own Remove, and removing one keeps the other", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await tile(page).click();
+    await sheet(page).getByRole("button", { name: /^weights$/i }).click();
+    await sheet(page).getByRole("button", { name: /^20$/ }).click();
+    await logBtn(page).click();
+    await expect(tile(page)).toContainText(/weights, 20 min/i);
+    await tile(page).click();
+    await sheet(page).getByRole("button", { name: /log another session/i }).click();
+    await sheet(page).getByRole("button", { name: /^bands$/i }).click();
+    await sheet(page).getByRole("button", { name: /^30$/ }).click();
+    await logBtn(page).click();
+    await expect(tile(page)).toContainText(/bands, 30 min/i);
+    await tile(page).click();
+    await sheet(page).getByRole("button", { name: "Remove session: Weights, 20 min" }).click();
+    await expect(tile(page)).not.toContainText(/weights/i);
+    expect((await strengthLogs(page)).map((l) => [l.label, l.amount])).toEqual([["Bands", 30]]);
+  });
+
+  test("guided session: finishing before any set logs nothing; one set then Finish early logs it", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await tile(page).click();
+    await sheet(page).getByRole("button", { name: /start a guided session/i }).click();
+    await expect(page.locator(".player")).toBeVisible();
+    await page.locator("#p-end").click();
+    await expect(sheet(page)).toBeHidden();
+    expect(await strengthLogs(page), "nothing done, nothing logged").toHaveLength(0);
+
+    await tile(page).click();
+    await sheet(page).getByRole("button", { name: /start a guided session/i }).click();
+    await page.locator("#p-done").click();
+    await page.locator("#p-end").click();
+    await expect(sheet(page)).toContainText(/session done/i);
+    await page.locator("#p-log").click();
+    await expect(sheet(page)).toBeHidden();
+    const logs = await strengthLogs(page);
+    expect(logs).toHaveLength(1);
+    expect(logs[0].label).toBe("Guided");
+    expect(logs[0].amount).toBeGreaterThanOrEqual(1);
+    await expect(tile(page)).toContainText(/guided/i);
+  });
+});
+
+test("Undo on a water tap takes it back on the phone and the server", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
+  const water = async () => (await (await fetch(`${SERVER}/api/day?day=${localDay()}`, { headers: { authorization: `Bearer ${token}` } })).json()).logs.filter((l) => l.kind === "water").length;
+  await page.locator("#screen").getByRole("button", { name: /add 8 (ounces|oz)/i }).click();
+  await expect.poll(water).toBe(1);
+  await page.locator("#toast").getByRole("button", { name: /^undo$/i }).click();
+  await expect(page.locator("#toast")).toContainText(/removed/i);
+  await expect.poll(water).toBe(0);
 });
