@@ -1577,7 +1577,7 @@ async function sendMeal(body, waitMsg) {
       m.protein_g = val; await saveRange(m.id, [nlo, nhi]);
       const r = panel.querySelector("#m-range"); r.classList.remove("swap"); void r.offsetWidth; r.textContent = `About ${nlo} to ${nhi} g protein`; r.classList.add("swap");
       const pn = panel.querySelector(".stats [data-count]"); if (pn) { pn.dataset.count = val; pn.textContent = val; }
-      state.hist = null;
+      state.hist = null; today(); // Today behind the sheet shows the new range and ring at once
     })));
     countUp(panel);
     // The meal is saved. A failed account refresh must not hide that or invite a second, paid check.
