@@ -8,7 +8,7 @@
 // engine and text sizing are the ones the app's web view uses.
 //
 // Needs macOS with Xcode, `safaridriver --enable`, safaridriver on :4444, and the gate's stand-ins +
-// local server running with QA_INJECT_SHIM=1 (see .github/workflows/sately-iphone.yml).
+// local server running with QA_INJECT_SHIM=1 (see .github/workflows/sately-gate.yml, job "iphone").
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -77,7 +77,7 @@ const MARK = `const [css, src] = arguments; const re = new RegExp(src, "i");
   if (el) { el.setAttribute("data-qa-tap", "1"); el.scrollIntoView({ block: "center" }); } return !!el;`;
 
 const problems = [];
-async function run(udid, device, size) {
+async function run(udid, device, size, attempt = 1) {
   const tag = `${device.replace(/[^A-Za-z0-9]+/g, "-")}-${size}`;
   if (!sessions[udid]) {
     try { execFileSync("xcrun", ["simctl", "shutdown", udid], { stdio: "ignore" }); } catch {}
@@ -164,6 +164,7 @@ async function run(udid, device, size) {
     await tap("#tabs button", "progress", "Progress tab"); await check("progress");
     await tap("#tabs button", "^\\s*(you|me)\\s*$|you", "You tab"); await check("you");
   } catch (e) {
+    if (attempt === 1 && /no answer/.test(e.message)) { console.log(`  Safari was slow to answer (${e.message.slice(0, 90)}); trying this size once more`); return run(udid, device, size, 2); }
     problems.push(`${device}, text ${size}: the check could not finish: ${e.message}`); console.log(`  ERROR: ${e.message}`);
     await shot("error").catch(() => {});
   }

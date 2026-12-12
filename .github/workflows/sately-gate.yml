@@ -20,7 +20,7 @@ concurrency: { group: "sately-gate-${{ github.ref }}-${{ inputs.update_screensho
 
 jobs:
   gate:
-    name: Sately release gate
+    name: Sately web checks
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: { contents: write, actions: write }
@@ -78,3 +78,66 @@ jobs:
             coach/qa/report
             coach/qa/test-results
           retention-days: 14
+
+  iphone:
+    name: Sately iPhone check
+    # Approval runs only save screenshots; the full gate (this job included) runs on the bot commit after.
+    if: ${{ !inputs.update_screenshots }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      TZ: America/New_York
+      QA_DATABASE_URL: postgres://postgres@127.0.0.1:5432/sately_qa
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Local Postgres (throwaway)
+        run: |
+          brew install postgresql@16 >/dev/null
+          PG=$(brew --prefix postgresql@16)/bin
+          $PG/initdb -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
+          $PG/pg_ctl -D "$RUNNER_TEMP/pg" -o "-p 5432 -k $RUNNER_TEMP" -l "$RUNNER_TEMP/pg.log" start
+          sleep 2; $PG/createdb -h 127.0.0.1 -U postgres sately_qa
+      - name: Install
+        run: |
+          (cd coach/server && npm ci --no-audit --no-fund)
+          (cd coach/qa && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund)
+      - name: Start the stand-ins and the local server
+        working-directory: coach/qa
+        run: |
+          QA_INJECT_SHIM=1 nohup node harness/stubs.mjs > "$RUNNER_TEMP/stubs.log" 2>&1 &
+          nohup node harness/server.mjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 120); do curl -sf -o /dev/null http://127.0.0.1:3100/privacy && break; sleep 3; done
+          curl -sf -o /dev/null http://127.0.0.1:3100/privacy || { tail -50 "$RUNNER_TEMP/server.log"; exit 1; }
+          curl -sf http://127.0.0.1:5173/ | grep -q "__qa/cap-shim.js"
+      - name: Start safaridriver
+        run: |
+          sudo safaridriver --enable
+          nohup safaridriver -p 4444 > "$RUNNER_TEMP/safaridriver.log" 2>&1 &
+          sleep 2
+          xcodebuild -version; xcrun simctl list runtimes | grep iOS
+      - name: iPhone check (real iOS WebKit, small / default / largest text)
+        working-directory: coach/qa
+        run: node iphone/run.mjs
+      - name: Logs
+        if: failure()
+        run: tail -40 "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/stubs.log" "$RUNNER_TEMP/safaridriver.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sately-iphone-check, path: coach/qa/results/iphone, if-no-files-found: ignore }
+
+  # The check Codemagic waits for (coach/app/scripts/require-qa-gate.sh): passes only when both the web checks
+  # (Linux) and the iPhone Simulator check (Mac, real iOS WebKit) pass on this exact commit.
+  release:
+    name: Sately release gate
+    needs: [gate, iphone]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Web checks and iPhone check both passed
+        run: |
+          echo "web checks: ${{ needs.gate.result }} · iPhone check: ${{ needs.iphone.result }}"
+          [ "${{ needs.gate.result }}" = success ] || exit 1
+          [ "${{ needs.iphone.result }}" = success ] || { [ "${{ inputs.update_screenshots }}" = true ] && [ "${{ needs.iphone.result }}" = skipped ]; } || exit 1
