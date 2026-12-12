@@ -3,6 +3,10 @@
 // Postgres, with stand-ins for the AI and the App Store. No production data, no real AI, no real money.
 import { defineConfig, devices } from "@playwright/test";
 
+// The phones run on New York time (timezoneId below). The test helpers that work out "today" run in
+// Node, so Node must use the same zone, or between midnight and 5 AM UTC they ask for the wrong day.
+process.env.TZ = "America/New_York";
+
 const PORT = Number(process.env.QA_SERVER_PORT || 3100);
 // Phone sizes that matter: the smallest still sold (SE), the standard one, and the biggest.
 export const PHONES = {

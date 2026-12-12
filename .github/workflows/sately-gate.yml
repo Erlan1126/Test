@@ -32,6 +32,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      TZ: America/New_York # same zone as the test phones (playwright.config.ts)
       QA_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/sately_qa
       NEXT_TELEMETRY_DISABLED: 1
     steps:
