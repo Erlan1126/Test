@@ -1,12 +1,14 @@
-// iPhone Simulator check: the real iOS WebKit engine, real iPhone text sizes (Dynamic Type), real
-// focus zoom. Desktop Chromium can't see iPhone-only bugs like "the app zooms in and I can't get back"
-// (Dec 12): iOS zooms in when you tap a field whose text is under 16 px, and only a real iPhone engine
-// does that. Drives Mobile Safari in the iOS Simulator through Apple's safaridriver (WebDriver).
-// Safari's engine is the one the app's web view uses; Safari is even stricter about zoom (it ignores
-// maximum-scale), so a field that doesn't zoom here doesn't zoom in the app.
+// iPhone Simulator check: the real iOS WebKit engine at real iPhone text sizes (Dynamic Type).
+// Desktop Chromium can't see iPhone-only bugs like "the app zooms in and I can't get back" (Dec 12):
+// the app's text follows the iPhone text size (-apple-system-body), and iOS zooms in on any field
+// whose text is under 16 px. Automated taps don't make iOS zoom, so this checks the cause on the real
+// engine: every field's real text size at the smallest, default and largest iPhone text sizes, plus
+// sideways scrolling and page zoom. A self-test puts the old bug back and must see it flagged.
+// Drives Mobile Safari in the iOS Simulator through Apple's safaridriver (WebDriver); Safari's
+// engine and text sizing are the ones the app's web view uses.
 //
 // Needs macOS with Xcode, `safaridriver --enable`, safaridriver on :4444, and the gate's stand-ins +
-// local server running with QA_INJECT_SHIM=1 (see .github/workflows/sately-gate.yml, job "iphone").
+// local server running with QA_INJECT_SHIM=1 (see .github/workflows/sately-iphone.yml).
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
@@ -137,18 +139,16 @@ async function run(udid, device, size) {
     await tap("button", "get started", "Get started");
     if (!(await js(`return !!document.getElementById("email")`))) throw new Error("Get started did not open the sign-up form");
     await check("sign up");
-    await tapField("input", "email", "sign up email");
-    if (!selfTested) {
-      // Self-test: put the Dec 12 bug back on this page (14 px fields, no maximum-scale) and make sure this check sees the zoom.
+    if (size === SIZES[0] && !selfTested) {
+      // Self-test: put the Dec 12 bug back (fields at 1rem, which follows the iPhone text size) and make sure this
+      // check flags it at the smallest text size. Proves the simulator's text size really reaches the page.
       selfTested = true;
-      await js(`document.querySelector('meta[name=viewport]').setAttribute("content", "width=device-width, initial-scale=1");
-        const st = document.createElement("style"); st.textContent = "input{font-size:14px !important}"; document.head.append(st);`);
-      await tap("input", "email", "self-test field", true); await sleep(1000);
-      const z = await js(`return visualViewport ? visualViewport.scale : 1`);
-      console.log(`  self-test: with the old bug put back, tapping a field zooms to ${z}`);
-      if (!(z > 1.01)) problems.push("self-test: with 14 px fields put back, no zoom was seen, so this check can't catch the zoom bug on this simulator");
-      await wd("POST", `${S}/url`, { url: APP }); await sleep(1500);
-      await tap("button", "get started", "Get started");
+      const before = await js(`const st = document.createElement("style"); st.id = "qa-old-bug"; st.textContent = "input,select,textarea{font-size:1rem !important}"; document.head.append(st);
+        return getComputedStyle(document.getElementById("email")).fontSize`);
+      const flagged = (await js(AUDIT)).small.length > 0;
+      console.log(`  self-test: with the old bug put back, the email field is ${before} -> ${flagged ? "flagged (good)" : "NOT flagged"}`);
+      if (size === "extra-small" && !flagged) problems.push(`self-test: with the old 1rem fields put back at the smallest text size, nothing was flagged (field ${before}), so this check can't catch the zoom bug`);
+      await js(`document.getElementById("qa-old-bug").remove()`);
     }
     // Signed in (made through the API, as the journeys already cover the sign-up screens).
     const u = await newUser();
@@ -158,8 +158,8 @@ async function run(udid, device, size) {
     await check("today");
     await tap("#fab-log, button", "log a meal|log meal", "Log meal");
     await check("log meal sheet");
-    await tap("#sheet button", "type", "Type a meal");
-    await tapField("#sheet input, #sheet textarea", ".", "type a meal");
+    await tap("#sheet button", "describe it|type", "Describe it instead");
+    await check("describe a meal");
     await wd("POST", `${S}/url`, { url: APP }); await sleep(2000);
     await tap("#tabs button", "progress", "Progress tab"); await check("progress");
     await tap("#tabs button", "^\\s*(you|me)\\s*$|you", "You tab"); await check("you");
