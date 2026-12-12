@@ -100,6 +100,10 @@ def review_contact():
 
 
 CONTACT = review_contact()
+# Contact given to the build (Codemagic env vars) wins over what App Store Connect already has.
+for k, env in (("contactFirstName", "REVIEW_FIRST_NAME"), ("contactLastName", "REVIEW_LAST_NAME"), ("contactPhone", "REVIEW_PHONE"), ("contactEmail", "REVIEW_EMAIL")):
+    if os.environ.get(env, "").strip():
+        CONTACT[k] = os.environ[env].strip()
 
 
 @step("beta app description and feedback email")

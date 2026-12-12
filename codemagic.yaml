@@ -101,6 +101,9 @@ workflows:
     working_directory: coach/store
     integrations:
       app_store_connect: App Store Connect key
+    environment:
+      groups:
+        - beta_review # REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_PHONE, REVIEW_EMAIL (Codemagic app settings, secret)
     scripts:
       - name: Open the public beta through Apple's API (prints the link)
         script: |
