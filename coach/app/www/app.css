@@ -650,6 +650,6 @@ nav#tabs{left:var(--gutter);transform:none;width:calc(100% - 2 * var(--gutter) -
 .fab-log{opacity:0;pointer-events:none}.fab-log.in{opacity:1;pointer-events:auto}
 @media (min-width:520px){.fab-log,.fab-log.in{right:auto;left:calc(50% + 173px)}}
 .fab-log .i{width:26px;height:26px;stroke-width:1.75}
-.fab-log span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fab-log span{display:none}
 .fab-log[hidden],#tabs[hidden]~.fab-log,body:has(.sheet:not([hidden])) .fab-log{display:none}
 body:has(.fab-log.in) #toast{bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4))}
