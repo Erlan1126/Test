@@ -53,14 +53,6 @@ workflows:
     # Release builds: add a push trigger for this branch only in the release-candidate commit,
     # after Design and QA sign off, and remove it in the next commit. The first script step
     # still refuses to build unless the QA gate passed on that exact commit.
-    # Sately 6b candidate (Design signed off babe9f6, QA PASS on dea5c94):
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-2de2bd
-          include: true
-      cancel_previous_builds: true
     integrations:
       app_store_connect: App Store Connect key
     environment:
