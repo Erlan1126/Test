@@ -23,6 +23,7 @@ export function handle(fn: (req: Request, ctx: { params: Promise<Record<string, 
     const headers = cors(req);
     try {
       const data = await fn(req, ctx);
+      if (data instanceof Response) { for (const [k, v] of Object.entries(headers)) data.headers.set(k, v); return data; }
       return Response.json(data ?? { ok: true }, { headers });
     } catch (e) {
       if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status, headers });

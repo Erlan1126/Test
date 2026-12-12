@@ -3,6 +3,8 @@ import { z } from "zod";
 
 export const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Bad date.").refine((s) => !Number.isNaN(Date.parse(s + "T00:00:00Z")), "Bad date.");
 
+/** Where a log came from: Apple Health, a guided in-app flow (e.g. timed strength), or a plain tap. */
+export const LOG_SOURCES = ["health", "guided", "manual"] as const;
 export const SYMPTOMS = ["nausea", "constipation", "diarrhea", "heartburn", "fatigue", "headache", "no appetite", "food noise"] as const;
 export const MEDICATIONS = ["Ozempic", "Wegovy", "Mounjaro", "Zepbound", "Wegovy pill", "Foundayo", "Rybelsus", "Compounded semaglutide", "Compounded tirzepatide", "Other", ""] as const;
 

@@ -41,6 +41,25 @@ The phone sends named steps to `/api/events` (first party; no health values, mea
 `GET /api/admin/metrics?days=30` with the admin token returns: signup funnel, D1 and D7 retention,
 paywall view to purchase, trials vs paid by plan, AI calls, failures, cost per day and per person.
 
+## Coach (Sately 6)
+
+- `lib/plan.ts` (pure): today's plan from days since the last shot and today's symptoms. Gentle (any of nausea,
+  no appetite, fatigue, heartburn, diarrhea): 6 small meals, 20 g protein each at most. Days 0-2 after an injection
+  (not pills): 5 meals, 25 g. Otherwise steady: 3 meals, 40 g. Returned as `plan` by `GET /api/day` and `/api/ideas`.
+- AI sanity limits: `saneMeal` clamps every photo estimate (protein 0-300 g, fiber 0-100 g, calories at least
+  protein x4 + fiber x2, range ordered around the estimate). `lib/safety.ts` `screen()` drops any AI sentence with
+  dose advice, shame words or emoji; an idea or weekly note that fails is dropped, never shown.
+- Photo meals return `protein_low`, `protein_high`, `confidence` (high/medium/low) and, only when low, one `question`.
+- Coach memory: `GET/PUT /api/prefs` `{likes[], avoid[], notes}` (12 items of 40 chars each, note 300 chars), used in
+  ideas and weekly notes. Table `coach_prefs`.
+- Monday note: Vercel Cron `/api/cron/insights` hourly 10:00-21:00 UTC on Mondays, up to `INSIGHTS_BATCH` (150)
+  people per run who logged a meal last week and have no note yet. One `[insights] {json}` log line per run.
+  `GET /api/insights/latest` returns it, `POST` marks it seen. Table `insights`. AI kind `weekly_note`.
+- Logs carry `source`: `health`, `guided` or `manual` (default). Weekly notes count manual strength taps apart
+  from guided or Health workouts.
+- Widget: `GET /api/widget?day=YYYY-MM-DD` today's protein and water against goals, last and next dose
+  (`users.dose_every_days`, set via `PUT /api/me` `doseEveryDays`). Private cache 5 minutes.
+
 ## Retention
 
 `events` and `ai_calls` rows older than 13 months are deleted by the nightly backup job (stated in the privacy policy).

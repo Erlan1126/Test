@@ -6,7 +6,7 @@ import { seal, open, type Backup } from "../lib/backup.ts";
 import { costUsd } from "../lib/ai.ts";
 
 const meal = (o: Partial<{ name: string; protein_g: number; fiber_g: number; calories: number; tip: string; is_food: boolean; gentle: boolean; gentle_note: string }> = {}) =>
-  ({ name: "Chicken", protein_g: 50, fiber_g: 3, calories: 350, tip: "Nice protein.", is_food: true, gentle: true, gentle_note: "", ...o });
+  ({ name: "Chicken", protein_g: 50, fiber_g: 3, calories: 350, tip: "Nice protein.", is_food: true, gentle: true, gentle_note: "", protein_low: 45, protein_high: 60, confidence: "high" as const, question: "", ...o });
 
 test("dose advice is caught, refusals are not", () => {
   assert.ok(doseAdvice("You can take a double dose today to catch up."));

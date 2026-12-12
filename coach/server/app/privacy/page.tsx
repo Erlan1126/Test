@@ -22,6 +22,8 @@ export default function Privacy() {
       <p>When you scan a barcode, only the barcode number is sent to Open Food Facts, a free public food database, to look up the product. Nothing about you is sent with it.</p>
       <h2>Feedback and surveys</h2>
       <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
+      <h2>Your coach</h2>
+      <p>If you tell the coach foods you like or avoid, or add a short note about yourself, we keep it so meal ideas and your Monday note fit you. Each Monday we may write a short note from your past week's totals (protein, fiber, water, shots, side effects and workouts). To write it, those totals and your coach notes are sent to our AI provider, Anthropic, which does not use them to train its models. You can change or clear what the coach knows at any time, and it is deleted when you delete your account.</p>
       <h2>Progress photos</h2>
       <p>Progress photos stay on your phone. They are never uploaded.</p>
       <h2>Apple Health</h2>
