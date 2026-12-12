@@ -31,7 +31,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never", outputFolder: "report" }], ["json", { outputFile: "results/results.json" }]],
   use: { trace: "retain-on-failure", screenshot: "only-on-failure", baseURL: "http://localhost:5173" },
   projects: [
-    { name: "journeys", testMatch: /journeys|offline|paywall|sately5|zoom/, use: phone("std", "light") },
+    { name: "journeys", testMatch: /journeys|offline|paywall|sately5|sately6|zoom/, use: phone("std", "light") },
     { name: "bot", testMatch: /monkey/, use: phone("std", "light") },
     // Edge cases on the smallest phone: big text, hostile input, double taps on slow networks, errors.
     { name: "sweep", testMatch: /sweep/, use: phone("se", "light") },
