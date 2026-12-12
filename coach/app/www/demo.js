@@ -62,8 +62,8 @@
     }
     if (route === "/me") return { ...db.me, access: access(), shots: db.shots, weights: db.weights };
     if (route === "/day") return { ...totals(q.day), goals: goals() };
-    if (route === "/logs" && method === "POST") { db.logs.push({ id: nid(), ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); if (b.kind === "weight") { db.weights = db.weights.filter((w) => w.day !== b.day); db.weights.push({ day: b.day, lb: b.amount }); } return { ok: true }; }
-    if (route.startsWith("/logs/")) { db.logs = db.logs.filter((l) => l.id !== route.slice(6)); return { ok: true }; }
+    if (route === "/logs" && method === "POST") { const id = nid(); db.logs.push({ id, ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); if (b.kind === "weight") { db.weights = db.weights.filter((w) => w.day !== b.day); db.weights.push({ day: b.day, lb: b.amount }); } return { id }; }
+    if (route.startsWith("/logs/")) { const lid = route.slice(6), gone = db.logs.find((l) => String(l.id) === lid); db.logs = db.logs.filter((l) => l !== gone); if (gone?.kind === "shot") db.shots = db.shots.filter((x) => !(x.day === gone.day && x.label === gone.label)); return { ok: true }; }
     if (route === "/meals" && method === "POST" && b.quick) { const meal = { id: nid(), day: b.day, ...b.quick, tip: "" }; db.meals.push(meal); return meal; }
     if (route === "/meals" && method === "POST") {
       useCheck(); await wait(1600);
@@ -72,7 +72,7 @@
     }
     if (route.startsWith("/meals/")) {
       const mid = route.slice(7);
-      if (method === "DELETE") db.meals = db.meals.filter((m) => m.id !== mid);
+      if (method === "DELETE") db.meals = db.meals.filter((m) => String(m.id) !== mid);
       else Object.assign(db.meals.find((m) => m.id === mid) || {}, b);
       return { ok: true };
     }

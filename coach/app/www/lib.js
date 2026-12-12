@@ -46,13 +46,16 @@ export function doctorSummary(days, goals, medication, extra = {}) {
   const from = days[0].day, to = days[days.length - 1].day;
   // Each average uses only the days that have that kind of entry, with the count shown.
   const avg = (k) => { const ds = days.filter((d) => d[k] > 0); return ds.length ? `${Math.round(ds.reduce((s, d) => s + d[k], 0) / ds.length)}` : null; };
-  const nFood = days.filter((d) => d.protein_g > 0).length, nWater = days.filter((d) => d.water_oz > 0).length;
+  // Food averages share one base: every day with food logged, real zeros included (a day of food with 0 g fiber counts as 0).
+  const foodDays = days.filter((d) => d.protein_g > 0 || d.fiber_g > 0 || d.meals > 0);
+  const foodAvg = (k) => (foodDays.length ? `${Math.round(foodDays.reduce((s, d) => s + (d[k] || 0), 0) / foodDays.length)}` : null);
+  const nFood = foodDays.length, nWater = days.filter((d) => d.water_oz > 0).length;
   const sym = {};
   for (const d of days) for (const [k, v] of Object.entries(d.symptoms || {})) { sym[k] = sym[k] || [0, 0]; sym[k][0]++; sym[k][1] = Math.max(sym[k][1], v); }
   const words = ["", "mild", "moderate", "bad"];
   const lines = [
     `Food and symptom log, ${from} to ${to} (${any.length} day${any.length === 1 ? "" : "s"} with entries)${medication ? `. Medicine: ${medication}` : ""}.`,
-    nFood ? `Protein ${avg("protein_g")} g/day (goal ${goals.protein}) and fiber ${avg("fiber_g") ?? 0} g/day (goal ${goals.fiber}), averaged over the ${nFood} day${nFood === 1 ? "" : "s"} with food logged.` : "No food logged in this period.",
+    nFood ? `Protein ${foodAvg("protein_g")} g/day (goal ${goals.protein}) and fiber ${foodAvg("fiber_g")} g/day (goal ${goals.fiber}), averaged over the ${nFood} day${nFood === 1 ? "" : "s"} with food logged.` : "No food logged in this period.",
     nWater ? `Water ${avg("water_oz")} oz/day (goal ${goals.water}) over ${nWater} day${nWater === 1 ? "" : "s"} with water logged.` : "No water logged in this period.",
     `Doses logged: ${days.filter((d) => d.shot).map((d) => `${d.day}${d.shots?.[0] ? ` (${d.shots[0]})` : ""}`).join(", ") || "none"}.`,
     `Side effects: ${Object.entries(sym).map(([k, [n, v]]) => `${k} on ${n} day${n > 1 ? "s" : ""} (worst: ${words[v] || "logged"})`).join("; ") || "none logged"}. Days without a check-in are not counted as symptom-free.`,
@@ -562,8 +565,9 @@ export function focusFor({ isToday = true, shotDue = false, shotLogged = false, 
   if (!isToday) return null;
   const list = [
     [shotDue && !shotLogged, "shot", "It's shot day. Log it when it's done.", "shot"],
-    [gentle, "gentle", "Go gentle: small, cool, high-protein bites and steady sips.", "easy"],
+    // An active pill wait beats any food prompt, so the two cards never disagree (Codex #1).
     [pillWaitMin > 0, "pill", `${pillWaitMin} min until you can eat. Start with protein after.`, null],
+    [gentle, "gentle", "Go gentle: small, cool, high-protein bites and steady sips.", "easy"],
     [roughDay, "rough", (() => { const l = roughDays.length ? roughDays : [dayOfWeek].filter(Boolean);
       return `${l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`} to be harder. Keep easy protein close.`; })(), null],
     [goal > 0 && protein < goal * 0.25 && hour >= 14 && mealsCount > 0, "low", `You're at ${Math.round(protein)} of ${goal} g. A shake or yogurt gets you 20 to 30 g fast.`, "meal"],

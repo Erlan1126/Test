@@ -91,6 +91,7 @@ test("Today's focus: first matching rule, checklist skips", () => {
   assert.equal(focusFor({ shotDue: true, gentle: true }).key, "shot");
   assert.equal(focusFor({ shotDue: true, shotLogged: true, gentle: true }).act, "easy");
   assert.match(focusFor({ pillWaitMin: 24, goal: 110 }).text, /^24 min/);
+  assert.equal(focusFor({ pillWaitMin: 18, gentle: true, goal: 110 }).key, "pill"); // Codex #1: the wait wins over gentle food advice
   assert.match(focusFor({ roughDay: true, roughDays: [2, 3], goal: 110 }).text, /^Days 2 and 3 after/);
   assert.equal(focusFor({ goal: 110, protein: 22, mealsCount: 1, hour: 15 }).text, "You're at 22 of 110 g. A shake or yogurt gets you 20 to 30 g fast.");
   assert.equal(focusFor({ goal: 110, mealsCount: 0, perMeal: 30 }).key, "first");
@@ -102,4 +103,17 @@ test("Today's focus: first matching rule, checklist skips", () => {
   assert.equal(checkinDue({ dayOfWeek: 1 }), false); assert.equal(checkinDue({ dayOfWeek: 3 }), true); assert.equal(checkinDue({ dayOfWeek: 5 }), false);
   assert.equal(checkinDue({ pill: true, pillDays: 20 }), false); assert.equal(checkinDue({ pill: true, pillDays: 20, gentleBefore: true }), true);
   assert.deepEqual(gentleFirst(EASY_PROTEIN).slice(0, 5).map((f) => f.name), ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "Bone broth, 1 cup", "2 boiled eggs"]);
+});
+
+test("doctor summary averages fiber over every food day, real zeros included (Codex #5)", async () => {
+  const { doctorSummary } = await import("../www/lib.js");
+  const days = [
+    { day: "2026-12-01", protein_g: 50, fiber_g: 10 },
+    { day: "2026-12-02", protein_g: 50, fiber_g: 0 },
+    { day: "2026-12-03" },
+  ];
+  const s = doctorSummary(days, { protein: 100, fiber: 25, water: 64 }, "");
+  assert.match(s, /Protein 50 g\/day/);
+  assert.match(s, /fiber 5 g\/day/);
+  assert.match(s, /over the 2 days with food logged/);
 });
