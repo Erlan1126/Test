@@ -1290,10 +1290,14 @@ async function setFeeling(f, was) {
 /** The check-in replaces only the entries it made itself; symptoms logged another way (or earlier, worse) stay for the doctor report. */
 async function setFeelingNow(f, was) {
   const prev = state.prefs.checkin?.day === state.day ? state.prefs.checkin.ids || [] : [];
-  const mine = state.data.logs.filter((l) => l.kind === "symptom" && prev.includes(String(l.id)));
   select();
   try {
-    for (const l of mine) await removeItem("/logs", l.id);
+    // Remove by the saved ids, not via state.data.logs: a quick second tap can land before Today
+    // reloads, and the first tap's entries would then be missed and left behind. 404 = already gone.
+    for (const id of prev) {
+      try { await removeItem("/logs", id); } catch (e) { if (e.status !== 404) throw e; }
+      state.data.logs = state.data.logs.filter((l) => String(l.id) !== String(id));
+    }
     const ids = [];
     const add = async (label) => { const r = await send("/logs", { day: state.day, kind: "symptom", label, amount: 1, source: "manual" }); if (r?.id != null) ids.push(String(r.id)); };
     if (f === "nausea") await add("nausea");
