@@ -56,27 +56,38 @@ const ic = (name, cls = "") => `<svg class="i${cls ? ` ${cls}` : ""}" aria-hidde
 /** The 56px accent circle that anchors a sheet, in place of a picture. */
 const anchor = (name) => `<div class="anchor">${ic(name, "lg")}</div>`;
 let toastTimer;
-function toast(msg, icon) {
-  const t = $("#toast"); t.innerHTML = `${icon ? ic(icon) : ""}<span>${esc(msg)}</span>`; t.hidden = false;
+/** A toast; with {undo} it carries an Undo button and stays 5 s (a press on it pauses the timer). Spec 10 §3. */
+function toast(msg, icon, opts = {}) {
+  const t = $("#toast"); t.innerHTML = `${icon ? ic(icon) : ""}<span>${esc(msg)}</span>${opts.undo ? `<button class="undo">Undo</button>` : ""}`; t.hidden = false;
   t.classList.remove("in"); void t.offsetWidth; t.classList.add("in");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2200);
+  const ms = opts.ms || (opts.undo ? 5000 : 2200);
+  const arm = (d) => { clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), d); };
+  arm(ms);
+  t.onpointerdown = opts.undo ? () => clearTimeout(toastTimer) : null;
+  t.onpointerup = opts.undo ? () => arm(2500) : null;
+  const u = t.querySelector(".undo");
+  if (u) u.onclick = async () => {
+    u.disabled = true;
+    try { await opts.undo(); tap("LIGHT"); toast("Removed", "", { ms: 1500 }); } catch (e) { fail(e.message); }
+  };
 }
+/** Undo for a one-tap log: removes exactly the items it created, then redraws. */
+const undoOf = (path, ...rs) => async () => { for (const r of rs.flat()) if (r?.id != null) await removeItem(path, r.id); render(); };
 /** A failure: a warning haptic and the message. */
 const fail = (msg) => { notify("WARNING"); toast(msg || "Something went wrong.", "alert"); };
 /** Confirms a save, and says plainly when it is waiting on the phone for a connection. */
 /** Motion rule 2: repeated taps on the same control within 3 seconds get the haptic only. The toast shows on the first
  * tap and its text is updated in place (no new animation) while it's still up, e.g. "24 oz added". */
 let lastRepeat = { key: null, total: 0, at: 0 };
-function repeatSaved(r, key, add, fmt) {
+function repeatSaved(r, key, add, fmt, path) {
   const t = $("#toast"), now = Date.now();
   const again = lastRepeat.key === key && now - lastRepeat.at < 3000 && !t.hidden && !r?.local;
-  lastRepeat = { key, total: (again ? lastRepeat.total : 0) + add, at: now };
+  lastRepeat = { key, total: (again ? lastRepeat.total : 0) + add, at: now, rs: [...(again ? lastRepeat.rs || [] : []), r] };
   const msg = fmt(lastRepeat.total);
-  if (!again) return saved(r, msg);
-  const span = t.querySelector("span"); if (span) span.textContent = msg;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2200);
+  // The Undo covers the whole run of repeat taps ("24 oz added" undoes all three glasses).
+  return saved(r, msg, path ? undoOf(path, lastRepeat.rs.slice()) : null);
 }
-const saved = (r, msg) => (r?.local ? toast(`${msg} Saved on this phone. Syncs when you're online.`, "cloud-off") : toast(msg, "check"));
+const saved = (r, msg, undo) => (r?.local ? toast(`${msg} Saved on this phone. Syncs when you're online.`, "cloud-off", { undo }) : toast(msg, "check", { undo }));
 const cap1 = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 const longDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 const shortDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -161,7 +172,6 @@ setInterval(flushEvents, 15000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushEvents(); });
 
 // ---------- saved on the phone first (offline, or a server that doesn't know a log type yet) ----------
-const NEW_KINDS = new Set(["weight", "waist", "strength"]);
 async function saveOutbox() { if (state.uid) await store.put(K("outbox"), state.outbox); }
 /** Runs a save once at a time: the button is disabled until it finishes, so a double tap on a slow connection saves once. */
 const guard = (fn) => async function (e) {
@@ -175,11 +185,13 @@ async function send(path, body0) {
   state.hist = null;
   // One id per item, sent every time, so the server keeps it once however often it is retried.
   const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  const body = { ...body0, client_id: id };
+  const body = { ...body0, client_id: body0.client_id || id };
   try { return await api(path, { body }); }
   catch (e) {
     if (e.quiet) throw e;
-    const keep = e.offline || (e.status === 400 && (NEW_KINDS.has(body.kind) || body.quick));
+    // Keep it on the phone only when the problem is the connection or a busy server. A 400 means the
+    // server will never take it, so say so now instead of a "saved" that later disappears (Codex #3).
+    const keep = e.offline || e.status === 429 || e.status >= 500;
     if (!keep) throw e;
     if (!state.uid) throw e;
     const item = { id, path, body };
@@ -208,7 +220,10 @@ async function sync() {
       catch (e) {
         if (e.offline) break;
         // The server will never accept this one: drop it instead of retrying forever.
-        if (e.status === 400 || e.status === 404 || e.status === 422) state.outbox = state.outbox.filter((i) => i.id !== item.id);
+        if (e.status === 400 || e.status === 404 || e.status === 422) {
+          state.outbox = state.outbox.filter((i) => i.id !== item.id);
+          if (state.uid === uid) toast(`Couldn't save ${item.body.quick?.name || item.body.kind || "an item"}: ${e.message}`, "alert");
+        }
       }
     }
     if (state.uid === uid) await saveOutbox();
@@ -229,7 +244,7 @@ async function history(force) {
   const to = localDay(), from = addDays(to, -55);
   const r = await api(`/summary?from=${from}&to=${to}`);
   state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
-  state.histAt = Date.now();
+  state.histAt = Date.now(); state.histLast = state.hist;
   return state.hist;
 }
 
@@ -686,6 +701,11 @@ async function myShots() {
   if (Array.isArray(state.me?.shots)) return state.me.shots;
   return store.json(K("shots"), []);
 }
+async function forgetShot(day, label) {
+  if (Array.isArray(state.me?.shots)) { const j = state.me.shots.findIndex((x) => x.day === day && x.label === label); if (j >= 0) state.me.shots.splice(j, 1); return; }
+  const list = await myShots(), i = list.findIndex((x) => x.day === day && x.label === label);
+  if (i >= 0 && state.uid) { list.splice(i, 1); await store.put(K("shots"), list); }
+}
 async function rememberShot(day, label) {
   const list = [{ day, label }, ...(await myShots())].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 20);
   if (state.uid) await store.put(K("shots"), list);
@@ -701,9 +721,30 @@ async function signOut(silent) {
   welcome();
 }
 
+// ---------- floating "Log meal" (spec 10 §2) ----------
+// Shown only on Today, only while the inline Log a meal button is out of view, never with the keyboard up.
+let snapObs = null, snapOut = false, kbUp = false;
+function fabShow() {
+  const f = $("#fab-log"), on = snapOut && !kbUp && !!state.me && state.tab === "today" && !$("#tabs").hidden && !!$("#snap");
+  f.classList.toggle("in", on); f.tabIndex = on ? 0 : -1; f.setAttribute("aria-hidden", String(!on));
+}
+function watchSnap() {
+  snapObs?.disconnect(); snapOut = false;
+  const el = $("#snap");
+  if (el && "IntersectionObserver" in window) { snapObs = new IntersectionObserver(([e]) => { snapOut = !e.isIntersecting; fabShow(); }, { threshold: 0 }); snapObs.observe(el); }
+  fabShow();
+}
+$("#fab-log").onclick = () => { if ($("#fab-log").classList.contains("in")) snapMeal(); };
+document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
+document.addEventListener("focusout", () => { kbUp = false; setTimeout(fabShow, 50); });
+// Largest accessibility text sizes: tiles stack and tabs go icon-only (spec 10 §6).
+const bigType = () => document.documentElement.toggleAttribute("data-big-type", parseFloat(getComputedStyle(document.documentElement).fontSize) >= 23);
+bigType(); addEventListener("resize", bigType);
+
 // ---------- tabs ----------
 function render() {
   $("#tabs").hidden = false;
+  snapObs?.disconnect(); snapOut = false; fabShow();
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
   ({ today, progress, settings })[state.tab]();
 }
@@ -720,9 +761,14 @@ async function today() {
   if (!state.data) screen.innerHTML = `<div class="skel h"></div><div class="skel" style="height:320px"></div><div class="skel" style="height:120px"></div><div class="skel" style="height:160px"></div>`;
   let hist = null;
   try {
-    const [day, h] = await Promise.all([api(`/day?day=${forDay}`), history().catch(() => null)]);
+    // First paint never waits on 8 weeks of history: use the last copy now and redraw when the fresh one lands (Codex #8).
+    const fresh = state.hist && Date.now() - state.histAt < 180000;
+    const hp = fresh ? Promise.resolve(state.hist) : history().catch(() => null);
+    const stale = !fresh && state.histLast;
+    const [day, h] = await Promise.all([api(`/day?day=${forDay}`), stale ? state.histLast : hp]);
     if (gen !== state.gen || forDay !== state.day || !state.me) return; // the user moved on: drop this answer
     state.offline = false; state.data = withLocal(day); hist = h;
+    if (stale) hp.then((nh) => { if (nh && gen === state.gen && forDay === state.day && state.tab === "today") today(); });
     if (state.uid) store.put(K("day"), day).catch(() => {});
   } catch (e) {
     if (gen !== state.gen || !state.me) return;
@@ -738,7 +784,10 @@ async function today() {
     $("#retry").onclick = today; return;
     }
   }
-  const { totals: t, goals: g, meals, logs } = state.data;
+  const { totals: t0, goals: g, meals, logs } = state.data;
+  const strLogs = logs.filter((l) => l.kind === "strength"), strCount = strLogs.filter((l) => l.label).length;
+  const strMarked = !strCount && strLogs.length > 0; // tapped without details (spec 10 §4): shown, never counted
+  const t = { ...t0, strength: strCount };
   const a = state.me.access;
   const isToday = state.day === localDay();
   const queasy = !!t.symptoms.nausea, lowApp = !!t.symptoms["no appetite"];
@@ -753,8 +802,9 @@ async function today() {
   const status = statusLine({ isToday, dayName: dayTitle(state.day), proteinLeft: g.protein - t.protein_g, perMeal: proteinPerMeal(g.protein), queasy, lowAppetite: lowApp,
     week: pill() ? null : week, shotLogged: t.shot, mealsCount: meals.length, status: state.prefs.medStatus, roughDay, roughDays: pattern.days, regain: !!ws?.regain, hour: new Date().getHours() });
   const ck = state.prefs.checkin;
-  const feeling = queasy ? "nausea" : lowApp ? "rough" : ck?.day === state.day && ck.f === "fine" ? "fine" : null;
-  const gentle = isToday && (queasy || lowApp);
+  // The latest check-in wins for today's advice; symptoms logged another way still count when there's no check-in.
+  const feeling = ck?.day === state.day && ck.f ? ck.f : queasy ? "nausea" : lowApp ? "rough" : null;
+  const gentle = isToday && (feeling === "nausea" || feeling === "rough");
   const pillDays = pill() && shots.length ? Math.max(0, Math.round((new Date(`${state.day}T12:00:00`) - new Date(`${shots[shots.length - 1].day}T12:00:00`)) / 864e5)) : 0;
   const askNow = isToday && !stopped() && !feeling && checkinDue({ pill: pill(), dayOfWeek: week.dayOfWeek, pillDays, gentleBefore: !!state.prefs.gentleBefore });
   const feelLabel = askNow && !pill() ? `Day ${week.dayOfWeek - 1} after your shot. How are you feeling?` : "How do you feel today?";
@@ -762,7 +812,6 @@ async function today() {
   const full = Math.min(drops, Math.floor(t.water_oz / 8));
   const lastSite = parseShot(shots[0]?.label).site;
   const strength = hist ? strengthThisWeek(hist.days.map((d) => (d.day === state.day ? { ...d, strength: t.strength } : d)), state.day) : t.strength;
-  const easyFirst = queasy || lowApp || roughDay;
   // Setup checklist (spec 07 A): first meal, shot day (or pill reminder), widget when the app has one.
   const su = state.prefs.setup || {};
   const steps = [
@@ -833,8 +882,8 @@ async function today() {
         <button class="icon" id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>${ic("chevron-right", "sm")}</button>
       </div>
     </div>
-    ${checklist}
     ${focusCard}
+    ${checklist}
     <section class="hero-ring">
       <div class="ring" role="img" aria-label="${Math.round(t.protein_g)} of ${g.protein} grams of protein">
         <svg viewBox="0 0 184 184" aria-hidden="true"><circle class="track" cx="92" cy="92" r="80"/><circle class="val" cx="92" cy="92" r="80" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:${fromOff}${pct <= 0 ? ";opacity:0" : ""}"/></svg>
@@ -846,13 +895,12 @@ async function today() {
     </section>
     ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>You're offline. What you log is saved on this phone.</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
-    ${easyFirst ? easy : ""}
-    ${gentle ? goalsCard : ""}
+    ${easy}
+    ${goalsCard}
     ${doseCard}
     ${keepCard}
-    ${gentle ? "" : goalsCard}
     <div class="duo">
-      <button class="tile ${t.strength ? "done" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : "Strength"}</b>${t.strength ? `<span class="sub">${esc(logs.filter((l) => l.kind === "strength").map(strengthText).join(", "))}</span>` : ""}<span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
+      <button class="tile ${t.strength ? "done" : strMarked ? "marked" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : strMarked ? "Marked" : "Strength"}</b>${t.strength ? `<span class="sub">${esc(strLogs.filter((l) => l.label).map(strengthText).join(", "))}</span>` : strMarked ? `<span class="sub">Add details to count it</span>` : ""}<span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
       <button class="tile" id="weigh">${ws ? `<b class="big-num">${ws.latest}<small>lb</small></b><b>Weigh in</b><span>${ws.count > 1 && ws.lost ? `${ws.lost > 0 ? "−" : "+"}${Math.abs(ws.lost)} lb since start` : "Weekly is enough"}</span>` : `${ic("scale")}<b>Add your weight</b><span>Weekly is enough</span>`}</button>
     </div>
     <div class="actions">
@@ -861,7 +909,6 @@ async function today() {
     </div>
     ${!a.subscribed ? `<p class="quota">${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Go Pro</button></p>` : ""}
     ${usualCard}
-    ${easyFirst ? "" : easy}
     <h2>Meals</h2>
     <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}No meals yet. Log one with a photo, a barcode or a few words.</div>`}</div>
     <details class="more"${Object.keys(t.symptoms).some((k) => k !== "nausea" && k !== "no appetite") ? " open" : ""}><summary>Side effects</summary>
@@ -877,11 +924,12 @@ async function today() {
   $("#prev").onclick = () => { state.day = addDays(state.day, -1); today(); };
   $("#next").onclick = () => { if (!isToday) { state.day = addDays(state.day, 1); today(); } };
   $("#snap").onclick = snapMeal;
+  watchSnap();
   $("#type").onclick = typeMeal;
   $("#ideas").onclick = ideas;
   $("#strength").onclick = () => toggleStrength(logs);
   $("#weigh").onclick = weighIn;
-  $("#water-more").onclick = async () => { try { const r = await send("/logs", { day: state.day, kind: "water", amount: 8 }); tap(); repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added")); today(); } catch (e) { if (!e.quiet) fail(e.message); } };
+  $("#water-more").onclick = async () => { try { const r = await send("/logs", { day: state.day, kind: "water", amount: 8 }); tap(); repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added"), "/logs"); today(); } catch (e) { if (!e.quiet) fail(e.message); } };
   maybeSurvey(isToday);
   $("#water-less").onclick = () => removeLogs(logs.filter((l) => l.kind === "water").slice(-1));
   document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(easyList[+b.dataset.easy])));
@@ -924,11 +972,19 @@ function tickPillTimer() {
   const run = () => {
     const at = state.prefs.pillAt; if (!el() || !at || at.day !== localDay()) return clearInterval(pillTimer);
     const left = Math.ceil((at.t + 30 * 60000 - Date.now()) / 60000);
+    // Keep the focus card on the same clock, and redraw Today once when the wait ends.
+    const ft = document.querySelector(".card.focus .focus-text");
+    if (ft && left > 0 && /min until you can eat/.test(ft.textContent)) ft.textContent = `${left} min until you can eat. Start with protein after.`;
+    if (left <= 0 && el().dataset.ended !== "1") { el().dataset.ended = "1"; clearInterval(pillTimer); if (/min until you can eat/.test(ft?.textContent || "")) today(); }
     el().innerHTML = left > 0 ? `${ic("clock", "sm")} <b>${left} min</b> until you can eat, drink or take other pills.${at.ping ? " You'll get a notification." : ""}` : `${ic("check", "sm")} You can eat now. Start with protein.`;
   };
   run(); pillTimer = setInterval(run, 30000);
 }
+let pillBusy = false;
 async function takePill() {
+  // One pill per day: a fast double tap, or a tap after it's logged, never saves a second (Codex #4).
+  if (pillBusy || state.data?.logs.some((l) => l.kind === "shot" && l.label === "pill")) return;
+  pillBusy = true;
   try {
     const r = await send("/logs", { day: state.day, kind: "shot", label: "pill" });
     await rememberShot(state.day, "pill");
@@ -938,15 +994,21 @@ async function takePill() {
       if (await notifyAllowed(false)) try { await LN().schedule({ notifications: [{ id: 5, title: "You can eat now", body: "30 minutes are up. Start with protein.", schedule: { at: new Date(t + 30 * 60000) } }] }); ping = true; } catch {}
       await savePrefs({ pillAt: { day: state.day, t, ping } });
     }
-    tap(); saved(r, "Pill logged."); today();
-  } catch (e) { fail(e.message); }
+    const undo = async () => {
+      try { await LN().cancel({ notifications: [{ id: 5 }] }); } catch {}
+      if (state.prefs.pillAt?.day === state.day) await savePrefs({ pillAt: null });
+      await forgetShot(state.day, "pill");
+      await undoOf("/logs", r)();
+    };
+    tap(); saved(r, "Pill logged.", undo); await today();
+  } catch (e) { fail(e.message); } finally { pillBusy = false; }
 }
 
 // One tap on an easy protein food: no AI, no free check used.
 async function easyProtein(f) {
   try {
     const r = await send("/meals", { day: state.day, quick: { name: f.name, protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories } });
-    tap(); repeatSaved(r, `easy:${f.name}`, f.protein_g, (g) => `${f.name}: +${g} g protein.`); today();
+    tap(); repeatSaved(r, `easy:${f.name}`, f.protein_g, (g) => `${f.name}: +${g} g protein.`, "/meals"); today();
   } catch (e) { if (!e.quiet) fail(e.message); }
 }
 
@@ -956,7 +1018,7 @@ async function logUsual(u) {
   try {
     const r = await send("/meals", { day: state.day, quick: { name: u.name, protein_g: Math.min(300, u.protein_g), fiber_g: Math.min(100, u.fiber_g), calories: Math.min(5000, u.calories) } });
     await savePrefs({ book: remember(state.prefs.book, u) });
-    tap(); repeatSaved(r, `usual:${u.name}`, u.protein_g, (g) => `${u.name}: +${g} g protein.`); today();
+    tap(); repeatSaved(r, `usual:${u.name}`, u.protein_g, (g) => `${u.name}: +${g} g protein.`, "/meals"); today();
   } catch (e) { if (!e.quiet) fail(e.message); }
 }
 async function toggleUsual(name, btn) {
@@ -986,22 +1048,36 @@ async function healthStrengthToday() {
 }
 async function toggleStrengthNow(logs) {
   const mine = logs.filter((l) => l.kind === "strength");
-  if (mine.length) {
+  const counted = mine.filter((l) => l.label), marked = mine.filter((l) => !l.label);
+  if (counted.length) {
+    // Each session has its own Remove, so taking one off never deletes the others (Codex #6).
     const panel = openSheet(`<div class="log-strength"><h1>Strength done</h1>
-      <p class="muted">${esc(mine.map(strengthText).join(" and ") || "Logged")}. Each session helps keep muscle while the weight comes off.</p>
-      <div class="actions"><button class="danger" id="s-del">Remove session</button></div></div>`, "Close");
-    panel.querySelector("#s-del").onclick = guard(async () => {
-      try { for (const l of mine) await removeItem("/logs", l.id); closeSheet(); toast("Session removed"); today(); } catch (e) { fail(e.message); }
-    });
+      <p class="muted">Each session helps keep muscle while the weight comes off.</p>
+      <div class="list">${counted.map((l, i) => `<div class="row-item"><span class="grow1">${esc(strengthText(l))}</span><button class="link danger" data-sdel="${i}" aria-label="Remove ${esc(strengthText(l))}">Remove</button></div>`).join("")}</div>
+      <div class="actions"><button class="ghost" id="s-more">Log another session</button></div></div>`, "Close");
+    panel.querySelectorAll("[data-sdel]").forEach((b) => (b.onclick = guard(async () => {
+      try { await removeItem("/logs", counted[+b.dataset.sdel].id); closeSheet(); toast("Session removed"); today(); } catch (e) { fail(e.message); }
+    })));
+    panel.querySelector("#s-more").onclick = () => strengthSheet([]);
     return;
   }
+  return strengthSheet(marked);
+}
+/** Saves a strength session; a bare "marked" tap from before is replaced by the real one. */
+async function saveStrength(body, replace = []) {
+  const r = await send("/logs", { day: state.day, kind: "strength", ...body });
+  for (const l of replace) await removeItem("/logs", l.id).catch(() => {});
+  return r;
+}
+function strengthSheet(marked) {
   const last = state.prefs.strengthLast || {};
   const panel = openSheet(`<div class="log-strength"><h1>Log strength</h1>
-    <p class="muted">Muscle protects your results. Two sessions a week is the target.</p>
+    <p class="muted">${marked.length ? "You marked a session. Add what you did so it counts." : "Muscle protects your results. Two sessions a week is the target."}</p>
     <div id="s-health"></div>
     <label id="stype-l">Type</label>${chips("stype", STR_TYPES.map((t) => [t, t]), "")}
     <label id="smin-l">Minutes</label>${chips("smin", STR_MIN.map((m) => [m, m === 60 ? "60+" : String(m)]), last.min || "")}
-    <div class="actions"><button class="big" id="s-log" disabled>Log session</button></div></div>`, "Cancel");
+    <div class="actions"><button class="big" id="s-log" disabled>Log session</button>
+    <button class="ghost" id="s-guide">${ic("dumbbell", "sm")}Start a guided session</button></div></div>`, "Cancel");
   const pick = { stype: "", smin: last.min ? String(last.min) : "" };
   const btn = panel.querySelector("#s-log");
   const sync = () => { btn.disabled = !(pick.stype && pick.smin); };
@@ -1012,32 +1088,108 @@ async function toggleStrengthNow(logs) {
     select(); sync();
   }));
   sync();
-  const done = async (r, text) => {
-    try { P.Haptics?.notification({ type: "SUCCESS" }); } catch {}
-    closeSheet(); saved(r, text); today();
-  };
+  panel.querySelector("#s-guide").onclick = () => strengthPlayer(marked);
+  const done = (r, text) => { notify("SUCCESS"); closeSheet(); saved(r, text, undoOf("/logs", r)); today(); };
   btn.onclick = guard(async () => {
     if (!(pick.stype && pick.smin)) return fail("Pick a type and minutes.");
     try {
-      const r = await send("/logs", { day: state.day, kind: "strength", amount: +pick.smin, label: pick.stype });
+      const r = await saveStrength({ amount: +pick.smin, label: pick.stype, source: "manual" }, marked);
       await savePrefs({ strengthLast: { min: +pick.smin } });
-      await done(r, `${pick.stype}, ${pick.smin} min saved`);
+      done(r, `${pick.stype}, ${pick.smin} min saved`);
     } catch (e) { fail(e.message); }
   });
-  if (state.day === localDay()) {
-    const h = await healthStrengthToday();
+  if (state.day === localDay()) healthStrengthToday().then((h) => {
     const slot = panel.querySelector("#s-health");
-    if (h && slot && panel.isConnected) {
-      slot.innerHTML = `<div class="from-health">${ic("dumbbell")}<div><strong>Strength workout, ${h.minutes} min</strong><span class="small muted">From Apple Health</span></div><button class="small" id="s-use">Use this</button></div>`;
-      slot.querySelector("#s-use").onclick = guard(async () => {
+    if (!h || !slot || !panel.isConnected) return;
+    slot.innerHTML = `<div class="from-health">${ic("dumbbell")}<div><strong>Strength workout, ${h.minutes} min</strong><span class="small muted">From Apple Health</span></div><button class="small" id="s-use">Use this</button></div>`;
+    slot.querySelector("#s-use").onclick = guard(async () => {
+      try {
+        // One id per Health day, so the same workout can never be counted twice.
+        const r = await saveStrength({ day: h.day, amount: h.minutes, label: "Apple Health", source: "health", client_id: `health-s-${h.day}` }, marked);
+        await savePrefs({ healthSeen: [`s:${h.day}`, ...(state.prefs.healthSeen || [])].slice(0, 200) });
+        done(r, `${h.minutes} min from Apple Health saved`);
+      } catch (e) { fail(e.message); }
+    });
+  });
+}
+
+/**
+ * Guided strength session (spec 10 §5): five beginner moves that need no gear, 3 sets each, 45 s rest.
+ * Resistance training while losing weight on a GLP-1 helps keep lean mass (e.g. Mechanick et al., 2024,
+ * "Strategies for minimizing muscle loss during use of incretin-mimetic drugs", Am J Med).
+ */
+const MOVES = [
+  { name: "Chair squat", how: "Sit back toward a chair, touch lightly, stand up through your heels.", reps: 10, easy: "Use your hands on your thighs to help you stand." },
+  { name: "Wall push-up", how: "Hands on the wall at chest height. Lower your chest, then press back.", reps: 10, easy: "Step your feet closer to the wall." },
+  { name: "Glute bridge", how: "On your back, knees bent. Lift your hips, squeeze, lower slowly.", reps: 12, easy: "Lift halfway and hold for a second." },
+  { name: "Bird dog", how: "On hands and knees, reach one arm and the opposite leg. Switch sides.", reps: 8, unit: "each side", easy: "Move only your arms, knees stay down." },
+  { name: "Plank", how: "Forearms down, body in one straight line. Breathe.", secs: 20, easy: "Keep your knees on the floor." },
+];
+const SETS = 3, REST = 45;
+function strengthPlayer(marked = []) {
+  const panel = openSheet(`<div class="pl"></div>`, "Close");
+  panel.classList.add("player");
+  const el = panel.querySelector(".pl"), started = Date.now();
+  const st = { move: 0, set: 0, phase: "work", easier: false, restEnd: 0, warned: false, timer: null, did: new Set() };
+  const mins = () => Math.max(1, Math.round((Date.now() - started) / 60000));
+  const stop = () => { clearInterval(st.timer); st.timer = null; };
+  const segs = () => `<div class="segs" aria-hidden="true">${MOVES.map((_, i) => `<i class="${i < st.move ? "on" : i === st.move && st.phase !== "end" ? "now" : ""}"></i>`).join("")}</div>`;
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  function next() {
+    if (st.set + 1 < SETS) st.set++;
+    else if (st.move + 1 < MOVES.length) { st.move++; st.set = 0; st.easier = false; }
+    else return end();
+    st.phase = "work"; draw();
+  }
+  function end() { stop(); st.phase = "end"; draw(); }
+  function tick() {
+    if (!panel.isConnected) return stop();
+    const left = Math.max(0, Math.ceil((st.restEnd - Date.now()) / 1000));
+    const n = el.querySelector(".rest"); if (n) n.textContent = fmt(left);
+    if (left <= 3 && !st.warned) { st.warned = true; tap(); }
+    if (left <= 0) { stop(); notify("SUCCESS"); next(); }
+  }
+  function rest() {
+    st.phase = "rest"; st.restEnd = Date.now() + REST * 1000; st.warned = false; draw();
+    stop(); st.timer = setInterval(tick, 250);
+  }
+  function draw() {
+    const m = MOVES[st.move];
+    if (st.phase === "end") {
+      const movesDone = st.did.size;
+      if (!movesDone) { closeSheet(); return; } // finished before any set: nothing to log
+      el.innerHTML = `${segs()}<p class="eyebrow">Session done</p><h1 id="sheet-title">Nice work</h1>
+        <div class="summary-card"><p><b>${movesDone} of ${MOVES.length}</b> moves</p><p><b>${mins()} min</b> of strength</p></div>
+        <button class="big" id="p-log">Log session</button>`;
+      el.querySelector("#p-log").onclick = guard(async () => {
         try {
-          const r = await send("/logs", { day: h.day, kind: "strength", amount: h.minutes, label: "Apple Health" });
-          await savePrefs({ healthSeen: [`s:${h.day}`, ...(state.prefs.healthSeen || [])].slice(0, 200) });
-          await done(r, `${h.minutes} min from Apple Health saved`);
+          const r = await saveStrength({ amount: mins(), label: "Guided", source: "guided" }, marked);
+          notify("SUCCESS"); closeSheet(); saved(r, `Guided session, ${mins()} min saved`, undoOf("/logs", r)); today();
         } catch (e) { fail(e.message); }
       });
+      return;
     }
+    const target = m.secs ? `${m.secs}<small>sec</small>` : `${m.reps}<small>reps${m.unit ? ` ${m.unit}` : ""}</small>`;
+    el.innerHTML = `${segs()}<p class="eyebrow">Move ${st.move + 1} of ${MOVES.length}</p><h1 id="sheet-title">${esc(m.name)}</h1>
+      <p class="how">${esc(st.easier ? m.easy : m.how)}</p>
+      ${st.phase === "rest" ? `<p class="small muted center">Rest</p><div class="rest" role="timer" aria-live="off">${fmt(REST)}</div>
+        <div class="rest-adj"><button class="small ghost" id="p-minus" aria-label="15 seconds less">−15 s</button><button class="small ghost" id="p-plus" aria-label="15 seconds more">+15 s</button></div>
+        <button class="ghost" id="p-skip">Skip rest</button>`
+      : `<div class="target">${target}</div><p class="setline">Set ${st.set + 1} of ${SETS}</p>
+        <button class="big" id="p-done">Done set</button>`}
+      <div class="links"><button class="link" id="p-easy">${st.easier ? "Regular version" : "Easier version"}</button><button class="link" id="p-end">Finish early</button></div>`;
+    panel.setAttribute("aria-labelledby", "sheet-title");
+    el.querySelector("#p-done")?.addEventListener("click", () => {
+      select(); st.did.add(st.move);
+      if (st.set + 1 < SETS || st.move + 1 < MOVES.length) rest(); else { st.move = MOVES.length; end(); }
+    });
+    el.querySelector("#p-skip")?.addEventListener("click", () => { stop(); next(); });
+    el.querySelector("#p-minus")?.addEventListener("click", () => { st.restEnd = Math.max(Date.now() + 1000, st.restEnd - 15000); st.warned = false; tick(); });
+    el.querySelector("#p-plus")?.addEventListener("click", () => { st.restEnd += 15000; st.warned = false; tick(); });
+    el.querySelector("#p-easy").onclick = () => { st.easier = !st.easier; select(); draw(); if (st.phase === "rest") tick(); };
+    el.querySelector("#p-end").onclick = () => end();
   }
+  draw();
 }
 
 function weighIn() {
@@ -1059,7 +1211,7 @@ function weighIn() {
       await loadMe().catch(() => {});
       closeSheet(); tap();
       const now = weightStats(myWeights(), state.prefs.goalWeight);
-      saved(r, now && now.count > 1 && now.lost > 0 ? `Saved. Down ${now.lost} lb since you started.` : "Saved");
+      saved(r, now && now.count > 1 && now.lost > 0 ? `Saved. Down ${now.lost} lb since you started.` : "Saved", undoOf("/logs", r));
       render();
     } catch (e) { fail(e.message); }
   });
@@ -1113,15 +1265,18 @@ async function setFeeling(f, was) {
   if (feelBusy) return; feelBusy = true;
   try { await setFeelingNow(f, was); } finally { feelBusy = false; }
 }
+/** The check-in replaces only the entries it made itself; symptoms logged another way (or earlier, worse) stay for the doctor report. */
 async function setFeelingNow(f, was) {
-  const labels = was === "rough" ? ["nausea", "no appetite", "fatigue"] : ["nausea", "no appetite"];
-  const logs = state.data.logs.filter((l) => l.kind === "symptom" && labels.includes(l.label));
+  const prev = state.prefs.checkin?.day === state.day ? state.prefs.checkin.ids || [] : [];
+  const mine = state.data.logs.filter((l) => l.kind === "symptom" && prev.includes(String(l.id)));
   select();
   try {
-    for (const l of logs) await removeItem("/logs", l.id);
-    if (f === "nausea") await send("/logs", { day: state.day, kind: "symptom", label: "nausea", amount: 1 });
-    if (f === "rough") { await send("/logs", { day: state.day, kind: "symptom", label: "no appetite", amount: 1 }); await send("/logs", { day: state.day, kind: "symptom", label: "fatigue", amount: 1 }); }
-    await savePrefs({ checkin: { day: state.day, f }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
+    for (const l of mine) await removeItem("/logs", l.id);
+    const ids = [];
+    const add = async (label) => { const r = await send("/logs", { day: state.day, kind: "symptom", label, amount: 1, source: "manual" }); if (r?.id != null) ids.push(String(r.id)); };
+    if (f === "nausea") await add("nausea");
+    if (f === "rough") { await add("no appetite"); await add("fatigue"); }
+    await savePrefs({ checkin: { day: state.day, f, ids }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
     today();
   } catch (e) { fail(e.message); }
 }
@@ -1160,7 +1315,8 @@ async function shotSheet() {
       const label = shotLabel(panel.querySelector("#dose").value, site);
       const r = await send("/logs", { day: state.day, kind: "shot", label });
       await rememberShot(state.day, label);
-      closeSheet(); tap(); saved(r, "Shot logged");
+      const day = state.day;
+      closeSheet(); tap(); saved(r, "Shot logged", async () => { await forgetShot(day, label); await undoOf("/logs", r)(); state.me = await api("/me").catch(() => state.me); scheduleReminders(); });
       state.me = await api("/me").catch(() => state.me);
       scheduleReminders(); today();
     } catch (e) { fail(e.message); }
@@ -1876,6 +2032,13 @@ window.addEventListener("online", async () => {
   await sync(); state.hist = null;
   if (state.tab === "today") today();
 });
+// Midnight while the app is open: a screen showing "today" moves to the new day before anything is logged on the old one.
+let shownToday = localDay();
+setInterval(() => {
+  const now = localDay();
+  if (now !== shownToday && state.me && state.tab === "today" && state.day === shownToday && document.visibilityState === "visible") { state.day = now; today(); }
+  shownToday = now;
+}, 30000);
 // Coming back to the app: send anything saved offline, and jump to a new day.
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState !== "visible" || !state.me) return;
