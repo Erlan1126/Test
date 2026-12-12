@@ -118,7 +118,13 @@ jobs:
           # simulator with Xcode 16 tools is what stalled the check (Dec 12), so use the newest Xcode 26 installed.
           ls -d /Applications/Xcode*.app
           X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$X" ]; then sudo xcode-select -s "$X/Contents/Developer"; fi
+          if [ -n "$X" ]; then
+            sudo xcode-select -s "$X/Contents/Developer"
+            # safaridriver finds the simulator through Simulator.app's devices:// handler: register this Xcode's copy.
+            SIM="$X/Contents/Developer/Applications/Simulator.app"
+            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$SIM"
+            open -g -a "$SIM"; sleep 5
+          fi
           xcodebuild -version; xcrun simctl list runtimes | grep iOS
           sudo safaridriver --enable
           nohup safaridriver -p 4444 > "$RUNNER_TEMP/safaridriver.log" 2>&1 &
