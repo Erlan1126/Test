@@ -59,6 +59,33 @@ test.describe("shot-week check-in and gentle mode", () => {
     await expect(page.locator("#screen")).toContainText(/gentle day/i);
   });
 
+  test("a quick second tap (no wait) still ends on the last feeling, with no nausea left behind", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    const token = await tokenOf(page);
+    await UI.feeling(page, /queasy/i).click();
+    await UI.feeling(page, /rough/i).click();
+    await expect.poll(() => symptoms(token), { timeout: 10_000 }).toEqual(["fatigue", "no appetite"]);
+    await expect(UI.feeling(page, /rough/i)).toHaveAttribute("aria-checked", "true");
+    await page.reload();
+    await expect(UI.feeling(page, /rough/i)).toHaveAttribute("aria-checked", "true");
+    expect(await symptoms(token)).toEqual(["fatigue", "no appetite"]);
+  });
+
+  test("switching while Today is still reloading (slow network) leaves no nausea behind", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    const token = await tokenOf(page);
+    // Hold every Today reload for 3 s, so the second tap lands on the old Today data.
+    await page.route(/\/api\/day\b/, async (r) => { if (r.request().method() === "GET") await new Promise((ok) => setTimeout(ok, 3000)); await r.continue(); });
+    await UI.feeling(page, /queasy/i).click();
+    await expect.poll(() => symptoms(token), { intervals: [100] }).toEqual(["nausea"]);
+    await page.waitForTimeout(300); // the check-in has saved; Today's reload is still held
+    await UI.feeling(page, /rough/i).click();
+    await expect.poll(() => symptoms(token), { timeout: 15_000 }).toEqual(["fatigue", "no appetite"]);
+    await page.unroute(/\/api\/day\b/);
+    await page.reload();
+    await expect(UI.feeling(page, /rough/i)).toHaveAttribute("aria-checked", "true");
+  });
+
   test("only one feeling can be picked, and the choice survives a relaunch", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.feeling(page, /queasy/i).click();
