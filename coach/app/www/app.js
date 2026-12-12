@@ -726,10 +726,25 @@ async function signOut(silent) {
 // ---------- floating "Log meal" (spec 10 §2) ----------
 // Shown only on Today, only while the inline Log a meal button is out of view, never with the keyboard up.
 let snapObs = null, snapOut = false, kbUp = false;
+// Steps aside while a control of the page (a +8 oz button, a chip) sits under it, so a tap there never opens Log meal by mistake.
+let fabCovers = false;
+function fabOverControl() {
+  const f = $("#fab-log"); if (!f) return false;
+  // offset* ignore the slide-in transform, so this is where the button sits once shown.
+  const r = { left: f.offsetLeft, top: f.offsetTop, right: f.offsetLeft + f.offsetWidth, bottom: f.offsetTop + f.offsetHeight }; if (!f.offsetWidth) return false;
+  return [...document.querySelectorAll("#screen :is(button, a, input, select, textarea, [role=radio], [role=switch], [role=button])")].some((el) => {
+    const c = el.getBoundingClientRect();
+    return c.width && c.height && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top;
+  });
+}
 function fabShow() {
-  const f = $("#fab-log"), on = snapOut && !kbUp && !!state.me && state.tab === "today" && !$("#tabs").hidden && !!$("#snap");
+  const f = $("#fab-log"), base = snapOut && !kbUp && !!state.me && state.tab === "today" && !$("#tabs").hidden && !!$("#snap");
+  fabCovers = base && fabOverControl();
+  const on = base && !fabCovers;
   f.classList.toggle("in", on); f.tabIndex = on ? 0 : -1; f.setAttribute("aria-hidden", String(!on));
 }
+let fabTick = 0;
+addEventListener("scroll", () => { if (fabTick || !snapOut) return; fabTick = requestAnimationFrame(() => { fabTick = 0; fabShow(); }); }, { passive: true });
 function watchSnap() {
   snapObs?.disconnect(); snapOut = false;
   const el = $("#snap");
