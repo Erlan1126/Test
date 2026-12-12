@@ -2144,8 +2144,8 @@ function drawWeekCard(w, withWeight) {
   x.fillStyle = W(0.6); x.font = `600 44px ${F}`; x.fillText("Sately", L + 58, 166);
   x.font = `400 40px ${F}`; x.fillText(w.dates, L, 268);
   const stats = [[`${w.hit}/7`, "protein days"], [String(w.strength), `strength session${w.strength === 1 ? "" : "s"}`]];
-  if (w.trend) stats.push([`${{ down: "↓", up: "↑", steady: "→" }[w.trend]} ${{ down: "Trending down", up: "Trending up", steady: "Steady" }[w.trend]}`, "this week"]);
-  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(w.change)} lb`, "weight change"]);
+  // Weight direction only when the person turns it on: never a hidden hint, never an arrow that reads as good news.
+  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(w.change)} lb`, "weight this week"]);
   const gap = stats.length > 3 ? 270 : 330;
   stats.forEach(([v, l], i) => {
     const y = 560 + i * gap; let px = 168;
