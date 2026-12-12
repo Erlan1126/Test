@@ -200,3 +200,44 @@ test.describe("what your coach knows", () => {
     await expect.poll(async () => (await api(page, "/prefs")).likes).toEqual([]);
   });
 });
+
+// The floating "Log meal" must never sit over another control (QA, Dec 12: it covered Fluids "+ 8 oz",
+// so a tap meant for water opened Log meal). Scroll Today in 40 px steps on the small and large phones.
+test.describe("floating Log meal button", () => {
+  for (const [name, size] of [["SE", { width: 375, height: 667 }], ["Pro Max", { width: 440, height: 956 }]] as const) {
+    test(`never shows over a control while Today scrolls (${name})`, async ({ app: page }) => {
+      await page.setViewportSize(size);
+      await signUpAndSetup(page); await dismissPaywall(page);
+      await expect(page.locator("#screen")).toContainText(/protein/i);
+      const scroller = await page.evaluate(() => {
+        const s = document.scrollingElement!; if (s.scrollHeight > innerHeight + 10) return "doc";
+        const el = [...document.querySelectorAll<HTMLElement>("*")].find((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 10);
+        if (el) el.setAttribute("data-qa-scroller", "1"); return el ? "el" : "none";
+      });
+      expect(scroller, "Today is taller than the screen, so there is something to scroll").not.toBe("none");
+      let seenFab = false;
+      for (let y = 0, last = -1; y < 20000; y += 40) {
+        const pos = await page.evaluate((y) => {
+          const s = (document.querySelector("[data-qa-scroller]") as HTMLElement) || document.scrollingElement!;
+          s.scrollTop = y; return s.scrollTop;
+        }, y);
+        await page.waitForTimeout(350); // let the button finish moving in or out
+        const hit = await page.evaluate(() => {
+          const fab = document.getElementById("fab-log")!; const cs = getComputedStyle(fab);
+          const shown = fab.classList.contains("in") && cs.visibility !== "hidden" && Number(cs.opacity) > 0.05 && cs.pointerEvents !== "none";
+          if (!shown) return { shown: false, over: [] as string[] };
+          const f = fab.getBoundingClientRect();
+          const over = [...document.querySelectorAll<HTMLElement>("#screen button, #screen a[href], #screen input, #screen select, #screen textarea, #screen [role=radio], #screen [role=button], #screen [role=switch]")]
+            .filter((el) => { const r = el.getBoundingClientRect(); const v = getComputedStyle(el);
+              return r.width > 0 && r.height > 0 && v.visibility !== "hidden" && r.left < f.right && r.right > f.left && r.top < f.bottom && r.bottom > f.top; })
+            .map((el) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40));
+          return { shown: true, over };
+        });
+        seenFab ||= hit.shown;
+        expect(hit.over, `at scroll ${pos}px the Log meal button covers: ${hit.over.join(", ")}`).toEqual([]);
+        if (pos === last) break; last = pos;
+      }
+      expect(seenFab, "the button does show somewhere on Today").toBe(true);
+    });
+  }
+});
