@@ -89,6 +89,17 @@ export function startStubs() {
       res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
       return res.end(local);
     }
+    // iPhone Simulator check (iphone/run.mjs): Safari can't inject scripts the way Playwright does, so the
+    // fake iPhone bridge is put in the page itself. Only when QA_INJECT_SHIM is set; never in the app.
+    if (process.env.QA_INJECT_SHIM && path === "/__qa/cap-shim.js") {
+      res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
+      return res.end(await readFile(new URL("./cap-shim.js", import.meta.url)));
+    }
+    if (process.env.QA_INJECT_SHIM && (path === "/" || path === "/index.html")) {
+      const html = (await readFile(join(WWW, "index.html"), "utf8")).replace("<head>", '<head><script>window.__qaInit={};</script><script src="/__qa/cap-shim.js"></script>');
+      res.writeHead(200, { "content-type": "text/html", "cache-control": "no-store" });
+      return res.end(html);
+    }
     const file = normalize(join(WWW, path === "/" ? "index.html" : path));
     if (!file.startsWith(WWW)) { res.writeHead(403); return res.end(); }
     try {

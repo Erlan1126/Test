@@ -247,3 +247,30 @@ test.describe("floating Log meal button", () => {
     });
   }
 });
+
+// Home Screen widget (Sately 6.3, spec 08). The widget can show on a locked phone, so what the app hands
+// it must never name the medicine or the person; it must follow Today and be wiped on sign-out.
+test.describe("Home Screen widget", () => {
+  const widget = (p: Page) => p.evaluate(() => { const w = (window as any).__qa.widget; return w ? JSON.parse(w) : null; });
+  test("gets Today's protein and dose, never the medicine or the name, and is cleared on sign-out", async ({ app: page }) => {
+    await signUpAndSetup(page, { name: "Maria", medication: "Zepbound" }); await dismissPaywall(page);
+    await expect.poll(() => widget(page)).not.toBeNull();
+    const w1 = await widget(page);
+    expect(w1).toMatchObject({ v: 1, day: localDay(), proteinG: 0, doseKind: "shot" });
+    expect(w1.proteinGoalG).toBeGreaterThan(0);
+    const raw = await page.evaluate(() => (window as any).__qa.widget as string);
+    expect(raw, "no medicine or person name on the widget").not.toMatch(/zepbound|tirzepatide|semaglutide|ozempic|wegovy|mounjaro|maria|@/i);
+    // Logging protein updates it.
+    await page.locator("#screen").getByRole("button", { name: /protein shake/i }).first().click();
+    await expect.poll(async () => (await widget(page))?.proteinG).toBeGreaterThan(0);
+    // The setup list offers the widget, and its sheet says how to add it.
+    const cl = page.locator("#cl-widget");
+    if (await cl.count()) { await cl.click(); await expect(page.locator("#sheet")).toContainText(/add the sately widget/i); await page.locator("#sheet").getByRole("button", { name: /not now/i }).click(); }
+    // Sign out: the widget is wiped so the next person on this phone sees nothing.
+    await page.locator("#tabs").getByRole("button", { name: /^(me|you)$/i }).click();
+    await page.locator("#screen").getByRole("button", { name: /log out|sign out/i }).click();
+    await expect(page.getByRole("button", { name: /get started/i })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as any).__qa.calls.some((c: any) => c.plugin === "SatelyWidget" && c.method === "clear"))).toBe(true);
+    expect(await widget(page)).toBeNull();
+  });
+});

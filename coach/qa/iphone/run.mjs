@@ -1,0 +1,148 @@
+// iPhone Simulator check: the real iOS WebKit engine, real iPhone text sizes (Dynamic Type), real
+// focus zoom. Desktop Chromium can't see iPhone-only bugs like "the app zooms in and I can't get back"
+// (Dec 12): iOS zooms in when you tap a field whose text is under 16 px, and only a real iPhone engine
+// does that. Drives Mobile Safari in the iOS Simulator through Apple's safaridriver (WebDriver).
+// Safari's engine is the one the app's web view uses; Safari is even stricter about zoom (it ignores
+// maximum-scale), so a field that doesn't zoom here doesn't zoom in the app.
+//
+// Needs macOS with Xcode, `safaridriver --enable`, safaridriver on :4444, and the gate's stand-ins +
+// local server running with QA_INJECT_SHIM=1 (see .github/workflows/sately-gate.yml, job "iphone").
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const WD = process.env.QA_WEBDRIVER || "http://127.0.0.1:4444";
+const APP = "http://localhost:5173/";
+const API = `http://127.0.0.1:${process.env.QA_SERVER_PORT || 3100}/api`;
+const OUT = new URL("../results/iphone/", import.meta.url);
+mkdirSync(OUT, { recursive: true });
+// Smallest text (where the zoom bug lived), the default, and the largest accessibility size.
+const SIZES = (process.env.QA_IOS_SIZES || "extra-small,large,accessibility-extra-extra-extra-large").split(",");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8" });
+
+function pickDevices() {
+  const all = Object.entries(JSON.parse(simctl("list", "devices", "available", "-j")).devices)
+    .filter(([rt]) => /iOS/.test(rt)).flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt })))
+    .filter((d) => /^iPhone/.test(d.name));
+  if (!all.length) throw new Error("no iPhone simulators on this machine");
+  const ver = (rt) => rt.match(/iOS-(\d+)-(\d+)/)?.slice(1).map(Number) ?? [0, 0];
+  const newest = all.map((d) => ver(d.rt)).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0].join("-");
+  const cur = all.filter((d) => d.rt.includes(`iOS-${newest}`));
+  // The smallest screen there is (SE / 16e / mini) and the biggest (Pro Max / Plus).
+  const small = cur.find((d) => /SE|16e|mini/.test(d.name)) || cur.find((d) => !/Plus|Max|Pro/.test(d.name)) || cur[0];
+  const big = cur.find((d) => /Pro Max/.test(d.name)) || cur.find((d) => /Plus/.test(d.name));
+  return (process.env.QA_IOS_ONE ? [small] : [small, big]).filter(Boolean);
+}
+
+async function wd(method, path, body) {
+  const r = await fetch(WD + path, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`WebDriver ${method} ${path}: ${r.status} ${JSON.stringify(j.value ?? j).slice(0, 400)}`);
+  return j.value;
+}
+const session = (udid) => wd("POST", "/session", { capabilities: { alwaysMatch: {
+  browserName: "safari", platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": udid } } });
+
+async function api(path, { method, body, token } = {}) {
+  const r = await fetch(API + path, { method: method || (body ? "POST" : "GET"),
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`${path}: ${r.status} ${JSON.stringify(j)}`);
+  return j;
+}
+async function newUser() {
+  const s = await api("/auth/signup", { body: { email: `iphone-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}@example.com`, password: "correct horse 42", name: "Maria" } });
+  await api("/me", { method: "PUT", token: s.token, body: { name: "Maria", medication: "Zepbound", proteinGoal: 110, fiberGoal: 25, waterGoal: 64, goalWeight: 170 } });
+  await fetch("http://127.0.0.1:4010/__rc/subscribe", { method: "POST", body: JSON.stringify({ id: s.userId }) }); // no paywall in the way
+  return s;
+}
+
+// Runs in Safari: what a person on this phone would hit.
+const AUDIT = `
+  const vis = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
+  const fields = [...document.querySelectorAll("input, select, textarea")].filter((el) => !/^(checkbox|radio|range|hidden|file|button|submit|color)$/.test(el.type) && vis(el));
+  const small = fields.filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+    .map((el) => (el.id || el.name || el.placeholder || el.tagName) + " " + getComputedStyle(el).fontSize);
+  const clipped = (el) => { for (let p = el.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "hidden" || o === "auto" || o === "scroll" || o === "clip") return true; } return false; };
+  const wide = [...document.querySelectorAll("#app *, body > *")].filter((el) => vis(el) && el.getBoundingClientRect().right > innerWidth + 1 && !clipped(el))
+    .slice(0, 5).map((el) => (el.id ? "#" + el.id : el.className ? "." + String(el.className).split(" ")[0] : el.tagName) + " " + Math.round(el.getBoundingClientRect().right) + "px");
+  return { small, wide, sideways: document.documentElement.scrollWidth > innerWidth + 1, scale: visualViewport ? visualViewport.scale : 1, width: innerWidth };`;
+// Marks the first visible element matching css whose text/label matches re, so WebDriver can tap it like a finger.
+const MARK = `const [css, src] = arguments; const re = new RegExp(src, "i");
+  document.querySelectorAll("[data-qa-tap]").forEach((e) => e.removeAttribute("data-qa-tap"));
+  const el = [...document.querySelectorAll(css)].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && re.test((e.getAttribute("aria-label") || "") + " " + e.textContent + " " + (e.placeholder || "") + " " + (e.id || "")); });
+  if (el) { el.setAttribute("data-qa-tap", "1"); el.scrollIntoView({ block: "center" }); } return !!el;`;
+
+const problems = [];
+async function run(udid, device, size) {
+  const tag = `${device.replace(/[^A-Za-z0-9]+/g, "-")}-${size}`;
+  try { execFileSync("xcrun", ["simctl", "shutdown", udid], { stdio: "ignore" }); } catch {}
+  simctl("boot", udid); simctl("bootstatus", udid, "-b");
+  // Web Inspector + remote automation on, so safaridriver can attach to Safari on this simulator.
+  for (const k of ["IsEnabled", "RemoteAutomationEnabled"]) simctl("spawn", udid, "defaults", "write", "com.apple.WebInspector", k, "-bool", "true");
+  simctl("ui", udid, "content_size", size);
+  try { simctl("launch", udid, "com.apple.mobilesafari"); } catch {}
+  await sleep(5000);
+  let sessionId;
+  for (let i = 1; !sessionId; i++) {
+    try { ({ sessionId } = await session(udid)); }
+    catch (e) { if (i >= 3) throw e; console.log(`  Safari not ready yet (${e.message.slice(0, 80)}...), retrying`); await sleep(5000); }
+  }
+  const S = `/session/${sessionId}`;
+  const js = (script, args = []) => wd("POST", `${S}/execute/sync`, { script, args });
+  const shot = async (name) => writeFileSync(new URL(`${tag}-${name}.png`, OUT), Buffer.from(await wd("GET", `${S}/screenshot`), "base64"));
+  const tap = async (css, re, what) => {
+    if (!(await js(MARK, [css, re]))) throw new Error(`${what}: not found on screen`);
+    await sleep(300);
+    const el = await wd("POST", `${S}/element`, { using: "css selector", value: "[data-qa-tap]" });
+    await wd("POST", `${S}/element/${Object.values(el)[0]}/click`, {});
+    await sleep(900);
+  };
+  const check = async (name) => {
+    await sleep(700);
+    const a = await js(AUDIT);
+    await shot(name);
+    const where = `${device}, text ${size}, ${name}`;
+    if (a.small.length) problems.push(`${where}: fields under 16 px (iOS zooms in on tap): ${a.small.join(", ")}`);
+    if (a.sideways) problems.push(`${where}: the page scrolls sideways (${a.wide.join(", ") || "content wider than " + a.width + "px"})`);
+    if (a.scale > 1.01) problems.push(`${where}: the page is zoomed in (scale ${a.scale.toFixed(2)}) and can't be zoomed back in the app`);
+    console.log(`  ${name}: ${a.small.length || a.sideways || a.scale > 1.01 ? "PROBLEM" : "ok"} (width ${a.width}, scale ${a.scale})`);
+  };
+  const tapField = async (css, re, name) => { await tap(css, re, name); await check(`${name} (field tapped)`); await js("document.activeElement && document.activeElement.blur(); window.scrollTo(0,0);"); await sleep(400); };
+  try {
+    console.log(`${device} · text ${size}`);
+    await wd("POST", `${S}/url`, { url: APP });
+    await js("localStorage.clear();"); await wd("POST", `${S}/url`, { url: APP });
+    await sleep(1500);
+    await check("welcome");
+    await tap("button", "get started", "Get started");
+    await check("sign up");
+    await tapField("input", "email", "sign up email");
+    // Signed in (made through the API, as the journeys already cover the sign-up screens).
+    const u = await newUser();
+    await js(`localStorage.setItem("CapacitorStorage.token", arguments[0]);`, [u.token]);
+    await wd("POST", `${S}/url`, { url: APP });
+    await sleep(2500);
+    await check("today");
+    await tap("#fab-log, button", "log a meal|log meal", "Log meal");
+    await check("log meal sheet");
+    await tap("#sheet button", "type", "Type a meal");
+    await tapField("#sheet input, #sheet textarea", ".", "type a meal");
+    await wd("POST", `${S}/url`, { url: APP }); await sleep(2000);
+    await tap("#tabs button", "progress", "Progress tab"); await check("progress");
+    await tap("#tabs button", "^\\s*(you|me)\\s*$|you", "You tab"); await check("you");
+  } catch (e) {
+    problems.push(`${device}, text ${size}: the check could not finish: ${e.message}`);
+    await shot("error").catch(() => {});
+  } finally {
+    await wd("DELETE", S).catch(() => {});
+  }
+}
+
+for (let i = 0; i < 30; i++) { const r = await fetch(WD + "/status").then((x) => x.json()).catch(() => null); if (r?.value?.ready !== false && r) break; await sleep(1000); }
+const devices = pickDevices();
+console.log(`iPhone Simulator check on ${devices.map((d) => `${d.name} (${d.rt.split(".").pop()})`).join(" and ")}, text sizes ${SIZES.join(", ")}`);
+for (const d of devices) for (const s of SIZES) await run(d.udid, d.name, s);
+writeFileSync(new URL("summary.json", OUT), JSON.stringify({ devices: devices.map((d) => d.name), sizes: SIZES, problems }, null, 2));
+if (problems.length) { console.log(`\niPhone check FAILED:\n- ${problems.join("\n- ")}`); process.exit(1); }
+console.log("\niPhone check passed: no zoom, no small fields, nothing sideways.");
