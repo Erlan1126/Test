@@ -37,7 +37,6 @@ document.addEventListener("touchstart", () => {}, { passive: true });
   document.addEventListener("pointerdown", (e) => { release(); const b = e.target.closest?.("button, .btn"); if (b && !b.disabled) { pressed = b; b.classList.add("is-pressed"); } }, { passive: true });
   for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, release, { passive: true });
   document.addEventListener("pointerleave", release, { passive: true, capture: true });
-  document.addEventListener("scroll", release, { passive: true, capture: true });
 }
 
 // ---------- storage, haptics, toast ----------
@@ -502,6 +501,7 @@ const calmOnToday = () => $("#sheet").hidden && state.tab === "today" && Date.no
 function openSheet(html, closeLabel = "Close") {
   const s = $("#sheet");
   clearTimeout(sheetTimer); s.classList.remove("closing");
+  clearTimeout(toastTimer); $("#toast").hidden = true;
   if (s.hidden) sheetReturn = document.activeElement;
   s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${html}<button data-close>${esc(closeLabel)}</button></div>`;
   s.hidden = false;
