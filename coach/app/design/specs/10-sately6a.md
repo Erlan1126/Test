@@ -63,3 +63,14 @@ The full-height sheet is `.panel.player`. From top to bottom:
 ## 7. Photo protein range (pillar 5, ships in 6b, styles ready)
 - `.range` shows "28 to 36 g" (Title 3, tabular) with `.pill.neutral` confidence: "Rough guess", "Good guess" or "Confident".
 - Under it, one clarifying question as a chip row ("How much chicken?" with options "Palm", "Two palms", "More"). Choosing one tightens the range with a 240 ms number change.
+
+
+## Update (Dec 12, review of 9d56db4): Log meal becomes a tab-bar accessory
+- **Why the floating capsule went:** it covered controls, and hiding it on overlap made it fade in and out 8 to 12 times per scroll of Today. It was visible only about a third of the time.
+- **The replacement:** a 62pt round glass button with an ink camera icon, in the tab bar row to the right of a shortened tab bar. This is the iOS 26 tab bar accessory pattern (like Music's search button).
+- **Where it shows:** on every main tab. It is hidden only when the tabs are hidden, when a sheet is open, or when the keyboard is up.
+- **What it is:** chrome, not a second primary, so the inline ink "Log a meal" on Today stays the screen's one primary.
+- **[Coding]:**
+  - `.in` = tabs visible, no keyboard, signed in. Drop the snap observer and the overlap and scroll checks.
+  - Give it `aria-label="Log a meal"` and keep the label span for VoiceOver.
+- CSS: app.css section 19.
