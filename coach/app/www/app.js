@@ -29,6 +29,17 @@ new MutationObserver(() => {
   lastScreenKey = key;
 }).observe(screen, { childList: true });
 
+// ---------- press feedback: iOS WebKit doesn't fire :active reliably, so buttons get .is-pressed (spec 09) ----------
+document.addEventListener("touchstart", () => {}, { passive: true });
+{
+  let pressed = null;
+  const release = () => { pressed?.classList.remove("is-pressed"); pressed = null; };
+  document.addEventListener("pointerdown", (e) => { release(); const b = e.target.closest?.("button, .btn"); if (b && !b.disabled) { pressed = b; b.classList.add("is-pressed"); } }, { passive: true });
+  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, release, { passive: true });
+  document.addEventListener("pointerleave", release, { passive: true, capture: true });
+  document.addEventListener("scroll", release, { passive: true, capture: true });
+}
+
 // ---------- storage, haptics, toast ----------
 const store = {
   async get(k) { return P.Preferences ? (await P.Preferences.get({ key: k })).value : localStorage.getItem(k); },
@@ -775,7 +786,7 @@ async function today() {
   const focus = focusFor({ isToday, shotDue: !pill() && !stopped() && week.due, shotLogged: t.shot, gentle, pillWaitMin, roughDay, roughDays: pattern.days, dayOfWeek: week.dayOfWeek,
     protein: t.protein_g, goal: g.protein, perMeal: proteinPerMeal(g.protein), mealsCount: meals.length, strengthWeek: strength, weekday: new Date().getDay(), hour: new Date().getHours(),
     skip: showList && !allDone ? [...(!steps[0].done ? ["first"] : []), ...(steps[1].id === "cl-shot" && !steps[1].done ? ["shot"] : [])] : [] });
-  const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Start strength"] };
+  const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Log strength"] };
   const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}</p>${focus.act ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
   const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
@@ -808,10 +819,10 @@ async function today() {
       ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(shots).toLowerCase())}.</p>` : ""}
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : ""}
     </div>`;
-  const waterRow = `<div class="goal"><div class="t"><span class="lead">${gentle ? "Fluids" : "Water"} ${Math.round(t.water_oz)} / ${g.water} oz</span><span>${gentle ? "Small sips all day" : `${full} of ${drops} glasses`}</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove 8 ounces of water" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add 8 oz of water">${ic("plus", "sm")}8 oz</button></div></div>`;
+  const waterRow = `<div class="goal" data-k="water"><div class="t"><span class="lead">${gentle ? "Fluids" : "Water"} ${Math.round(t.water_oz)} / ${g.water} oz</span><span>${gentle ? "Small sips all day" : `${full} of ${drops} glasses`}</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove 8 ounces of water" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add 8 oz of water">${ic("plus", "sm")}8 oz</button></div></div>`;
   const goalsCard = `<div class="card">${gentle ? waterRow : ""}
-      <div class="goal"><div class="t"><span class="lead">Protein ${Math.round(t.protein_g)} / ${g.protein} g</span><span>${pct >= 1 ? "Done" : `${Math.ceil(left)} g to go`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%"></i></div></div>
-      <div class="goal"><div class="t"><span class="lead">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g</span><span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%"></i></div></div>
+      <div class="goal" data-k="protein"><div class="t"><span class="lead">Protein ${Math.round(t.protein_g)} / ${g.protein} g</span><span>${pct >= 1 ? "Done" : `${Math.ceil(left)} g to go`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%"></i></div></div>
+      <div class="goal" data-k="fiber"><div class="t"><span class="lead">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g</span><span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%"></i></div></div>
       ${gentle ? "" : waterRow}
     </div>`;
   screen.innerHTML = `
@@ -841,7 +852,7 @@ async function today() {
     ${keepCard}
     ${gentle ? "" : goalsCard}
     <div class="duo">
-      <button class="tile ${t.strength ? "done" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : "Strength"}</b><span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
+      <button class="tile ${t.strength ? "done" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : "Strength"}</b>${t.strength ? `<span class="sub">${esc(logs.filter((l) => l.kind === "strength").map(strengthText).join(", "))}</span>` : ""}<span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
       <button class="tile" id="weigh">${ws ? `<b class="big-num">${ws.latest}<small>lb</small></b><b>Weigh in</b><span>${ws.count > 1 && ws.lost ? `${ws.lost > 0 ? "−" : "+"}${Math.abs(ws.lost)} lb since start` : "Weekly is enough"}</span>` : `${ic("scale")}<b>Add your weight</b><span>Weekly is enough</span>`}</button>
     </div>
     <div class="actions">
@@ -960,45 +971,73 @@ async function toggleStrength(logs) {
   if (strengthBusy) return; strengthBusy = true;
   try { await toggleStrengthNow(logs); } finally { strengthBusy = false; }
 }
-/** Strength is a real session now: a short starter routine, how long, and what was worked. One tap no longer counts. */
-const MOVES = [
-  ["Sit to stand", "From a chair, 10 slow reps. Hands on hips when it gets easy."],
-  ["Wall or counter push-up", "8 to 12 reps. Step your feet back to make it harder."],
-  ["Row", "With a band, or a backpack of books, 10 to 12 reps each arm."],
-  ["Hip bridge", "Lying on your back, 12 slow reps, squeeze at the top."],
-];
-const WORKED = [["legs", "Legs"], ["upper", "Upper body"], ["full", "Full body"], ["walk", "Weighted walk"]];
+/** Strength is a real session (spec 09 §5): a type and minutes, or an Apple Health workout. One tap never counts. */
+const STR_TYPES = ["Weights", "Bodyweight", "Bands", "Class"], STR_MIN = [10, 20, 30, 45, 60];
+const chips = (name, opts, cur) => `<div class="chips" role="group" aria-labelledby="${name}-l">${opts.map(([v, l]) => `<button type="button" class="chip" data-${name}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
+const strengthText = (l) => [l.label, +l.amount ? `${+l.amount}${+l.amount >= 60 ? "+" : ""} min` : ""].filter(Boolean).join(", ");
+async function healthStrengthToday() {
+  if (!healthOn()) return null;
+  try {
+    const start = new Date(`${localDay()}T00:00:00`).toISOString(), end = new Date().toISOString();
+    const wk = await P.Health.queryWorkouts({ startDate: start, endDate: end, limit: 20 });
+    const r = healthImports({ samples: [], workouts: wk?.workouts || [], weightDays: [], strengthDays: [], seen: state.prefs.healthSeen || [] });
+    return r.strength.find((x) => x.day === localDay()) || null;
+  } catch { return null; }
+}
 async function toggleStrengthNow(logs) {
   const mine = logs.filter((l) => l.kind === "strength");
   if (mine.length) {
-    const m = mine.reduce((a, l) => a + (+l.amount || 0), 0), what = mine.map((l) => l.label).filter(Boolean).join(", ");
-    const panel = openSheet(`<h1>Strength done</h1>
-      <p class="muted">${m ? `${m} minutes` : "Logged"}${what ? `, ${esc(what)}` : ""}. Each session helps keep muscle while the weight comes off.</p>
-      <div class="actions"><button class="ghost" id="s-del">Remove this session</button></div>`, "Close");
+    const panel = openSheet(`<div class="log-strength"><h1>Strength done</h1>
+      <p class="muted">${esc(mine.map(strengthText).join(" and ") || "Logged")}. Each session helps keep muscle while the weight comes off.</p>
+      <div class="actions"><button class="danger" id="s-del">Remove session</button></div></div>`, "Close");
     panel.querySelector("#s-del").onclick = guard(async () => {
       try { for (const l of mine) await removeItem("/logs", l.id); closeSheet(); toast("Session removed"); today(); } catch (e) { fail(e.message); }
     });
     return;
   }
-  const panel = openSheet(`<h1>Strength session</h1>
-    <p class="muted">Muscle protects your results on a GLP-1. Two sessions a week is the target; 20 minutes is plenty.</p>
-    <details class="moves"><summary>Starter routine, no gym needed</summary>
-      <ol>${MOVES.map(([n, d]) => `<li><strong>${n}</strong><span class="small muted">${d}</span></li>`).join("")}</ol>
-      <p class="small muted">Two or three rounds. Stop if anything hurts, and ask your doctor before starting if you're unsure.</p></details>
-    <label id="s-min-l">How long</label>${seg("smin", [["10", "10 min"], ["20", "20 min"], ["30", "30 min"], ["45", "45+"]], "")}
-    <label id="s-what-l">What you worked</label>${seg("swhat", WORKED, "")}
-    <div class="actions"><button class="big" id="s-log" disabled>Save session</button></div>`, "Cancel");
+  const last = state.prefs.strengthLast || {};
+  const panel = openSheet(`<div class="log-strength"><h1>Log strength</h1>
+    <p class="muted">Muscle protects your results. Two sessions a week is the target.</p>
+    <div id="s-health"></div>
+    <label id="stype-l">Type</label>${chips("stype", STR_TYPES.map((t) => [t, t]), "")}
+    <label id="smin-l">Minutes</label>${chips("smin", STR_MIN.map((m) => [m, m === 60 ? "60+" : String(m)]), last.min || "")}
+    <div class="actions"><button class="big" id="s-log" disabled>Log session</button></div></div>`, "Cancel");
+  const pick = { stype: "", smin: last.min ? String(last.min) : "" };
   const btn = panel.querySelector("#s-log");
-  const pick = (n) => panel.querySelector(`input[name="${n}"]:checked`)?.value;
-  panel.addEventListener("change", () => { btn.disabled = !(pick("smin") && pick("swhat")); });
+  const sync = () => { btn.disabled = !(pick.stype && pick.smin); };
+  panel.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+    const k = c.dataset.stype !== undefined ? "stype" : "smin";
+    pick[k] = c.dataset[k];
+    panel.querySelectorAll(`[data-${k}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+    tap("LIGHT"); sync();
+  }));
+  sync();
+  const done = async (r, text) => {
+    try { P.Haptics?.notification({ type: "SUCCESS" }); } catch {}
+    closeSheet(); saved(r, text); today();
+  };
   btn.onclick = guard(async () => {
-    const min = +pick("smin"), what = WORKED.find(([k]) => k === pick("swhat"))?.[1];
-    if (!min || !what) return fail("Pick how long and what you worked.");
+    if (!(pick.stype && pick.smin)) return fail("Pick a type and minutes.");
     try {
-      const r = await send("/logs", { day: state.day, kind: "strength", amount: min, label: what });
-      closeSheet(); tap(); saved(r, `${min} minutes of strength saved`); today();
+      const r = await send("/logs", { day: state.day, kind: "strength", amount: +pick.smin, label: pick.stype });
+      await savePrefs({ strengthLast: { min: +pick.smin } });
+      await done(r, `${pick.stype}, ${pick.smin} min saved`);
     } catch (e) { fail(e.message); }
   });
+  if (state.day === localDay()) {
+    const h = await healthStrengthToday();
+    const slot = panel.querySelector("#s-health");
+    if (h && slot && panel.isConnected) {
+      slot.innerHTML = `<div class="from-health">${ic("dumbbell")}<div><strong>Strength workout, ${h.minutes} min</strong><span class="small muted">From Apple Health</span></div><button class="small" id="s-use">Use this</button></div>`;
+      slot.querySelector("#s-use").onclick = guard(async () => {
+        try {
+          const r = await send("/logs", { day: h.day, kind: "strength", amount: h.minutes, label: "Apple Health" });
+          await savePrefs({ healthSeen: [`s:${h.day}`, ...(state.prefs.healthSeen || [])].slice(0, 200) });
+          await done(r, `${h.minutes} min from Apple Health saved`);
+        } catch (e) { fail(e.message); }
+      });
+    }
+  }
 }
 
 function weighIn() {
