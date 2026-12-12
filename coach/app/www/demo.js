@@ -32,7 +32,7 @@
   const goals = () => ({ protein: db.me.proteinGoal, fiber: db.me.fiberGoal, water: db.me.waterGoal });
   const fail = (msg, status = 400) => { throw Object.assign(new Error(msg), { status }); };
   const useCheck = () => { if (!access().allowed) fail("You've used your 3 free checks.", 402); if (!db.subscribed) db.freeUsed++; };
-  const PHOTO = { name: "Grilled salmon, quinoa and roasted broccoli", protein_g: 38, fiber_g: 8, calories: 540, tip: "Great protein. Small bites and stop when you feel full." };
+  const PHOTO = { name: "Grilled salmon, quinoa and roasted broccoli", protein_g: 38, fiber_g: 8, calories: 540, tip: "Great protein. Small bites and stop when you feel full.", protein_low: 32, protein_high: 45, confidence: "low", question: "Was the salmon about the size of your palm?" };
   const IDEAS = [
     { name: "Cottage cheese with pineapple", protein_g: 24, fiber_g: 2, why: "Cool, mild and high in protein, easy when nausea shows up.", how: "1 cup cottage cheese, a few pineapple chunks. Eat slowly." },
     { name: "Lentil soup with a chicken sausage", protein_g: 27, fiber_g: 12, why: "You are behind on fiber today. Lentils close most of that gap.", how: "Warm a cup of lentil soup, slice in one cooked chicken sausage." },
@@ -61,7 +61,23 @@
       if ("goalWeight" in b) db.me.goalWeight = b.goalWeight; if (b.medStatus) db.me.medStatus = b.medStatus; return { ok: true };
     }
     if (route === "/me") return { ...db.me, access: access(), shots: db.shots, weights: db.weights };
-    if (route === "/day") return { ...totals(q.day), goals: goals() };
+    if (route === "/day") {
+      // Same rules as the server's lib/plan.ts: queasy or rough first, then the two days after a shot.
+      const t = totals(q.day), sick = !!(t.totals.symptoms.nausea || t.totals.symptoms["no appetite"]);
+      const since = db.shots[0] ? Math.round((new Date(`${q.day}T12:00:00`) - new Date(`${db.shots[0].day}T12:00:00`)) / 864e5) : null;
+      const plan = sick ? { phase: "gentle", label: "Gentle day", note: "Small, soft, protein-first bites every 2 to 3 hours. Sip water between meals, not with them.", meals_per_day: 6, max_protein_per_meal: 20 }
+        : since != null && since >= 0 && since <= 2 ? { phase: "post_shot", label: "Shot days", note: "Appetite is often lowest now. Spread protein over smaller meals and keep them light.", meals_per_day: 5, max_protein_per_meal: 25 }
+        : { phase: "steady", label: "Steady day", note: "A good day to hit protein with regular meals and add fiber.", meals_per_day: 3, max_protein_per_meal: 40 };
+      return { ...t, goals: goals(), plan };
+    }
+    if (route === "/insights/latest") {
+      if (method === "POST") { db.noteSeen = true; return { ok: true }; }
+      const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      const week_start = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+      return { insight: { id: "n1", week_start, seen: !!db.noteSeen, headline: "Protein held steady on shot week", win: "Protein goal on 5 of 7 days, your best week so far.",
+        watch: "Day 2 after your shot was the hardest again.", focus: "Keep a shake ready for day 2 this week." } };
+    }
+    if (route === "/prefs") { if (method === "PUT") db.prefs = { likes: b.likes || [], avoid: b.avoid || [], notes: b.notes || "" }; return db.prefs || { likes: ["Greek yogurt", "Salmon"], avoid: ["Spicy food"], notes: "" }; }
     if (route === "/logs" && method === "POST") { const id = nid(); db.logs.push({ id, ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); if (b.kind === "weight") { db.weights = db.weights.filter((w) => w.day !== b.day); db.weights.push({ day: b.day, lb: b.amount }); } return { id }; }
     if (route.startsWith("/logs/")) { const lid = route.slice(6), gone = db.logs.find((l) => String(l.id) === lid); db.logs = db.logs.filter((l) => l !== gone); if (gone?.kind === "shot") db.shots = db.shots.filter((x) => !(x.day === gone.day && x.label === gone.label)); return { ok: true }; }
     if (route === "/meals" && method === "POST" && b.quick) { const meal = { id: nid(), day: b.day, ...b.quick, tip: "" }; db.meals.push(meal); return meal; }
@@ -73,7 +89,7 @@
     if (route.startsWith("/meals/")) {
       const mid = route.slice(7);
       if (method === "DELETE") db.meals = db.meals.filter((m) => String(m.id) !== mid);
-      else Object.assign(db.meals.find((m) => m.id === mid) || {}, b);
+      else Object.assign(db.meals.find((m) => String(m.id) === mid) || {}, b);
       return { ok: true };
     }
     if (route === "/ideas") { useCheck(); await wait(1800); return { ideas: IDEAS }; }

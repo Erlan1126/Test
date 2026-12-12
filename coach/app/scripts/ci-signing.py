@@ -47,3 +47,14 @@ for f in glob.glob(os.path.join(PROFILES, "*.mobileprovision")):
 name = f"Sately App Store {time.strftime('%Y%m%d%H%M')}"
 run("app-store-connect", "profiles", "create", bid, "--type", "IOS_APP_STORE", "--certificate-ids", match[0], "--name", name, "--save")
 print(f"New profile '{name}' installed")
+
+# The App Store id, so "Rate Sately" in the app can open the write-a-review page. Never fails the build.
+try:
+    out = subprocess.run(["app-store-connect", "apps", "list", "--bundle-id-identifier", BUNDLE, "--strict-match-identifier", "--json"], capture_output=True, text=True)
+    apps = [a for a in json.loads(out.stdout or "[]") if a["attributes"]["bundleId"] == BUNDLE]
+    if apps:
+        with open("ios/App/App/public/config.js", "a") as f:
+            f.write(f'window.APP_CONFIG.appId = "{apps[0]["id"]}";\n')
+        print(f"App Store id {apps[0]['id']} written to config.js")
+except Exception as e:  # noqa: BLE001
+    print(f"App Store id lookup skipped: {e}")
