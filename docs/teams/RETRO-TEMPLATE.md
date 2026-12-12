@@ -1,0 +1,36 @@
+# Weekly retro: <YYYY-MM-DD>
+
+Runs as the first part of the Sunday 7 PM ET check-in. One pass, about 15 minutes. Save as `docs/teams/retros/<YYYY-MM-DD>.md`. Rules: [AI team standard, section 5](../playbooks/ai-team-standard/SKILL.md#5-weekly-retro-inside-the-sunday-7-pm-et-check-in).
+
+## 1. New lessons this week
+
+| Venture | New rows | Escapes | Repeats (Held reset) |
+| --- | --- | --- | --- |
+| Sately | | | |
+| Walter & Bruce | | | |
+| Gary | | | |
+
+## 2. Promoted to playbooks
+
+- <Lesson ID> -> <playbook> (PR link)
+
+## 3. Added to KNOWLEDGE.md
+
+- K<n>: <rule>
+
+## 4. Metrics (real source and date for each)
+
+| Venture / team | Metric | Last week | This week | Source |
+| --- | --- | --- | --- | --- |
+
+## 5. The one check we build this week
+
+- Lesson: <ID>, why it costs the most:
+- Check: <test, script or gate step>
+- Owner thread:
+
+## 6. Three lines for Alejandro
+
+1. Learned:
+2. Moved:
+3. Building:

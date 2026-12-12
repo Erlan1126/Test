@@ -44,5 +44,7 @@ Standing rules Alejandro set (Dec 2026). Project memory has the dated details; t
 
 ## Team model
 
-- Separate threads build, design, test and run the platform; the builder never signs off its own work. Codex is a second reviewer on its own branch.
+- Every venture runs on `ai-team-standard`: five roles (Research, Build, Review, Growth, Lead), gates G0-G4, a lessons file, one metric per team, and the weekly retro inside the Sunday check-in. Registry: `docs/teams/README.md`; shared lessons: `docs/teams/KNOWLEDGE.md` (read it when a thread starts).
+- The builder never signs off its own work. Codex is a second reviewer on its own branch.
+- Every brief opens with `Lessons applied:`. Every mistake gets a lessons row with a real change, the same day.
 - Save anything a future thread would otherwise have to ask him again into project memory, in the turn you learn it.
