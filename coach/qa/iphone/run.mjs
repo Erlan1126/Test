@@ -167,7 +167,10 @@ async function run(udid, device, size, attempt = 1) {
     await tap("#tabs button", "progress", "Progress tab"); await check("progress");
     await tap("#tabs button", "^\\s*(you|me)\\s*$|you", "You tab"); await check("you");
   } catch (e) {
-    if (attempt === 1 && /no answer/.test(e.message)) { console.log(`  Safari was slow to answer (${e.message.slice(0, 90)}); trying this size once more`); return run(udid, device, size, 2); }
+    if (attempt === 1 && /no answer/.test(e.message)) { console.log(`  Safari was slow to answer (${e.message.slice(0, 90)}); trying this size once more on a restarted simulator`);
+      // A hung Safari session never comes back, so drop it: run() then reboots the simulator and opens a new one.
+      delete sessions[udid];
+      return run(udid, device, size, 2); }
     problems.push(`${device}, text ${size}: the check could not finish: ${e.message}`); console.log(`  ERROR: ${e.message}`);
     await shot("error").catch(() => {});
   }
