@@ -1,9 +1,14 @@
 name: Sately widget review pictures
 # Renders the Home Screen widget (every state, light and dark, small and medium)
 # on a Mac runner and commits the pictures to coach/app/design/review/widget/
-# so Design can review them in the repo. Run by hand on the candidate branch.
+# so Design can review them in the repo. Runs when the widget code changes on the candidate branch.
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-2de2bd]
+    paths:
+      - coach/app/ios/App/SatelyWidget/**
+      - .github/workflows/sately-widget-preview.yml
 permissions:
   contents: write
 jobs:
