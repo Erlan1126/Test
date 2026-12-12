@@ -64,7 +64,7 @@ struct SmallWidgetView: View {
                 Spacer(minLength: 0)
                 if let line = m.smallDoseLine {
                     Text(line).font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(m.doseDue ? SatelyStyle.accent(scheme) : Color.primary)
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 totals
@@ -82,7 +82,7 @@ struct SmallWidgetView: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(m.left) g").font(.system(size: 28, weight: .bold)).monospacedDigit()
-                        .foregroundStyle(SatelyStyle.accent(scheme)).widgetAccentable()
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("to go").font(.system(size: 13)).foregroundStyle(.secondary)
                 }
@@ -139,7 +139,7 @@ struct MediumWidgetView: View {
             case .shot:
                 Text("Next shot").font(.system(size: 13)).foregroundStyle(.secondary)
                 Text(m.nextLong).font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(m.doseDue ? SatelyStyle.accent(scheme) : Color.primary).lineLimit(1).minimumScaleFactor(0.7)
+                    .foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.7)
                 if m.doseDue {
                     Text("Not logged yet").font(.system(size: 13)).foregroundStyle(.secondary)
                 } else if let d = m.weekDay {
@@ -148,7 +148,7 @@ struct MediumWidgetView: View {
             case .pill:
                 Text("Today's pill").font(.system(size: 13)).foregroundStyle(.secondary)
                 Text(m.doseLogged ? "Taken" : "Due").font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(m.doseDue ? SatelyStyle.accent(scheme) : Color.primary)
+                    .foregroundStyle(Color.primary)
             case .none:
                 Text("Keep it off").font(.system(size: 20, weight: .bold))
                 Text("Protein protects your muscle").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
