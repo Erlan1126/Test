@@ -84,7 +84,7 @@ jobs:
     # Approval runs only save screenshots; the full gate (this job included) runs on the bot commit after.
     if: ${{ !inputs.update_screenshots }}
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       TZ: America/New_York
       QA_DATABASE_URL: postgres://postgres@127.0.0.1:5432/sately_qa
@@ -120,7 +120,12 @@ jobs:
           xcodebuild -version; xcrun simctl list runtimes | grep iOS
       - name: iPhone check (real iOS WebKit, small / default / largest text)
         working-directory: coach/qa
-        run: node iphone/run.mjs
+        timeout-minutes: 40
+        # Exit 2 means only the simulator misbehaved (no app problem found): try once more on fresh simulators.
+        run: |
+          set +e; node iphone/run.mjs; code=$?
+          if [ $code -eq 2 ]; then echo "::warning::iPhone simulator misbehaved; trying once more"; xcrun simctl shutdown all || true; node iphone/run.mjs; code=$?; fi
+          exit $code
       - name: Logs
         if: failure()
         run: tail -40 "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/stubs.log" "$RUNNER_TEMP/safaridriver.log" || true
@@ -133,7 +138,9 @@ jobs:
   release:
     name: Sately release gate
     needs: [gate, iphone]
-    if: ${{ always() }}
+    # Not when the run itself was cancelled (a newer push, or by hand): then this check is "skipped", which
+    # require-qa-gate.sh ignores, instead of a false failure. A job that fails or times out still fails it.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Web checks and iPhone check both passed

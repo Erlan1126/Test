@@ -20,7 +20,8 @@ mkdirSync(OUT, { recursive: true });
 // Smallest text (where the zoom bug lived), the default, and the largest accessibility size.
 const SIZES = (process.env.QA_IOS_SIZES || "extra-small,large,accessibility-extra-extra-extra-large").split(",");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8" });
+// Every simulator command has a time limit: a stuck simctl must fail the check, never hang the gate.
+const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", timeout: 240_000 });
 
 function pickDevices() {
   const all = Object.entries(JSON.parse(simctl("list", "devices", "available", "-j")).devices)
@@ -80,7 +81,7 @@ const problems = [];
 async function run(udid, device, size, attempt = 1) {
   const tag = `${device.replace(/[^A-Za-z0-9]+/g, "-")}-${size}`;
   if (!sessions[udid]) {
-    try { execFileSync("xcrun", ["simctl", "shutdown", udid], { stdio: "ignore" }); } catch {}
+    try { execFileSync("xcrun", ["simctl", "shutdown", udid], { stdio: "ignore", timeout: 120_000 }); } catch {}
     simctl("boot", udid); simctl("bootstatus", udid, "-b");
     // Web Inspector + remote automation on, so safaridriver can attach to Safari on this simulator.
     for (const k of ["IsEnabled", "RemoteAutomationEnabled"]) simctl("spawn", udid, "defaults", "write", "com.apple.WebInspector", k, "-bool", "true");
@@ -173,13 +174,22 @@ const sessions = {};
 let selfTested = false;
 
 for (let i = 0; i < 30; i++) { const r = await fetch(WD + "/status").then((x) => x.json()).catch(() => null); if (r?.value?.ready !== false && r) break; await sleep(1000); }
+// Watchdog: one pass may take 18 minutes at most; past that the simulator is stuck (exit 2 = try again).
+setTimeout(() => { console.log("\niPhone check: the simulator stopped answering for 18 minutes (no app problem found)."); process.exit(2); }, 18 * 60_000).unref();
 const devices = pickDevices();
 console.log(`iPhone Simulator check on ${devices.map((d) => `${d.name} (${d.rt.split(".").pop()})`).join(" and ")}, text sizes ${SIZES.join(", ")}`);
 for (const d of devices) {
-  for (const s of SIZES) await run(d.udid, d.name, s);
+  for (const s of SIZES) {
+    try { await run(d.udid, d.name, s); }
+    catch (e) { problems.push(`${d.name}, text ${s}: the simulator didn't respond: ${e.message.split("\n")[0].slice(0, 200)}`); console.log(`  ERROR: ${e.message.slice(0, 200)}`); }
+  }
   if (sessions[d.udid]) await wd("DELETE", `/session/${sessions[d.udid]}`).catch(() => {});
-  try { execFileSync("xcrun", ["simctl", "shutdown", d.udid], { stdio: "ignore" }); } catch {}
+  try { execFileSync("xcrun", ["simctl", "shutdown", d.udid], { stdio: "ignore", timeout: 120_000 }); } catch {}
 }
 writeFileSync(new URL("summary.json", OUT), JSON.stringify({ devices: devices.map((d) => d.name), sizes: SIZES, problems }, null, 2));
-if (problems.length) { console.log(`\niPhone check FAILED:\n- ${problems.join("\n- ")}`); process.exit(1); }
+if (problems.length) {
+  console.log(`\niPhone check FAILED:\n- ${problems.join("\n- ")}`);
+  // Exit 2 = only the simulator misbehaved (nothing found in the app): the workflow tries once more on a fresh simulator.
+  process.exit(problems.every((p) => /could not finish|didn't respond|Safari not ready/.test(p)) ? 2 : 1);
+}
 console.log("\niPhone check passed: no zoom, no small fields, nothing sideways.");
