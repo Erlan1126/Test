@@ -1,6 +1,7 @@
-// Sately widget views (Design spec 08). Plain SwiftUI, no WidgetKit types, so the same file also
+// Sately widget views (Design spec 08). Plain SwiftUI, SwiftUI plus WidgetKit's widgetAccentable, so the same file also
 // renders review pictures on a Mac. Sizes come from the system: nothing here hard-codes the widget size.
 import SwiftUI
+import WidgetKit
 
 enum SatelyStyle {
     static func accent(_ scheme: ColorScheme) -> Color {
@@ -63,7 +64,7 @@ struct SmallWidgetView: View {
                 Spacer(minLength: 0)
                 if let line = m.smallDoseLine {
                     Text(line).font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(m.doseDue ? SatelyStyle.accent(scheme) : Color.primary)
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
                 totals
@@ -81,7 +82,7 @@ struct SmallWidgetView: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(m.left) g").font(.system(size: 28, weight: .bold)).monospacedDigit()
-                        .foregroundStyle(SatelyStyle.accent(scheme)).widgetAccentable()
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1).minimumScaleFactor(0.6)
                     Text("to go").font(.system(size: 13)).foregroundStyle(.secondary)
                 }
@@ -115,14 +116,16 @@ struct MediumWidgetView: View {
     private var left: some View {
         VStack(spacing: 6) {
             ZStack {
-                ProteinRing(progress: m.progress, size: 84, lineWidth: 12)
-                VStack(spacing: 0) {
-                    Text("\(m.protein)").font(.system(size: 34, weight: .bold)).monospacedDigit()
-                        .widgetAccentable().lineLimit(1).minimumScaleFactor(0.5)
-                    Text("of \(m.goal) g").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                // Hole is 88 - 2*10 = 68pt; text stays inside a 50pt box so the
+                // "of 110 g" line never touches the stroke where the hole narrows.
+                ProteinRing(progress: m.progress, size: 88, lineWidth: 10)
+                VStack(spacing: -1) {
+                    Text("\(m.protein)").font(.system(size: 30, weight: .bold)).monospacedDigit()
+                        .widgetAccentable().lineLimit(1).minimumScaleFactor(0.6)
+                    Text("of \(m.goal) g").font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
-                .frame(width: 56)
+                .frame(width: 50)
             }
             Text(m.reached ? "Goal reached" : "\(m.left) g to go").font(.system(size: 15, weight: .medium)).monospacedDigit().lineLimit(1)
         }
@@ -136,7 +139,7 @@ struct MediumWidgetView: View {
             case .shot:
                 Text("Next shot").font(.system(size: 13)).foregroundStyle(.secondary)
                 Text(m.nextLong).font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(m.doseDue ? SatelyStyle.accent(scheme) : Color.primary).lineLimit(1).minimumScaleFactor(0.7)
+                    .foregroundStyle(Color.primary).lineLimit(1).minimumScaleFactor(0.7)
                 if m.doseDue {
                     Text("Not logged yet").font(.system(size: 13)).foregroundStyle(.secondary)
                 } else if let d = m.weekDay {
@@ -145,7 +148,7 @@ struct MediumWidgetView: View {
             case .pill:
                 Text("Today's pill").font(.system(size: 13)).foregroundStyle(.secondary)
                 Text(m.doseLogged ? "Taken" : "Due").font(.system(size: 20, weight: .bold))
-                    .foregroundStyle(m.doseDue ? SatelyStyle.accent(scheme) : Color.primary)
+                    .foregroundStyle(Color.primary)
             case .none:
                 Text("Keep it off").font(.system(size: 20, weight: .bold))
                 Text("Protein protects your muscle").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
