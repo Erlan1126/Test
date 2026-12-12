@@ -538,3 +538,9 @@ nav#tabs button.is-pressed{background:var(--fill)}
 .log-strength .from-health b{display:block;font-weight:600}
 .log-strength .from-health span{font-size:var(--t-footnote);color:var(--ink-2)}
 .tile .sub{display:block;font-size:var(--t-footnote);color:var(--ink-2);margin-top:2px}
+/* press state must win over component backgrounds such as .seg button and .easy .scroller button (review of 76761d2) */
+button.is-pressed.is-pressed.is-pressed{background-color:var(--press-bg,var(--primary-press));transform:scale(var(--press-scale,.97))}
+@media (prefers-reduced-motion:reduce){button.is-pressed.is-pressed.is-pressed{transform:none}}
+.easy .scroller button{--press-bg:var(--surface-press);--press-scale:.97}
+.seg button[aria-checked=true],.seg button[aria-pressed=true],.seg button.on{--press-bg:var(--surface)}
+@media (prefers-color-scheme:dark){.seg button[aria-checked=true],.seg button[aria-pressed=true],.seg button.on{--press-bg:#636366}}
