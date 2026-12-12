@@ -117,3 +117,14 @@ test("doctor summary averages fiber over every food day, real zeros included (Co
   assert.match(s, /fiber 5 g\/day/);
   assert.match(s, /over the 2 days with food logged/);
 });
+
+test("widget snapshot: shot, pill, stopped, rounding", async () => {
+  const { widgetSnapshot } = await import("../www/lib.js");
+  const s = widgetSnapshot({ day: "2026-12-12", protein: 52.4, goal: 110, lastDoseDay: "2026-12-08", nextDoseDay: "2026-12-15", gentle: true, now: 1 });
+  assert.deepEqual(s, { v: 1, day: "2026-12-12", proteinG: 52, proteinGoalG: 110, doseKind: "shot", lastDoseDay: "2026-12-08", nextDoseDay: "2026-12-15", doseLoggedToday: false, gentle: true, updatedAt: 1 });
+  const p = widgetSnapshot({ day: "2026-12-12", protein: 10, goal: 90, pill: true, lastDoseDay: "2026-12-12", nextDoseDay: "2026-12-13", doseLoggedToday: true });
+  assert.equal(p.doseKind, "pill"); assert.equal(p.nextDoseDay, null); assert.equal(p.doseLoggedToday, true);
+  const x = widgetSnapshot({ day: "2026-12-12", protein: -3, goal: 90, stopped: true, lastDoseDay: "2026-12-01", doseLoggedToday: true });
+  assert.equal(x.doseKind, "none"); assert.equal(x.proteinG, 0); assert.equal(x.lastDoseDay, null); assert.equal(x.doseLoggedToday, false);
+  assert.ok(!JSON.stringify(p).match(/zepbound|ozempic|wegovy|mounjaro|rybelsus/i));
+});

@@ -7,7 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		08D6DB01B37E48050F1A9063 /* SatelySnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA92F7B0571E855E8009F855 /* SatelySnapshot.swift */; };
+		23C1ECB605A8BF0881D21C2B /* SatelyWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8610B4AAC37E35E8AC7EEE0 /* SatelyWidgetBridge.swift */; };
+		26628C8408AC96C1CB2EA5D3 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CABD233AECD29DC2A475F4F4 /* Foundation.framework */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		35F7CC4B14A2634F20064F6D /* SatelyWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C7DFE212E47314EF6FDCB2 /* SatelyWidget.swift */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -15,12 +19,44 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		5712BEC4839AF4CD4AD98522 /* SatelyWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24D40D42BB73C688BCEA9204 /* SatelyWidgetViews.swift */; };
+		6F3C7A81E6A0431C66B002E6 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3C2C211AAB899D85CB700A43 /* SwiftUI.framework */; };
+		7161E07B63A8319CEC9CA376 /* SatelyWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8680735663F9612D45126EB3 /* SatelyWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		A1B2C3D42FF0000100000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42FF0000100000001 /* PrivacyInfo.xcprivacy */; };
+		DD358E3D5699263342BE57E7 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AD336FC27E7CB791024CF7AE /* WidgetKit.framework */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		D8F9F8C645E8C8E4C46590AC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 159FD72BD55065678A57EF90;
+			remoteInfo = SatelyWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		62AD2821B5D98DC701947457 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7161E07B63A8319CEC9CA376 /* SatelyWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		08C7DFE212E47314EF6FDCB2 /* SatelyWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SatelyWidget.swift; sourceTree = "<group>"; };
+		24D40D42BB73C688BCEA9204 /* SatelyWidgetViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SatelyWidgetViews.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
+		3C2C211AAB899D85CB700A43 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/SwiftUI.framework; sourceTree = DEVELOPER_DIR; };
+		496A48A45FF841EC967F306B /* SatelyWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = SatelyWidget.entitlements; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		504EC3071FED79650016851F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -29,9 +65,15 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		8680735663F9612D45126EB3 /* SatelyWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SatelyWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		8B2E346D6EC6E00ADFAF3BA1 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		A1B2C3D42FF0000100000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A8610B4AAC37E35E8AC7EEE0 /* SatelyWidgetBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SatelyWidgetBridge.swift; sourceTree = "<group>"; };
+		AD336FC27E7CB791024CF7AE /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/WidgetKit.framework; sourceTree = DEVELOPER_DIR; };
+		CA92F7B0571E855E8009F855 /* SatelySnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SatelySnapshot.swift; sourceTree = "<group>"; };
+		CABD233AECD29DC2A475F4F4 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -43,15 +85,45 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9C7A074C9A0D7718CE062B17 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				26628C8408AC96C1CB2EA5D3 /* Foundation.framework in Frameworks */,
+				DD358E3D5699263342BE57E7 /* WidgetKit.framework in Frameworks */,
+				6F3C7A81E6A0431C66B002E6 /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		02FF9415407B33F9994B0B70 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				CABD233AECD29DC2A475F4F4 /* Foundation.framework */,
+				AD336FC27E7CB791024CF7AE /* WidgetKit.framework */,
+				3C2C211AAB899D85CB700A43 /* SwiftUI.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		0FC86FF2D4B3D5506AFF52B7 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				02FF9415407B33F9994B0B70 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		504EC2FB1FED79650016851F = {
 			isa = PBXGroup;
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				0FC86FF2D4B3D5506AFF52B7 /* Frameworks */,
+				B7F113B65BDFEF3C36080E89 /* SatelyWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -59,6 +131,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				8680735663F9612D45126EB3 /* SatelyWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -76,13 +149,44 @@
 				A1B2C3D42FF0000100000001 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
+				A8610B4AAC37E35E8AC7EEE0 /* SatelyWidgetBridge.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		B7F113B65BDFEF3C36080E89 /* SatelyWidget */ = {
+			isa = PBXGroup;
+			children = (
+				08C7DFE212E47314EF6FDCB2 /* SatelyWidget.swift */,
+				24D40D42BB73C688BCEA9204 /* SatelyWidgetViews.swift */,
+				CA92F7B0571E855E8009F855 /* SatelySnapshot.swift */,
+				8B2E346D6EC6E00ADFAF3BA1 /* Info.plist */,
+				496A48A45FF841EC967F306B /* SatelyWidget.entitlements */,
+			);
+			name = SatelyWidget;
+			path = SatelyWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		159FD72BD55065678A57EF90 /* SatelyWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1B2B9DA9C24FB67A327B8E9 /* Build configuration list for PBXNativeTarget "SatelyWidget" */;
+			buildPhases = (
+				9D5155B7D79F329C0FD506D4 /* Sources */,
+				9C7A074C9A0D7718CE062B17 /* Frameworks */,
+				924775FAA0AC1AB1E32E473A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SatelyWidget;
+			productName = SatelyWidget;
+			productReference = 8680735663F9612D45126EB3 /* SatelyWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		504EC3031FED79650016851F /* App */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 504EC3161FED79650016851F /* Build configuration list for PBXNativeTarget "App" */;
@@ -90,10 +194,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				62AD2821B5D98DC701947457 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				BEC683421A8C508419528575 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -136,6 +242,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				159FD72BD55065678A57EF90 /* SatelyWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -155,6 +262,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		924775FAA0AC1AB1E32E473A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -164,10 +278,30 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				23C1ECB605A8BF0881D21C2B /* SatelyWidgetBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9D5155B7D79F329C0FD506D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				35F7CC4B14A2634F20064F6D /* SatelyWidget.swift in Sources */,
+				5712BEC4839AF4CD4AD98522 /* SatelyWidgetViews.swift in Sources */,
+				08D6DB01B37E48050F1A9063 /* SatelySnapshot.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BEC683421A8C508419528575 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = SatelyWidget;
+			target = 159FD72BD55065678A57EF90 /* SatelyWidget */;
+			targetProxy = D8F9F8C645E8C8E4C46590AC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -344,6 +478,59 @@
 			};
 			name = Release;
 		};
+		5871DA461872EBF633AFC737 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = SatelyWidget/SatelyWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SatelyWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.erlenco.sately.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
+		798F5E9C762C5157115DD611 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = SatelyWidget/SatelyWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SatelyWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.erlenco.sately.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -361,6 +548,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B1B2B9DA9C24FB67A327B8E9 /* Build configuration list for PBXNativeTarget "SatelyWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				798F5E9C762C5157115DD611 /* Release */,
+				5871DA461872EBF633AFC737 /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

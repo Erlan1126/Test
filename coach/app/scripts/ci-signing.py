@@ -43,10 +43,23 @@ if not match:
 # Replace the installed profiles for this app with a new one that carries the capabilities.
 for f in glob.glob(os.path.join(PROFILES, "*.mobileprovision")):
     if BUNDLE in open(f, "rb").read().decode("latin-1"):
-        os.remove(f)
+        os.remove(f)  # also removes old widget profiles: their bundle id starts with BUNDLE
 name = f"Sately App Store {time.strftime('%Y%m%d%H%M')}"
 run("app-store-connect", "profiles", "create", bid, "--type", "IOS_APP_STORE", "--certificate-ids", match[0], "--name", name, "--save")
 print(f"New profile '{name}' installed")
+
+# Home Screen widget extension (spec 08): its own App ID and App Store profile. It shares Today's
+# numbers with the app through a keychain access group, which needs no extra capability.
+WIDGET = BUNDLE + ".widget"
+wids = [b for b in asc("bundle-ids", "list", "--bundle-id-identifier", WIDGET, "--strict-match-identifier") if b["attributes"]["identifier"] == WIDGET]
+if wids:
+    wid = wids[0]["id"]
+else:
+    wid = json.loads(run("app-store-connect", "bundle-ids", "create", WIDGET, "--name", "Sately Widget", "--platform", "IOS", "--json"))["id"]
+    print(f"App ID {WIDGET} registered")
+wname = f"Sately Widget App Store {time.strftime('%Y%m%d%H%M')}"
+run("app-store-connect", "profiles", "create", wid, "--type", "IOS_APP_STORE", "--certificate-ids", match[0], "--name", wname, "--save")
+print(f"New profile '{wname}' installed")
 
 # The App Store id, so "Rate Sately" in the app can open the write-a-review page. Never fails the build.
 try:

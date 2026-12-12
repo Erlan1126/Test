@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -713,12 +713,23 @@ async function rememberShot(day, label) {
   if (state.uid) await store.put(K("shots"), list);
 }
 
+// Home Screen widget (spec 08): the app hands Today's numbers to the widget through the shared keychain.
+// Only when something changed, so a re-render doesn't reload the widget for nothing. Never blocks Today.
+let widgetLast = "";
+function pushWidget(snap) {
+  if (!Cap?.isNativePlatform?.()) return;
+  const key = JSON.stringify({ ...snap, updatedAt: 0 });
+  if (key === widgetLast) return;
+  widgetLast = key;
+  plugin("SatelyWidget")?.update({ snapshot: JSON.stringify(snap) }).catch(() => { widgetLast = ""; });
+}
 async function signOut(silent) {
   if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
   state.token = null; state.me = null; state.hist = null; state.data = null; state.gen++;
   state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS };
   await store.del("token"); await store.del("uid");
   try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] }); } catch {}
+  widgetLast = ""; if (Cap?.isNativePlatform?.()) plugin("SatelyWidget")?.clear().catch(() => {});
   if (rcReady) P.Purchases.logOut().catch(() => {});
   welcome();
 }
@@ -804,6 +815,7 @@ async function today() {
   // The latest check-in wins for today's advice; symptoms logged another way still count when there's no check-in.
   const feeling = ck?.day === state.day && ck.f ? ck.f : queasy ? "nausea" : lowApp ? "rough" : null;
   const gentle = isToday && (feeling === "nausea" || feeling === "rough");
+  if (isToday && !DEMO) pushWidget(widgetSnapshot({ day: state.day, protein: t.protein_g, goal: g.protein, pill: pill(), stopped: stopped(), lastDoseDay: shots[0]?.day, nextDoseDay: week.nextDue, doseLoggedToday: !!t.shot, gentle }));
   const pillDays = pill() && shots.length ? Math.max(0, Math.round((new Date(`${state.day}T12:00:00`) - new Date(`${shots[shots.length - 1].day}T12:00:00`)) / 864e5)) : 0;
   const askNow = isToday && !stopped() && !feeling && checkinDue({ pill: pill(), dayOfWeek: week.dayOfWeek, pillDays, gentleBefore: !!state.prefs.gentleBefore });
   const feelLabel = askNow && !pill() ? `Day ${week.dayOfWeek - 1} after your shot. How are you feeling?` : "How do you feel today?";
