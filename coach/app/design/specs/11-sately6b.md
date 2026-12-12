@@ -54,7 +54,7 @@ section.card.note[data-unseen]
   5. **Note** → `textarea` with a `maxlength=300` counter `.count` right-aligned ("120 / 300", turning `--warn` at 280 or more).
   6. "Save" (primary). Saving runs only on Save, never on each keystroke.
   7. "Clear everything" as a destructive link at the bottom (with a confirm step, since it can't be undone).
-- **Chips:** a duplicate (case-insensitive) is rejected with a short shake? **No shake** (no motion for errors). The existing chip briefly gets `.flash`, a 160 ms fill-2 background.
+- **Chips:** a duplicate (case-insensitive) is rejected without any shake, since errors get no motion. Instead, the existing chip briefly gets `.flash`, a 160 ms fill-2 background.
 
 ## 4. Photo result with a range (confirms spec 10 §7)
 - **Headline:** `.range` "About 32 to 45 g protein" (Title 3, tabular), with `.pill.neutral` confidence after it: "Rough guess", "Good guess" or "Confident". The pill stays neutral at every level, never green, so a "Confident" estimate doesn't read as a reward.
