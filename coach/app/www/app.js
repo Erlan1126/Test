@@ -1283,9 +1283,15 @@ function showMilestoneWhenCalm() {
 
 // The feeling control: Queasy and Low appetite log a mild symptom; Good clears both.
 // Fine / Queasy / Rough. Rough logs "no appetite" and "fatigue" at level 1. Queasy or Rough = gentle mode for the day.
+// A tap that lands while one is still saving is kept (last tap wins) and runs right after.
+let feelNext = null;
 async function setFeeling(f, was) {
-  if (feelBusy) return; feelBusy = true;
-  try { await setFeelingNow(f, was); } finally { feelBusy = false; }
+  if (feelBusy) { feelNext = f; document.querySelectorAll(".hero-ring .seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.f === f))); return; }
+  feelBusy = true;
+  try {
+    await setFeelingNow(f, was);
+    while (feelNext) { const n = feelNext; feelNext = null; if (n !== state.prefs.checkin?.f) await setFeelingNow(n); }
+  } finally { feelBusy = false; feelNext = null; }
 }
 /** The check-in replaces only the entries it made itself; symptoms logged another way (or earlier, worse) stay for the doctor report. */
 async function setFeelingNow(f, was) {
