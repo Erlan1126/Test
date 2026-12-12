@@ -1009,7 +1009,7 @@ async function toggleStrengthNow(logs) {
     const k = c.dataset.stype !== undefined ? "stype" : "smin";
     pick[k] = c.dataset[k];
     panel.querySelectorAll(`[data-${k}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
-    tap("LIGHT"); sync();
+    select(); sync();
   }));
   sync();
   const done = async (r, text) => {
