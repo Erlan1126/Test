@@ -1,6 +1,7 @@
 // Sately widget views (Design spec 08). Plain SwiftUI, no WidgetKit types, so the same file also
 // renders review pictures on a Mac. Sizes come from the system: nothing here hard-codes the widget size.
 import SwiftUI
+import WidgetKit
 
 enum SatelyStyle {
     static func accent(_ scheme: ColorScheme) -> Color {
