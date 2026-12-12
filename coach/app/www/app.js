@@ -1,0 +1,2350 @@
+// The whole app: setup, Today, Progress, Me and the paywall.
+// Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
+import {
+  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
+  statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf,
+} from "./lib.js";
+
+const CFG = window.APP_CONFIG;
+const Cap = window.Capacitor;
+// Web previews (a Vercel preview link or ?demo) run on sample data so nothing touches real accounts.
+const DEMO = !Cap?.isNativePlatform?.() && (/-git-/.test(location.hostname) || /[?&]demo\b/.test(location.search));
+if (DEMO) await import("./demo.js");
+const native = DEMO || Boolean(Cap?.isNativePlatform?.());
+// Native plugins by name. registerPlugin works without a bundler, so the plugin's own JS isn't needed.
+const plugin = (name) => (Cap?.registerPlugin ? Cap.registerPlugin(name) : Cap?.Plugins?.[name]);
+const P = DEMO ? window.DEMO_P : native ? {
+  Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
+  LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: plugin("Health"), Filesystem: plugin("Filesystem"),
+  Barcode: plugin("CapacitorBarcodeScanner"), KeepAwake: plugin("KeepAwake"), InAppReview: plugin("InAppReview"),
+} : {};
+const $ = (sel) => document.querySelector(sel);
+const screen = $("#screen");
+// Screens fade in only when you arrive somewhere new. Re-drawing the same screen after a log stays still, so nothing flickers.
+let lastScreenKey = "";
+new MutationObserver(() => {
+  const key = `${state.tab}|${screen.querySelector("h1")?.textContent || screen.firstElementChild?.className || ""}`;
+  if (key === lastScreenKey) for (const el of screen.children) el.style.animation = "none";
+  lastScreenKey = key;
+}).observe(screen, { childList: true });
+
+// ---------- press feedback: iOS WebKit doesn't fire :active reliably, so buttons get .is-pressed (spec 09) ----------
+document.addEventListener("touchstart", () => {}, { passive: true });
+{
+  let pressed = null;
+  const release = () => { pressed?.classList.remove("is-pressed"); pressed = null; };
+  document.addEventListener("pointerdown", (e) => { release(); const b = e.target.closest?.("button, .btn"); if (b && !b.disabled) { pressed = b; b.classList.add("is-pressed"); } }, { passive: true });
+  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, release, { passive: true });
+  document.addEventListener("pointerleave", release, { passive: true, capture: true });
+}
+
+// ---------- storage, haptics, toast ----------
+const store = {
+  async get(k) { return P.Preferences ? (await P.Preferences.get({ key: k })).value : localStorage.getItem(k); },
+  async set(k, v) { return P.Preferences ? P.Preferences.set({ key: k, value: v }) : localStorage.setItem(k, v); },
+  async del(k) { return P.Preferences ? P.Preferences.remove({ key: k }) : localStorage.removeItem(k); },
+  async json(k, d) { try { return JSON.parse((await this.get(k)) || "null") ?? d; } catch { return d; } },
+  async put(k, v) { return this.set(k, JSON.stringify(v)); },
+};
+// Haptics follow DESIGN.md: light for a log, selection for a choice, success for a goal or milestone.
+const tap = (style = "LIGHT") => { try { P.Haptics?.impact({ style }); } catch {} };
+const select = async () => { try { await P.Haptics?.selectionStart(); await P.Haptics?.selectionChanged(); await P.Haptics?.selectionEnd(); } catch {} };
+const notify = (type = "SUCCESS") => { try { P.Haptics?.notification({ type }); } catch {} };
+/** A line icon from the sprite inlined in index.html (Lucide, see www/icons.svg). */
+const ic = (name, cls = "") => `<svg class="i${cls ? ` ${cls}` : ""}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+/** The 56px accent circle that anchors a sheet, in place of a picture. */
+const anchor = (name) => `<div class="anchor">${ic(name, "lg")}</div>`;
+let toastTimer;
+/** A toast; with {undo} it carries an Undo button and stays 5 s (a press on it pauses the timer). Spec 10 §3. */
+function toast(msg, icon, opts = {}) {
+  const t = $("#toast"); t.innerHTML = `${icon ? ic(icon) : ""}<span>${esc(msg)}</span>${opts.undo ? `<button class="undo">Undo</button>` : ""}`; t.hidden = false;
+  t.classList.remove("in"); void t.offsetWidth; t.classList.add("in");
+  const ms = opts.ms || (opts.undo ? 5000 : 2200);
+  const arm = (d) => { clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), d); };
+  arm(ms);
+  t.onpointerdown = opts.undo ? () => clearTimeout(toastTimer) : null;
+  t.onpointerup = opts.undo ? () => arm(2500) : null;
+  const u = t.querySelector(".undo");
+  if (u) u.onclick = async () => {
+    u.disabled = true;
+    try { await opts.undo(); tap("LIGHT"); toast("Removed", "", { ms: 1500 }); } catch (e) { fail(e.message); }
+  };
+}
+/** Undo for a one-tap log: removes exactly the items it created, then redraws. */
+const undoOf = (path, ...rs) => async () => { for (const r of rs.flat()) if (r?.id != null) await removeItem(path, r.id); render(); };
+/** A failure: a warning haptic and the message. */
+const fail = (msg) => { notify("WARNING"); toast(msg || "Something went wrong.", "alert"); };
+/** Confirms a save, and says plainly when it is waiting on the phone for a connection. */
+/** Motion rule 2: repeated taps on the same control within 3 seconds get the haptic only. The toast shows on the first
+ * tap and its text is updated in place (no new animation) while it's still up, e.g. "24 oz added". */
+let lastRepeat = { key: null, total: 0, at: 0 };
+function repeatSaved(r, key, add, fmt, path) {
+  const t = $("#toast"), now = Date.now();
+  const again = lastRepeat.key === key && now - lastRepeat.at < 3000 && !t.hidden && !r?.local;
+  lastRepeat = { key, total: (again ? lastRepeat.total : 0) + add, at: now, rs: [...(again ? lastRepeat.rs || [] : []), r] };
+  const msg = fmt(lastRepeat.total);
+  // The Undo covers the whole run of repeat taps ("24 oz added" undoes all three glasses).
+  return saved(r, msg, path ? undoOf(path, lastRepeat.rs.slice()) : null);
+}
+const saved = (r, msg, undo) => (r?.local ? toast(`${msg} Saved on this phone. Syncs when you're online.`, "cloud-off", { undo }) : toast(msg, "check", { undo }));
+const cap1 = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
+const longDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+const shortDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+/** "Today", "Yesterday", or the weekday for the last week, else "Dec 2". */
+function dayTitle(day) {
+  const l = dayLabel(day);
+  if (l === "Today" || l === "Yesterday") return l;
+  const back = (new Date(`${localDay()}T12:00:00`) - new Date(`${day}T12:00:00`)) / 864e5;
+  return back < 7 ? new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" }) : shortDate(day);
+}
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Numbers count up to their value once, so a new total feels earned. */
+function countUp(root = document) {
+  if (reduceMotion()) return;
+  root.querySelectorAll("[data-count]").forEach((el) => {
+    const to = +el.dataset.count, from = +(el.dataset.from || 0), t0 = performance.now(), dec = String(el.dataset.count).includes(".") ? 1 : 0;
+    if (!isFinite(to) || to === from) return;
+    const step = (t) => { const k = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - k, 3); el.textContent = (from + (to - from) * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+const skeleton = (n = 4) => `<div class="skel h"></div>${Array.from({ length: n }, (_, i) => `<div class="skel" style="height:${[150, 96, 120, 80][i % 4]}px"></div>`).join("")}`;
+
+// ---------- API ----------
+const state = { offline: false, token: null, uid: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0, gen: 0 };
+// Everything kept on the phone is filed under the account it belongs to, so two people on one phone never mix.
+const K = (k) => (state.uid ? `${k}:${state.uid}` : `${k}:none`);
+const ACCOUNT_KEYS = ["prefs", "outbox", "shots", "me", "day", "note"];
+async function useAccount(uid) {
+  state.uid = String(uid); await store.set("uid", state.uid);
+  // One-time move of data saved before accounts were separated.
+  for (const k of ACCOUNT_KEYS) {
+    const old = await store.get(k);
+    if (old != null) { if ((await store.get(K(k))) == null) await store.set(K(k), old); await store.del(k); }
+  }
+  state.outbox = await store.json(K("outbox"), []);
+  state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
+  state.note = undefined; state.noteAt = 0; state.coach = null;
+}
+
+async function api(path, opts = {}) {
+  if (DEMO) {
+    try { return await window.mockApi(path, opts); }
+    catch (e) { if (e.status === 402) { showPaywall(); throw Object.assign(e, { quiet: true }); } throw e; }
+  }
+  const res = await fetch(CFG.api + path, {
+    method: opts.method || (opts.body ? "POST" : "GET"),
+    headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  }).catch(() => { throw Object.assign(new Error("No connection. Check your internet and try again."), { offline: true }); });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && state.token) { await signOut(true); throw new Error("Please log in again."); }
+  if (res.status === 402) { showPaywall(); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
+  if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: res.status });
+  return data;
+}
+
+// ---------- product analytics: named steps only, sent to our own server (api/events), no third parties ----------
+// No health values, meal names or text ever go in an event. anon_id is a random id made on this phone.
+const evq = [];
+let anonId = null;
+function track(name, props) {
+  if (DEMO) return;
+  evq.push(props ? { name, props } : { name });
+  if (evq.length >= 10) flushEvents();
+}
+async function flushEvents() {
+  if (DEMO || !evq.length) return;
+  try {
+    if (!anonId) {
+      anonId = await store.get("anon_id");
+      if (!anonId) { anonId = `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`; await store.set("anon_id", anonId); }
+    }
+    const events = evq.splice(0, 25);
+    await fetch(CFG.api + "/events", {
+      method: "POST", keepalive: true,
+      headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
+      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), events }),
+    });
+  } catch { /* analytics never gets in the way */ }
+}
+setInterval(flushEvents, 15000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushEvents(); });
+
+// ---------- saved on the phone first (offline, or a server that doesn't know a log type yet) ----------
+async function saveOutbox() { if (state.uid) await store.put(K("outbox"), state.outbox); }
+/** Runs a save once at a time: the button is disabled until it finishes, so a double tap on a slow connection saves once. */
+const guard = (fn) => async function (e) {
+  const b = e?.type === "submit" ? e.submitter || e.currentTarget?.querySelector("button[type=submit], button.big") : e?.currentTarget;
+  if (b?.dataset.busy) return;
+  if (b) { b.dataset.busy = "1"; b.disabled = true; b.setAttribute("aria-busy", "true"); }
+  try { return await fn.call(this, e); } finally { if (b) { delete b.dataset.busy; b.disabled = false; b.removeAttribute("aria-busy"); } }
+};
+/** POST a log or a one-tap meal. If it can't reach the server it is kept on the phone and sent later. */
+async function send(path, body0) {
+  state.hist = null;
+  // One id per item, sent every time, so the server keeps it once however often it is retried.
+  const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const body = { ...body0, client_id: body0.client_id || id };
+  try { return await api(path, { body }); }
+  catch (e) {
+    if (e.quiet) throw e;
+    // Keep it on the phone only when the problem is the connection or a busy server. A 400 means the
+    // server will never take it, so say so now instead of a "saved" that later disappears (Codex #3).
+    const keep = e.offline || e.status === 429 || e.status >= 500;
+    if (!keep) throw e;
+    if (!state.uid) throw e;
+    const item = { id, path, body };
+    state.outbox.push(item); await saveOutbox();
+    return { id: item.id, local: true, ...(body.quick || {}) };
+  }
+}
+async function removeItem(path, id) {
+  state.hist = null;
+  if (String(id).startsWith("local-")) { state.outbox = state.outbox.filter((i) => i.id !== id); return saveOutbox(); }
+  return api(`${path}/${id}`, { method: "DELETE" });
+}
+let syncing = null;
+async function sync() {
+  if (!state.token || !state.uid || !state.outbox.length) return;
+  if (syncing) return syncing; // one replay at a time, so nothing is sent twice
+  const uid = state.uid;
+  syncing = (async () => {
+    for (const item of [...state.outbox]) {
+      if (state.uid !== uid) return; // signed out mid-sync: stop
+      try {
+        await api(item.path, { body: { ...item.body, client_id: item.body.client_id || item.id } });
+        state.outbox = state.outbox.filter((i) => i.id !== item.id);
+        if (state.uid === uid) await saveOutbox(); // after each item, so a closed app resends as little as possible
+      }
+      catch (e) {
+        if (e.offline) break;
+        // The server will never accept this one: drop it instead of retrying forever.
+        if (e.status === 400 || e.status === 404 || e.status === 422) {
+          state.outbox = state.outbox.filter((i) => i.id !== item.id);
+          if (state.uid === uid) toast(`Couldn't save ${item.body.quick?.name || item.body.kind || "an item"}: ${e.message}`, "alert");
+        }
+      }
+    }
+    if (state.uid === uid) await saveOutbox();
+  })();
+  try { await syncing; } finally { syncing = null; }
+}
+/** Today's server data plus anything still on the phone. */
+function withLocal(data) {
+  const mine = state.outbox.filter((i) => i.body.day === data.day);
+  if (!mine.length) return data;
+  const meals = [...data.meals, ...mine.filter((i) => i.path === "/meals").map((i) => ({ id: i.id, ...i.body.quick, tip: "" }))];
+  const logs = [...data.logs, ...mine.filter((i) => i.path === "/logs").map((i) => ({ id: i.id, ...i.body }))];
+  return { ...data, meals, logs, totals: dayTotals(meals, logs) };
+}
+/** The last 8 weeks of days, cached for a few minutes: streaks, strength, the shot-day pattern, badges. */
+async function history(force) {
+  if (!force && state.hist && Date.now() - state.histAt < 180000) return state.hist;
+  const to = localDay(), from = addDays(to, -55);
+  const r = await api(`/summary?from=${from}&to=${to}`);
+  state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
+  state.histAt = Date.now(); state.histLast = state.hist;
+  return state.hist;
+}
+
+// ---------- the user's settings beyond the basics ----------
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null, schedule: { every: 7 }, setup: { seen: false, finished: false, hidden: false, widget: false }, checkin: null };
+async function loadPrefs() {
+  state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
+  // The server is the source of truth once it knows these fields.
+  if (state.me?.goalWeight != null) state.prefs.goalWeight = state.me.goalWeight;
+  if (state.me?.medStatus) state.prefs.medStatus = state.me.medStatus;
+}
+async function savePrefs(patch) { state.prefs = { ...state.prefs, ...patch }; if (state.uid) await store.put(K("prefs"), state.prefs); }
+const pill = () => isPill(state.me?.medication);
+const stopped = () => state.prefs.medStatus === "stopped";
+
+// Weights: from the server when it sends them, plus any still on the phone.
+function myWeights() {
+  const list = (state.me?.weights || []).map((w) => ({ day: w.day, lb: Number(w.lb) }));
+  for (const i of state.outbox) if (i.body.kind === "weight") list.push({ day: i.body.day, lb: i.body.amount });
+  const byDay = {}; for (const w of list) byDay[w.day] = w; // one per day, the latest
+  return Object.values(byDay).sort((a, b) => (a.day < b.day ? -1 : 1));
+}
+
+// ---------- subscriptions (RevenueCat) ----------
+let rcReady = false;
+async function rcSetup() {
+  if (!native || !CFG.rcKey || !P.Purchases || !state.me) return;
+  try {
+    if (!rcReady) { await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id }); rcReady = true; }
+    else await P.Purchases.logIn({ appUserID: state.me.id });
+  } catch (e) { console.warn("RevenueCat", e); }
+}
+
+async function showPaywall(fromSetup, page = 1) {
+  track("paywall_view", { from: fromSetup ? "setup" : "app", page });
+  const goal = state.me?.proteinGoal || 100;
+  if (fromSetup && page === 1) {
+    const gw = state.prefs.goalWeight, med = state.me?.medication || "";
+    const p1 = openSheet(`${anchor("check-circle")}<h1 class="center">Your plan is ready</h1>
+      <div class="plan">
+        <div><b>${ic("target")}</b><p><strong>${goal} g of protein a day</strong>About ${proteinPerMeal(goal)} g a meal, to protect your muscle</p></div>
+        <div><b>${ic(pill() ? "pill" : "syringe")}</b><p><strong>${pill() ? "Your daily pill" : "Your shot week"}</strong>${pill() ? (waitToEat(med) ? "With the 30-minute timer" : "A quick daily check-in") : "Site rotation and the days that tend to be harder"}</p></div>
+        <div><b>${ic("dumbbell")}</b><p><strong>Two strength sessions a week</strong>Tracked on Today</p></div>
+        <div><b>${ic("chart")}</b><p><strong>${gw ? `A trend line to ${gw} lb` : "Your weight trend"}</strong>Then a range that keeps it off</p></div>
+      </div>`, "Not now");
+    const b = document.createElement("button"); b.className = "big"; b.textContent = "Continue";
+    b.onclick = () => { select(); showPaywall(true, 2); }; p1.insertBefore(b, p1.querySelector("[data-close]"));
+    return;
+  }
+  const panel = openSheet(`<h1 class="center">${fromSetup ? "Start with Pro" : "Sately Pro"}</h1>
+    <p class="center muted">Unlimited meal photos, typed meals and meal ideas.</p>
+    <div id="pw-body"><div class="skel" style="height:220px"></div></div>
+    <p class="legal center">Logging doses, weight, water, side effects, easy protein, usuals and barcodes is free.</p>`, fromSetup ? "Not now" : "Close");
+  const body = panel.querySelector("#pw-body");
+  if (!native || !CFG.rcKey) { body.innerHTML = `<div class="empty">${ic("info")}Subscriptions open when the app is in the App Store.</div>`; return; }
+  try {
+    const off = await P.Purchases.getOfferings();
+    const cur = off.current || {};
+    // Yearly first (better value, picked by default), then monthly.
+    const plans = [cur.annual, cur.monthly].filter(Boolean);
+    if (!plans.length && cur.availablePackages?.[0]) plans.push(cur.availablePackages[0]);
+    if (!plans.length) throw new Error("No plan is available right now.");
+    // Only promise a free trial when Apple says this Apple ID can get one.
+    const ids = plans.map((k) => k.product.identifier).filter(Boolean);
+    let elig = {};
+    if (plans.some((k) => k.product.introPrice?.price === 0)) {
+      try { elig = (await P.Purchases.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: ids })) || {}; } catch { elig = {}; }
+    }
+    const info = plans.map((k) => {
+      const p = k.product, intro = p.introPrice;
+      const eligible = !!(intro && intro.price === 0 && elig[p.identifier]?.status === 2);
+      const n = intro?.periodNumberOfUnits || 0, unit = String(intro?.periodUnit || "").toLowerCase();
+      return { pkg: k, p, per: periodWord(p.subscriptionPeriod) || "month", eligible, days: eligible ? trialDays(intro) : 0,
+        len: eligible ? `${n} ${unit}${n > 1 ? "s" : ""}` : "", lenAdj: eligible ? `${n}-${unit}` : "" };
+    });
+    const yr = info.find((x) => x.per === "year"), mo = info.find((x) => x.per === "month");
+    const save = yr && mo ? yearlySaving(mo.p.price, yr.p.price) : 0;
+    const monthly = (x) => x.p.pricePerMonthString || money(x.p.price / 12, x.p.currencyCode);
+    let pick = 0;
+    const draw = () => {
+      const x = info[pick], { p, per, eligible, days, len, lenAdj } = x;
+      body.innerHTML = `${info.length > 1 ? `<div class="plans" role="radiogroup" aria-label="Choose a plan">${info.map((y, i) => `
+          <button class="plan-opt${i === pick ? " on" : ""}" role="radio" aria-checked="${i === pick}" data-i="${i}">
+            ${y.per === "year" && save ? `<em>Save ${save}%</em>` : ""}${i === pick ? ic("check-circle", "sm") : ""}
+            <b>${y.per === "year" ? "Yearly" : "Monthly"}</b>
+            <span>${esc(y.p.priceString)} a ${y.per}</span>
+            <small>${y.per === "year" ? `${esc(monthly(y))} a month` : "Billed monthly"}</small>
+          </button>`).join("")}</div>` : ""}
+        ${eligible ? `<div class="timeline">
+          <div><i class="on"></i><b>Today</b><span>Full access to meal photos, typed meals and ideas</span></div>
+          ${days > 3 ? `<div><i></i><b>Day ${days - 2}</b><span>A reminder before your trial ends</span></div>` : ""}
+          <div><i></i><b>Day ${days || "end"}</b><span>Your plan starts at ${esc(p.priceString)} a ${per}. Cancel anytime before.</span></div>
+        </div><p class="center nopay">${ic("check", "sm")} Nothing due today</p>` : ""}
+        <button class="big" id="pw-buy">${eligible ? `Start ${esc(lenAdj)} free trial` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
+        <p class="center small muted">${eligible ? `${esc(cap1(len))} free, then ` : ""}${esc(p.priceString)} a ${per}. Renews automatically. Cancel anytime.</p>
+        <p class="center"><button class="link" id="pw-restore">Restore purchase</button></p>
+        <p class="legal">Payment is charged to your Apple ID. The subscription renews automatically each ${per} unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions. ${eligible ? "When the free trial ends, the paid subscription starts. " : ""}
+        <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
+      body.querySelectorAll(".plan-opt").forEach((b) => b.onclick = () => { if (pick === +b.dataset.i) return; pick = +b.dataset.i; select(); draw(); body.querySelector(".plan-opt.on")?.focus(); });
+      body.querySelector("#pw-buy").onclick = () => buy(x.pkg, eligible ? days : 0);
+      body.querySelector("#pw-restore").onclick = restore;
+    };
+    draw();
+  } catch (e) {
+    body.innerHTML = `<div class="empty">${ic("alert")}${esc(e.message || "Couldn't load the plans.")}</div><button class="ghost" id="pw-retry">Try again</button>`;
+    body.querySelector("#pw-retry").onclick = () => showPaywall(fromSetup, 2);
+  }
+}
+function money(n, cur) { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur || "USD" }).format(Math.floor(n * 100) / 100); } catch { return `$${(Math.floor(n * 100) / 100).toFixed(2)}`; } }
+// "P1M" → "month", "P1Y" → "year", "P1W" → "week".
+function periodWord(iso) { const m = /^P1([WMY])$/.exec(iso || ""); return m ? { W: "week", M: "month", Y: "year" }[m[1]] : ""; }
+function trialDays(intro) { const n = intro?.periodNumberOfUnits || 0, u = String(intro?.periodUnit || "").toUpperCase(); return u.startsWith("DAY") ? n : u.startsWith("WEEK") ? n * 7 : u.startsWith("MONTH") ? n * 30 : 0; }
+
+async function afterPurchase(trial) {
+  state.me = await api("/me?refresh=1");
+  closeSheet();
+  if (state.me.access.subscribed) {
+    notify("SUCCESS"); toast("You're all set. Welcome to Pro.", "check");
+    if (trial) trialReminder(trial);
+  }
+  render();
+}
+async function buy(pkg, trial) {
+  const plan = String(pkg?.packageType || pkg?.identifier || "?").slice(0, 30);
+  track("purchase_start", { plan, trial: Boolean(trial) });
+  try { await P.Purchases.purchasePackage({ aPackage: pkg }); track("purchase_done", { plan, trial: Boolean(trial) }); flushEvents(); await afterPurchase(trial); }
+  catch (e) {
+    const cancelled = e?.userCancelled || /cancel/i.test(e?.message || "");
+    track(cancelled ? "purchase_cancel" : "purchase_fail", { plan });
+    if (!cancelled) fail(e.message || "Purchase didn't go through.");
+  }
+}
+async function restore() {
+  try { await P.Purchases.restorePurchases(); track("restore_done"); await afterPurchase(false); if (!state.me.access.subscribed) toast("No subscription found for this Apple ID."); }
+  catch (e) { fail(e.message || "Couldn't restore."); }
+}
+
+// ---------- reminders (on the phone, nothing sent to a server) ----------
+const LN = () => P.LocalNotifications;
+const ymd = (day) => { const [year, month, d] = day.split("-").map(Number); return { year, month, day: d }; };
+async function notifyAllowed(ask) {
+  if (!LN()) return false;
+  try {
+    let p = await LN().checkPermissions();
+    if (p.display !== "granted" && ask) p = await LN().requestPermissions();
+    return p.display === "granted";
+  } catch { return false; }
+}
+async function scheduleReminders() {
+  if (!state.me || !(await notifyAllowed(false))) return;
+  const r = state.prefs.reminders, list = [];
+  try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }] }); } catch {}
+  if (r.dose && !stopped()) {
+    if (pill()) list.push({ id: 1, title: "Pill time", body: "Take today's pill, then log it to keep your streak.", schedule: { on: { hour: 8, minute: 0 }, allowWhileIdle: true } });
+    else {
+      const last = (await myShots())[0];
+      if (last) {
+        const next = nextDueDay(last.day, state.prefs.schedule);
+        if (next >= localDay()) list.push({ id: 1, title: "Dose day", body: "Your next dose is due today. Log it to see the next site.", schedule: { on: { ...ymd(next), hour: 9, minute: 0 }, allowWhileIdle: true } });
+      }
+    }
+  }
+  if (r.protein) list.push({ id: 2, title: "Protein check", body: "How is your protein today? A shake or a yogurt is an easy win.", schedule: { on: { hour: 16, minute: 0 }, allowWhileIdle: true } });
+  if (r.weigh) list.push({ id: 3, title: "Weekly weigh-in", body: "Weigh in before breakfast. The trend matters more than any single day.", schedule: { on: { weekday: 2, hour: 8, minute: 0 }, allowWhileIdle: true } });
+  if (list.length) try { await LN().schedule({ notifications: list }); } catch (e) { console.warn("reminders", e); }
+}
+async function trialReminder(days) {
+  if (!(days > 3) || !(await notifyAllowed(true))) return;
+  try { await LN().schedule({ notifications: [{ id: 4, title: "Your free trial ends in 2 days", body: "Keep Sately, or cancel in Settings → your name → Subscriptions.", schedule: { on: { ...ymd(addDays(localDay(), days - 2)), hour: 10, minute: 0 } } }] }); } catch {}
+}
+
+// ---------- Apple Health: optional, off until turned on in Me. Health data is never used for ads or marketing. ----------
+const healthOn = () => Boolean(state.prefs.health && P.Health && !DEMO);
+async function healthConnect() {
+  if (!P.Health || DEMO) { toast("Apple Health works in the iPhone app."); return false; }
+  try {
+    const av = await P.Health.isAvailable();
+    if (!av?.available) { toast("Apple Health isn't available on this device."); return false; }
+    await P.Health.requestAuthorization({ read: ["weight", "workouts"], write: ["weight"] });
+    await savePrefs({ health: true });
+    const n = await healthPull(true);
+    toast(n ? `Apple Health connected. Brought in ${n} new entr${n === 1 ? "y" : "ies"}.` : "Apple Health connected.");
+    return true;
+  } catch (e) { toast(e?.message || "Couldn't connect Apple Health."); return false; }
+}
+async function healthSaveWeight(lb) {
+  if (!healthOn()) return;
+  try { await P.Health.saveSample({ dataType: "weight", value: Math.round((lb / 2.20462) * 100) / 100 }); } catch {}
+}
+/** New weights and strength workouts from Apple Health, at most once an hour. Returns how many came in. */
+async function healthPull(force) {
+  if (!healthOn() || !state.me) return 0;
+  if (!force && Date.now() - (state.prefs.healthAt || 0) < 3600000) return 0;
+  await savePrefs({ healthAt: Date.now() });
+  try {
+    const start = new Date(Date.now() - 30 * 864e5).toISOString(), end = new Date().toISOString();
+    const [w, wk, h] = await Promise.all([
+      P.Health.readSamples({ dataType: "weight", startDate: start, endDate: end, limit: 200 }).catch(() => ({ samples: [] })),
+      P.Health.queryWorkouts({ startDate: start, endDate: end, limit: 100 }).catch(() => ({ workouts: [] })),
+      history(true),
+    ]);
+    const r = healthImports({ samples: w?.samples || [], workouts: wk?.workouts || [], weightDays: myWeights().map((x) => x.day),
+      strengthDays: h.days.filter((d) => d.strength).map((d) => d.day), seen: state.prefs.healthSeen || [] });
+    for (const x of r.weights) await send("/logs", { day: x.day, kind: "weight", amount: x.lb });
+    for (const x of r.strength) await send("/logs", { day: x.day, kind: "strength", amount: x.minutes, label: "Apple Health" });
+    const n = r.weights.length + r.strength.length;
+    if (n) {
+      await savePrefs({ healthSeen: [...r.weights.map((x) => `w:${x.day}`), ...r.strength.map((x) => `s:${x.day}`), ...(state.prefs.healthSeen || [])].slice(0, 200) });
+      await loadMe().catch(() => {}); state.hist = null;
+    }
+    return n;
+  } catch { return 0; }
+}
+
+// ---------- keep it off: a weight range to hold once at goal, or when tapering or stopping ----------
+const keeping = (ws) => state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0);
+function keepRange(ws) {
+  if (state.prefs.keepRange) return state.prefs.keepRange;
+  // At goal: hold the goal. Tapering or stopped before goal: hold the lowest weight reached so far.
+  const atGoal = ws && ws.toGo != null && ws.toGo <= 0;
+  const mid = atGoal ? state.prefs.goalWeight : ws ? Math.round(ws.lowest) : state.prefs.goalWeight;
+  return mid ? { low: mid - 3, high: mid + 3 } : null;
+}
+function keepPlan() {
+  const ws = weightStats(myWeights(), state.prefs.goalWeight), range = keepRange(ws), g = state.me.proteinGoal;
+  openSheet(`<h1>Your keep-it-off plan</h1>
+    <p class="muted">When people stop a GLP-1, hunger usually comes back and weight tends to follow: in one large study, people regained about two-thirds of what they lost within a year of stopping. The habits below are the part you keep.</p>
+    <div class="plan">
+      <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It keeps you full and protects muscle.</p></div>
+      <div><b>2</b><p><strong>Strength twice a week</strong>Muscle keeps your metabolism and your shape.</p></div>
+      <div><b>3</b><p><strong>Weigh in weekly${range ? `, and stay between ${range.low} and ${range.high} lb` : ""}</strong>If you drift above it, Sately shows it early, while it's small.</p></div>
+      <div><b>4</b><p><strong>Fiber, water, slow meals</strong>Stop at comfortable, not full. It's what the medicine taught you.</p></div>
+    </div>
+    <p class="legal">Any change to your medicine is a decision for you and your doctor. Source: Wilding et al., STEP 1 extension, Diabetes Obes Metab 2022.</p>`, "Done");
+}
+function rangeSheet() {
+  const ws = weightStats(myWeights(), state.prefs.goalWeight), r = keepRange(ws) || { low: "", high: "" };
+  const panel = openSheet(`<h1>Your keep-it-off range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about 3 lb either side of their goal.</p>
+    <div class="row"><div><label for="lo">Low (lb)</label><input id="lo" type="number" inputmode="decimal" value="${r.low}"></div><div><label for="hi">High (lb)</label><input id="hi" type="number" inputmode="decimal" value="${r.high}"></div></div>
+    <button class="big" id="save">Save range</button>`);
+  panel.querySelector("#save").onclick = async () => {
+    const low = +panel.querySelector("#lo").value, high = +panel.querySelector("#hi").value;
+    if (!(low >= 70 && high <= 700 && high >= low && high - low <= 30)) return toast("Pick a range in pounds, up to 30 lb wide.");
+    await savePrefs({ keepRange: { low, high } }); closeSheet(); toast("Range saved", "check"); render();
+  };
+}
+
+// ---------- how Sately works things out (Apple guideline 1.4.1: say how, point to a doctor) ----------
+function howProtein(goal = state.me?.proteinGoal || 100) {
+  openSheet(`<h1>How Sately picks your protein</h1>
+    <p>We use <b>1.4 g of protein per kg of your goal weight</b>, kept between <b>80 and 120 g a day</b>. That's the middle of the 1.2 to 1.6 g/kg range in a 2025 joint advisory on nutrition for people on GLP-1 medicines, which also names 80 to 120 g a day as a practical target.</p>
+    <p>Spread it out: about <b>${proteinPerMeal(goal)} g at each meal</b> is easier on a small appetite than one big plate.</p>
+    <p class="muted">If you have kidney disease, or your doctor or dietitian gave you a number, use theirs.</p>
+    <p class="legal">Source: Mozaffarian et al., Nutritional priorities to support GLP-1 therapy for obesity, joint advisory of ACLM, ASN, OMA and TOS, 2025. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/" target="_blank">Read it</a></p>`);
+}
+function howLevels() {
+  openSheet(`<h1>How this curve works</h1>
+    <p>Each shot you log is drawn with the medicine's published half-life (about 7 days for semaglutide, about 5 days for tirzepatide), and the shots are added together. The dashed part is where it heads if you don't log another.</p>
+    <p class="muted">It's a shape to help you spot your rough days, not a blood test. It can't tell you your real level, and it's never a reason to change a dose. That's for your doctor.</p>`);
+}
+
+// ---------- sheet ----------
+// Bottom sheets are real dialogs: named, focus moves in and comes back, the page behind is inert, Escape closes.
+let sheetReturn = null, sheetTimer = null;
+// For sheets the app opens on its own (milestones, the survey): they wait for a calm moment.
+let lastSheetClose = 0, lastTouch = 0;
+document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
+const calmOnToday = () => $("#sheet").hidden && state.tab === "today" && Date.now() - lastSheetClose > 2500 && Date.now() - lastTouch > 1200;
+function openSheet(html, closeLabel = "Close") {
+  const s = $("#sheet");
+  clearTimeout(sheetTimer); s.classList.remove("closing");
+  clearTimeout(toastTimer); $("#toast").hidden = true;
+  if (s.hidden) sheetReturn = document.activeElement;
+  s.innerHTML = `<div class="panel" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${html}<button data-close>${esc(closeLabel)}</button></div>`;
+  s.hidden = false;
+  const panel = s.querySelector(".panel"), h = panel.querySelector("h1");
+  if (h) { h.id = "sheet-title"; panel.setAttribute("aria-labelledby", "sheet-title"); } else panel.setAttribute("aria-label", "Details");
+  for (const el of [screen, $("#tabs")]) el.inert = true;
+  s.onclick = (e) => { if (e.target === s || e.target.closest("[data-close]")) closeSheet(); };
+  setTimeout(() => { if (!s.hidden && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true }); }, 30);
+  return panel;
+}
+function closeSheet() {
+  const s = $("#sheet");
+  if (s.hidden) return;
+  awake(false);
+  for (const el of [screen, $("#tabs")]) el.inert = false;
+  if (sheetReturn?.isConnected) sheetReturn.focus({ preventScroll: true });
+  sheetReturn = null;
+  lastSheetClose = Date.now();
+  const hide = () => { s.hidden = true; s.innerHTML = ""; s.classList.remove("closing"); };
+  if (reduceMotion()) return hide();
+  s.classList.add("closing");
+  clearTimeout(sheetTimer); sheetTimer = setTimeout(hide, 240);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
+
+// ---------- sign in ----------
+// The app mark: the protein ring from the app icon.
+const MARK = `<svg class="mark" viewBox="0 0 1024 1024" role="img" aria-label="Sately"><defs><linearGradient id="mk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16171B"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient></defs>
+  <rect width="1024" height="1024" rx="230" fill="url(#mk-bg)"/><circle cx="512" cy="512" r="300" fill="none" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="112"/>
+  <circle cx="512" cy="512" r="300" fill="none" stroke="#4CC38A" stroke-width="112" stroke-linecap="round" pathLength="100" stroke-dasharray="78 100" transform="rotate(-90 512 512)"/></svg>`;
+function welcome() {
+  track("welcome_view");
+  $("#tabs").hidden = true;
+  screen.innerHTML = `<section class="hero">
+    ${MARK}
+    <h1>Keep the muscle. Keep the results.</h1>
+    <p class="muted">A calm meal coach for GLP-1 medicines. Protein, strength and your dose week, in one place.</p>
+    <ul class="features">
+      <li>${ic("camera")}<span>Photograph a meal and see the protein in seconds</span></li>
+      <li>${ic("utensils")}<span>Easy protein for low-appetite days, in one tap</span></li>
+      <li>${ic("calendar")}<span>Your dose, weight and strength, tracked together</span></li>
+    </ul>
+    <div class="cta">
+      <button class="big" id="go-signup">Get started</button>
+      <p class="center"><button class="link" id="go-login">I already have an account</button></p>
+      <p class="legal center">Not medical advice. Follow your doctor's plan.</p>
+    </div></section>`;
+  $("#go-signup").onclick = () => authForm("signup");
+  $("#go-login").onclick = () => authForm("login");
+}
+
+function authForm(mode) {
+  const signup = mode === "signup";
+  if (signup) track("signup_view");
+  screen.innerHTML = `<button class="link back" id="back">${ic("chevron-left", "sm")}Back</button>
+    <h1>${signup ? "Create your account" : "Welcome back"}</h1>
+    ${signup ? `<p class="muted">Your log is saved to your account, so it moves with you to a new phone.</p>` : ""}
+    <form id="f" novalidate>
+      ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name">` : ""}
+      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" required>
+      <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="8" required aria-describedby="pwhelp">
+      ${signup ? `<p class="small muted" id="pwhelp">At least 8 characters.</p>` : ""}
+      <p class="err" id="err" role="alert"></p>
+      <button class="big" id="submit">${signup ? "Create account" : "Log in"}</button>
+      ${signup ? `<p class="legal">By continuing you agree to the <a href="${CFG.site}/terms" target="_blank">Terms</a> and <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a>.</p>` : ""}
+    </form>`;
+  $("#back").onclick = welcome;
+  $("#f").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $("#submit"), label = btn.textContent;
+    btn.disabled = true; btn.textContent = signup ? "Creating account…" : "Logging in…"; $("#err").textContent = "";
+    try {
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      const r = await api(`/auth/${mode}`, { body });
+      state.token = r.token; await store.set("token", r.token);
+      track(signup ? "signup_done" : "login_done");
+      await loadMe(); await sync().catch(() => {});
+      if (signup) setup(); else { state.tab = "today"; render(); }
+    } catch (err) { $("#err").textContent = err.message; btn.disabled = false; btn.textContent = label; }
+  };
+}
+
+// ---------- setup: four short steps, then the plan and the paywall ----------
+const STATUS = [["on", "Taking it"], ["tapering", "Tapering"], ["stopped", "Stopped"]];
+const seg = (name, opts, value) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${v === value ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>`;
+const medSelect = (value) => `<select id="medication" name="medication"><option value="">Choose one</option>${MEDICATIONS.map((m) => `<option ${value === m ? "selected" : ""}>${m}</option>`).join("")}</select>`;
+
+function setup(step = 1, draft = {}) {
+  track("setup_step", { step });
+  $("#tabs").hidden = true;
+  const me = state.me;
+  const d = { medication: me.medication || "", medStatus: state.prefs.medStatus, weight: "", goalWeight: state.prefs.goalWeight || "", proteinGoal: me.proteinGoal, ...draft };
+  const dots = `<div class="steps" role="progressbar" aria-label="Setup" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${step}">${[1, 2, 3, 4].map((i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
+  const back = step > 1 ? `<button class="link back" id="back">${ic("chevron-left", "sm")}Back</button>` : "";
+  let html = "";
+  if (step === 1) html = `<h1>Which medicine are you on?</h1>
+    <p class="muted">Sately adjusts to it: a weekly shot or a daily pill, and when to eat.</p>
+    <form id="s"><label for="medication">Medicine</label>${medSelect(d.medication)}
+    <label>Where are you with it?</label>${seg("medStatus", STATUS, d.medStatus)}
+    <p class="err" id="err" role="alert"></p><button class="big">Continue</button></form>`;
+  if (step === 2) html = `<h1>Where are you now?</h1>
+    <p class="muted">In pounds. Your goal weight sets your protein target.</p>
+    <form id="s"><div class="row"><div><label for="weight">Current weight</label><input id="weight" name="weight" type="number" inputmode="decimal" min="70" max="700" value="${esc(d.weight)}" placeholder="212"></div>
+    <div><label for="goalWeight">Goal weight</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" min="70" max="700" value="${esc(d.goalWeight)}" placeholder="170"></div></div>
+    <p class="err" id="err" role="alert"></p><button class="big">Continue</button><p class="center"><button class="link" type="button" id="skip">Skip for now</button></p></form>`;
+  if (step === 3) {
+    const sug = proteinFor(d.goalWeight) || d.proteinGoal || 100;
+    html = `<h1>Your protein goal</h1>
+    <div class="card result"><div class="num">${sug}<small>g a day</small></div>
+    <p class="small muted">${d.goalWeight ? `1.4 g per kg of your ${esc(d.goalWeight)} lb goal, about ${proteinPerMeal(sug)} g a meal.` : "A practical starting point."}</p>
+    <p class="small muted">On GLP-1 medicines up to a quarter of weight lost can be muscle. Protein and strength work help keep it.</p>
+    <button class="link small" type="button" id="how">How this is calculated</button></div>
+    <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${sug}" aria-describedby="phelp">
+    <p class="small muted" id="phelp">Your doctor or dietitian may suggest a different number. Use theirs.</p>
+    <p class="err" id="err" role="alert"></p><button class="big">Use this goal</button></form>`;
+  }
+  if (step === 4) html = `<h1>Reminders, only when useful</h1>
+    <div class="card">
+      ${toggleRow("dose", pill() || isPill(d.medication) ? "Daily pill reminder" : "Shot day reminder", true, pill() || isPill(d.medication) ? "8 AM" : "9 AM")}
+      ${toggleRow("protein", "Afternoon protein check", true, "4 PM")}
+      ${toggleRow("weigh", "Monday weigh-in", true, "8 AM")}
+    </div>
+    <button class="big" id="allow">Turn on reminders</button>
+    <p class="center"><button class="link" id="skip">Not now</button></p>`;
+  screen.innerHTML = `${dots}${back}${html}`;
+  $("#back")?.addEventListener("click", () => setup(step - 1, d));
+  screen.querySelectorAll(".seg input").forEach((r) => r.addEventListener("change", () => select()));
+  const f = $("#s");
+  if (f) f.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(f).entries());
+    $("#err").textContent = "";
+    if (step === 1) { if (!v.medication) return ($("#err").textContent = "Choose your medicine, or Other."); select(); return setup(2, { ...d, ...v }); }
+    if (step === 2) {
+      const w = +v.weight, g = +v.goalWeight;
+      if ((v.weight && !(w >= 70 && w <= 700)) || (v.goalWeight && !(g >= 70 && g <= 700))) return ($("#err").textContent = "Enter pounds between 70 and 700.");
+      select(); return setup(3, { ...d, ...v });
+    }
+    if (step === 3) {
+      const pg = Math.round(+v.proteinGoal);
+      if (!(pg >= 20 && pg <= 300)) return ($("#err").textContent = "Pick a number from 20 to 300.");
+      const btn = f.querySelector("button.big"); btn.disabled = true;
+      try {
+        await api("/me", { method: "PUT", body: { name: me.name, medication: d.medication, proteinGoal: pg, fiberGoal: me.fiberGoal, waterGoal: me.waterGoal, goalWeight: d.goalWeight ? +d.goalWeight : null, medStatus: d.medStatus } });
+        await savePrefs({ goalWeight: d.goalWeight ? +d.goalWeight : null, medStatus: d.medStatus });
+        if (d.weight) await send("/logs", { day: localDay(), kind: "weight", amount: +d.weight });
+        await loadMe();
+        select(); setup(4, d);
+      } catch (err) { $("#err").textContent = err.message; btn.disabled = false; }
+    }
+  };
+  $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
+  $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
+  $("#allow")?.addEventListener("click", async () => {
+    const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
+    await savePrefs({ reminders: r });
+    if (await notifyAllowed(true)) await scheduleReminders();
+    finishSetup();
+  });
+}
+const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>`;
+function finishSetup() {
+  track("setup_done");
+  state.tab = "today"; render();
+  if (!state.me.access.subscribed) setTimeout(() => showPaywall(true), 450);
+}
+
+async function loadMe() {
+  let me;
+  try { me = await api("/me"); state.offline = false; }
+  catch (e) {
+    // No signal: keep going with the account as it was last seen on this phone.
+    const cached = e.offline && state.uid ? await store.json(K("me"), null) : null;
+    if (!cached) throw e;
+    me = cached; state.offline = true;
+  }
+  if (me.id != null && String(me.id) !== state.uid) await useAccount(me.id);
+  state.me = me; if (!state.offline && state.uid) await store.put(K("me"), me);
+  await loadPrefs(); await rcSetup();
+}
+// Recent shots: from the server when it sends them, else the ones remembered on this phone.
+async function myShots() {
+  if (Array.isArray(state.me?.shots)) return state.me.shots;
+  return store.json(K("shots"), []);
+}
+async function forgetShot(day, label) {
+  if (Array.isArray(state.me?.shots)) { const j = state.me.shots.findIndex((x) => x.day === day && x.label === label); if (j >= 0) state.me.shots.splice(j, 1); return; }
+  const list = await myShots(), i = list.findIndex((x) => x.day === day && x.label === label);
+  if (i >= 0 && state.uid) { list.splice(i, 1); await store.put(K("shots"), list); }
+}
+async function rememberShot(day, label) {
+  const list = [{ day, label }, ...(await myShots())].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 20);
+  if (state.uid) await store.put(K("shots"), list);
+}
+
+async function signOut(silent) {
+  if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
+  state.token = null; state.me = null; state.hist = null; state.data = null; state.gen++;
+  state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS };
+  await store.del("token"); await store.del("uid");
+  try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] }); } catch {}
+  if (rcReady) P.Purchases.logOut().catch(() => {});
+  welcome();
+}
+
+// ---------- floating "Log meal" (spec 10 §2) ----------
+// Shown only on Today, only while the inline Log a meal button is out of view, never with the keyboard up.
+let snapObs = null, snapOut = false, kbUp = false;
+function fabShow() {
+  const f = $("#fab-log"), on = snapOut && !kbUp && !!state.me && state.tab === "today" && !$("#tabs").hidden && !!$("#snap");
+  f.classList.toggle("in", on); f.tabIndex = on ? 0 : -1; f.setAttribute("aria-hidden", String(!on));
+}
+function watchSnap() {
+  snapObs?.disconnect(); snapOut = false;
+  const el = $("#snap");
+  if (el && "IntersectionObserver" in window) { snapObs = new IntersectionObserver(([e]) => { snapOut = !e.isIntersecting; fabShow(); }, { threshold: 0 }); snapObs.observe(el); }
+  fabShow();
+}
+$("#fab-log").onclick = () => { if ($("#fab-log").classList.contains("in")) snapMeal(); };
+document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
+document.addEventListener("focusout", () => { kbUp = false; setTimeout(fabShow, 50); });
+// Largest accessibility text sizes: tiles stack and tabs go icon-only (spec 10 §6).
+const bigType = () => document.documentElement.toggleAttribute("data-big-type", parseFloat(getComputedStyle(document.documentElement).fontSize) >= 23);
+bigType(); addEventListener("resize", bigType);
+
+// ---------- tabs ----------
+function render() {
+  $("#tabs").hidden = false;
+  if (state.uid && state.prefs && !state.prefs.firstOpen) savePrefs({ firstOpen: Date.now() });
+  snapObs?.disconnect(); snapOut = false; fabShow();
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
+  ({ today, progress, settings })[state.tab]();
+}
+document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; select(); render(); }));
+
+// ---------- Today ----------
+const FEELINGS = [["fine", "Fine"], ["nausea", "Queasy"], ["rough", "Rough"]];
+let lastFocus = null;
+let lastProtein = null, lastPct = null, lastRingDay = null;
+
+async function today() {
+  if (state.tab !== "today" || !state.me) return; // a late refresh from another screen
+  const gen = ++state.gen, forDay = state.day;
+  if (!state.data) screen.innerHTML = `<div class="skel h"></div><div class="skel" style="height:320px"></div><div class="skel" style="height:120px"></div><div class="skel" style="height:160px"></div>`;
+  let hist = null;
+  try {
+    // First paint never waits on 8 weeks of history: use the last copy now and redraw when the fresh one lands (Codex #8).
+    const fresh = state.hist && Date.now() - state.histAt < 180000;
+    const hp = fresh ? Promise.resolve(state.hist) : history().catch(() => null);
+    const stale = !fresh && state.histLast;
+    const [day, h] = await Promise.all([api(`/day?day=${forDay}`), stale ? state.histLast : hp]);
+    if (gen !== state.gen || forDay !== state.day || !state.me) return; // the user moved on: drop this answer
+    state.offline = false; state.data = withLocal(day); hist = h;
+    if (stale) hp.then((nh) => { if (nh && gen === state.gen && forDay === state.day && state.tab === "today") today(); });
+    if (state.uid) store.put(K("day"), day).catch(() => {});
+  } catch (e) {
+    if (gen !== state.gen || !state.me) return;
+    if (e.offline) {
+      // No signal: show the last copy of this day plus anything saved on the phone, never a blank error.
+      const cached = await store.json(K("day"), null);
+      const base = cached?.day === forDay ? cached : { day: forDay, meals: [], logs: [], totals: dayTotals([], []),
+        goals: cached?.goals || { protein: state.me.proteinGoal, fiber: state.me.fiberGoal, water: state.me.waterGoal } };
+      if (gen !== state.gen || forDay !== state.day) return;
+      state.offline = true; state.data = withLocal(base); hist = state.hist;
+    } else {
+    screen.innerHTML = `<div class="card"><div class="empty">${ic("cloud-off")}${esc(e.message)}</div><button class="ghost" id="retry">Try again</button></div>`;
+    $("#retry").onclick = today; return;
+    }
+  }
+  const { totals: t0, goals: g, meals, logs, plan } = state.data;
+  if (state.note === undefined) state.note = await store.json(K("note"), null);
+  if (gen !== state.gen) return;
+  const strLogs = logs.filter((l) => l.kind === "strength"), strCount = strLogs.filter((l) => l.label).length;
+  const strMarked = !strCount && strLogs.length > 0; // tapped without details (spec 10 §4): shown, never counted
+  const t = { ...t0, strength: strCount };
+  const a = state.me.access;
+  const isToday = state.day === localDay();
+  const queasy = !!t.symptoms.nausea, lowApp = !!t.symptoms["no appetite"];
+  const shots = await myShots();
+  if (gen !== state.gen) return;
+  const week = shotWeek(shots[0]?.day, state.day, state.prefs.schedule);
+  const pattern = hist && !pill() ? cyclePattern(hist.days) : { days: [] };
+  const roughDay = !week.due && pattern.days.includes(week.dayOfWeek);
+  const ws = weightStats(myWeights(), state.prefs.goalWeight);
+  const pct = g.protein ? t.protein_g / g.protein : 0;
+  const left = Math.max(0, g.protein - t.protein_g);
+  const status = statusLine({ isToday, dayName: dayTitle(state.day), proteinLeft: g.protein - t.protein_g, perMeal: proteinPerMeal(g.protein), queasy, lowAppetite: lowApp,
+    week: pill() ? null : week, shotLogged: t.shot, mealsCount: meals.length, status: state.prefs.medStatus, roughDay, roughDays: pattern.days, regain: !!ws?.regain, hour: new Date().getHours() });
+  const ck = state.prefs.checkin;
+  // The latest check-in wins for today's advice; symptoms logged another way still count when there's no check-in.
+  const feeling = ck?.day === state.day && ck.f ? ck.f : queasy ? "nausea" : lowApp ? "rough" : null;
+  const gentle = isToday && (feeling === "nausea" || feeling === "rough");
+  const pillDays = pill() && shots.length ? Math.max(0, Math.round((new Date(`${state.day}T12:00:00`) - new Date(`${shots[shots.length - 1].day}T12:00:00`)) / 864e5)) : 0;
+  const askNow = isToday && !stopped() && !feeling && checkinDue({ pill: pill(), dayOfWeek: week.dayOfWeek, pillDays, gentleBefore: !!state.prefs.gentleBefore });
+  const feelLabel = askNow && !pill() ? `Day ${week.dayOfWeek - 1} after your shot. How are you feeling?` : "How do you feel today?";
+  const drops = Math.max(4, Math.min(12, Math.round(g.water / 8)));
+  const full = Math.min(drops, Math.floor(t.water_oz / 8));
+  const lastSite = parseShot(shots[0]?.label).site;
+  const strength = hist ? strengthThisWeek(hist.days.map((d) => (d.day === state.day ? { ...d, strength: t.strength } : d)), state.day) : t.strength;
+  // Setup checklist (spec 07 A): first meal, shot day (or pill reminder), widget when the app has one.
+  const su = state.prefs.setup || {};
+  const steps = [
+    { id: "cl-meal", label: "Log your first meal", done: meals.length > 0 || !!hist?.days.some((d) => d.protein_g > 0) },
+    pill() ? { id: "cl-pill", label: "Check your pill reminder", sub: "Same time each day keeps it simple", done: !!su.pill || shots.length > 0 }
+      : { id: "cl-shot", label: "Set your shot day", sub: "So reminders and your shot week line up", done: shots.length > 0 },
+    ...(CFG.widget ? [{ id: "cl-widget", label: "Add the widget", sub: "Protein left and your next shot, on your Home Screen", done: !!su.widget }] : []),
+  ];
+  const nDone = steps.filter((x) => x.done).length, allDone = nDone === steps.length;
+  if (isToday && !su.finished && !su.hidden && allDone && !su.seen) savePrefs({ setup: { ...su, finished: true } }); // set up before Sately 5: never shown
+  const showList = isToday && !su.finished && !su.hidden && (!allDone || su.seen);
+  if (showList && !allDone && !su.seen) savePrefs({ setup: { ...su, seen: true } });
+  const checklist = !showList ? "" : allDone ? `<section class="card checklist" id="checklist"><p class="focus-text">${ic("check", "sm")} You're set up.</p></section>` : `<section class="card checklist" id="checklist" aria-labelledby="cl-h">
+      <div class="weekhead"><b id="cl-h">Get set up</b><button class="icon" id="cl-close" aria-label="Hide setup steps">${ic("x", "sm")}</button></div>
+      <p class="small muted">${nDone} of ${steps.length} done</p><div class="meter"><i style="width:${Math.round((nDone / steps.length) * 100)}%"></i></div>
+      <ol class="steps-list">${steps.map((x) => x.done ? `<li class="done"><span class="tick">${ic("check", "sm")}</span><span class="grow1">${x.label}</span></li>`
+        : `<li><button id="${x.id}"><span class="tick"></span><span class="grow1">${x.label}${x.sub ? `<small>${x.sub}</small>` : ""}</span>${ic("chevron-right", "sm chev")}</button></li>`).join("")}</ol></section>`;
+  // Today's one focus (spec 07 C). The checklist's first-meal step covers the "first meal" focus.
+  const pa = state.prefs.pillAt;
+  const pillWaitMin = pa && pa.day === localDay() && waitToEat(state.me.medication) ? Math.max(0, Math.ceil((pa.t + 30 * 60000 - Date.now()) / 60000)) : 0;
+  const focus = focusFor({ isToday, shotDue: !pill() && !stopped() && week.due, shotLogged: t.shot, gentle, pillWaitMin, roughDay, roughDays: pattern.days, dayOfWeek: week.dayOfWeek,
+    protein: t.protein_g, goal: g.protein, perMeal: proteinPerMeal(g.protein), mealsCount: meals.length, strengthWeek: strength, weekday: new Date().getDay(), hour: new Date().getHours(),
+    skip: showList && !allDone ? [...(!steps[0].done ? ["first"] : []), ...(steps[1].id === "cl-shot" && !steps[1].done ? ["shot"] : [])] : [] });
+  const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Log strength"] };
+  const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}</p>${focus.act ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
+  const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
+  // Monday note (spec 11 §1): right after the focus card, while unseen or kept. Never replaces the focus card.
+  const n = state.note, showNote = noteShows(n, isToday);
+  const noteCard = showNote ? `<section class="card note" id="note"${n.seen ? "" : " data-unseen"} aria-labelledby="note-h"><span class="eyebrow">Monday note</span>
+      <h3 class="note-head" id="note-h">${esc(n.headline)}</h3>
+      <dl class="note-rows"><dt>Win</dt><dd>${esc(n.win || "")}</dd><dt>Watch</dt><dd>${esc(n.watch || "")}</dd><dt>This week</dt><dd>${focus && sameIdea(focus.text, n.focus) ? "" : esc(n.focus || "")}</dd></dl>
+      <div class="note-actions"><button class="small" id="note-ok">Got it</button>${state.prefs.noteKeep === n.week_start ? "" : `<button class="link" id="note-keep">Keep on Today</button>`}</div></section>` : "";
+  // Shot-aware plan line (spec 11 §2): one shot or gentle message on screen at a time.
+  // Today's check-in wins over the server's symptom-based phase: "Fine" after a queasy morning means no gentle line.
+  const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
+  const planShown = isToday && phase && phase !== "steady" && !gentle && !(focus && ["shot", "gentle", "rough"].includes(focus.key));
+  const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}</span></p>` : "";
+  const perMealCap = isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? ` · about ${Math.round(plan.max_protein_per_meal)} g a meal` : "";
+  // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
+  // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
+  const off = 100 - Math.min(100, pct * 100);
+  const bigMove = !reduceMotion() && lastRingDay === state.day && lastPct !== null && Math.abs(Math.min(1, pct) - Math.min(1, lastPct)) >= 0.1;
+  const fromOff = bigMove ? 100 - Math.min(100, lastPct * 100) : off;
+  const reached = isToday && pct >= 1 && lastRingDay === state.day && lastPct !== null && lastPct < 1;
+  const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">One tap, no photo</span></div>
+      <div class="scroller">${easyList.map((f, i) => `<button data-easy="${i}">${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
+  { let book = state.prefs.book || {}; const before = book;
+    for (const m of meals) if (!String(m.id).startsWith("local-")) book = remember(book, m, { bump: false });
+    if (book !== before) savePrefs({ book }); }
+  const mine = usuals(state.prefs.book);
+  const usualCard = mine.length ? `<section class="card easy usual"><div class="weekhead"><b>Your usuals</b><span class="small muted">Tap to log again</span></div>
+      <div class="scroller">${mine.map((u, i) => `<button data-usual="${i}">${u.fav ? `<span class="star" aria-label="Pinned">${ic("star-fill")}</span>` : ""}<span class="un">${esc(u.name)}</span><b>${u.protein_g} g</b></button>`).join("")}</div></section>` : "";
+  const keepCard = state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0) ? (() => {
+    const m = maintainStatus(myWeights(), keepRange(ws));
+    return `<button class="card keep" id="keep" aria-label="Keep it off: open your plan"><div class="weekhead"><b>Keep it off</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${m.over} lb above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
+      <p class="small muted">${state.prefs.medStatus === "stopped" ? "Off the medicine, protein, strength and a weekly weigh-in do the work." : state.prefs.medStatus === "tapering" ? "Tapering is the time to lock in the habits." : "You reached your goal. Now the goal is staying here."}</p></button>`;
+  })() : "";
+  const waiting = state.outbox.length;
+  const weekly = normSchedule(state.prefs.schedule).every === 7;
+  const shotTitle = week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : weekly ? `Day ${week.dayOfWeek} of your shot week` : `Day ${week.dayOfWeek} since your shot`;
+  const doseCard = stopped() ? "" : pill() ? pillCard(t) : `<div class="card">
+      <div class="weekhead"><b>${shotTitle}</b>
+        ${t.shot ? `<span class="pill">${ic("check", "sm")}Logged</span>` : `<button class="small" id="shot">Log shot</button>`}</div>
+      <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.next ? "next" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` aria-label="Shot day"` : d.next ? ` aria-label="Next dose"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
+      ${!weekly && !week.due ? `<p class="small muted">Next dose: ${esc(addDays(localDay(), 1) === week.nextDue ? "tomorrow" : dayTitle(week.nextDue))}.</p>` : ""}
+      ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(shots).toLowerCase())}.</p>` : ""}
+      ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : ""}
+    </div>`;
+  const waterRow = `<div class="goal" data-k="water"><div class="t"><span class="lead">${gentle ? "Fluids" : "Water"} ${Math.round(t.water_oz)} / ${g.water} oz</span><span>${gentle ? "Small sips all day" : `${full} of ${drops} glasses`}</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove 8 ounces of water" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add 8 oz of water">${ic("plus", "sm")}8 oz</button></div></div>`;
+  const goalsCard = `<div class="card">${gentle ? waterRow : ""}
+      <div class="goal" data-k="protein"><div class="t"><span class="lead">Protein ${Math.round(t.protein_g)} / ${g.protein} g</span><span>${pct >= 1 ? "Done" : `${Math.ceil(left)} g to go`}</span></div><div class="meter"><i style="width:${Math.min(100, pct * 100)}%"></i></div></div>
+      <div class="goal" data-k="fiber"><div class="t"><span class="lead">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g</span><span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%"></i></div></div>
+      ${gentle ? "" : waterRow}
+    </div>`;
+  screen.innerHTML = `
+    <div class="daybar">
+      <div><span class="date">${esc(longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span><h1>${esc(dayTitle(state.day))}</h1></div>
+      <div class="nav">
+        <button class="icon" id="prev" aria-label="Previous day">${ic("chevron-left", "sm")}</button>
+        <button class="icon" id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>${ic("chevron-right", "sm")}</button>
+      </div>
+    </div>
+    ${focusCard}
+    ${noteCard}
+    ${checklist}
+    <section class="hero-ring">
+      <div class="ring" role="img" aria-label="${Math.round(t.protein_g)} of ${g.protein} grams of protein">
+        <svg viewBox="0 0 184 184" aria-hidden="true"><circle class="track" cx="92" cy="92" r="80"/><circle class="val" cx="92" cy="92" r="80" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:${fromOff}${pct <= 0 ? ";opacity:0" : ""}"/></svg>
+        <div class="mid"><b data-count="${Math.round(t.protein_g)}" data-from="${bigMove ? lastProtein ?? Math.round(t.protein_g) : Math.round(t.protein_g)}">${Math.round(t.protein_g)}</b><span>of ${g.protein} g${perMealCap || " protein"}</span></div>
+      </div>
+      ${planLine}
+      ${focus ? "" : `<p class="status">${esc(status)}</p>`}
+      ${isToday ? `<div class="checkin"><p class="feel-label" id="feel-l">${esc(feelLabel)}</p>
+      <div class="seg" role="radiogroup" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button role="radio" data-f="${k}" aria-checked="${feeling === k}">${l}</button>`).join("")}</div></div>` : ""}
+    </section>
+    ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>You're offline. What you log is saved on this phone.</span></p>` : ""}
+    ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
+    ${easy}
+    ${goalsCard}
+    ${doseCard}
+    ${keepCard}
+    <div class="duo">
+      <button class="tile ${t.strength ? "done" : strMarked ? "marked" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : strMarked ? "Marked" : "Strength"}</b>${t.strength ? `<span class="sub">${esc(strLogs.filter((l) => l.label).map(strengthText).join(", "))}</span>` : strMarked ? `<span class="sub">Add details to count it</span>` : ""}<span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
+      <button class="tile" id="weigh">${ws ? `<b class="big-num">${ws.latest}<small>lb</small></b><b>Weigh in</b><span>${ws.count > 1 && ws.lost ? `${ws.lost > 0 ? "−" : "+"}${Math.abs(ws.lost)} lb since start` : "Weekly is enough"}</span>` : `${ic("scale")}<b>Add your weight</b><span>Weekly is enough</span>`}</button>
+    </div>
+    <div class="actions">
+      <button class="big snap" id="snap">${ic("camera")}Log a meal</button>
+      <div class="row"><button class="ghost" id="type">${ic("type", "sm")}Type it</button><button class="ghost" id="ideas">${ic("bulb", "sm")}Meal ideas</button></div>
+    </div>
+    ${!a.subscribed ? `<p class="quota">${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Go Pro</button></p>` : ""}
+    ${usualCard}
+    <h2>Meals</h2>
+    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}No meals yet. Log one with a photo, a barcode or a few words.</div>`}</div>
+    <details class="more"${Object.keys(t.symptoms).some((k) => k !== "nausea" && k !== "no appetite") ? " open" : ""}><summary>Side effects</summary>
+      <p class="small muted">Tap to rate: once mild, twice moderate, three times severe.</p>
+      <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}" aria-label="${esc(cap1(s))}${l ? `, ${["", "mild", "moderate", "severe"][l]}` : ""}">${esc(cap1(s))}${l ? `<span class="lvl">${["", "mild", "moderate", "severe"][l]}</span>` : ""}</button>`; }).join("")}</div>
+    </details>
+    <p class="legal center">AI estimates can be off. Not medical advice.</p>`;
+  const ring = screen.querySelector(".ring .val");
+  if (ring && fromOff !== off) requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = off; }));
+  if (reached) notify("SUCCESS");
+  countUp(screen); lastProtein = Math.round(t.protein_g); lastPct = pct; lastRingDay = state.day;
+  $("#keep")?.addEventListener("click", keepPlan);
+  $("#prev").onclick = () => { state.day = addDays(state.day, -1); today(); };
+  $("#next").onclick = () => { if (!isToday) { state.day = addDays(state.day, 1); today(); } };
+  $("#snap").onclick = snapMeal;
+  watchSnap();
+  $("#type").onclick = typeMeal;
+  $("#ideas").onclick = ideas;
+  $("#strength").onclick = () => toggleStrength(logs);
+  $("#weigh").onclick = weighIn;
+  $("#water-more").onclick = async () => { try { const r = await send("/logs", { day: state.day, kind: "water", amount: 8 }); tap(); repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added"), "/logs"); today(); } catch (e) { if (!e.quiet) fail(e.message); } };
+  maybeSurvey(isToday);
+  $("#water-less").onclick = () => removeLogs(logs.filter((l) => l.kind === "water").slice(-1));
+  document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(easyList[+b.dataset.easy])));
+  document.querySelectorAll("[data-usual]").forEach((b) => (b.onclick = () => logUsual(mine[+b.dataset.usual])));
+  $("#upgrade")?.addEventListener("click", () => showPaywall());
+  $("#shot")?.addEventListener("click", shotSheet);
+  $("#pill")?.addEventListener("click", takePill);
+  document.querySelectorAll(".hero-ring .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling); }));
+  $("#focus-act")?.addEventListener("click", () => ({ shot: shotSheet, meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy:not(.usual)")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
+  { const ft = screen.querySelector('.focus-text[style*="opacity"]'); if (ft) requestAnimationFrame(() => requestAnimationFrame(() => { ft.style.opacity = ""; })); }
+  lastFocus = focus?.text || null;
+  $("#cl-close")?.addEventListener("click", () => { select(); savePrefs({ setup: { ...state.prefs.setup, hidden: true } }); $("#checklist")?.remove(); });
+  $("#cl-meal")?.addEventListener("click", snapMeal);
+  $("#cl-shot")?.addEventListener("click", shotSheet);
+  $("#cl-pill")?.addEventListener("click", async () => { await savePrefs({ setup: { ...state.prefs.setup, pill: true } }); tap(); state.tab = "settings"; render(); });
+  $("#cl-widget")?.addEventListener("click", widgetSheet);
+  if (showList && allDone) setTimeout(async () => {
+    await savePrefs({ setup: { ...state.prefs.setup, finished: true } });
+    const el = $("#checklist"); if (!el) return;
+    if (reduceMotion()) return el.remove();
+    el.style.transition = "opacity var(--d-base) var(--ease)"; el.style.opacity = "0"; setTimeout(() => el.remove(), 320);
+  }, 2000);
+  document.querySelectorAll("#symptoms button").forEach((b) => (b.onclick = () => rateSymptom(b.dataset.s)));
+  document.querySelectorAll("[data-meal]").forEach((b) => (b.onclick = () => editMeal(meals.find((m) => m.id === b.dataset.meal))));
+  if (hist && isToday) celebrate(hist, t, meals.length).then(() => { showMilestoneWhenCalm(); if (reached) maybeAskReview(); });
+  if (showNote) wireNote(n);
+  if (isToday) { const before = JSON.stringify(state.note ?? null); loadNote().then((nn) => { if (JSON.stringify(nn ?? null) !== before && gen === state.gen && state.tab === "today" && !state.offline) today(); }); }
+  if (pill() && state.prefs.pillAt && isToday) tickPillTimer();
+}
+
+// Daily pill: a check-in instead of the shot week, with the 30-minute wait for oral semaglutide.
+function pillCard(t) {
+  const wait = waitToEat(state.me.medication);
+  const at = state.prefs.pillAt && state.prefs.pillAt.day === state.day ? state.prefs.pillAt.t : null;
+  return `<div class="card"><div class="weekhead"><b>${state.day === localDay() ? "Today's pill" : `Pill, ${esc(dayTitle(state.day))}`}</b>${t.shot ? `<span class="pill">${ic("check", "sm")}Logged</span>` : `<button class="small" id="pill">Took my pill</button>`}</div>
+    ${wait ? `<p class="small muted" id="pilltimer">${at ? "" : "Follow your prescription label. For oral semaglutide that usually means an empty stomach, a small sip of water, then 30 minutes before food, drinks or other pills."}</p>` : `<p class="small muted">Same time each day keeps it simple.</p>`}</div>`;
+}
+let pillTimer;
+function tickPillTimer() {
+  clearInterval(pillTimer);
+  const el = () => $("#pilltimer");
+  const run = () => {
+    const at = state.prefs.pillAt; if (!el() || !at || at.day !== localDay()) return clearInterval(pillTimer);
+    const left = Math.ceil((at.t + 30 * 60000 - Date.now()) / 60000);
+    // Keep the focus card on the same clock, and redraw Today once when the wait ends.
+    const ft = document.querySelector(".card.focus .focus-text");
+    if (ft && left > 0 && /min until you can eat/.test(ft.textContent)) ft.textContent = `${left} min until you can eat. Start with protein after.`;
+    if (left <= 0 && el().dataset.ended !== "1") { el().dataset.ended = "1"; clearInterval(pillTimer); if (/min until you can eat/.test(ft?.textContent || "")) today(); }
+    el().innerHTML = left > 0 ? `${ic("clock", "sm")} <b>${left} min</b> until you can eat, drink or take other pills.${at.ping ? " You'll get a notification." : ""}` : `${ic("check", "sm")} You can eat now. Start with protein.`;
+  };
+  run(); pillTimer = setInterval(run, 30000);
+}
+let pillBusy = false;
+async function takePill() {
+  // One pill per day: a fast double tap, or a tap after it's logged, never saves a second (Codex #4).
+  if (pillBusy || state.data?.logs.some((l) => l.kind === "shot" && l.label === "pill")) return;
+  pillBusy = true;
+  try {
+    const r = await send("/logs", { day: state.day, kind: "shot", label: "pill" });
+    await rememberShot(state.day, "pill");
+    if (waitToEat(state.me.medication) && state.day === localDay()) {
+      const t = Date.now();
+      let ping = false;
+      if (await notifyAllowed(false)) try { await LN().schedule({ notifications: [{ id: 5, title: "You can eat now", body: "30 minutes are up. Start with protein.", schedule: { at: new Date(t + 30 * 60000) } }] }); ping = true; } catch {}
+      await savePrefs({ pillAt: { day: state.day, t, ping } });
+    }
+    const undo = async () => {
+      try { await LN().cancel({ notifications: [{ id: 5 }] }); } catch {}
+      if (state.prefs.pillAt?.day === state.day) await savePrefs({ pillAt: null });
+      await forgetShot(state.day, "pill");
+      await undoOf("/logs", r)();
+    };
+    tap(); saved(r, "Pill logged.", undo); await today();
+  } catch (e) { fail(e.message); } finally { pillBusy = false; }
+}
+
+// One tap on an easy protein food: no AI, no free check used.
+async function easyProtein(f) {
+  try {
+    const r = await send("/meals", { day: state.day, quick: { name: f.name, protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories } });
+    tap(); repeatSaved(r, `easy:${f.name}`, f.protein_g, (g) => `${f.name}: +${g} g protein.`, "/meals"); today();
+  } catch (e) { if (!e.quiet) fail(e.message); }
+}
+
+// One tap on a usual: logs the saved numbers again, no AI, no free check used.
+async function logUsual(u) {
+  if (!u) return;
+  try {
+    const r = await send("/meals", { day: state.day, quick: { name: u.name, protein_g: Math.min(300, u.protein_g), fiber_g: Math.min(100, u.fiber_g), calories: Math.min(5000, u.calories) } });
+    await savePrefs({ book: remember(state.prefs.book, u) });
+    tap(); repeatSaved(r, `usual:${u.name}`, u.protein_g, (g) => `${u.name}: +${g} g protein.`, "/meals"); today();
+  } catch (e) { if (!e.quiet) fail(e.message); }
+}
+async function toggleUsual(name, btn) {
+  const fav = !isStarred(state.prefs.book, name);
+  await savePrefs({ book: starMeal(state.prefs.book, name, fav) });
+  if (btn) btn.innerHTML = fav ? `${ic("star-fill", "sm")}Pinned` : `${ic("star", "sm")}Pin to usuals`;
+  select(); toast(fav ? "Pinned to your usuals" : "Unpinned", fav ? "check" : "");
+}
+
+let strengthBusy = false, feelBusy = false;
+async function toggleStrength(logs) {
+  if (strengthBusy) return; strengthBusy = true;
+  try { await toggleStrengthNow(logs); } finally { strengthBusy = false; }
+}
+/** Strength is a real session (spec 09 §5): a type and minutes, or an Apple Health workout. One tap never counts. */
+const STR_TYPES = ["Weights", "Bodyweight", "Bands", "Class"], STR_MIN = [10, 20, 30, 45, 60];
+const chips = (name, opts, cur) => `<div class="chips" role="group" aria-labelledby="${name}-l">${opts.map(([v, l]) => `<button type="button" class="chip" data-${name}="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
+const strengthText = (l) => [l.label, +l.amount ? `${+l.amount}${+l.amount >= 60 ? "+" : ""} min` : ""].filter(Boolean).join(", ");
+async function healthStrengthToday() {
+  if (!healthOn()) return null;
+  try {
+    const start = new Date(`${localDay()}T00:00:00`).toISOString(), end = new Date().toISOString();
+    const wk = await P.Health.queryWorkouts({ startDate: start, endDate: end, limit: 20 });
+    const r = healthImports({ samples: [], workouts: wk?.workouts || [], weightDays: [], strengthDays: [], seen: state.prefs.healthSeen || [] });
+    return r.strength.find((x) => x.day === localDay()) || null;
+  } catch { return null; }
+}
+async function toggleStrengthNow(logs) {
+  const mine = logs.filter((l) => l.kind === "strength");
+  const counted = mine.filter((l) => l.label), marked = mine.filter((l) => !l.label);
+  if (counted.length) {
+    // Each session has its own Remove, so taking one off never deletes the others (Codex #6).
+    const panel = openSheet(`<div class="log-strength"><h1>Strength done</h1>
+      <p class="muted">Each session helps keep muscle while the weight comes off.</p>
+      <div class="list">${counted.map((l, i) => `<div class="row-item"><span class="grow1">${esc(strengthText(l))}</span><button class="link danger" data-sdel="${i}" aria-label="Remove session: ${esc(strengthText(l))}">Remove</button></div>`).join("")}</div>
+      <div class="actions"><button class="ghost" id="s-more">Log another session</button></div></div>`, "Close");
+    panel.querySelectorAll("[data-sdel]").forEach((b) => (b.onclick = guard(async () => {
+      try { await removeItem("/logs", counted[+b.dataset.sdel].id); closeSheet(); toast("Session removed"); today(); } catch (e) { fail(e.message); }
+    })));
+    panel.querySelector("#s-more").onclick = () => strengthSheet([]);
+    return;
+  }
+  return strengthSheet(marked);
+}
+/** Saves a strength session; a bare "marked" tap from before is replaced by the real one. */
+async function saveStrength(body, replace = []) {
+  const r = await send("/logs", { day: state.day, kind: "strength", ...body });
+  for (const l of replace) await removeItem("/logs", l.id).catch(() => {});
+  return r;
+}
+function strengthSheet(marked) {
+  const last = state.prefs.strengthLast || {};
+  const panel = openSheet(`<div class="log-strength"><h1>Log strength</h1>
+    <p class="muted">${marked.length ? "You marked a session. Add what you did so it counts." : "Muscle protects your results. Two sessions a week is the target."}</p>
+    <div id="s-health"></div>
+    <label id="stype-l">Type</label>${chips("stype", STR_TYPES.map((t) => [t, t]), "")}
+    <label id="smin-l">Minutes</label>${chips("smin", STR_MIN.map((m) => [m, m === 60 ? "60+" : String(m)]), last.min || "")}
+    <div class="actions"><button class="big" id="s-log" disabled>Log session</button>
+    <button class="ghost" id="s-guide">${ic("dumbbell", "sm")}Start a guided session</button></div></div>`, "Cancel");
+  const pick = { stype: "", smin: last.min ? String(last.min) : "" };
+  const btn = panel.querySelector("#s-log");
+  const sync = () => { btn.disabled = !(pick.stype && pick.smin); };
+  panel.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+    const k = c.dataset.stype !== undefined ? "stype" : "smin";
+    pick[k] = c.dataset[k];
+    panel.querySelectorAll(`[data-${k}]`).forEach((x) => x.setAttribute("aria-pressed", String(x === c)));
+    select(); sync();
+  }));
+  sync();
+  panel.querySelector("#s-guide").onclick = () => strengthPlayer(marked);
+  const done = (r, text) => { notify("SUCCESS"); closeSheet(); saved(r, text, undoOf("/logs", r)); today(); };
+  btn.onclick = guard(async () => {
+    if (!(pick.stype && pick.smin)) return fail("Pick a type and minutes.");
+    try {
+      const r = await saveStrength({ amount: +pick.smin, label: pick.stype, source: "manual" }, marked);
+      await savePrefs({ strengthLast: { min: +pick.smin } });
+      done(r, `${pick.stype}, ${pick.smin} min saved`);
+    } catch (e) { fail(e.message); }
+  });
+  if (state.day === localDay()) healthStrengthToday().then((h) => {
+    const slot = panel.querySelector("#s-health");
+    if (!h || !slot || !panel.isConnected) return;
+    slot.innerHTML = `<div class="from-health">${ic("dumbbell")}<div><strong>Strength workout, ${h.minutes} min</strong><span class="small muted">From Apple Health</span></div><button class="small" id="s-use">Use this</button></div>`;
+    slot.querySelector("#s-use").onclick = guard(async () => {
+      try {
+        // One id per Health day, so the same workout can never be counted twice.
+        const r = await saveStrength({ day: h.day, amount: h.minutes, label: "Apple Health", source: "health", client_id: `health-s-${h.day}` }, marked);
+        await savePrefs({ healthSeen: [`s:${h.day}`, ...(state.prefs.healthSeen || [])].slice(0, 200) });
+        done(r, `${h.minutes} min from Apple Health saved`);
+      } catch (e) { fail(e.message); }
+    });
+  });
+}
+
+/**
+ * Guided strength session (spec 10 §5): five beginner moves that need no gear, 3 sets each, 45 s rest.
+ * Resistance training while losing weight on a GLP-1 helps keep lean mass (e.g. Mechanick et al., 2024,
+ * "Strategies for minimizing muscle loss during use of incretin-mimetic drugs", Am J Med).
+ */
+const MOVES = [
+  { name: "Chair squat", how: "Sit back toward a chair, touch lightly, stand up through your heels.", reps: 10, easy: "Use your hands on your thighs to help you stand." },
+  { name: "Wall push-up", how: "Hands on the wall at chest height. Lower your chest, then press back.", reps: 10, easy: "Step your feet closer to the wall." },
+  { name: "Glute bridge", how: "On your back, knees bent. Lift your hips, squeeze, lower slowly.", reps: 12, easy: "Lift halfway and hold for a second." },
+  { name: "Bird dog", how: "On hands and knees, reach one arm and the opposite leg. Switch sides.", reps: 8, unit: "each side", easy: "Move only your arms, knees stay down." },
+  { name: "Plank", how: "Forearms down, body in one straight line. Breathe.", secs: 20, easy: "Keep your knees on the floor." },
+];
+const SETS = 3, REST = 45;
+function strengthPlayer(marked = []) {
+  const panel = openSheet(`<div class="pl"></div>`, "Close");
+  panel.classList.add("player");
+  awake(true); // the screen stays on during a guided session
+  const el = panel.querySelector(".pl"), started = Date.now();
+  const st = { move: 0, set: 0, phase: "work", easier: false, restEnd: 0, warned: false, timer: null, did: new Set() };
+  const mins = () => Math.max(1, Math.round((Date.now() - started) / 60000));
+  const stop = () => { clearInterval(st.timer); st.timer = null; };
+  const segs = () => `<div class="segs" aria-hidden="true">${MOVES.map((_, i) => `<i class="${i < st.move ? "on" : i === st.move && st.phase !== "end" ? "now" : ""}"></i>`).join("")}</div>`;
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  function next() {
+    if (st.set + 1 < SETS) st.set++;
+    else if (st.move + 1 < MOVES.length) { st.move++; st.set = 0; st.easier = false; }
+    else return end();
+    st.phase = "work"; draw();
+  }
+  function end() { stop(); st.phase = "end"; draw(); }
+  function tick() {
+    if (!panel.isConnected) return stop();
+    const left = Math.max(0, Math.ceil((st.restEnd - Date.now()) / 1000));
+    const n = el.querySelector(".rest"); if (n) n.textContent = fmt(left);
+    if (left <= 3 && !st.warned) { st.warned = true; tap(); }
+    if (left <= 0) { stop(); notify("SUCCESS"); next(); }
+  }
+  function rest() {
+    st.phase = "rest"; st.restEnd = Date.now() + REST * 1000; st.warned = false; draw();
+    stop(); st.timer = setInterval(tick, 250);
+  }
+  function draw() {
+    const m = MOVES[st.move];
+    if (st.phase === "end") {
+      const movesDone = st.did.size;
+      if (!movesDone) { closeSheet(); return; } // finished before any set: nothing to log
+      el.innerHTML = `${segs()}<p class="eyebrow">Session done</p><h1 id="sheet-title">Nice work</h1>
+        <div class="summary-card"><p><b>${movesDone} of ${MOVES.length}</b> moves</p><p><b>${mins()} min</b> of strength</p></div>
+        <button class="big" id="p-log">Log session</button>`;
+      el.querySelector("#p-log").onclick = guard(async () => {
+        try {
+          const r = await saveStrength({ amount: mins(), label: "Guided", source: "guided" }, marked);
+          notify("SUCCESS"); closeSheet(); saved(r, `Guided session, ${mins()} min saved`, undoOf("/logs", r)); today();
+        } catch (e) { fail(e.message); }
+      });
+      return;
+    }
+    const target = m.secs ? `${m.secs}<small>sec</small>` : `${m.reps}<small>reps${m.unit ? ` ${m.unit}` : ""}</small>`;
+    el.innerHTML = `${segs()}<p class="eyebrow">Move ${st.move + 1} of ${MOVES.length}</p><h1 id="sheet-title">${esc(m.name)}</h1>
+      <p class="how">${esc(st.easier ? m.easy : m.how)}</p>
+      ${st.phase === "rest" ? `<p class="small muted center">Rest</p><div class="rest" role="timer" aria-live="off">${fmt(REST)}</div>
+        <div class="rest-adj"><button class="small ghost" id="p-minus" aria-label="15 seconds less">−15 s</button><button class="small ghost" id="p-plus" aria-label="15 seconds more">+15 s</button></div>
+        <button class="ghost" id="p-skip">Skip rest</button>`
+      : `<div class="target">${target}</div><p class="setline">Set ${st.set + 1} of ${SETS}</p>
+        <button class="big" id="p-done">Done set</button>`}
+      <div class="links"><button class="link" id="p-easy">${st.easier ? "Regular version" : "Easier version"}</button><button class="link" id="p-end">Finish early</button></div>`;
+    panel.setAttribute("aria-labelledby", "sheet-title");
+    el.querySelector("#p-done")?.addEventListener("click", () => {
+      select(); st.did.add(st.move);
+      if (st.set + 1 < SETS || st.move + 1 < MOVES.length) rest(); else { st.move = MOVES.length; end(); }
+    });
+    el.querySelector("#p-skip")?.addEventListener("click", () => { stop(); next(); });
+    el.querySelector("#p-minus")?.addEventListener("click", () => { st.restEnd = Math.max(Date.now() + 1000, st.restEnd - 15000); st.warned = false; tick(); });
+    el.querySelector("#p-plus")?.addEventListener("click", () => { st.restEnd += 15000; st.warned = false; tick(); });
+    el.querySelector("#p-easy").onclick = () => { st.easier = !st.easier; select(); draw(); if (st.phase === "rest") tick(); };
+    el.querySelector("#p-end").onclick = () => end();
+  }
+  draw();
+}
+
+function weighIn() {
+  const ws = weightStats(myWeights(), state.prefs.goalWeight);
+  const forDay = state.tab === "today" ? state.day : localDay();
+  const panel = openSheet(`<h1>Weigh in${forDay !== localDay() ? ` for ${esc(dayTitle(forDay).toLowerCase() === "yesterday" ? "yesterday" : dayTitle(forDay))}` : ""}</h1>
+    <p class="muted">Same time, same scale. The trend matters more than one day.</p>
+    <div class="row"><div><label for="lb">Weight (lb)</label><input id="lb" type="number" inputmode="decimal" min="70" max="700" value="${ws ? ws.latest : ""}"></div>
+    <div><label for="waist">Waist (in, optional)</label><input id="waist" type="number" inputmode="decimal" min="15" max="90"></div></div>
+    <div class="actions"><button class="big" id="save">Save</button></div>`, "Cancel");
+  panel.querySelector("#lb").focus();
+  panel.querySelector("#save").onclick = guard(async () => {
+    const lb = +panel.querySelector("#lb").value, waist = +panel.querySelector("#waist").value;
+    if (!(lb >= 70 && lb <= 700)) return fail("Enter pounds between 70 and 700.");
+    try {
+      const r = await send("/logs", { day: forDay, kind: "weight", amount: Math.round(lb * 10) / 10 });
+      healthSaveWeight(lb);
+      if (waist >= 15 && waist <= 90) await send("/logs", { day: forDay, kind: "waist", amount: Math.round(waist * 10) / 10 });
+      await loadMe().catch(() => {});
+      closeSheet(); tap();
+      const now = weightStats(myWeights(), state.prefs.goalWeight);
+      saved(r, now && now.count > 1 && now.lost > 0 ? `Saved. Down ${now.lost} lb since you started.` : "Saved", undoOf("/logs", r));
+      render();
+    } catch (e) { fail(e.message); }
+  });
+}
+
+// One line under each milestone's name in its sheet.
+const MILESTONE_LINE = {
+  "first-meal": "Your first meal is in. Every one after this makes your numbers more useful.",
+  "first-shot": "Your first dose is logged. Sately now tracks your week and suggests the next site.",
+  "protein-1": "You reached your protein goal for the first time. That's what protects muscle.",
+  "streak-3": "Three days in a row at your protein goal.",
+  "streak-7": "Seven days in a row at your protein goal. That's what protects muscle.",
+  "strong-2": "Two strength sessions in one week. Muscle is what keeps the results.",
+  "water-5": "Five days at your water goal. It helps with nausea and constipation.",
+  "weigh-4": "Four weigh-ins. Your trend line is taking shape on Progress.",
+};
+const milestoneIcon = (id, icon) => (id === "first-shot" && pill() ? "pill" : icon);
+
+// A new milestone gets one quiet sheet, at most once a day, never for a returning user's history.
+async function celebrate(hist, t, mealsToday) {
+  const days = hist.days.map((d) => (d.day === localDay() ? { ...d, protein_g: Math.max(d.protein_g, t.protein_g), strength: Math.max(d.strength || 0, t.strength), shot: d.shot || t.shot } : d));
+  const goalDays = mergeGoalDays(state.prefs.goalDays, days, hist.goals.protein);
+  if (goalDays.length !== (state.prefs.goalDays || []).length) await savePrefs({ goalDays });
+  const got = earnedBadges({ days, goals: hist.goals, weights: myWeights().length, meals: mealsToday });
+  const seen = new Set(state.prefs.badges || []);
+  const fresh = got.filter((b) => !seen.has(b));
+  if (!fresh.length) return;
+  await savePrefs({ badges: [...seen, ...fresh], earned: { ...(state.prefs.earned || {}), ...Object.fromEntries(fresh.map((b) => [b, localDay()])) } });
+  if (!seen.size && fresh.length > 1) return; // returning user on a new phone: no flood
+  if (state.prefs.milestoneDay === localDay()) return;
+  await savePrefs({ milestoneDay: localDay(), pendingMilestone: fresh[fresh.length - 1] });
+}
+// A milestone never jumps in front of a tap. It waits until Today is calm: no sheet open,
+// none closed in the last few seconds, and no touch while it waits.
+function showMilestoneWhenCalm() {
+  const id0 = state.prefs?.pendingMilestone; if (!id0) return;
+  setTimeout(() => {
+    if (!calmOnToday() || state.prefs.pendingMilestone !== id0) return; // try again on the next calm visit to Today
+    const b = BADGES.find(([x]) => x === id0);
+    savePrefs({ pendingMilestone: null });
+    if (!b) return;
+    const [id, name, , icon] = b;
+    notify("SUCCESS");
+    openSheet(`<div class="center">${anchor(milestoneIcon(id, icon))}<h1>${esc(name)}</h1><p class="muted">${esc(MILESTONE_LINE[id] || "")}</p></div>`, "Done");
+  }, 1200);
+}
+
+// The feeling control: Queasy and Low appetite log a mild symptom; Good clears both.
+// Fine / Queasy / Rough. Rough logs "no appetite" and "fatigue" at level 1. Queasy or Rough = gentle mode for the day.
+// A tap that lands while one is still saving is kept (last tap wins) and runs right after.
+let feelNext = null;
+async function setFeeling(f, was) {
+  if (feelBusy) { feelNext = f; document.querySelectorAll(".hero-ring .seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.f === f))); return; }
+  feelBusy = true;
+  try {
+    await setFeelingNow(f, was);
+    while (feelNext) { const n = feelNext; feelNext = null; if (n !== state.prefs.checkin?.f) await setFeelingNow(n); }
+  } finally { feelBusy = false; feelNext = null; }
+}
+/** The check-in replaces only the entries it made itself; symptoms logged another way (or earlier, worse) stay for the doctor report. */
+async function setFeelingNow(f, was) {
+  const prev = state.prefs.checkin?.day === state.day ? state.prefs.checkin.ids || [] : [];
+  select();
+  try {
+    // Remove by the saved ids, not via state.data.logs: a quick second tap can land before Today
+    // reloads, and the first tap's entries would then be missed and left behind. 404 = already gone.
+    for (const id of prev) {
+      try { await removeItem("/logs", id); } catch (e) { if (e.status !== 404) throw e; }
+      state.data.logs = state.data.logs.filter((l) => String(l.id) !== String(id));
+    }
+    const ids = [];
+    const add = async (label) => { const r = await send("/logs", { day: state.day, kind: "symptom", label, amount: 1, source: "manual" }); if (r?.id != null) ids.push(String(r.id)); };
+    if (f === "nausea") await add("nausea");
+    if (f === "rough") { await add("no appetite"); await add("fatigue"); }
+    await savePrefs({ checkin: { day: state.day, f, ids }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
+    today();
+  } catch (e) { fail(e.message); }
+}
+
+function widgetSheet() {
+  const panel = openSheet(`<div class="anchor">${ic("today")}</div><h1>Add the Sately widget</h1>
+    <div class="plan"><b>1</b><span>Touch and hold an empty area of your Home Screen</span></div>
+    <div class="plan"><b>2</b><span>Tap Edit, then Add Widget</span></div>
+    <div class="plan"><b>3</b><span>Search for Sately and pick a size</span></div>
+    <button class="big" id="w-done">Done, I added it</button>`, "Not now");
+  panel.querySelector("#w-done").onclick = async () => { await savePrefs({ setup: { ...state.prefs.setup, widget: true } }); closeSheet(); tap(); today(); };
+}
+
+const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [61, 96], "Right arm": [159, 96] };
+async function shotSheet() {
+  const shots = await myShots();
+  const last = parseShot(shots[0]?.label);
+  let site = nextSite(shots);
+  const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Tap where it went. Sately suggests the next spot so you rotate.</p>
+    <svg class="bodymap" width="220" height="300" viewBox="0 0 220 300" role="group" aria-label="Injection sites">
+      <circle class="outline" cx="110" cy="34" r="22"/>
+      <path class="outline" d="M70 64 Q110 54 150 64 L160 170 Q110 182 60 170 Z"/>
+      <path class="outline" d="M70 66 L44 156 M150 66 L176 156" style="fill:none;stroke:var(--fill);stroke-width:18;stroke-linecap:round"/>
+      <path class="outline" d="M66 170 L74 292 L102 292 L108 186 L112 186 L118 292 L146 292 L154 170 Z"/>
+      ${SITES.map((s) => `<g class="site ${s === last.site ? "last" : ""}" data-site="${s}" tabindex="0" role="button" aria-label="${s}"><circle class="hit" cx="${SITE_XY[s][0]}" cy="${SITE_XY[s][1]}" r="22"/><circle cx="${SITE_XY[s][0]}" cy="${SITE_XY[s][1]}" r="13"/></g>`).join("")}
+    </svg>
+    <div class="legend">${last.site ? `<span><i class="last"></i>Last: ${esc(last.site.toLowerCase())}</span>` : ""}<span><i class="on"></i>This shot: <b id="site-name"></b></span></div>
+    <label for="dose">Dose</label><input id="dose" placeholder="5 mg" maxlength="30" value="${esc(last.dose)}" aria-describedby="dosehelp">
+    <p class="small muted" id="dosehelp">Log the dose your prescriber gave you. Sately never works out doses or units.</p>
+    <div class="actions"><button class="big" id="save">Log shot</button></div>`, "Cancel");
+  const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => g.classList.toggle("on", g.dataset.site === s)); panel.querySelector("#site-name").textContent = s.toLowerCase(); };
+  panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { select(); pick(g.dataset.site); }; g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") pick(g.dataset.site); }; });
+  pick(site);
+  panel.querySelector("#save").onclick = guard(async () => {
+    try {
+      const label = shotLabel(panel.querySelector("#dose").value, site);
+      const r = await send("/logs", { day: state.day, kind: "shot", label });
+      await rememberShot(state.day, label);
+      const day = state.day;
+      closeSheet(); tap(); saved(r, "Shot logged", async () => { await forgetShot(day, label); await undoOf("/logs", r)(); state.me = await api("/me").catch(() => state.me); scheduleReminders(); });
+      state.me = await api("/me").catch(() => state.me);
+      scheduleReminders(); today();
+    } catch (e) { fail(e.message); }
+  });
+}
+
+const mealRow = (m) => `<div class="meal"><div><div class="n">${esc(m.name)}</div>
+  <div class="m"><b>${state.prefs?.ranges?.[m.id] ? `${state.prefs.ranges[m.id][0]} to ${state.prefs.ranges[m.id][1]}` : Math.round(m.protein_g)} g protein</b> · ${Math.round(m.fiber_g)} g fiber · ${m.calories} cal${String(m.id).startsWith("local-") ? ` · <span class="waiting">Syncing</span>` : ""}</div>
+  ${m.tip ? `<div class="tip">${esc(m.tip)}</div>` : ""}</div><button class="link small" data-meal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button></div>`;
+
+async function addLog(body, msg) {
+  try { const r = await send("/logs", { day: state.day, ...body }); tap(); saved(r, msg); today(); } catch (e) { if (!e.quiet) fail(e.message); }
+}
+async function removeLogs(list) {
+  try { for (const l of list) await removeItem("/logs", l.id); today(); } catch (e) { fail(e.message); }
+}
+async function rateSymptom(name) {
+  const logs = state.data.logs.filter((l) => l.kind === "symptom" && l.label === name);
+  const next = nextLevel(state.data.totals.symptoms[name] || 0);
+  try {
+    for (const l of logs) await removeItem("/logs", l.id);
+    if (next) await send("/logs", { day: state.day, kind: "symptom", label: name, amount: next });
+    tap(); today();
+  } catch (e) { fail(e.message); }
+}
+
+// Apple 5.1.2(i): say who gets the food data and ask first. Asked once per account; changeable in Me.
+const AI_WHAT = "To check a meal or suggest what to eat, Sately sends only what you choose to share (the photo or words), plus today's protein and fiber left and any side effects you logged today, to Anthropic, the company that makes the Claude AI. Anthropic works out the nutrition and sends it back. It does not use your data to train its AI, and Sately does not keep your photos.";
+function aiConsent() {
+  if (state.prefs.aiOk) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let done = false; const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    const panel = openSheet(`<div class="center">${anchor("lock")}</div><h1>Before Sately reads your food</h1>
+      <p>${AI_WHAT}</p>
+      <p class="small muted">Your doses, weight and the rest of your log are not sent. Logging stays free without AI: easy protein, your usuals, barcodes and typing numbers yourself. You can turn this off anytime in You.</p>
+      <div class="actions"><button class="big" id="aiyes">Allow AI meal checks</button></div>`, "Not now");
+    panel.querySelector("#aiyes").onclick = async () => { await savePrefs({ aiOk: true }); closeSheet(); finish(true); };
+    panel.querySelector("[data-close]")?.addEventListener("click", () => finish(false));
+    const obs = new MutationObserver(() => { if ($("#sheet").hidden) { obs.disconnect(); finish(false); } });
+    obs.observe($("#sheet"), { attributes: true, attributeFilter: ["hidden"] });
+  });
+}
+
+const working = (msg) => `<div class="working center"><div class="spinner"></div><p class="muted">${esc(msg)}</p></div>`;
+const listRow = (id, icon, label) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ic("chevron-right", "chev")}</button>`;
+
+// Photo → shrink to 1024px JPEG on the phone → server → AI.
+async function snapMeal() {
+  if (!native) {
+    if (!state.me.access.allowed) return showPaywall();
+    if (!(await aiConsent())) return;
+    const b64 = await pickFileInBrowser().catch(() => null); if (b64) await sendMeal({ image: b64 }, "Reading your plate"); return;
+  }
+  const panel = openSheet(`<h1>Log a meal</h1>
+    <div class="list">${listRow("cam", "camera", "Take a photo")}${listRow("lib", "photos", "Choose from library")}${listRow("bar", "barcode", "Scan a barcode")}</div>
+    <p class="small muted">Barcodes are free. Photos use AI.</p>
+    <div class="actions"><button class="ghost" id="desc">${ic("type", "sm")}Describe it instead</button></div>`, "Cancel");
+  const gated = (fn) => async () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(); if (await aiConsent()) fn(); };
+  panel.querySelector("#cam").onclick = gated(() => capture("camera"));
+  panel.querySelector("#lib").onclick = gated(() => capture("photos"));
+  panel.querySelector("#bar").onclick = () => { closeSheet(); scanFood(); };
+  panel.querySelector("#desc").onclick = () => { closeSheet(); typeMeal(); };
+}
+
+// Barcode → Open Food Facts → numbers. Free: no AI, no free check used.
+async function scanFood() {
+  let code;
+  try {
+    if (!P.Barcode) return toast("Barcode scanning needs the latest Sately.");
+    const r = await P.Barcode.scanBarcode({ hint: 17, scanInstructions: "Point at the barcode", scanButton: false, scanText: " ", cameraDirection: 1, scanOrientation: 3 });
+    code = String(r?.ScanResult || "").replace(/\D/g, "");
+  } catch (e) {
+    const msg = e?.message || "";
+    if (/cancel/i.test(msg)) return;
+    if (/permission|denied|authori/i.test(msg)) return toast("Sately can't use your camera. Turn it on in Settings → Sately.");
+    return toast(`Couldn't scan: ${msg || "unknown error"}`);
+  }
+  if (code) lookupBarcode(code);
+}
+
+async function lookupBarcode(code) {
+  const panel = openSheet(working("Looking it up"), "Cancel");
+  let food = null, prod = null;
+  try {
+    const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,generic_name,brands,serving_size,serving_quantity,nutriments`;
+    const nativeHttp = !DEMO && Cap?.Plugins?.CapacitorHttp;
+    let j;
+    if (nativeHttp) {
+      // Native request: no CORS, and Open Food Facts asks apps to name themselves.
+      const r = await nativeHttp.get({ url, headers: { "User-Agent": "Sately/1.0 (iOS)" }, connectTimeout: 8000, readTimeout: 8000 });
+      j = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
+    } else {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+      j = await (await fetch(url, { signal: ctl.signal })).json();
+      clearTimeout(t);
+    }
+    if (j?.status === 1 && j.product) { prod = j.product; food = offFood(prod); }
+  } catch { /* offline or slow: show the fallback below */ }
+  if ($("#sheet").hidden || !panel.isConnected) return; // closed while it looked
+  if (!food || !food.name || !food.per) {
+    panel.innerHTML = `<div class="grab"></div><h1>Not found</h1><p class="muted">That barcode isn't in the food database yet. Describe it and Sately works out the numbers.</p>
+      <div class="actions"><button class="big" id="typeit">Describe it instead</button></div><button data-close>Cancel</button>`;
+    panel.querySelector("#typeit").onclick = () => { closeSheet(); typeMeal(); };
+    return;
+  }
+  let n = 1;
+  const draw = () => {
+    const f = offFood(prod, n);
+    panel.innerHTML = `<div class="grab"></div><h1>${esc(f.name)}</h1><p class="muted">${esc(f.per)}</p>
+      <div class="row center serving"><button class="icon" id="less" aria-label="Less">${ic("minus", "sm")}</button>
+      <div><b class="big-num">${n}</b><div class="muted small">serving${n === 1 ? "" : "s"}</div></div>
+      <button class="icon" id="more" aria-label="More">${ic("plus", "sm")}</button></div>
+      <div class="card"><div class="stats"><div><b>${f.missing.includes("protein_g") ? "–" : `${f.protein_g} g`}</b><span>Protein</span></div><div><b>${f.missing.includes("fiber_g") ? "–" : `${f.fiber_g} g`}</b><span>Fiber</span></div><div><b>${f.missing.includes("calories") ? "–" : f.calories}</b><span>Calories</span></div></div></div>
+      ${f.missing.length ? `<p class="hint">${ic("info")}<span>The label data is missing ${f.missing.map((k) => ({ protein_g: "protein", fiber_g: "fiber", calories: "calories" })[k]).join(" and ")}. It logs as 0. Check the package, or describe the meal instead.</span></p>` : ""}
+      <div class="actions"><button class="big" id="log">Log it</button></div>
+      <p class="small muted center">From Open Food Facts. Check the label if it looks off.</p><button data-close>Cancel</button>`;
+    panel.querySelector("#less").disabled = n <= 0.5;
+    panel.querySelector("#less").onclick = () => { n = Math.max(0.5, n - 0.5); select(); draw(); };
+    const fits = (k) => { const x = offFood(prod, k); return x.protein_g <= 300 && x.fiber_g <= 100 && x.calories <= 5000; };
+    panel.querySelector("#more").disabled = n >= 10 || !fits(n + 0.5);
+    panel.querySelector("#more").onclick = () => { if (n < 10 && fits(n + 0.5)) { n += 0.5; select(); draw(); } };
+    panel.querySelector("#log").onclick = guard(async () => {
+      const m = { name: f.name.slice(0, 80), protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories };
+      try {
+        const r = await send("/meals", { day: state.day, quick: m });
+        await savePrefs({ book: remember(state.prefs.book, m) });
+        closeSheet(); tap(); saved(r, `${m.name}, ${m.protein_g} g protein`); today();
+      } catch (e) { if (!e.quiet) fail(e.message); }
+    });
+  };
+  draw();
+}
+
+async function capture(source) {
+  const b64 = await pickImage(source);
+  if (b64) await sendMeal({ image: b64 }, "Reading your plate");
+}
+
+// Camera or photo library → shrunk JPEG as base64 (null if cancelled).
+async function pickImage(source, max = 1024) {
+  const opts = { quality: 70, targetWidth: 1024, targetHeight: 1024, correctOrientation: true };
+  let b64;
+  try {
+    const perm = await P.Camera.requestPermissions({ permissions: [source] }).catch(() => null);
+    const st = perm?.[source];
+    if (st === "denied") return toast(`Sately can't use your ${source === "camera" ? "camera" : "photos"}. Turn it on in Settings → Sately.`);
+    let path;
+    if (source === "camera") path = (await P.Camera.takePhoto(opts)).webPath;
+    else path = (await P.Camera.chooseFromGallery({ ...opts, mediaType: 0, limit: 1, allowMultipleSelection: false })).results?.[0]?.webPath;
+    if (!path) return null;
+    b64 = await shrink(path, max);
+  } catch (e) {
+    if (/cancel/i.test(e?.message || "")) return;
+    // Older plugin builds: fall back to the classic call.
+    try {
+      const photo = await P.Camera.getPhoto({ quality: 70, width: 1024, height: 1024, resultType: "base64", source: source === "camera" ? "CAMERA" : "PHOTOS", correctOrientation: true });
+      b64 = await shrink(`data:image/${photo.format || "jpeg"};base64,${photo.base64String}`, max);
+    } catch (e2) {
+      if (!/cancel/i.test(e2?.message || "")) toast(`Couldn't open the ${source === "camera" ? "camera" : "photos"}: ${e2?.message || e?.message || "unknown error"}`);
+      return null;
+    }
+  }
+  return b64 || null;
+}
+
+function pickFileInBrowser(max = 1024) {
+  return new Promise((resolve) => {
+    const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.capture = "environment";
+    i.onchange = () => {
+      const f = i.files[0]; if (!f) return resolve(null);
+      const r = new FileReader();
+      r.onload = () => shrink(r.result, max).then(resolve, () => { toast("Couldn't read that photo. Try another one."); resolve(null); });
+      r.onerror = () => { toast("Couldn't read that photo. Try another one."); resolve(null); };
+      r.readAsDataURL(f);
+    };
+    i.oncancel = () => resolve(null);
+    i.click();
+  });
+}
+function shrink(dataUrl, max = 1024) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      resolve(c.toDataURL("image/jpeg", 0.75).split(",")[1]);
+    };
+    img.onerror = () => reject(new Error("Couldn't read that photo."));
+    img.src = dataUrl;
+  });
+}
+
+async function typeMeal() {
+  if (!state.me.access.allowed) return showPaywall();
+  if (!(await aiConsent())) return;
+  const panel = openSheet(`<h1>Describe your meal</h1><label for="desc">What did you eat?</label><textarea id="desc" rows="3" maxlength="500" placeholder="2 scrambled eggs, toast and half an avocado"></textarea>
+    <div class="actions"><button class="big" id="send">Check it</button></div>`, "Cancel");
+  panel.querySelector("#desc").focus();
+  panel.querySelector("#send").onclick = () => { const text = panel.querySelector("#desc").value.trim(); if (text) { closeSheet(); sendMeal({ text }, "Checking your meal"); } };
+}
+
+async function sendMeal(body, waitMsg) {
+  const panel = openSheet(working(waitMsg), "Cancel");
+  try {
+    const m = await api("/meals", { body: { day: state.day, ...body } });
+    track("meal_logged", { source: body.image ? "photo" : "text" });
+    state.hist = null;
+    if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
+    tap("MEDIUM");
+    const starred = isStarred(state.prefs.book, m.name);
+    // Photo estimates miss protein most often: show the range, a neutral confidence word and one optional question (spec 11 §4).
+    const lo = Math.round(m.protein_low), hi = Math.round(m.protein_high);
+    const ranged = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo && m.id != null;
+    if (ranged) await saveRange(m.id, [lo, hi]);
+    const rangeHtml = ranged ? `<div class="range-row"><span class="range" id="m-range">About ${lo} to ${hi} g protein</span>${CONFIDENCE[m.confidence] ? `<span class="pill neutral">${CONFIDENCE[m.confidence]}</span>` : ""}</div>
+      ${m.question ? `<div class="clarify"><p id="m-q">${esc(m.question)}</p><div class="chips" role="group" aria-labelledby="m-q">${[["less", "Smaller"], ["same", "About that"], ["more", "Bigger"]].map(([v, l]) => `<button type="button" class="chip" data-size="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>` : ""}` : "";
+    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}. AI estimate.</p>
+      ${rangeHtml}
+      <div class="card"><div class="stats"><div><b><span data-count="${Math.round(m.protein_g)}">${Math.round(m.protein_g)}</span> g</b><span>Protein</span></div><div><b>${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b>${m.calories}</b><span>Calories</span></div></div>
+      ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
+      ${m.tip ? `<p class="hint">${ic("info")}<span>${esc(m.tip)}</span></p>` : ""}
+      <div class="actions"><button class="big" id="done">Done</button><button class="ghost" id="pin">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button></div>
+      <p class="center"><button class="link" id="fix">Numbers look off? Edit</button></p>`;
+    panel.querySelector("#done").onclick = closeSheet;
+    panel.querySelector("#fix").onclick = () => editMeal({ ...m });
+    panel.querySelector("#pin").onclick = (ev) => { if (!isStarred(state.prefs.book, m.name)) toggleUsual(m.name, ev.currentTarget); };
+    if (ranged) panel.querySelectorAll("[data-size]").forEach((b) => (b.onclick = guard(async () => {
+      const mid = Math.round((lo + hi) / 2);
+      const [nlo, nhi] = { less: [lo, mid], same: [Math.round((lo + mid) / 2), Math.round((mid + hi) / 2)], more: [mid, hi] }[b.dataset.size];
+      const val = Math.round((nlo + nhi) / 2);
+      panel.querySelectorAll("[data-size]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      tap();
+      try { await api(`/meals/${m.id}`, { method: "PUT", body: { name: m.name, protein_g: val, fiber_g: m.fiber_g, calories: m.calories } }); }
+      catch (e) { if (!e.quiet) fail(e.message); return; }
+      m.protein_g = val; await saveRange(m.id, [nlo, nhi]);
+      const r = panel.querySelector("#m-range"); r.classList.remove("swap"); void r.offsetWidth; r.textContent = `About ${nlo} to ${nhi} g protein`; r.classList.add("swap");
+      const pn = panel.querySelector(".stats [data-count]"); if (pn) { pn.dataset.count = val; pn.textContent = val; }
+      state.hist = null; today(); // Today behind the sheet shows the new range and ring at once
+    })));
+    countUp(panel);
+    // The meal is saved. A failed account refresh must not hide that or invite a second, paid check.
+    api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today());
+  } catch (e) {
+    if (e.quiet) return;
+    notify("WARNING");
+    panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("alert")}${esc(e.message)}</div><button data-close>Close</button>`;
+  }
+}
+
+function editMeal(m) {
+  const local = String(m.id).startsWith("local-");
+  const starred = isStarred(state.prefs.book, m.name);
+  const panel = openSheet(`<h1>Edit meal</h1>${local ? `<p class="small muted">Saved on this phone. It syncs when you're back online.</p>` : `<form id="em">
+    <label for="mn">Name</label><input id="mn" name="name" value="${esc(m.name)}" maxlength="80">
+    <div class="row"><div><label for="mp">Protein (g)</label><input id="mp" name="protein_g" type="number" inputmode="decimal" value="${Math.round(m.protein_g)}"></div>
+    <div><label for="mf">Fiber (g)</label><input id="mf" name="fiber_g" type="number" inputmode="decimal" value="${Math.round(m.fiber_g)}"></div>
+    <div><label for="mc">Calories</label><input id="mc" name="calories" type="number" inputmode="numeric" value="${m.calories}"></div></div>
+    <p class="err" id="err" role="alert"></p><div class="actions"><button class="big">Save</button></div></form>`}
+    <div class="actions"><button class="ghost" id="star">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button><button class="danger" id="del">${ic("trash", "sm")}Delete meal</button></div>`, "Cancel");
+  panel.querySelector("#star").onclick = async (ev) => { const b = ev.currentTarget; await savePrefs({ book: remember(state.prefs.book, m, { bump: false }) }); toggleUsual(m.name, b); };
+  panel.querySelector("#em")?.addEventListener("submit", guard(async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const body = { name: f.name, protein_g: +f.protein_g, fiber_g: +f.fiber_g, calories: Math.round(+f.calories) };
+      await api(`/meals/${m.id}`, { method: "PUT", body });
+      const fav = isStarred(state.prefs.book, m.name) || isStarred(state.prefs.book, body.name);
+      await savePrefs({ book: starMeal(remember(state.prefs.book, body), body.name, fav) });
+      state.hist = null; closeSheet(); toast("Saved", "check"); today();
+    }
+    catch (err) { panel.querySelector("#err").textContent = err.message; }
+  }));
+  const del = panel.querySelector("#del");
+  del.onclick = guard(async () => {
+    if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.innerHTML = `${ic("trash", "sm")}Tap again to delete`; return; }
+    try { await removeItem("/meals", m.id); closeSheet(); toast("Meal deleted"); today(); } catch (err) { fail(err.message); }
+  });
+}
+
+async function ideas() {
+  if (!state.me.access.allowed) return showPaywall();
+  if (!(await aiConsent())) return;
+  const panel = openSheet(working("Finding ideas for your next meal"), "Cancel");
+  try {
+    const r = await api("/ideas", { body: { day: state.day } });
+    track("ideas_used");
+    const soft = state.data?.totals?.symptoms?.nausea || state.data?.totals?.symptoms?.["no appetite"];
+    panel.innerHTML = `<div class="grab"></div><h1>${soft ? "Gentle ideas" : "Ideas for your next meal"}</h1><p class="muted">Based on today's protein, fiber and how you feel.</p>
+      ${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
+      <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p class="small muted">${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
+      <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button data-close>Close</button>`;
+    state.me = await api("/me"); if (state.tab === "today") today();
+  } catch (e) { if (!e.quiet) { notify("WARNING"); panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("alert")}${esc(e.message)}</div><button data-close>Close</button>`; } }
+}
+
+// ---------- dose schedule: weekly, every N days, or chosen weekdays ----------
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+function scheduleSheet() {
+  const cur = normSchedule(state.prefs.schedule);
+  const mode = cur.weekdays ? "days" : cur.every === 7 ? "weekly" : "every";
+  const panel = openSheet(`<h1>Dose schedule</h1><p class="muted">Match what your prescriber told you. Sately uses it for the shot strip and your reminder.</p>
+    ${seg("smode", [["weekly", "Weekly"], ["every", "Every few days"], ["days", "Set days"]], mode)}
+    <div id="s-every" ${mode === "every" ? "" : "hidden"}><label for="s-n">Every how many days?</label><input id="s-n" type="number" inputmode="numeric" min="1" max="28" value="${cur.every && cur.every !== 7 ? cur.every : 10}"></div>
+    <div id="s-days" ${mode === "days" ? "" : "hidden"}><label id="s-days-l">On which days?</label>
+      <div class="seg" role="group" aria-labelledby="s-days-l">${WEEKDAYS.map((d, i) => `<label><input type="checkbox" name="sday" value="${i}" ${cur.weekdays?.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></div>
+    <p class="err" id="s-err" role="alert"></p><button class="big" id="s-save">Save</button>`, "Cancel");
+  const q = (sel) => panel.querySelector(sel);
+  panel.querySelectorAll('input[name="smode"]').forEach((r) => (r.onchange = () => { q("#s-every").hidden = r.value !== "every"; q("#s-days").hidden = r.value !== "days"; select(); }));
+  q("#s-save").onclick = guard(async () => {
+    const m = q('input[name="smode"]:checked').value;
+    let next = { every: 7 };
+    if (m === "every") {
+      const n = Math.round(Number(q("#s-n").value));
+      if (!(n >= 1 && n <= 28)) { q("#s-err").textContent = "Pick a number from 1 to 28."; return; }
+      next = { every: n };
+    } else if (m === "days") {
+      const days = [...panel.querySelectorAll('input[name="sday"]:checked')].map((c) => Number(c.value));
+      if (!days.length) { q("#s-err").textContent = "Pick at least one day."; return; }
+      next = { weekdays: days };
+    }
+    await savePrefs({ schedule: normSchedule(next) });
+    const every = next.weekdays ? Math.max(1, Math.round(7 / next.weekdays.length)) : next.every;
+    const me = state.me;
+    if (me?.medication && MEDICATIONS.includes(me.medication)) api("/me", { method: "PUT", body: { name: me.name || "", medication: me.medication, proteinGoal: me.proteinGoal, fiberGoal: me.fiberGoal, waterGoal: me.waterGoal, doseEveryDays: every } }).catch(() => {});
+    closeSheet(); notify("SUCCESS"); toast(`Dose schedule: ${scheduleLabel(next)}.`, "check");
+    const l = $("#sched-l"); if (l) l.textContent = scheduleLabel(next);
+    scheduleReminders();
+  });
+}
+
+// ---------- beta: feedback and the day-3 survey (stored privately on our server) ----------
+const appBuild = () => String(CFG.build || "web");
+function sendFeedback(screenName) {
+  let shot = null;
+  const panel = openSheet(`<h1>Send feedback</h1><p class="muted">What's broken, confusing or missing? It goes to the Sately team only.</p>
+    <label for="fb-text">Your note</label><textarea id="fb-text" maxlength="500" rows="5" aria-describedby="fb-count"></textarea>
+    <p class="small muted" id="fb-count">0 of 500</p>
+    <div class="list"><button id="fb-shot">${ic("photos")}<span class="grow1" id="fb-shot-l">Add a screenshot (optional)</span>${ic("chevron-right", "chev")}</button></div>
+    <p class="err" id="fb-err" role="alert"></p><button class="big" id="fb-send" disabled>Send</button>`, "Cancel");
+  const text = panel.querySelector("#fb-text"), btn = panel.querySelector("#fb-send");
+  text.oninput = () => { panel.querySelector("#fb-count").textContent = `${text.value.length} of 500`; btn.disabled = !text.value.trim() && !shot; };
+  panel.querySelector("#fb-shot").onclick = async () => {
+    const b64 = native && !DEMO ? await pickImage("photos", 800) : await pickFileInBrowser(800).catch(() => null);
+    if (!b64) return;
+    if (b64.length > 400000) { panel.querySelector("#fb-err").textContent = "That screenshot is too big. Try another one."; return; }
+    shot = b64; panel.querySelector("#fb-shot-l").textContent = "Screenshot added"; btn.disabled = false; select();
+  };
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      await api("/feedback", { body: { kind: "feedback", text: text.value.trim(), screen: screenName || state.tab, build: appBuild(), ...(shot ? { image: shot } : {}) } });
+      closeSheet(); notify("SUCCESS"); toast("Thanks. Your feedback was sent.", "check");
+    } catch (e) { panel.querySelector("#fb-err").textContent = e.message; btn.disabled = false; btn.textContent = "Send"; }
+  };
+}
+
+const DAY3 = 3 * 864e5;
+async function maybeSurvey(isToday) {
+  const pr = state.prefs;
+  if (!isToday || pr.surveyDone || state.offline) return;
+  if (!pr.surveyFrom) { await savePrefs({ surveyFrom: Date.now() }); return; }
+  if (Date.now() - pr.surveyFrom < DAY3 || pr.pendingMilestone) return;
+  await new Promise((r) => setTimeout(r, 1500));
+  if (!calmOnToday() || state.prefs.surveyDone) return; // next calm visit to Today
+  await savePrefs({ surveyDone: true }); // shown once, answered or not
+  const opts = (name, vals) => `<div class="seg" role="radiogroup" aria-label="${esc(name)}">${vals.map(([v, l]) => `<button type="button" role="radio" aria-checked="false" data-q="${name}" data-v="${v}">${l}</button>`).join("")}</div>`;
+  const panel = openSheet(`<h1>Three days in. How's it going?</h1><p class="muted">Five quick questions. It helps us fix what matters.</p>
+    <label id="q1">How easy is logging a meal?</label>${opts("easy", [1, 2, 3, 4, 5].map((n) => [n, String(n)]))}
+    <p class="small muted">1 is hard, 5 is easy.</p>
+    <label id="q2">Did the protein numbers look right?</label>${opts("numbers", [["yes", "Yes"], ["mostly", "Mostly"], ["no", "No"]])}
+    <label for="q-stop">What almost made you stop using it?</label><textarea id="q-stop" maxlength="500" rows="2"></textarea>
+    <label id="q4">Would you pay $9.99 a month or $49.99 a year?</label>${opts("pay", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]])}
+    <label for="q-change">One thing you'd change</label><textarea id="q-change" maxlength="500" rows="2"></textarea>
+    <p class="err" id="sv-err" role="alert"></p><button class="big" id="sv-send">Send answers</button>`, "Not now");
+  const answers = {};
+  panel.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => {
+    select(); answers[b.dataset.q] = b.dataset.q === "easy" ? +b.dataset.v : b.dataset.v;
+    panel.querySelectorAll(`[data-q="${b.dataset.q}"]`).forEach((o) => { o.setAttribute("aria-checked", String(o === b)); o.classList.toggle("on", o === b); });
+  }));
+  panel.querySelector("#sv-send").onclick = guard(async (e) => {
+    const stop = panel.querySelector("#q-stop").value.trim(), change = panel.querySelector("#q-change").value.trim();
+    const body = { ...answers, ...(stop ? { stop } : {}), ...(change ? { change } : {}) };
+    if (!Object.keys(body).length) { panel.querySelector("#sv-err").textContent = "Answer at least one question, or tap Not now."; return; }
+    e.target.disabled = true;
+    try { await api("/feedback", { body: { kind: "survey", screen: "survey", build: appBuild(), answers: body } }); closeSheet(); notify("SUCCESS"); toast("Thanks. That really helps.", "check"); }
+    catch (err) { panel.querySelector("#sv-err").textContent = err.message; e.target.disabled = false; }
+  });
+}
+
+// ---------- Progress ----------
+function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
+  if (points.length < 2) return "";
+  const xs = points.map((p) => p.x), ys = points.map((p) => p.y).concat(goal ? [goal] : []);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 2, y1 = Math.max(...ys) + 2;
+  const X = (x) => 8 + ((x - x0) / (x1 - x0 || 1)) * (w - 16), Y = (y) => 10 + (1 - (y - y0) / (y1 - y0 || 1)) * (h - 30);
+  const d = points.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join(" ");
+  const area = `${d} L${X(x1).toFixed(1)} ${h - 20} L${X(x0).toFixed(1)} ${h - 20} Z`;
+  const last = points[points.length - 1];
+  const dl = (x) => shortDate(new Date(x).toISOString().slice(0, 10));
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Weight trend from ${points[0].y} to ${last.y} lb">
+    <path class="area" d="${area}"/>
+    ${goal ? `<line class="goal-line" x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}"/><text x="${w - 8}" y="${Y(goal) - 6}" text-anchor="end" class="lbl">Goal ${goal}</text>` : ""}
+    <path class="line" d="${d}"/>
+    <circle class="dot" cx="${X(last.x)}" cy="${Y(last.y)}" r="4"/>
+    <text x="8" y="${h - 4}" class="lbl">${dl(points[0].x)}</text><text x="${w - 8}" y="${h - 4}" text-anchor="end" class="lbl">${dl(last.x)}</text></svg>`;
+}
+function levelChart(shots, medication) {
+  const to = addDays(localDay(), 7), from = addDays(localDay(), -21);
+  const lv = medLevels(shots.filter((s) => s.day >= addDays(from, -56)), medication, addDays(from, -56), to).slice(-57);
+  if (!lv.some((p) => p.v > 0)) return "";
+  const w = 320, h = 110, n = lv.length - 1, X = (i) => 6 + (i / n) * (w - 12), Y = (v) => 8 + (1 - v) * (h - 26);
+  const todayI = n - 14; // 7 days (14 half-days) ahead
+  const path = (a, b) => lv.slice(a, b + 1).map((p, i) => `${i ? "L" : "M"}${X(a + i).toFixed(1)} ${Y(p.v).toFixed(1)}`).join(" ");
+  const shotXs = shots.filter((s) => s.day >= from && s.day <= localDay()).map((s) => { const i = lv.length - 1 - 14 - ((new Date(localDay()) - new Date(s.day)) / 864e5) * 2; return X(i); });
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Estimated medicine level over the last 3 weeks">
+    <path class="area" d="${path(0, todayI)} L${X(todayI)} ${h - 18} L${X(0)} ${h - 18} Z"/>
+    <path class="line" d="${path(0, todayI)}"/>
+    <path class="line" d="${path(todayI, n)}" stroke-dasharray="3 5" opacity=".5"/>
+    ${shotXs.map((x) => `<circle cx="${x}" cy="${h - 10}" r="3" style="fill:var(--ink-2)"/>`).join("")}
+    <line class="goal-line" x1="${X(todayI)}" x2="${X(todayI)}" y1="4" y2="${h - 16}"/>
+    <text x="${X(todayI)}" y="${h - 1}" text-anchor="middle" class="lbl">Today</text></svg>`;
+}
+
+/** 28 protein-goal cells, Monday-aligned rows, ending with this week. */
+function consistencyGrid(days, goal) {
+  const byDay = Object.fromEntries(days.map((d) => [d.day, d.protein_g])), now = localDay();
+  const dow = (new Date(`${now}T12:00:00`).getDay() + 6) % 7, start = addDays(now, -dow - 21);
+  const cells = Array.from({ length: 28 }, (_, i) => {
+    const day = addDays(start, i), p = byDay[day] || 0;
+    if (day > now) return `<div class="future" role="img" aria-label="${shortDate(day)}: upcoming"></div>`;
+    const cls = p >= goal ? "hit" : p > 0 ? "some" : "";
+    return `<div class="${cls}${day === now ? " today" : ""}" role="img" aria-label="${shortDate(day)}: ${p >= goal ? "goal reached" : p > 0 ? `${Math.round(p)} g` : "nothing logged"}"></div>`;
+  }).join("");
+  return `<div class="grid28" role="group" aria-label="Protein goal, last 4 weeks">${cells}</div><div class="grid28-x" aria-hidden="true">${"MTWTFSS".split("").map((l) => `<span>${l}</span>`).join("")}</div>`;
+}
+
+async function progress() {
+  const gen = ++state.gen;
+  screen.innerHTML = `<h1>Progress</h1><div class="skel" style="height:260px"></div><div class="skel" style="height:200px"></div><div class="skel" style="height:160px"></div>`;
+  let h;
+  const noteP = loadNote();
+  try { h = await history(); if (gen !== state.gen || !state.me) return; } catch (e) {
+    if (gen !== state.gen || !state.me) return;
+    screen.innerHTML = `<h1>Progress</h1><div class="card"><div class="empty">${ic("cloud-off")}${esc(e.message)}</div><button class="ghost" id="retry">Try again</button></div>`;
+    $("#retry").onclick = progress; return;
+  }
+  const g = h.goals, days = h.days, last14 = days.slice(-14);
+  const ws = weightStats(myWeights(), state.prefs.goalWeight);
+  const weights = myWeights().filter((w) => w.day >= addDays(localDay(), -180));
+  const streak = proteinStreak(days, g.protein), best = Math.max(streak, bestStreak(days, g.protein));
+  const goalDays = mergeGoalDays(state.prefs.goalDays, days, g.protein).length;
+  const got = new Set(earnedBadges({ days, goals: g, weights: myWeights().length }));
+  const shots = (await myShots()).filter((s) => s.label !== "pill");
+  const note = await noteP;
+  if (gen !== state.gen) return;
+  const showLevel = !pill() && !stopped() && shots.length;
+  const pattern = !pill() ? cyclePattern(days) : { text: "" };
+  const week = weekSummary(days, g);
+  const max = Math.max(g.protein, ...last14.map((d) => d.protein_g)) || 1;
+  const hit = last14.filter((d) => d.protein_g >= g.protein).length;
+  const hits28 = days.slice(-28).filter((d) => d.protein_g >= g.protein).length;
+  const keep = keeping(ws), range = keepRange(ws), ms = keep ? maintainStatus(myWeights(), range) : null;
+  const earned = state.prefs.earned || {};
+  const miles = BADGES.slice().sort((x, y) => Number(got.has(y[0])) - Number(got.has(x[0])));
+  screen.innerHTML = `<h1>Progress</h1>
+    <div class="card">
+      ${ws ? `<div class="stat"><div><div class="big-num">${ws.count > 1 ? `${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(ws.lost)}` : ws.latest}<small>lb</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${ws.perWeek} lb a week` : ""}` : "Starting weight. Weigh in weekly."}</p></div>
+        <button class="small" id="weigh">Weigh in</button></div>
+        ${lineChart(weights.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: w.lb })), { goal: state.prefs.goalWeight })}
+        ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${ws.toGo} lb to your ${state.prefs.goalWeight} lb goal.` : "You reached your goal weight."}</p>` : ""}
+        ${ws.regain && !keep ? `<p class="hint">${ic("info")}<span>Up a little from your low of ${ws.lowest} lb. Common when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</span></p>` : ""}`
+      : `<div class="weekhead"><b>Weight</b></div><div class="empty">${ic("scale")}Weigh in once a week and your trend appears here.</div><div class="center"><button class="small" id="weigh">Weigh in</button></div>`}
+    </div>
+    <div class="card"><div class="weekhead"><b>Protein goal, last 4 weeks</b>${streak ? `<span class="pill">${streak}-day streak</span>` : `<span class="pill neutral">${hits28} of 28 days</span>`}</div>
+      ${consistencyGrid(days, g.protein)}
+      <div class="stats"><div><b>${streak}</b><span>Current streak</span></div><div><b>${best}</b><span>Best streak</span></div><div><b>${goalDays}</b><span>Goal days</span></div></div>
+    </div>
+    <div class="card"><div class="weekhead"><b>Milestones</b><span class="small muted">${got.size} of ${BADGES.length}</span></div>
+      <div class="milestones">${miles.map(([id, name, how, icon]) => `<div class="milestone ${got.has(id) ? "on" : ""}">${ic(milestoneIcon(id, icon))}<div><b>${esc(name)}</b><span>${got.has(id) ? (earned[id] ? `Earned ${shortDate(earned[id])}` : "Earned") : esc(how)}</span></div></div>`).join("")}</div>
+    </div>
+    ${photosCard()}
+    ${keep ? `<div class="card"><div class="weekhead"><b>Keep it off</b><button class="link small" id="range">${range ? `${range.low}–${range.high} lb` : "Set range"}</button></div>
+      ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${ms.over} lb above your range` : "Below your range"}</b></p>
+      <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
+      ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
+      <div class="actions"><button class="ghost" id="plan">My keep-it-off plan</button></div></div>` : ""}
+    ${showLevel ? `<div class="card"><div class="weekhead"><b>Your shot cycle</b><span class="small muted">${esc(state.me.medication || "")}</span></div>
+      ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
+      <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
+      ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : `<p class="small muted">Log how you feel for 2 shot weeks and Sately shows which days tend to be harder.</p>`}</div>` : ""}
+    ${note?.headline ? `<div class="card note" id="note-p"><div class="weekhead"><b>This week's note</b><span class="small muted">${esc(shortDate(note.week_start))}</span></div>
+      <h3 class="note-head">${esc(note.headline)}</h3><dl class="note-rows"><dt>Win</dt><dd>${esc(note.win || "")}</dd><dt>Watch</dt><dd>${esc(note.watch || "")}</dd><dt>This week</dt><dd>${esc(note.focus || "")}</dd></dl></div>` : ""}
+    ${week ? `<div class="card summary"><div class="weekhead"><b>This week</b><span class="small muted">Last 7 days</span></div>
+      <ul>${week.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
+    ${days.some((d) => d.day >= addDays(localDay(), -6) && d.protein_g >= g.protein) ? `<div class="actions"><button class="ghost" id="share-week">${ic("share", "sm")}Share my week</button></div>` : ""}
+    <div class="card"><div class="weekhead"><b>Protein, last 14 days</b><span class="small muted">Goal on ${hit} of 14 days</span></div>
+      <div class="bars" role="img" aria-label="Protein goal reached on ${hit} of the last 14 days">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%"></div>`).join("")}<span class="goal-line" style="bottom:${Math.round((g.protein / max) * 100)}%"></span></div>
+      <div class="bars-x" aria-hidden="true">${last14.map((d) => `<span class="${d.day === localDay() ? "now" : ""}">${+d.day.slice(8)}</span>`).join("")}</div></div>
+    <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
+      ${last14.slice().reverse().map((d) => `<tr><td>${esc(dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>
+    <div class="list">${listRow("doc", "file", "Summary for your doctor")}${listRow("csv", "share", "Export data (CSV)")}</div>
+    <p class="small muted center">Both are free. Your data is yours.</p>`;
+  countUp(screen);
+  $("#range")?.addEventListener("click", rangeSheet);
+  $("#plan")?.addEventListener("click", keepPlan);
+  $("#howlv")?.addEventListener("click", howLevels);
+  $("#csv").onclick = exportCSV;
+  $("#share-week")?.addEventListener("click", () => shareWeek(days, g));
+  $("#weigh").onclick = weighIn;
+  wirePhotos();
+  $("#doc").onclick = () => {
+    const text = doctorSummary(days.slice(-28), g, state.me.medication, { weight: ws, pattern: pattern.text });
+    const panel = openSheet(`<h1>Summary for your doctor</h1><p class="muted">Last 4 weeks.</p><textarea rows="10" readonly aria-label="Summary text">${esc(text)}</textarea>
+      <div class="actions"><button class="big" id="pdf">${ic("share", "sm")}Share as PDF</button><button class="ghost" id="copy">Copy text</button></div>`);
+    panel.querySelector("#pdf").onclick = async () => {
+      const day = localDay();
+      const pdf = textPdf("My GLP-1 summary", `Made on ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}\n\n${text}`, { footer: "Made with Sately. Not medical advice" });
+      const name = `GLP-1-summary-${day}.pdf`;
+      try {
+        if (P.Filesystem && P.Share && !DEMO) {
+          const f = await P.Filesystem.writeFile({ path: name, data: btoa(pdf), directory: "CACHE" });
+          await P.Share.share({ title: "My GLP-1 summary", files: [f.uri], dialogTitle: "Send to your doctor or save" });
+        } else {
+          const bytes = Uint8Array.from(pdf, (c) => c.charCodeAt(0));
+          const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), download: name });
+          document.body.append(a); a.click(); a.remove(); toast("PDF saved", "check");
+        }
+      } catch (e) { if (!/cancel/i.test(e?.message || "")) fail("Couldn't make the PDF."); }
+    };
+    panel.querySelector("#copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(text); toast("Copied", "check"); }
+      catch { try { if (P.Share) await P.Share.share({ title: "My GLP-1 log", text, dialogTitle: "Share with your doctor" }); else if (navigator.share) await navigator.share({ text }); } catch {} }
+    };
+  };
+}
+
+// ---------- progress photos: saved on the phone only, never uploaded ----------
+const photoFiles = {
+  path: (id) => `photos/${id}.jpg`,
+  async save(id, b64) {
+    if (P.Filesystem && !DEMO) await P.Filesystem.writeFile({ path: this.path(id), data: b64, directory: "DATA", recursive: true });
+    else localStorage.setItem(`ph_${id}`, b64);
+  },
+  async load(id) {
+    try {
+      const b64 = P.Filesystem && !DEMO ? (await P.Filesystem.readFile({ path: this.path(id), directory: "DATA" })).data : localStorage.getItem(`ph_${id}`);
+      return b64 ? `data:image/jpeg;base64,${b64}` : null;
+    } catch { return null; }
+  },
+  async remove(id) {
+    try { if (P.Filesystem && !DEMO) await P.Filesystem.deleteFile({ path: this.path(id), directory: "DATA" }); else localStorage.removeItem(`ph_${id}`); } catch {}
+  },
+};
+const photoDay = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+function photosCard() {
+  const list = state.prefs.photos || [], last = list.slice(-4).reverse(), pair = photoPair(list);
+  return `<div class="card"><div class="weekhead"><b>Progress photos</b><span class="pill neutral">${ic("lock", "sm")}On this phone</span></div>
+    ${list.length ? `<div class="thumbs">${last.map((p) => `<button data-ph="${esc(p.id)}" aria-label="Photo from ${esc(photoDay(p.day))}"><img alt=""><span>${esc(photoDay(p.day).replace(/,? \d{4}$/, ""))}</span></button>`).join("")}</div>`
+      : `<p class="small muted">Same spot, same light, once a month. The scale misses a lot; photos show it. They stay on this phone and are never uploaded.</p>`}
+    <div class="actions"><button class="ghost" id="addph">${ic("plus", "sm")}Add a photo</button>${pair ? `<p class="center"><button class="link" id="cmp">Compare</button></p>` : ""}</div></div>`;
+}
+function wirePhotos() {
+  for (const b of screen.querySelectorAll("[data-ph]")) {
+    photoFiles.load(b.dataset.ph).then((src) => { if (src) b.querySelector("img").src = src; });
+    b.onclick = () => viewPhoto(b.dataset.ph);
+  }
+  $("#addph")?.addEventListener("click", addProgressPhoto);
+  $("#cmp")?.addEventListener("click", comparePhotos);
+}
+
+function addProgressPhoto() {
+  const go = async (source) => {
+    closeSheet();
+    const b64 = native ? await pickImage(source, 1200) : await pickFileInBrowser(1200).catch(() => null);
+    if (!b64) return;
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    try {
+      await photoFiles.save(id, b64);
+      const lb = myWeights().slice(-1)[0]?.lb ?? null;
+      await savePrefs({ photos: addPhoto(state.prefs.photos, { id, day: localDay(), lb }) });
+      tap(); toast(state.prefs.photos.length > 1 ? "Saved. Tap Before and now to compare." : "First photo saved.", "check");
+      if (state.tab === "progress") progress();
+    } catch (e) { fail(`Couldn't save the photo: ${e?.message || "unknown error"}`); }
+  };
+  if (!native) return go("photos");
+  const panel = openSheet(`<h1>Progress photo</h1><p class="muted">Tip: same spot, same light, same clothes each time. It stays on this phone.</p>
+    <div class="list"><button id="cam">${ic("camera")}<span>Take a photo</span>${ic("chevron-right", "sm")}</button><button id="lib">${ic("photos")}<span>Choose from photos</span>${ic("chevron-right", "sm")}</button></div>`);
+  panel.querySelector("#cam").onclick = () => go("camera");
+  panel.querySelector("#lib").onclick = () => go("photos");
+}
+
+async function viewPhoto(id) {
+  const p = (state.prefs.photos || []).find((x) => x.id === id); if (!p) return;
+  const panel = openSheet(`<h1>${esc(photoDay(p.day))}</h1>${p.lb ? `<p class="muted">${p.lb} lb that day</p>` : ""}
+    <img class="photo-big" alt="Progress photo"><button class="danger" id="delph">Delete photo</button>`);
+  const src = await photoFiles.load(id); if (src) panel.querySelector("img").src = src;
+  const del = panel.querySelector("#delph");
+  del.onclick = async () => {
+    if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "Tap again to delete for good"; return; }
+    await photoFiles.remove(id);
+    await savePrefs({ photos: dropPhoto(state.prefs.photos, id) });
+    closeSheet(); toast("Photo deleted", "check"); progress();
+  };
+}
+
+async function comparePhotos() {
+  const list = state.prefs.photos || [], pair = photoPair(list); if (!pair) return;
+  const opts = list.map((p, i) => `<option value="${i}">${esc(photoDay(p.day))}</option>`).join("");
+  const panel = openSheet(`<h1>Before and now</h1>
+    <p class="muted" id="cmpnote"></p>
+    <div class="cmp"><img id="ca" alt="Before"><img id="cb" alt="Now"><div class="cmp-line"></div></div>
+    <input type="range" id="slide" min="0" max="100" value="50" aria-label="Slide between before and now">
+    <div class="row"><div><label for="pa">Before</label><select id="pa">${opts}</select></div><div><label for="pb">Now</label><select id="pb">${opts}</select></div></div>`);
+  const pa = panel.querySelector("#pa"), pb = panel.querySelector("#pb"), cb = panel.querySelector("#cb"), line = panel.querySelector(".cmp-line");
+  pa.value = "0"; pb.value = String(list.length - 1);
+  const slide = () => { const v = +panel.querySelector("#slide").value; cb.style.clipPath = `inset(0 0 0 ${v}%)`; line.style.left = `${v}%`; };
+  const load = async () => {
+    const a = list[+pa.value], b = list[+pb.value];
+    const p2 = photoPair([a, b].sort((x, y) => (x.day < y.day ? -1 : 1)));
+    panel.querySelector("#cmpnote").textContent = p2 ? `${p2.days ? `${p2.days} day${p2.days === 1 ? "" : "s"} apart` : "Same day"}${p2.lost > 0 ? ` · ${p2.lost} lb down` : ""}. Slide to see the change.` : "Pick two photos.";
+    const [sa, sb] = await Promise.all([photoFiles.load(a.id), photoFiles.load(b.id)]);
+    if (sa) panel.querySelector("#ca").src = sa; if (sb) cb.src = sb;
+  };
+  panel.querySelector("#slide").oninput = slide; pa.onchange = load; pb.onchange = load;
+  slide(); load();
+}
+
+// Spreadsheet of the last 3 months: a file the user can keep, send or open anywhere.
+async function exportCSV() {
+  try {
+    const to = localDay(), from = addDays(to, -89);
+    const r = await api(`/summary?from=${from}&to=${to}`);
+    const csv = toCSV(mergeDays(r.days, state.outbox), myWeights());
+    const name = `sately-${to}.csv`;
+    if (P.Filesystem && P.Share && !DEMO) {
+      const f = await P.Filesystem.writeFile({ path: name, data: csv, directory: "CACHE", encoding: "utf8" });
+      await P.Share.share({ title: "My Sately data", files: [f.uri], dialogTitle: "Save or send your data" });
+    } else {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name; a.click();
+      toast("Spreadsheet saved", "check");
+    }
+  } catch (e) { if (!/cancel/i.test(e?.message || "")) toast(e?.message || "Couldn't export."); }
+}
+
+// ---------- You ----------
+// ---------- Sately 6b (spec 11): Monday note, coach memory, photo ranges, weekly share card, rating ----------
+const CONFIDENCE = { low: "Rough guess", medium: "Good guess", high: "Confident" };
+let keptAwake = false;
+function awake(on) {
+  if (on === keptAwake || !P.KeepAwake) return;
+  keptAwake = on;
+  Promise.resolve().then(() => (on ? P.KeepAwake.keepAwake() : P.KeepAwake.allowSleep())).catch(() => {});
+}
+async function saveRange(id, r) {
+  const all = Object.entries(state.prefs.ranges || {}).filter(([k]) => k !== String(id)).slice(-59);
+  await savePrefs({ ranges: Object.fromEntries([...all, [String(id), r]]) });
+}
+// The latest Monday note. Cached on the phone; refreshed at most every 10 minutes. Never throws.
+async function loadNote(force) {
+  if (!force && state.noteAt && Date.now() - state.noteAt < 600000) return state.note;
+  try {
+    const r = await api("/insights/latest");
+    state.note = r?.insight?.headline ? r.insight : null; state.noteAt = Date.now();
+    if (state.uid) store.put(K("note"), state.note).catch(() => {});
+  } catch { state.noteAt = Date.now() - 480000; if (state.note === undefined) state.note = await store.json(K("note"), null); } // retry in 2 minutes
+  return state.note ?? null;
+}
+const noteGone = new Set(); // shown in this session: stays until the app restarts, so it never vanishes mid-read
+function noteShows(n, isToday) {
+  if (!n?.headline || !isToday || !n.week_start) return false;
+  if (state.prefs.noteGone === n.week_start || localDay() > addDays(n.week_start, 6)) return false; // last week's note lives on Progress
+  return !n.seen || state.prefs.noteKeep === n.week_start || noteGone.has(n.week_start);
+}
+const words = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 3);
+// Same advice twice: the focus card wins and the note's "This week" row is left empty (CSS hides it).
+function sameIdea(a, b) {
+  const A = new Set(words(a)), B = words(b);
+  if (!A.size || !B.length) return false;
+  return B.filter((w) => A.has(w)).length / Math.min(A.size, B.length) >= 0.6;
+}
+async function markNoteSeen(n) {
+  if (n.seen) return;
+  n.seen = true; noteGone.add(n.week_start);
+  $("#note")?.removeAttribute("data-unseen");
+  if (state.uid) store.put(K("note"), n).catch(() => {});
+  api("/insights/latest", { method: "POST", body: {} }).catch(() => {});
+}
+let noteObs = null;
+function wireNote(n) {
+  noteObs?.disconnect(); noteObs = null;
+  const el = $("#note"); if (!el) return;
+  if (!n.seen) noteGone.add(n.week_start);
+  // Seen after 2 seconds at least half in view, or on "Got it".
+  if (!n.seen && "IntersectionObserver" in window) {
+    let t = null;
+    noteObs = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) { if (!t) t = setTimeout(() => { markNoteSeen(n); noteObs?.disconnect(); }, 2000); }
+      else { clearTimeout(t); t = null; }
+    }, { threshold: 0.5 });
+    noteObs.observe(el);
+  }
+  $("#note-ok").onclick = async () => {
+    tap(); markNoteSeen(n); noteGone.delete(n.week_start);
+    await savePrefs({ noteGone: n.week_start, noteKeep: null });
+    if (reduceMotion()) return el.remove();
+    el.style.transition = "opacity var(--d-base) var(--ease)"; el.style.opacity = "0"; setTimeout(() => el.remove(), 260);
+  };
+  $("#note-keep")?.addEventListener("click", async (ev) => {
+    select(); await savePrefs({ noteKeep: n.week_start }); ev.currentTarget.remove(); toast("Kept on Today until Sunday.", "check");
+  });
+}
+
+// What the coach knows: likes, foods to avoid and a short note (GET/PUT /prefs).
+const coachCount = (c) => { const k = (c.likes?.length || 0) + (c.avoid?.length || 0) + (c.notes?.trim() ? 1 : 0); return k ? `${k} item${k === 1 ? "" : "s"}` : "Nothing yet"; };
+async function loadCoach() { try { state.coach = await api("/prefs"); } catch {} return state.coach; }
+async function coachMemory() {
+  const panel = openSheet(working("Loading what your coach knows"), "Cancel");
+  const c = (await loadCoach()) || null;
+  if (!c) { panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("cloud-off")}Couldn't load this right now. Try again when you're online.</div><button data-close>Close</button>`; return; }
+  panel.classList.add("coach-memory");
+  const d = { likes: [...(c.likes || [])], avoid: [...(c.avoid || [])], notes: c.notes || "" };
+  const LIMIT = 12, MAXLEN = 40, NOTE = 300;
+  const chipsOf = (k) => d[k].map((x, i) => `<button type="button" class="chip" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(x)}"><span>${esc(x)}</span>${ic("x")}</button>`).join("");
+  const group = (k, label) => `<label id="cl-${k}" for="ci-${k}">${label}</label><div class="chips editable" role="group" aria-labelledby="cl-${k}" id="cg-${k}">${chipsOf(k)}</div>
+    <input class="chip-input" id="ci-${k}" maxlength="${MAXLEN}" placeholder="${d[k].length >= LIMIT ? "12 is the limit" : "Add a food"}" ${d[k].length >= LIMIT ? "disabled" : ""} enterkeyhint="done" autocomplete="off" autocapitalize="sentences">`;
+  panel.innerHTML = `<div class="grab"></div><h1>What your coach knows</h1><p class="muted">Used for meal ideas and your Monday note. Only you can see it.</p>
+    ${group("likes", "Likes")}${group("avoid", "Avoid")}
+    <label for="cm-note">Note</label><textarea id="cm-note" maxlength="${NOTE}" rows="4" placeholder="Anything else, like a schedule or a food you're trying more of">${esc(d.notes)}</textarea>
+    <span class="count" id="cm-count" aria-live="polite"></span>
+    <p class="err" id="cm-err" role="alert"></p>
+    <div class="actions"><button class="big" id="cm-save">Save</button></div>
+    <p class="center"><button class="link bad" id="cm-clear">Clear everything</button></p>
+    <button data-close>Cancel</button>`;
+  const q = (sel) => panel.querySelector(sel);
+  const count = () => { const n = q("#cm-note").value.length, el = q("#cm-count"); el.textContent = `${n} / ${NOTE}`; el.classList.toggle("near", n >= 280); };
+  const redraw = (k) => {
+    q(`#cg-${k}`).innerHTML = chipsOf(k);
+    const inp = q(`#ci-${k}`), full = d[k].length >= LIMIT;
+    inp.disabled = full; inp.placeholder = full ? "12 is the limit" : "Add a food";
+    wireChips(k);
+  };
+  const wireChips = (k) => q(`#cg-${k}`).querySelectorAll(".chip").forEach((b) => (b.onclick = () => { d[k].splice(+b.dataset.i, 1); select(); redraw(k); q(`#ci-${k}`).focus(); }));
+  for (const k of ["likes", "avoid"]) {
+    wireChips(k);
+    q(`#ci-${k}`).addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const v = e.target.value.trim().replace(/\s+/g, " ").slice(0, MAXLEN);
+      if (!v || d[k].length >= LIMIT) return;
+      const dup = d[k].findIndex((x) => x.toLowerCase() === v.toLowerCase());
+      if (dup >= 0) { // no shake on errors: the chip that's already there flashes instead
+        const el = q(`#cg-${k} [data-i="${dup}"]`); el?.classList.add("flash"); setTimeout(() => el?.classList.remove("flash"), 160);
+        e.target.value = ""; return;
+      }
+      d[k].push(v); e.target.value = ""; tap(); redraw(k); q(`#ci-${k}`).focus();
+    });
+  }
+  q("#cm-note").oninput = count; count();
+  q("#cm-save").onclick = guard(async () => {
+    for (const k of ["likes", "avoid"]) { const v = q(`#ci-${k}`).value.trim().slice(0, MAXLEN); if (v && d[k].length < LIMIT && !d[k].some((x) => x.toLowerCase() === v.toLowerCase())) d[k].push(v); }
+    d.notes = q("#cm-note").value.slice(0, NOTE);
+    try { state.coach = await api("/prefs", { method: "PUT", body: d }); }
+    catch (e) { q("#cm-err").textContent = e.message; return; }
+    closeSheet(); notify("SUCCESS"); toast("Your coach is up to date.", "check");
+    const el = $("#coachmem-n"); if (el) el.textContent = coachCount(state.coach);
+  });
+  q("#cm-clear").onclick = () => {
+    const p2 = openSheet(`<h1>Clear what your coach knows?</h1><p>Your likes, foods to avoid and note are deleted. This can't be undone.</p>
+      <div class="actions"><button class="danger" id="cm-yes">Clear everything</button></div>`, "Cancel");
+    p2.querySelector("#cm-yes").onclick = guard(async () => {
+      try { state.coach = await api("/prefs", { method: "PUT", body: { likes: [], avoid: [], notes: "" } }); }
+      catch (e) { fail(e.message); return; }
+      closeSheet(); toast("Cleared", "check");
+      const el = $("#coachmem-n"); if (el) el.textContent = coachCount(state.coach);
+    });
+  };
+}
+
+// Weekly share card (spec 11 §5): 1080×1920 on #0B0B0F whatever the theme. No absolute weight, no medicine name.
+function weekShareData(days, g) {
+  const end = localDay(), start = addDays(end, -6);
+  const wk = days.filter((d) => d.day >= start && d.day <= end);
+  const byDay = Object.fromEntries(wk.map((d) => [d.day, d]));
+  const dots = Array.from({ length: 7 }, (_, i) => (byDay[addDays(start, i)]?.protein_g || 0) >= g.protein);
+  const ws = myWeights().filter((w) => w.day <= end).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const latest = ws[ws.length - 1], before = [...ws].reverse().find((w) => w.day <= addDays(end, -6) && w !== latest);
+  const change = latest && before ? Math.round((latest.lb - before.lb) * 10) / 10 : null;
+  const a = new Date(`${start}T12:00:00`), b = new Date(`${end}T12:00:00`);
+  const mo = (x) => x.toLocaleDateString("en-US", { month: "short" });
+  const dates = `${mo(a)} ${a.getDate()} to ${mo(a) === mo(b) ? "" : `${mo(b)} `}${b.getDate()}`;
+  return { dates, hit: dots.filter(Boolean).length, strength: wk.reduce((n, d) => n + (d.strength || 0), 0), dots, change,
+    trend: change == null ? null : change <= -0.5 ? "down" : change >= 0.5 ? "up" : "steady" };
+}
+function drawWeekCard(w, withWeight) {
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
+  const x = c.getContext("2d"), L = 96, R = 1080 - 96, F = '-apple-system, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif';
+  const W = (a) => `rgba(255,255,255,${a})`;
+  x.fillStyle = "#0B0B0F"; x.fillRect(0, 0, 1080, 1920);
+  x.textBaseline = "alphabetic"; x.textAlign = "left";
+  x.lineWidth = 8; x.strokeStyle = W(0.6); x.beginPath(); x.arc(L + 20, 150, 18, -Math.PI / 2, Math.PI * 1.06); x.stroke();
+  x.fillStyle = W(0.6); x.font = `600 44px ${F}`; x.fillText("Sately", L + 58, 166);
+  x.font = `400 40px ${F}`; x.fillText(w.dates, L, 268);
+  const stats = [[`${w.hit}/7`, "protein days"], [String(w.strength), `strength session${w.strength === 1 ? "" : "s"}`]];
+  // Weight direction only when the person turns it on: never a hidden hint, never an arrow that reads as good news.
+  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(w.change)} lb`, "weight this week"]);
+  const gap = stats.length > 3 ? 270 : 330;
+  stats.forEach(([v, l], i) => {
+    const y = 560 + i * gap; let px = 168;
+    do { x.font = `600 ${px}px ${F}`; px -= 8; } while (x.measureText(v).width > R - L && px > 72);
+    x.fillStyle = "#FFFFFF"; x.fillText(v, L, y);
+    x.fillStyle = W(0.6); x.font = `400 40px ${F}`; x.fillText(l, L, y + 70);
+  });
+  w.dots.forEach((on, i) => { x.fillStyle = on ? "#4CC38A" : W(0.2); x.beginPath(); x.arc(L + 28 + i * 124, 1640, 28, 0, Math.PI * 2); x.fill(); });
+  x.fillStyle = W(0.4); x.font = `400 36px ${F}`; x.fillText("Made with Sately", L, 1800);
+  return c.toDataURL("image/png");
+}
+function shareWeek(days, g) {
+  const w = weekShareData(days, g);
+  let withWeight = false;
+  const panel = openSheet(`<h1>Share my week</h1><img class="preview" alt="Your week: protein goal on ${w.hit} of 7 days, ${w.strength} strength session${w.strength === 1 ? "" : "s"}">
+    ${w.change != null ? `<label class="toggle"><span>Show weight change<small>Never your weight itself</small></span><input type="checkbox" id="sw-weight"><i></i></label>` : ""}
+    <div class="actions"><button class="big" id="sw-share">${ic("share", "sm")}Share</button></div>`, "Cancel");
+  panel.classList.add("share-week");
+  const img = panel.querySelector(".preview"), draw = () => { img.src = drawWeekCard(w, withWeight); };
+  draw();
+  panel.querySelector("#sw-weight")?.addEventListener("change", (e) => { withWeight = e.target.checked; select(); draw(); });
+  panel.querySelector("#sw-share").onclick = guard(async () => {
+    const data = img.src, name = `sately-week-${localDay()}.png`;
+    track("week_shared", { weight: withWeight });
+    try {
+      if (P.Filesystem && P.Share && !DEMO) {
+        const f = await P.Filesystem.writeFile({ path: name, data: data.split(",")[1], directory: "CACHE" });
+        await P.Share.share({ files: [f.uri], dialogTitle: "Share your week" });
+      } else {
+        const a = Object.assign(document.createElement("a"), { href: data, download: name });
+        document.body.append(a); a.click(); a.remove(); toast("Image saved", "check");
+      }
+    } catch (e) { if (!/cancel/i.test(e?.message || "")) fail("Couldn't share the image."); }
+  });
+}
+
+// Rating (spec 11 §6): the system prompt only, no pre-prompt (Guideline 5.6.1). After the 3rd lifetime goal day,
+// on a calm Today, never on a Queasy or Rough day, never in the first 7 days, once per app version.
+function maybeAskReview() {
+  const p = state.prefs, v = String(CFG.version || CFG.build || "web");
+  if (!P.InAppReview || DEMO || (p.goalDays || []).length < 3 || p.reviewAskedVersion === v) return;
+  if (!p.firstOpen || Date.now() - p.firstOpen < 7 * 864e5) return;
+  const ck = p.checkin; if (ck?.day === localDay() && (ck.f === "nausea" || ck.f === "rough")) return;
+  setTimeout(async () => {
+    if (!calmOnToday() || state.prefs.reviewAskedVersion === v) return; // try again on the next goal day
+    await savePrefs({ reviewAskedVersion: v });
+    try { await P.InAppReview.requestReview(); } catch {}
+  }, 2000);
+}
+function rateApp() {
+  if (CFG.appId) location.href = `itms-apps://itunes.apple.com/app/id${CFG.appId}?action=write-review`;
+  else Promise.resolve().then(() => P.InAppReview?.requestReview()).catch(() => {});
+}
+
+function settings() {
+  state.gen++;
+  const me = state.me, a = me.access, pr = state.prefs;
+  const statusWord = (STATUS.find(([v]) => v === pr.medStatus) || STATUS[0])[1];
+  const proVal = !CFG.rcKey ? "Test build" : a.subscribed ? "Active" : `${a.freeChecksLeft} free check${a.freeChecksLeft === 1 ? "" : "s"} left`;
+  screen.innerHTML = `<h1>${esc(me.name || "You")}</h1>
+    <p class="small muted">${me.medication ? `${esc(me.medication)} · ${statusWord}` : "Add your medicine below"}</p>
+    <p class="section-label">Subscription</p>
+    <div class="list"><button id="sub">${ic("sparkle")}<span class="grow1">Sately Pro</span><span class="val">${esc(proVal)}</span>${ic("chevron-right", "chev")}</button>
+      ${native && CFG.rcKey && !a.subscribed ? `<button id="restore">${ic("refresh")}<span class="grow1">Restore purchase</span></button>` : ""}</div>
+    <p class="small muted">${esc(me.email)}</p>
+    <p class="section-label">Your plan</p>
+    <form id="g" class="card">
+      <label for="medication">Your GLP-1 medicine</label>${medSelect(me.medication)}
+      <label>Where are you with it?</label>${seg("medStatus", STATUS, pr.medStatus)}
+      <div class="row"><div><label for="goalWeight">Goal weight (lb)</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" min="70" max="700" value="${pr.goalWeight ?? ""}"></div>
+      <div><label for="proteinGoal">Protein (g a day)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${me.proteinGoal}"></div></div>
+      <p class="small muted"><span id="psug"></span> <button class="link small" type="button" id="how">How</button></p>
+      <div class="row"><div><label for="fiberGoal">Fiber (g a day)</label><input id="fiberGoal" name="fiberGoal" type="number" inputmode="numeric" min="5" max="80" value="${me.fiberGoal}"></div>
+      <div><label for="waterGoal">Water (oz a day)</label><input id="waterGoal" name="waterGoal" type="number" inputmode="numeric" min="16" max="200" value="${me.waterGoal}"></div></div>
+      <p class="err" id="err" role="alert"></p><div class="actions"><button id="gsave" disabled>Save</button></div></form>
+    <p class="section-label">Coach</p>
+    <div class="list"><button id="coachmem">${ic("bulb")}<span class="grow1">What your coach knows</span><span class="val" id="coachmem-n">${state.coach ? coachCount(state.coach) : ""}</span>${ic("chevron-right", "chev")}</button></div>
+    <p class="section-label">Reminders</p>
+    <div class="card">
+      ${toggleRow("dose", pill() ? "Daily pill reminder" : "Dose day reminder", pr.reminders.dose, pill() ? "Every day, 8 AM" : "On dose day, 9 AM")}
+      ${pill() ? "" : `<button class="toggle" id="sched"><span>Dose schedule<small id="sched-l">${esc(scheduleLabel(pr.schedule))}</small></span>${ic("chevron-right", "chev")}</button>`}
+      ${toggleRow("protein", "Afternoon protein check", pr.reminders.protein, "4 PM")}
+      ${toggleRow("weigh", "Monday weigh-in", pr.reminders.weigh, "8 AM")}</div>
+    <p class="section-label">Apple Health</p>
+    <div class="card">
+      <label class="toggle"><span>Sync with Apple Health</span><input type="checkbox" id="health" ${pr.health ? "checked" : ""}><i></i></label>
+      <p class="small muted">Weights you log go to Apple Health. Weights and strength workouts from other apps fill in here. Health data stays between you and Sately, and is never used for ads or marketing.</p></div>
+    <p class="section-label">AI meal checks</p>
+    <div class="card">
+      <label class="toggle"><span>Use AI for meal checks</span><input type="checkbox" id="aiok" ${pr.aiOk ? "checked" : ""}><i></i></label>
+      <p class="small muted">${esc(AI_WHAT)}</p></div>
+    <p class="section-label">About</p>
+    <div class="list">
+      <a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
+      <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
+      <a href="${CFG.site}/support" target="_blank">${ic("info")}<span class="grow1">Support</span>${ic("external", "chev")}</a>
+      <button id="feedback">${ic("pencil")}<span class="grow1">Send feedback</span>${ic("chevron-right", "chev")}</button>
+      ${native && !DEMO ? `<button id="rate">${ic("star")}<span class="grow1">Rate Sately</span>${ic("external", "chev")}</button>` : ""}</div>
+    <p class="section-label">Account</p>
+    <div class="list"><button id="out" class="center-row">Log out</button><button id="delete" class="center-row bad">Delete account</button></div>
+    <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.${CFG.version ? `<br>Version ${esc(CFG.version)}` : ""}</p>`;
+  const gw = $("#goalWeight"), sug = () => { const s = proteinFor(gw.value); $("#psug").textContent = s ? `Suggested: ${s} g for a ${gw.value} lb goal.` : ""; };
+  gw.oninput = sug; sug();
+  const form = $("#g"), gsave = $("#gsave");
+  form.addEventListener("input", () => (gsave.disabled = false));
+  form.addEventListener("change", () => (gsave.disabled = false));
+  form.querySelectorAll(".seg input").forEach((r) => r.addEventListener("change", () => select()));
+  $("#how").onclick = () => howProtein(+$("#proteinGoal").value || undefined);
+  $("#aiok").onchange = async (e) => { select(); await savePrefs({ aiOk: e.target.checked }); toast(e.target.checked ? "AI meal checks are on." : "AI meal checks are off. Nothing is sent to the AI."); };
+  $("#health").onchange = async (e) => {
+    select();
+    if (e.target.checked) { if (!(await healthConnect())) e.target.checked = false; }
+    else { await savePrefs({ health: false }); toast("Apple Health sync is off. You can also change access in the Health app."); }
+  };
+  $("#sub").onclick = () => (a.subscribed && CFG.rcKey ? (location.href = "itms-apps://apps.apple.com/account/subscriptions") : showPaywall());
+  $("#restore")?.addEventListener("click", restore);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target).entries());
+    const goalWeight = f.goalWeight ? +f.goalWeight : null;
+    gsave.disabled = true;
+    try {
+      await api("/me", { method: "PUT", body: { name: me.name, medication: f.medication, proteinGoal: +f.proteinGoal, fiberGoal: +f.fiberGoal, waterGoal: +f.waterGoal, goalWeight, medStatus: f.medStatus } });
+      await savePrefs({ goalWeight, medStatus: f.medStatus });
+      await loadMe(); state.hist = null; scheduleReminders(); toast("Saved", "check"); settings();
+    } catch (err) { $("#err").textContent = err.message; gsave.disabled = false; }
+  };
+  document.querySelectorAll("[data-rem]").forEach((c) => (c.onchange = async () => {
+    select();
+    await savePrefs({ reminders: { ...state.prefs.reminders, [c.dataset.rem]: c.checked } });
+    if (c.checked && !(await notifyAllowed(true))) { toast("Turn on notifications for Sately in iPhone Settings."); }
+    scheduleReminders();
+  }));
+  $("#out").onclick = () => signOut(false);
+  $("#feedback").onclick = () => sendFeedback("you");
+  $("#coachmem").onclick = coachMemory;
+  $("#rate")?.addEventListener("click", rateApp);
+  if (!state.coach) loadCoach().then((c) => { const el = $("#coachmem-n"); if (c && el) el.textContent = coachCount(c); });
+  const sch = $("#sched"); if (sch) sch.onclick = () => scheduleSheet();
+  $("#delete").onclick = () => {
+    const panel = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
+      ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings, your name, Subscriptions, so you aren't charged again.</p>` : ""}
+      <div class="actions"><button class="danger" id="confirm">Delete everything</button></div>`, "Cancel");
+    panel.querySelector("#confirm").onclick = guard(async () => {
+      try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of ACCOUNT_KEYS) await store.del(K(k)); state.outbox = []; closeSheet(); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }
+    });
+  };
+}
+
+// Registered once for the whole session, so they also work after a fresh signup or login.
+// Signal is back: send what was saved on the phone and refresh.
+window.addEventListener("online", async () => {
+  if (!state.me) return;
+  if (state.offline) await loadMe().catch(() => {});
+  await sync(); state.hist = null;
+  if (state.tab === "today") today();
+});
+// Midnight while the app is open: a screen showing "today" moves to the new day before anything is logged on the old one.
+let shownToday = localDay();
+setInterval(() => {
+  const now = localDay();
+  if (now !== shownToday && state.me && state.tab === "today" && state.day === shownToday && document.visibilityState === "visible") { state.day = now; today(); }
+  shownToday = now;
+}, 30000);
+// Coming back to the app: send anything saved offline, and jump to a new day.
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || !state.me) return;
+  if (state.outbox.length) { await sync(); state.hist = null; if (state.tab === "today") today(); }
+  if (await healthPull()) render();
+  if (state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }
+});
+
+// ---------- start ----------
+(async function start() {
+  track("app_open");
+  state.prefs = { ...DEFAULT_PREFS };
+  state.token = await store.get("token");
+  if (!state.token) return welcome();
+  const uid = await store.get("uid");
+  if (uid) await useAccount(uid);
+  try { await sync(); await loadMe(); render(); if (!state.offline) scheduleReminders(); }
+  catch (e) {
+    if (!state.token) return; // a 401 already signed out and showed Welcome
+    // Signed in but nothing cached to show yet: say so and retry, never look logged out.
+    $("#tabs").hidden = true;
+    screen.innerHTML = `<div class="card"><div class="empty">${ic("cloud-off")}${esc(e.message || "No connection.")}</div><button class="ghost" id="retry">Try again</button></div>`;
+    $("#retry").onclick = () => location.reload();
+    window.addEventListener("online", () => location.reload(), { once: true });
+    return;
+  }
+  healthPull().then((n) => { if (n) render(); });
+})();

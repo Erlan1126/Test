@@ -1,0 +1,6 @@
+{
+  "0041196910759": { "status": 1, "product": { "product_name": "Protein Shake Chocolate", "brands": "QA Foods", "serving_size": "11 fl oz (325 ml)", "serving_quantity": 325,
+    "nutriments": { "proteins_serving": 30, "fiber_serving": 3, "energy-kcal_serving": 160 } } },
+  "0000000000017": { "status": 1, "product": { "product_name": "Mystery Bar", "brands": "QA Foods", "serving_quantity": 50,
+    "nutriments": { "energy-kcal_100g": 400, "fiber_100g": 6 } } }
+}

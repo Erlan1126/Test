@@ -1,0 +1,27 @@
+{
+  "locale": "en-US",
+  "subtitle": "Protein, shots & muscle care",
+  "privacyPolicyUrl": "https://sately.vercel.app/privacy",
+  "description": "On a GLP-1, the scale goes down fast. The hard part is keeping your muscle, eating enough on low-appetite days, and keeping the weight off later. Sately is a calm daily coach for all three.\n\nONE CLEAR FOCUS EACH DAY\n• Today shows the one thing that matters most right now: your dose, a gentle day, or the protein still to go\n• A quick check-in on the days after your shot. Feeling queasy or rough? Sately switches to gentle mode with easy foods first and sips all day, without changing your goals\n\nPROTECT YOUR MUSCLE\n• A daily protein goal from your goal weight, using the range in the 2025 joint nutrition advisory for GLP-1 users, plus how much to aim for at each meal\n• Snap your plate and see protein, fiber and calories in seconds, or scan a barcode\n• Easy protein and your usual meals in one tap, with no photo needed\n• Track two strength sessions a week\n\nKNOW YOUR DOSE WEEK\n• Log your shot or daily pill, with injection-site rotation\n• Weekly, every few days, or on the weekdays you choose\n• See which days after your dose hit you hardest, so you can plan gentle food for them\n• 30-minute wait timer for pills that need an empty stomach\n\nSEE REAL PROGRESS\n• A weekly weigh-in trend toward your goal, synced with Apple Health\n• Protein streaks and milestones, plus private progress photos kept only on your phone\n\nKEEP IT OFF\n• A keep-it-off range and plan for when you reach your goal, taper or stop\n• Early, friendly heads-ups if the scale starts to climb\n\nYOUR DATA IS YOURS\n• A doctor summary and a spreadsheet export, both free\n• Health data is never sold, never used for ads, and never used for marketing\n\nWorks with semaglutide and tirzepatide medicines, injected or as a pill (for example Ozempic®, Wegovy®, Mounjaro®, Zepbound®, Rybelsus® and Foundayo™).\n\nSATELY PRO\nLogging your dose, weight, water, side effects, easy protein, usuals and barcode scans is free. Pro unlocks unlimited photo meal checks and meal ideas, at $9.99 a month or $49.99 a year, each after a 1-week free trial. Payment is charged to your Apple ID. The subscription renews automatically unless you cancel at least 24 hours before the end of the period, in Settings → your name → Subscriptions.\nTerms: https://sately.vercel.app/terms · Privacy: https://sately.vercel.app/privacy\n\nSately is a food and habit tracker, not medical advice, and it never calculates doses. Always follow your doctor. Trademarks belong to their owners; Sately isn't affiliated with Novo Nordisk or Eli Lilly.",
+  "keywords": "semaglutide,tirzepatide,injection,weight loss,food,macro,diet,calorie,nausea,pill,dose,journal,scale",
+  "promotionalText": "New: a gentle mode for rough days after your shot, one clear focus on Today, and dose schedules that fit you: weekly, every few days, or chosen weekdays.",
+  "supportUrl": "https://sately.vercel.app/support",
+  "marketingUrl": "https://sately.vercel.app",
+  "copyright": "2026 Erlen & Co. LLC",
+  "primaryCategory": "HEALTH_AND_FITNESS",
+  "secondaryCategory": "FOOD_AND_DRINK",
+  "subscriptionId": "6845858798",
+  "subscriptionGroupId": "22690455",
+  "subscriptionGroupName": "Sately Pro",
+  "subscriptionReviewNote": "Pro Monthly unlocks unlimited AI photo meal checks and meal ideas. The paywall appears after setup and from the Today tab once the free checks are used. Logging doses, weight, water, side effects and easy protein stays free. Restore purchase is on the paywall and in the You tab.",
+  "yearly": {
+    "productId": "sately_pro_yearly",
+    "refName": "Pro Yearly",
+    "name": "Sately Pro (yearly)",
+    "description": "Unlimited AI meal checks and ideas, billed yearly.",
+    "price": "49.99",
+    "period": "ONE_YEAR",
+    "trial": "ONE_WEEK",
+    "reviewNote": "Pro Yearly is the same as Pro Monthly (unlimited AI photo and typed meal checks and meal ideas), billed once a year. Both plans are on the paywall, which appears after setup and from the Today tab once the free checks are used. Logging doses, weight, water, side effects, easy protein, usuals and barcode scans stays free. Restore purchase is on the paywall and in the You tab."
+  }
+}

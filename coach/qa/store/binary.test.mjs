@@ -1,0 +1,59 @@
+// App Store and safety review, the build's part. Blocks the release gate (`npm run gate`): these ship in every build, TestFlight included.
+// What it checks: Apple's rules for a health app with a subscription and a third-party AI
+// (App Review Guidelines 1.4.1, 2.3, 3.1.2, 5.1.1, 5.1.2(i), 5.1.3) against the listing, the iOS
+// purpose strings and privacy manifest, the privacy policy, and the paywall text in the app.
+// The manual part (screenshots look like the app, review notes, demo login) is in store/README.md.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { execSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const coach = fileURLToPath(new URL("../../", import.meta.url));
+const read = (p) => readFileSync(coach + p, "utf8");
+const listing = JSON.parse(read("store/listing.json"));
+const plist = read("app/ios/App/App/Info.plist");
+const app = read("app/www/app.js");
+const privacy = read("server/app/privacy/page.tsx");
+const purpose = (key) => (new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`).exec(plist) || [])[1] || "";
+const allListingText = [listing.subtitle, listing.description, listing.promotionalText, listing.keywords, listing.subscriptionReviewNote, listing.yearly?.reviewNote, listing.yearly?.description].join("\n");
+
+test("paywall in the app: price, period, renewal terms, trial wording, Restore, Terms and Privacy (3.1.2)", () => {
+  for (const must of [/renews automatically/, /24 hours/, /Restore purchase/, /\/terms"[^>]*>Terms of Use/, /\/privacy"[^>]*>Privacy Policy/, /When the free trial ends/]) {
+    assert.match(app, must, `paywall is missing ${must}`);
+  }
+});
+
+test("AI: the app asks before sending anything to the AI and names who gets it (5.1.2(i))", () => {
+  assert.match(app, /Anthropic/, "the consent text names the AI company");
+  assert.match(app, /aiOk/, "consent is remembered and checked");
+  assert.match(privacy, /Anthropic/);
+});
+
+test("iOS purpose strings cover every use of the camera and photos (5.1.1)", () => {
+  const cam = purpose("NSCameraUsageDescription"), lib = purpose("NSPhotoLibraryUsageDescription");
+  assert.ok(cam && lib, "camera and photo library purpose strings exist");
+  // The camera and library are used for meal photos and for progress photos; the library also for feedback screenshots.
+  assert.match(cam, /meal/i); assert.match(cam, /progress/i, `camera purpose string doesn't mention progress photos: "${cam}"`);
+  assert.match(lib, /meal/i); assert.match(lib, /progress/i, `photo library purpose string doesn't mention progress photos: "${lib}"`);
+  assert.match(lib, /screenshot|feedback/i, `photo library purpose string doesn't mention feedback screenshots: "${lib}"`);
+  assert.match(purpose("NSHealthShareUsageDescription"), /Apple Health/);
+  assert.match(purpose("NSHealthUpdateUsageDescription"), /Apple Health/);
+});
+
+test("privacy manifest declares the required-reason APIs the app uses (ITMS-91053)", () => {
+  const p = coach + "app/ios/App/App/PrivacyInfo.xcprivacy";
+  assert.ok(existsSync(p), "app/ios/App/App/PrivacyInfo.xcprivacy is missing (Capacitor Preferences uses UserDefaults)");
+  const m = readFileSync(p, "utf8");
+  assert.match(m, /NSPrivacyAccessedAPICategoryUserDefaults/);
+  assert.match(m, /CA92\.1/);
+  assert.match(read("app/ios/App/App.xcodeproj/project.pbxproj"), /PrivacyInfo\.xcprivacy in Resources/, "the manifest must be in the app target's Copy Bundle Resources");
+});
+
+test("privacy policy covers everything the app collects and where it goes (5.1.1, 5.1.3)", () => {
+  const need = { "Apple Health": /Apple Health/, "the AI company": /Anthropic/, "subscriptions (RevenueCat)": /RevenueCat/,
+    "in-app feedback and the survey": /feedback/i, "feedback screenshots": /screenshot/i, "deleting the account": /delete/i,
+    "barcode lookups (Open Food Facts)": /Open Food Facts/i, "no selling or ads": /sell/i };
+  const missing = Object.entries(need).filter(([, re]) => !re.test(privacy)).map(([k]) => k);
+  assert.deepEqual(missing, [], `privacy policy doesn't mention: ${missing.join(", ")}`);
+});

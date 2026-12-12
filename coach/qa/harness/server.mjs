@@ -1,0 +1,47 @@
+// Starts the real Sately server (coach/server) on a throwaway local Postgres, wired to the stand-ins.
+// Refuses to run against anything but a local database: the gate never touches production data.
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { PORTS } from "./stubs.mjs";
+
+const SERVER = fileURLToPath(new URL("../../server/", import.meta.url));
+export const DATABASE_URL = process.env.QA_DATABASE_URL || "postgres://postgres:postgres@127.0.0.1:5432/sately_qa";
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(DATABASE_URL)) {
+  console.error("QA refuses to run: QA_DATABASE_URL must be a local Postgres, never a real database.");
+  process.exit(2);
+}
+
+export const serverEnv = {
+  ...process.env,
+  NODE_ENV: "production",
+  DATABASE_URL,
+  ANTHROPIC_API_KEY: "qa-not-a-real-key",
+  ANTHROPIC_BASE_URL: `http://127.0.0.1:${PORTS.stub}`,
+  REVENUECAT_SECRET_KEY: "qa-not-a-real-key",
+  REVENUECAT_API_URL: `http://127.0.0.1:${PORTS.stub}`,
+  PORT: String(PORTS.server),
+};
+
+/** Empties the QA database and applies the schema with the server's own migration script. */
+export async function resetDb() {
+  const c = new pg.Client({ connectionString: DATABASE_URL });
+  await c.connect();
+  await c.query("drop schema if exists public cascade; create schema public;");
+  await c.end();
+  const r = spawnSync("node", ["scripts/migrate.mjs"], { cwd: SERVER, env: serverEnv, encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`migrate failed: ${r.stderr || r.stdout}`);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  await resetDb();
+  if (!existsSync(`${SERVER}.next/BUILD_ID`) || process.env.QA_REBUILD) {
+    const b = spawnSync("npx", ["next", "build"], { cwd: SERVER, env: serverEnv, stdio: "inherit" });
+    if (b.status !== 0) process.exit(b.status ?? 1);
+  }
+  const p = spawn("npx", ["next", "start", "-p", String(PORTS.server), "-H", "127.0.0.1"], { cwd: SERVER, env: serverEnv, stdio: "inherit" });
+  const stop = () => p.kill("SIGTERM");
+  process.on("SIGTERM", stop); process.on("SIGINT", stop);
+  p.on("exit", (code) => process.exit(code ?? 0));
+}

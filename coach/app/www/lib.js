@@ -1,0 +1,585 @@
+// Pure helpers shared by the screens. No DOM or plugins here, so node can test them.
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+/** The phone's local date as YYYY-MM-DD (not UTC: a late dinner still counts for today). */
+export function localDay(d = new Date()) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export function addDays(day, n) {
+  const [y, m, d] = day.split("-").map(Number);
+  return localDay(new Date(y, m - 1, d + n));
+}
+
+export function dayLabel(day, today = localDay()) {
+  if (day === today) return "Today";
+  if (day === addDays(today, -1)) return "Yesterday";
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+/** SVG progress ring. value/goal capped at 100%. */
+export function ring(value, goal, color, unit) {
+  const r = 40, c = 2 * Math.PI * r, f = goal > 0 ? Math.min(1, Math.max(0, value / goal)) : 0;
+  return `<div class="ring"><svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true">
+    <circle cx="46" cy="46" r="${r}" fill="none" stroke="#e8eee9" stroke-width="9"/>
+    <circle cx="46" cy="46" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round"
+      stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}"/></svg>
+    <div class="v">${Math.round(value)}<small>/ ${goal} ${unit}</small></div></div>`;
+}
+
+export const SYMPTOMS = ["nausea", "constipation", "diarrhea", "heartburn", "fatigue", "headache", "no appetite", "food noise"];
+export const MEDICATIONS = ["Ozempic", "Wegovy", "Mounjaro", "Zepbound", "Wegovy pill", "Foundayo", "Rybelsus", "Compounded semaglutide", "Compounded tirzepatide", "Other"];
+/** Daily pills (Wegovy pill launched Jan 2026; Foundayo approved Apr 2026). */
+export const isPill = (med = "") => /pill|foundayo|rybelsus/i.test(med);
+/** Oral semaglutide is taken on an empty stomach with a 30-minute wait before eating. */
+export const waitToEat = (med = "") => /wegovy pill|rybelsus/i.test(med);
+/** Next rating when a symptom chip is tapped: 0 → 1 → 2 → 3 → 0. */
+export const nextLevel = (n) => (n >= 3 ? 0 : n + 1);
+
+/** Plain-text summary a user can paste into a message to their doctor. */
+export function doctorSummary(days, goals, medication, extra = {}) {
+  const any = days.filter((d) => d.protein_g || d.fiber_g || d.water_oz || d.shot || d.strength || Object.keys(d.symptoms || {}).length);
+  const w = extra.weight;
+  if (!any.length && !(w && w.count)) return "No days logged in this period yet.";
+  const from = days[0].day, to = days[days.length - 1].day;
+  // Each average uses only the days that have that kind of entry, with the count shown.
+  const avg = (k) => { const ds = days.filter((d) => d[k] > 0); return ds.length ? `${Math.round(ds.reduce((s, d) => s + d[k], 0) / ds.length)}` : null; };
+  // Food averages share one base: every day with food logged, real zeros included (a day of food with 0 g fiber counts as 0).
+  const foodDays = days.filter((d) => d.protein_g > 0 || d.fiber_g > 0 || d.meals > 0);
+  const foodAvg = (k) => (foodDays.length ? `${Math.round(foodDays.reduce((s, d) => s + (d[k] || 0), 0) / foodDays.length)}` : null);
+  const nFood = foodDays.length, nWater = days.filter((d) => d.water_oz > 0).length;
+  const sym = {};
+  for (const d of days) for (const [k, v] of Object.entries(d.symptoms || {})) { sym[k] = sym[k] || [0, 0]; sym[k][0]++; sym[k][1] = Math.max(sym[k][1], v); }
+  const words = ["", "mild", "moderate", "bad"];
+  const lines = [
+    `Food and symptom log, ${from} to ${to} (${any.length} day${any.length === 1 ? "" : "s"} with entries)${medication ? `. Medicine: ${medication}` : ""}.`,
+    nFood ? `Protein ${foodAvg("protein_g")} g/day (goal ${goals.protein}) and fiber ${foodAvg("fiber_g")} g/day (goal ${goals.fiber}), averaged over the ${nFood} day${nFood === 1 ? "" : "s"} with food logged.` : "No food logged in this period.",
+    nWater ? `Water ${avg("water_oz")} oz/day (goal ${goals.water}) over ${nWater} day${nWater === 1 ? "" : "s"} with water logged.` : "No water logged in this period.",
+    `Doses logged: ${days.filter((d) => d.shot).map((d) => `${d.day}${d.shots?.[0] ? ` (${d.shots[0]})` : ""}`).join(", ") || "none"}.`,
+    `Side effects: ${Object.entries(sym).map(([k, [n, v]]) => `${k} on ${n} day${n > 1 ? "s" : ""} (worst: ${words[v] || "logged"})`).join("; ") || "none logged"}. Days without a check-in are not counted as symptom-free.`,
+  ];
+  if (w && w.count > 1) lines.push(`Weight: ${w.start} lb on ${w.first} to ${w.latest} lb on ${w.last} (${w.lost >= 0 ? "down" : "up"} ${Math.abs(w.lost)} lb, ${Math.abs(w.pct)}%, since the first weigh-in in Sately).`);
+  else if (w && w.count) lines.push(`Weight: latest ${w.latest} lb on ${w.last}.`);
+  const st = days.reduce((n, d) => n + (d.strength ? 1 : 0), 0);
+  if (st) lines.push(`Strength training on ${st} day${st === 1 ? "" : "s"}.`);
+  if (extra.pattern) lines.push(`Pattern (last 8 weeks): ${extra.pattern}`);
+  lines.push("Nutrition numbers are estimates: from AI photo or text checks, package labels, or typed in by the user.");
+  return lines.join("\n");
+}
+
+// ---------- the shot week ----------
+
+/** Injection sites in the order Sately suggests rotating them. */
+export const SITES = ["Left belly", "Right belly", "Left thigh", "Right thigh", "Left arm", "Right arm"];
+
+/** A shot log's label is "dose · site" (either part may be missing). */
+export function parseShot(label = "") {
+  const [a = "", b = ""] = String(label).split(" · ").map((s) => s.trim());
+  if (!b && SITES.includes(a)) return { dose: "", site: a };
+  return { dose: a, site: SITES.includes(b) ? b : "" };
+}
+export const shotLabel = (dose, site) => [String(dose || "").trim(), site].filter(Boolean).join(" · ").slice(0, 60);
+
+/** The site after the most recent one used, so the same spot isn't hit twice in a row. */
+export function nextSite(shots = []) {
+  const last = shots.map((s) => parseShot(s.label).site).find(Boolean);
+  return last ? SITES[(SITES.indexOf(last) + 1) % SITES.length] : SITES[0];
+}
+
+const daysBetween = (a, b) => {
+  const [y1, m1, d1] = a.split("-").map(Number), [y2, m2, d2] = b.split("-").map(Number);
+  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+};
+
+/**
+ * How often the dose is due. `{ every: N }` = every N days (7 = weekly, the default);
+ * `{ weekdays: [1, 4] }` = on chosen weekdays (0 = Sunday). Bad input falls back to weekly.
+ */
+export function normSchedule(s) {
+  const wd = Array.isArray(s?.weekdays) ? [...new Set(s.weekdays.map(Number).filter((d) => d >= 0 && d <= 6))].sort() : [];
+  if (wd.length) return { weekdays: wd };
+  const n = Math.round(Number(s?.every));
+  return { every: n >= 1 && n <= 28 ? n : 7 };
+}
+
+const weekdayOf = (day) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d).getDay(); };
+
+/** The day the next dose is due after `lastShotDay` (or today when there is none). */
+export function nextDueDay(lastShotDay, schedule, today = localDay()) {
+  const s = normSchedule(schedule);
+  if (!lastShotDay) return today;
+  if (s.every) return addDays(lastShotDay, s.every);
+  for (let i = 1; i <= 7; i++) { const d = addDays(lastShotDay, i); if (s.weekdays.includes(weekdayOf(d))) return d; }
+  return addDays(lastShotDay, 7);
+}
+
+/** "Weekly", "Every 10 days", "Mon and Thu". */
+export function scheduleLabel(schedule) {
+  const s = normSchedule(schedule);
+  if (s.weekdays) {
+    const n = s.weekdays.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]);
+    return n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0];
+  }
+  return s.every === 7 ? "Weekly" : s.every === 1 ? "Daily" : `Every ${s.every} days`;
+}
+
+/**
+ * The 7 days shown in the shot strip. With a dose logged that is not yet overdue, the strip
+ * starts on that dose day; otherwise it starts today and `due` is true. `next` marks the
+ * day the next dose is due when it falls inside the strip.
+ */
+export function shotWeek(lastShotDay, today = localDay(), schedule) {
+  const nextDue = nextDueDay(lastShotDay, schedule, today);
+  const since = lastShotDay ? daysBetween(lastShotDay, today) : Infinity;
+  const inCycle = since >= 0 && today < nextDue;
+  const start = inCycle && since < 7 ? lastShotDay : today;
+  const letters = ["S", "M", "T", "W", "T", "F", "S"];
+  const days = [...Array(7)].map((_, i) => {
+    const day = addDays(start, i);
+    return { day, letter: letters[weekdayOf(day)], n: i + 1, shot: inCycle && day === lastShotDay, next: inCycle && day === nextDue, today: day === today };
+  });
+  return { days, dayOfWeek: inCycle ? since + 1 : 0, due: !inCycle, since: lastShotDay ? since : null, nextDue };
+}
+
+/** Every day the protein goal was hit, kept on the phone so growth never shrinks. */
+export function mergeGoalDays(prev, days, goal) {
+  const set = new Set(prev || []);
+  for (const d of days || []) if (goal > 0 && d.protein_g >= goal) set.add(d.day);
+  return [...set].sort().slice(-1000);
+}
+
+/** The one-line status under the protein ring on Today. Plain, calm, first match wins. */
+export function statusLine({ isToday = true, dayName = "", proteinLeft = 0, perMeal = 30, queasy = false, lowAppetite = false, week = null, shotLogged = false, mealsCount = 0, status = "on", roughDays = [], roughDay = false, regain = false, hour = 12 }) {
+  if (!isToday) return `Here's how ${dayName} went.`;
+  if (queasy || lowAppetite) return "Go gentle today: small, cool, high-protein bites. Easy picks are below.";
+  if (status !== "stopped" && week?.due && !shotLogged) return "Shot day. Log it when it's done.";
+  if (roughDay) {
+    const l = roughDays.length ? roughDays : [week?.dayOfWeek].filter(Boolean);
+    const span = l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`;
+    return `${span} to be harder. Plan easy protein.`;
+  }
+  if (regain) return "Up a little from your low. Keep protein and strength steady.";
+  if (proteinLeft <= 0) return "Goal reached. Nice work today.";
+  if (!mealsCount && hour < 11) return `Start with protein at breakfast, about ${perMeal} g.`;
+  return `${Math.ceil(proteinLeft)} g to go. Aim for about ${perMeal} g at your next meal.`;
+}
+
+/** "This week" on Progress, from the last 7 days of the summary. Only says what the data shows. */
+export function weekSummary(days, goals) {
+  const week = days.slice(-7);
+  const logged = week.filter((d) => d.protein_g || d.water_oz || d.shot || Object.keys(d.symptoms || {}).length);
+  if (logged.length < 2) return null;
+  const hit = week.filter((d) => d.protein_g >= goals.protein).length;
+  const water = week.filter((d) => d.water_oz >= goals.water).length;
+  const fiberAvg = Math.round(logged.reduce((s, d) => s + d.fiber_g, 0) / logged.length);
+  const sick = week.filter((d) => Object.keys(d.symptoms || {}).length).length;
+  const strength = week.reduce((s, d) => s + (d.strength || 0), 0);
+  const lines = [`Protein goal on ${hit} of 7 days`, `Water goal on ${water} of 7 days`,
+    fiberAvg >= goals.fiber ? `Fiber averaged ${fiberAvg} g a day, on goal` : `Fiber averaged ${fiberAvg} g a day (goal ${goals.fiber} g)`];
+  if (strength) lines.push(`${strength} strength session${strength > 1 ? "s" : ""}`);
+  if (sick) lines.push(`Side effects on ${sick} day${sick > 1 ? "s" : ""}. If they get worse or don't stop, tell your doctor.`);
+  return { lines, hit };
+}
+
+// ---------- body, muscle, shot cycle ----------
+
+/**
+ * Suggested daily protein from goal weight in pounds. The 2025 joint GLP-1 nutrition advisory
+ * (ACLM, ASN, OMA, TOS) cites 1.2-1.6 g/kg during weight loss, or a flat 80-120 g a day for
+ * adherence. We use 1.4 g per kg of goal weight, rounded to 5 and kept between 80 and 120 g.
+ */
+export function proteinFor(goalLb) {
+  const w = Number(goalLb);
+  if (!w || w < 70 || w > 700) return null;
+  return Math.max(80, Math.min(120, Math.round(((w / 2.2046) * 1.4) / 5) * 5));
+}
+
+/** About how much protein to aim for at each meal (spread over ~4 eating times, 20-35 g). */
+export const proteinPerMeal = (goal) => Math.max(20, Math.min(35, Math.round(Number(goal || 100) / 4 / 5) * 5));
+
+/**
+ * Maintenance: where the latest weight sits against a kept range {low, high} in pounds, and
+ * how many of the weigh-ins in the last 28 days landed inside it.
+ */
+export function maintainStatus(entries, range) {
+  if (!range || !(range.low > 0) || !(range.high >= range.low) || !entries.length) return null;
+  const list = entries.slice().sort((a, b) => (a.day < b.day ? -1 : 1));
+  const last = list[list.length - 1];
+  const recent = list.filter((e) => dayNum(last.day) - dayNum(e.day) <= 28);
+  const inside = (lb) => lb >= range.low && lb <= range.high;
+  return { latest: last.lb, state: inside(last.lb) ? "in" : last.lb > range.high ? "above" : "below",
+    inRange: recent.filter((e) => inside(e.lb)).length, of: recent.length, over: +Math.max(0, last.lb - range.high).toFixed(1) };
+}
+
+/** A spreadsheet (CSV) of the days and weigh-ins, for the user to keep or share. */
+export function toCSV(days, weights = []) {
+  const w = Object.fromEntries(weights.map((e) => [e.day, e.lb]));
+  const q = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  const rows = [["date", "protein_g", "fiber_g", "calories", "water_oz", "dose_logged", "strength", "weight_lb", "side_effects"]];
+  for (const d of days) rows.push([d.day, Math.round(d.protein_g), Math.round(d.fiber_g), Math.round(d.calories || 0), Math.round(d.water_oz), d.shot ? "yes" : "", d.strength || 0, w[d.day] ?? d.weight ?? "",
+    Object.entries(d.symptoms || {}).map(([k, v]) => `${k} ${v}/3`).join("; ")]);
+  return rows.map((r) => r.map(q).join(",")).join("\n");
+}
+
+/** Half-life in days by medicine (FDA labels: semaglutide ~1 week, tirzepatide ~5 days). */
+export const knownDrug = (medication = "") => /ozempic|wegovy|semaglutide|mounjaro|zepbound|tirzepatide/i.test(medication) && !/pill|rybelsus|oral/i.test(medication);
+export function halfLife(medication = "") {
+  if (/ozempic|wegovy|semaglutide/i.test(medication)) return 7;
+  if (/mounjaro|zepbound|tirzepatide/i.test(medication)) return 5;
+  return 6;
+}
+
+/** The milligrams in a dose like "2.5 mg" or ".5 mg"; null for units, clicks or no number. */
+export function doseNumber(label = "") {
+  const txt = String(parseShot(label).dose || label);
+  if (/unit|click|\bu\b/i.test(txt)) return null; // syringe units or pen clicks are not milligrams
+  const m = txt.match(/(\d*\.?\d+)\s*mg/i) || txt.match(/(\d*\.\d+|\d+)/);
+  return m ? Number(m[1]) : null;
+}
+
+const dayNum = (day) => { const [y, m, d] = day.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+
+/**
+ * Rough medicine level for each day from `from` to `to`, from the logged shots and the
+ * medicine's half-life. Each shot rises over ~1-2 days, then halves every half-life.
+ * Values are relative (the highest point is 1). Not a blood test.
+ */
+export function medLevels(shots, medication, from, to) {
+  const hl = halfLife(medication), ka = Math.log(2) / 0.8, ke = Math.log(2) / hl;
+  if (!knownDrug(medication) || !shots.length) return [];
+  // Doses without a milligram number borrow the typical logged dose, so timing still shapes the curve.
+  const known = shots.map((s) => doseNumber(s.label)).filter((d) => d > 0).sort((a, b) => a - b);
+  const typical = known.length ? known[Math.floor(known.length / 2)] : 1;
+  const pts = shots.map((s) => ({ t: dayNum(s.day), dose: doseNumber(s.label) || typical }));
+  const out = [];
+  for (let t = dayNum(from), end = dayNum(to); t <= end && out.length < 200; t += 0.5) {
+    let v = 0;
+    for (const p of pts) { const dt = t - p.t; if (dt >= 0) v += p.dose * (ka / (ka - ke)) * (Math.exp(-ke * dt) - Math.exp(-ka * dt)); }
+    out.push({ t: t - dayNum(from), v });
+  }
+  const max = Math.max(...out.map((p) => p.v), 0);
+  return out.map((p) => ({ t: p.t, v: max ? p.v / max : 0 }));
+}
+
+/**
+ * Which day of the shot week side effects tend to show up, from history days that carry
+ * `shot` and `symptoms`. Needs at least 2 shot weeks with a symptom logged.
+ */
+export function cyclePattern(days) {
+  let start = null; const byDay = Array.from({ length: 7 }, () => ({ n: 0, sick: 0 })); let weeks = 0;
+  for (const d of days) {
+    if (d.shot) { start = d.day; weeks++; }
+    if (!start) continue;
+    const i = Math.round(dayNum(d.day) - dayNum(start));
+    if (i < 0 || i > 6) continue;
+    byDay[i].n++;
+    if (d.symptoms?.nausea || d.symptoms?.["no appetite"] || d.symptoms?.fatigue) byDay[i].sick++;
+  }
+  const sickDays = byDay.map((b, i) => ({ day: i + 1, rate: b.n ? b.sick / b.n : 0, sick: b.sick })).filter((b) => b.sick >= 2 && b.rate >= 0.5);
+  if (weeks < 2 || !sickDays.length) return { weeks, days: [], text: "" };
+  const list = sickDays.map((b) => b.day);
+  const span = list.length === 1 ? `day ${list[0]}` : list.length === 2 ? `days ${list[0]} and ${list[1]}` : `days ${list[0]} to ${list[list.length - 1]}`;
+  return { weeks, days: list, text: `You tend to feel off on ${span} after your shot. Plan easy protein for then.` };
+}
+
+/** Weight trend from [{day, lb}] (any order). */
+export function weightStats(entries, goalLb = 0) {
+  const list = entries.filter((e) => e.lb > 0).slice().sort((a, b) => (a.day < b.day ? -1 : 1));
+  if (!list.length) return null;
+  const first = list[0], last = list[list.length - 1];
+  const lowest = list.reduce((m, e) => (e.lb < m.lb ? e : m), first);
+  const weeks = Math.max(1, (dayNum(last.day) - dayNum(first.day)) / 7);
+  const lost = +(first.lb - last.lb).toFixed(1);
+  // Regain watch: up 3% or more from the lowest point logged in the last 60 days.
+  const recentLow = list.filter((e) => dayNum(last.day) - dayNum(e.day) <= 60).reduce((m, e) => (e.lb < m.lb ? e : m), last);
+  const regain = last.lb >= recentLow.lb * 1.03 && last.day !== recentLow.day;
+  const toGo = goalLb > 0 ? +Math.max(0, last.lb - goalLb).toFixed(1) : null;
+  return { start: first.lb, latest: last.lb, lost, pct: +((lost / first.lb) * 100).toFixed(1), perWeek: list.length > 1 ? +(lost / weeks).toFixed(1) : 0,
+    lowest: lowest.lb, regain, toGo, count: list.length, first: first.day, last: last.day };
+}
+
+/** Days in a row (ending today or yesterday) where protein reached the goal. */
+export function proteinStreak(days, goal) {
+  let n = 0;
+  const list = days.slice().sort((a, b) => (a.day < b.day ? 1 : -1));
+  for (let i = 0; i < list.length; i++) {
+    const hit = list[i].protein_g >= goal;
+    if (i === 0 && !hit) continue; // today isn't over yet
+    if (!hit || (i > 0 && dayNum(list[i - 1].day) - dayNum(list[i].day) !== 1)) break;
+    n++;
+  }
+  return n;
+}
+
+/** Longest run of consecutive protein-goal days in the list. */
+export function bestStreak(days, goal) {
+  let run = 0, best = 0, prev = null;
+  for (const d of days.slice().sort((a, b) => (a.day < b.day ? -1 : 1))) {
+    const next = prev !== null && dayNum(d.day) - prev === 1;
+    run = d.protein_g >= goal ? (next ? run + 1 : 1) : 0;
+    prev = dayNum(d.day); best = Math.max(best, run);
+  }
+  return best;
+}
+
+/** Strength sessions in the 7 days ending on `today`. */
+export const strengthThisWeek = (days, today = localDay()) =>
+  days.filter((d) => dayNum(today) - dayNum(d.day) < 7 && dayNum(today) >= dayNum(d.day)).reduce((s, d) => s + (d.strength || 0), 0);
+
+/** Milestones, earned from history: id, name, how to earn it, line icon. */
+export const BADGES = [
+  ["first-meal", "First meal logged", "Log your first meal", "utensils"],
+  ["first-shot", "First dose logged", "Log your first shot or pill", "syringe"],
+  ["protein-1", "First protein goal", "Reach your protein goal once", "target"],
+  ["streak-3", "3-day streak", "Protein goal 3 days in a row", "flame"],
+  ["streak-7", "7-day streak", "Protein goal 7 days in a row", "trophy"],
+  ["strong-2", "Two strength days", "2 strength sessions in one week", "dumbbell"],
+  ["water-5", "Hydrated", "Water goal on 5 days", "drop"],
+  ["weigh-4", "Four weigh-ins", "Log your weight 4 times", "scale"],
+];
+export function earnedBadges({ days = [], goals = { protein: 100, water: 64 }, weights = 0, meals = 0, today = localDay() }) {
+  const got = new Set();
+  if (meals > 0 || days.some((d) => d.protein_g > 0)) got.add("first-meal");
+  if (days.some((d) => d.shot)) got.add("first-shot");
+  if (days.some((d) => d.protein_g >= goals.protein)) got.add("protein-1");
+  let run = 0, best = 0, prev = null;
+  for (const d of days.slice().sort((a, b) => (a.day < b.day ? -1 : 1))) {
+    const next = prev !== null && dayNum(d.day) - prev === 1;
+    run = d.protein_g >= goals.protein ? (next ? run + 1 : 1) : 0;
+    prev = dayNum(d.day); best = Math.max(best, run);
+  }
+  if (best >= 3) got.add("streak-3");
+  if (best >= 7) got.add("streak-7");
+  for (const d of days) if (strengthThisWeek(days, d.day) >= 2) { got.add("strong-2"); break; }
+  if (days.filter((d) => d.water_oz >= goals.water).length >= 5) got.add("water-5");
+  if (weights >= 4) got.add("weigh-4");
+  return BADGES.filter(([id]) => got.has(id)).map(([id]) => id);
+}
+
+/** One-tap foods that go down easy on queasy or low-appetite days. Typical US label values. */
+export const EASY_PROTEIN = [
+  { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160 },
+  { name: "Greek yogurt cup", protein_g: 16, fiber_g: 0, calories: 120 },
+  { name: "Cottage cheese, ½ cup", protein_g: 13, fiber_g: 0, calories: 100 },
+  { name: "2 boiled eggs", protein_g: 12, fiber_g: 0, calories: 140 },
+  { name: "String cheese", protein_g: 7, fiber_g: 0, calories: 80 },
+  { name: "Bone broth, 1 cup", protein_g: 9, fiber_g: 0, calories: 45 },
+  { name: "Turkey slices, 2 oz", protein_g: 12, fiber_g: 0, calories: 60 },
+  { name: "Protein bar", protein_g: 20, fiber_g: 5, calories: 200 },
+];
+
+/** Day totals, same as the server's, so things saved on the phone add up too. */
+export function dayTotals(meals, logs) {
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const symptoms = {};
+  for (const l of logs) if (l.kind === "symptom") symptoms[l.label] = Math.max(symptoms[l.label] ?? 0, Number(l.amount));
+  const w = logs.filter((l) => l.kind === "weight").map((l) => Number(l.amount));
+  return {
+    protein_g: r1(meals.reduce((s, m) => s + Number(m.protein_g), 0)), fiber_g: r1(meals.reduce((s, m) => s + Number(m.fiber_g), 0)),
+    calories: Math.round(meals.reduce((s, m) => s + Number(m.calories), 0)),
+    water_oz: r1(logs.filter((l) => l.kind === "water").reduce((s, l) => s + Number(l.amount), 0)),
+    shot: logs.some((l) => l.kind === "shot"), strength: logs.filter((l) => l.kind === "strength").length, weight: w.length ? w[w.length - 1] : null, symptoms,
+  };
+}
+
+/** Adds what is saved on the phone (not yet on the server) to the history days. */
+export function mergeDays(days, items) {
+  return days.map((d) => {
+    const mine = items.filter((i) => i.body.day === d.day);
+    if (!mine.length) return { strength: 0, weight: null, ...d };
+    const out = { strength: 0, weight: null, ...d, symptoms: { ...(d.symptoms || {}) } };
+    for (const { path, body: b } of mine) {
+      if (path === "/meals" && b.quick) { out.protein_g += b.quick.protein_g; out.fiber_g += b.quick.fiber_g; out.calories = (out.calories || 0) + b.quick.calories; }
+      else if (b.kind === "water") out.water_oz += b.amount;
+      else if (b.kind === "strength") out.strength++;
+      else if (b.kind === "weight") out.weight = b.amount;
+      else if (b.kind === "shot") { out.shot = true; out.shots = [...(out.shots || []), b.label]; }
+      else if (b.kind === "symptom") out.symptoms[b.label] = Math.max(out.symptoms[b.label] || 0, b.amount);
+    }
+    return out;
+  });
+}
+
+/** Workout types from Apple Health that count as a strength (muscle shield) session. */
+// Only types that are resistance work by definition; mixed cardio types (HIIT, boot camp, barre, cross training) are left out.
+export const STRENGTH_WORKOUTS = new Set(["traditionalStrengthTraining", "functionalStrengthTraining", "strengthTraining", "weightlifting", "calisthenics"]);
+
+/**
+ * What to bring in from Apple Health: the last weight of each day Sately has no weight for, and one
+ * strength session per day Sately has none for. Skips Sately's own writes and anything already imported.
+ */
+export function healthImports({ samples = [], workouts = [], weightDays = [], strengthDays = [], seen = [], own = "com.erlenco.sately" }) {
+  const haveW = new Set(weightDays), haveS = new Set(strengthDays), done = new Set(seen);
+  const byDay = {};
+  for (const s of samples) {
+    if (s.sourceId === own || !(s.value > 20 && s.value < 320)) continue; // kg
+    const day = localDay(new Date(s.startDate));
+    if (haveW.has(day) || done.has(`w:${day}`)) continue;
+    if (!byDay[day] || s.startDate > byDay[day].at) byDay[day] = { at: s.startDate, lb: Math.round(s.value * 2.20462 * 10) / 10 };
+  }
+  const weights = Object.entries(byDay).map(([day, v]) => ({ day, lb: v.lb })).sort((a, b) => (a.day < b.day ? -1 : 1));
+  const sDays = {};
+  for (const w of workouts) {
+    if (!STRENGTH_WORKOUTS.has(w.workoutType) || w.sourceId === own) continue;
+    const day = localDay(new Date(w.startDate));
+    if (haveS.has(day) || done.has(`s:${day}`)) continue;
+    sDays[day] = Math.max(sDays[day] || 0, Math.round((w.duration || 0) / 60));
+  }
+  const strength = Object.entries(sDays).map(([day, minutes]) => ({ day, minutes: Math.max(1, minutes) })).sort((a, b) => (a.day < b.day ? -1 : 1));
+  return { weights, strength };
+}
+
+// "Usuals": meals the person logs again and again, kept on the phone. Favorites first, then most recent.
+const bookKey = (name = "") => String(name).trim().toLowerCase().replace(/\s+/g, " ");
+export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60 } = {}) {
+  const k = bookKey(m?.name);
+  if (!k || EASY_PROTEIN.some((f) => bookKey(f.name) === k)) return book;
+  const old = book[k];
+  if (old && !bump) return book;
+  const next = { ...book, [k]: { name: String(m.name).trim().replace(/\s+/g, " ").slice(0, 80), protein_g: Math.round(+m.protein_g || 0), fiber_g: Math.round(+m.fiber_g || 0), calories: Math.round(+m.calories || 0), n: (old?.n || 0) + (bump ? 1 : 0), last: now, fav: !!old?.fav } };
+  const keys = Object.keys(next);
+  if (keys.length > max) {
+    const drop = keys.filter((x) => !next[x].fav).sort((a, b) => next[a].last - next[b].last).slice(0, keys.length - max);
+    for (const x of drop) delete next[x];
+  }
+  return next;
+}
+export function starMeal(book = {}, name, fav) {
+  const k = bookKey(name);
+  return book[k] ? { ...book, [k]: { ...book[k], fav } } : book;
+}
+export function usuals(book = {}, limit = 8) {
+  return Object.values(book)
+    .sort((a, b) => (b.fav - a.fav) || (a.fav && b.fav ? b.n - a.n : 0) || b.last - a.last)
+    .slice(0, limit);
+}
+export const isStarred = (book = {}, name) => !!book[bookKey(name)]?.fav;
+
+// Open Food Facts product → numbers for one serving (or 100 g when the label has no serving size).
+export function offFood(p, servings = 1) {
+  if (!p) return null;
+  const n = p.nutriments || {};
+  const num = (v) => (v === undefined || v === null || v === "" || isNaN(+v) ? null : +v);
+  const name = [String(p.brands || "").split(",")[0].trim(), String(p.product_name || p.generic_name || "").trim()].filter(Boolean).join(" ").slice(0, 80) || "Scanned food";
+  const sq = num(p.serving_quantity);
+  const keys = { protein_g: "proteins", fiber_g: "fiber", calories: "energy-kcal" };
+  const hasServing = Object.values(keys).some((k) => num(n[`${k}_serving`]) !== null);
+  const has100 = Object.values(keys).some((k) => num(n[`${k}_100g`]) !== null);
+  if (!hasServing && !has100) return { name, per: null };
+  // Per serving when the label gives one, else per 100 g. Each nutrient picks its own source.
+  const bySrv = hasServing || (sq && has100);
+  const per = bySrv ? (p.serving_size ? `1 serving (${p.serving_size})` : sq ? `1 serving (${sq} g)` : "1 serving") : "100 g";
+  const s = Math.max(0.25, Math.min(10, +servings || 1));
+  const out = { name, per, missing: [] };
+  for (const [field, k] of Object.entries(keys)) {
+    const srv = num(n[`${k}_serving`]), h = num(n[`${k}_100g`]);
+    let v = null;
+    if (bySrv) v = srv !== null ? srv : h !== null && sq ? (h * sq) / 100 : null;
+    else v = h;
+    if (v === null) { out.missing.push(field); v = 0; }
+    out[field] = field === "calories" ? Math.round(v * s) : Math.round(v * s * 10) / 10;
+  }
+  return out;
+}
+
+// Progress photos: a small index kept on the phone (the pictures never leave it).
+export function addPhoto(list, p) {
+  const out = (list || []).filter((x) => x.id !== p.id).concat([{ id: p.id, day: p.day, lb: p.lb ?? null }]);
+  return out.sort((a, b) => (a.day === b.day ? (a.id < b.id ? -1 : 1) : a.day < b.day ? -1 : 1)).slice(-200);
+}
+export function dropPhoto(list, id) { return (list || []).filter((x) => x.id !== id); }
+// First and latest photo, and what changed between them.
+export function photoPair(list) {
+  if (!list || list.length < 2) return null;
+  const a = list[0], b = list[list.length - 1];
+  const days = Math.round((new Date(b.day) - new Date(a.day)) / 864e5);
+  const lost = a.lb != null && b.lb != null ? Math.round((a.lb - b.lb) * 10) / 10 : null;
+  return { a, b, days, lost };
+}
+
+// Whole-percent saving of a yearly price against twelve monthly payments (0 when it isn't cheaper).
+export function yearlySaving(monthly, yearly) {
+  const m = Number(monthly), y = Number(yearly);
+  if (!(m > 0) || !(y > 0)) return 0;
+  const pct = Math.floor((1 - y / (m * 12)) * 100);
+  return pct > 0 ? pct : 0;
+}
+
+// A small text-only PDF (US Letter, Helvetica) so the doctor summary can be saved or printed
+// without a PDF library. Lines wrap at the page width and run onto more pages as needed.
+const PDF_MAP = { "–": "-", "—": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "•": "-", "…": "...", "→": "->", "≈": "~", "°": " deg", "·": "-", "\u2713": "v" };
+export function pdfText(s) {
+  return String(s).replace(/[^\x20-\x7e\n]/g, (c) => PDF_MAP[c] ?? (/[ -ÿ]/.test(c) ? c : ""));
+}
+export function textPdf(title, body, opts = {}) {
+  const W = 612, H = 792, M = 56, size = 11, lead = 15, maxChars = opts.width || 92;
+  const wrap = (line) => {
+    const out = []; let cur = "";
+    for (const w of line.split(/ +/)) {
+      if (!cur) cur = w;
+      else if ((cur + " " + w).length <= maxChars) cur += " " + w;
+      else { out.push(cur); cur = w; }
+      while (cur.length > maxChars) { out.push(cur.slice(0, maxChars)); cur = cur.slice(maxChars); }
+    }
+    out.push(cur); return out;
+  };
+  const lines = pdfText(body).split("\n").flatMap(wrap);
+  const perPage = Math.floor((H - 2 * M - 34) / lead);
+  const pages = []; for (let i = 0; i < Math.max(lines.length, 1); i += perPage) pages.push(lines.slice(i, i + perPage));
+  const esc = (t) => t.replace(/[\\()]/g, (c) => "\\" + c);
+  const objs = ["<< /Type /Catalog /Pages 2 0 R >>", null, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"];
+  const kids = [];
+  pages.forEach((pl, i) => {
+    let s = `BT /F2 16 Tf ${M} ${H - M} Td (${esc(pdfText(title))}) Tj ET\n`;
+    s += `BT /F1 ${size} Tf ${lead} TL ${M} ${H - M - 34} Td\n` + pl.map((l) => `(${esc(l)}) Tj T*`).join("\n") + "\nET\n";
+    s += `BT /F1 9 Tf ${M} ${M - 20} Td (${esc(pdfText(opts.footer || ""))}${opts.footer ? " - " : ""}Page ${i + 1} of ${pages.length}) Tj ET\n`;
+    objs.push(`<< /Length ${s.length} >>\nstream\n${s}endstream`);
+    const content = objs.length;
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${content} 0 R >>`);
+    kids.push(`${objs.length} 0 R`);
+  });
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((n) => String(n).padStart(10, "0") + " 00000 n \n").join("");
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return out;
+}
+
+// ---------- Sately 5: the one focus on Today, the shot-week check-in, gentle mode ----------
+/** Easy protein, gentle picks first (cool, soft, small) for queasy or rough days. */
+const GENTLE = ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "Bone broth, 1 cup", "2 boiled eggs"];
+export const gentleFirst = (list) => [...list].sort((a, b) => (GENTLE.includes(b.name) ? 1 : 0) - (GENTLE.includes(a.name) ? 1 : 0) || GENTLE.indexOf(a.name) - GENTLE.indexOf(b.name));
+
+/**
+ * Today's one focus: the first rule that matches (spec 07, section C). Returns
+ * `{ key, text, act }` where act is "shot" | "easy" | "meal" | "strength" | null.
+ * `skip` lists focus keys the setup checklist already covers.
+ */
+export function focusFor({ isToday = true, shotDue = false, shotLogged = false, gentle = false, pillWaitMin = 0, roughDay = false, roughDays = [], dayOfWeek = 0,
+  protein = 0, goal = 0, perMeal = 30, mealsCount = 0, strengthWeek = 0, weekday = 1, hour = 12, skip = [] } = {}) {
+  if (!isToday) return null;
+  const list = [
+    [shotDue && !shotLogged, "shot", "It's shot day. Log it when it's done.", "shot"],
+    // An active pill wait beats any food prompt, so the two cards never disagree (Codex #1).
+    [pillWaitMin > 0, "pill", `${pillWaitMin} min until you can eat. Start with protein after.`, null],
+    [gentle, "gentle", "Go gentle: small, cool, high-protein bites and steady sips.", "easy"],
+    [roughDay, "rough", (() => { const l = roughDays.length ? roughDays : [dayOfWeek].filter(Boolean);
+      return `${l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`} to be harder. Keep easy protein close.`; })(), null],
+    [goal > 0 && protein < goal * 0.25 && hour >= 14 && mealsCount > 0, "low", `You're at ${Math.round(protein)} of ${goal} g. A shake or yogurt gets you 20 to 30 g fast.`, "meal"],
+    [!mealsCount, "first", `Start with protein at your first meal, about ${perMeal} g.`, "meal"],
+    [strengthWeek === 0 && (weekday >= 4 || weekday === 0), "strength", "One short strength session this week protects muscle.", "strength"],
+    [goal > 0 && protein < goal, "left", `${Math.ceil(goal - protein)} g to go. Aim for about ${perMeal} g at your next meal.`, null],
+    [true, "done", "Protein goal reached. Water and an early night are your focus now.", null],
+  ];
+  const hit = list.find(([on, key]) => on && !skip.includes(key));
+  return { key: hit[1], text: hit[2], act: hit[3] };
+}
+
+/** When the shot-week check-in asks: injectables on days 2 to 4 of the shot week (shot day +1 to +3). */
+export const checkinDue = ({ pill = false, dayOfWeek = 0, pillDays = 0, gentleBefore = false }) =>
+  pill ? pillDays <= 14 || gentleBefore : dayOfWeek >= 2 && dayOfWeek <= 4;

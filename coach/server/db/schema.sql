@@ -1,0 +1,162 @@
+-- GLP-1 meal coach schema. Safe to run more than once.
+create extension if not exists pgcrypto;
+
+create table if not exists users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  password_hash text not null,
+  name text not null default '',
+  medication text not null default '',
+  protein_goal integer not null default 100,
+  fiber_goal integer not null default 25,
+  water_goal integer not null default 64,
+  free_checks_left integer not null default 3,
+  subscription_status text not null default 'none',
+  subscription_checked_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists sessions (
+  id text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
+
+-- One row per meal. Photos are never stored: only what the AI read from them.
+create table if not exists meals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  day date not null,
+  name text not null,
+  protein_g numeric(6,1) not null default 0,
+  fiber_g numeric(6,1) not null default 0,
+  calories integer not null default 0,
+  tip text not null default '',
+  source text not null default 'text',
+  created_at timestamptz not null default now()
+);
+create index if not exists meals_user_day_idx on meals (user_id, day);
+
+-- Water (oz), shots (dose as the user typed it) and side effects (0-3).
+create table if not exists logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  day date not null,
+  kind text not null,
+  label text not null default '',
+  amount numeric(6,1) not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists logs_user_day_idx on logs (user_id, day);
+
+-- Sately 2: goal weight (lb) and where the user is with their medicine (on, tapering, stopped).
+alter table users add column if not exists goal_weight numeric(5,1);
+alter table users add column if not exists med_status text not null default 'on';
+
+-- Sately 4 beta: in-app feedback and the day-3 survey. Private: read only by the team, never shown publicly.
+-- Deleted with the account (on delete cascade).
+create table if not exists feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  kind text not null default 'feedback',
+  app_build text not null default '',
+  screen text not null default '',
+  body text not null default '',
+  answers jsonb,
+  image_jpeg text,
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_created_idx on feedback (created_at desc);
+
+-- Sately 4: the phone sends an id with each meal and log it saves offline, so a retry after a lost
+-- answer never logs the same thing twice.
+alter table meals add column if not exists client_id text;
+alter table logs add column if not exists client_id text;
+create unique index if not exists meals_user_client_idx on meals (user_id, client_id) where client_id is not null;
+create unique index if not exists logs_user_client_idx on logs (user_id, client_id) where client_id is not null;
+
+-- Platform: limits on logins, signups and AI calls (fixed time windows). Rows older than a day are removed as they go.
+create table if not exists rate_limits (
+  key text not null,
+  window_start timestamptz not null,
+  hits integer not null default 0,
+  primary key (key, window_start)
+);
+
+-- Platform: one row per AI call, for cost limits, error alerts and the coach-quality numbers. No photos or text, only counts.
+create table if not exists ai_calls (
+  id bigserial primary key,
+  user_id uuid references users(id) on delete set null,
+  kind text not null,
+  model text not null,
+  input_tokens integer not null default 0,
+  output_tokens integer not null default 0,
+  cost_usd numeric(10,5) not null default 0,
+  ms integer not null default 0,
+  ok boolean not null default true,
+  error text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists ai_calls_created_idx on ai_calls (created_at);
+create index if not exists ai_calls_user_created_idx on ai_calls (user_id, created_at);
+
+-- Platform: product analytics, first party (no third-party SDK, no ad ids, no IP addresses).
+-- anon_id is a random id the phone makes on first launch, so steps before signup can be counted.
+create table if not exists events (
+  id bigserial primary key,
+  anon_id text not null,
+  user_id uuid references users(id) on delete cascade,
+  name text not null,
+  props jsonb,
+  app_build text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists events_name_created_idx on events (name, created_at);
+create index if not exists events_anon_idx on events (anon_id);
+create index if not exists events_user_created_idx on events (user_id, created_at);
+
+-- Weekly coach evaluation scores (cron/eval). Scores and failed check names only, never model output.
+create table if not exists eval_runs (
+  id bigserial primary key,
+  model text not null,
+  cases int not null,
+  passed int not null,
+  safety numeric(5,4) not null,
+  accuracy numeric(5,4) not null,
+  errors int not null,
+  p50_ms int not null,
+  p90_ms int not null,
+  usd numeric(10,5) not null default 0,
+  failed jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+create index if not exists eval_runs_created_idx on eval_runs (created_at);
+
+-- Sately 6: honest logging. Where each log came from: read from Apple Health, done in a guided timer, or
+-- marked by hand. Manual marks still show, but don't count as "done" toward streaks.
+alter table logs add column if not exists source text not null default 'manual';
+
+-- Sately 6: the dose interval in days (from the app's schedule), so the widget can show the next dose.
+alter table users add column if not exists dose_every_days integer not null default 7;
+
+-- Sately 6: coach memory. Only what the person types in (likes, foods to avoid, a short note about them).
+-- Shown and editable in the app; deleted with the account.
+create table if not exists coach_prefs (
+  user_id uuid primary key references users(id) on delete cascade,
+  likes text[] not null default '{}',
+  avoid text[] not null default '{}',
+  notes text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+-- Sately 6: the Monday coach note (one per person per week). Deleted with the account.
+create table if not exists insights (
+  id bigserial primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  week_start date not null,
+  body jsonb not null,
+  seen_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (user_id, week_start)
+);
+create index if not exists insights_week_idx on insights (week_start);

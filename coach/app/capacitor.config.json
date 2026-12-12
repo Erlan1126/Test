@@ -1,0 +1,8 @@
+{
+  "appId": "com.erlenco.sately",
+  "appName": "Sately",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  }
+}

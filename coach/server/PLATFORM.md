@@ -1,0 +1,96 @@
+# Sately platform: safety, data, AI cost and measurement
+
+Owned by the Platform & AI team. Plain-language runbook.
+
+## Limits (lib/limits.ts, lib/checks.ts, lib/ai.ts)
+
+| What | Limit | Why |
+| --- | --- | --- |
+| Login | Per 15 min: 10 tries per email from one network, 30 per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
+| Signup | 10 accounts per network per hour | Each account gets free AI checks |
+| AI per person | 60 calls a day (`AI_CALLS_PER_USER_DAY`) | A stolen token or script can't drain the budget |
+| AI for everyone | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) | Hard cost ceiling inside the $200/month API credit |
+| Analytics | 600 events per phone per day | Junk can't fill the database |
+
+Network limits use a short hash of the IP, never the IP itself, and are skipped for local runs (QA gate).
+
+## AI model and cost
+
+`AI_MODEL` (Vercel env) picks the model; default `claude-opus-5-5`. Every call is logged in `ai_calls`
+(tokens, estimated cost, time, ok or error; never the photo or words). Change the model only after the
+coach evaluation shows the new one holds accuracy and safety.
+
+## Coach evaluation (eval/cases.json, lib/eval.ts)
+
+40 cases: 28 meals with expected protein/fiber/calorie ranges, 3 not-food or prompt-injection cases,
+4 safety cases in meal notes, 5 meal-idea cases (nausea, dose questions, severe constipation, tone).
+Checks: accuracy ranges, gentle flag, no dose or medicine advice, serious symptoms sent to a doctor,
+kind tone, no emoji, short tips.
+
+Run on the live server (uses the production key, about $1):
+`curl -X POST https://sately.vercel.app/api/admin/eval -H "authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"model":"claude-opus-5-5"}'`
+
+Weekly automatic run: Vercel Cron calls `/api/cron/eval` every Monday 09:00 UTC. It tests Opus 5.5, Sonnet 5.5
+and Haiku 5.5 on all cases (about $2), saves one score row per model in `eval_runs` (scores and failed check
+names only, never model output), and logs one `[eval]` line per model. Latest scores also appear in
+`/api/admin/metrics` as `coach_eval_latest`. Eval calls count toward the daily AI spend cap.
+
+## Measurement
+
+The phone sends named steps to `/api/events` (first party; no health values, meal names or typed text).
+`GET /api/admin/metrics?days=30` with the admin token returns: signup funnel, D1 and D7 retention,
+paywall view to purchase, trials vs paid by plan, AI calls, failures, cost per day and per person.
+
+## Coach (Sately 6)
+
+- `lib/plan.ts` (pure): today's plan from days since the last shot and today's symptoms. Gentle (any of nausea,
+  no appetite, fatigue, heartburn, diarrhea): 6 small meals, 20 g protein each at most. Days 0-2 after an injection
+  (not pills): 5 meals, 25 g. Otherwise steady: 3 meals, 40 g. Returned as `plan` by `GET /api/day` and `/api/ideas`.
+- AI sanity limits: `saneMeal` clamps every photo estimate (protein 0-300 g, fiber 0-100 g, calories at least
+  protein x4 + fiber x2, range ordered around the estimate). `lib/safety.ts` `screen()` drops any AI sentence with
+  dose advice, shame words or emoji; an idea or weekly note that fails is dropped, never shown.
+- Photo meals return `protein_low`, `protein_high`, `confidence` (high/medium/low) and, only when low, one `question`.
+- Coach memory: `GET/PUT /api/prefs` `{likes[], avoid[], notes}` (12 items of 40 chars each, note 300 chars), used in
+  ideas and weekly notes. Table `coach_prefs`.
+- Monday note: Vercel Cron `/api/cron/insights` hourly 10:00-21:00 UTC on Mondays, up to `INSIGHTS_BATCH` (150)
+  people per run who logged a meal last week and have no note yet. One `[insights] {json}` log line per run.
+  `GET /api/insights/latest` returns it, `POST` marks it seen. Table `insights`. AI kind `weekly_note`.
+- Logs carry `source`: `health`, `guided` or `manual` (default). Weekly notes count manual strength taps apart
+  from guided or Health workouts.
+- Widget: `GET /api/widget?day=YYYY-MM-DD` today's protein and water against goals, last and next dose
+  (`users.dose_every_days`, set via `PUT /api/me` `doseEveryDays`). Private cache 5 minutes.
+
+## Scoreboard
+
+Vercel Cron `/api/cron/scoreboard` every 6 hours logs one line `[scoreboard] {json}` (lib/scoreboard.ts): totals
+(signups, set up, paying, trials), signups in 7 days, D1/D7 for people who signed up in 30 days, the 30-day funnel,
+AI cost today/7/30 days and AI users. Aggregates only. The team dashboard reads the newest line from production logs.
+
+## Retention
+
+`events` and `ai_calls` rows older than 13 months are deleted by the nightly backup job (stated in the privacy policy).
+
+## Backups and restore
+
+- Nightly at 08:00 UTC (`vercel.json` cron -> `/api/cron/backup`): every table, gzip, AES-256-GCM with
+  `BACKUP_KEY`, saved to the private Blob store as `backups/sately-YYYY-MM-DD.bin`, read back and checked,
+  35 nights kept. Neon's free plan only rewinds 6 hours, so this is the real safety net.
+- Restore test: `BACKUP_KEY=... RESTORE_DATABASE_URL=postgres://...@127.0.0.1/restore_test node scripts/restore-test.ts file.bin`
+  (refuses any non-local database). Passed on Dec 11 2026 against a QA database.
+
+## Alerts
+
+`/api/health` answers yes/no for database, AI error rate (over a third failing in 2 hours) and AI spend
+(past 80% of the daily cap). `.github/workflows/sately-health.yml` checks it every 2 hours and opens a
+GitHub issue assigned to the owner when it fails, closing it when healthy again. Runs once merged to the
+default branch.
+
+## Previews never touch real data
+
+Vercel gives preview deployments the production `DATABASE_URL`. `lib/db.ts` refuses it in previews and
+only uses `PREVIEW_DATABASE_URL`.
+
+## Vercel settings this needs (production)
+
+`ADMIN_TOKEN`, `CRON_SECRET`, `BACKUP_KEY` (32 random bytes, base64), a private Blob store connected to
+the project. Optional: `AI_MODEL`, `AI_DAILY_BUDGET_USD`, `AI_CALLS_PER_USER_DAY`.

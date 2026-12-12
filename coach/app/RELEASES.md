@@ -1,0 +1,10 @@
+# Sately releases (TestFlight)
+
+## Sately 6 (Dec 12 2026)
+- Honest logging: undo on every quick log, strength counts only with details, remove one session at a time.
+- Guided strength session: 5 moves with easy versions, rest timer, screen stays awake.
+- Today: Monday coach note, shot-week plan line, per-meal protein in the ring label, floating Log meal button.
+- Photo meals: protein range with a confidence word and one optional size question.
+- You: What your coach knows (likes, foods to avoid, a note). Rate Sately.
+- Progress: this week's note, Share my week card (weight change only if you turn it on).
+- Fixes: zoom-out on small text sizes, midnight rollover, offline saves that the server refuses.
