@@ -55,6 +55,10 @@ export const GET = handle(async (req) => {
   const [aiTot] = await q<{ usd: number; users: number }>(
     `select coalesce(round(sum(cost_usd)::numeric, 2), 0)::float as usd, count(distinct user_id)::int as users from ai_calls where created_at > ${since}`);
 
+  const evals = await q(
+    `select distinct on (model) model, created_at, cases, passed, safety::float, accuracy::float, errors, p50_ms, p90_ms, usd::float, failed
+       from eval_runs order by model, created_at desc`);
+
   return {
     window_days: days,
     accounts: acc,
@@ -62,5 +66,6 @@ export const GET = handle(async (req) => {
     retention: { d1: pct(ret.d1, ret.d1_base), d1_people: ret.d1_base, d7: pct(ret.d7, ret.d7_base), d7_people: ret.d7_base },
     paywall: { ...pw, start_rate: pct(pw.started, pw.saw), conversion: pct(pw.bought, pw.saw), plans },
     ai: { total_usd: aiTot.usd, people: aiTot.users, usd_per_person: aiTot.users ? Math.round((100 * aiTot.usd) / aiTot.users) / 100 : 0, by_day: ai },
+    coach_eval_latest: evals,
   };
 });

@@ -114,3 +114,20 @@ create table if not exists events (
 create index if not exists events_name_created_idx on events (name, created_at);
 create index if not exists events_anon_idx on events (anon_id);
 create index if not exists events_user_created_idx on events (user_id, created_at);
+
+-- Weekly coach evaluation scores (cron/eval). Scores and failed check names only, never model output.
+create table if not exists eval_runs (
+  id bigserial primary key,
+  model text not null,
+  cases int not null,
+  passed int not null,
+  safety numeric(5,4) not null,
+  accuracy numeric(5,4) not null,
+  errors int not null,
+  p50_ms int not null,
+  p90_ms int not null,
+  usd numeric(10,5) not null default 0,
+  failed jsonb not null default '[]',
+  created_at timestamptz not null default now()
+);
+create index if not exists eval_runs_created_idx on eval_runs (created_at);
