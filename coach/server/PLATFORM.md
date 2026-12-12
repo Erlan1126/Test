@@ -60,6 +60,12 @@ paywall view to purchase, trials vs paid by plan, AI calls, failures, cost per d
 - Widget: `GET /api/widget?day=YYYY-MM-DD` today's protein and water against goals, last and next dose
   (`users.dose_every_days`, set via `PUT /api/me` `doseEveryDays`). Private cache 5 minutes.
 
+## Scoreboard
+
+Vercel Cron `/api/cron/scoreboard` every 6 hours logs one line `[scoreboard] {json}` (lib/scoreboard.ts): totals
+(signups, set up, paying, trials), signups in 7 days, D1/D7 for people who signed up in 30 days, the 30-day funnel,
+AI cost today/7/30 days and AI users. Aggregates only. The team dashboard reads the newest line from production logs.
+
 ## Retention
 
 `events` and `ai_calls` rows older than 13 months are deleted by the nightly backup job (stated in the privacy policy).
