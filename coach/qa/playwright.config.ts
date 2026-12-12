@@ -3,6 +3,10 @@
 // Postgres, with stand-ins for the AI and the App Store. No production data, no real AI, no real money.
 import { defineConfig, devices } from "@playwright/test";
 
+// The phones run on New York time (timezoneId below). The test helpers that work out "today" run in
+// Node, so Node must use the same zone, or between midnight and 5 AM UTC they ask for the wrong day.
+process.env.TZ = "America/New_York";
+
 const PORT = Number(process.env.QA_SERVER_PORT || 3100);
 // Phone sizes that matter: the smallest still sold (SE), the standard one, and the biggest.
 export const PHONES = {
@@ -27,7 +31,7 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never", outputFolder: "report" }], ["json", { outputFile: "results/results.json" }]],
   use: { trace: "retain-on-failure", screenshot: "only-on-failure", baseURL: "http://localhost:5173" },
   projects: [
-    { name: "journeys", testMatch: /journeys|offline|paywall|sately5/, use: phone("std", "light") },
+    { name: "journeys", testMatch: /journeys|offline|paywall|sately5|zoom/, use: phone("std", "light") },
     { name: "bot", testMatch: /monkey/, use: phone("std", "light") },
     // Edge cases on the smallest phone: big text, hostile input, double taps on slow networks, errors.
     { name: "sweep", testMatch: /sweep/, use: phone("se", "light") },
