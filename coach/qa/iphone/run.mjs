@@ -102,7 +102,9 @@ async function run(udid, device, size) {
     const el = await wd("POST", `${S}/element`, { using: "css selector", value: "[data-qa-tap]" });
     const id = Object.values(el)[0];
     const focused = () => js(`return document.activeElement === document.querySelector("[data-qa-tap]")`);
-    if (!field) { await wd("POST", `${S}/element/${id}/click`, {}); await sleep(1200); return; }
+    // Buttons only move between screens here (the journeys test them); a script click is reliable on every simulator.
+    if (!field) { await js(`document.querySelector("[data-qa-tap]").click()`); await sleep(1200); return; }
+    await js(`window.__qaEv = []; for (const t of ["touchstart", "touchend", "pointerdown", "click", "focus"]) document.addEventListener(t, (e) => window.__qaEv.push(t), true);`);
     // Fields: a finger tap (touch pointer), the way a person taps, so iOS does what it does for real taps (focus zoom).
     try {
       await wd("POST", `${S}/actions`, { actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [
@@ -111,8 +113,8 @@ async function run(udid, device, size) {
       await wd("DELETE", `${S}/actions`).catch(() => {});
     } catch (e) { console.log(`  touch tap failed (${e.message.slice(0, 100)})`); }
     await sleep(1200);
-    if (!(await focused())) { await wd("POST", `${S}/element/${id}/click`, {}); await sleep(1200); }
-    if (!(await focused())) throw new Error(`${what}: tapping the field did not focus it`);
+    if (!(await focused())) { console.log(`  finger tap events: ${(await js("return window.__qaEv.join(',')")) || "none"}; trying element click`); await wd("POST", `${S}/element/${id}/click`, {}).catch((e) => console.log("  element click: " + e.message.slice(0, 120))); await sleep(1200); }
+    if (!(await focused())) throw new Error(`${what}: tapping the field did not focus it (events: ${(await js("return window.__qaEv.join(',')")) || "none"})`);
 
   };
   const check = async (name) => {
