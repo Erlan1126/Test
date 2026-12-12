@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Codemagic step: make Sately's creator gift codes through the App Store Connect API.
 One offer code on the yearly plan, "Creator year": one free year, replaces the 1-week trial,
-for new and lapsed subscribers. Then one batch of 50 one-time codes (expire in about 6 months).
+for new and lapsed subscribers. Then one batch of 500 one-time codes (Apple's minimum; about 6 months).
+Apple only makes codes once the app and the yearly plan are approved (409 OFFER_CODE_APP_STATE_INVALID before).
 Safe to run again: it reuses the offer and the batch and just prints the codes.
 The codes are printed between CODES-BEGIN and CODES-END (the build log is private to the account)."""
 import csv, io, json, os, sys, time, datetime
@@ -15,7 +16,7 @@ exec(compile(src, "push-listing-helpers", "exec"), ns)
 call, S, API, token, L, BUNDLE = ns["call"], ns["S"], ns["API"], ns["token"], ns["L"], ns["BUNDLE"]
 
 OFFER_NAME = "Creator year"
-COUNT = int(os.environ.get("OFFER_CODE_COUNT", "50"))
+COUNT = int(os.environ.get("OFFER_CODE_COUNT", "500"))  # Apple: one-time batches are 500 to 25,000; we hand out 50, the rest just expire
 EXPIRES = (datetime.date.today() + datetime.timedelta(days=175)).isoformat()
 
 

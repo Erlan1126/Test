@@ -111,14 +111,14 @@ workflows:
           python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
           python3 testflight-beta.py
   sately-offer-codes:
-    name: Sately creator gift codes (one free year, 50 one-time codes)
+    name: Sately creator gift codes (one free year, one-time codes; run after Apple approves 1.0)
     max_build_duration: 20
     instance_type: mac_mini_m2
     working_directory: coach/store
     integrations:
       app_store_connect: App Store Connect key
     scripts:
-      - name: Make the offer code and 50 one-time codes (printed in the log)
+      - name: Make the offer code and one-time codes (printed in the log)
         script: |
           python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
           python3 offer-codes.py
