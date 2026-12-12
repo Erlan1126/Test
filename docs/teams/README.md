@@ -1,0 +1,67 @@
+# Team registry
+
+Every venture's AI team, run by the [AI team standard](../playbooks/ai-team-standard/SKILL.md). The Lead thread of each venture keeps its row current; the Sunday retro checks it. Metrics come from real sources with a date; "not measured" is better than a guess.
+
+Last updated: Dec 12 2026.
+
+## Active
+
+### Sately (Erlan & Co., main goal until about Jan 10 2027)
+
+- **Lead:** Coding thread "Build an AI subscription app for social audiences".
+- **Roles:** Build = Coding; Review = Design ("Make Sately look premium and polished") and QA ("Make Sately bug-free before every release"); Platform & AI ("Make Sately's data and AI coach trustworthy") reviews server and coach; Growth = "Plan how Sately gets its first users"; Codex = second-model reviewer.
+- **Gates:** `sately-release-gate` playbook. G2 = GitHub "Sately release gate" (web checks + real iPhone Simulator check); G3 = Design sign-off on the exact commit; Codemagic refuses builds without the green check.
+- **Lessons:** `docs/sately/LESSONS.md` (reference format; QA bumps Held at each PASS).
+- **Golden set:** QA gate tests (each escape adds one); coach eval (weekly, Mondays 09:00 UTC, Platform).
+- **Venture metric:** paying subscribers (launch target Jan 12 2027). Before launch: TestFlight beta testers active weekly.
+
+| Team | Owns this number | Now |
+| --- | --- | --- |
+| Coding | First-pass rate of candidates through the gate | not measured; from RELEASES.md at first retro |
+| Design | Fix items per candidate (falling) | not measured |
+| QA | Escapes: bugs reaching TestFlight or Alejandro | 2 slipped on Dec 12 (L4, L8 in LESSONS.md) |
+| Platform & AI | Coach eval score; AI cost per active user per day (cap $15/day total) | see `coach/server/PLATFORM.md` |
+| Growth | Beta signups, then trial-to-paid | not measured |
+
+### Walter & Bruce (2 posts a day)
+
+- **Lead:** the W&B production thread; charter on Alejandro's Mac at `~/Desktop/Walter And Bruce/TEAMS/TEAMS.md`.
+- **Roles:** Research, Script, Visuals, Production (Build), QA (Review, never the producer), Growth. Codex reviews scripts and finals.
+- **Gates:** `wb-episode-pipeline` playbook. G2 = `qa-gate.js <EP>` (script check, every-frame scan, voice, sync, cover); G3 = independent review naming the sha256; the uploader refuses any video without a PASS stamp.
+- **Lessons:** `TEAMS/LESSONS.md` on the Mac (master; gate FAILs append automatically), mirror `/mnt/project-files/walter-bruce/teams/LESSONS.md`. Scripts open with `Lessons applied:` from EP129.
+- **Research:** scheduled "W&B weekly research", Saturdays 1:47 PM ET, writes `/mnt/project-files/walter-bruce/research/week-<date>.md`.
+- **Venture metric:** follows per 1,000 views (the January head-to-head metric against Gary).
+
+| Team | Owns this number | Now |
+| --- | --- | --- |
+| Research | Share of episodes beating the channel median at 48 h | week of Dec 12: best EP119 (IG 2,004), worst EP112 (IG 187) |
+| Script | Codex FIX verdicts per script (falling) | EP125-128: FIX on all four |
+| Visuals + Production | Frame-scan fails per final (falling) | not measured |
+| QA | Escapes: problems found after upload | Dec 12: EP118-124 ending cross-fade, EP119/120/123 transitions |
+| Growth | Follows per 1,000 views | not measured; baseline due at first retro |
+
+### Gary (experiment through Jan 31 2027)
+
+- **Lead:** the Gary episode thread (playbook: the `gary-episode` account skill).
+- **Roles:** Build makes and posts; Review = a fresh pass on the script and final before posting.
+- **Gates:** G2 = the episode skill's own checks; G3 = fresh review before the 7 PM and 9 PM ET posts.
+- **Lessons:** [lessons/gary.md](lessons/gary.md).
+- **Venture metric:** follows per 1,000 views (same as W&B, so the test is fair).
+
+## On paper only (paused or waiting)
+
+These follow the same standard the day they restart. Lessons from their past audits are in [KNOWLEDGE.md](KNOWLEDGE.md).
+
+| Venture | Status | Metric when active | Gates when active |
+| --- | --- | --- | --- |
+| Orvessa AI | Waits for January (Erlan rename and sales) | Paying offices (target 2 by Mar 1 2027) | Hosted web app: tests + Review before each customer demo |
+| Skyrise (Big Bruce Studios) | Paused by Alejandro, Dec 10 | Day-1 retention, gate 35% | Automated bug hunt + stranger playtest, then Review |
+| Lumen Rush (Big Bruce Studios) | Paused | Day-1 retention; premium unlock rate | Same |
+| Buildaroo (Big Bruce Studios) | Paused | Day-1 retention | Same; nothing ships incomplete |
+
+Not part of this system: Scam Shield (vaulted).
+
+## The coordinator (Big Terminal)
+
+- **Owns:** the weekly retro, this registry, `KNOWLEDGE.md`, and the playbooks folder.
+- **Metric:** times Alejandro has to ask for the same fix twice, or send "make it better" (target: zero). Each one is logged as a Process lesson in the venture's file.

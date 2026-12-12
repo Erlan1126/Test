@@ -1,0 +1,25 @@
+# Keeps the AI team system honest: playbooks well formed, lessons rows carry a real change,
+# IDs unique, links not broken. See docs/playbooks/ai-team-standard/SKILL.md.
+name: Team docs check
+
+on:
+  pull_request:
+    paths: ['docs/playbooks/**', 'docs/teams/**', 'docs/sately/LESSONS.md', 'scripts/teams/**', '.github/workflows/team-docs.yml']
+  push:
+    branches: [main]
+    paths: ['docs/playbooks/**', 'docs/teams/**', 'docs/sately/LESSONS.md', 'scripts/teams/**', '.github/workflows/team-docs.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/teams/check-docs.mjs
