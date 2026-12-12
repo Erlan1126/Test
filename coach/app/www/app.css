@@ -634,3 +634,6 @@ html[data-big-type] .note-rows dd{margin-bottom:var(--s2)}
 @media (prefers-reduced-motion:reduce){.range.swap{animation:none}}
 /* weekly share preview */
 .share-week .preview{display:block;width:100%;max-width:280px;margin:0 auto var(--s4);border-radius:var(--r-xl);box-shadow:var(--shadow-float);aspect-ratio:9/16;background:#0B0B0F}
+/* review of 47c4566: user words and answers keep their own case */
+.clarify .chip,.chips.editable .chip{text-transform:none}
+.range-row .pill,.range+.pill{margin-left:0}
