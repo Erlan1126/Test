@@ -583,3 +583,23 @@ export function focusFor({ isToday = true, shotDue = false, shotLogged = false, 
 /** When the shot-week check-in asks: injectables on days 2 to 4 of the shot week (shot day +1 to +3). */
 export const checkinDue = ({ pill = false, dayOfWeek = 0, pillDays = 0, gentleBefore = false }) =>
   pill ? pillDays <= 14 || gentleBefore : dayOfWeek >= 2 && dayOfWeek <= 4;
+
+/**
+ * What the Home Screen widget shows (spec 08), written by the app each time Today changes.
+ * The widget reads it from the shared keychain and works the day labels out itself, so it
+ * stays right after midnight without the app. No medicine name, ever: the widget is on view.
+ */
+export function widgetSnapshot({ day, protein = 0, goal = 0, pill = false, stopped = false, lastDoseDay = null, nextDoseDay = null, doseLoggedToday = false, gentle = false, now = Date.now() }) {
+  return {
+    v: 1,
+    day,
+    proteinG: Math.max(0, Math.round(protein)),
+    proteinGoalG: Math.max(0, Math.round(goal)),
+    doseKind: stopped ? "none" : pill ? "pill" : "shot",
+    lastDoseDay: stopped ? null : lastDoseDay || null,
+    nextDoseDay: stopped || pill ? null : nextDoseDay || null,
+    doseLoggedToday: !stopped && !!doseLoggedToday,
+    gentle: !!gentle,
+    updatedAt: now,
+  };
+}

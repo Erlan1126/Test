@@ -1,5 +1,9 @@
 # Sately releases (TestFlight)
 
+## Sately 6.2 (Dec 12 2026)
+- Log meal now sits in the tab bar on every tab, as a round camera button. It never covers anything and never hides while you scroll.
+- VoiceOver reads it as "Log a meal".
+
 ## Sately 6.1 (Dec 12 2026)
 - Check-in: quick taps between Fine, Queasy and Rough always end on the last one you picked, with nothing left behind.
 - Today: the per-meal protein hint sits on its own line inside the ring.

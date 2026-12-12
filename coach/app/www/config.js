@@ -6,4 +6,6 @@ window.APP_CONFIG = {
   rcKey: "appl_ynHDTeonFUBdZBKlFFxNuZvutSR",
   site: "https://sately.vercel.app",
   price: "$9.99/month",
+  // The iPhone build has the Home Screen widget (spec 08), so Today's setup list offers it.
+  widget: true,
 };
