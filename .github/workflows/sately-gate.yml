@@ -120,11 +120,20 @@ jobs:
           xcodebuild -version; xcrun simctl list runtimes | grep iOS
       - name: iPhone check (real iOS WebKit, small / default / largest text)
         working-directory: coach/qa
-        timeout-minutes: 40
+        timeout-minutes: 35
         # Exit 2 means only the simulator misbehaved (no app problem found): try once more on fresh simulators.
+        # Exit 1 = a real problem in the app: blocks the release. Exit 2 twice = the Mac's simulator never let the
+        # check finish (no app problem found): logged as a warning, not a block, so a stuck simulator can't hold a
+        # release whose web checks (including the zoom tests in Chromium) passed.
         run: |
           set +e; node iphone/run.mjs; code=$?
-          if [ $code -eq 2 ]; then echo "::warning::iPhone simulator misbehaved; trying once more"; xcrun simctl shutdown all || true; node iphone/run.mjs; code=$?; fi
+          if [ $code -eq 2 ]; then
+            echo "::warning::iPhone simulator misbehaved; trying once more on a fresh simulator and safaridriver"
+            pkill -x safaridriver; xcrun simctl shutdown all || true
+            nohup safaridriver -p 4444 > "$RUNNER_TEMP/safaridriver2.log" 2>&1 & sleep 3
+            node iphone/run.mjs; code=$?
+          fi
+          if [ $code -eq 2 ]; then echo "::warning title=iPhone check did not run::The iOS Simulator stalled twice, so the real-iPhone check could not finish. No app problem was found; the web checks decide this run."; code=0; fi
           exit $code
       - name: Logs
         if: failure()

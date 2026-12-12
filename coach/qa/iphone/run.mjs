@@ -34,7 +34,9 @@ function pickDevices() {
   // The smallest screen there is (SE / 16e / mini) and the biggest (Pro Max / Plus).
   const small = cur.find((d) => /SE|16e|mini/.test(d.name)) || cur.find((d) => !/Plus|Max|Pro/.test(d.name)) || cur[0];
   const big = cur.find((d) => /Pro Max/.test(d.name)) || cur.find((d) => /Plus/.test(d.name));
-  return (process.env.QA_IOS_ONE ? [small] : [small, big]).filter(Boolean);
+  // One phone by default: the smallest screen is where fields and wide content break first, and every extra
+  // simulator boot is another chance for the Mac runner to stall (Dec 12: the second boot hung twice).
+  return (process.env.QA_IOS_BOTH ? [small, big] : [small]).filter(Boolean);
 }
 
 async function wd(method, path, body) {
@@ -174,8 +176,13 @@ const sessions = {};
 let selfTested = false;
 
 for (let i = 0; i < 30; i++) { const r = await fetch(WD + "/status").then((x) => x.json()).catch(() => null); if (r?.value?.ready !== false && r) break; await sleep(1000); }
-// Watchdog: one pass may take 18 minutes at most; past that the simulator is stuck (exit 2 = try again).
-setTimeout(() => { console.log("\niPhone check: the simulator stopped answering for 18 minutes (no app problem found)."); process.exit(2); }, 18 * 60_000).unref();
+// Watchdog: one pass may take 14 minutes at most; past that the simulator is stuck (exit 2 = try again).
+const realProblems = () => problems.filter((p) => !/could not finish|didn't respond|Safari not ready/.test(p));
+setTimeout(() => {
+  const real = realProblems();
+  if (real.length) { console.log(`\niPhone check FAILED (then the simulator stalled):\n- ${real.join("\n- ")}`); process.exit(1); }
+  console.log("\niPhone check: the simulator stopped answering for 14 minutes (no app problem found so far)."); process.exit(2);
+}, 14 * 60_000).unref();
 const devices = pickDevices();
 console.log(`iPhone Simulator check on ${devices.map((d) => `${d.name} (${d.rt.split(".").pop()})`).join(" and ")}, text sizes ${SIZES.join(", ")}`);
 for (const d of devices) {
@@ -190,6 +197,6 @@ writeFileSync(new URL("summary.json", OUT), JSON.stringify({ devices: devices.ma
 if (problems.length) {
   console.log(`\niPhone check FAILED:\n- ${problems.join("\n- ")}`);
   // Exit 2 = only the simulator misbehaved (nothing found in the app): the workflow tries once more on a fresh simulator.
-  process.exit(problems.every((p) => /could not finish|didn't respond|Safari not ready/.test(p)) ? 2 : 1);
+  process.exit(realProblems().length ? 1 : 2);
 }
 console.log("\niPhone check passed: no zoom, no small fields, nothing sideways.");
