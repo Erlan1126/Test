@@ -124,6 +124,7 @@ workflows:
           python3 offer-codes.py
     artifacts:
       - offer-codes.txt
+      - coach/store/offer-codes.txt
   sately-store-listing:
     name: Sately App Store listing (text, screenshots, age rating, price)
     max_build_duration: 15
