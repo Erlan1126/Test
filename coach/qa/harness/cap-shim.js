@@ -115,6 +115,11 @@
       },
     },
     App: { async addListener() { return { remove() {} }; }, async getInfo() { return { version: "qa", build: "qa" }; } },
+    // Home Screen widget bridge (Sately 6.3): records what the app hands the widget.
+    SatelyWidget: {
+      async update(a) { log("SatelyWidget", "update", a); qa.widget = a?.snapshot ?? null; return {}; },
+      async clear() { log("SatelyWidget", "clear", {}); qa.widget = null; return {}; },
+    },
   };
   Plugins.CapacitorBarcodeScanner && (Plugins.Barcode = Plugins.CapacitorBarcodeScanner);
 
