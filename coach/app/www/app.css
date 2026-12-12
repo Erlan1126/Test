@@ -544,3 +544,41 @@ button.is-pressed.is-pressed.is-pressed{background-color:var(--press-bg,var(--pr
 .easy .scroller button{--press-bg:var(--surface-press);--press-scale:.97}
 .seg button[aria-checked=true],.seg button[aria-pressed=true],.seg button.on{--press-bg:var(--surface)}
 @media (prefers-color-scheme:dark){.seg button[aria-checked=true],.seg button[aria-pressed=true],.seg button.on{--press-bg:#636366}}
+
+/* ---------- 17. Sately 6a (spec 10): floating Log meal, undo toast, marked state, strength player, text sizes, range ---------- */
+.fab-log{position:fixed;right:var(--gutter);bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4));width:auto;min-height:52px;padding:0 var(--s5) 0 var(--s4);z-index:11;
+  box-shadow:var(--shadow-float);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity var(--d-fast) var(--ease-out),transform var(--d-fast) var(--ease-out)}
+.fab-log .i{width:20px;height:20px;stroke-width:2}
+.fab-log.in{opacity:1;transform:none;pointer-events:auto}
+.fab-log.in.is-pressed{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.fab-log{transform:none}}
+body:has(.sheet:not([hidden])) .fab-log{opacity:0;pointer-events:none}
+#toast .undo{width:auto;min-height:44px;margin:-12px -10px -12px var(--s2);padding:0 var(--s3);background:none;color:var(--surface);font-size:var(--t-subhead);font-weight:600;text-decoration:underline;text-underline-offset:3px;--press-bg:transparent;--press-scale:1}
+#toast .undo.is-pressed{opacity:.6}
+#toast:has(.undo){pointer-events:auto}
+/* honest logging: tapped without details */
+.tile.marked .i{color:var(--ink-3)}
+.tile.marked .sub,.tile.marked span{color:var(--ink-2)}
+.src{margin-left:auto;font-size:var(--t-footnote);color:var(--ink-2);white-space:nowrap}
+/* strength coach player */
+.panel.player{min-height:92vh;display:flex;flex-direction:column}
+.player .segs{display:flex;gap:4px;margin:0 0 var(--s5)}
+.player .segs i{flex:1;height:4px;border-radius:2px;background:var(--fill-2)}
+.player .segs i.on{background:var(--accent)}
+.player .segs i.now{background:var(--ink)}
+.player h1{margin:var(--s1) 0 var(--s2)}
+.player .how{color:var(--ink-2);margin:0 0 var(--s6)}
+.player .target,.player .rest{font:700 var(--t-num-xl)/1 var(--font-display);font-variant-numeric:tabular-nums;letter-spacing:-.02em;text-align:center;margin:auto 0 var(--s2)}
+.player .target small{font-size:var(--t-title3);font-weight:600;color:var(--ink-2);margin-left:var(--s1)}
+.player .setline{text-align:center;color:var(--ink-2);margin:0 0 auto;padding-bottom:var(--s8)}
+.player .rest-adj{display:flex;justify-content:center;gap:var(--s3);margin:0 0 auto;padding-bottom:var(--s8)}
+.player .links{display:flex;justify-content:space-between;margin-top:var(--s2)}
+.player .summary-card{background:var(--surface);border-radius:var(--r-lg);padding:var(--s4);margin:auto 0 var(--s4)}
+/* photo protein range (6b) */
+.range{font:700 var(--t-title3)/1.2 var(--font-display);font-variant-numeric:tabular-nums}
+.range+.pill{margin-left:var(--s2)}
+/* largest accessibility text sizes: one column tiles, icon-only tabs */
+@media (min-width:0){
+  html[data-big-type] .duo{grid-template-columns:1fr}
+  html[data-big-type] nav#tabs button{font-size:0;gap:0}
+}
