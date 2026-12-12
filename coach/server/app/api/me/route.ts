@@ -13,6 +13,7 @@ const Body = z.object({
   waterGoal: z.number().int().min(16).max(200),
   goalWeight: z.number().min(70).max(700).nullable().optional(),
   medStatus: z.enum(MED_STATUS).optional(),
+  doseEveryDays: z.number().int().min(1).max(31).optional(),
 });
 
 export const OPTIONS = preflight;
@@ -36,4 +37,5 @@ export const PUT = handle(async (req) => {
     [u.id, b.name, b.medication, b.proteinGoal, b.fiberGoal, b.waterGoal]);
   if (b.goalWeight !== undefined) await q("update users set goal_weight = $2 where id = $1", [u.id, b.goalWeight]);
   if (b.medStatus) await q("update users set med_status = $2 where id = $1", [u.id, b.medStatus]);
+  if (b.doseEveryDays) await q("update users set dose_every_days = $2 where id = $1", [u.id, b.doseEveryDays]);
 });

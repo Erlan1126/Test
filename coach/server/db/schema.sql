@@ -131,3 +131,32 @@ create table if not exists eval_runs (
   created_at timestamptz not null default now()
 );
 create index if not exists eval_runs_created_idx on eval_runs (created_at);
+
+-- Sately 6: honest logging. Where each log came from: read from Apple Health, done in a guided timer, or
+-- marked by hand. Manual marks still show, but don't count as "done" toward streaks.
+alter table logs add column if not exists source text not null default 'manual';
+
+-- Sately 6: the dose interval in days (from the app's schedule), so the widget can show the next dose.
+alter table users add column if not exists dose_every_days integer not null default 7;
+
+-- Sately 6: coach memory. Only what the person types in (likes, foods to avoid, a short note about them).
+-- Shown and editable in the app; deleted with the account.
+create table if not exists coach_prefs (
+  user_id uuid primary key references users(id) on delete cascade,
+  likes text[] not null default '{}',
+  avoid text[] not null default '{}',
+  notes text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+-- Sately 6: the Monday coach note (one per person per week). Deleted with the account.
+create table if not exists insights (
+  id bigserial primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  week_start date not null,
+  body jsonb not null,
+  seen_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (user_id, week_start)
+);
+create index if not exists insights_week_idx on insights (week_start);

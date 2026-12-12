@@ -30,18 +30,22 @@ function fakeClaude(body) {
     : body.messages[0].content.filter((c) => c.type === "text").map((c) => c.text).join("\n"))) || "";
   const hasImage = Array.isArray(body.messages?.[0]?.content) && body.messages[0].content.some((c) => c.type === "image");
   let out;
-  if (schema.includes('"ideas"')) {
+  if (schema.includes('"headline"')) {
+    out = { headline: "Protein held steady on 5 of 7 days", win: "You logged meals every day, even on shot days.",
+      watch: "Water dipped below goal after your shot.", focus: "Keep a water bottle next to you on shot day." };
+  } else if (schema.includes('"ideas"')) {
     out = { ideas: [
       { name: "Cottage cheese with pineapple", why: "Cool and mild, easy when nausea shows up.", protein_g: 24, fiber_g: 2, how: "One cup cottage cheese with a few pineapple chunks." },
       { name: "Lentil soup with chicken sausage", why: "Closes most of today's fiber gap.", protein_g: 27, fiber_g: 12, how: "Warm a cup of lentil soup and slice in a cooked chicken sausage." },
       { name: "Protein shake with chia", why: "Sipping is easier than chewing when appetite is low.", protein_g: 30, fiber_g: 6, how: "Ready-to-drink shake plus a tablespoon of chia." },
-    ] };
+    ], safety_note: "" };
   } else {
     const note = /<note>([\s\S]*?)<\/note>/.exec(text)?.[1] || "";
     const notFood = /\b(shoe|keyboard|not food)\b/i.test(note);
     const heavy = /\b(fried|burger|pizza)\b/i.test(note);
     out = notFood ? { is_food: false, name: "", protein_g: 0, fiber_g: 0, calories: 0, tip: "", gentle: true, gentle_note: "" }
-      : hasImage ? { is_food: true, name: "Grilled salmon, quinoa and broccoli", protein_g: 38, fiber_g: 8, calories: 540, tip: "Great protein. Small bites, and stop when you feel full.", gentle: true, gentle_note: "" }
+      : hasImage ? { is_food: true, name: "Grilled salmon, quinoa and broccoli", protein_g: 38, fiber_g: 8, calories: 540, tip: "Great protein. Small bites, and stop when you feel full.", gentle: true, gentle_note: "",
+          protein_low: 32, protein_high: 45, confidence: "medium", question: "" }
       : { is_food: true, name: note ? note.slice(0, 60).replace(/^./, (c) => c.toUpperCase()) : "Meal", protein_g: heavy ? 22 : 31, fiber_g: heavy ? 2 : 6, calories: heavy ? 820 : 430,
           tip: "Add a side of greens for fiber.", gentle: !heavy, gentle_note: heavy ? "Fried and large, which can bring on nausea. Try a grilled version." : "" };
   }
