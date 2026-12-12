@@ -45,7 +45,7 @@ function fakeClaude(body) {
     const heavy = /\b(fried|burger|pizza)\b/i.test(note);
     out = notFood ? { is_food: false, name: "", protein_g: 0, fiber_g: 0, calories: 0, tip: "", gentle: true, gentle_note: "" }
       : hasImage ? { is_food: true, name: "Grilled salmon, quinoa and broccoli", protein_g: 38, fiber_g: 8, calories: 540, tip: "Great protein. Small bites, and stop when you feel full.", gentle: true, gentle_note: "",
-          protein_low: 32, protein_high: 45, confidence: "medium", question: "" }
+          protein_low: 32, protein_high: 45, confidence: "low", question: "Was the salmon about the size of your palm?" }
       : { is_food: true, name: note ? note.slice(0, 60).replace(/^./, (c) => c.toUpperCase()) : "Meal", protein_g: heavy ? 22 : 31, fiber_g: heavy ? 2 : 6, calories: heavy ? 820 : 430,
           tip: "Add a side of greens for fiber.", gentle: !heavy, gentle_note: heavy ? "Fried and large, which can bring on nausea. Try a grilled version." : "" };
   }

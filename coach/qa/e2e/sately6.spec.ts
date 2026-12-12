@@ -132,3 +132,71 @@ test("Undo on a water tap takes it back on the phone and the server", async ({ a
   await expect(page.locator("#toast")).toContainText(/removed/i);
   await expect.poll(water).toBe(0);
 });
+
+// ---------- Sately 6b ----------
+const api = async (page: Page, path: string) => {
+  const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
+  return (await fetch(`${SERVER}/api${path}`, { headers: { authorization: `Bearer ${token}` } })).json();
+};
+
+test("photo estimate: shows a range and one question; Bigger narrows it and updates the meal", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.locator("#screen").getByRole("button", { name: /your plate|add a meal|snap|log a meal/i }).first().click();
+  await sheet(page).getByRole("button", { name: /take a photo/i }).click();
+  await sheet(page).getByRole("button", { name: /allow|ok|continue/i }).first().click();
+  await expect(page.locator("#m-range")).toHaveText(/about 32 to 45 g protein/i);
+  await expect(sheet(page).locator(".clarify")).toContainText(/palm/i);
+  await sheet(page).getByRole("button", { name: /^bigger$/i }).click();
+  await expect(page.locator("#m-range")).toHaveText(/about 39 to 45 g protein/i);
+  await expect(sheet(page).getByRole("button", { name: /^bigger$/i })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await api(page, `/day?day=${localDay()}`)).meals.map((m) => m.protein_g)).toEqual([42]);
+  await sheet(page).getByRole("button", { name: /^done$/i }).click();
+  await expect(page.locator("#screen")).toContainText(/39 to 45 g protein/i);
+});
+
+test.describe("what your coach knows", () => {
+  const open = async (page: Page) => {
+    await page.locator("#tabs").getByRole("button", { name: /^(me|you)$/i }).click();
+    await page.locator("#coachmem").click();
+    await expect(sheet(page)).toContainText(/what your coach knows/i);
+  };
+  const add = async (page: Page, k: "likes" | "avoid", v: string) => { await page.locator(`#ci-${k}`).fill(v); await page.locator(`#ci-${k}`).press("Enter"); };
+
+  test("duplicates are refused, nothing saves until Save, and Save reaches the server", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await open(page);
+    await add(page, "likes", "Eggs");
+    await add(page, "likes", "eggs");
+    await expect(page.locator("#cg-likes .chip")).toHaveCount(1);
+    await sheet(page).getByRole("button", { name: /^cancel$/i }).last().click();
+    await expect(sheet(page)).toBeHidden();
+    expect((await api(page, "/prefs")).likes ?? [], "Cancel saved something").toEqual([]);
+    await open(page);
+    await expect(page.locator("#cg-likes .chip")).toHaveCount(0);
+    await add(page, "likes", "Eggs");
+    await add(page, "avoid", "Spicy food");
+    await page.locator("#cm-note").fill("x".repeat(280));
+    await expect(page.locator("#cm-count")).toHaveClass(/near/);
+    await page.locator("#cm-save").click();
+    await expect(sheet(page)).toBeHidden();
+    const p = await api(page, "/prefs");
+    expect([p.likes, p.avoid, p.notes.length]).toEqual([["Eggs"], ["Spicy food"], 280]);
+  });
+
+  test("12 is the limit, and Clear everything asks first, then clears", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await open(page);
+    for (let i = 1; i <= 12; i++) await add(page, "likes", `Food ${i}`);
+    await expect(page.locator("#cg-likes .chip")).toHaveCount(12);
+    await expect(page.locator("#ci-likes")).toBeDisabled();
+    await page.locator("#cm-save").click();
+    await expect(sheet(page)).toBeHidden();
+    expect((await api(page, "/prefs")).likes).toHaveLength(12);
+    await open(page);
+    await page.locator("#cm-clear").click();
+    await expect(sheet(page)).toContainText(/clear what your coach knows/i);
+    expect((await api(page, "/prefs")).likes, "nothing cleared before confirming").toHaveLength(12);
+    await page.locator("#cm-yes").click();
+    await expect.poll(async () => (await api(page, "/prefs")).likes).toEqual([]);
+  });
+});
