@@ -5,9 +5,9 @@ name: Sately release gate
 
 on:
   push:
-    paths: ["coach/**", ".github/workflows/sately-gate.yml"]
+    paths: ["coach/**", "docs/sately/**", ".github/workflows/sately-gate.yml"]
   pull_request:
-    paths: ["coach/**", ".github/workflows/sately-gate.yml"]
+    paths: ["coach/**", "docs/sately/**", ".github/workflows/sately-gate.yml"]
   workflow_dispatch:
     inputs:
       update_screenshots:

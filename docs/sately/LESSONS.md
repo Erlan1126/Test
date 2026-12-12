@@ -1,0 +1,52 @@
+# Sately lessons
+
+How the Sately teams get smarter instead of repeating mistakes. **Every thread (Coding, Design, QA,
+Platform & AI, Marketing) reads this file before starting work on Sately.**
+
+## The loop
+
+1. **Log it the day it happens.** Every QA fail, bug that slipped to TestFlight, App Store or Beta App
+   Review rejection, design note from Alejandro, and post or metric result gets one line below, with
+   what changed because of it. Whoever hit it writes it (QA writes gate fails and slipped bugs, Design
+   writes Alejandro's design notes, Marketing writes post and metric results, Coding writes App Store
+   rejections). No line without a change: "noted" isn't a change; a test, a rule, a script or a
+   decision is.
+2. **Apply it.** Every release brief (the candidate message to Design + QA, and its entry in
+   `coach/app/RELEASES.md`) starts with `Lessons applied: L4, L9` (the lessons this release used or
+   was checked against) or `Lessons applied: none new`. The QA gate (`coach/qa/api/lessons.test.mjs`) fails any release after 6.3 without that line,
+   or one that names a lesson not in this file.
+3. **Count it.** At each QA PASS, QA adds 1 to "Held" for every lesson whose fix was in that release
+   and didn't repeat. A repeat resets it to 0 and gets a new line saying why the fix wasn't enough.
+4. **Promote it.** A lesson that holds for **3 releases** moves into the standing playbook:
+   `docs/playbooks/sately-release-gate` (process, testing, release) or
+   `docs/playbooks/premium-design-rules` (look and feel). Mark it "promoted" here and keep the line.
+
+Kinds: **QA fail** (caught by the gate) · **Slipped** (reached TestFlight or Alejandro) · **Review**
+(Apple) · **Design** (Alejandro's design note) · **Metric** (post or product result) · **Process**
+(how we work).
+
+## Lessons
+
+| ID | Date | Kind | What happened | What changed because of it | Held | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| L1 | Dec 10 | Design | Alejandro: v1 "looks like MyFitnessPal", "too simple and boring". | Bold identity pass, then the Sately 4 minimal redesign. | 3+ | promoted (premium-design-rules) |
+| L2 | Dec 11 | Design | Alejandro: our apps look "childish". | No emoji, no mascots, one line-icon set, one accent with meaning. | 3+ | promoted (premium-design-rules) |
+| L3 | Dec 11 | Process | The same AI built and checked its own work. | Separate Design and QA teams; no TestFlight without Design sign-off + green QA gate on the exact commit. | 3+ | promoted (sately-release-gate) |
+| L4 | Dec 12 | Slipped | iPhone zoomed in on fields and couldn't zoom back: text followed the iPhone text size, so fields fell under 16 px at small sizes. Desktop tests couldn't see it. | Fields `max(16px,1rem)`, `maximum-scale=1`; `e2e/zoom.spec.ts` at 14/17 px; real iPhone Simulator check (16e, XS/L/AX5 text) in the gate, with a self-test that puts the bug back. | 2 | active |
+| L5 | Dec 12 | Design | Alejandro: strength "check" with one tap and no effort feels useless. | A check-off must mean something: strength needs type + minutes, shows what was logged, can be removed; undo on quick logs. Tests in `sately6.spec.ts`. | 2 | active |
+| L6 | Dec 12 | Process | Gate failed 8 tests between midnight and 5 AM UTC: Node helpers worked out "today" in UTC, the phones in New York time. | `TZ=America/New_York` in the gate config and workflow. | 3 | promote next |
+| L7 | Dec 12 | QA fail | Photo estimate "Bigger": server updated, Today kept the old number until a redraw. | Any change made from a sheet redraws what's behind it; test checks Today after the sheet closes. | 2 | active |
+| L8 | Dec 12 | Slipped | Fast taps on the check-in (Queasy then Rough) left nausea behind: the app looked up old entries in stale screen data. Then a tap during a save was dropped. | Delete by saved ids; last tap wins (queued, not dropped). Tests hold the network to force the race. Rule: test every quick control with double taps and slow networks. | 2 | active |
+| L9 | Dec 12 | QA fail | The floating Log meal button covered "+ 8 oz", the feeling radios and the Easy protein tiles. | Moved into the tab bar row; gate test scrolls Today and fails if it covers any control or tab. | 1 | active |
+| L10 | Dec 12 | QA fail | The new tab-bar Log meal was `aria-hidden`: VoiceOver users couldn't log a meal from Progress or You. Before that, its label "Log a meal" didn't match the visible "Log meal". | Every primary control must be reachable by VoiceOver and its name must contain its visible text; axe + layout audit on every screen. | 1 | active |
+| L11 | Dec 12 | Review | Beta App Review submission refused: no review contact in App Store Connect. | `testflight-beta.py` reads the review contact from Codemagic env; checked before submitting. | 1 | active |
+| L12 | Dec 12 | Process | Trigger builds sat 40 min and failed: a yaml-only trigger commit never ran the gate. | Trigger commits also touch `coach/` (RELEASES.md); nothing pushed until the build is past the gate step. | 2 | active |
+| L13 | Dec 12 | QA fail | Store screenshots still showed the old look after a redesign. | Listing check compares screenshot and design dates; screenshots remade from the gate's store-shots run after every look change. | 2 | active |
+| L14 | Dec 12 | QA fail | Nightly backup skipped the new coach memory and coach note tables; restore was never tested. | New tables join `lib/backup.ts` TABLES; a real backup-and-restore test runs in every gate. | 1 | active |
+| L15 | Dec 12 | QA fail | Gift-code script printed 500 one-time codes (each a free year) into the build log. | Secrets and codes go to build artifacts, logs print counts only. | 1 | active |
+| L16 | Dec 12 | Process | The new Mac simulator job hung and posted a false release-gate failure twice. | Time limits on every simulator call, one phone instead of two, a retry with fresh simulator + safaridriver; a stalled simulator is a warning, real app problems still block. | 0 | active |
+
+## Promoted
+
+When a lesson is promoted, copy its rule (one or two lines, written as a rule) into the playbook and add
+the lesson ID in brackets, so the playbook says where each rule came from.
