@@ -96,19 +96,24 @@ async function run(udid, device, size) {
   const S = `/session/${sessionId}`;
   const js = (script, args = []) => wd("POST", `${S}/execute/sync`, { script, args });
   const shot = async (name) => writeFileSync(new URL(`${tag}-${name}.png`, OUT), Buffer.from(await wd("GET", `${S}/screenshot`), "base64"));
-  const tap = async (css, re, what) => {
+  const tap = async (css, re, what, field = false) => {
     if (!(await js(MARK, [css, re]))) throw new Error(`${what}: not found on screen`);
     await sleep(300);
     const el = await wd("POST", `${S}/element`, { using: "css selector", value: "[data-qa-tap]" });
     const id = Object.values(el)[0];
-    // A finger tap (touch pointer), the way a person taps, so iOS does what it does for real taps (focus zoom).
+    const focused = () => js(`return document.activeElement === document.querySelector("[data-qa-tap]")`);
+    if (!field) { await wd("POST", `${S}/element/${id}/click`, {}); await sleep(1200); return; }
+    // Fields: a finger tap (touch pointer), the way a person taps, so iOS does what it does for real taps (focus zoom).
     try {
       await wd("POST", `${S}/actions`, { actions: [{ type: "pointer", id: "finger", parameters: { pointerType: "touch" }, actions: [
         { type: "pointerMove", duration: 0, origin: { "element-6066-11e4-a52e-4f735466cecf": id }, x: 0, y: 0 },
         { type: "pointerDown", button: 0 }, { type: "pause", duration: 80 }, { type: "pointerUp", button: 0 }] }] });
       await wd("DELETE", `${S}/actions`).catch(() => {});
-    } catch (e) { console.log(`  touch tap not available (${e.message.slice(0, 120)}), using element click`); await wd("POST", `${S}/element/${id}/click`, {}); }
+    } catch (e) { console.log(`  touch tap failed (${e.message.slice(0, 100)})`); }
     await sleep(1200);
+    if (!(await focused())) { await wd("POST", `${S}/element/${id}/click`, {}); await sleep(1200); }
+    if (!(await focused())) throw new Error(`${what}: tapping the field did not focus it`);
+
   };
   const check = async (name) => {
     await sleep(700);
@@ -120,7 +125,7 @@ async function run(udid, device, size) {
     if (a.scale > 1.01) problems.push(`${where}: the page is zoomed in (scale ${a.scale.toFixed(2)}) and can't be zoomed back in the app`);
     console.log(`  ${name}: ${a.small.length || a.sideways || a.scale > 1.01 ? "PROBLEM" : "ok"} (width ${a.width}, scale ${a.scale})`);
   };
-  const tapField = async (css, re, name) => { await tap(css, re, name); await check(`${name} (field tapped)`); await js("document.activeElement && document.activeElement.blur(); window.scrollTo(0,0);"); await sleep(400); };
+  const tapField = async (css, re, name) => { await tap(css, re, name, true); await check(`${name} (field tapped)`); await js("document.activeElement && document.activeElement.blur(); window.scrollTo(0,0);"); await sleep(400); };
   try {
     console.log(`${device} · text ${size}`);
     await wd("POST", `${S}/url`, { url: APP });
@@ -128,8 +133,21 @@ async function run(udid, device, size) {
     await sleep(1500);
     await check("welcome");
     await tap("button", "get started", "Get started");
+    if (!(await js(`return !!document.getElementById("email")`))) throw new Error("Get started did not open the sign-up form");
     await check("sign up");
     await tapField("input", "email", "sign up email");
+    if (!selfTested) {
+      // Self-test: put the Dec 12 bug back on this page (14 px fields, no maximum-scale) and make sure this check sees the zoom.
+      selfTested = true;
+      await js(`document.querySelector('meta[name=viewport]').setAttribute("content", "width=device-width, initial-scale=1");
+        const st = document.createElement("style"); st.textContent = "input{font-size:14px !important}"; document.head.append(st);`);
+      await tap("input", "email", "self-test field", true); await sleep(1000);
+      const z = await js(`return visualViewport ? visualViewport.scale : 1`);
+      console.log(`  self-test: with the old bug put back, tapping a field zooms to ${z}`);
+      if (!(z > 1.01)) problems.push("self-test: with 14 px fields put back, no zoom was seen, so this check can't catch the zoom bug on this simulator");
+      await wd("POST", `${S}/url`, { url: APP }); await sleep(1500);
+      await tap("button", "get started", "Get started");
+    }
     // Signed in (made through the API, as the journeys already cover the sign-up screens).
     const u = await newUser();
     await js(`localStorage.setItem("CapacitorStorage.token", arguments[0]);`, [u.token]);
@@ -149,6 +167,7 @@ async function run(udid, device, size) {
   }
 }
 const sessions = {};
+let selfTested = false;
 
 for (let i = 0; i < 30; i++) { const r = await fetch(WD + "/status").then((x) => x.json()).catch(() => null); if (r?.value?.ready !== false && r) break; await sleep(1000); }
 const devices = pickDevices();
