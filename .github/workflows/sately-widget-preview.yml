@@ -1,0 +1,27 @@
+name: Sately widget review pictures
+# Renders the Home Screen widget (every state, light and dark, small and medium)
+# on a Mac runner and commits the pictures to coach/app/design/review/widget/
+# so Design can review them in the repo. Run by hand on the candidate branch.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Logic checks and pictures
+        working-directory: coach/app/ios/App/SatelyWidget/Preview
+        run: |
+          swiftc -parse-as-library ../SatelySnapshot.swift ../SatelyWidgetViews.swift render.swift -o "$RUNNER_TEMP/sately-render"
+          "$RUNNER_TEMP/sately-render" "$GITHUB_WORKSPACE/coach/app/design/review/widget"
+      - name: Commit the pictures
+        run: |
+          git config user.name "sately-widget-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coach/app/design/review/widget/*.png
+          git diff --cached --quiet && { echo "No picture changes"; exit 0; }
+          git commit -m "Widget review pictures (rendered on a Mac runner from ${GITHUB_SHA::7})"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
