@@ -1053,7 +1053,7 @@ async function toggleStrengthNow(logs) {
     // Each session has its own Remove, so taking one off never deletes the others (Codex #6).
     const panel = openSheet(`<div class="log-strength"><h1>Strength done</h1>
       <p class="muted">Each session helps keep muscle while the weight comes off.</p>
-      <div class="list">${counted.map((l, i) => `<div class="row-item"><span class="grow1">${esc(strengthText(l))}</span><button class="link danger" data-sdel="${i}" aria-label="Remove ${esc(strengthText(l))}">Remove</button></div>`).join("")}</div>
+      <div class="list">${counted.map((l, i) => `<div class="row-item"><span class="grow1">${esc(strengthText(l))}</span><button class="link danger" data-sdel="${i}" aria-label="Remove session: ${esc(strengthText(l))}">Remove</button></div>`).join("")}</div>
       <div class="actions"><button class="ghost" id="s-more">Log another session</button></div></div>`, "Close");
     panel.querySelectorAll("[data-sdel]").forEach((b) => (b.onclick = guard(async () => {
       try { await removeItem("/logs", counted[+b.dataset.sdel].id); closeSheet(); toast("Session removed"); today(); } catch (e) { fail(e.message); }
