@@ -775,7 +775,7 @@ async function today() {
   const focus = focusFor({ isToday, shotDue: !pill() && !stopped() && week.due, shotLogged: t.shot, gentle, pillWaitMin, roughDay, roughDays: pattern.days, dayOfWeek: week.dayOfWeek,
     protein: t.protein_g, goal: g.protein, perMeal: proteinPerMeal(g.protein), mealsCount: meals.length, strengthWeek: strength, weekday: new Date().getDay(), hour: new Date().getHours(),
     skip: showList && !allDone ? [...(!steps[0].done ? ["first"] : []), ...(steps[1].id === "cl-shot" && !steps[1].done ? ["shot"] : [])] : [] });
-  const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "I did strength"] };
+  const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Start strength"] };
   const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}</p>${focus.act ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
   const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
@@ -960,13 +960,45 @@ async function toggleStrength(logs) {
   if (strengthBusy) return; strengthBusy = true;
   try { await toggleStrengthNow(logs); } finally { strengthBusy = false; }
 }
+/** Strength is a real session now: a short starter routine, how long, and what was worked. One tap no longer counts. */
+const MOVES = [
+  ["Sit to stand", "From a chair, 10 slow reps. Hands on hips when it gets easy."],
+  ["Wall or counter push-up", "8 to 12 reps. Step your feet back to make it harder."],
+  ["Row", "With a band, or a backpack of books, 10 to 12 reps each arm."],
+  ["Hip bridge", "Lying on your back, 12 slow reps, squeeze at the top."],
+];
+const WORKED = [["legs", "Legs"], ["upper", "Upper body"], ["full", "Full body"], ["walk", "Weighted walk"]];
 async function toggleStrengthNow(logs) {
   const mine = logs.filter((l) => l.kind === "strength");
-  try {
-    if (mine.length) { for (const l of mine) await removeItem("/logs", l.id); toast("Strength removed"); }
-    else { const r = await send("/logs", { day: state.day, kind: "strength", amount: 30 }); tap(); saved(r, "Strength logged"); }
-    today();
-  } catch (e) { fail(e.message); }
+  if (mine.length) {
+    const m = mine.reduce((a, l) => a + (+l.amount || 0), 0), what = mine.map((l) => l.label).filter(Boolean).join(", ");
+    const panel = openSheet(`<h1>Strength done</h1>
+      <p class="muted">${m ? `${m} minutes` : "Logged"}${what ? `, ${esc(what)}` : ""}. Each session helps keep muscle while the weight comes off.</p>
+      <div class="actions"><button class="ghost" id="s-del">Remove this session</button></div>`, "Close");
+    panel.querySelector("#s-del").onclick = guard(async () => {
+      try { for (const l of mine) await removeItem("/logs", l.id); closeSheet(); toast("Session removed"); today(); } catch (e) { fail(e.message); }
+    });
+    return;
+  }
+  const panel = openSheet(`<h1>Strength session</h1>
+    <p class="muted">Muscle protects your results on a GLP-1. Two sessions a week is the target; 20 minutes is plenty.</p>
+    <details class="moves"><summary>Starter routine, no gym needed</summary>
+      <ol>${MOVES.map(([n, d]) => `<li><strong>${n}</strong><span class="small muted">${d}</span></li>`).join("")}</ol>
+      <p class="small muted">Two or three rounds. Stop if anything hurts, and ask your doctor before starting if you're unsure.</p></details>
+    <label id="s-min-l">How long</label>${seg("smin", [["10", "10 min"], ["20", "20 min"], ["30", "30 min"], ["45", "45+"]], "")}
+    <label id="s-what-l">What you worked</label>${seg("swhat", WORKED, "")}
+    <div class="actions"><button class="big" id="s-log" disabled>Save session</button></div>`, "Cancel");
+  const btn = panel.querySelector("#s-log");
+  const pick = (n) => panel.querySelector(`input[name="${n}"]:checked`)?.value;
+  panel.addEventListener("change", () => { btn.disabled = !(pick("smin") && pick("swhat")); });
+  btn.onclick = guard(async () => {
+    const min = +pick("smin"), what = WORKED.find(([k]) => k === pick("swhat"))?.[1];
+    if (!min || !what) return fail("Pick how long and what you worked.");
+    try {
+      const r = await send("/logs", { day: state.day, kind: "strength", amount: min, label: what });
+      closeSheet(); tap(); saved(r, `${min} minutes of strength saved`); today();
+    } catch (e) { fail(e.message); }
+  });
 }
 
 function weighIn() {
