@@ -203,6 +203,7 @@ test.describe("what your coach knows", () => {
 
 // The floating "Log meal" must never sit over another control (QA, Dec 12: it covered Fluids "+ 8 oz",
 // so a tap meant for water opened Log meal). Scroll Today in 40 px steps on the small and large phones.
+// Since a6e82a6 it sits in the tab bar row: it must not cover a tab either.
 test.describe("floating Log meal button", () => {
   for (const [name, size] of [["SE", { width: 375, height: 667 }], ["Pro Max", { width: 440, height: 956 }]] as const) {
     test(`never shows over a control while Today scrolls (${name})`, async ({ app: page }) => {
@@ -227,11 +228,16 @@ test.describe("floating Log meal button", () => {
           const shown = fab.classList.contains("in") && cs.visibility !== "hidden" && Number(cs.opacity) > 0.05 && cs.pointerEvents !== "none";
           if (!shown) return { shown: false, over: [] as string[] };
           const f = fab.getBoundingClientRect();
+          // Page content that has scrolled under the tab bar is hidden by it, so only the part above the bar counts.
+          const tabs = document.getElementById("tabs"); const barTop = tabs && !tabs.hidden ? tabs.getBoundingClientRect().top : innerHeight;
+          const overlaps = (el: HTMLElement, clip: number) => { const r = el.getBoundingClientRect(); const v = getComputedStyle(el); const bottom = Math.min(r.bottom, clip);
+            return r.width > 0 && r.height > 0 && v.visibility !== "hidden" && r.left < f.right && r.right > f.left && r.top < f.bottom && bottom > f.top; };
+          const label = (el: HTMLElement) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
+          const tabHits = tabs && !tabs.hidden ? [...tabs.querySelectorAll<HTMLElement>("button, a[href], [role=tab]")].filter((el) => el !== fab && overlaps(el, innerHeight)).map((el) => `tab ${label(el)}`) : [];
           const over = [...document.querySelectorAll<HTMLElement>("#screen button, #screen a[href], #screen input, #screen select, #screen textarea, #screen [role=radio], #screen [role=button], #screen [role=switch]")]
-            .filter((el) => { const r = el.getBoundingClientRect(); const v = getComputedStyle(el);
-              return r.width > 0 && r.height > 0 && v.visibility !== "hidden" && r.left < f.right && r.right > f.left && r.top < f.bottom && r.bottom > f.top; })
-            .map((el) => (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().replace(/\s+/g, " ").slice(0, 40));
-          return { shown: true, over };
+            .filter((el) => overlaps(el, barTop))
+            .map(label);
+          return { shown: true, over: [...tabHits, ...over] };
         });
         seenFab ||= hit.shown;
         expect(hit.over, `at scroll ${pos}px the Log meal button covers: ${hit.over.join(", ")}`).toEqual([]);
