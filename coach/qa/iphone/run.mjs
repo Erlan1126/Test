@@ -76,10 +76,18 @@ const MARK = `const [css, src] = arguments; const re = new RegExp(src, "i");
 const problems = [];
 async function run(udid, device, size) {
   const tag = `${device.replace(/[^A-Za-z0-9]+/g, "-")}-${size}`;
-  try { simctl("shutdown", udid); } catch {}
+  try { execFileSync("xcrun", ["simctl", "shutdown", udid], { stdio: "ignore" }); } catch {}
   simctl("boot", udid); simctl("bootstatus", udid, "-b");
+  // Web Inspector + remote automation on, so safaridriver can attach to Safari on this simulator.
+  for (const k of ["IsEnabled", "RemoteAutomationEnabled"]) simctl("spawn", udid, "defaults", "write", "com.apple.WebInspector", k, "-bool", "true");
   simctl("ui", udid, "content_size", size);
-  const { sessionId } = await session(udid);
+  try { simctl("launch", udid, "com.apple.mobilesafari"); } catch {}
+  await sleep(5000);
+  let sessionId;
+  for (let i = 1; !sessionId; i++) {
+    try { ({ sessionId } = await session(udid)); }
+    catch (e) { if (i >= 3) throw e; console.log(`  Safari not ready yet (${e.message.slice(0, 80)}...), retrying`); await sleep(5000); }
+  }
   const S = `/session/${sessionId}`;
   const js = (script, args = []) => wd("POST", `${S}/execute/sync`, { script, args });
   const shot = async (name) => writeFileSync(new URL(`${tag}-${name}.png`, OUT), Buffer.from(await wd("GET", `${S}/screenshot`), "base64"));
@@ -131,6 +139,7 @@ async function run(udid, device, size) {
   }
 }
 
+for (let i = 0; i < 30; i++) { const r = await fetch(WD + "/status").then((x) => x.json()).catch(() => null); if (r?.value?.ready !== false && r) break; await sleep(1000); }
 const devices = pickDevices();
 console.log(`iPhone Simulator check on ${devices.map((d) => `${d.name} (${d.rt.split(".").pop()})`).join(" and ")}, text sizes ${SIZES.join(", ")}`);
 for (const d of devices) for (const s of SIZES) await run(d.udid, d.name, s);
