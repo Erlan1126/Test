@@ -193,3 +193,12 @@ Result is either **signed off** (commit hash) or a numbered fix list with screen
 6. MacStories, Things 3 review: https://www.macstories.net/reviews/things-3-beauty-and-delight-in-a-task-manager/
 7. Lucide icons, ISC license: https://lucide.dev
 8. Bevel (clean, minimal health app reference): https://apps.apple.com/us/app/bevel-all-in-one-health-app/id6456176249
+
+
+## Sately 6 changes (Dec 12 2026)
+- Actions are **ink**: `--primary` is #0B0B0F light and #FFF dark. Green (`--accent`) is reserved for progress data. Fiber and water have their own bar hues. See specs/09-sately6.md §1 for the full role table.
+- All buttons are capsules. There is one primary per screen. `.small` is grey by default.
+- Press feedback comes through the `is-pressed` class (app.js) plus `:active`, using `--press-bg` and `--press-scale` per control family.
+- Inputs are never under 16px. `touch-action:manipulation` is set everywhere (this fixes the zoom bug).
+- Yes/no habits log with two quick choices (type and minutes), never a bare checkbox.
+- Research: design/research-sately6.md.
