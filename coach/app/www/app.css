@@ -597,3 +597,40 @@ body:has(.fab-log.in) #toast{bottom:calc(var(--safe-bottom) + var(--tabbar) + va
 html[data-big-type] .ring{width:min(240px,70vw);height:min(240px,70vw)}
 html[data-big-type] .ring .mid b{font-size:min(var(--t-num-xl),64px)}
 html[data-big-type] .goal .t{flex-direction:column;align-items:flex-start;gap:2px}
+
+/* ---------- 18. Sately 6b (spec 11) ---------- */
+/* Monday note */
+.note .eyebrow{display:flex;align-items:center;gap:6px}
+.note[data-unseen] .eyebrow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.note-head{font:600 var(--t-title3)/1.25 var(--font-display);margin:var(--s1) 0 var(--s3)}
+.note-rows{display:grid;grid-template-columns:auto 1fr;gap:var(--s2) var(--s4);margin:0}
+.note-rows dt{font-size:var(--t-footnote);color:var(--ink-2);padding-top:2px;white-space:nowrap}
+.note-rows dd{margin:0;font-size:var(--t-subhead);line-height:1.35}
+.note-rows dt:has(+dd:empty),.note-rows dd:empty{display:none}
+.note-actions{display:flex;align-items:center;gap:var(--s4);margin-top:var(--s4)}
+html[data-big-type] .note-rows{grid-template-columns:1fr;gap:2px}
+html[data-big-type] .note-rows dd{margin-bottom:var(--s2)}
+/* shot-aware plan line */
+.plan-line{display:flex;align-items:flex-start;gap:var(--s2);font-size:var(--t-footnote);line-height:1.38;color:var(--ink-2);margin:var(--s4) 0 0;text-align:left}
+.plan-line .i{width:16px;height:16px;stroke-width:2;margin-top:1px;flex:none}
+.plan-line b{color:var(--ink);font-weight:600}
+.plan-line[data-phase=gentle]{background:var(--fill);color:var(--ink);border-radius:var(--r-sm);padding:8px 12px}
+.plan-line[data-phase=steady]{display:none}
+/* coach memory editor */
+.chips.editable .chip{gap:6px;padding-right:10px}
+.chips.editable .chip .i{width:14px;height:14px;stroke-width:2.25;color:var(--ink-2)}
+.chip.flash{background:var(--fill-2);transition:background-color var(--d-fast) var(--ease)}
+.chip-input{min-height:44px;margin-top:var(--s1)}
+.coach-memory textarea{min-height:120px}
+.count{display:block;text-align:right;font-size:var(--t-caption);color:var(--ink-2);margin-top:var(--s1);font-variant-numeric:tabular-nums}
+.count.near{color:var(--warn)}
+/* photo range + clarify */
+.range-row{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);margin:var(--s2) 0}
+.clarify{margin:var(--s4) 0 0}
+.clarify>p{font-size:var(--t-subhead);color:var(--ink-2);margin:0 0 var(--s2)}
+.clarify .chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.clarify .chip[aria-pressed=true]{background:var(--primary);color:var(--on-primary);--press-bg:var(--primary-press)}
+.range.swap{animation:fade var(--d-base) var(--ease-out)}
+@media (prefers-reduced-motion:reduce){.range.swap{animation:none}}
+/* weekly share preview */
+.share-week .preview{display:block;width:100%;max-width:280px;margin:0 auto var(--s4);border-radius:var(--r-xl);box-shadow:var(--shadow-float);aspect-ratio:9/16;background:#0B0B0F}
