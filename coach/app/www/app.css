@@ -582,3 +582,18 @@ body:has(.sheet:not([hidden])) .fab-log{opacity:0;pointer-events:none}
   html[data-big-type] .duo{grid-template-columns:1fr}
   html[data-big-type] nav#tabs button{font-size:0;gap:0}
 }
+/* review of 0ea0079: toast never squeezes or collides with the floating Log meal; the player fills the sheet with actions in thumb reach */
+#toast{width:max-content}
+#toast>span{min-width:0}
+#toast .undo{min-width:44px;white-space:nowrap;flex:none}
+body:has(.fab-log.in) #toast{bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4) + 52px + var(--s3))}
+.panel.player>.pl{display:flex;flex-direction:column;flex:1;min-height:0}
+.player .target,.player .rest{margin-top:auto}
+.player .setline,.player .rest-adj{padding-bottom:0;margin-bottom:auto}
+.player .pl>p.center{margin:auto 0 var(--s2)}
+.player .pl>p.center+.rest{margin-top:0}
+.player .pl>button.big,.player .pl>#p-skip{margin-top:var(--s8)}
+/* largest text sizes: the ring grows with the text, goal headers stack */
+html[data-big-type] .ring{width:min(240px,70vw);height:min(240px,70vw)}
+html[data-big-type] .ring .mid b{font-size:min(var(--t-num-xl),64px)}
+html[data-big-type] .goal .t{flex-direction:column;align-items:flex-start;gap:2px}
