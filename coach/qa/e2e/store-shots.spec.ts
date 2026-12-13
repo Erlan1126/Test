@@ -54,15 +54,26 @@ test("store screenshots", async ({ app: page }) => {
   await page.waitForTimeout(2800); // let any toast go
   await shot(2);
 
-  // Checking a meal: the AI result sheet.
-  await UI.typeMeal(page).click();
-  await UI.allowAi(page).click();
-  await UI.mealText(page).fill("grilled salmon, quinoa and roasted broccoli");
-  await UI.checkIt(page).click();
-  await expect(UI.sheet(page)).toContainText(/protein/i);
+  // 6.6: the Coach. Ask what to eat (real numbers from today), then log dinner by telling it.
+  await page.locator("#tabs").getByRole("button", { name: /^coach$/i }).click();
+  await expect(page.locator("#cmsg")).toBeVisible();
+  const say = async (t: string) => { await page.locator("#cmsg").fill(t); await page.locator("#csend").click(); await expect(page.getByRole("status", { name: /coach is responding/i })).toHaveCount(0, { timeout: 15_000 }); };
+  // Realistic answers for the listing (the stand-in AI is generic); same shape as /api/coach, numbers add up
+  // with Today (49 of 110 g).
+  const answers = [
+    { reply: "You have about 61 g protein to go. A salmon fillet with quinoa and greens covers about 38 g of it, and it's gentle on the stomach.", meal: null },
+    { reply: "Nice choice. I logged salmon, quinoa and broccoli, about 38 g protein. That leaves about 23 g for today.",
+      meal: { id: "00000000-0000-4000-8000-000000000038", name: "Salmon, quinoa and broccoli", protein_g: 38, fiber_g: 7, calories: 560, source: "coach" } },
+  ];
+  await page.route("**/api/coach", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answers.shift()) }));
+  await say("What should I have for dinner?");
+  await say("I had grilled salmon with quinoa and roasted broccoli");
+  await expect(page.locator("#screen .logged").last()).toContainText(/38 g/);
+  await page.locator("#cmsg").blur();
+  await page.waitForTimeout(5300); // Undo goes after 5 s; the receipt keeps Edit
   await shot(3);
-  await UI.closeSheet(page).click();
-  await expect(UI.sheet(page)).toBeHidden();
+  await page.unroute("**/api/coach");
+  await UI.tabToday(page).click();
 
   // Shot day: the site picker remembers where the last one went.
   await UI.logShot(page).click();
@@ -74,7 +85,8 @@ test("store screenshots", async ({ app: page }) => {
   // A rough day: the plan gets gentler.
   await UI.feeling(page, /rough/i).click();
   await expect(page.locator("#screen")).toContainText(/gentle day/i);
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator("#meetx").click().catch(() => {}); // the coach was met in shot 3
+  await page.evaluate(() => window.scrollTo(0, 0)); // Gentle day pill, Rough picked, "about 20 g a meal"
   await page.waitForTimeout(2800);
   await shot(5);
 

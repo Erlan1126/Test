@@ -53,7 +53,7 @@ workflows:
     # Release builds: add a push trigger for this branch only in the release-candidate commit,
     # after Design and QA sign off, and remove it in the next commit. The first script step
     # still refuses to build unless the QA gate passed on that exact commit.
-    # Sately 6.5 built from 3c8a20c (trigger removed in the next commit).
+    # Sately 6.6 built from c704a50 (trigger removed in the next commit).
     integrations:
       app_store_connect: App Store Connect key
     environment:
