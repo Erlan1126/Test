@@ -825,7 +825,7 @@ $("#fab-log").onclick = async () => {
   if (!state.me.access.allowed) return showPaywall();
   if (!(await aiConsent())) return;
   const b64 = await pickImage("camera");
-  if (b64) await sendMeal({ image: b64 }, "Reading your plate"); else snapMeal();
+  if (b64) await sendMeal({ image: b64 }, "Reading your photo"); else snapMeal();
 };
 document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); document.documentElement.classList.toggle("kb-coach", e.target.id === "cmsg"); } });
 document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); if (!document.activeElement?.matches?.("#cmsg")) document.documentElement.classList.remove("kb-coach"); }, 50); });
@@ -1665,7 +1665,7 @@ async function snapMeal() {
   const gated = (fn) => async () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(); if (await aiConsent()) fn(); };
   const photo = (src) => async () => {
     const b64 = native ? await pickImage(src) : await pickFileInBrowser().catch(() => null);
-    if (b64) await sendMeal({ image: b64, ...(src === "photos" ? { library: true } : {}) }, "Reading your plate");
+    if (b64) await sendMeal({ image: b64, ...(src === "photos" ? { library: true } : {}) }, "Reading your photo");
   };
   panel.querySelector("#cam").onclick = gated(photo("camera"));
   panel.querySelector("#lib").onclick = gated(photo("photos"));
@@ -1746,7 +1746,7 @@ async function lookupBarcode(code) {
 
 async function capture(source) {
   const b64 = await pickImage(source);
-  if (b64) await sendMeal({ image: b64 }, "Reading your plate");
+  if (b64) await sendMeal({ image: b64 }, "Reading your photo");
 }
 
 // Camera or photo library → shrunk JPEG as base64 (null if cancelled).
