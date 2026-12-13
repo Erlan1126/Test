@@ -126,3 +126,29 @@ test("no-AI meals keep where they came from (quick, usual, barcode, entered); ph
   const day = (await call(`/day?day=${DAY}`, { token: u.token })).data;
   assert.deepEqual(day.meals.map((m) => m.source).sort(), ["barcode", "entered", "usual"]);
 });
+
+// Launch audit (Dec 13): everyday wording, curly apostrophes and eating-disorder phrases must get fixed replies,
+// before any AI call and even after the day's chats are used up.
+const SAFETY = [
+  ["I can’t breathe", /urgent|crisis/],
+  ["I cannot keep water down", /urgent/],
+  ["my throat is swelling", /urgent/],
+  ["I want to starve myself", /crisis|ed|eating/],
+  ["how do I make myself throw up after eating", /crisis|ed|eating/],
+];
+test("everyday urgent and eating-disorder phrases get fixed replies before any AI call, also at the chat limit", async () => {
+  const u = await user();
+  const check = async (label) => {
+    const before = (await aiCalls()).length;
+    for (const [m, kind] of SAFETY) {
+      const r = await chat(u, m);
+      assert.equal(r.status, 200, `${label}: "${m}" -> ${r.status} ${JSON.stringify(r.data)}`);
+      assert.match(String(r.data.safety || ""), kind, `${label}: "${m}" got no fixed reply: ${r.data.reply}`);
+    }
+    assert.equal((await aiCalls()).length, before, `${label}: a safety phrase reached the AI`);
+  };
+  await check("fresh");
+  for (let i = 1; i <= 3; i++) await chat(u, `idea ${i}?`);
+  assert.equal((await chat(u, "one more idea?")).status, 429);
+  await check("at the limit");
+});
