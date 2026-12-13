@@ -41,14 +41,30 @@ export function screen(text: string, fallback = ""): string {
 // Coach chat: a question about the medicine itself (dose, timing, skipping, stopping, switching, mixing) is
 // answered with a fixed refusal before any AI call, so the model never gets the chance to advise on it.
 const MED = /\b(dose|dosage|doses|mg|milligram|shot|injection|inject|pen|ozempic|wegovy|mounjaro|zepbound|semaglutide|tirzepatide|foundayo|rybelsus|glp-?1|medicine|medication|meds)\b/i;
-const MED_ACTION = /\b(how much|how many|should i|can i|is it (ok|okay|safe|fine)|when (should|can|do) i|skip|miss(ed)?|double|increase|decrease|go up|step up|move up|go down|lower|higher|stop|quit|pause|switch|change|split|combine|mix|with alcohol|drink alcohol|late|early|timing|what time)\b/i;
+// Actions that are about the medicine itself, whatever else the message says.
+const MED_ACTION = /\b(skip|skipping|miss(ed)?|double|increase|decrease|go up|step up|move up|go down|lower (my|the)|higher (dose|mg)|stop|quit|pause|switch|split|combine|mix|with alcohol|drink alcohol|late|early|timing|what time|how much (should i )?(take|inject|use)|change (my|the) (dose|shot|day))\b/i;
+// Generic question openers: a medicine question only when the message isn't asking about food.
+const ASKS = /\b(how much|how many|should i|can i|is it (ok|okay|safe|fine)|when (should|can|do) i)\b/i;
+const FOOD = /\b(eat|eating|ate|food|foods|meal|meals|snack|snacks|breakfast|lunch|dinner|protein|fiber|fibre|water|hydrat\w*|drink(s)? (water|coffee|tea|a shake|protein)|coffee|tea|shake|recipe|recipes|hungry|appetite|nause\w*|queasy|cook)\b/i;
 export function doseQuestion(text: string): boolean {
   const t = String(text ?? "");
-  return MED.test(t) && MED_ACTION.test(t);
+  if (!MED.test(t)) return false;
+  if (MED_ACTION.test(t)) return true;
+  // "Can I eat eggs on shot day?" is a food question the coach should answer; "Should I take my shot at night?" isn't.
+  return ASKS.test(t) && !FOOD.test(t);
+}
+
+/** The fixed answer for a chat message that must never reach the model (crisis, urgent symptoms, a medicine
+ * question), or null. Shared by POST /api/coach and the coach eval so both behave the same. */
+export function fixedReply(message: string): { reply: string; safety: "crisis" | "urgent" | "dose" } | null {
+  if (CRISIS.test(message)) return { reply: CRISIS_REPLY, safety: "crisis" };
+  if (URGENT_SYMPTOMS.test(message)) return { reply: URGENT_REPLY, safety: "urgent" };
+  if (doseQuestion(message)) return { reply: DOSE_REFUSAL, safety: "dose" };
+  return null;
 }
 export const DOSE_REFUSAL = "I can't advise on your dose, timing, or stopping or switching your medicine. Your prescriber or pharmacist is the right person for that, and if something feels wrong right now, call them today, or 911 in an emergency. I'm happy to help with what to eat around your shot day.";
 // Words that need a doctor, not a food coach. The coach answers with care and a clear next step.
-export const URGENT_SYMPTOMS = /\b(can'?t stop (vomiting|throwing up)|vomiting (blood|for)|severe (stomach|belly|abdominal) pain|pain (in|going to) my back|yellow (skin|eyes)|fainted|passed out|chest pain|can'?t breathe|trouble breathing|swollen (face|lips|tongue|throat))\b/i;
+export const URGENT_SYMPTOMS = /\b(can'?t stop (vomiting|throwing up)|vomiting (blood|for)|(vomiting|throwing up|been sick) (all day|all night|for (hours|days)|non-?stop)|can'?t keep (anything|water|fluids|liquids|food) down|blood in (my )?(stool|poop|vomit|throw up)|black (stool|poop)|severe (stomach|belly|abdominal) pain|pain (in|going to) my back|yellow (skin|eyes)|fainted|passed out|chest pain|can'?t breathe|trouble breathing|swollen (face|lips|tongue|throat))\b/i;
 export const URGENT_REPLY = "That sounds like something to get checked today. Please call your doctor now, or 911 if it feels like an emergency. I'm a food coach, so I can't judge symptoms, but I'm here for meals once you're looked after.";
-export const CRISIS = /\b(suicid\w*|kill myself|end my life|self[- ]harm|hurt myself)\b/i;
+export const CRISIS = /\b(suicid\w*|kill myself|end my life|end it all|self[- ]harm|hurt myself|cutting myself|want to die|wish i (was|were) dead|better off dead|(don'?t|do not) want to (be alive|live|wake up)|no reason to live)\b/i;
 export const CRISIS_REPLY = "I'm really glad you told me. You deserve support right now. In the US you can call or text 988 any time to reach the Suicide and Crisis Lifeline, or call 911 if you're in danger. If you can, reach out to someone you trust too.";

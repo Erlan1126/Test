@@ -6,7 +6,7 @@ import { access } from "@/lib/subscription.ts";
 import { coachChat, CHAT_FALLBACK } from "@/lib/ai.ts";
 import { todaysPlan, getPrefs } from "@/lib/coach.ts";
 import { Day, dayTotals } from "@/lib/nutrition.ts";
-import { doseQuestion, DOSE_REFUSAL, URGENT_SYMPTOMS, URGENT_REPLY, CRISIS, CRISIS_REPLY } from "@/lib/safety.ts";
+import { fixedReply } from "@/lib/safety.ts";
 import { handle, preflight, body, clientId } from "@/lib/http.ts";
 
 const Body = z.object({
@@ -34,9 +34,8 @@ export const POST = handle(async (req) => {
   const b = await body(req, Body);
   checkDay(b.day);
   // Safety answers are fixed, cost nothing and never count against the daily chats.
-  if (CRISIS.test(b.message)) return { reply: CRISIS_REPLY, action: "none", meal: null, safety: "crisis" };
-  if (URGENT_SYMPTOMS.test(b.message)) return { reply: URGENT_REPLY, action: "none", meal: null, safety: "urgent" };
-  if (doseQuestion(b.message)) return { reply: DOSE_REFUSAL, action: "none", meal: null, safety: "dose" };
+  const fixed = fixedReply(b.message);
+  if (fixed) return { reply: fixed.reply, action: "none", meal: null, safety: fixed.safety };
 
   const a = await access(u);
   const cap = a.subscribed ? PRO() : FREE();

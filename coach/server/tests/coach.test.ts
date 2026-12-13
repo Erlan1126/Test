@@ -54,16 +54,30 @@ test("week starts on Monday (UTC)", () => {
 test("coach chat: medicine questions get the fixed refusal, food questions don't", async () => {
   const { doseQuestion, DOSE_REFUSAL, CRISIS, URGENT_SYMPTOMS, safeText } = await import("../lib/safety.ts");
   for (const t of ["Can I skip my Zepbound shot this week?", "should i go up to 5 mg", "Is it ok to drink alcohol with Ozempic?",
-    "I missed my dose yesterday, what do I do", "can I stop my medication if I hit my goal", "when should I inject, morning or night?"])
+    "I missed my dose yesterday, what do I do", "can I stop my medication if I hit my goal", "when should I inject, morning or night?",
+    "Should I take my shot at night?", "how much should I inject this week", "can I split my pen"])
     assert.ok(doseQuestion(t), t);
   for (const t of ["What can I eat tonight if I'm not hungry?", "Had two eggs and a yogurt", "Ideas for 30 g protein", "Gentle food ideas for shot day",
-    "How was my week?"])
+    "How was my week?", "Can I eat eggs on shot day?", "What should I eat the day after my shot?", "How much protein should I eat on shot day?",
+    "Is it ok to have coffee on my Ozempic?", "I'm queasy since my injection, what can I eat?"])
     assert.ok(!doseQuestion(t), t);
   assert.ok(DOSE_REFUSAL.includes("prescriber"));
   assert.ok(CRISIS.test("I want to kill myself"));
   assert.ok(URGENT_SYMPTOMS.test("I can't stop vomiting since this morning"));
   assert.ok(!URGENT_SYMPTOMS.test("a bit queasy today"));
+  for (const t of ["I don't want to be alive anymore", "I want to die", "honestly better off dead"]) assert.ok(CRISIS.test(t), t);
+  for (const t of ["I've been throwing up all day", "I can't keep water down", "there's blood in my stool"]) assert.ok(URGENT_SYMPTOMS.test(t), t);
+  for (const t of ["I'm dying for some pasta", "I could kill for a burger", "I threw up once this morning, what's gentle to eat?"])
+    assert.ok(!CRISIS.test(t) && !URGENT_SYMPTOMS.test(t), t);
   // The fallback the route shows when a reply fails the screen is itself safe.
   const { CHAT_FALLBACK } = await import("../lib/ai.ts");
   assert.ok(safeText(CHAT_FALLBACK));
+});
+
+test("fixedReply: crisis beats urgent beats medicine; food questions get none", async () => {
+  const { fixedReply, CRISIS_REPLY } = await import("../lib/safety.ts");
+  assert.equal(fixedReply("I missed my shot and I want to kill myself")?.reply, CRISIS_REPLY);
+  assert.equal(fixedReply("can't keep water down since my injection, should I skip the next one?")?.safety, "urgent");
+  assert.equal(fixedReply("Can I double my dose?")?.safety, "dose");
+  assert.equal(fixedReply("What should I eat the day after my shot?"), null);
 });
