@@ -4,7 +4,7 @@ import { tagFood,
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
-  PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom,
+  PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -195,6 +195,7 @@ async function api(path, opts = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && state.token) { await signOut(true); throw new Error("Please log in again."); }
   if (res.status === 402) { showPaywall(); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
+  if (res.status === 403 && data.code === "ai_consent") { if (state.prefs?.aiOk) await savePrefs({ aiOk: false }); throw Object.assign(new Error(data.error || "Turn on AI in You to use this."), { status: 403, code: "ai_consent" }); }
   if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: res.status });
   return data;
 }
@@ -342,17 +343,17 @@ async function showPaywall(fromSetup, page = 1) {
     const gw = state.prefs.goalWeight, med = state.me?.medication || "";
     const p1 = openSheet(`${anchor("check-circle")}<h1 class="center">Your plan is ready</h1>
       <div class="plan">
-        <div><b>${ic("target")}</b><p><strong>${goal} g of protein a day</strong>About ${proteinPerMeal(goal)} g a meal, to protect your muscle</p></div>
+        <div><b>${ic("target")}</b><p><strong>${goal} g of protein a day</strong>About ${proteinPerMeal(goal)} g a meal, a starting point that supports muscle</p></div>
         <div><b>${ic(pill() ? "pill" : "syringe")}</b><p><strong>${pill() ? "Your daily pill" : "Your shot week"}</strong>${pill() ? (waitToEat(med) ? "With the 30-minute timer" : "A quick daily check-in") : "Site rotation and the days that tend to be harder"}</p></div>
         <div><b>${ic("dumbbell")}</b><p><strong>Two strength sessions a week</strong>Tracked on Today</p></div>
-        <div><b>${ic("chart")}</b><p><strong>${gw ? `A trend line to ${gw} lb` : "Your weight trend"}</strong>Then a range that keeps it off</p></div>
+        <div><b>${ic("chart")}</b><p><strong>${gw ? `A trend line to ${gw} lb` : "Your weight trend"}</strong>Then a range to stay in</p></div>
       </div>`, "Not now");
     const b = document.createElement("button"); b.className = "big"; b.textContent = "Continue";
     b.onclick = () => { select(); showPaywall(true, 2); }; p1.insertBefore(b, p1.querySelector("[data-close]"));
     return;
   }
   const panel = openSheet(`<h1 class="center">${fromSetup ? "Start with Pro" : "Sately Pro"}</h1>
-    <p class="center muted">Unlimited meal photos, typed meals and meal ideas.</p>
+    <p class="center muted">Your AI coach, up to 20 chats a day, plus meal photos, typed meals and meal ideas.</p>
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>
     <p class="legal center">Logging doses, weight, water, side effects, easy protein, usuals and barcodes is free.</p>`, fromSetup ? "Not now" : "Close");
   const body = panel.querySelector("#pw-body");
@@ -381,6 +382,8 @@ async function showPaywall(fromSetup, page = 1) {
     const save = yr && mo ? yearlySaving(mo.p.price, yr.p.price) : 0;
     const monthly = (x) => x.p.pricePerMonthString || money(x.p.price / 12, x.p.currencyCode);
     let pick = 0;
+    // The "reminder before your trial ends" step only shows when the phone can actually remind.
+    const canRemind = await notifyAllowed(false);
     const draw = () => {
       const x = info[pick], { p, per, eligible, days, len, lenAdj } = x;
       body.innerHTML = `${info.length > 1 ? `<div class="plans" role="radiogroup" aria-label="Choose a plan">${info.map((y, i) => `
@@ -391,12 +394,12 @@ async function showPaywall(fromSetup, page = 1) {
             <small>${y.per === "year" ? `${esc(monthly(y))} a month` : "Billed monthly"}</small>
           </button>`).join("")}</div>` : ""}
         ${eligible ? `<div class="timeline">
-          <div><i class="on"></i><b>Today</b><span>Full access to meal photos, typed meals and ideas</span></div>
-          ${days > 3 ? `<div><i></i><b>Day ${days - 2}</b><span>A reminder before your trial ends</span></div>` : ""}
+          <div><i class="on"></i><b>Today</b><span>Your AI coach, meal photos, typed meals and ideas</span></div>
+          ${days > 3 && canRemind ? `<div><i></i><b>Day ${days - 2}</b><span>A reminder before your trial ends</span></div>` : ""}
           <div><i></i><b>Day ${days || "end"}</b><span>Your plan starts at ${esc(p.priceString)} a ${per}. Cancel anytime before.</span></div>
         </div><p class="center nopay">${ic("check", "sm")} Nothing due today</p>` : ""}
         <button class="big" id="pw-buy">${eligible ? `Start ${esc(lenAdj)} free trial` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
-        <p class="center small muted">${eligible ? `${esc(cap1(len))} free, then ` : ""}${esc(p.priceString)} a ${per}. Renews automatically. Cancel anytime.</p>
+        <p class="center small muted">${eligible ? `${esc(cap1(len))} free for eligible new subscribers, then ` : ""}${esc(p.priceString)} a ${per}. Renews automatically. Cancel anytime.</p>
         <p class="center"><button class="link" id="pw-restore">Restore purchase</button></p>
         <p class="legal">Payment is charged to your Apple ID. The subscription renews automatically each ${per} unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions. ${eligible ? "When the free trial ends, the paid subscription starts. " : ""}
         <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
@@ -427,11 +430,20 @@ async function afterPurchase(trial) {
 async function buy(pkg, trial) {
   const plan = String(pkg?.packageType || pkg?.identifier || "?").slice(0, 30);
   track("purchase_start", { plan, trial: Boolean(trial) });
-  try { await P.Purchases.purchasePackage({ aPackage: pkg }); track("purchase_done", { plan, trial: Boolean(trial) }); flushEvents(); await afterPurchase(trial); }
+  try { await P.Purchases.purchasePackage({ aPackage: pkg }); }
   catch (e) {
     const cancelled = e?.userCancelled || /cancel/i.test(e?.message || "");
     track(cancelled ? "purchase_cancel" : "purchase_fail", { plan });
     if (!cancelled) fail(e.message || "Purchase didn't go through.");
+    return;
+  }
+  track("purchase_done", { plan, trial: Boolean(trial) }); flushEvents();
+  try { await afterPurchase(trial); }
+  catch {
+    closeSheet(); notify("SUCCESS");
+    toast("Your purchase went through. Pro turns on as soon as Sately can reach its server.", "check");
+    if (trial) trialReminder(trial);
+    setTimeout(() => afterPurchase(false).catch(() => {}), 15000);
   }
 }
 async function restore() {
@@ -453,9 +465,10 @@ async function notifyAllowed(ask) {
 async function scheduleReminders() {
   if (!state.me || !(await notifyAllowed(false))) return;
   const r = state.prefs.reminders, list = [];
-  try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }] }); } catch {}
+  try { await LN().cancel({ notifications: [1, 2, 3, 11, 12, 13, 14, 15, 16, 17].map((id) => ({ id })) }); } catch {}
   if (r.dose && !stopped()) {
-    if (pill()) list.push({ id: 1, title: "Pill time", body: "Take today's pill, then log it to keep your streak.", schedule: { on: { hour: 8, minute: 0 }, allowWhileIdle: true } });
+    // One reminder per day for the next week, and none for a day whose pill is already logged (no streak talk on medicine).
+    if (pill()) pillReminderDays(localDay(), await pillLoggedToday(), new Date().getHours()).forEach((d, i) => list.push({ id: 11 + i, title: "Pill time", body: "Time for today's pill. Log it when you've taken it.", schedule: { at: new Date(`${d}T08:00:00`), allowWhileIdle: true } }));
     else {
       const last = (await myShots())[0];
       if (last) {
@@ -626,7 +639,7 @@ function welcome() {
     <p class="muted">A calm meal coach for GLP-1 medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
       <li>${ic("camera")}<span>Photograph a meal and see the protein in seconds</span></li>
-      <li>${ic("message")}<span>Ask your coach what to eat, or tell it what you had</span></li>
+      <li>${ic("message")}<span>Ask your AI coach what to eat, or tell it what you had</span></li>
       <li>${ic("calendar")}<span>Your dose, weight and strength, tracked together</span></li>
     </ul>
     <div class="cta">
@@ -766,12 +779,15 @@ async function loadMe() {
   if (me.id != null && String(me.id) !== state.uid) await useAccount(me.id);
   state.me = me; if (!state.offline && state.uid) await store.put(K("me"), me);
   await loadPrefs(); await rcSetup();
+  // People who agreed on this phone before the server kept consent: tell it once (audit #1).
+  if (!state.offline && state.prefs.aiOk && me.aiOk === false) syncConsent(true);
 }
 // Recent shots: from the server when it sends them, else the ones remembered on this phone.
 async function myShots() {
   if (Array.isArray(state.me?.shots)) return state.me.shots;
   return store.json(K("shots"), []);
 }
+const pillLoggedToday = async () => (await myShots()).some((x) => x.day === localDay() && x.label === "pill");
 async function forgetShot(day, label) {
   if (Array.isArray(state.me?.shots)) { const j = state.me.shots.findIndex((x) => x.day === day && x.label === label); if (j >= 0) state.me.shots.splice(j, 1); return; }
   const list = await myShots(), i = list.findIndex((x) => x.day === day && x.label === label);
@@ -875,8 +891,8 @@ async function coach() {
   const compact = chatCompact(msgs);
   let day = "";
   const rows = msgs.map((m, i) => { const d = chatTime(m.at || Date.now()).replace(/ \d.*$/, ""); const stamp = d !== day ? `<span class="chat-day">${esc(chatTime(m.at || Date.now()))}</span>` : ""; day = d; return stamp + bubble(m, i); }).join("");
-  screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1></div>`
-    : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p></div>
+  screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}</div>`
+    : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p><p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
       <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
     + `<div class="chat" aria-live="polite">${rows}${coachBusy ? `<div class="bubble ai typing" role="status" aria-label="Coach is responding"><i></i><i></i><i></i></div>` : ""}</div>
     <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
@@ -912,6 +928,7 @@ async function coach() {
 }
 async function askCoach(text, retryOf) {
   await loadChat();
+  if (!(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
   if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; }
   const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
@@ -923,7 +940,8 @@ async function askCoach(text, retryOf) {
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
     if (r.meal) { track("meal_logged", { source: "coach" }); noteSource("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
-    const note = e.status === 429 ? { kind: "limit", title: state.me?.access?.subscribed ? "That's today's coach chats" : "That's today's free coach chats", text: "You can still log meals any way you like. Chats come back at midnight." }
+    const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your coach." }
+      : e.status === 429 ? { kind: "limit", title: state.me?.access?.subscribed ? "That's today's coach chats" : "That's today's free coach chats", text: "You can still log meals any way you like. Chats come back at midnight." }
       : e.offline ? { kind: "offline", title: "You're offline", text: "I'll answer when you're back. Anything you log is saved on this phone." }
       : e.status === 503 ? { kind: "error", title: "Your coach is taking a short break", text: "Please try again in a little while." }
       : { kind: "error", title: "I couldn't reach your coach", text: e.status && e.status < 500 && e.message ? e.message : "Check your connection and try again." };
@@ -938,7 +956,7 @@ function retryCoach(i) { const note = state.chat[i]; const u = state.chat.findIn
 // Back online: answer the message that waited.
 addEventListener("online", () => {
   const last = state.chat?.[state.chat.length - 1];
-  if (last?.role === "note" && last.kind === "offline" && !coachBusy) retryCoach(state.chat.length - 1);
+  if (last?.role === "note" && last.kind === "offline" && !coachBusy && state.prefs.aiOk) retryCoach(state.chat.length - 1);
 });
 // Dictation (spec 16 §2): native speech on the phone; the words land in the box to check, never sent on their own.
 let listening = false;
@@ -1254,7 +1272,8 @@ async function takePill() {
       await forgetShot(state.day, "pill");
       await undoOf("/logs", r)();
     };
-    tap(); saved(r, "Pill logged.", undo); await today();
+    scheduleReminders();
+    tap(); saved(r, "Pill logged.", async () => { await undo(); scheduleReminders(); }); await today();
   } catch (e) { fail(e.message); } finally { pillBusy = false; }
 }
 
@@ -1633,6 +1652,9 @@ async function rateSymptom(name) {
 
 // Apple 5.1.2(i): say who gets the food data and ask first. Asked once per account; changeable in Me.
 const AI_WHAT = "To check a meal, suggest what to eat or answer you in Coach, Sately sends only what that needs (the photo or words you choose, your goals, today's meals and side effects, and your food preferences) to Anthropic, the company that makes the Claude AI, and gets the answer back. Anthropic does not use your data to train its AI. Sately does not keep your photos, and your Coach conversation stays on this phone.";
+// The server keeps the same answer so it can refuse AI work without consent (audit #1/#2). An older server without
+// /consent answers 404: the phone's own gate still holds, so that is ignored.
+function syncConsent(on) { return api("/consent", { body: { ai: !!on } }).catch(() => {}); }
 function aiConsent() {
   if (state.prefs.aiOk) return Promise.resolve(true);
   return new Promise((resolve) => {
@@ -1640,8 +1662,8 @@ function aiConsent() {
     const panel = openSheet(`<div class="center">${anchor("lock")}</div><h1>Before Sately reads your food</h1>
       <p>${AI_WHAT}</p>
       <p class="small muted">Your doses, weight and the rest of your log are not sent. Logging stays free without AI: easy protein, your usuals, barcodes and typing numbers yourself. You can turn this off anytime in You.</p>
-      <div class="actions"><button class="big" id="aiyes">Allow AI meal checks</button><button class="ghost" id="ainum">${ic("type", "sm")}Enter numbers instead</button></div>`, "Not now");
-    panel.querySelector("#aiyes").onclick = async () => { await savePrefs({ aiOk: true }); closeSheet(); finish(true); };
+      <div class="actions"><button class="big" id="aiyes">Allow AI</button><button class="ghost" id="ainum">${ic("type", "sm")}Enter numbers instead</button></div>`, "Not now");
+    panel.querySelector("#aiyes").onclick = async () => { await savePrefs({ aiOk: true }); syncConsent(true); closeSheet(); finish(true); };
     panel.querySelector("#ainum").onclick = () => { finish(false); closeSheet(); enterNumbers(); };
     panel.querySelector("[data-close]")?.addEventListener("click", () => finish(false));
     const obs = new MutationObserver(() => { if ($("#sheet").hidden) { obs.disconnect(); finish(false); } });
@@ -1693,7 +1715,7 @@ async function scanFood() {
 
 async function lookupBarcode(code) {
   const panel = openSheet(working("Looking it up"), "Cancel");
-  let food = null, prod = null;
+  let food = null, prod = null, offline = false;
   try {
     const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,generic_name,brands,serving_size,serving_quantity,nutriments`;
     const nativeHttp = !DEMO && Cap?.Plugins?.CapacitorHttp;
@@ -1708,10 +1730,10 @@ async function lookupBarcode(code) {
       clearTimeout(t);
     }
     if (j?.status === 1 && j.product) { prod = j.product; food = offFood(prod); }
-  } catch { /* offline or slow: show the fallback below */ }
+  } catch { offline = true; /* offline or slow: show the fallback below */ }
   if ($("#sheet").hidden || !panel.isConnected) return; // closed while it looked
   if (!food || !food.name || !food.per) {
-    panel.innerHTML = `<div class="grab"></div><h1>Not found</h1><p class="muted">That barcode isn't in the food database yet. Describe it and Sately works out the numbers.</p>
+    panel.innerHTML = `<div class="grab"></div>${offline ? `<h1>No connection</h1><p class="muted">Sately couldn't reach the food database. Try again when you're online, or describe it instead.</p>` : `<h1>Not found</h1><p class="muted">That barcode isn't in the food database yet. Describe it and Sately works out the numbers.</p>`}
       <div class="actions"><button class="big" id="typeit">Describe it instead</button></div><button data-close>Cancel</button>`;
     panel.querySelector("#typeit").onclick = () => { closeSheet(); typeMeal(); };
     return;
@@ -1891,15 +1913,18 @@ async function sendMeal(body, waitMsg) {
     };
     panel.querySelector("#fix").onclick = () => editMeal({ ...m });
     panel.querySelector("#pin").onclick = (ev) => { if (!isStarred(state.prefs.book, m.name)) toggleUsual(m.name, ev.currentTarget); };
+    const base = { protein_g: m.protein_g, fiber_g: m.fiber_g, calories: m.calories };
     if (ranged) panel.querySelectorAll("[data-size]").forEach((b) => (b.onclick = guard(async () => {
       const mid = Math.round((lo + hi) / 2);
       const [nlo, nhi] = { less: [lo, mid], same: [Math.round((lo + mid) / 2), Math.round((mid + hi) / 2)], more: [mid, hi] }[b.dataset.size];
       const val = Math.round((nlo + nhi) / 2);
       panel.querySelectorAll("[data-size]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       tap();
-      try { await api(`/meals/${m.id}`, { method: "PUT", body: { name: m.name, protein_g: val, fiber_g: m.fiber_g, calories: m.calories } }); }
+      const nx = rescaleMeal(base, val);
+      try { await api(`/meals/${m.id}`, { method: "PUT", body: { name: m.name, ...nx } }); }
       catch (e) { if (!e.quiet) fail(e.message); return; }
-      m.protein_g = val; await saveRange(m.id, [nlo, nhi]);
+      Object.assign(m, nx);
+      const st = panel.querySelectorAll(".stats > div > b"); if (st[1]) st[1].textContent = `${nx.fiber_g} g`; if (st[2]) st[2].textContent = String(nx.calories); await saveRange(m.id, [nlo, nhi]);
       const r = panel.querySelector("#m-range"); r.classList.remove("swap"); void r.offsetWidth; r.textContent = `About ${nlo} to ${nhi} g protein`; r.classList.add("swap");
       const pn = panel.querySelector(".stats [data-count]"); if (pn) { pn.dataset.count = val; pn.textContent = val; }
       state.hist = null; today(); // Today behind the sheet shows the new range and ring at once
@@ -2562,8 +2587,8 @@ function settings() {
   const dayOn = pr.since ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(pr.since + "T12:00:00")) / 864e5) + 1) : 1;
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your coach what you like.</span>`;
-  const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Unlimited photos and coach chats."]
-    : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro gives you unlimited photos and coach chats."];
+  const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
+    : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro gives you the AI coach, up to 20 chats a day, plus meal photos and ideas."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
   const remOn = Object.values(pr.reminders || {}).filter(Boolean).length;
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";
@@ -2658,7 +2683,7 @@ function aiSheet() {
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
       <button id="clearchat">${ic("message")}<span class="grow1">Clear Coach conversation</span></button></div>`, "Close", { bar: true });
-  panel.querySelector("#aiok").onchange = async (e) => { select(); await savePrefs({ aiOk: e.target.checked }); toast(e.target.checked ? "AI is on." : "AI is off. Nothing is sent to the AI."); };
+  panel.querySelector("#aiok").onchange = async (e) => { select(); await savePrefs({ aiOk: e.target.checked }); syncConsent(e.target.checked); toast(e.target.checked ? "AI is on." : "AI is off. Nothing is sent to the AI."); };
   panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(); closeSheet(true); toast("Coach conversation cleared", "check"); });
 }
 function accountSheet() {

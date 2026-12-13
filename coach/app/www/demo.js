@@ -60,7 +60,8 @@
       Object.assign(db.me, { medication: b.medication, proteinGoal: b.proteinGoal || 100, fiberGoal: b.fiberGoal || 25, waterGoal: b.waterGoal || 64 });
       if ("goalWeight" in b) db.me.goalWeight = b.goalWeight; if (b.medStatus) db.me.medStatus = b.medStatus; return { ok: true };
     }
-    if (route === "/me") return { ...db.me, access: access(), shots: db.shots, weights: db.weights };
+    if (route === "/me") return { ...db.me, aiOk: !!db.aiOk, access: access(), shots: db.shots, weights: db.weights };
+    if (route === "/consent") { db.aiOk = !!b.ai; return { aiOk: db.aiOk }; }
     if (route === "/day") {
       // Same rules as the server's lib/plan.ts: queasy or rough first, then the two days after a shot.
       const t = totals(q.day), sick = !!(t.totals.symptoms.nausea || t.totals.symptoms["no appetite"]);

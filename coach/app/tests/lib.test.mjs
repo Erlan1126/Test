@@ -200,3 +200,18 @@ test("6.7 motion: toast line, goal crossing, count start (spec 17)", async () =>
   assert.equal(countFrom(NaN, 60, 95), 60);
   assert.equal(countFrom(NaN, undefined, 95), 95);
 });
+
+test("6.8: photo size chips scale fiber and calories with protein", async () => {
+  const L = await import("../www/lib.js");
+  const base = { protein_g: 40, fiber_g: 6, calories: 520 };
+  assert.deepEqual(L.rescaleMeal(base, 30), { protein_g: 30, fiber_g: 5, calories: 390 });
+  assert.deepEqual(L.rescaleMeal(base, 40), base);
+  assert.deepEqual(L.rescaleMeal({ protein_g: 0, fiber_g: 3, calories: 100 }, 5), { protein_g: 5, fiber_g: 3, calories: 100 });
+});
+
+test("6.8: pill reminders skip a logged day and a passed hour", async () => {
+  const L = await import("../www/lib.js");
+  assert.deepEqual(L.pillReminderDays("2026-12-13", false, 7, 8, 3), ["2026-12-13", "2026-12-14", "2026-12-15"]);
+  assert.deepEqual(L.pillReminderDays("2026-12-13", true, 7, 8, 3), ["2026-12-14", "2026-12-15"]);
+  assert.deepEqual(L.pillReminderDays("2026-12-31", false, 9, 8, 2), ["2027-01-01"]);
+});

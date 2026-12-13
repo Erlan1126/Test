@@ -653,6 +653,20 @@ export function portionOf(f, mult = 1) {
   const r = (x) => Math.round((Number(x) || 0) * m);
   return { name: m === 1 ? f.name : `${label} × ${f.name}`.slice(0, 80), protein_g: Math.min(300, r(f.protein_g)), fiber_g: Math.min(100, r(f.fiber_g)), calories: Math.min(5000, r(f.calories)) };
 }
+/** A photo meal resized by its protein: fiber and calories move by the same ratio from the first estimate. */
+export function rescaleMeal(base, protein) {
+  const p0 = Number(base?.protein_g) || 0, k = p0 > 0 ? protein / p0 : 1;
+  return { protein_g: Math.min(300, Math.round(protein)), fiber_g: Math.min(100, Math.round((Number(base?.fiber_g) || 0) * k)), calories: Math.min(5000, Math.round((Number(base?.calories) || 0) * k)) };
+}
+/** Days that still need a daily-pill reminder: the next `n` days from today, minus today if it's logged or already past the hour. */
+export function pillReminderDays(today, loggedToday, hourNow, at = 8, n = 7) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (i === 0 && (loggedToday || hourNow >= at)) continue;
+    const d = new Date(today + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + i); out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
 /** One meal above this much protein asks once before saving (no blocking, no lecture). */
 export const BIG_MEAL_PROTEIN = 80;
 export const bigMeal = (protein) => Number(protein) > BIG_MEAL_PROTEIN;
