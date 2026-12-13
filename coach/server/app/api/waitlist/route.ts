@@ -21,13 +21,16 @@ async function read(req: Request): Promise<{ email: string; source: string; comp
   return { email: String(f?.get("email") ?? ""), source: String(f?.get("source") ?? ""), company: String(f?.get("company") ?? ""), json: false };
 }
 
-function answer(req: Request, json: boolean, result: "joined" | "email" | "busy" | "down") {
+function answer(req: Request, json: boolean, result: "joined" | "already" | "email" | "busy" | "down") {
   if (json) {
-    const status = result === "joined" ? 200 : result === "email" ? 400 : result === "busy" ? 429 : 500;
-    return Response.json(result === "joined" ? { ok: true } : { error: result }, { status });
+    const ok = result === "joined" || result === "already";
+    const status = ok ? 200 : result === "email" ? 400 : result === "busy" ? 429 : 500;
+    return Response.json(ok ? { ok: true, already: result === "already" } : { error: result }, { status });
   }
   const to = new URL("/", req.url);
-  if (result === "joined") to.searchParams.set("joined", "1"); else to.searchParams.set("err", result);
+  if (result === "joined") to.searchParams.set("joined", "1");
+  else if (result === "already") to.searchParams.set("joined", "2");
+  else to.searchParams.set("err", result);
   to.hash = "join";
   return Response.redirect(to, 303);
 }
@@ -45,8 +48,8 @@ export async function POST(req: Request) {
     if (ip) await limit(`waitlist:${ip}`, 10, 3600, "busy");
     const source = SOURCES.has(b.source) ? b.source : "other";
     // Joining twice is fine: the first sign-up date and source are kept.
-    await q("insert into waitlist (email, source) values ($1, $2) on conflict (email) do nothing", [email.data, source]);
-    return answer(req, json, "joined");
+    const added = await q("insert into waitlist (email, source) values ($1, $2) on conflict (email) do nothing returning id", [email.data, source]);
+    return answer(req, json, added.length ? "joined" : "already");
   } catch (e) {
     if (e instanceof HttpError && e.status === 429) return answer(req, json, "busy");
     console.error(e);

@@ -7,10 +7,10 @@ import { landingCss } from "./landing-css.ts";
 
 export const metadata: Metadata = {
   title: `${BRAND}: the GLP-1 meal coach`,
-  description: "Support your muscle while you lose. A calm meal coach for GLP-1 medicines, coming to iPhone in January 2027.",
+  description: "Eat enough protein while losing weight. A calm AI meal coach for GLP-1 medicines, coming to iPhone in January 2027.",
   openGraph: {
     title: `${BRAND}: the GLP-1 meal coach`,
-    description: "Support your muscle while you lose. Coming to iPhone, January 2027.",
+    description: "Eat enough protein while losing weight. Coming to iPhone, January 2027.",
     images: ["/landing/today-phone.webp"],
   },
 };
@@ -27,24 +27,27 @@ const ERRORS: Record<string, string> = {
   down: "Something went wrong on our side. Please try again in a minute.",
 };
 
-type State = { joined: boolean; err: string; preorder: string; src: string };
+type State = { joined: "" | "new" | "already"; err: string; preorder: string; src: string };
 
 /** Where the visitor came from (bio links use ?src=ig etc.), so we can see which channel brings sign-ups. */
 const SRC = new Set(["ig", "tiktok", "fb", "youtube"]);
 
 function Join({ source, state }: { source: string; state: State }) {
   if (state.preorder) return <p><a className="btn" href={state.preorder}>Pre-order on the App Store</a></p>;
-  if (state.joined) return <p className="note" role="status">You&apos;re on the list. We&apos;ll email you the day {BRAND} is out.</p>;
+  if (state.joined === "new") return <p className="note" role="status">You&apos;re on the list. We&apos;ll email you once, the day {BRAND} launches.</p>;
+  if (state.joined === "already") return <p className="note" role="status">You&apos;re already on the list. We&apos;ll email you the day {BRAND} launches.</p>;
   return (
     <>
       {state.err && <p className="note err" role="alert">{ERRORS[state.err] ?? ERRORS.down}</p>}
-      <form className="join" method="post" action="/api/waitlist">
-        <input type="email" name="email" required maxLength={254} placeholder="Your email" autoComplete="email" aria-label="Email" />
+      <form className="join" method="post" action="/api/waitlist" data-join>
+        <label className="sr" htmlFor={`email-${source}`}>Email address</label>
+        <input id={`email-${source}`} type="email" name="email" required maxLength={254} placeholder="Your email" autoComplete="email" />
         <input type="hidden" name="source" value={state.src || source} />
         {/* Honeypot: people never see or fill it; form bots do. */}
         <label className="hp" aria-hidden="true">Company<input type="text" name="company" tabIndex={-1} autoComplete="off" /></label>
         <button className="btn" type="submit">Join the waitlist</button>
       </form>
+      <p className="fine">One email when {BRAND} launches.</p>
     </>
   );
 }
@@ -52,102 +55,110 @@ function Join({ source, state }: { source: string; state: State }) {
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-  const state: State = { joined: one(sp.joined) === "1", err: one(sp.err), preorder: preorderUrl(), src: SRC.has(one(sp.src)) ? one(sp.src) : "" };
-  const open = !state.preorder && !state.joined;
+  const state: State = { joined: one(sp.joined) === "1" ? "new" : one(sp.joined) === "2" ? "already" : "", err: one(sp.err), preorder: preorderUrl(), src: SRC.has(one(sp.src)) ? one(sp.src) : "" };
 
   return (
     <div className="landing">
       <style>{landingCss}</style>
       <div className="lw">
-        <header><img src="/landing/lockup.svg" alt="sately." width={109} height={34} /></header>
+        <header>
+          <img src="/landing/lockup.svg" alt="sately." width={116} height={36} />
+          {!state.preorder && <a className="hlink" href="#join">Join the waitlist</a>}
+        </header>
 
         <div className="hero" id="join">
           <div>
             <span className="when">{state.preorder ? "Pre-order now. Out on iPhone January 12, 2027" : "Coming to iPhone, January 2027"}</span>
-            <h1>Support your muscle<br /><em>while you lose.</em></h1>
-            <p className="lede">A calm meal coach for GLP-1 medicines. Snap a meal to see its protein, ask your AI coach what to eat, and get through the rough days after your shot.</p>
+            <h1>Eat enough protein <em>while losing weight.</em></h1>
+            <p className="lede">A calm AI meal coach for GLP&#8209;1 medicines. Snap a meal to estimate its protein, ask what to eat, and get through the rough days after your shot.</p>
             <Join source="hero" state={state} />
-            {open && <p className="fine">One email when {BRAND} is ready, plus launch pricing. No spam.</p>}
           </div>
-          <img className="phone" src="/landing/today-phone.webp" width={720} height={1494}
+          <img className="phone" src="/landing/today-phone.webp" width={724} height={1498}
             alt={`${BRAND} Today screen: 52 of 110 g protein, a How do you feel today check-in and meals`} />
         </div>
 
-        <section className="why">
-          <div>
-            <div className="stat">9.7%</div>
-            <p className="src">Lean mass lost over 68 weeks on semaglutide, STEP 1 body-composition substudy (Wilding et al., NEJM 2021).</p>
-          </div>
-          <div>
-            <h2>Losing weight is the easy part to measure.</h2>
-            <p>When you eat a lot less, some of what comes off can be muscle. Enough protein, spread through the day, plus a little strength work helps you keep it. {BRAND} makes that simple on the days you can barely eat.</p>
-          </div>
-        </section>
-
         <section>
-          <h2>Everything for your GLP-1 week, nothing extra.</h2>
+          <h2>A little help throughout your week</h2>
           <div className="feat">
-            <figure><img src="/landing/photo-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Snap your plate</h3><p>One photo logs the meal and shows its protein.</p></figure>
-            <figure><img src="/landing/rough-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Gentle on rough days</h3><p>Tell it you feel queasy and it switches to easy foods that still count.</p></figure>
-            <figure><img src="/landing/shot-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Your dose week</h3><p>Log each shot and site. {BRAND} suggests where to rotate next.</p></figure>
-            <figure><img src="/landing/progress-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Progress you can keep</h3><p>Weight, streaks and a summary you can show your doctor.</p></figure>
+            <figure><img src="/landing/photo-phone.webp" alt="" loading="lazy" width={724} height={1498} /><div><h3>Estimate protein from a photo</h3><p>One photo logs the meal and estimates its protein.</p></div></figure>
+            <figure><img src="/landing/rough-phone.webp" alt="" loading="lazy" width={724} height={1498} /><div><h3>Find gentler meals</h3><p>Tell it you feel queasy and it suggests easy foods that still count.</p></div></figure>
+            <figure><img src="/landing/shot-phone.webp" alt="" loading="lazy" width={724} height={1498} /><div><h3>Track your shots</h3><p>See when and where you logged your last shot.</p></div></figure>
+            <figure><img src="/landing/progress-phone.webp" alt="" loading="lazy" width={724} height={1498} /><div><h3>See your progress</h3><p>Weight, protein streaks and a summary you can show your doctor.</p></div></figure>
           </div>
+          <div className="dots" aria-hidden="true"><i className="on" /><i /><i /><i /></div>
         </section>
 
         <section className="coachwrap">
           <div className="coach">
             <div>
-              <h2>Ask your <em>AI coach</em>.</h2>
+              <h2>Ask your AI <em>coach</em></h2>
               <p>Not sure what to eat? Ask. Had dinner already? Just tell it, and the coach logs it for you. It knows your protein target and how you feel today.</p>
-              <p className="fine">Sately&apos;s coach is AI, not a person or a medical professional.</p>
               <ul>
                 <li>&ldquo;What should I have for dinner?&rdquo;</li>
                 <li>&ldquo;I had grilled salmon with quinoa.&rdquo;</li>
                 <li>&ldquo;I feel sick today, what can I eat?&rdquo;</li>
               </ul>
+              <p className="aside">{BRAND}&apos;s coach is AI, not a person or a medical professional.</p>
             </div>
-            <img src="/landing/coach-phone.webp" loading="lazy" width={720} height={1494}
-              alt={`${BRAND} Coach chat suggesting a salmon dinner with about 38 g of protein`} />
+            <img src="/landing/coach-phone.webp" loading="lazy" width={724} height={1498}
+              alt={`${BRAND} Coach chat suggesting a salmon dinner`} />
+          </div>
+        </section>
+
+        <section className="why">
+          <div>
+            <div className="stat">9.7%</div>
+            <p className="src">In a STEP 1 substudy, participants taking semaglutide lost an average of 9.7% of their starting lean body mass over 68 weeks. Lean mass includes more than muscle. (<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8089287/">Wilding et al., J Endocr Soc, 2021</a>)</p>
+          </div>
+          <div>
+            <h2>Why protein matters</h2>
+            <p>When you eat a lot less, some of what comes off can be lean mass, not just fat. Enough protein, spread through the day, plus some strength work can help you hold on to muscle. {BRAND} makes protein simple on the days you can barely eat.</p>
           </div>
         </section>
 
         <section className="price">
           <div>
-            <h2>Simple pricing.</h2>
-            <p>Free to download and start. Pro unlocks unlimited photo checks and more time with the AI coach. New subscribers get the first week free.</p>
+            <h2>Simple pricing</h2>
+            <p><b>Free:</b> log meals, shots, water and weight, 3 photo estimates to try, and 3 coach messages a day.</p>
+            <p><b>Pro:</b> unlimited photo estimates and up to 20 coach messages a day.</p>
           </div>
+          <div>
             <div className="cards">
-              <div className="pcard"><span className="tag">Best value</span><b>$49.99 / year</b><span className="src">About $4.17 a month</span></div>
-              <div className="pcard"><span className="tag">&nbsp;</span><b>$9.99 / month</b><span className="src">Cancel anytime</span></div>
+              <div className="pcard"><span className="tag">Yearly &middot; Save 58%</span><b>$49.99 / year</b><span className="src">About $4.17 a month</span></div>
+              <div className="pcard"><span className="tag">Monthly</span><b>$9.99 / month</b><span className="src">Cancel anytime</span></div>
             </div>
+            <p className="terms">7 days free for eligible new subscribers, then the plan you pick. Renews automatically until you cancel in your iPhone&apos;s Settings, at least 24 hours before renewal.</p>
+          </div>
         </section>
 
         <section className="faq">
           <h2>Questions</h2>
           <dl>
             <div className="col">
-              <div><dt>Which medicines does it work with?</dt> <dd>Any GLP-1 or GIP/GLP-1 medicine, like semaglutide or tirzepatide, weekly shots or daily pills.</dd></div>
+              <div><dt>Which medicines is it for?</dt> <dd>People taking GLP&#8209;1 or GIP/GLP&#8209;1 medicines, like semaglutide or tirzepatide, as weekly shots or daily pills. It tracks food and habits; it doesn&apos;t change how your medicine works.</dd></div>
               <div><dt>Is the coach a real person?</dt> <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd></div>
+              <div><dt>What&apos;s free?</dt> <dd>Logging meals, shots, water and weight is free, with 3 photo estimates to try and 3 coach messages a day. Pro adds unlimited photo estimates and more coach time.</dd></div>
             </div>
             <div className="col">
-              <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan.</dd></div>
-              <div><dt>What happens to my data?</dt> <dd>Your meals and notes are yours. We don&apos;t sell data or show ads. <a href="/privacy">Privacy policy</a></dd></div>
-              <div><dt>When can I get it?</dt> <dd>{state.preorder ? "Pre-order now and it downloads to your iPhone on January 12, 2027." : "January 2027 on iPhone. Join the waitlist and we'll email you the day it's out."}</dd></div>
+              <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan. Can&apos;t keep fluids down? Call your doctor.</dd></div>
+              <div><dt>What happens to my photos and chats?</dt> <dd>Meal photos and coach messages are sent to our AI provider, Anthropic, to write the answer, and aren&apos;t used to train its models. We don&apos;t keep your photos, and your coach chat stays on your phone. We never sell data or show ads. <a href="/privacy">Privacy policy</a></dd></div>
+              <div><dt>Is there an Android version?</dt> <dd>Not yet. {BRAND} is iPhone only for now. {state.preorder ? "Pre-order now; it downloads on January 12, 2027." : "It arrives in January 2027."}</dd></div>
             </div>
           </dl>
         </section>
 
         <section className="cta">
-          <h2>Be first in line.</h2>
+          <h2>Get notified at launch.</h2>
           <Join source="footer" state={state} />
-          <p className="fine">Not medical advice. Talk to your doctor about your medicine.</p>
         </section>
 
         <footer>
-          <div><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a><a href="mailto:hello@erlanandco.com">hello@erlanandco.com</a></div>
-          <div>&copy; 2026 Erlan &amp; Co. LLC</div>
+          <nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a><a href="mailto:hello@erlanandco.com">hello@erlanandco.com</a></nav>
+          <p>Not medical advice. Talk to your doctor about your medicine.<br />&copy; {new Date().getFullYear()} Erlan &amp; Co. LLC</p>
         </footer>
       </div>
+      {/* Loading state: the button says so and can't be pressed twice. Works without it too. */}
+      <script dangerouslySetInnerHTML={{ __html: `document.querySelectorAll("form[data-join]").forEach(function(f){f.addEventListener("submit",function(){var b=f.querySelector("button");b.disabled=true;b.textContent="Joining\u2026";});});var g=document.querySelector(".landing .feat"),d=document.querySelectorAll(".landing .dots i");if(g&&d.length){g.addEventListener("scroll",function(){var i=Math.round(g.scrollLeft/(g.scrollWidth-g.clientWidth||1)*(d.length-1));d.forEach(function(x,k){x.className=k===i?"on":"";});},{passive:true});}` }} />
     </div>
   );
 }
