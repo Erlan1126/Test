@@ -2,7 +2,7 @@
 
 Status: DRAFT, waiting on Alejandro's OK after the preview videos (`/mnt/project-files/sately/design/6.7/sately-6.7-motion-{light,dark}.mp4`).
 Source: the reel he shared ("high craft transitions"), plus `design/review/6.7/microinteractions-playbook.md` (Apple HIG feedback and haptics, Emil Kowalski's animation standards). An independent motion review is folded in.
-CSS: `www/app.css` section 27, all written. The reference JS is `design/review/6.7/motion-harness.js` (the `H` helpers show the hooks app.js needs). Lesson: L29.
+CSS: `www/app.css` section 27, all written. The reference JS is `design/review/6.7/motion-harness.js` (the `H` helpers show the hooks app.js needs). Lessons: L29, L30 (UI craft check).
 
 ## Principles
 - Calm and native. Things that appear use ease-out. Things that move use `--spring-soft` (1% overshoot, 440 ms). Small marks use `--spring-pop`. No gooey or wobbly effects, and no confetti.
