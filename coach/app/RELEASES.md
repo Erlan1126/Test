@@ -1,5 +1,13 @@
 # Sately releases (TestFlight)
 
+## Sately 6.4 (Dec 13 2026)
+Lessons applied: L17, L20, L21, L22, L23
+- New icon, "Golden hour": a porcelain bowl in front of a sunrise. Light, dark and tinted versions.
+- Today opens with a welcome band: a greeting for the time of day (or "Welcome back" after a day away), with the sky and sun following the clock.
+- One line under it: your shot week day or pill day and yesterday's protein. It never shows your weight.
+- Warm minimal look: warm off-white surfaces, sunrise amber for progress, no more green. The widget and share card match.
+- Friendlier empty states with a next step (meals, weight, coach memory), and a clearer offline note.
+
 ## Sately 6.3 (Dec 12 2026)
 - Home Screen widget, small and medium: protein left today on a ring, and your next shot day (or today's pill).
 - Shows no medicine name, no name and no email, so it is safe on a locked phone. Clears when you sign out.
