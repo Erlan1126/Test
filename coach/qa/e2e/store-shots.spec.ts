@@ -94,4 +94,14 @@ test("store screenshots", async ({ app: page }) => {
   await UI.tabProgress(page).click();
   await page.waitForLoadState("networkidle");
   await shot(6);
+
+  // The paywall App Review sees next to the subscriptions (push-listing.py uploads it as paywall-review.png):
+  // the real 6.9+ sheet, yearly selected, trial line only where Apple says the person is eligible.
+  await UI.tabToday(page).click();
+  await page.setViewportSize({ width: 440, height: 1240 }); // tall enough that Restore and Terms/Privacy show too
+  await page.locator("#upgrade").click();
+  await expect(page.locator("#pw-buy")).toBeVisible();
+  await expect(page.locator("#sheet").getByText(/terms/i).first()).toBeInViewport();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(OUT, "../paywall-review.png"), animations: "disabled", caret: "hide" });
 });
