@@ -202,7 +202,7 @@ test.describe("logging the rest", () => {
     await UI.tabProgress(page).click();
     await page.waitForTimeout(3500);
     await expect(UI.tabProgress(page)).toHaveClass(/on/);
-    await expect(page.locator("#screen .daybar")).toHaveCount(0);
+    await expect(page.locator("#screen .sky, #screen .dayrow, #screen .daybar")).toHaveCount(0);
   });
 });
 

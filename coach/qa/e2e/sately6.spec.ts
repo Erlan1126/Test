@@ -145,10 +145,10 @@ test("photo estimate: shows a range and one question; Bigger narrows it and upda
   await page.locator("#fab-log").click();
   await sheet(page).getByRole("button", { name: /take a photo/i }).click();
   await sheet(page).getByRole("button", { name: /allow|ok|continue/i }).first().click();
-  await expect(page.locator("#m-range")).toHaveText(/about 32 to 45 g protein/i);
+  await expect(page.locator("#m-range")).toHaveText(/^32\s*–\s*45$/);
   await expect(sheet(page).locator(".clarify")).toContainText(/palm/i);
   await sheet(page).getByRole("button", { name: /^bigger$/i }).click();
-  await expect(page.locator("#m-range")).toHaveText(/about 39 to 45 g protein/i);
+  await expect(page.locator("#m-range")).toHaveText(/^39\s*–\s*45$/);
   await expect(sheet(page).getByRole("button", { name: /^bigger$/i })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => (await api(page, `/day?day=${localDay()}`)).meals.map((m) => m.protein_g)).toEqual([42]);
   await sheet(page).getByRole("button", { name: /^done$/i }).click();
