@@ -141,7 +141,7 @@ const api = async (page: Page, path: string) => {
 
 test("photo estimate: shows a range and one question; Bigger narrows it and updates the meal", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
-  await page.locator("#screen").getByRole("button", { name: /your plate|add a meal|snap|log a meal/i }).first().click();
+  await page.locator("#fab-log").click();
   await sheet(page).getByRole("button", { name: /take a photo/i }).click();
   await sheet(page).getByRole("button", { name: /allow|ok|continue/i }).first().click();
   await expect(page.locator("#m-range")).toHaveText(/about 32 to 45 g protein/i);

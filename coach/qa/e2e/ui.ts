@@ -29,9 +29,10 @@ export const UI = {
   tabProgress: (p: Page) => p.locator("#tabs").getByRole("button", { name: /progress/i }),
   tabMe: (p: Page) => p.locator("#tabs").getByRole("button", { name: /^(me|you)$/i }),
   // today
-  addMeal: (p: Page) => p.locator("#screen").getByRole("button", { name: /your plate|add a meal|snap|log a meal/i }).first(),
-  typeMeal: (p: Page) => p.locator("#screen").getByRole("button", { name: /type a meal|type it/i }),
-  whatToEat: (p: Page) => p.locator("#screen").getByRole("button", { name: /what to eat|meal ideas/i }),
+  // Since 6.5 (spec 14) Log meal lives only in the tab-bar accessory; typing is one step in its sheet.
+  addMeal: (p: Page) => p.locator("#fab-log"),
+  typeMeal: (p: Page) => ({ click: async () => { await p.locator("#fab-log").click(); await sheet(p).getByRole("button", { name: /describe it instead/i }).click(); } }),
+  whatToEat: (p: Page) => p.locator("#screen").getByRole("button", { name: /what to eat|meal ideas|ideas/i }).first(),
   addWater: (p: Page) => p.locator("#screen").getByRole("button", { name: /add 8 (ounces|oz)/i }).first(),
   logShot: (p: Page) => p.locator("#screen").getByRole("button", { name: /log shot/i }).last(), // the focus card can say "Log shot" too
   mealsList: (p: Page) => p.locator("#meals"),

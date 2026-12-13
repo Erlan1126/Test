@@ -81,7 +81,7 @@ test.describe("logging food", () => {
     await expect(UI.sheet(page)).toContainText("31");
     await UI.closeSheet(page).click();
     await expect(UI.mealsList(page)).toContainText(/two eggs and toast/i);
-    await expect(page.locator("#screen")).toContainText(/Protein\s*31/);
+    await expect(page.locator("#screen .sky .line"), "protein left in the band (6.5: the ring is the only protein display)").toContainText(/79 g protein to go/i);
     // What went to the AI: only the meal words, never the email or name.
     // Other tests run at the same time, so only look at this meal's request.
     const sent = JSON.stringify((await aiRequests()).filter((r) => JSON.stringify(r).includes("two eggs and toast")));
