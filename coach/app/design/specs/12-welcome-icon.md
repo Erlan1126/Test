@@ -1,11 +1,11 @@
-# Spec 12: Morning bowl icon and the Today sky band
+# Spec 12: Golden hour icon and the Today sky band
 
 Dec 13 2026. Owner: Design. Builds on specs 09 to 11. CSS is in `www/app.css` section 20; the mark is
 `#i-mark` in `www/icons.svg` (already inlined into `index.html`).
 
 Why: Alejandro didn't like the green ring on near-black ("user friendly and welcoming", lesson L20) and
 asked for "something unique next to the Today area", a welcome back "with some sort of design around it
-or under it" (lesson L21). He first picked "Morning S", then rejected it on the live profiles as blurry and not premium (L22). After two more rounds of pictures he picked **"Morning bowl"**: a full bowl with the sun rising out of it.
+or under it" (lesson L21). He first picked "Morning S", then rejected it on the live profiles as blurry and not premium (L22). After more rounds of pictures he picked **"Golden hour"** (polished): a porcelain bowl in front of the sun rising over the horizon, in a plum-to-peach sunrise sky ("like a sunrise view changing colors").
 
 Research basis: Apple HIG App icons (one focal point, simple shape, must work in dark, tinted and clear
 appearances; light, dark and tinted 1024 px variants in the asset catalog). Personal greetings and
@@ -14,13 +14,14 @@ real data, never a slogan.
 
 ## 1. The mark (done by Design, nothing for Coding to draw)
 
-- Forest ground, a cream half-disc bowl, a warm sun rising behind its rim (lower third hidden).
-- Light #0F3B2C ground / #F4EFE6 bowl; dark #0A2C21 / #EDE7DC; sun #E3873A. Flat colour, no gradients.
-- App icon: `AppIcon-1024.png` (light), `AppIcon-1024-dark.png` (wired in `Contents.json`),
-  `AppIcon-1024-tinted.png` (white bowl, grey sun, black ground). Sources: `design/app-icon*.svg`.
-  Every PNG is rendered natively from the SVG with resvg, never by Chromium or by resampling (L22).
-- In the web layer use an svg with `<use href="#i-mark"/>`. Colours come from `--mark-bg`, `--mark-s`
-  (bowl), `--mark-sun` (section 20).
+- Sunrise sky #2E2350 > #6B3F6E > #D9776F > #F9B47E down to the horizon at y 560 (of 1024), a warm
+  horizon halo and line, the sun (r146, radial #FFF1C9 > #F58A45) rising behind a porcelain bowl with a
+  rim, a soft shadow and a faint reflection on a plum-black ground (#231A2E > #120D19).
+- Dark appearance: the same scene, a little deeper. Tinted: grey sky, white bowl, grey sun on black.
+- App icon: `AppIcon-1024.png`, `AppIcon-1024-dark.png`, `AppIcon-1024-tinted.png`. Sources:
+  `design/app-icon*.svg`. Every PNG is rendered natively from the SVG with resvg (L22).
+- In the web layer use an svg with `<use href="#i-mark"/>`. The symbol has fixed colours (gradient ids
+  prefixed `mk-`), the same in light and dark.
 
 ## 2. Coding: welcome screen mark
 

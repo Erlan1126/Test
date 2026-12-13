@@ -205,11 +205,11 @@ Result is either **signed off** (commit hash) or a numbered fix list with screen
 
 ## Identity and Today welcome (Dec 13 2026)
 
-- **App icon = "Morning bowl"** (Alejandro's pick after three rounds): forest ground, cream bowl, warm
-  sun rising behind its rim. Light, dark and tinted 1024 px variants, flat colour, rendered from vector
-  with resvg. The green ring and the Morning S are retired.
+- **App icon = "Golden hour"** (Alejandro's pick, polished): a porcelain bowl in front of the sun rising
+  over the horizon in a plum-to-peach sunrise sky. Light, dark and tinted 1024 px variants rendered
+  from vector with resvg. The green ring, Morning S and Morning bowl are retired.
   Web symbol `#i-mark`, coloured by `--mark-bg/--mark-s/--mark-sun`.
 - **Today sky band**: a soft time-of-day gradient (dawn, day, evening, night) with the icon's sun
   travelling across the day, the brand mark beside "Today", a first-name greeting ("Welcome back" after
   20 h away) and one line of real data. Flat on past days, still under Reduce Motion. Spec 12.
-- The sun orange (#E3873A) appears only in the mark and the band. It is never a UI colour.
+- The sun orange (#F2A65A) appears only in the mark and the band. It is never a UI colour.

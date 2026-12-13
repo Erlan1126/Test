@@ -544,7 +544,7 @@ function closeSheet() {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
 
 // ---------- sign in ----------
-// The app mark: the Morning bowl from the app icon (#i-mark, inlined in index.html).
+// The app mark: the Golden hour bowl from the app icon (#i-mark, inlined in index.html).
 const MARK = `<svg class="mark" role="img" aria-label="Sately"><use href="#i-mark"/></svg>`;
 function welcome() {
   track("welcome_view");
