@@ -57,7 +57,7 @@ test("the band never shows a weight, and a name can't inject markup", async ({ a
   await expect(greet(page)).not.toContainText("onerror");
 });
 
-test("smallest iPhone: nothing sideways, the greeting fits on one line, focus card above the fold", async ({ app: page }) => {
+test("smallest iPhone: nothing sideways, the greeting fits in two lines at most, focus card above the fold", async ({ app: page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.clock.install({ time: at("08:00") });
   await signUpAndSetup(page, { name: "Josefina" }); await dismissPaywall(page);
@@ -72,8 +72,19 @@ test("smallest iPhone: nothing sideways, the greeting fits on one line, focus ca
       gLines: g.getBoundingClientRect().height / lh(g), lLines: l ? l.getBoundingClientRect().height / lh(l) : 0,
       skyW: sky.width, nextBottom: first ? first.getBoundingClientRect().bottom : 0, vh: innerHeight };
   });
+  // Design §31: nothing in the header text overlaps the horizon sun.
+  const hits = await page.evaluate(() => {
+    const sun = document.querySelector("#screen .sky .sun")?.getBoundingClientRect();
+    if (!sun || !sun.width) return [];
+    return [...document.querySelectorAll("#screen .sky .greet, #screen .sky .line, #screen .sky .dayrow .date")].filter((e) => {
+      const r = e.getBoundingClientRect(), range = document.createRange(); range.selectNodeContents(e);
+      return [...range.getClientRects()].some((t) => t.width && t.right > sun.left + 2 && t.left < sun.right - 2 && t.bottom > sun.top + 2 && t.top < sun.bottom - 2) && r.width > 0;
+    }).map((e) => e.className);
+  });
+  expect(hits, "header text overlaps the sun").toEqual([]);
   expect(m.sw, "no sideways scroll").toBeLessThanOrEqual(m.cw);
-  expect(m.gLines, "greeting on one line").toBeLessThan(1.5);
+  // 6.4 had a 22 px greeting on one line; 6.8 (Design §31) makes it the 28 px headline, which may wrap to a balanced 2nd line on the narrowest phone.
+  expect(m.gLines, "greeting at most 2 lines").toBeLessThan(2.5);
   expect(m.lLines, "line at most 2 lines").toBeLessThan(2.5);
   expect(m.skyW, "band is full width, not wider").toBeLessThanOrEqual(m.cw + 0.5);
   expect(m.nextBottom, "the card under the band is fully visible on first screen").toBeLessThanOrEqual(m.vh);

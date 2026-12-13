@@ -126,6 +126,13 @@
         setTimeout(() => { (ls.partialResults || []).forEach((f) => f({ matches: [words] })); setTimeout(() => (ls.listeningState || []).forEach((f) => f({ status: "stopped" })), 50); }, 50); },
       async stop() { log("SpeechRecognition", "stop"); (ls.listeningState || []).forEach((f) => f({ status: "stopped" })); },
     }; })(),
+    // Sign in with Apple (6.8): qa.apple = "cancel" (default) | "error" | {identityToken, givenName}.
+    SignInWithApple: {
+      async authorize(a) { log("SignInWithApple", "authorize", a); const v = qa.apple ?? "cancel";
+        if (v === "cancel") { const e = new Error("The user canceled the authorization attempt."); e.code = "1001"; throw e; }
+        if (v === "error") throw new Error("qa apple failure");
+        return { response: v }; },
+    },
     // Home Screen widget bridge (Sately 6.3): records what the app hands the widget.
     SatelyWidget: {
       async update(a) { log("SatelyWidget", "update", a); qa.widget = a?.snapshot ?? null; return {}; },
