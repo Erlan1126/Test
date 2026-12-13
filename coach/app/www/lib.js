@@ -640,7 +640,7 @@ export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen 
   const head = goal > 0 ? `<b>${left} g</b> protein to go` : "";
   const ctx = !pill && weekDay > 0 ? `Day ${weekDay} of your shot week` : pill && pillDay > 0 ? `Day ${pillDay} on ${esc(medication)}` : !anyLogged ? "Your first week" : "";
   // Gentle day is already the pill above, so the line doesn't repeat it (spec 16 §1).
-  const line = gentle ? head : [head, ctx].filter(Boolean).join(" · ");
+  const line = gentle ? head : head && ctx ? `${head}<span class="ctx">${ctx}</span>` : head || ctx; // context on its own line (Design daec8fe)
   return { tod, sunX, sunY, greet, line };
 }
 

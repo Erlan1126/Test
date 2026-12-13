@@ -1693,7 +1693,7 @@ const listRow = (id, icon, label) => `<button id="${id}">${ic(icon)}<span class=
 
 // Photo → shrink to 1024px JPEG on the phone → server → AI.
 // Every AI action carries the AI tag (spec 16 §3). Barcode and Enter numbers carry none.
-const AI_TAG = `<span class="ai-tag">${ic("sparkle")}AI</span>`;
+const AI_TAG = `<span class="ai-tag">AI</span>`;
 const logRow = (id, icon, label, ai) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ai ? AI_TAG : ""}${ic("chevron-right", "chev")}</button>`;
 async function snapMeal() {
   const panel = openSheet(`<h1>Log a meal</h1>
