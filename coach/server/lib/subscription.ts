@@ -61,3 +61,13 @@ export async function reserveFreeCheck(u: CurrentUser): Promise<boolean> {
 export async function refundFreeCheck(u: CurrentUser) {
   await q("update users set free_checks_left = free_checks_left + 1 where id = $1", [u.id]);
 }
+
+/**
+ * Free vs Pro plan (approved Dec 13, ships with app 6.9). Off until env PRO_PLAN=1, so older apps keep today's
+ * behaviour: everyone gets the whole Monday note and full coach memory.
+ */
+export const proPlanOn = () => process.env.PRO_PLAN === "1";
+/** True when the plan doesn't limit this person: the plan is off, or they have Pro. */
+export async function hasProFeatures(u: CurrentUser): Promise<boolean> {
+  return !proPlanOn() || (await isSubscribed(u));
+}
