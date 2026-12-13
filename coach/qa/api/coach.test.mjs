@@ -15,10 +15,11 @@ async function call(path, { method, body, token } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: res.status, data: await res.json().catch(() => ({})) };
 }
-async function user(name = "Coachy") {
+async function user(name = "Coachy", { consent = true } = {}) {
   const email = `coach-${Date.now().toString(36)}-${n++}@example.com`;
   const r = await call("/auth/signup", { body: { email, password: PW, name } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
+  if (consent) await call("/consent", { body: { ai: true }, token: r.data.token }); // 1.0: AI routes need consent (L33)
   return { email, token: r.data.token, id: r.data.userId };
 }
 const chat = (u, message, extra = {}) => call("/coach", { body: { day: DAY, message, history: [], ...extra }, token: u.token });
@@ -151,4 +152,31 @@ test("everyday urgent and eating-disorder phrases get fixed replies before any A
   for (let i = 1; i <= 3; i++) await chat(u, `idea ${i}?`);
   assert.equal((await chat(u, "one more idea?")).status, 429);
   await check("at the limit");
+});
+
+test("no AI without consent: /coach, AI meal checks, ideas and the Monday note answer 403 ai_consent, and nothing reaches the AI", async () => {
+  const u = await user("Nora", { consent: false });
+  const me = await call("/me", { token: u.token });
+  assert.equal(me.data.aiOk, false, "a new account has not agreed to AI");
+  const before = (await (await fetch(STUB + "/__ai/requests")).json()).length;
+  const tries = [
+    ["/coach", { day: DAY, message: "what should I eat?", history: [] }],
+    ["/meals", { day: DAY, text: "chicken salad" }],
+    ["/meals", { day: DAY, image: "iVBORw0KGgo=" }],
+    ["/ideas", { day: DAY }],
+    ["/insights/latest", {}],
+  ];
+  for (const [p, body] of tries) {
+    const r = await call(p, { body, token: u.token });
+    assert.equal(r.status, 403, `${p} without consent -> ${r.status}`);
+    assert.equal(r.data.code, "ai_consent", `${p}: ${JSON.stringify(r.data)}`);
+  }
+  assert.equal((await (await fetch(STUB + "/__ai/requests")).json()).length, before, "an AI call happened without consent");
+  // Free logging still works without consent.
+  assert.equal((await call("/meals", { body: { day: DAY, quick: { name: "Eggs", protein_g: 12, fiber_g: 0, calories: 140 } }, token: u.token })).status, 200);
+  // Agree, then disagree again.
+  assert.equal((await call("/consent", { body: { ai: true }, token: u.token })).data.aiOk, true);
+  assert.equal((await chat(u, "what should I eat?")).status, 200);
+  assert.equal((await call("/consent", { body: { ai: false }, token: u.token })).data.aiOk, false);
+  assert.equal((await chat(u, "and now?")).status, 403);
 });

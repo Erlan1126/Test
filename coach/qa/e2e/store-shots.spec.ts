@@ -57,7 +57,7 @@ test("store screenshots", async ({ app: page }) => {
   // 6.6: the Coach. Ask what to eat (real numbers from today), then log dinner by telling it.
   await page.locator("#tabs").getByRole("button", { name: /^coach$/i }).click();
   await expect(page.locator("#cmsg")).toBeVisible();
-  const say = async (t: string) => { await page.locator("#cmsg").fill(t); await page.locator("#csend").click(); await expect(page.getByRole("status", { name: /coach is responding/i })).toHaveCount(0, { timeout: 15_000 }); };
+  const say = async (t: string) => { await page.locator("#cmsg").fill(t); await page.locator("#csend").click(); if (await page.locator("#sheet #aiyes").waitFor({ state: "visible", timeout: 800 }).then(() => true, () => false)) await page.locator("#sheet #aiyes").click(); await expect(page.getByRole("status", { name: /coach is responding/i })).toHaveCount(0, { timeout: 15_000 }); };
   // Realistic answers for the listing (the stand-in AI is generic); same shape as /api/coach, numbers add up
   // with Today (49 of 110 g).
   const answers = [

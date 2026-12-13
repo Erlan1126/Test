@@ -12,6 +12,12 @@ async function send(page: Page, text: string) {
   await page.locator("#cmsg").fill(text);
   await expect(page.locator("#csend")).toBeVisible();
   await page.locator("#csend").click();
+  await allowIfAsked(page);
+}
+// 1.0 (launch audit): the first Coach message asks for AI consent; Allow sends the waiting message.
+async function allowIfAsked(page: Page) {
+  const allow = page.locator("#sheet #aiyes");
+  if (await allow.waitFor({ state: "visible", timeout: 800 }).then(() => true, () => false)) await allow.click();
 }
 
 test("Coach tab: greets by first name, sends, shows typing, answers with the real protein left", async ({ app: page }) => {

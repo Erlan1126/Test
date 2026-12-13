@@ -94,5 +94,7 @@ export const aiRequests = async () => (await fetch(`${STUB}/__ai/requests`)).jso
 export async function signUpApi(tag = "api") {
   const address = email(tag);
   const r = await fetch(`${SERVER}/api/auth/signup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: address, password: PASSWORD, name: "Api" }) });
-  return { email: address, ...(await r.json()) } as { email: string; token: string; userId: string };
+  const j = await r.json();
+  await fetch(`${SERVER}/api/consent`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${j.token}` }, body: JSON.stringify({ ai: true }) }).catch(() => {});
+  return { email: address, ...j } as { email: string; token: string; userId: string };
 }
