@@ -25,15 +25,19 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sd
 APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
 [ -d "$APP" ] || { echo "App.app not built"; exit 1; }
 
-# Run it with the runner's default Xcode and the iOS runtime that matches it: a newer runtime driven by
-# mismatched tools hangs in simctl boot (lesson L19, same as the iPhone check).
-sudo xcode-select -s "$DEFAULT_XC"; xcodebuild -version
+# Run it with the same Xcode that built it and its newest iOS runtime (the only setup that recorded cleanly;
+# Xcode 16.4 + iOS 18.5 hung after the first recording started, Dec 13).
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
 RT=$(xcrun simctl list runtimes -j | SDK="$SDK" python3 -c "import json,sys,os; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; m=[x for x in r if x['version'].startswith(os.environ['SDK'])]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print((m or r)[-1]['identifier'])")
 DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'iPhone-16e' in x['identifier'] or 'iPhone-17-Pro' in x['identifier']]; print(sorted(d)[0])")
 echo "runtime $RT device $DT"
 # simctl can hang on a cold runner (lesson L19): every simctl step gets a time limit, boots one clean retry.
-tl() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+tl() { # seconds cmd...: hard time limit; kills the whole process group, because SIGALRM did not stop simctl
+  local t=$1; shift
+  set +e; ( "$@" ) & local p=$!
+  ( sleep "$t"; echo "time limit ${t}s: $*"; pkill -9 -f "simctl" 2>/dev/null; kill -9 $p 2>/dev/null ) & local w=$!
+  wait $p; local rc=$?; kill $w 2>/dev/null; set -e; return $rc
+}
 echo "creating simulator"; UDID=$(tl 180 xcrun simctl create sately-launch "$DT" "$RT"); echo "created $UDID"
 boot() {
   for try in 1 2; do
@@ -52,7 +56,9 @@ record() { # name seconds
   sleep 1.5
   tl 60 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null
   sleep "$2"
-  kill -INT $pid; wait $pid || true
+  kill -INT $pid
+  for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+  kill -9 $pid 2>/dev/null || true
   xcrun simctl terminate "$UDID" "$BUNDLE" || true
   sleep 1
 }
