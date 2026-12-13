@@ -1,5 +1,18 @@
 # Sately releases (TestFlight)
 
+## Sately 6.8 (Dec 13 2026)
+Lessons applied: L33, L34, L35, L36, L37
+- Before your first coach chat, Sately asks once to allow AI, and you can turn AI off any time in You. With AI off, nothing is sent to the AI.
+- The coach is labeled "AI coach" everywhere, with a line that it is AI, not a person or a medical professional.
+- Continue with Apple to sign in or create an account. If you forget your password, Continue with Apple using the same email.
+- Paywall wording is exact: up to 20 chats a day, trial "for eligible new subscribers", and the trial reminder only shows when Sately can remind you.
+- If a purchase goes through but Sately can't reach its server, it says so and turns Pro on as soon as it can, so you never pay twice.
+- Rough-day advice now ends with: Can't keep fluids down? Call your doctor.
+- Shot sites are six clear buttons ("your own left and right"), with your last spot marked so you can rotate.
+- Photo estimates show the protein range (like 32–45 g) and "Estimate", and Smaller or Bigger updates fiber and calories too.
+- Daily pill reminders stop once you log today's pill.
+- Today's header: the date line with day arrows, your greeting, and a soft horizon with the sun or moon.
+
 ## Sately 6.7 (Dec 13 2026)
 Lessons applied: L31, L32
 - Logging a meal feels finished: the sheet closes first, then one short toast ("Protein shake · +45 g") with Undo, and the ring counts up from the number on screen.
