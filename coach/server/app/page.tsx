@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: `${BRAND}: the GLP-1 meal coach`,
     description: "Keep the muscle. Keep the results. Coming to iPhone, January 2027.",
-    images: ["/landing/today.webp"],
+    images: ["/landing/today-phone.webp"],
   },
 };
 
@@ -69,7 +69,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <Join source="hero" state={state} />
             {open && <p className="fine">One email when {BRAND} is ready, plus launch pricing. No spam.</p>}
           </div>
-          <img className="phone" src="/landing/today.webp" width={330} height={717}
+          <img className="phone" src="/landing/today-phone.webp" width={720} height={1494}
             alt={`${BRAND} Today screen: 49 of 110 g protein, meals and a How do you feel today check-in`} />
         </div>
 
@@ -87,10 +87,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section>
           <h2>Everything for your GLP-1 week, nothing extra.</h2>
           <div className="feat">
-            <figure><img src="/landing/today.webp" alt="" loading="lazy" width={330} height={717} /><h3>Protein, at a glance</h3><p>A daily target from your goal weight, and a photo of your plate is enough to log a meal.</p></figure>
-            <figure><img src="/landing/rough.webp" alt="" loading="lazy" width={330} height={717} /><h3>Gentle on rough days</h3><p>Tell it you feel queasy and it switches to easy foods that still count.</p></figure>
-            <figure><img src="/landing/shot.webp" alt="" loading="lazy" width={330} height={717} /><h3>Your dose week</h3><p>Log each shot and site. {BRAND} suggests where to rotate next.</p></figure>
-            <figure><img src="/landing/progress.webp" alt="" loading="lazy" width={330} height={717} /><h3>Progress you can keep</h3><p>Weight, streaks and a summary you can show your doctor.</p></figure>
+            <figure><img src="/landing/today-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Protein, at a glance</h3><p>A daily target from your goal weight, and a photo of your plate is enough to log a meal.</p></figure>
+            <figure><img src="/landing/rough-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Gentle on rough days</h3><p>Tell it you feel queasy and it switches to easy foods that still count.</p></figure>
+            <figure><img src="/landing/shot-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Your dose week</h3><p>Log each shot and site. {BRAND} suggests where to rotate next.</p></figure>
+            <figure><img src="/landing/progress-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Progress you can keep</h3><p>Weight, streaks and a summary you can show your doctor.</p></figure>
           </div>
         </section>
 
@@ -105,7 +105,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                 <li>&ldquo;I feel sick today, what can I eat?&rdquo;</li>
               </ul>
             </div>
-            <img src="/landing/coach.webp" loading="lazy" width={330} height={717}
+            <img src="/landing/coach-phone.webp" loading="lazy" width={720} height={1494}
               alt={`${BRAND} Coach chat suggesting a salmon dinner with about 38 g of protein`} />
           </div>
         </section>

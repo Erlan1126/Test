@@ -21,7 +21,7 @@ export const landingCss = `
 .landing .note{font-size:.95rem;margin:0 0 14px;padding:12px 16px;border-radius:14px;background:var(--surface);border:1px solid var(--line);max-width:460px}
 .landing .note.err{border-color:var(--accent)}
 .landing .when{display:inline-block;font-size:.85rem;font-weight:600;color:var(--accent);margin:0 0 18px;letter-spacing:.02em}
-.landing .phone{width:100%;height:auto;max-width:330px;justify-self:center;border-radius:44px;box-shadow:0 30px 60px -20px rgba(28,20,39,.28),0 0 0 1px var(--line);display:block}
+.landing .phone{width:100%;height:auto;max-width:340px;justify-self:center;filter:drop-shadow(0 30px 40px rgba(28,20,39,.22));display:block}
 .landing section{padding:72px 0;border-top:1px solid var(--line)}
 .landing h2{font:700 clamp(1.8rem,3.4vw,2.6rem)/1.1 -apple-system,"SF Pro Display",system-ui,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
 .landing .why{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
@@ -29,14 +29,14 @@ export const landingCss = `
 .landing .src{font-size:.8rem;color:var(--ink-2)}
 .landing .feat{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:36px}
 .landing .feat figure{margin:0}
-.landing .feat img{width:100%;height:auto;border-radius:28px;box-shadow:0 18px 40px -18px rgba(28,20,39,.25),0 0 0 1px var(--line);display:block}
+.landing .feat img{width:100%;height:auto;filter:drop-shadow(0 18px 24px rgba(28,20,39,.18));display:block}
 .landing .feat h3{font-size:1.05rem;margin:18px 0 6px}
 .landing .feat p{margin:0;color:var(--ink-2);font-size:.95rem}
 .landing .coachwrap{border:0;padding-top:24px}
 .landing .coach{background:var(--night);color:#F7F2EB;border-radius:36px;padding:64px;display:grid;grid-template-columns:1fr 300px;gap:56px;align-items:center}
 .landing .coach h2 em{color:var(--sun)}
 .landing .coach p{color:rgba(247,242,235,.75)}
-.landing .coach img{width:100%;height:auto;border-radius:36px;display:block}
+.landing .coach img{width:100%;height:auto;filter:drop-shadow(0 0 1px rgba(247,242,235,.35)) drop-shadow(0 24px 40px rgba(0,0,0,.45));display:block}
 .landing .coach ul{padding:0;margin:24px 0 0;list-style:none}
 .landing .coach li{padding:10px 0;border-top:1px solid rgba(247,242,235,.12)}
 .landing .price{display:grid;grid-template-columns:1fr 1fr;gap:56px}
@@ -60,5 +60,5 @@ export const landingCss = `
 }
 @media (max-width:520px){
  .landing form.join{flex-direction:column}.landing .btn{width:100%;text-align:center}
- .landing .feat{grid-template-columns:1fr}.landing .feat figure{max-width:300px;margin:0 auto}.landing .cards{grid-template-columns:1fr}
+ .landing .feat{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;padding-bottom:8px}.landing .feat figure{scroll-snap-align:center;max-width:none}.landing .cards{grid-template-columns:1fr}
 }`;
