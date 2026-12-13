@@ -80,7 +80,20 @@
     if (route === "/prefs") { if (method === "PUT") db.prefs = { likes: b.likes || [], avoid: b.avoid || [], notes: b.notes || "" }; return db.prefs || { likes: ["Greek yogurt", "Salmon"], avoid: ["Spicy food"], notes: "" }; }
     if (route === "/logs" && method === "POST") { const id = nid(); db.logs.push({ id, ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); if (b.kind === "weight") { db.weights = db.weights.filter((w) => w.day !== b.day); db.weights.push({ day: b.day, lb: b.amount }); } return { id }; }
     if (route.startsWith("/logs/")) { const lid = route.slice(6), gone = db.logs.find((l) => String(l.id) === lid); db.logs = db.logs.filter((l) => l !== gone); if (gone?.kind === "shot") db.shots = db.shots.filter((x) => !(x.day === gone.day && x.label === gone.label)); return { ok: true }; }
-    if (route === "/meals" && method === "POST" && b.quick) { const meal = { id: nid(), day: b.day, ...b.quick, tip: "" }; db.meals.push(meal); return meal; }
+    if (route === "/meals" && method === "POST" && b.quick) { const meal = { id: nid(), day: b.day, ...b.quick, tip: "", source: b.source || "quick" }; db.meals.push(meal); return meal; }
+    // Coach chat stand-in: logs "had/ate ..." messages, refuses dose questions, otherwise a short food answer.
+    if (route === "/coach") {
+      await wait(1200);
+      const t = String(b.message || "");
+      if (/\b(dose|mg|skip my|stop my)\b/i.test(t)) return { reply: "I can't advise on your dose, timing, or stopping or switching your medicine. Your prescriber or pharmacist is the right person for that. I'm happy to help with what to eat around your shot day.", action: "none", meal: null, safety: "dose" };
+      db.chats = (db.chats || 0) + 1;
+      if (db.chats > 20) { const e = new Error("That's today's coach chats. You can still log meals any way you like. Chats come back at midnight."); e.status = 429; throw e; }
+      if (/\b(had|ate|drank)\b/i.test(t)) {
+        const meal = { id: nid(), day: b.day, name: "2 eggs and Greek yogurt", protein_g: 32, fiber_g: 0, calories: 300, tip: "", source: "coach" }; db.meals.push(meal);
+        return { reply: "Nice start. Two eggs and a cup of Greek yogurt is about 32 g of protein.", action: "log", meal };
+      }
+      return { reply: "Try something small and cool: cottage cheese with berries (about 14 g), or a protein shake sipped slowly (about 30 g).", action: "none", meal: null };
+    }
     if (route === "/meals" && method === "POST") {
       useCheck(); await wait(1600);
       const m = b.image ? { ...PHOTO } : { name: (b.text || "Your meal").replace(/^./, (c) => c.toUpperCase()).slice(0, 60), protein_g: 21, fiber_g: 4, calories: 380, tip: "Solid protein. Add a vegetable for fiber.", gentle: !/fried|fries|burger|pizza/i.test(b.text || ""), gentle_note: /fried|fries|burger|pizza/i.test(b.text || "") ? "Fried and rich, which can bring on nausea on these medicines. Try it grilled, or half now and half later." : "" };

@@ -50,3 +50,20 @@ test("week starts on Monday (UTC)", () => {
   assert.equal(mondayOf(new Date("2026-12-12T10:00:00Z")), "2026-12-07");
   assert.equal(mondayOf(new Date("2026-12-20T23:00:00Z")), "2026-12-14");
 });
+
+test("coach chat: medicine questions get the fixed refusal, food questions don't", async () => {
+  const { doseQuestion, DOSE_REFUSAL, CRISIS, URGENT_SYMPTOMS, safeText } = await import("../lib/safety.ts");
+  for (const t of ["Can I skip my Zepbound shot this week?", "should i go up to 5 mg", "Is it ok to drink alcohol with Ozempic?",
+    "I missed my dose yesterday, what do I do", "can I stop my medication if I hit my goal", "when should I inject, morning or night?"])
+    assert.ok(doseQuestion(t), t);
+  for (const t of ["What can I eat tonight if I'm not hungry?", "Had two eggs and a yogurt", "Ideas for 30 g protein", "Gentle food ideas for shot day",
+    "How was my week?"])
+    assert.ok(!doseQuestion(t), t);
+  assert.ok(DOSE_REFUSAL.includes("prescriber"));
+  assert.ok(CRISIS.test("I want to kill myself"));
+  assert.ok(URGENT_SYMPTOMS.test("I can't stop vomiting since this morning"));
+  assert.ok(!URGENT_SYMPTOMS.test("a bit queasy today"));
+  // The fallback the route shows when a reply fails the screen is itself safe.
+  const { CHAT_FALLBACK } = await import("../lib/ai.ts");
+  assert.ok(safeText(CHAT_FALLBACK));
+});

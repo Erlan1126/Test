@@ -144,8 +144,35 @@ test("skyBand: welcome band greeting, sun and line (spec 12)", async () => {
   assert.equal(skyBand({ now: at(9), pill: true, medication: "Foundayo", pillDay: 3, protein: 120, goal: 110, anyLogged: true }).line, "Protein goal reached · Day 3 on Foundayo");
   assert.equal(skyBand({ now: at(9), protein: 80.4, goal: 110, anyLogged: true }).line, "<b>30 g</b> protein to go");
   assert.equal(skyBand({ now: at(9), goal: 110 }).line, "<b>110 g</b> protein to go · Your first week");
-  assert.equal(skyBand({ now: at(9), gentle: true, weekDay: 2, protein: 10, goal: 110 }).line, "Gentle day · <b>100 g</b> protein to go");
+  assert.equal(skyBand({ now: at(9), gentle: true, weekDay: 2, protein: 10, goal: 110 }).line, "<b>100 g</b> protein to go");
   assert.equal(skyBand({ now: at(9), name: "x".repeat(30) }).greet.length, "Good morning, ".length + 20);
   assert.deepEqual(skyBand({ isToday: false }), { tod: "past", sunX: 50, sunY: 64, greet: "", line: "" });
   assert.ok(!/lb|kg/.test(JSON.stringify(skyBand({ now: at(9), weekDay: 1 }))));
+});
+
+test("6.6 honest logging: portions, big-meal check, sources, chat history", async () => {
+  const L = await import("../www/lib.js");
+  const y = L.EASY_PROTEIN.find((f) => f.name === "Greek yogurt cup");
+  assert.equal(y.serving, "1 cup (150 g)");
+  assert.deepEqual(L.portionOf(y, 1), { name: "Greek yogurt cup", protein_g: 16, fiber_g: 0, calories: 120 });
+  assert.deepEqual(L.portionOf(y, 1.5), { name: "1½ × Greek yogurt cup", protein_g: 24, fiber_g: 0, calories: 180 });
+  assert.equal(L.portionOf(y, 0.5).protein_g, 8);
+  assert.equal(L.portionOf(y, 7).protein_g, 16, "unknown multiple falls back to one portion");
+  assert.ok(L.EASY_PROTEIN.every((f) => f.serving), "every easy food has a serving line");
+  assert.ok(L.bigMeal(95) && !L.bigMeal(80));
+  assert.equal(L.sourceLabel("coach"), "Coach · AI");
+  assert.equal(L.sourceLabel("entered"), "Entered");
+  assert.equal(L.sourceLabel("nope"), "");
+  assert.ok(!L.chatCompact([]) && L.chatCompact([{ role: "user", text: "hi" }]));
+  const h = L.chatHistory([{ role: "user", text: "a" }, { role: "note", text: "offline" }, { role: "coach", text: "b" }, { role: "user", text: "" }]);
+  assert.deepEqual(h, [{ role: "user", text: "a" }, { role: "coach", text: "b" }]);
+});
+
+test("Open Food Facts names are tidied", async () => {
+  const { offName } = await import("../www/lib.js");
+  assert.equal(offName({ brands: "FAIRLIFE", product_name: "fairlife Core Power Elite" }), "Fairlife Core Power Elite");
+  assert.equal(offName({ brands: "Chobani, Danone", product_name: "Greek Yogurt  Plain" }), "Chobani Greek Yogurt Plain");
+  assert.equal(offName({ brands: "", product_name: "KIRKLAND SIGNATURE protein bar" }), "Kirkland Signature protein bar");
+  assert.equal(offName({ brands: "BBQ Co", product_name: "XL wings" }), "BBQ Co XL wings");
+  assert.equal(offName({}), "Scanned food");
 });

@@ -11,9 +11,12 @@ const Body = z.object({
   // The app shrinks photos to ~1024px JPEG first; 1.5 MB of base64 is plenty.
   image: z.string().max(1_500_000).regex(/^[A-Za-z0-9+/=]+$/, "Bad photo.").optional(),
   text: z.string().trim().max(500).optional(),
+  library: z.boolean().optional(),
   // One-tap foods with known label values: no AI, and no free check used.
   client_id: z.string().optional(),
   quick: z.object({ name: z.string().trim().min(1).max(80), protein_g: z.number().min(0).max(300), fiber_g: z.number().min(0).max(100), calories: z.number().int().min(0).max(5000) }).optional(),
+  // Where a no-AI meal came from, shown in small grey on the meal (spec 16): one-tap food, a usual, barcode or typed numbers.
+  source: z.enum(["quick", "usual", "barcode", "entered"]).default("quick"),
 }).refine((b) => b.image || b.text || b.quick, "Add a photo or describe the meal.");
 
 export const maxDuration = 60;
@@ -25,17 +28,17 @@ export const POST = handle(async (req) => {
     const k = b.quick;
     // Same client_id again (a retry whose first answer was lost): return the meal already saved.
     const [row] = await q<{ id: string }>(
-      `insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source, client_id) values ($1,$2,$3,$4,$5,$6,'','quick',$7)
+      `insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source, client_id) values ($1,$2,$3,$4,$5,$6,'',$8,$7)
        on conflict (user_id, client_id) where client_id is not null do update set client_id = excluded.client_id returning id`,
-      [u.id, b.day, k.name, k.protein_g, k.fiber_g, k.calories, clientId(b.client_id)]);
-    return { id: row.id, ...k, tip: "" };
+      [u.id, b.day, k.name, k.protein_g, k.fiber_g, k.calories, clientId(b.client_id), b.source]);
+    return { id: row.id, ...k, tip: "", source: b.source };
   }
   // A free check is reserved before the AI call and given back if it fails or the photo isn't food.
   const m = await withCheck(u, () => analyzeMeal({ imageJpegBase64: b.image, text: b.text }, u.id), (r) => r.is_food);
   if (!m.is_food) throw new HttpError(422, "That doesn't look like food. Try another photo or type what you ate.");
   const [row] = await q<{ id: string }>(
     "insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id",
-    [u.id, b.day, m.name, m.protein_g, m.fiber_g, m.calories, m.tip, b.image ? "photo" : "text"]);
-  return { id: row.id, name: m.name, protein_g: m.protein_g, fiber_g: m.fiber_g, calories: m.calories, tip: m.tip, gentle: m.gentle, gentle_note: m.gentle_note,
+    [u.id, b.day, m.name, m.protein_g, m.fiber_g, m.calories, m.tip, b.image ? (b.library ? "library" : "photo") : "text"]);
+  return { id: row.id, source: b.image ? (b.library ? "library" : "photo") : "text", name: m.name, protein_g: m.protein_g, fiber_g: m.fiber_g, calories: m.calories, tip: m.tip, gentle: m.gentle, gentle_note: m.gentle_note,
     protein_low: m.protein_low, protein_high: m.protein_high, confidence: m.confidence, question: m.question };
 });

@@ -360,14 +360,14 @@ export function earnedBadges({ days = [], goals = { protein: 100, water: 64 }, w
 
 /** One-tap foods that go down easy on queasy or low-appetite days. Typical US label values. */
 export const EASY_PROTEIN = [
-  { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160 },
-  { name: "Greek yogurt cup", protein_g: 16, fiber_g: 0, calories: 120 },
-  { name: "Cottage cheese, ½ cup", protein_g: 13, fiber_g: 0, calories: 100 },
-  { name: "2 boiled eggs", protein_g: 12, fiber_g: 0, calories: 140 },
-  { name: "String cheese", protein_g: 7, fiber_g: 0, calories: 80 },
-  { name: "Bone broth, 1 cup", protein_g: 9, fiber_g: 0, calories: 45 },
-  { name: "Turkey slices, 2 oz", protein_g: 12, fiber_g: 0, calories: 60 },
-  { name: "Protein bar", protein_g: 20, fiber_g: 5, calories: 200 },
+  { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160, serving: "1 bottle (11 oz)" },
+  { name: "Greek yogurt cup", protein_g: 16, fiber_g: 0, calories: 120, serving: "1 cup (150 g)" },
+  { name: "Cottage cheese, ½ cup", protein_g: 13, fiber_g: 0, calories: 100, serving: "½ cup (113 g)" },
+  { name: "2 boiled eggs", protein_g: 12, fiber_g: 0, calories: 140, serving: "2 large eggs" },
+  { name: "String cheese", protein_g: 7, fiber_g: 0, calories: 80, serving: "1 stick (28 g)" },
+  { name: "Bone broth, 1 cup", protein_g: 9, fiber_g: 0, calories: 45, serving: "1 cup (240 ml)" },
+  { name: "Turkey slices, 2 oz", protein_g: 12, fiber_g: 0, calories: 60, serving: "2 oz (56 g)" },
+  { name: "Protein bar", protein_g: 20, fiber_g: 5, calories: 200, serving: "1 bar (60 g)" },
 ];
 
 /** Day totals, same as the server's, so things saved on the phone add up too. */
@@ -457,12 +457,24 @@ export function usuals(book = {}, limit = 8) {
 }
 export const isStarred = (book = {}, name) => !!book[bookKey(name)]?.fav;
 
+// Open Food Facts names arrive raw: ALL-CAPS brands, the brand repeated inside the product name, odd spacing.
+// "FAIRLIFE" + "fairlife Core Power" → "Fairlife Core Power". Short all-caps words (BBQ, XL) stay as they are.
+const tidyCase = (t) => t.replace(/\b([A-Z][A-Z'’&]{3,})\b/g, (w) => w[0] + w.slice(1).toLowerCase());
+export function offName(p) {
+  const clean = (t) => tidyCase(String(t || "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim());
+  const brand = clean(String(p.brands || "").split(",")[0]);
+  let prod = clean(p.product_name || p.generic_name);
+  if (brand && prod.toLowerCase().startsWith(brand.toLowerCase())) prod = prod.slice(brand.length).trim();
+  const b2 = brand && prod && prod.toLowerCase().includes(brand.toLowerCase()) ? "" : brand;
+  const out = [b2, prod].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  return (out ? out[0].toUpperCase() + out.slice(1) : "").slice(0, 80) || "Scanned food";
+}
 // Open Food Facts product → numbers for one serving (or 100 g when the label has no serving size).
 export function offFood(p, servings = 1) {
   if (!p) return null;
   const n = p.nutriments || {};
   const num = (v) => (v === undefined || v === null || v === "" || isNaN(+v) ? null : +v);
-  const name = [String(p.brands || "").split(",")[0].trim(), String(p.product_name || p.generic_name || "").trim()].filter(Boolean).join(" ").slice(0, 80) || "Scanned food";
+  const name = offName(p);
   const sq = num(p.serving_quantity);
   const keys = { protein_g: "proteins", fiber_g: "fiber", calories: "energy-kcal" };
   const hasServing = Object.values(keys).some((k) => num(n[`${k}_serving`]) !== null);
@@ -624,6 +636,30 @@ export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen 
   const left = Math.max(0, Math.ceil((goal || 0) - (protein || 0)));
   const head = goal > 0 ? (left > 0 ? `<b>${left} g</b> protein to go` : "Protein goal reached") : "";
   const ctx = !pill && weekDay > 0 ? `Day ${weekDay} of your shot week` : pill && pillDay > 0 ? `Day ${pillDay} on ${esc(medication)}` : !anyLogged ? "Your first week" : "";
-  const line = gentle ? (head ? `Gentle day · ${head}` : "Gentle day") : [head, ctx].filter(Boolean).join(" · ");
+  // Gentle day is already the pill above, so the line doesn't repeat it (spec 16 §1).
+  const line = gentle ? head : [head, ctx].filter(Boolean).join(" · ");
   return { tod, sunX, sunY, greet, line };
+}
+
+// ---- Sately 6.6: honest logging (spec 16 §4) ----
+export const PORTIONS = [[0.5, "½"], [1, "1"], [1.5, "1½"], [2, "2"]];
+/** One food at a portion multiple: numbers scaled and rounded, name prefixed when it isn't one portion. */
+export function portionOf(f, mult = 1) {
+  const m = PORTIONS.some(([v]) => v === mult) ? mult : 1;
+  const label = PORTIONS.find(([v]) => v === m)[1];
+  const r = (x) => Math.round((Number(x) || 0) * m);
+  return { name: m === 1 ? f.name : `${label} × ${f.name}`.slice(0, 80), protein_g: Math.min(300, r(f.protein_g)), fiber_g: Math.min(100, r(f.fiber_g)), calories: Math.min(5000, r(f.calories)) };
+}
+/** One meal above this much protein asks once before saving (no blocking, no lecture). */
+export const BIG_MEAL_PROTEIN = 80;
+export const bigMeal = (protein) => Number(protein) > BIG_MEAL_PROTEIN;
+/** Where a meal came from, shown in small grey under it. AI sources say so. */
+export function sourceLabel(src) {
+  return ({ photo: "Photo · AI", library: "Library · AI", text: "Described · AI", coach: "Coach · AI", barcode: "Barcode", entered: "Entered", quick: "Quick add", usual: "Usual" })[src] || "";
+}
+/** First open of the Coach tab vs a conversation: what the header shows. Pure for tests. */
+export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.length > 0;
+/** The last turns the server gets as context: user and coach text only, newest last, no notes or states. */
+export function chatHistory(msgs, n = 12) {
+  return (msgs || []).filter((m) => (m.role === "user" || m.role === "coach") && m.text).slice(-n).map((m) => ({ role: m.role, text: String(m.text).slice(0, 1200) }));
 }

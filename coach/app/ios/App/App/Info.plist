@@ -34,6 +34,10 @@
 	<string>Sately reads your weight and strength workouts from Apple Health so your trend and muscle check-ins fill in on their own.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Sately saves the weight you log to Apple Health so it stays in one place.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Talk to your Sately coach: your words are turned into text you can check before sending.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Sately turns what you say to your coach into text in the message box, so you can check it before sending.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a meal photo for Sately to estimate, a progress photo that stays on this phone, or a screenshot to attach to feedback.</string>
 	<key>UIApplicationSceneManifest</key>

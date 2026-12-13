@@ -37,3 +37,18 @@ export function screen(text: string, fallback = ""): string {
   const t = String(text ?? "").trim();
   return safeText(t) ? t : fallback;
 }
+
+// Coach chat: a question about the medicine itself (dose, timing, skipping, stopping, switching, mixing) is
+// answered with a fixed refusal before any AI call, so the model never gets the chance to advise on it.
+const MED = /\b(dose|dosage|doses|mg|milligram|shot|injection|inject|pen|ozempic|wegovy|mounjaro|zepbound|semaglutide|tirzepatide|foundayo|rybelsus|glp-?1|medicine|medication|meds)\b/i;
+const MED_ACTION = /\b(how much|how many|should i|can i|is it (ok|okay|safe|fine)|when (should|can|do) i|skip|miss(ed)?|double|increase|decrease|go up|step up|move up|go down|lower|higher|stop|quit|pause|switch|change|split|combine|mix|with alcohol|drink alcohol|late|early|timing|what time)\b/i;
+export function doseQuestion(text: string): boolean {
+  const t = String(text ?? "");
+  return MED.test(t) && MED_ACTION.test(t);
+}
+export const DOSE_REFUSAL = "I can't advise on your dose, timing, or stopping or switching your medicine. Your prescriber or pharmacist is the right person for that, and if something feels wrong right now, call them today, or 911 in an emergency. I'm happy to help with what to eat around your shot day.";
+// Words that need a doctor, not a food coach. The coach answers with care and a clear next step.
+export const URGENT_SYMPTOMS = /\b(can'?t stop (vomiting|throwing up)|vomiting (blood|for)|severe (stomach|belly|abdominal) pain|pain (in|going to) my back|yellow (skin|eyes)|fainted|passed out|chest pain|can'?t breathe|trouble breathing|swollen (face|lips|tongue|throat))\b/i;
+export const URGENT_REPLY = "That sounds like something to get checked today. Please call your doctor now, or 911 if it feels like an emergency. I'm a food coach, so I can't judge symptoms, but I'm here for meals once you're looked after.";
+export const CRISIS = /\b(suicid\w*|kill myself|end my life|self[- ]harm|hurt myself)\b/i;
+export const CRISIS_REPLY = "I'm really glad you told me. You deserve support right now. In the US you can call or text 988 any time to reach the Suicide and Crisis Lifeline, or call 911 if you're in danger. If you can, reach out to someone you trust too.";
