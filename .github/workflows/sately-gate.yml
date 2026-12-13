@@ -114,10 +114,12 @@ jobs:
           curl -sf http://127.0.0.1:5173/ | grep -q "__qa/cap-shim.js"
       - name: Start safaridriver
         run: |
+          # Keep the runner's default Xcode: switching to Xcode 26 broke safaridriver ("Could not find Simulator.app").
+          # run.mjs instead picks the newest iPhone runtime this Xcode supports, so tools match the OS (lesson L19).
+          xcodebuild -version; xcrun simctl list runtimes | grep iOS
           sudo safaridriver --enable
           nohup safaridriver -p 4444 > "$RUNNER_TEMP/safaridriver.log" 2>&1 &
           sleep 2
-          xcodebuild -version; xcrun simctl list runtimes | grep iOS
       - name: iPhone check (real iOS WebKit, small / default / largest text)
         working-directory: coach/qa
         timeout-minutes: 35
@@ -129,7 +131,9 @@ jobs:
           set +e; node iphone/run.mjs; code=$?
           if [ $code -eq 2 ]; then
             echo "::warning::iPhone simulator misbehaved; trying once more on a fresh simulator and safaridriver"
-            pkill -x safaridriver; xcrun simctl shutdown all || true
+            # A stalled simulator wedges CoreSimulatorService itself, so restart the service, not just the phone.
+            pkill -x safaridriver; pkill -9 -f CoreSimulatorService || true; sleep 5
+            perl -e "alarm 120; exec @ARGV" xcrun simctl shutdown all || true
             nohup safaridriver -p 4444 > "$RUNNER_TEMP/safaridriver2.log" 2>&1 & sleep 3
             node iphone/run.mjs; code=$?
           fi
