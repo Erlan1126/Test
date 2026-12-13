@@ -1029,3 +1029,25 @@ p.or::before,p.or::after{content:"";flex:1;height:1px;background:var(--sep)}
 p.or span{flex:none}
 .ai-note{margin-top:var(--s2);max-width:34ch}
 .chat-head h1+.ai-tag,h1+.ai-tag{margin-left:8px;vertical-align:4px}
+
+/* ===== 29. Shot site picker (6.8, landing craft check) =====
+   Replaces the body figure: it read as clip art, and its left/right were mirrored
+   (a front-facing figure puts the person's left on the viewer's right).
+   Six labelled choices in two columns, YOUR left / YOUR right, belly first.
+   Markup (app.js):
+   <p class="small muted sites-note">Left and right mean your own left and right.</p>
+   <div class="sites" role="radiogroup" aria-label="Injection site">
+     <button type="button" class="site last" role="radio" aria-checked="false" data-site="Left belly">Left belly<small>Last shot</small></button>
+     <button type="button" class="site" role="radio" aria-checked="true" data-site="Right belly">Right belly<small>This shot</small></button>
+     ... Left thigh, Right thigh, Left arm, Right arm
+   </div>
+   <small> only on the last site ("Last shot") and the chosen one ("This shot"). */
+.sites{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin:var(--s3) 0 var(--s4)}
+.sites .site{min-height:60px;padding:8px 12px;border:1.5px solid transparent;border-radius:var(--r-lg);background:var(--fill);color:var(--ink);font:inherit;font-size:var(--t-body);font-weight:500;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;box-shadow:none;transition:background-color var(--d-fast) var(--ease-out),color var(--d-fast) var(--ease-out)}
+.sites .site small{font-size:var(--t-caption);font-weight:400;color:var(--ink-2)}
+.sites .site.last{border-color:var(--ink-3)}
+.sites .site[aria-checked="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sites .site[aria-checked="true"] small{color:inherit;opacity:.78}
+.sites .site:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sites-note{margin:var(--s2) 0 0}
+@media (prefers-reduced-motion:reduce){.sites .site{transition:none}}
