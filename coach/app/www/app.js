@@ -1954,7 +1954,9 @@ function editMeal(m) {
 async function ideas() {
   if (!state.me.access.allowed) return showPaywall();
   if (!(await aiConsent())) return;
-  const panel = openSheet(working("Finding ideas for your next meal"), "Cancel");
+  // Spec 17 §4: the sheet shows the ideas' shape while the AI works (shimmer after 250 ms), then crossfades to them.
+  const sk = `<div class="card idea reading-block" aria-hidden="true"><span class="sk"></span><span class="sk"></span><span class="sk short"></span></div>`;
+  const panel = openSheet(`<h1>Ideas for your next meal</h1><p class="muted">${ic("sparkle", "sm")} Finding ideas for your next meal…</p>${sk}${sk}${sk}`, "Cancel");
   try {
     const r = await api("/ideas", { body: { day: state.day } });
     track("ideas_used");
@@ -1963,6 +1965,7 @@ async function ideas() {
       ${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
       <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p class="small muted">${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
       <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button data-close>Close</button>`;
+    panel.querySelectorAll(":scope > :not(.grab)").forEach((el) => el.classList.add("revealed-block"));
     state.me = await api("/me"); if (state.tab === "today") today();
   } catch (e) { if (!e.quiet) { notify("WARNING"); panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("alert")}${esc(e.message)}</div><button data-close>Close</button>`; } }
 }
