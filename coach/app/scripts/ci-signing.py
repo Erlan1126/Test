@@ -3,10 +3,10 @@
 (HealthKit), then make a fresh App Store profile that includes them, signed by the distribution
 certificate already in this build machine's keychain. Uses the App Store Connect API key from the
 Codemagic integration, so nobody has to sign in to the developer website."""
-import glob, json, os, subprocess, sys, time
+import glob, json, os, shutil, subprocess, sys, time
 
 BUNDLE = "com.erlenco.sately"
-CAPS = ["HealthKit", "Sign In with Apple"]
+CAPS = ["HealthKit"]  # Sign in with Apple needs a setting the CLI cannot send: see siwa-capability.py
 PROFILES = os.path.expanduser("~/Library/MobileDevice/Provisioning Profiles")
 
 
@@ -32,6 +32,19 @@ if not ids:
 bid = ids[0]["id"]
 run("app-store-connect", "bundle-ids", "enable-capabilities", bid, "--capability", *CAPS)
 print(f"App ID {BUNDLE}: {', '.join(CAPS)} on")
+
+# Sign in with Apple, with its required "primary App ID" setting, using the CLI install's own Python.
+cli = shutil.which("app-store-connect")
+if not cli:
+    raise SystemExit("app-store-connect is not installed")
+# The CLI's own Python (it has PyJWT): next to the real script, or its #! line. Pick one that imports jwt.
+real = os.path.realpath(cli)
+shebang = open(real, errors="ignore").readline()[2:].strip().split(" ")[0]
+cands = [os.path.join(os.path.dirname(real), n) for n in ("python3", "python")] + [shebang, sys.executable]
+py = next((c for c in cands if c and os.path.exists(c) and subprocess.run([c, "-c", "import jwt"], capture_output=True).returncode == 0), None)
+if not py:
+    raise SystemExit(f"No Python with PyJWT found for Sign in with Apple (tried {cands})")
+print(run(py, os.path.join(os.path.dirname(os.path.abspath(__file__)), "siwa-capability.py"), bid).strip())
 
 # The distribution certificate whose private key is in the keychain (installed by ios_signing).
 local = {c["serial"] for c in json.loads(run("keychain", "list-certificates"))}
