@@ -1609,7 +1609,8 @@ async function shotSheet() {
   });
 }
 
-const mealRow = (m) => `<div class="meal"><div><div class="n">${esc(m.name)}</div>
+// A meal the AI just read lands in Meals with a short crossfade, once (spec 17 §4).
+const mealRow = (m) => `<div class="meal${state.revealId != null && String(m.id) === String(state.revealId) ? " revealed" : ""}"><div><div class="n">${esc(m.name)}</div>
   <div class="m"><b>${state.prefs?.ranges?.[m.id] ? `${state.prefs.ranges[m.id][0]} to ${state.prefs.ranges[m.id][1]}` : Math.round(m.protein_g)} g protein</b> · ${Math.round(m.fiber_g)} g fiber · ${m.calories} cal${String(m.id).startsWith("local-") ? ` · <span class="waiting">Syncing</span>` : ""}</div>
   ${sourceLabel(m.source) ? `<span class="source">${esc(sourceLabel(m.source))}</span>` : ""}
   ${m.tip ? `<div class="tip">${esc(m.tip)}</div>` : ""}</div><button class="link small" data-meal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button></div>`;
@@ -1649,6 +1650,8 @@ function aiConsent() {
 }
 
 const working = (msg) => `<div class="working center"><div class="spinner"></div><p class="muted">${esc(msg)}</p></div>`;
+// Spec 17 §4 (photo): the working sheet shows the result's shape while the AI reads; the shimmer starts after 250 ms.
+const reading = (msg) => `<div class="working"><p class="muted">${ic("sparkle", "sm")} ${esc(msg)}…</p><div class="reading-block" aria-hidden="true"><span class="sk"></span><span class="sk"></span><span class="sk short"></span></div></div>`;
 const listRow = (id, icon, label) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ic("chevron-right", "chev")}</button>`;
 
 // Photo → shrink to 1024px JPEG on the phone → server → AI.
@@ -1857,13 +1860,13 @@ function enterNumbers(pre = {}) {
 }
 
 async function sendMeal(body, waitMsg) {
-  const panel = openSheet(working(waitMsg), "Cancel");
+  const panel = openSheet(body.image ? reading(waitMsg) : working(waitMsg), "Cancel");
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     track("meal_logged", { source: body.image ? "photo" : "text" }); noteSource(body.image ? "photo" : "text");
     state.hist = null;
     if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
-    tap("MEDIUM");
+    logTap(m.protein_g); afterLog();
     const starred = isStarred(state.prefs.book, m.name);
     // Photo estimates miss protein most often: show the range, a neutral confidence word and one optional question (spec 11 §4).
     const lo = Math.round(m.protein_low), hi = Math.round(m.protein_high);
@@ -1878,7 +1881,14 @@ async function sendMeal(body, waitMsg) {
       ${m.tip ? `<p class="hint">${ic("info")}<span>${esc(m.tip)}</span></p>` : ""}
       <div class="actions"><button class="big" id="done">Done</button><button class="ghost" id="pin">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button></div>
       <p class="center"><button class="link" id="fix">Numbers look off? Edit</button></p>`;
-    panel.querySelector("#done").onclick = closeSheet;
+    if (body.image) panel.querySelectorAll(":scope > :not(.grab)").forEach((el) => el.classList.add("revealed-block"));
+    state.revealId = m.id;
+    // The row was drawn behind the sheet; replay its crossfade as the sheet leaves so it is seen landing.
+    panel.querySelector("#done").onclick = () => {
+      closeSheet();
+      const r = $("#meals .meal.revealed"); state.revealId = null;
+      if (r) setTimeout(() => { r.classList.remove("revealed"); void r.offsetWidth; r.classList.add("revealed"); }, reduceMotion() ? 0 : 200);
+    };
     panel.querySelector("#fix").onclick = () => editMeal({ ...m });
     panel.querySelector("#pin").onclick = (ev) => { if (!isStarred(state.prefs.book, m.name)) toggleUsual(m.name, ev.currentTarget); };
     if (ranged) panel.querySelectorAll("[data-size]").forEach((b) => (b.onclick = guard(async () => {
