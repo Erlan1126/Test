@@ -1,5 +1,14 @@
 # Sately releases (TestFlight)
 
+## Sately 6.5 (Dec 13 2026)
+Lessons applied: L17, L20, L21, L22, L23, L24, L25, L26, L27
+- Today puts protein left first: it now sits in the welcome band ("62 g protein to go"), with your meals right under the ring.
+- A failed AI meal check is never a dead end. Try again, edit your words, or enter the numbers yourself, and your photo or words are kept.
+- Enter numbers is always free: name, protein, fiber and calories. It's in Log meal, on the AI consent screen and under typed meals.
+- Log meal opens the camera straight away once you mostly log by photo. Long-press it for every option.
+- Progress shows a simple start card until you've logged 3 days, so there are no rows of zeros.
+- The welcome screen shows the new "sately." wordmark beside the icon.
+
 ## Sately 6.4 (Dec 13 2026)
 Lessons applied: L17, L20, L21, L22, L23
 - New icon, "Golden hour": a porcelain bowl in front of a sunrise. Light, dark and tinted versions.

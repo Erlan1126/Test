@@ -53,7 +53,14 @@ workflows:
     # Release builds: add a push trigger for this branch only in the release-candidate commit,
     # after Design and QA sign off, and remove it in the next commit. The first script step
     # still refuses to build unless the QA gate passed on that exact commit.
-    # Sately 6.4 built from a2bdb3c (trigger removed in the next commit).
+    # Sately 6.5 candidate (Design signed off a59ecb8, QA PASS on be389e6; this commit adds RELEASES.md so the gate runs on it):
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
     integrations:
       app_store_connect: App Store Connect key
     environment:
