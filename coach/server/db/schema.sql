@@ -172,3 +172,12 @@ create unique index if not exists users_apple_sub_idx on users (apple_sub) where
 
 -- App Review account (audit #7, lib/review.ts): Pro granted by the server, never set for anyone else.
 alter table users add column if not exists review_access boolean not null default false;
+-- Landing page waitlist (sately.vercel.app). Email only, lower-cased, plus which form it came from.
+-- Used once: to email people when Sately is out. Deleted on request (hello@erlanandco.com).
+create table if not exists waitlist (
+  id bigserial primary key,
+  email text not null unique,
+  source text not null default 'other',
+  created_at timestamptz not null default now(),
+  emailed_at timestamptz
+);

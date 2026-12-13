@@ -20,6 +20,8 @@ export default function Privacy() {
       <p>These usage counts and AI request records are deleted after 13 months, or right away when you delete your account.</p>
       <h2>Barcode lookups</h2>
       <p>When you scan a barcode, only the barcode number is sent to Open Food Facts, a free public food database, to look up the product. Nothing about you is sent with it.</p>
+      <h2>Website waitlist</h2>
+      <p>If you join the waitlist on our website, we keep only your email address, which sign-up form you used and when. We use it to email you when {BRAND} is available, and nothing else. To be removed, write to <a href="mailto:hello@erlanandco.com">hello@erlanandco.com</a>.</p>
       <h2>Feedback and surveys</h2>
       <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
       <h2>Your coach</h2>
