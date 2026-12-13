@@ -39,6 +39,16 @@ for name in sorted(f[:-4] for f in os.listdir(OUT) if f.endswith(".mp4")):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0, s - .2):.2f}", "-i", mp4, "-t", "3",
                     "-vf", "fps=10,scale=150:-1,tile=10x3:padding=4:color=gray", "-frames:v", "1",
                     os.path.join(OUT, name + "-sheet.png")], check=True)
+    # Also print a small JPEG of the sheet into the log (between markers), so a reviewer who can read the
+    # job log but not download artifacts can still look at the frames.
+    jpg = os.path.join(OUT, name + "-sheet.jpg")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(OUT, name + "-sheet.png"), "-q:v", "6", jpg], check=True)
+    import base64
+    b = base64.b64encode(open(jpg, "rb").read()).decode()
+    print(f"==SHEET {name} BEGIN==")
+    for k in range(0, len(b), 4000):
+        print(b[k:k + 4000])
+    print(f"==SHEET {name} END==")
 
 print(json.dumps(res, indent=1))
 json.dump(res, open(os.path.join(OUT, "result.json"), "w"), indent=1)
