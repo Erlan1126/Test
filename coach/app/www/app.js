@@ -1161,7 +1161,7 @@ async function today() {
   screen.innerHTML = `
     <section class="sky" data-tod="${sky.tod}" style="--sun-x:${sky.sunX};--sun-y:${sky.sunY}">
       <div class="sun" aria-hidden="true"></div>
-      <div class="dayrow"><span class="date">${esc(longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span>
+      <div class="dayrow"><span class="date">${esc(sky.greet ? `Today · ${new Date(`${state.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span>
         <div class="nav">
           <button class="icon" id="prev" aria-label="Previous day">${ic("chevron-left", "sm")}</button>
           <button class="icon" id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>${ic("chevron-right", "sm")}</button>
