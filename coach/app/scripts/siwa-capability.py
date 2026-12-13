@@ -58,7 +58,7 @@ def call(method, path, body=None):
 
 
 bid = sys.argv[1]
-have = [c["attributes"]["capabilityType"] for c in call("GET", f"/bundleIds/{bid}/bundleIdCapabilities?limit=200").get("data", [])]
+have = [c["attributes"]["capabilityType"] for c in call("GET", f"/bundleIds/{bid}/bundleIdCapabilities").get("data", [])]
 if "APPLE_ID_AUTH" in have:
     print("Sign in with Apple already on")
     sys.exit(0)
