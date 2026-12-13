@@ -3,6 +3,7 @@ import { q } from "@/lib/db.ts";
 import { requireUser, HttpError } from "@/lib/auth.ts";
 import { withCheck } from "@/lib/checks.ts";
 import { analyzeMeal } from "@/lib/ai.ts";
+import { requireAiConsent } from "@/lib/consent.ts";
 import { Day } from "@/lib/nutrition.ts";
 import { handle, preflight, body, clientId } from "@/lib/http.ts";
 
@@ -33,6 +34,7 @@ export const POST = handle(async (req) => {
       [u.id, b.day, k.name, k.protein_g, k.fiber_g, k.calories, clientId(b.client_id), b.source]);
     return { id: row.id, ...k, tip: "", source: b.source };
   }
+  await requireAiConsent(u.id);
   // A free check is reserved before the AI call and given back if it fails or the photo isn't food.
   const m = await withCheck(u, () => analyzeMeal({ imageJpegBase64: b.image, text: b.text }, u.id), (r) => r.is_food);
   if (!m.is_food) throw new HttpError(422, "That doesn't look like food. Try another photo or type what you ate.");

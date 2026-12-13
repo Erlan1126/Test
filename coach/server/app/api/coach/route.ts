@@ -7,6 +7,8 @@ import { coachChat, CHAT_FALLBACK } from "@/lib/ai.ts";
 import { todaysPlan, getPrefs } from "@/lib/coach.ts";
 import { Day, dayTotals } from "@/lib/nutrition.ts";
 import { fixedReply } from "@/lib/safety.ts";
+import { requireAiConsent } from "@/lib/consent.ts";
+import { modelHistory } from "@/lib/ai.ts";
 import { handle, preflight, body, clientId } from "@/lib/http.ts";
 
 const Body = z.object({
@@ -36,6 +38,7 @@ export const POST = handle(async (req) => {
   // Safety answers are fixed, cost nothing and never count against the daily chats.
   const fixed = fixedReply(b.message);
   if (fixed) return { reply: fixed.reply, action: "none", meal: null, safety: fixed.safety };
+  await requireAiConsent(u.id);
 
   const a = await access(u);
   const cap = a.subscribed ? PRO() : FREE();
@@ -59,7 +62,7 @@ export const POST = handle(async (req) => {
     r = await coachChat({ firstName: String(me?.name || "").trim().split(/\s+/)[0] || "", medication: me?.medication || "",
       proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal,
       today: { protein_g: t.protein_g, fiber_g: t.fiber_g, meals: meals.map((m) => `${m.name} (${Math.round(m.protein_g)} g)`) },
-      plan, prefs, week }, b.history, b.message, u.id);
+      plan, prefs, week }, modelHistory(b.history), b.message, u.id);
   } catch (e) {
     // A failed AI call doesn't use up one of today's chats.
     await q("update rate_limits set hits = greatest(hits - 1, 0) where key = $1", [`chat:${u.id}:${b.day}`]).catch(() => {});

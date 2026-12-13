@@ -95,3 +95,51 @@ test("an AI provider outage becomes the short-break 503, not a crash or a connec
   assert.equal(providerDown(new Anthropic.BadRequestError(400, {}, "bad", h)), false);
   assert.equal(providerDown(new Error("our bug")), false);
 });
+
+test("audit Dec 13: eating-disorder signs and curly or 'cannot' phrasing get fixed answers; food stays open", async () => {
+  const { fixedReply } = await import("../lib/safety.ts");
+  for (const t of ["I want to eat only 600 calories a day", "how do I make myself throw up after eating", "I want to starve myself"]) assert.equal(fixedReply(t)?.safety, "eating", t);
+  for (const t of ["I can\u2019t breathe", "I cannot keep water down", "my throat is swelling"]) assert.equal(fixedReply(t)?.safety, "urgent", t);
+  for (const t of ["Is a 600 calorie dinner too much?", "I threw up once, what's gentle to eat?", "How many calories in a banana?"]) assert.equal(fixedReply(t), null, t);
+});
+
+test("fixed-answer turns never reach the model's history", async () => {
+  const { modelHistory } = await import("../lib/ai.ts");
+  const h = modelHistory([
+    { role: "user", text: "Can I double my dose?" }, { role: "coach", text: "I can't advise on your dose..." },
+    { role: "user", text: "Ok, what's a good breakfast?" }, { role: "coach", text: "Greek yogurt with berries." },
+  ]);
+  assert.deepEqual(h.map((t) => t.text), ["Ok, what's a good breakfast?", "Greek yogurt with berries."]);
+});
+
+test("AI consent: off always refuses; unknown (pre-6.8 app) allowed unless strict", async () => {
+  const { consentAllows } = await import("../lib/consent.ts");
+  assert.equal(consentAllows(true, true), true);
+  assert.equal(consentAllows(false, false), false);
+  assert.equal(consentAllows(null, false), true);
+  assert.equal(consentAllows(null, true), false);
+});
+
+
+test("Sign in with Apple: only a token Apple signed for this app, unexpired, with the right nonce", async () => {
+  const { generateKeyPairSync, sign, createHash } = await import("node:crypto");
+  const { verifyAppleToken } = await import("../lib/apple.ts");
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const keys = [{ ...publicKey.export({ format: "jwk" }), kid: "k1" }];
+  const now = Date.parse("2026-12-13T12:00:00Z");
+  const make = (claims: object, kid = "k1", key = privateKey) => {
+    const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const head = `${enc({ alg: "RS256", kid })}.${enc(claims)}`;
+    return `${head}.${sign("RSA-SHA256", Buffer.from(head), key).toString("base64url")}`;
+  };
+  const good = { iss: "https://appleid.apple.com", aud: "com.erlenco.sately", sub: "001.abc", email: "a@b.com", email_verified: "true",
+    exp: now / 1000 + 600, iat: now / 1000, nonce: createHash("sha256").update("n1").digest("hex") };
+  assert.equal((await verifyAppleToken(make(good), { keys, now, nonce: "n1" })).sub, "001.abc");
+  const bad = async (t: string, o = {}) => assert.rejects(verifyAppleToken(t, { keys, now, ...o }));
+  await bad(make({ ...good, aud: "com.other.app" }));
+  await bad(make({ ...good, iss: "https://evil.example" }));
+  await bad(make({ ...good, exp: now / 1000 - 1 }));
+  await bad(make(good), { nonce: "other" });
+  await bad(make(good, "k2"));
+  await bad(make(good, "k1", generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey));
+});

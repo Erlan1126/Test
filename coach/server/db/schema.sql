@@ -160,3 +160,12 @@ create table if not exists insights (
   unique (user_id, week_start)
 );
 create index if not exists insights_week_idx on insights (week_start);
+
+-- Sately 6.8: AI consent kept on the server (Apple 5.1.2(i)). ai_consent: true = yes (when: ai_consent_at),
+-- false = turned off (every AI path refused), null = this account's app hasn't reported it yet (lib/consent.ts).
+alter table users add column if not exists ai_consent boolean;
+alter table users add column if not exists ai_consent_at timestamptz;
+
+-- Sign in with Apple (audit #6): Apple's stable user id for this app.
+alter table users add column if not exists apple_sub text;
+create unique index if not exists users_apple_sub_idx on users (apple_sub) where apple_sub is not null;

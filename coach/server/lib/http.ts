@@ -26,7 +26,7 @@ export function handle(fn: (req: Request, ctx: { params: Promise<Record<string, 
       if (data instanceof Response) { for (const [k, v] of Object.entries(headers)) data.headers.set(k, v); return data; }
       return Response.json(data ?? { ok: true }, { headers });
     } catch (e) {
-      if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status, headers });
+      if (e instanceof HttpError) return Response.json(e.code ? { error: e.message, code: e.code } : { error: e.message }, { status: e.status, headers });
       console.error(e);
       return Response.json({ error: "Something went wrong. Please try again." }, { status: 500, headers });
     }
