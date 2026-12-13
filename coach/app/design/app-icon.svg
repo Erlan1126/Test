@@ -1,21 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><!-- Sately "Golden hour" icon (polished, with touches), approved Dec 13 2026 (spec 12) --><defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="536" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2E2350"/><stop offset="0.45" stop-color="#6B3F6E"/><stop offset="0.75" stop-color="#D9776F"/><stop offset="1" stop-color="#F9B47E"/></linearGradient>
-<radialGradient id="halo" cx="512" cy="536" r="430" gradientTransform="translate(0 536) scale(1 .55) translate(0 -536)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC98A" stop-opacity=".75"/><stop offset=".45" stop-color="#FFC98A" stop-opacity=".22"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/></radialGradient>
-<radialGradient id="sun" cx=".5" cy=".38" r=".62"><stop offset="0" stop-color="#FFF1C9"/><stop offset=".55" stop-color="#FFB867"/><stop offset="1" stop-color="#F58A45"/></radialGradient>
-<linearGradient id="gr" x1="0" y1="536" x2="0" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#231A2E"/><stop offset="1" stop-color="#120D19"/></linearGradient>
-<linearGradient id="refl" x1="0" y1="536" x2="0" y2="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC98A" stop-opacity=".30"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/></linearGradient>
-<linearGradient id="bw" x1="194" y1="0" x2="830" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F3ECE2"/><stop offset=".3" stop-color="#FFFFFF"/><stop offset=".62" stop-color="#FBF7F1"/><stop offset="1" stop-color="#E9E0D2"/></linearGradient>
-<linearGradient id="bwv" x1="0" y1="536" x2="0" y2="854" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#3A2A1E" stop-opacity=".10"/></linearGradient>
-<linearGradient id="lip" x1="0" y1="522" x2="0" y2="550" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EFE7DB"/></linearGradient>
-<linearGradient id="hl" x1="0" y1="526" x2="0" y2="546" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC98A" stop-opacity="0"/><stop offset=".5" stop-color="#FFC98A" stop-opacity=".35"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/></linearGradient></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><!-- Sately "Golden hour clear" icon, approved Dec 13 2026 (legibility pass of Golden hour; L39) --><defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="484" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#35244F"/><stop offset=".55" stop-color="#98506B"/><stop offset="1" stop-color="#ED956B"/></linearGradient>
+<radialGradient id="sun" cx=".5" cy=".38" r=".62"><stop offset="0" stop-color="#FFE4AC"/><stop offset="1" stop-color="#FFB567"/></radialGradient>
+<linearGradient id="gr" x1="0" y1="484" x2="0" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#271D34"/><stop offset="1" stop-color="#1D1628"/></linearGradient>
+<linearGradient id="bw" x1="0" y1="504" x2="0" y2="808" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F8F3EB"/><stop offset="1" stop-color="#DED3C4"/></linearGradient></defs>
 <rect width="1024" height="1024" fill="url(#sky)"/>
-<rect width="1024" height="536" fill="url(#halo)"/>
-<circle cx="512" cy="500" r="146" fill="url(#sun)"/>
-<rect y="536" width="1024" height="488" fill="url(#gr)"/>
-<path d="M 300 536 H 724 L 640 900 H 384 Z" fill="url(#refl)"/>
-<rect y="526" width="1024" height="20" fill="url(#hl)"/>
-<ellipse cx="512" cy="848" rx="197" ry="16" fill="#000" opacity=".28"/>
-<path d="M 210 536 H 814 A 302 302 0 0 1 210 536 Z" fill="url(#bw)"/>
-<path d="M 210 536 H 814 A 302 302 0 0 1 210 536 Z" fill="url(#bwv)"/>
-<rect x="194" y="522" width="636" height="28" rx="14" fill="url(#lip)"/>
+<circle cx="512" cy="476" r="190" fill="url(#sun)"/>
+<rect y="484" width="1024" height="540" fill="url(#gr)"/>
+<path d="M 200 494 H 824 A 312 312 0 0 1 200 494 Z" fill="url(#bw)"/>
+<rect x="200" y="504" width="624" height="6" fill="#B9A48C" opacity=".35"/>
+<rect x="184" y="464" width="656" height="40" rx="20" fill="#FFFAF2"/>
 </svg>

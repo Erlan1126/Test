@@ -682,11 +682,14 @@ export function chatHistory(msgs, n = 12) {
 }
 
 /** A food name as it reads after "Likes" or "Skips" on the You tags: "Salmon" -> "salmon", "Spicy food" ->
- * "spicy food", but a first word in all capitals ("BBQ ribs") stays as written. Only the first letter changes. */
+ * "spicy food", but a first word in all capitals ("BBQ ribs") or a capitalised proper word ("Greek yogurt") stays as written. Only the first letter changes. */
+const PROPER_FOOD = /^(greek|thai|italian|mexican|indian|chinese|japanese|korean|french|cajun|caesar|swiss|parmesan|cuban|turkish|lebanese|vietnamese|spanish|irish|english|dijon|buffalo|cobb|waldorf|reuben|philly|tex-mex|nashville|hawaiian|moroccan|persian|polish|german|brazilian|peruvian|caribbean|jamaican|mediterranean|asian|bolognese|alfredo|marsala|florentine|romano|gouda|brie|cheddar|monterey|colby|havarti|feta)$/i;
 export function tagFood(x) {
   const s = String(x ?? "").trim();
   const first = s.split(/\s+/)[0] || "";
   if (first.length > 1 && first === first.toUpperCase()) return s;
+  // A word typed with a capital that names a place, a person or a cheese keeps it: "Greek yogurt", "Caesar salad".
+  if (/^[A-Z]/.test(first) && PROPER_FOOD.test(first)) return s;
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
@@ -700,3 +703,31 @@ export function loggedLine(name, protein) {
 export const reachesGoal = (before, add, goal) => Number(goal) > 0 && Number(before) < Number(goal) && Number(before) + Number(add) >= Number(goal);
 /** Where a count animation starts: the number on screen if one is running, else where it was. Never restarts at 0. */
 export const countFrom = (shown, last, to) => (Number.isFinite(shown) ? shown : Number.isFinite(last) ? last : to);
+
+/** Shot-week plan (Pro, 6.9): small, simple meal ideas for the 3 days after a logged shot (shot week days 2-4).
+ * Food ideas only, never dose advice. Foods the person skips are left out, foods they like come first. */
+// Portions and protein from USDA FoodData Central standard values, rounded down (spec 18: real portions, verified values).
+export const SHOT_WEEK_FOODS = [
+  { name: "Greek yogurt with honey, ¾ cup", protein_g: 16, tags: ["yogurt", "greek yogurt", "honey", "dairy"] },
+  { name: "Scrambled eggs on toast, 2 eggs", protein_g: 15, tags: ["egg", "eggs", "toast", "bread"] },
+  { name: "Cottage cheese and peaches, ½ cup", protein_g: 13, tags: ["cottage cheese", "dairy", "peach"] },
+  { name: "Protein shake, 1 bottle", protein_g: 30, tags: ["shake", "protein shake"] },
+  { name: "Chicken and rice soup, 1½ cups", protein_g: 18, tags: ["chicken", "rice", "soup"] },
+  { name: "Baked salmon, 3 oz, with mashed potato", protein_g: 23, tags: ["salmon", "fish", "potato"] },
+  { name: "Firm tofu and rice, 4 oz tofu", protein_g: 19, tags: ["tofu", "soy", "rice"] },
+  { name: "Turkey and cheese roll-ups, 2 oz", protein_g: 17, tags: ["turkey", "cheese", "dairy"] },
+  { name: "Yogurt and banana smoothie, ¾ cup yogurt", protein_g: 17, tags: ["yogurt", "banana", "smoothie", "dairy"] },
+  { name: "Lentil soup, 1 cup", protein_g: 9, tags: ["lentil", "lentils", "soup"] },
+];
+export function shotWeekPlan({ dayOfWeek = 0, likes = [], avoid = [] } = {}) {
+  if (dayOfWeek < 2 || dayOfWeek > 4) return null;
+  const low = (xs) => (xs || []).map((x) => String(x).toLowerCase().trim()).filter(Boolean);
+  const skip = low(avoid), like = low(likes);
+  const hits = (f, list) => list.some((w) => f.name.toLowerCase().includes(w) || f.tags.some((t) => t.includes(w) || w.includes(t)));
+  const ok = SHOT_WEEK_FOODS.filter((f) => !hits(f, skip));
+  if (ok.length < 3) return null;
+  const off = (dayOfWeek - 2) * 3; // a different set each day
+  const rotated = ok.map((f, i) => ok[(i + off) % ok.length]);
+  const ideas = [...rotated.filter((f) => hits(f, like)), ...rotated.filter((f) => !hits(f, like))].slice(0, 3);
+  return { day: dayOfWeek, label: `Day ${dayOfWeek} of your shot week`, ideas, protein_g: ideas.reduce((s, f) => s + f.protein_g, 0) };
+}

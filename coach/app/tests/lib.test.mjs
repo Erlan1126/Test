@@ -183,6 +183,9 @@ test("You tags lowercase the food's first letter unless the first word is all ca
   assert.equal(tagFood("Spicy food"), "spicy food");
   assert.equal(tagFood("BBQ ribs"), "BBQ ribs");
   assert.equal(tagFood("eggs"), "eggs");
+  assert.equal(tagFood("Greek yogurt"), "Greek yogurt");
+  assert.equal(tagFood("Caesar salad"), "Caesar salad");
+  assert.equal(tagFood("greek yogurt"), "greek yogurt");
   assert.equal(tagFood(""), "");
 });
 
@@ -214,4 +217,17 @@ test("6.8: pill reminders skip a logged day and a passed hour", async () => {
   assert.deepEqual(L.pillReminderDays("2026-12-13", false, 7, 8, 3), ["2026-12-13", "2026-12-14", "2026-12-15"]);
   assert.deepEqual(L.pillReminderDays("2026-12-13", true, 7, 8, 3), ["2026-12-14", "2026-12-15"]);
   assert.deepEqual(L.pillReminderDays("2026-12-31", false, 9, 8, 2), ["2027-01-01"]);
+});
+
+test("shotWeekPlan: days 2-4 only, skips avoided foods, likes first, varies by day", async () => {
+  const L = await import("../www/lib.js");
+  assert.equal(L.shotWeekPlan({ dayOfWeek: 1 }), null);
+  assert.equal(L.shotWeekPlan({ dayOfWeek: 5 }), null);
+  const p = L.shotWeekPlan({ dayOfWeek: 2, avoid: ["Yogurt", "eggs"], likes: ["salmon"] });
+  assert.equal(p.ideas.length, 3);
+  assert.ok(p.ideas.every((f) => !/yogurt|egg/i.test(f.name)));
+  assert.match(p.ideas[0].name, /^Baked salmon/);
+  assert.equal(p.protein_g, p.ideas.reduce((s, f) => s + f.protein_g, 0));
+  const d3 = L.shotWeekPlan({ dayOfWeek: 3 });
+  assert.notDeepEqual(d3.ideas.map((f) => f.name), L.shotWeekPlan({ dayOfWeek: 2 }).ideas.map((f) => f.name));
 });

@@ -1131,3 +1131,75 @@ html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 /* The shot-week context sits on its own line under the protein line: lib.js skyBand renders
    `${head}<span class="ctx">${ctx}</span>` (no " · ") when both exist. */
 .sky .line .ctx{display:block}
+
+/* ===== 34. Sately Pro (6.9, spec 18; his OK on the Pro plan Dec 13) =====
+   Free helps you track. Pro helps you plan the week ahead. Pro surfaces stay quiet: ink, no amber
+   (amber stays progress only), no crowns or sparkles, one plain "Pro" word where a lock is needed. */
+/* Paywall */
+.limit-why{margin:0 0 var(--s4);padding:12px 14px;border-radius:var(--r-md);background:var(--fill);color:var(--ink);font-size:var(--t-subhead);line-height:1.4}
+.sheet .panel h1+.pro-list,.pro-list{list-style:none;margin:var(--s4) 0 var(--s5);padding:0;display:grid;gap:14px}
+.pro-list li{display:flex;align-items:flex-start;gap:12px;font-size:var(--t-body);line-height:1.38;color:var(--ink)}
+.pro-list li>.i,.pro-list li>svg{flex:none;width:22px;height:22px;padding:3px;margin-top:-1px;border-radius:50%;background:var(--ink);color:var(--bg);stroke-width:2.6}
+.sheet .panel:has(.pro-list) h1{text-align:left;font-size:var(--t-title1);line-height:1.15;margin-bottom:0}
+.sheet .panel:has(.pro-list) h1+p.muted{display:none}
+/* "Pro" word for locked surfaces: neutral, small, never a badge colour */
+.pro-word,.shotplan.locked .eyebrow::after,.note.locked .eyebrow::after{content:"Pro";display:inline-block;margin-left:8px;padding:1px 7px;border-radius:var(--r-full);box-shadow:inset 0 0 0 1px var(--ink-3);color:var(--ink-2);font-size:var(--t-caption2,11px);font-weight:600;letter-spacing:.02em;text-transform:none;vertical-align:1px}
+/* Monday note, free preview: the first line, then one honest sentence and See Pro */
+.note.locked .note-rows,.note.locked .note-actions{display:none}
+.note-lock{margin:var(--s2) 0 var(--s3);color:var(--ink-2);font-size:var(--t-subhead);line-height:1.4}
+/* Shot-week plan (days 2-4 of the shot week) */
+.shotplan h3{margin:4px 0 2px;font-size:var(--t-title3);font-weight:600;line-height:1.25}
+.shotplan>p.small{margin:0 0 var(--s2);color:var(--ink-2)}
+.sw-ideas{list-style:none;margin:0 0 var(--s2);padding:0}
+.sw-ideas li{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:48px;padding:10px 0;border-top:1px solid var(--sep);font-size:var(--t-body);line-height:1.35}
+.sw-ideas li:first-child{border-top:0}
+.sw-ideas li b{flex:none;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sw-ideas li span{color:var(--ink)}
+#sw-ask{margin-top:var(--s1)}
+.shotplan.locked .sw-ideas,.shotplan.locked #sw-ask{display:none}
+.shotplan.locked>p.small{color:var(--ink-2);font-size:var(--t-subhead);margin-bottom:var(--s3)}
+/* Food preferences without Pro: saved chips stay readable and removable; one quiet line + See Pro */
+#cm-pro{margin-top:var(--s3)}
+textarea[readonly]{color:var(--ink-2);background:var(--fill-2,var(--fill))}
+/* 34b. Craft-check fixes (taste review Dec 13) */
+.pro-list li>.i,.pro-list li>svg{width:18px;height:18px;padding:0;margin-top:2px;border-radius:0;background:none;color:var(--ink-2);stroke-width:2.4}
+.pro-list{gap:12px}
+/* Paywall from a limit: no timeline, so the button stays above the fold */
+.sheet .panel:has(.limit-why) .timeline,.sheet .panel:has(.limit-why) .nopay{display:none}
+.plan-opt:not(.on)::after{content:"";position:absolute;right:var(--s3);bottom:var(--s3);width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--ink-3)}
+#pw-restore{font-size:var(--t-subhead);font-weight:400;color:var(--ink-2)}
+/* Locked cards share one rhythm: title, 6px, body, 14px, button */
+.note.locked .note-head,.shotplan h3{margin:4px 0 0}
+.note-lock,.shotplan>p.small{margin:6px 0 14px;font-size:var(--t-subhead);line-height:1.4;color:var(--ink-2)}
+.pro-word,.shotplan.locked .eyebrow::after,.note.locked .eyebrow::after{color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--ink-2)}
+/* 34c. Codex craft check (Dec 13): price is the biggest pricing element (App Store 3.1.2), visible exit,
+   one quiet Pro per locked card, the whole locked card opens the offer. */
+.sheet .panel:has(.pro-list) .plan-opt b{order:1;font-size:var(--t-subhead);font-weight:500;color:var(--ink-2)}
+.sheet .panel:has(.pro-list) .plan-opt span{order:2;font:600 21px/1.2 var(--font-display);color:var(--ink);font-variant-numeric:tabular-nums}
+.sheet .panel:has(.pro-list) .plan-opt small{order:3}
+.sheet .panel:has(.pro-list) .plan-opt em{order:4;position:static;background:none;color:var(--ink-2);padding:0;margin-top:2px;font-size:var(--t-footnote);font-weight:600}
+.sheet .panel:has(.pro-list) .nopay{display:none}
+.pro-free{display:flex;align-items:center;gap:8px;margin:var(--s3) 0 var(--s2);color:var(--ink-2);font-size:var(--t-subhead)}
+.pro-free .i{width:16px;height:16px;flex:none}
+#pw-free{display:block;width:100%;margin-top:var(--s2)}
+.limit-why button.link{display:inline-block;margin-top:6px;font-weight:600;color:var(--ink);min-height:44px;padding:0}
+/* Locked cards: label + one line + chevron; the card itself is the button */
+.pro-word,.shotplan.locked .eyebrow::after,.note.locked .eyebrow::after{box-shadow:none;padding:0;margin-left:auto;float:right;font-size:var(--t-footnote);font-weight:600;color:var(--ink-2);letter-spacing:0}
+.note.locked .eyebrow,.shotplan.locked .eyebrow{display:flex;align-items:center}
+.note.locked [data-see-pro],.shotplan.locked [data-see-pro]{display:none}
+.note.locked,.shotplan.locked{cursor:pointer;--press-bg:var(--surface-press);--press-scale:.98}
+.note-lock,.shotplan.locked>p.small{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin:6px 0 0}
+.note-lock .i,.shotplan.locked>p.small .i{flex:none;width:16px;height:16px;color:var(--ink-3)}
+/* Food preferences without Pro: notes read as text, one clear Add action */
+.cm-note-ro{margin:4px 0 var(--s3);color:var(--ink);font-size:var(--t-body)}
+#cm-pro{display:inline-flex;align-items:center;gap:8px}
+#cm-pro .pro-word{float:none;margin-left:4px}
+.sheet .panel:has(.pro-list) .plan-opt span i{font:500 var(--t-subhead)/1 var(--font-text,inherit);font-style:normal;color:var(--ink-2)}
+/* The purchase button stays on screen while the offer scrolls (M4), with its renewal line right under it */
+.sheet .panel:has(.pro-list) #pw-buy{position:sticky;bottom:12px;z-index:2;box-shadow:0 0 0 12px var(--bg),0 -24px 24px 4px var(--bg)}
+.sheet .panel:has(.pro-list) .plan-opt span{white-space:nowrap}
+.sheet .panel:has(.pro-list) .plan-opt span i{font-size:var(--t-subhead);font-weight:500;line-height:1;font-style:normal;color:var(--ink-2)}
+.pro-list li span{text-wrap:pretty}
+html[data-big-type] .sheet .panel:has(.pro-list) .plans{grid-template-columns:1fr}
+/* The sticky buy button's 12px ring must not cover its renewal line */
+.sheet .panel:has(.pro-list) #pw-buy+p{margin-top:16px}
