@@ -1161,15 +1161,14 @@ async function today() {
   screen.innerHTML = `
     <section class="sky" data-tod="${sky.tod}" style="--sun-x:${sky.sunX};--sun-y:${sky.sunY}">
       <div class="sun" aria-hidden="true"></div>
-      <div class="daybar">
-        <div><span class="date">${esc(longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span>
-          <div class="titlerow"><svg class="brandmark sunmark" aria-hidden="true"><use href="#i-sunmark"/></svg><h1 aria-label="${esc(`${dayTitle(state.day)}, ${new Date(`${state.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`)}">${esc(dayTitle(state.day))}</h1></div></div>
+      <div class="dayrow"><span class="date">${esc(longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span>
         <div class="nav">
           <button class="icon" id="prev" aria-label="Previous day">${ic("chevron-left", "sm")}</button>
           <button class="icon" id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>${ic("chevron-right", "sm")}</button>
         </div>
       </div>
       ${sky.greet ? `<p class="greet${greetIn}">${esc(sky.greet)}</p>` : ""}
+      <div class="titlerow"><svg class="brandmark sunmark" aria-hidden="true"><use href="#i-sunmark"/></svg><h1 aria-label="${esc(`${dayTitle(state.day)}, ${new Date(`${state.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`)}">${esc(dayTitle(state.day))}</h1></div>
       ${sky.line ? `<p class="line">${reached ? sky.line.replace('class="goal-line"', 'class="goal-line just"') : sky.line}</p>` : ""}
     </section>
     <section class="hero-ring">
