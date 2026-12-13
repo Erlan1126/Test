@@ -626,7 +626,7 @@ function welcome() {
     <p class="muted">A calm meal coach for GLP-1 medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
       <li>${ic("camera")}<span>Photograph a meal and see the protein in seconds</span></li>
-      <li>${ic("utensils")}<span>Easy protein for low-appetite days, in one tap</span></li>
+      <li>${ic("message")}<span>Ask your coach what to eat, or tell it what you had</span></li>
       <li>${ic("calendar")}<span>Your dose, weight and strength, tracked together</span></li>
     </ul>
     <div class="cta">
