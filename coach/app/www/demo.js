@@ -56,6 +56,8 @@
     }
     if (route === "/auth/apple") { if (!b.identityToken || !b.nonce) fail("Sign in with Apple didn't finish."); db.me.name = b.name || db.me.name || "Maria"; db.me.email = "apple@example.com"; db.me.id = "demo-apple"; return { token: "demo", userId: db.me.id, created: true }; }
     if (route === "/auth/logout") return { ok: true };
+    if (route === "/auth/reset-request") { if (!/.+@.+\..+/.test(b.email || "")) fail("Enter a valid email."); return { ok: true }; } // demo code: 123456
+    if (route === "/auth/reset") { if (b.code !== "123456") throw Object.assign(new Error("That code didn't work."), { status: 400, code: "reset_invalid" }); if ((b.password || "").length < 8) fail("Password needs at least 8 characters."); db.me.email = b.email; return { token: "demo", userId: db.me.id }; }
     if (route === "/feedback" && method === "POST") return { id: nid() };
     if (route === "/me" && method === "PUT") {
       if (!b.medication) fail("Choose your medicine.");

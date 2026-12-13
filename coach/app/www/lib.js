@@ -703,17 +703,18 @@ export const countFrom = (shown, last, to) => (Number.isFinite(shown) ? shown : 
 
 /** Shot-week plan (Pro, 6.9): small, simple meal ideas for the 3 days after a logged shot (shot week days 2-4).
  * Food ideas only, never dose advice. Foods the person skips are left out, foods they like come first. */
+// Portions and protein from USDA FoodData Central standard values, rounded down (spec 18: real portions, verified values).
 export const SHOT_WEEK_FOODS = [
-  { name: "Greek yogurt with soft fruit", protein_g: 16, tags: ["yogurt", "fruit", "dairy"] },
-  { name: "Scrambled eggs on toast", protein_g: 14, tags: ["egg", "eggs", "toast", "bread"] },
-  { name: "Cottage cheese and peaches", protein_g: 14, tags: ["cottage cheese", "dairy", "peach"] },
-  { name: "Protein shake, in sips", protein_g: 30, tags: ["shake", "protein shake"] },
-  { name: "Chicken and rice soup", protein_g: 18, tags: ["chicken", "rice", "soup"] },
-  { name: "Baked salmon with mashed potato", protein_g: 30, tags: ["salmon", "fish", "potato"] },
-  { name: "Tofu and rice bowl", protein_g: 16, tags: ["tofu", "soy", "rice"] },
-  { name: "Turkey and cheese roll-ups", protein_g: 15, tags: ["turkey", "cheese", "dairy"] },
-  { name: "Yogurt and banana smoothie", protein_g: 20, tags: ["yogurt", "banana", "smoothie", "dairy"] },
-  { name: "Lentil soup", protein_g: 12, tags: ["lentil", "lentils", "soup"] },
+  { name: "Greek yogurt with honey, ¾ cup", protein_g: 16, tags: ["yogurt", "greek yogurt", "honey", "dairy"] },
+  { name: "Scrambled eggs on toast, 2 eggs", protein_g: 15, tags: ["egg", "eggs", "toast", "bread"] },
+  { name: "Cottage cheese and peaches, ½ cup", protein_g: 13, tags: ["cottage cheese", "dairy", "peach"] },
+  { name: "Protein shake, 1 bottle", protein_g: 30, tags: ["shake", "protein shake"] },
+  { name: "Chicken and rice soup, 1½ cups", protein_g: 18, tags: ["chicken", "rice", "soup"] },
+  { name: "Baked salmon, 3 oz, with mashed potato", protein_g: 23, tags: ["salmon", "fish", "potato"] },
+  { name: "Firm tofu and rice, 4 oz tofu", protein_g: 19, tags: ["tofu", "soy", "rice"] },
+  { name: "Turkey and cheese roll-ups, 2 oz", protein_g: 17, tags: ["turkey", "cheese", "dairy"] },
+  { name: "Yogurt and banana smoothie, ¾ cup yogurt", protein_g: 17, tags: ["yogurt", "banana", "smoothie", "dairy"] },
+  { name: "Lentil soup, 1 cup", protein_g: 9, tags: ["lentil", "lentils", "soup"] },
 ];
 export function shotWeekPlan({ dayOfWeek = 0, likes = [], avoid = [] } = {}) {
   if (dayOfWeek < 2 || dayOfWeek > 4) return null;
