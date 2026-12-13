@@ -654,9 +654,9 @@ nav#tabs{left:var(--gutter);transform:none;width:calc(100% - 2 * var(--gutter) -
 .fab-log[hidden],#tabs[hidden]~.fab-log,body:has(.sheet:not([hidden])) .fab-log{display:none}
 body:has(.fab-log.in) #toast{bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4))}
 
-/* ---------- 20. Morning S identity on Today: sky band, greeting, brand mark (spec 12) ---------- */
-:root{--mark-bg:#F6EEDF;--mark-s:#1F6B4C;--mark-sun:#F2994A;--sun:#F2994A}
-@media (prefers-color-scheme:dark){:root{--mark-bg:#22201C;--mark-s:#4CC38A;--mark-sun:#F2994A}}
+/* ---------- 20. Morning bowl identity on Today: sky band, greeting, brand mark (spec 12) ---------- */
+:root{--mark-bg:#0F3B2C;--mark-s:#F4EFE6;--mark-sun:#E3873A;--sun:#E3873A}
+@media (prefers-color-scheme:dark){:root{--mark-bg:#0A2C21;--mark-s:#EDE7DC;--mark-sun:#E3873A}}
 .brandmark{width:34px;height:34px;flex:none;border-radius:9px;box-shadow:0 0 0 .5px var(--sep)}
 /* full-bleed band behind the Today header; colour follows the time of day and fades into the page */
 .sky{position:relative;overflow:hidden;margin:calc(-1 * (var(--safe-top) + var(--s2))) calc(-1 * var(--gutter)) var(--s3);

@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Sately app icon "Morning S" (light, default). Picked by Alejandro Dec 13 2026. Full-bleed square: iOS applies the corner mask. -->
-  <defs><radialGradient id="bg" cx="30%" cy="20%" r="90%"><stop offset="0" stop-color="#FBF6EC"/><stop offset="1" stop-color="#F1E6D3"/></radialGradient></defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <path d="M 615.9 332 A 120 120 0 1 0 512 512 A 120 120 0 1 1 408.1 692" fill="none" stroke="#1F6B4C" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="688" cy="270" r="40" fill="#F2994A"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><!-- Sately "Morning bowl" icon, Dec 13 2026 (spec 12) --><rect width="1024" height="1024" fill="#0F3B2C"/><g transform="translate(0 -36)"><circle cx="512" cy="524" r="84" fill="#E3873A"/><path d="M 286 552 H 738 A 226 226 0 0 1 286 552 Z" fill="#F4EFE6"/></g></svg>
