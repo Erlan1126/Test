@@ -176,12 +176,24 @@ Coding team sends the commit of every build candidate. Design renders every scre
 3. Grid: 20px gutters (16 on SE), 16px card padding, 12px between cards, baselines aligned.
 4. Type: only token sizes and weights, tabular numbers.
 5. Color: one accent; amber and red only for their meanings.
-6. Motion: no bounce, no stagger, reduced motion respected.
+6. Motion: calm springs only (about 1% overshoot, spec 17), stagger only on the first launch of the day, nothing on tab switches, Reduce Motion respected.
 7. No overlap with the tab bar, notch or home indicator; nothing clipped or wrapping badly.
 8. Dark mode: no light-only colors, no white flashes, readable contrast.
 9. No console errors.
 
 Result is either **signed off** (commit hash) or a numbered fix list with screen, size, mode and the exact expected value.
+
+### UI craft check (before anything is shown to Alejandro)
+
+Agreed with Alejandro on Dec 13 2026 (lesson L32). No Sately screen, board, icon, motion preview or build goes in front of him until it has passed a **UI craft check**, down to the smallest detail:
+
+1. **Independent taste review**: a separate reviewer (a subagent that did not make the work) gets only the pictures or frames and this doc, and returns MUST / SHOULD / keep.
+2. **Codex critique**: the same pictures go to Codex (`codex exec -i ...`, prompt saved next to the pictures in `design/review/<release>/`), which returns MUST / SHOULD / keep with exact fixes.
+3. Every MUST is fixed or answered in writing (why it stays). Then re-render and look again.
+4. The card to Alejandro says the check ran and links the critiques. The critiques are saved in `/mnt/project-files/sately/design/<release>/`.
+
+This applies to Design's own work and to Coding's builds before Design signs off.
+
 
 ## Sources
 
