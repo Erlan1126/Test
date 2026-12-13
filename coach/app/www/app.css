@@ -1019,3 +1019,13 @@ button[data-slow]::after{content:"";display:inline-block;width:14px;height:14px;
 .working .reading-block .sk:nth-child(2){height:16px;width:56%}
 .working .reading-block .sk.short{height:56px;width:100%;border-radius:14px;margin-top:8px}
 [tabindex="-1"]:focus,.panel:focus{outline:none}
+/* ---------- 28. Sately 6.8: Sign in with Apple, divider, AI disclosure ---------- */
+/* Apple's button per HIG: black on light, white on dark, Apple logo + system font, same height and corner as our big buttons, always first */
+button.big.apple{background:#000;color:#fff;font-family:-apple-system,system-ui,sans-serif;font-weight:600;gap:8px;display:flex;align-items:center;justify-content:center}
+button.big.apple .i{width:19px;height:19px;margin-top:-3px;fill:currentColor;stroke:none}
+@media (prefers-color-scheme:dark){button.big.apple{background:#fff;color:#000}}
+p.or{display:flex;align-items:center;gap:12px;margin:var(--s4) 0;color:var(--ink-2);font-size:var(--t-footnote)}
+p.or::before,p.or::after{content:"";flex:1;height:1px;background:var(--sep)}
+p.or span{flex:none}
+.ai-note{margin-top:var(--s2);max-width:34ch}
+.chat-head h1+.ai-tag,h1+.ai-tag{margin-left:8px;vertical-align:4px}
