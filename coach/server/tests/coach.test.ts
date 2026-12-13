@@ -182,3 +182,25 @@ test("App Review setup: only a short-lived ASC token that Apple accepts for the 
   assert.equal(await holdsAscKey("x.y.z", { now, fetchFn: (async () => { called = true; return new Response("{}"); }) as unknown as typeof fetch }), false);
   assert.equal(called, false, "a malformed token never reaches Apple");
 });
+
+test("Password reset: 6-digit codes, hashed per account, email never sent without a key", async () => {
+  const { newCode, codeHash, sameHash, resetEmail, sendResetEmail } = await import("../lib/reset.ts");
+  for (let i = 0; i < 50; i++) assert.match(newCode(), /^\d{6}$/);
+  assert.notEqual(codeHash("u1", "123456"), codeHash("u2", "123456"), "same code, different account, different hash");
+  assert.ok(sameHash(codeHash("u1", " 123456 "), codeHash("u1", "123456")));
+  const m = resetEmail("042917");
+  assert.ok(m.subject.includes("042917") && m.text.includes("30 minutes") && m.html.includes("042917"));
+  const prev = process.env.RESEND_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  let sent = false;
+  assert.equal(await sendResetEmail("a@b.com", "111111", (async () => { sent = true; return new Response("{}"); }) as unknown as typeof fetch), false);
+  assert.equal(sent, false);
+  process.env.RESEND_API_KEY = "re_test";
+  let req: { url: string; body: { from: string; to: string[]; subject: string } } | null = null;
+  const ok = await sendResetEmail("a@b.com", "222222", (async (url: string, init: RequestInit) => { req = { url, body: JSON.parse(String(init.body)) }; return new Response("{}", { status: 200 }); }) as unknown as typeof fetch);
+  assert.equal(ok, true);
+  assert.equal(req!.url, "https://api.resend.com/emails");
+  assert.deepEqual(req!.body.to, ["a@b.com"]);
+  assert.ok(req!.body.from.includes("hello@erlanandco.com"));
+  if (prev === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = prev;
+});

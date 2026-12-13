@@ -172,3 +172,16 @@ create unique index if not exists users_apple_sub_idx on users (apple_sub) where
 
 -- App Review account (audit #7, lib/review.ts): Pro granted by the server, never set for anyone else.
 alter table users add column if not exists review_access boolean not null default false;
+
+-- Password reset by email (audit #6): a 6-digit code, kept only as a hash, valid 30 minutes, 5 tries.
+-- Not in backups (short-lived). Deleted with the account.
+create table if not exists password_resets (
+  id bigserial primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  code_hash text not null,
+  expires_at timestamptz not null,
+  attempts integer not null default 0,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists password_resets_user_idx on password_resets (user_id, created_at desc);
