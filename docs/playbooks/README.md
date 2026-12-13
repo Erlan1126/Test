@@ -10,5 +10,6 @@ Standing rules for every agent working on Alejandro's ventures, written as Claud
 | [wb-episode-pipeline](wb-episode-pipeline/SKILL.md) | Any Walter & Bruce episode |
 | [research-standard](research-standard/SKILL.md) | Any recommendation or plan |
 | [ai-team-standard](ai-team-standard/SKILL.md) | Starting or running any venture's team: roles, gates, evals, lessons, weekly retro, metrics |
+| [ai-audit](ai-audit/SKILL.md) | The Sunday audit, the pre-release audit, or checking whether a "done" claim is true |
 
 Sources: project memory (Dec 2026), `coach/app/DESIGN.md`, `coach/qa/README.md`, `coach/server/PLATFORM.md` on the Sately branch.

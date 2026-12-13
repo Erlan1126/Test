@@ -30,6 +30,8 @@ Every venture has the same five roles. A role is a hat a thread wears at a gate,
 | **Growth** | Getting it in front of people and reading the numbers | Spends above the cap or publishes without the rules for public releases |
 | **Lead** | One thread per venture that runs the gates, keeps the lessons file and reports to the coordinator | Overrides a failed gate without Alejandro's typed OK |
 
+Above all teams sits the **Auditor** ([ai-audit](../ai-audit/SKILL.md)): a fresh thread, a different model where possible, that checks the teams and the coordinator (claims vs evidence, quality, money and usage, security and privacy, the lessons loop) and reports straight to Alejandro. It never builds or fixes.
+
 Rules:
 
 - **The builder never reviews its own work.** Models rate their own output too kindly and rarely catch their own reasoning errors without outside feedback (research.md, sources 4 and 5). Review is always a different thread, and for high-stakes items a different model too (Codex is the standing second model).
@@ -45,7 +47,7 @@ Every output passes gates in order before it reaches Alejandro or the public. Ea
 | G1 Evidence | Is the decision grounded in current sources? | Research | Citations per `research-standard` |
 | G2 Automated checks | Does it pass every test and script? | Build runs, Review reads | QA gate, frame scan, script check, evals |
 | G3 Independent review | Would a careful outsider ship this? | Review (other thread, often other model) | Gate checklist plus `premium-design-rules` |
-| G4 Release | Is this a public release or spend above cap? | Lead asks Alejandro only here | His typed OK where the operating rules require it |
+| G4 Release | Is this a public release or spend above cap? | Auditor runs the pre-release audit, then Lead asks Alejandro | Pre-release audit PASS, plus his typed OK where the operating rules require it |
 
 Rules:
 
@@ -72,13 +74,13 @@ Format: the Sately file (`docs/sately/LESSONS.md`) is the reference. Template: [
 4. **Count it.** Each clean release or episode adds 1 to Held for lessons that were tested and did not repeat. A repeat resets Held to 0 and adds a new row saying why the fix wasn't enough.
 5. **Promote it.** Held 3 or more: move the rule into a playbook with the ID in brackets, mark the row "promoted". If it applies to more than one venture, also add it to [docs/teams/KNOWLEDGE.md](../../teams/KNOWLEDGE.md).
 
-Kinds: QA fail, Escape, Review (Apple, Codex, platform), Design (Alejandro's note), Metric, Process.
+Kinds: QA fail, Escape, Review (Apple, Codex, platform), Design (Alejandro's note), Metric, Process, Audit.
 
 ## 5. Weekly retro (inside the Sunday 7 PM ET check-in)
 
-No new schedule. The retro is the first part of the existing Sunday check-in; the W&B Saturday research run feeds it. Budget: one pass, about 15 minutes of work. Template: [docs/teams/RETRO-TEMPLATE.md](../../teams/RETRO-TEMPLATE.md). Output: `docs/teams/retros/<YYYY-MM-DD>.md`.
+No new schedule. The Sunday check-in runs the audit first ([ai-audit](../ai-audit/SKILL.md)), then the retro, so audit findings feed the retro. The retro is part of the existing Sunday check-in; the W&B Saturday research run feeds it. Budget: one pass, about 15 minutes of work. Template: [docs/teams/RETRO-TEMPLATE.md](../../teams/RETRO-TEMPLATE.md). Output: `docs/teams/retros/<YYYY-MM-DD>.md`.
 
-1. Read the rows added this week in every active lessons file.
+1. Read the audit result and the rows added this week in every active lessons file.
 2. Promote every lesson with Held 3 or more (one PR for all playbook edits).
 3. Copy lessons that apply across ventures into `KNOWLEDGE.md`.
 4. Update each team's metric in the registry from real data, with the date and source.

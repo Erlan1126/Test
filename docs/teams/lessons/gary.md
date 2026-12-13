@@ -7,7 +7,7 @@ How the Gary team gets smarter instead of repeating mistakes. Every thread on Ga
 3. Each clean episode adds 1 to Held for lessons it tested. A repeat resets Held to 0 and adds a row.
 4. Held 3 or more: promote into the `gary-episode` skill with the ID in brackets.
 
-Kinds: QA fail · Escape · Review · Design · Metric · Process.
+Kinds: QA fail · Escape · Review · Design · Metric · Process · Audit.
 
 ## Lessons
 
