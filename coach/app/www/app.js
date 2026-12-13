@@ -589,7 +589,7 @@ const sheetBar = (save) => `<div class="sheet-bar"><button type="button" class="
 function openSheet(html, closeLabel = "Close", opts = {}) {
   const s = $("#sheet");
   clearTimeout(sheetTimer); s.classList.remove("closing", "leaving"); sheetGoneAt = 0;
-  clearTimeout(toastTimer); $("#toast").hidden = true;
+  clearTimeout(toastTimer); clearTimeout(toastWait); $("#toast").hidden = true; // a toast still waiting for the last sheet to leave never lands on the new one
   if (s.hidden) sheetReturn = document.activeElement;
   s.innerHTML = opts.bar ? `<div class="panel" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${sheetBar(opts.save)}${html}</div>`
     : `<div class="panel" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${html}<button data-close>${esc(closeLabel)}</button></div>`;
@@ -1170,6 +1170,7 @@ async function today() {
       ${sky.greet ? `<p class="greet${greetIn}">${esc(sky.greet)}</p>` : ""}
       <div class="titlerow"><svg class="brandmark sunmark" aria-hidden="true"><use href="#i-sunmark"/></svg><h1 aria-label="${esc(`${dayTitle(state.day)}, ${new Date(`${state.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`)}">${esc(dayTitle(state.day))}</h1></div>
       ${sky.line ? `<p class="line">${reached ? sky.line.replace('class="goal-line"', 'class="goal-line just"') : sky.line}</p>` : ""}
+      ${isToday ? `<svg class="scape" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 12 C70 7 140 6 210 10 C280 14 340 6 400 9 L400 30 L0 30Z"/><path class="near" d="M0 20 C80 17 160 17 240 21 C300 23 350 19 400 17 L400 30 L0 30Z"/></svg>` : ""}
     </section>
     <section class="hero-ring">
       <div class="ring" role="img" aria-label="${Math.round(t.protein_g)} of ${g.protein} grams of protein">

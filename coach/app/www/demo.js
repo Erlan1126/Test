@@ -10,7 +10,7 @@
     me: { id: "demo-user", email: "maria@example.com", name: "Maria", medication: "Zepbound", proteinGoal: 100, fiberGoal: 25, waterGoal: 64, goalWeight: 170, medStatus: "on" },
     subscribed: false, freeUsed: 1,
     shots: [{ day: day(-3), label: "5 mg · Left belly" }, { day: day(-10), label: "5 mg · Right thigh" }, { day: day(-17), label: "2.5 mg · Left arm" }],
-    weights: [[-56, 214], [-49, 212.4], [-42, 210], [-35, 208.2], [-28, 206.6], [-21, 205], [-14, 203.8], [-7, 202.2]].map(([o, lb]) => ({ day: day(o), lb })),
+    weights: [[-28, 207.4], [-21, 205.6], [-14, 204.4], [-7, 202.8]].map(([o, lb]) => ({ day: day(o), lb })),
     meals: [
       { id: nid(), day: day(), name: "Greek yogurt with berries and walnuts", protein_g: 24, fiber_g: 5, calories: 310, tip: "Strong start. Yogurt is gentle on a queasy stomach." },
       { id: nid(), day: day(), name: "Turkey and avocado wrap", protein_g: 28, fiber_g: 7, calories: 450, tip: "" },
@@ -40,7 +40,8 @@
   ];
   const hist = (i) => { // the 13 days before today, made up but steady
     const d = day(i - 13);
-    const p = [72, 88, 101, 64, 95, 110, 79, 104, 92, 58, 99, 107, 86][i];
+    // Scaled to this person's goal, so a fresh demo signup sees a steady month (most days at goal), whatever goal setup gave.
+    const p = Math.round(db.me.proteinGoal * [0.94, 1.04, 1.1, 0.78, 1.02, 1.12, 1.01, 1.08, 0.9, 0.7, 1.05, 1.1, 1.0][i]);
     return { day: d, protein_g: p, fiber_g: [14, 19, 22, 11, 25, 27, 16, 24, 21, 9, 23, 26, 18][i], water_oz: [40, 56, 64, 32, 64, 72, 48, 64, 56, 24, 64, 72, 56][i],
       shot: i === 3 || i === 10, shots: i === 3 || i === 10 ? ["5 mg"] : [], symptoms: i === 3 ? { nausea: 2 } : i === 9 ? { nausea: 1, fatigue: 2 } : i === 10 ? { constipation: 1 } : {} };
   };
@@ -80,7 +81,8 @@
         watch: "Day 2 after your shot was the hardest again.", focus: "Keep a shake ready for day 2 this week." } };
     }
     if (route === "/prefs") { if (method === "PUT") db.prefs = { likes: b.likes || [], avoid: b.avoid || [], notes: b.notes || "" }; return db.prefs || { likes: ["Greek yogurt", "Salmon"], avoid: ["Spicy food"], notes: "" }; }
-    if (route === "/logs" && method === "POST") { const id = nid(); db.logs.push({ id, ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); if (b.kind === "weight") { db.weights = db.weights.filter((w) => w.day !== b.day); db.weights.push({ day: b.day, lb: b.amount }); } return { id }; }
+    if (route === "/logs" && method === "POST") { const id = nid(); db.logs.push({ id, ...b }); if (b.kind === "shot") db.shots.unshift({ day: b.day, label: b.label }); if (b.kind === "weight" && !db.rebased) { db.rebased = true; const d = b.amount + 1.4 - db.weights[db.weights.length - 1].lb; db.weights = db.weights.map((w) => ({ ...w, lb: Math.round((w.lb + d) * 10) / 10 })); } // the sample month lines up with the weight entered at setup
+    if (b.kind === "weight") { db.weights = db.weights.filter((w) => w.day !== b.day); db.weights.push({ day: b.day, lb: b.amount }); } return { id }; }
     if (route.startsWith("/logs/")) { const lid = route.slice(6), gone = db.logs.find((l) => String(l.id) === lid); db.logs = db.logs.filter((l) => l !== gone); if (gone?.kind === "shot") db.shots = db.shots.filter((x) => !(x.day === gone.day && x.label === gone.label)); return { ok: true }; }
     if (route === "/meals" && method === "POST" && b.quick) { const meal = { id: nid(), day: b.day, ...b.quick, tip: "", source: b.source || "quick" }; db.meals.push(meal); return meal; }
     // Coach chat stand-in: logs "had/ate ..." messages, refuses dose questions, otherwise a short food answer.
