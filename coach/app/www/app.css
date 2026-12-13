@@ -1100,3 +1100,31 @@ html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 .sites .site{border-radius:16px}
 .sites .site.last{border-color:transparent}
 .sky .dayrow .date{white-space:nowrap}
+
+/* ===== 33. Today header horizon (6.8, Alejandro picked "Horizon" Dec 13) =====
+   The sun (or moon) sits on a soft two-layer horizon across the bottom of the band, echoing the
+   icon. app.js adds, as the LAST child of section.sky (Today only, not on past days):
+   <svg class="scape" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true">
+     <path class="far" d="M0 12 C70 7 140 6 210 10 C280 14 340 6 400 9 L400 30 L0 30Z"/>
+     <path class="near" d="M0 20 C80 17 160 17 240 21 C300 23 350 19 400 17 L400 30 L0 30Z"/>
+   </svg>
+   The existing div.sun becomes the horizon sun; nothing else changes. */
+.sky:has(.scape){padding-bottom:30px;margin-bottom:20px;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 80%,color-mix(in srgb,var(--sky-mid) 75%,var(--bg)) 100%)}
+.sky:has(.scape)::after{display:none}
+.sky .scape{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:30px;z-index:1;pointer-events:none}
+.sky .scape .far{fill:rgba(28,24,21,.08)}
+.sky .scape .near{fill:var(--bg)}
+.sky:has(.scape) .sun{position:absolute;z-index:0;top:auto;width:46px;height:46px;border-radius:50%;left:calc(78% - 23px);bottom:6px;opacity:1;
+  background:radial-gradient(circle at 40% 35%,#FFE8C4 0%,#FFB867 60%,#F08A45 100%);box-shadow:0 0 28px 6px rgba(240,150,70,.18);-webkit-mask:none;mask:none}
+.sky:has(.scape)[data-tod=dawn] .sun,.sky:has(.scape)[data-tod=evening] .sun{bottom:-2px}
+.sky:has(.scape)[data-tod=night] .sun{width:32px;height:32px;left:calc(78% - 16px);bottom:18px;background:#9689A5;box-shadow:none;
+  -webkit-mask:radial-gradient(circle at 78% 30%,transparent 11px,#000 11.5px);mask:radial-gradient(circle at 78% 30%,transparent 11px,#000 11.5px)}
+.sky:has(.scape)[data-tod=night]::before{clip-path:inset(64px 0 40% 66%)}
+@media (prefers-color-scheme:dark){
+  .sky .scape .far{fill:rgba(0,0,0,.24)}
+  .sky:has(.scape) .sun{box-shadow:0 0 28px 6px rgba(255,160,80,.14)}
+  .sky:has(.scape)[data-tod=night] .sun{background:#F5E7CE;box-shadow:0 0 12px 2px rgba(245,231,206,.18)}}
+/* Keep the data line clear of the horizon sun (it wraps instead of running under it). */
+.sky:has(.scape) .line{max-width:calc(78% - 48px)}
+/* The horizon ends the band, so clip at its bottom too (no glow leaking under the hills). */
+.sky:has(.scape){clip-path:inset(0)}
