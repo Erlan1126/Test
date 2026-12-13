@@ -45,7 +45,7 @@ export const landingCss = `
 .landing .coach li{padding:6px 0;color:#F7F2EB;font-style:italic}
 .landing .why{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
 .landing .stat{font:700 64px/1 -apple-system,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.03em;color:var(--accent);margin-bottom:12px}
-.landing .src{font-size:.875rem;color:var(--ink-2)}
+.landing .src{font-size:.875rem;line-height:1.35;color:var(--ink-2)}.landing .pcard .src{display:block}
 .landing .src a{text-decoration:underline;text-underline-offset:2px}
 .landing .price{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;border-top:1px solid var(--line)}
 .landing .price p b{color:var(--ink)}

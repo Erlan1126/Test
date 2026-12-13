@@ -82,7 +82,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <div className="feat">
             <figure><img src="/landing/photo-phone.webp" alt="" loading="lazy" width={724} height={1498} /><div><h3>Estimate protein from a photo</h3><p>One photo logs the meal and estimates its protein.</p></div></figure>
             <figure><img src="/landing/rough-phone.webp" alt="" loading="lazy" width={724} height={1498} /><div><h3>Find gentler meals</h3><p>Tell it you feel queasy and it suggests easy foods that still count.</p></div></figure>
-            <figure><img src="/landing/shot-phone.webp" alt="" loading="lazy" width={724} height={1060} style={{aspectRatio:"724/1498",objectFit:"contain",objectPosition:"top"}} /><div><h3>Track your shots</h3><p>See when and where you logged your last shot.</p></div></figure>
+            <figure><img src="/landing/shot-phone.webp" alt="" loading="lazy" width={724} height={1498} /><div><h3>Track your shots</h3><p>See when and where you logged your last shot.</p></div></figure>
             <figure><img src="/landing/progress-phone.webp" alt="" loading="lazy" width={724} height={1498} /><div><h3>See your progress</h3><p>Weight, protein streaks and a summary you can show your doctor.</p></div></figure>
           </div>
           <div className="dots" aria-hidden="true"><i className="on" /><i /><i /><i /></div>
@@ -124,7 +124,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </div>
           <div>
             <div className="cards">
-              <div className="pcard"><span className="tag">Yearly &middot; Save 58%</span><b>$49.99 / year</b><span className="src">7 days free, then about $4.17 a month</span></div>
+              <div className="pcard"><span className="tag">Yearly &middot; Save 58%</span><b>$49.99 / year</b><span className="src">7 days free, then $4.16&nbsp;a&nbsp;month</span></div>
               <div className="pcard"><span className="tag">Monthly</span><b>$9.99 / month</b><span className="src">Cancel anytime</span></div>
             </div>
             <p className="terms">The 7-day free trial is for eligible new subscribers on the yearly plan. Renews automatically until you cancel in your iPhone&apos;s Settings, at least 24 hours before renewal.</p>
