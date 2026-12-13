@@ -27,6 +27,7 @@ async function user() {
   const email = mail();
   const r = await call("/auth/signup", { body: { email, password: PW, name: "Api" } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
+  await call("/consent", { body: { ai: true }, token: r.data.token }); // 1.0: AI routes need consent (launch audit L33)
   return { email, token: r.data.token, id: r.data.userId };
 }
 const stub = (p, body) => fetch(STUB + p, { method: "POST", body: JSON.stringify(body || {}) });
