@@ -1009,3 +1009,12 @@ button[data-slow]::after{content:"";display:inline-block;width:14px;height:14px;
 @media (prefers-color-scheme:dark){.reading-block .sk::after{background:linear-gradient(90deg,transparent,rgba(255,190,120,.12),transparent)}}
 @media (prefers-reduced-motion:reduce){.reading-block .sk::after{animation:none;background:none}}
 .revealed-block{animation:fade 180ms var(--ease-out) both}
+/* 27d. review fixes on the 6.7 candidate: the photo working sheet's skeleton takes the result's shape (title, range, three numbers),
+   left-aligned like the result, so the crossfade doesn't move anything. Programmatic focus on containers draws no ring. */
+.working:has(.reading-block){align-items:stretch;justify-content:flex-start;padding-top:var(--s2)}
+.working:has(.reading-block)>p{display:flex;align-items:center;gap:6px;margin:0 0 var(--s3);color:var(--ink-2);font-size:var(--t-footnote)}
+.working .reading-block .sk{height:12px;margin:0 0 10px}
+.working .reading-block .sk:nth-child(1){height:24px;width:82%;border-radius:8px;margin-bottom:14px}
+.working .reading-block .sk:nth-child(2){height:16px;width:56%}
+.working .reading-block .sk.short{height:56px;width:100%;border-radius:14px;margin-top:8px}
+[tabindex="-1"]:focus,.panel:focus{outline:none}
