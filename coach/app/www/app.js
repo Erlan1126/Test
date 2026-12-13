@@ -365,9 +365,9 @@ async function showPaywall(fromSetup, page = 1, why = "") {
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>`, "Close", { bar: true });
   panel.querySelector("#pw-type")?.addEventListener("click", () => { closeSheet(); setTimeout(() => enterNumbers(), 300); });
   const body = panel.querySelector("#pw-body");
-  const tail = () => `${fromSetup ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
+  const tail = (trial = false) => `${fromSetup ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
     <p class="center"><button class="link" id="pw-restore">Restore purchase</button></p>
-    <p class="legal">Payment is charged to your Apple ID when you confirm, or when the free trial ends. The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions. When the free trial ends (yearly plan, eligible new subscribers), the paid subscription starts. <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>
+    <p class="legal">${trial ? "Payment is charged to your Apple ID when the free trial ends. When the free trial ends, the paid subscription starts." : "Payment is charged to your Apple ID when you confirm."} The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions. <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>
     <p class="legal">Sately's coach is AI, not a medical professional.</p>`;
   const wireTail = () => {
     body.querySelector("#pw-free")?.addEventListener("click", () => { track("paywall_free"); closeSheet(); });
@@ -417,7 +417,7 @@ async function showPaywall(fromSetup, page = 1, why = "") {
         </div>` : ""}
         <button class="big" id="pw-buy">${trial ? `Start ${days} days free` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
         <p class="center small muted">${trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.`}</p>
-        ${tail()}`;
+        ${tail(trial)}`;
       body.querySelectorAll(".plan-opt").forEach((b) => b.onclick = () => { if (pick === +b.dataset.i) return; pick = +b.dataset.i; select(); draw(); body.querySelector(".plan-opt.on")?.focus(); });
       body.querySelector("#pw-buy").onclick = () => buy(x.pkg, trial ? days : 0);
       wireTail();
@@ -2285,8 +2285,8 @@ async function progress() {
       ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
       <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : `<p class="small muted">Log how you feel for 2 shot weeks and Sately shows which days tend to be harder.</p>`}</div>` : ""}
-    ${note?.headline ? `<div class="card note" id="note-p"><div class="weekhead"><b>This week's note</b><span class="small muted">${esc(shortDate(note.week_start))}</span></div>
-      <h3 class="note-head">${esc(note.headline)}</h3>${isPro() ? "" : `<p class="note-lock" role="button" tabindex="0" data-see-pro="note"><span>Read your weekly review and plan ahead.</span>${ic("chevron-right")}</p>`}<dl class="note-rows"${isPro() ? "" : " hidden"}><dt>Win</dt><dd>${esc(note.win || "")}</dd><dt>Watch</dt><dd>${esc(note.watch || "")}</dd><dt>This week</dt><dd>${esc(note.focus || "")}</dd></dl></div>` : ""}
+    ${note?.headline ? `<div class="card note${isPro() ? "" : " locked"}" id="note-p"${isPro() ? "" : ' role="button" tabindex="0" data-see-pro="note"'}><div class="weekhead"><b>This week's note</b><span class="small muted">${esc(shortDate(note.week_start))}</span></div>
+      <h3 class="note-head">${esc(note.headline)}</h3>${isPro() ? "" : `<p class="note-lock"><span>Read your weekly review and plan ahead.</span>${ic("chevron-right")}</p>`}<dl class="note-rows"${isPro() ? "" : " hidden"}><dt>Win</dt><dd>${esc(note.win || "")}</dd><dt>Watch</dt><dd>${esc(note.watch || "")}</dd><dt>This week</dt><dd>${esc(note.focus || "")}</dd></dl></div>` : ""}
     ${week ? `<div class="card summary"><div class="weekhead"><b>This week</b><span class="small muted">Last 7 days</span></div>
       <ul>${week.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
     ${days.some((d) => d.day >= addDays(localDay(), -6) && d.protein_g >= g.protein) ? `<div class="actions"><button class="ghost" id="share-week">${ic("share", "sm")}Share my week</button></div>` : ""}
@@ -2543,6 +2543,7 @@ async function coachMemory() {
     ${pro ? `<button type="button" class="danger-link" id="cm-clear">Clear all</button>` : `<button class="small" id="cm-pro">${ic("plus", "sm")}Add preferences<span class="pro-word">Pro</span></button>`}`;
   const dirty = () => (panel.dataset.dirty = "1");
   const q = (sel) => panel.querySelector(sel);
+  let pendingSave = null; // a free user's removal waiting until its Undo has gone
   // Without Pro there's no Save: each change is saved at once (removals with Undo).
   const saveNow = async () => { try { state.coach = await api("/prefs", { method: "PUT", body: d }); q("#cm-err").textContent = ""; const el = $("#coachmem-n"); if (el) el.textContent = coachCount(state.coach); return true; } catch (e) { q("#cm-err").textContent = e.message; return false; } };
   const count = () => { if (!pro) return; const n = q("#cm-note").value.length, el = q("#cm-count"); el.textContent = n >= 250 ? `${n} / ${NOTE}` : ""; el.classList.toggle("near", n >= 280); };
@@ -2555,7 +2556,12 @@ async function coachMemory() {
   const wireChips = (k) => q(`#cg-${k}`).querySelectorAll(".chip").forEach((b) => (b.onclick = async () => {
     const i = +b.dataset.i, [gone] = d[k].splice(i, 1); select(); redraw(k);
     if (pro) { dirty(); q(`#ci-${k}`).focus(); return; }
-    if (await saveNow()) toast(`Removed ${gone}`, "", { undo: async () => { d[k].splice(Math.min(i, d[k].length), 0, gone); redraw(k); await saveNow(); }, undoneText: "Put back" });
+    // The server treats putting a like back as adding one (Pro), so a removal is only saved once Undo is no
+    // longer offered: Undo just puts the chip back, and nothing that was saved changes.
+    clearTimeout(pendingSave);
+    const commit = () => { pendingSave = null; if (!$("#toast").hidden && $("#toast .undo")) $("#toast").hidden = true; saveNow(); };
+    pendingSave = setTimeout(commit, 6000);
+    toast(`Removed ${gone}`, "", { undo: async () => { d[k].splice(Math.min(i, d[k].length), 0, gone); redraw(k); }, undoneText: "Put back" });
   }));
   for (const k of ["likes", "avoid"]) {
     wireChips(k);
