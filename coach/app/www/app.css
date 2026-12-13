@@ -723,3 +723,6 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 /* welcoming empty states: the icon sits in a soft sunrise circle, text is readable ink-2, never grey-on-grey */
 .empty{line-height:1.45;text-wrap:balance}
 .empty .i{box-sizing:content-box;width:24px;height:24px;padding:14px;border-radius:50%;background:var(--accent-soft);color:var(--accent);margin-bottom:var(--s3)}
+/* 22. Today order (spec 14): section heading with one small action on the same line */
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);margin:var(--s8) 0 var(--s3)}
+.sec-head h2{margin:0}
