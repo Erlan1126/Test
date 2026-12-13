@@ -1,6 +1,6 @@
 // Sately 6.8: Alejandro's Today header (date, then greeting, then "Today", no big gap), shot sites as six
 // labelled radio buttons in the person's own left/right, and Sign in with Apple (the way back in without a password).
-import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, login, PASSWORD, SERVER, STUB } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
@@ -70,7 +70,7 @@ test.describe("Sign in with Apple", () => {
     const apple = page.locator("#apple");
     await expect(apple).toBeVisible();
     await expect(apple).toHaveAccessibleName(/continue with apple/i);
-    await expect(page.locator("#screen")).toContainText(/forgot your password/i);
+    await expect(page.locator("#screen").getByRole("button", { name: /forgot password/i })).toBeVisible();
     await apple.click();
     await page.waitForTimeout(300);
     await expect(page.locator("#err")).toHaveText("");
@@ -97,5 +97,62 @@ test.describe("Sign in with Apple", () => {
       await expect(page.locator("#err")).toHaveText(/sign in with apple didn.t work/i);
       expect(await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"))).toBeNull();
     });
+  });
+});
+
+// ---------- Sately 6.9: Forgot password (email code via the stand-in Resend on the stub) ----------
+test.describe("Forgot password", () => {
+  const inbox = async (to: string) => ((await (await fetch(`${STUB}/__mail/inbox`)).json()) as any[]).filter((m) => (m.to || []).includes(to));
+  test("ask for a code, set a new password with it, land on Today; the old password stops working", async ({ app: page }) => {
+    const address = await signUpAndSetup(page);
+    await dismissPaywall(page);
+    await UI.tabMe(page).click(); await UI.logOut(page).click();
+    await page.goto("/");
+    await UI.haveAccount(page).click();
+    await UI.emailField(page).fill(address);
+    await page.getByRole("button", { name: /forgot password/i }).click();
+    await expect(sheet(page).getByRole("heading", { name: /reset your password/i })).toBeVisible();
+    await expect(sheet(page).getByLabel(/^email/i)).toHaveValue(address);
+    await sheet(page).getByRole("button", { name: /send code/i }).click();
+    await expect(sheet(page)).toContainText(/check your email/i);
+    await expect(sheet(page)).toContainText(/if .* has a sately account/i);
+    await expect.poll(async () => (await inbox(address)).length).toBe(1);
+    const code = /\b(\d{6})\b/.exec((await inbox(address))[0].subject)![1];
+    // A wrong code is refused in plain words and nothing changes.
+    await sheet(page).getByLabel(/^code/i).fill(code === "000000" ? "000001" : "000000");
+    await sheet(page).getByLabel(/new password/i).fill("brand new horse 9");
+    await sheet(page).getByRole("button", { name: /set password and log in/i }).click();
+    await expect(sheet(page).locator("#r-err")).toHaveText(/didn.t work/i);
+    await sheet(page).getByLabel(/^code/i).fill(code);
+    await sheet(page).getByRole("button", { name: /set password and log in/i }).click();
+    await expect(page.locator(".sky")).toBeVisible();
+    await expect(page.locator("body")).toContainText(/password changed/i);
+    await UI.tabMe(page).click(); await UI.logOut(page).click();
+    await login(page, address, PASSWORD);
+    await expect(UI.formError(page)).toBeVisible();
+    await login(page, address, "brand new horse 9");
+    await expect(page.locator(".sky")).toBeVisible();
+  });
+
+  test("the code screen checks the code and password length before sending", async ({ app: page }) => {
+    await page.goto("/");
+    await UI.haveAccount(page).click();
+    await page.getByRole("button", { name: /forgot password/i }).click();
+    await sheet(page).getByLabel(/^email/i).fill("not an email");
+    await sheet(page).getByRole("button", { name: /send code/i }).click();
+    await expect(sheet(page).locator("#r-err")).toHaveText(/valid email/i);
+    await sheet(page).getByLabel(/^email/i).fill(`nobody-${Date.now()}@example.com`);
+    await sheet(page).getByRole("button", { name: /send code/i }).click();
+    await expect(sheet(page)).toContainText(/check your email/i); // same answer for an unknown email
+    await sheet(page).getByLabel(/^code/i).fill("123");
+    await sheet(page).getByLabel(/new password/i).fill("long enough 1");
+    await sheet(page).getByRole("button", { name: /set password and log in/i }).click();
+    await expect(sheet(page).locator("#r-err")).toHaveText(/6-digit code/i);
+    await sheet(page).getByLabel(/^code/i).fill("123456");
+    await sheet(page).getByLabel(/new password/i).fill("short");
+    await sheet(page).getByRole("button", { name: /set password and log in/i }).click();
+    await expect(sheet(page).locator("#r-err")).toHaveText(/at least 8/i);
+    // Inputs are 16 px or more so iOS doesn't zoom (L7).
+    for (const id of ["#r-code", "#r-pass"]) expect(await page.locator(id).evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
   });
 });

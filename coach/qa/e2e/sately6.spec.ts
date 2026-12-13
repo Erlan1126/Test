@@ -2,6 +2,7 @@
 // doing the thing, and it will just check like you did it"). Strength needs a type and minutes, shows
 // what was logged, and can be removed.
 import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { makePro } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { UI } from "./ui";
 
@@ -164,7 +165,7 @@ test.describe("what your coach knows", () => {
   const add = async (page: Page, k: "likes" | "avoid", v: string) => { await page.locator(`#ci-${k}`).fill(v); await page.locator(`#ci-${k}`).press("Enter"); };
 
   test("duplicates are refused, nothing saves until Save, and Save reaches the server", async ({ app: page }) => {
-    await signUpAndSetup(page); await dismissPaywall(page);
+    await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 6.9: adding preferences is Pro
     await open(page);
     await add(page, "likes", "Eggs");
     await add(page, "likes", "eggs");
@@ -186,7 +187,7 @@ test.describe("what your coach knows", () => {
   });
 
   test("12 is the limit, and Clear everything asks first, then clears", async ({ app: page }) => {
-    await signUpAndSetup(page); await dismissPaywall(page);
+    await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 6.9: adding preferences is Pro
     await open(page);
     for (let i = 1; i <= 12; i++) await add(page, "likes", `Food ${i}`);
     await expect(page.locator("#cg-likes .chip")).toHaveCount(12);

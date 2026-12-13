@@ -62,7 +62,7 @@
       async getOfferings() {
         log("Purchases", "getOfferings");
         const intro = { price: 0, priceString: "$0.00", period: "P1W", periodNumberOfUnits: 1, periodUnit: "WEEK", cycles: 1 };
-        const annual = { identifier: "$rc_annual", packageType: "ANNUAL", product: { identifier: "sately_pro_yearly", title: "Pro Yearly", price: 49.99, currencyCode: "USD", priceString: "$49.99", pricePerMonthString: "$4.16", subscriptionPeriod: "P1Y", introPrice: intro } };
+        const annual = { identifier: "$rc_annual", packageType: "ANNUAL", product: { identifier: "sately_pro_yearly", title: "Pro Yearly", price: 49.99, currencyCode: "USD", priceString: "$49.99", pricePerMonthString: "$4.17", subscriptionPeriod: "P1Y", introPrice: intro } };
         const monthly = { identifier: "$rc_monthly", packageType: "MONTHLY", product: { identifier: "sately_pro_monthly", title: "Pro Monthly", price: 9.99, currencyCode: "USD", priceString: "$9.99", subscriptionPeriod: "P1M", introPrice: intro } };
         if (qa.offerings === "none") return { current: null, all: {} };
         const current = qa.offerings === "monthly" ? { identifier: "default", monthly, availablePackages: [monthly] } : { identifier: "default", annual, monthly, availablePackages: [annual, monthly] };

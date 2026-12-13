@@ -21,12 +21,42 @@ test("after setup: the plan, then both plans with yearly picked first and an hon
   await expect(UI.planMonthly(page)).toHaveAttribute("aria-checked", "false");
   await expect(UI.sheet(page)).toContainText("$49.99");
   await expect(UI.sheet(page)).toContainText(/save \d+%/i);
-  await expect(UI.buy(page)).toHaveText(/(1|one)[- ]week free|free (1|one)[- ]week/i);
+  await expect(UI.buy(page)).toHaveText(/^Start 7 days free$/); // spec 18: "7 days", never "1 week"
   await expect(UI.sheet(page)).toContainText(/terms of use/i);
   await expect(UI.sheet(page)).toContainText(/privacy policy/i);
+  // Spec 18: honest timeline only for an eligible yearly plan; the real end date; free stays free.
+  await expect(UI.sheet(page)).toContainText(/then \$49\.99 a year\. renews automatically/i);
+  await expect(UI.sheet(page)).toContainText(/today/i);
+  await expect(UI.sheet(page)).toContainText(/at least 24 hours before/i);
+  const end = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  await expect(UI.sheet(page)).toContainText(end);
+  await expect(UI.sheet(page)).not.toContainText(/nothing due today|1 week|one week/i);
+  await expect(UI.sheet(page)).toContainText(/tracking, export and safety stay free/i);
+  await expect(UI.sheet(page)).toContainText(/coach is AI, not a medical professional/i);
+  await expect(UI.planYearly(page)).toHaveAccessibleName(/yearly.*\$49\.99/i);
+  await expect(UI.sheet(page).getByRole("button", { name: /continue free/i })).toBeVisible();
+  const x = (await UI.sheet(page).locator(".sheet-bar [data-close]").boundingBox())!;
+  expect(Math.min(x.width, x.height)).toBeGreaterThanOrEqual(44);
   await UI.planMonthly(page).click();
   await expect(UI.planMonthly(page)).toHaveAttribute("aria-checked", "true");
   await expect(UI.sheet(page)).toContainText(/\$9\.99 (per|a) month/i);
+  await expect(UI.buy(page)).toHaveText(/^Subscribe for \$9\.99 a month$/);
+  await expect(UI.sheet(page)).toContainText(/billed today\. renews every month/i);
+  await expect(UI.sheet(page)).not.toContainText(/7 days free|free trial|start your free trial/i);
+  await UI.sheet(page).getByRole("button", { name: /continue free/i }).click();
+  await expect(page.locator("#sheet")).toBeHidden();
+});
+
+test.describe(() => {
+  test.use({ qa: { introEligible: false } });
+  test("someone who already had a trial is never offered one: billed today, no timeline", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    await UI.continue(page).click();
+    await expect(UI.planYearly(page)).toHaveAttribute("aria-checked", "true");
+    await expect(UI.buy(page)).toHaveText(/^Subscribe for \$49\.99 a year$/);
+    await expect(UI.sheet(page)).toContainText(/billed today\. renews every year/i);
+    await expect(UI.sheet(page)).not.toContainText(/7 days free|free trial|start your free trial/i);
+  });
 });
 
 test("free checks run out after 3, then the paywall opens instead of the AI", async ({ app: page }) => {
@@ -90,4 +120,20 @@ test("restore with nothing to restore says so", async ({ app: page }) => {
   await UI.continue(page).click();
   await UI.restore(page).click();
   await expect(UI.toast(page)).toContainText(/no subscription found/i);
+});
+
+test("smallest iPhone: the billed amount sits with the buy button and nothing covers the plan cards (3.1.2)", async ({ app: page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await signUpAndSetup(page);
+  await UI.continue(page).click();
+  await expect(UI.buy(page)).toBeVisible();
+  await page.waitForTimeout(600);
+  const terms = UI.sheet(page).getByText(/then \$49\.99 a year\. renews automatically/i);
+  await expect(terms).toBeInViewport({ ratio: 1 });
+  // Every line of each plan card is really visible: the topmost element at its centre is the line itself.
+  const hidden = await page.evaluate(() => [...document.querySelectorAll("#sheet .plans [role=radio] *")]
+    .filter((e) => e.children.length === 0 && e.textContent!.trim())
+    .filter((e) => { const b = e.getBoundingClientRect(); const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !top || !(top === e || e.contains(top) || top.contains(e)); })
+    .map((e) => e.textContent!.trim()));
+  expect(hidden, "plan card text covered").toEqual([]);
 });

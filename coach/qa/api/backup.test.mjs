@@ -25,6 +25,9 @@ test("a backup of every table restores completely into an empty database, coach 
   const email = `backup-${Date.now().toString(36)}@example.com`;
   const s = await call("/auth/signup", { body: { email, password: "correct horse 42", name: "Backup" } });
   assert.equal(s.status, 200, JSON.stringify(s.data));
+  // 6.9: saving likes and notes is Pro (PRO_PLAN=1), so make this person a subscriber first.
+  await fetch("http://127.0.0.1:4010/__rc/subscribe", { method: "POST", body: JSON.stringify({ id: s.data.userId }) });
+  await call("/me?refresh=1", { token: s.data.token });
   const p = await call("/prefs", { method: "PUT", token: s.data.token, body: { likes: ["Eggs", "Greek yogurt, plain"], avoid: ["Spicy food"], notes: "Night shifts; \"small\" meals" } });
   assert.equal(p.status, 200, JSON.stringify(p.data));
   const src = await connect(DB);

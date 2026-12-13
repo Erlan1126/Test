@@ -1,6 +1,7 @@
 // Sately 6.6 (spec 16): the Coach tab. Chat with the AI coach, log a meal by telling it, honest states when it
 // can't answer (limit, offline, error, a server without /api/coach), and dictation that never sends on its own.
 import { test, expect, signUpAndSetup, dismissPaywall, aiRequests } from "./fixtures";
+import { makePro } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const chat = (p: Page) => p.locator("#screen .chat");
@@ -81,7 +82,7 @@ test("limit: a clear note, See Pro for free people, and logging still works", as
   await openCoachTab(page);
   await send(page, "Ideas for dinner?");
   const note = chat(page).locator(".bubble.note").last();
-  await expect(note).toContainText(/today's (free )?coach chats/i);
+  await expect(note).toContainText(/coach chats for today|today's (free )?coach chats/i);
   await expect(note).toContainText(/log meals any way you like/i);
   await expect(note.getByRole("button", { name: "See Pro" })).toBeVisible();
   await expect(note.getByRole("button", { name: "Try again" })).toHaveCount(0);
@@ -248,7 +249,7 @@ test("unsaved edits ask before closing: Keep editing keeps them, Discard drops t
 });
 
 test("Food preferences: add likes and skips, no duplicates, saved to the server and shown on You", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 6.9: adding preferences is Pro
   await page.locator('[data-tab="settings"]').click();
   await page.getByRole("button", { name: "Edit food preferences" }).click();
   await expect(sheet(page).locator("h1")).toHaveText("Food preferences");

@@ -21,6 +21,9 @@ export const serverEnv = {
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${PORTS.stub}`,
   REVENUECAT_SECRET_KEY: "qa-not-a-real-key",
   REVENUECAT_API_URL: `http://127.0.0.1:${PORTS.stub}`,
+  PRO_PLAN: "1", // 6.9 ships with the Free vs Pro plan on
+  RESEND_API_KEY: "qa-not-a-real-key",
+  RESEND_API_URL: `http://127.0.0.1:${PORTS.stub}/emails`,
   PORT: String(PORTS.server),
 };
 

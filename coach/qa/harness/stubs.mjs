@@ -66,6 +66,7 @@ function fakeClaude(body) {
     content: [{ type: "text", text: JSON.stringify(out) }], usage: { input_tokens: 10, output_tokens: 10 } };
 }
 
+const mail = [];
 export function startStubs() {
   const stub = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
@@ -89,6 +90,10 @@ export function startStubs() {
     if (url.pathname === "/__ai/config") { aiDelayMs = Number((await readBody(req)).delayMs || 0); return send(res, 200, { ok: true }); }
     if (url.pathname === "/__rc/subscribe") { subscribed.add(String((await readBody(req)).id)); return send(res, 200, { ok: true }); }
     if (url.pathname === "/__rc/unsubscribe") { subscribed.delete(String((await readBody(req)).id)); return send(res, 200, { ok: true }); }
+    // Stand-in Resend (password reset emails, 6.9): captures what would be sent; /__mail/inbox reads it.
+    if (url.pathname === "/emails" && req.method === "POST") { const m = await readBody(req); mail.push({ ...m, auth: req.headers.authorization || "" }); return send(res, 200, { id: `qa_mail_${mail.length}` }); }
+    if (url.pathname === "/__mail/inbox") return send(res, 200, mail);
+    if (url.pathname === "/__mail/reset") { mail.length = 0; return send(res, 200, { ok: true }); }
     if (url.pathname === "/health") return send(res, 200, { ok: true });
     send(res, 404, { error: "stub: unknown route " + url.pathname });
   });

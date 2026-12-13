@@ -98,3 +98,14 @@ export async function signUpApi(tag = "api") {
   await fetch(`${SERVER}/api/consent`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${j.token}` }, body: JSON.stringify({ ai: true }) }).catch(() => {});
   return { email: address, ...j } as { email: string; token: string; userId: string };
 }
+
+/** Makes the signed-in person a Pro subscriber (stand-in RevenueCat), refreshes the server's cached access and reloads. */
+export async function makePro(page: Page) {
+  const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
+  const me = await (await fetch(`${SERVER}/api/me`, { headers: { authorization: `Bearer ${token}` } })).json();
+  await fetch(`${STUB}/__rc/subscribe`, { method: "POST", body: JSON.stringify({ id: me.id ?? me.userId ?? me.user?.id }) });
+  const after = await (await fetch(`${SERVER}/api/me?refresh=1`, { headers: { authorization: `Bearer ${token}` } })).json();
+  expect(after.access?.subscribed, "stand-in subscription took").toBe(true);
+  await page.reload();
+  await expect(UI.tabToday(page)).toBeVisible();
+}

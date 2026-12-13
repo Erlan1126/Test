@@ -19,7 +19,7 @@ const purpose = (key) => (new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</stri
 const allListingText = [listing.subtitle, listing.description, listing.promotionalText, listing.keywords, listing.subscriptionReviewNote, listing.yearly?.reviewNote, listing.yearly?.description].join("\n");
 
 test("paywall in the app: price, period, renewal terms, trial wording, Restore, Terms and Privacy (3.1.2)", () => {
-  for (const must of [/renews automatically/, /24 hours/, /Restore purchase/, /\/terms"[^>]*>Terms of Use/, /\/privacy"[^>]*>Privacy Policy/, /When the free trial ends/]) {
+  for (const must of [/renews automatically/i, /Renews every \$\{per\}/, /24 hours/, /Restore purchase/, /\/terms"[^>]*>Terms of Use/, /\/privacy"[^>]*>Privacy Policy/, /charged to your Apple ID/i, /When the free trial ends/i, /cancel at least 24 hours before/i, /Settings, your name, Subscriptions/]) {
     assert.match(app, must, `paywall is missing ${must}`);
   }
 });
