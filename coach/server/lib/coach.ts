@@ -33,6 +33,30 @@ export async function savePrefs(userId: string, p: z.infer<typeof PrefsInput>) {
     [userId, uniq(p.likes), uniq(p.avoid), p.notes]);
 }
 
+/** The memory the AI may use. Free plan: only foods to avoid (allergies and intolerances are a safety matter,
+ * so they are always kept and always respected). Pro: everything. */
+export function prefsFor(p: Prefs | null, pro: boolean): Prefs | null {
+  if (!p) return null;
+  return pro ? p : { likes: [], avoid: p.avoid, notes: "" };
+}
+
+/**
+ * Pure: may someone on the free plan save `next` over `old`? Free can always add or remove foods to avoid,
+ * and remove anything; adding likes or writing a new note needs Pro. Nothing saved is ever locked away.
+ */
+export function freePrefsChangeOk(old: Prefs | null, next: { likes: string[]; avoid: string[]; notes: string }): boolean {
+  const had = new Set((old?.likes ?? []).map((s) => s.trim().toLowerCase()));
+  const likesOk = next.likes.every((s) => had.has(s.trim().toLowerCase()));
+  const notesOk = next.notes.trim() === "" || next.notes.trim() === (old?.notes ?? "").trim();
+  return likesOk && notesOk;
+}
+
+/** Pure: the Monday note as the plan allows. Free: the headline only, locked. */
+export function noteFor(body: Record<string, unknown>, pro: boolean): Record<string, unknown> {
+  if (pro) return { ...body, locked: false };
+  return { headline: body.headline ?? "", locked: true };
+}
+
 /** Monday (UTC) of the week that contains `d`, as YYYY-MM-DD. */
 export function mondayOf(d: Date): string {
   const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));

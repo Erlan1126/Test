@@ -5,7 +5,8 @@ import { q } from "@/lib/db.ts";
 import { requireAdmin } from "@/lib/admin.ts";
 import { handle } from "@/lib/http.ts";
 import { weeklyNote } from "@/lib/ai.ts";
-import { getPrefs, mondayOf, weekData } from "@/lib/coach.ts";
+import { getPrefs, mondayOf, weekData, prefsFor } from "@/lib/coach.ts";
+import { proPlanOn } from "@/lib/subscription.ts";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -14,8 +15,8 @@ const BATCH = Number(process.env.INSIGHTS_BATCH || 150);
 export const GET = handle(async () => {
   await requireAdmin("CRON_SECRET").catch(() => requireAdmin());
   const week = mondayOf(new Date());
-  const people = await q<{ id: string }>(
-    `select u.id from users u
+  const people = await q<{ id: string; pro: boolean }>(
+    `select u.id, (u.subscription_status = 'active' or u.review_access) as pro from users u
       where u.ai_consent is true
         and exists (select 1 from meals m where m.user_id = u.id and m.day >= $1::date - 7 and m.day < $1::date)
         and not exists (select 1 from insights i where i.user_id = u.id and i.week_start = $1::date)
@@ -26,7 +27,7 @@ export const GET = handle(async () => {
     while (next < people.length && Date.now() - t0 < 240_000) {
       const p = people[next++];
       try {
-        const note = await weeklyNote(await weekData(p.id, week), await getPrefs(p.id), p.id);
+        const note = await weeklyNote(await weekData(p.id, week), prefsFor(await getPrefs(p.id), p.pro || !proPlanOn()), p.id);
         if (!note) { skipped++; continue; }
         await q("insert into insights (user_id, week_start, body) values ($1,$2,$3) on conflict (user_id, week_start) do nothing", [p.id, week, JSON.stringify(note)]);
         made++;
