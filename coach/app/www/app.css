@@ -1131,3 +1131,33 @@ html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 /* The shot-week context sits on its own line under the protein line: lib.js skyBand renders
    `${head}<span class="ctx">${ctx}</span>` (no " · ") when both exist. */
 .sky .line .ctx{display:block}
+
+/* ===== 34. Sately Pro (6.9, spec 18; his OK on the Pro plan Dec 13) =====
+   Free helps you track. Pro helps you plan the week ahead. Pro surfaces stay quiet: ink, no amber
+   (amber stays progress only), no crowns or sparkles, one plain "Pro" word where a lock is needed. */
+/* Paywall */
+.limit-why{margin:0 0 var(--s4);padding:12px 14px;border-radius:var(--r-md);background:var(--fill);color:var(--ink);font-size:var(--t-subhead);line-height:1.4}
+.sheet .panel h1+.pro-list,.pro-list{list-style:none;margin:var(--s4) 0 var(--s5);padding:0;display:grid;gap:14px}
+.pro-list li{display:flex;align-items:flex-start;gap:12px;font-size:var(--t-body);line-height:1.38;color:var(--ink)}
+.pro-list li>.i,.pro-list li>svg{flex:none;width:22px;height:22px;padding:3px;margin-top:-1px;border-radius:50%;background:var(--ink);color:var(--bg);stroke-width:2.6}
+.sheet .panel:has(.pro-list) h1{text-align:left;font-size:var(--t-title1);line-height:1.15;margin-bottom:0}
+.sheet .panel:has(.pro-list) h1+p.muted{display:none}
+/* "Pro" word for locked surfaces: neutral, small, never a badge colour */
+.pro-word,.shotplan.locked .eyebrow::after,.note.locked .eyebrow::after{content:"Pro";display:inline-block;margin-left:8px;padding:1px 7px;border-radius:var(--r-full);box-shadow:inset 0 0 0 1px var(--ink-3);color:var(--ink-2);font-size:var(--t-caption2,11px);font-weight:600;letter-spacing:.02em;text-transform:none;vertical-align:1px}
+/* Monday note, free preview: the first line, then one honest sentence and See Pro */
+.note.locked .note-rows,.note.locked .note-actions{display:none}
+.note-lock{margin:var(--s2) 0 var(--s3);color:var(--ink-2);font-size:var(--t-subhead);line-height:1.4}
+/* Shot-week plan (days 2-4 of the shot week) */
+.shotplan h3{margin:4px 0 2px;font-size:var(--t-title3);font-weight:600;line-height:1.25}
+.shotplan>p.small{margin:0 0 var(--s2);color:var(--ink-2)}
+.sw-ideas{list-style:none;margin:0 0 var(--s2);padding:0}
+.sw-ideas li{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);min-height:48px;padding:10px 0;border-top:1px solid var(--sep);font-size:var(--t-body);line-height:1.35}
+.sw-ideas li:first-child{border-top:0}
+.sw-ideas li b{flex:none;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sw-ideas li span{color:var(--ink)}
+#sw-ask{margin-top:var(--s1)}
+.shotplan.locked .sw-ideas,.shotplan.locked #sw-ask{display:none}
+.shotplan.locked>p.small{color:var(--ink-2);font-size:var(--t-subhead);margin-bottom:var(--s3)}
+/* Food preferences without Pro: saved chips stay readable and removable; one quiet line + See Pro */
+#cm-pro{margin-top:var(--s3)}
+textarea[readonly]{color:var(--ink-2);background:var(--fill-2,var(--fill))}
