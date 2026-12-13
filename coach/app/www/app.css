@@ -1128,3 +1128,6 @@ html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 .sky:has(.scape) .line{max-width:calc(78% - 48px)}
 /* The horizon ends the band, so clip at its bottom too (no glow leaking under the hills). */
 .sky:has(.scape){clip-path:inset(0)}
+/* The shot-week context sits on its own line under the protein line: lib.js skyBand renders
+   `${head}<span class="ctx">${ctx}</span>` (no " · ") when both exist. */
+.sky .line .ctx{display:block}

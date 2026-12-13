@@ -140,10 +140,10 @@ test("skyBand: welcome band greeting, sun and line (spec 12)", async () => {
   const noon = skyBand({ now: at(13) });
   assert.ok(noon.sunY < 10 && noon.sunX === 50);
   assert.equal(skyBand({ now: at(9), name: "A", lastOpen: at(9).getTime() - 21 * 3600e3 }).greet, "Welcome back, A");
-  assert.equal(skyBand({ now: at(9), weekDay: 4, protein: 48, goal: 110, anyLogged: true }).line, "<b>62 g</b> protein to go · Day 4 of your shot week");
+  assert.equal(skyBand({ now: at(9), weekDay: 4, protein: 48, goal: 110, anyLogged: true }).line, '<b>62 g</b> protein to go<span class="ctx">Day 4 of your shot week</span>');
   assert.equal(skyBand({ now: at(9), pill: true, medication: "Foundayo", pillDay: 3, protein: 120, goal: 110, anyLogged: true }).line, '<span class="goal-line"><svg class="goal-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>Protein goal reached.</span>');
   assert.equal(skyBand({ now: at(9), protein: 80.4, goal: 110, anyLogged: true }).line, "<b>30 g</b> protein to go");
-  assert.equal(skyBand({ now: at(9), goal: 110 }).line, "<b>110 g</b> protein to go · Your first week");
+  assert.equal(skyBand({ now: at(9), goal: 110 }).line, '<b>110 g</b> protein to go<span class="ctx">Your first week</span>');
   assert.equal(skyBand({ now: at(9), gentle: true, weekDay: 2, protein: 10, goal: 110 }).line, "<b>100 g</b> protein to go");
   assert.equal(skyBand({ now: at(9), name: "x".repeat(30) }).greet.length, "Good morning, ".length + 20);
   assert.deepEqual(skyBand({ isToday: false }), { tod: "past", sunX: 50, sunY: 64, greet: "", line: "" });
