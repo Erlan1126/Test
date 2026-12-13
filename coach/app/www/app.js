@@ -1130,7 +1130,7 @@ async function today() {
         </div>
       </div>
       ${sky.greet ? `<p class="greet${greetIn}">${esc(sky.greet)}</p>` : ""}
-      ${sky.line ? `<p class="line">${sky.line}</p>` : ""}
+      ${sky.line ? `<p class="line">${reached ? sky.line.replace('class="goal-line"', 'class="goal-line just"') : sky.line}</p>` : ""}
     </section>
     <section class="hero-ring">
       <div class="ring" role="img" aria-label="${Math.round(t.protein_g)} of ${g.protein} grams of protein">
