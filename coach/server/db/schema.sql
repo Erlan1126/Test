@@ -169,3 +169,6 @@ alter table users add column if not exists ai_consent_at timestamptz;
 -- Sign in with Apple (audit #6): Apple's stable user id for this app.
 alter table users add column if not exists apple_sub text;
 create unique index if not exists users_apple_sub_idx on users (apple_sub) where apple_sub is not null;
+
+-- App Review account (audit #7, lib/review.ts): Pro granted by the server, never set for anyone else.
+alter table users add column if not exists review_access boolean not null default false;
