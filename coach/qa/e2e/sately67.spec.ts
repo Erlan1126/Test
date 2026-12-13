@@ -38,7 +38,7 @@ test("sheets, the toast and a log animate transform and opacity only (60 fps rul
     await UI.addMeal(page).click(); await expect(sheet(page)).toBeVisible();
     await sheet(page).getByRole("button", { name: /close/i }).first().click(); await expect(sheet(page)).toBeHidden();
   });
-  const bad = props.filter((p) => !OK_PROPS.has(p) && !/stroke-dash/.test(p)); // the ring arc draws with stroke-dashoffset (SVG, compositor-cheap)
+  const bad = props.filter((p) => !OK_PROPS.has(p) && !/stroke-?dash/i.test(p)); // the ring arc draws with stroke-dashoffset (SVG, compositor-cheap)
   expect(bad, `animated properties other than transform/opacity: ${props.join(", ")}`).toEqual([]);
 });
 

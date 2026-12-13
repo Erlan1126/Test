@@ -58,7 +58,7 @@ test("telling the coach a meal logs it: Logged line, Undo for 5 s then only Edit
   await expect(chat(page).locator(".logged").last()).toContainText(/Removed/);
   await page.locator('[data-tab="today"]').click();
   await expect(page.locator("#screen")).toContainText(/turkey sandwich/i);
-  await expect(page.locator("#screen")).toContainText(/\b25 of \d+ g/); // only the turkey sandwich counts
+  await expect(page.locator("#screen")).toContainText(/\b25\s*of \d+ g/); // only the turkey sandwich counts
 });
 
 test("an unclear meal gets a question and logs nothing", async ({ app: page }) => {
