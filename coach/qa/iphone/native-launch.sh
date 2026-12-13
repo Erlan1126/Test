@@ -28,15 +28,24 @@ RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in 
 DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'iPhone-16e' in x['identifier'] or 'iPhone-17-Pro' in x['identifier']]; print(sorted(d)[0])")
 echo "runtime $RT device $DT"
 UDID=$(xcrun simctl create sately-launch "$DT" "$RT")
-xcrun simctl boot "$UDID"
-xcrun simctl bootstatus "$UDID" -b >/dev/null
-sleep 5
+# simctl can hang on a cold runner (lesson L19): every boot gets a time limit and one clean retry.
+tl() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+boot() {
+  for try in 1 2; do
+    xcrun simctl boot "$UDID" 2>/dev/null || true
+    if tl 240 xcrun simctl bootstatus "$UDID" -b >/dev/null; then sleep 5; return 0; fi
+    echo "simulator boot hung (try $try); restarting CoreSimulator"
+    xcrun simctl shutdown all || true; killall -9 com.apple.CoreSimulator.CoreSimulatorService 2>/dev/null || true; sleep 5
+  done
+  return 1
+}
+boot
 
 record() { # name seconds
   local f="$OUT/$1.mp4"
   xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$f" & local pid=$!
   sleep 1.5
-  xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null
+  tl 60 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null
   sleep "$2"
   kill -INT $pid; wait $pid || true
   xcrun simctl terminate "$UDID" "$BUNDLE" || true
@@ -51,7 +60,7 @@ xcrun simctl ui "$UDID" appearance light
 fresh; record light-first 5
 xcrun simctl ui "$UDID" appearance dark
 xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
-xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b >/dev/null; sleep 5
+tl 120 xcrun simctl shutdown "$UDID" || true; boot
 fresh; record dark-reduce-motion 4
 
 python3 "$GITHUB_WORKSPACE/coach/qa/iphone/launch-frames.py" "$OUT"
