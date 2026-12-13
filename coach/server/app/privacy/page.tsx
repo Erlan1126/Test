@@ -38,6 +38,8 @@ export default function Privacy() {
       <p>We do not sell your data, show ads, or share your health logs with anyone. We use no tracking or advertising SDKs in the app.</p>
       <h2>Subscriptions</h2>
       <p>Apple handles payment. RevenueCat tells us whether your subscription is active, using a random user ID. We never see your card.</p>
+      <h2>Password reset emails</h2>
+      <p>If you ask to reset your password, we send a one-time code to your email through our email provider, Resend. It receives only your email address and the code. The code works for 30 minutes and we keep only a scrambled copy of it.</p>
       <h2>Security and backups</h2>
       <p>Everything travels encrypted (HTTPS) and is stored encrypted by our database provider. Each night we save an encrypted backup so your log survives a mistake or outage. Backups are kept for 35 days and then deleted.</p>
       <h2>Deleting your data</h2>
