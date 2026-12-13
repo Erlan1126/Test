@@ -213,3 +213,7 @@ Result is either **signed off** (commit hash) or a numbered fix list with screen
   travelling across the day, the brand mark beside "Today", a first-name greeting ("Welcome back" after
   20 h away) and one line of real data. Flat on past days, still under Reduce Motion. Spec 12.
 - The sun orange (#F2A65A) appears only in the mark and the band. It is never a UI colour.
+
+
+## Wordmark (Dec 13 2026)
+Lowercase "sately." in a soft serif (Fraunces, outlined) in plum-black ink, ended by an amber sun full stop ("Sun full stop", picked Dec 13). Files in design/brand/, symbol #i-wordmark, rules in specs/15-wordmark.md.
