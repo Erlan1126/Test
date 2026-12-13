@@ -1,5 +1,15 @@
 # Sately releases (TestFlight)
 
+## Sately 6.9 (Dec 13 2026)
+Lessons applied: L38, L39
+- Sately Pro plans your week: the full Monday note, a meal plan for the days after your shot, and a coach that remembers your food preferences. Tracking, export and safety stay free.
+- New paywall: yearly picked by default with a 7-day free trial for eligible new subscribers, monthly with no trial, the price you pay right by the buy button, and a reminder the day before the trial ends.
+- Free shows a short preview of Pro features with one quiet "Pro" label; tap the card to see what Pro adds.
+- Forgot password: get a 6-digit code by email and set a new password right in the app.
+- Foods you avoid stay free to add (allergy safety); removing one can be undone for a few seconds.
+- Food names like Greek yogurt keep their capital letters.
+- New app icon, "Golden hour clear": a bigger sun and a cleaner sky that read well at small sizes.
+
 ## Sately 6.8 (Dec 13 2026)
 Lessons applied: L33, L34, L35, L36, L37
 - Before your first coach chat, Sately asks once to allow AI, and you can turn AI off any time in You. With AI off, nothing is sent to the AI.
