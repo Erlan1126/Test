@@ -603,3 +603,30 @@ export function widgetSnapshot({ day, protein = 0, goal = 0, pill = false, stopp
     updatedAt: now,
   };
 }
+
+/** The Today welcome band (spec 12): time of day, sun spot, greeting and one line. Pure, so it can be tested.
+ *  Never shows weight. `lastOpen` is ms since epoch of the previous open (0 = never). */
+export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen = 0, gentle = false, pill = false, medication = "", weekDay = 0, pillDay = 0, yesterdayProtein = 0, goal = 0, anyLogged = false } = {}) {
+  if (!isToday) return { tod: "past", sunX: 50, sunY: 64, greet: "", line: "" };
+  const hr = now.getHours();
+  const tod = hr >= 5 && hr < 11 ? "dawn" : hr >= 11 && hr < 17 ? "day" : hr >= 17 && hr < 21 ? "evening" : "night";
+  let sunX = 80, sunY = 28;
+  if (tod !== "night") {
+    const t = Math.min(1, Math.max(0, (hr + now.getMinutes() / 60 - 5) / 16));
+    sunX = Math.round(12 + 76 * t);
+    sunY = Math.round(64 - 58 * Math.sin(Math.PI * t));
+  }
+  const first = String(name || "").trim().split(/\s+/)[0].slice(0, 20);
+  const back = lastOpen > 0 && now.getTime() - lastOpen >= 20 * 3600e3;
+  const hello = back ? "Welcome back" : tod === "dawn" ? "Good morning" : tod === "day" ? "Good afternoon" : "Good evening";
+  const greet = first ? `${hello}, ${first}` : hello;
+  const p = Math.round(yesterdayProtein || 0);
+  const yest = p > 0 && goal > 0 ? `<b>${p} of ${Math.round(goal)} g</b> protein yesterday` : "";
+  let line = "";
+  if (gentle) line = "Gentle day. Small, cool, high-protein bites.";
+  else if (!pill && weekDay > 0) line = `Day ${weekDay} of your shot week${yest ? ` · ${yest}` : ""}`;
+  else if (pill && pillDay > 0) line = `Day ${pillDay} on ${esc(medication)}${yest ? ` · ${yest}` : ""}`;
+  else if (yest) line = `Yesterday <b>${p} of ${Math.round(goal)} g</b> protein`;
+  else if (!anyLogged) line = "Your first week. One good meal at a time.";
+  return { tod, sunX, sunY, greet, line };
+}

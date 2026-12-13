@@ -3,7 +3,7 @@
 import {
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot,
+  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -544,10 +544,8 @@ function closeSheet() {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
 
 // ---------- sign in ----------
-// The app mark: the protein ring from the app icon.
-const MARK = `<svg class="mark" viewBox="0 0 1024 1024" role="img" aria-label="Sately"><defs><linearGradient id="mk-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16171B"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient></defs>
-  <rect width="1024" height="1024" rx="230" fill="url(#mk-bg)"/><circle cx="512" cy="512" r="300" fill="none" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="112"/>
-  <circle cx="512" cy="512" r="300" fill="none" stroke="#4CC38A" stroke-width="112" stroke-linecap="round" pathLength="100" stroke-dasharray="78 100" transform="rotate(-90 512 512)"/></svg>`;
+// The app mark: the Morning bowl from the app icon (#i-mark, inlined in index.html).
+const MARK = `<svg class="mark" role="img" aria-label="Sately"><use href="#i-mark"/></svg>`;
 function welcome() {
   track("welcome_view");
   $("#tabs").hidden = true;
@@ -897,14 +895,30 @@ async function today() {
       <div class="goal" data-k="fiber"><div class="t"><span class="lead">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g</span><span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%"></i></div></div>
       ${gentle ? "" : waterRow}
     </div>`;
+  // Welcome band (spec 12): greeting by the clock, one line from the shot week or yesterday, never weight.
+  const lastOpen = isToday ? await store.json(K("lastOpen"), 0) : 0;
+  if (gen !== state.gen) return;
+  if (isToday && state.welcomeDay !== localDay()) { state.welcomeDay = localDay(); state.welcomeFrom = lastOpen; state.greetIn = !lastOpen || localDay(new Date(lastOpen)) !== localDay(); }
+  const yDay = hist?.days.find((d) => d.day === addDays(state.day, -1));
+  const sky = skyBand({ isToday, name: state.me?.name, lastOpen: state.welcomeFrom || 0, gentle, pill: pill() && !stopped(), medication: state.me?.medication,
+    weekDay: !pill() && !stopped() ? week.dayOfWeek : 0, pillDay: pill() && shots.length ? pillDays + 1 : 0, yesterdayProtein: yDay?.protein_g || 0, goal: g.protein,
+    anyLogged: meals.length > 0 || shots.length > 0 || !!hist?.days.some((d) => d.protein_g > 0) });
+  const greetIn = isToday && state.greetIn ? " in" : "";
+  if (isToday) state.greetIn = false;
   screen.innerHTML = `
-    <div class="daybar">
-      <div><span class="date">${esc(longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span><h1>${esc(dayTitle(state.day))}</h1></div>
-      <div class="nav">
-        <button class="icon" id="prev" aria-label="Previous day">${ic("chevron-left", "sm")}</button>
-        <button class="icon" id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>${ic("chevron-right", "sm")}</button>
+    <section class="sky" data-tod="${sky.tod}" style="--sun-x:${sky.sunX};--sun-y:${sky.sunY}">
+      <div class="sun" aria-hidden="true"></div>
+      <div class="daybar">
+        <div><span class="date">${esc(longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span>
+          <div class="titlerow"><svg class="brandmark" aria-hidden="true"><use href="#i-mark"/></svg><h1>${esc(dayTitle(state.day))}</h1></div></div>
+        <div class="nav">
+          <button class="icon" id="prev" aria-label="Previous day">${ic("chevron-left", "sm")}</button>
+          <button class="icon" id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>${ic("chevron-right", "sm")}</button>
+        </div>
       </div>
-    </div>
+      ${sky.greet ? `<p class="greet${greetIn}">${esc(sky.greet)}</p>` : ""}
+      ${sky.line ? `<p class="line">${sky.line}</p>` : ""}
+    </section>
     ${focusCard}
     ${noteCard}
     ${checklist}
@@ -941,6 +955,7 @@ async function today() {
       <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}" aria-label="${esc(cap1(s))}${l ? `, ${["", "mild", "moderate", "severe"][l]}` : ""}">${esc(cap1(s))}${l ? `<span class="lvl">${["", "mild", "moderate", "severe"][l]}</span>` : ""}</button>`; }).join("")}</div>
     </details>
     <p class="legal center">AI estimates can be off. Not medical advice.</p>`;
+  if (isToday && state.uid && !DEMO) store.put(K("lastOpen"), Date.now());
   const ring = screen.querySelector(".ring .val");
   if (ring && fromOff !== off) requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = off; }));
   if (reached) notify("SUCCESS");
