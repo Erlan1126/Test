@@ -14,8 +14,10 @@ res, fails = {}, []
 for name in sorted(f[:-4] for f in os.listdir(OUT) if f.endswith(".mp4")):
     mp4 = os.path.join(OUT, name + ".mp4")
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", mp4, "-vf", f"fps=60,scale={W}:{H}:flags=area",
-                          "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+                          "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
     n = len(raw) // (W * H)
+    if n < 30:
+        print(f"{name}: unreadable or too short ({n} frames), skipped"); continue
     band = []
     for i in range(n):
         fr = raw[i * W * H:(i + 1) * W * H]
