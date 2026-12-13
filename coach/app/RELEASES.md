@@ -1,5 +1,14 @@
 # Sately releases (TestFlight)
 
+## Sately 6.7 (Dec 13 2026)
+Lessons applied: L31, L32
+- Logging a meal feels finished: the sheet closes first, then one short toast ("Protein shake · +45 g") with Undo, and the ring counts up from the number on screen.
+- Reaching your protein goal shows the true total (like 117 of 110 g) and a small check that draws once, with a firmer tap you can feel.
+- Typing a number that is out of range gives a gentle shake and says why ("Up to 300 g."), and clears as you fix it.
+- Reading a photo or getting meal ideas shows a calm placeholder in the shape of the answer, then the answer fades in.
+- Sheets close without a bounce, switching tabs never animates, and everything respects Reduce Motion. VoiceOver reads your new total.
+- The welcome screen now mentions the Coach: ask what to eat, or tell it what you had.
+
 ## Sately 6.6 (Dec 13 2026)
 Lessons applied: L28, L30
 - New Coach tab: ask what to eat, or tell it what you had and it logs the meal for you. Talk or type. Pro gets up to 20 chats a day, free accounts 3.
