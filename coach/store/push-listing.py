@@ -194,18 +194,20 @@ def _():
 def review_account():
     """Audit #7: a fresh App Review account for each push. The password is made here, sent once to our server
     (which sets Pro, AI consent and 14 days of sample data) and to App Store Connect, and is never printed or saved.
-    Without REVIEW_SETUP_TOKEN (Codemagic group beta_review) the old "no demo account" setup is kept."""
-    tok = os.environ.get("REVIEW_SETUP_TOKEN", "").strip()
-    if not tok:
-        return {"demoAccountRequired": False}, None
+    Our server accepts this run's own short-lived App Store Connect token, which it checks with Apple, so no new secret
+    exists. If the setup fails, the old "no demo account" setup is kept."""
     import secrets
     pw = secrets.token_urlsafe(24)
     base = os.environ.get("SATELY_API_ORIGIN", "https://sately.vercel.app").rstrip("/")
-    r = S.post(base + "/api/admin/review-account", json={"password": pw}, headers={"Authorization": f"Bearer {tok}"}, timeout=60)
-    if not r.ok:
-        raise RuntimeError(f"review account setup failed: HTTP {r.status_code}")
-    j = r.json()
-    return {"demoAccountRequired": True, "demoAccountName": j["email"], "demoAccountPassword": pw}, j
+    try:
+        r = S.post(base + "/api/admin/review-account", json={"password": pw}, headers={"Authorization": f"Bearer {token()}"}, timeout=60)
+        if not r.ok:
+            raise RuntimeError(f"HTTP {r.status_code}" + (" (Apple refused the token)" if r.status_code == 404 else ""))
+        j = r.json()
+        return {"demoAccountRequired": True, "demoAccountName": j["email"], "demoAccountPassword": pw}, j
+    except Exception as e:
+        print(f"  review account not set up ({e}); keeping the no-demo-account notes")
+        return {"demoAccountRequired": False}, None
 
 
 @step("App Review details (contact, demo account, notes)")
