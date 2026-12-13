@@ -25,12 +25,21 @@ export async function spentToday(): Promise<number> {
   return r?.usd ?? 0;
 }
 
+const BREAK = "The coach is taking a short break. Please try again in a little while.";
+/** True when the AI provider itself failed (overloaded, rate limited, 5xx, timeout, no connection): the person
+ * should hear the coach is on a short break, not that their internet is down or that the app crashed. */
+export function providerDown(e: unknown): boolean {
+  if (e instanceof Anthropic.APIConnectionError) return true; // includes timeouts
+  if (e instanceof Anthropic.APIError) { const s = Number(e.status); return s === 429 || s === 529 || s >= 500; }
+  return false;
+}
+
 /** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
 async function call(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
   // The local eval script (scripts/eval.ts) has no database; everywhere else the cap always applies.
   if (process.env.SATELY_EVAL_LOCAL !== "1" && (await spentToday()) >= DAILY_BUDGET()) {
     console.error(`AI daily budget reached ($${DAILY_BUDGET()}); refusing ${kind}`);
-    throw new HttpError(503, "The coach is taking a short break. Please try again in a little while.");
+    throw new HttpError(503, BREAK);
   }
   const t0 = Date.now();
   const model = String(params.model);
@@ -41,6 +50,7 @@ async function call(kind: string, userId: string | undefined, params: Anthropic.
     return res;
   } catch (e) {
     await record(kind, userId, model, 0, 0, Date.now() - t0, e instanceof Error ? e.constructor.name + ": " + e.message : "error");
+    if (providerDown(e)) throw new HttpError(503, BREAK);
     throw e;
   }
 }

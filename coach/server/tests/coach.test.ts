@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import Anthropic from "@anthropic-ai/sdk";
 import assert from "node:assert/strict";
 import { coachPlan, daysSince, saneMeal } from "../lib/plan.ts";
 import { safeText, screen } from "../lib/safety.ts";
@@ -81,4 +82,16 @@ test("fixedReply: crisis beats urgent beats medicine; food questions get none", 
   assert.equal(fixedReply("can't keep water down since my injection, should I skip the next one?")?.safety, "urgent");
   assert.equal(fixedReply("Can I double my dose?")?.safety, "dose");
   assert.equal(fixedReply("What should I eat the day after my shot?"), null);
+});
+
+test("an AI provider outage becomes the short-break 503, not a crash or a connection error", async () => {
+  const { providerDown } = await import("../lib/ai.ts");
+  const h = new Headers();
+  assert.equal(providerDown(new Anthropic.InternalServerError(500, {}, "boom", h)), true);
+  assert.equal(providerDown(new Anthropic.APIError(529, {}, "overloaded", h)), true);
+  assert.equal(providerDown(new Anthropic.RateLimitError(429, {}, "slow down", h)), true);
+  assert.equal(providerDown(new Anthropic.APIConnectionTimeoutError()), true);
+  assert.equal(providerDown(new Anthropic.APIConnectionError({ message: "offline" })), true);
+  assert.equal(providerDown(new Anthropic.BadRequestError(400, {}, "bad", h)), false);
+  assert.equal(providerDown(new Error("our bug")), false);
 });
