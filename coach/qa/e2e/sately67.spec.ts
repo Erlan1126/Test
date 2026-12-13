@@ -79,6 +79,11 @@ test("the goal moment: true total on the ring, 'Protein goal reached.', success 
   await expect(page.locator("#screen .ring")).toContainText(String(goal + 36), { timeout: 5000 });
   await page.waitForTimeout(600);
   expect(await succ() - before, "the goal moment plays once a day").toBe(1);
+  // A re-render (tab away and back) shows the check still, without drawing it again.
+  await UI.tabProgress(page).click(); await UI.tabToday(page).click();
+  await expect(page.locator("#screen .goal-line")).toBeVisible();
+  const replay = await page.evaluate(() => document.getAnimations().filter((a) => (a.effect as any)?.target?.closest?.(".goal-line")).length);
+  expect(replay, "the goal check animates again on a re-render").toBe(0);
 });
 
 test("no card appears or disappears on the re-render after a log", async ({ app: page }) => {
