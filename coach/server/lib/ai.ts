@@ -276,7 +276,8 @@ ${facts}`,
   const action = (["none", "log", "ask"] as const).includes(r.action) ? r.action : "none";
   const reply = screen(String(r.reply || "").slice(0, 700), CHAT_FALLBACK);
   let meal: ChatMeal | null = null;
-  if (action === "log" && r.meal?.name) {
+  // A reply the safety screen replaced never logs anything (audit: no meal attached to a blocked answer).
+  if (action === "log" && r.meal?.name && reply !== CHAT_FALLBACK) {
     const s = saneMeal({ calories: r.meal.calories, protein_g: r.meal.protein_g, fiber_g: r.meal.fiber_g, protein_low: r.meal.protein_g, protein_high: r.meal.protein_g });
     meal = { name: String(r.meal.name).slice(0, 80), protein_g: s.protein_g, fiber_g: s.fiber_g, calories: s.calories };
   }
