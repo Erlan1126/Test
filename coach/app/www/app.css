@@ -808,7 +808,7 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 .qty b{font:700 var(--t-large)/1 var(--font-display);min-width:3ch;text-align:center;font-variant-numeric:tabular-nums}
 .qty small{display:block;font-size:13px;color:var(--ink-2);font-weight:500;margin-top:4px}
 .qty .icon{width:48px;height:48px;border-radius:50%;background:var(--surface)}
-.source{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink-3)}
+.source{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ink-2)}
 .source .i{width:12px;height:12px}
 /* You: profile header and a Settings group that reads like iOS Settings */
 .profile{display:flex;align-items:center;gap:var(--s4);background:var(--surface);border-radius:var(--r-lg);padding:var(--s4);margin:var(--s3) 0 var(--s2)}
@@ -891,7 +891,7 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 .y-card .y-head{display:flex;align-items:center;gap:10px;margin-bottom:var(--s3)}
 .y-card .y-head .presence{width:26px;height:26px;animation:none;box-shadow:0 0 12px 3px rgba(255,176,98,.28)}
 .y-card .y-head b{font-size:17px;font-weight:600}
-.y-card .y-head .act{margin-left:auto;color:var(--accent);font-weight:600;font-size:15px;background:none;width:auto;padding:12px 0;margin-top:-12px;margin-bottom:-12px}
+.y-card .y-head .act{margin-left:auto;color:var(--accent);font-weight:600;font-size:15px;background:none;width:auto;min-width:44px;min-height:44px;padding:12px 8px;margin-top:-12px;margin-bottom:-12px;margin-right:-8px}
 .y-card .chips{margin:0 0 var(--s3)}
 .y-card .chips .chip{pointer-events:none}
 .y-card .line{display:flex;align-items:center;gap:var(--s3);width:100%;padding:13px 0;border-top:.5px solid var(--sep);background:none;text-align:left;color:var(--ink);font-size:var(--t-body);min-height:48px}
