@@ -1,6 +1,6 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
-import {
+import { tagFood,
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
@@ -2481,7 +2481,7 @@ function settings() {
   const me = state.me, a = me.access, pr = state.prefs;
   const c = state.coach;
   const dayOn = pr.since ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(pr.since + "T12:00:00")) / 864e5) + 1) : 1;
-  const tags = c ? [...(c.likes || []).map((x) => `Likes ${x}`), ...(c.avoid || []).map((x) => `Skips ${x}`)] : [];
+  const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Unlimited photos and coach chats."]
     : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro gives you unlimited photos and coach chats."];

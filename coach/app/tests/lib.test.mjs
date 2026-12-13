@@ -176,3 +176,12 @@ test("Open Food Facts names are tidied", async () => {
   assert.equal(offName({ brands: "BBQ Co", product_name: "XL wings" }), "BBQ Co XL wings");
   assert.equal(offName({}), "Scanned food");
 });
+
+test("You tags lowercase the food's first letter unless the first word is all capitals", async () => {
+  const { tagFood } = await import("../www/lib.js");
+  assert.equal(tagFood("Salmon"), "salmon");
+  assert.equal(tagFood("Spicy food"), "spicy food");
+  assert.equal(tagFood("BBQ ribs"), "BBQ ribs");
+  assert.equal(tagFood("eggs"), "eggs");
+  assert.equal(tagFood(""), "");
+});

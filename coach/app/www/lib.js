@@ -663,3 +663,12 @@ export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.length > 0;
 export function chatHistory(msgs, n = 12) {
   return (msgs || []).filter((m) => (m.role === "user" || m.role === "coach") && m.text).slice(-n).map((m) => ({ role: m.role, text: String(m.text).slice(0, 1200) }));
 }
+
+/** A food name as it reads after "Likes" or "Skips" on the You tags: "Salmon" -> "salmon", "Spicy food" ->
+ * "spicy food", but a first word in all capitals ("BBQ ribs") stays as written. Only the first letter changes. */
+export function tagFood(x) {
+  const s = String(x ?? "").trim();
+  const first = s.split(/\s+/)[0] || "";
+  if (first.length > 1 && first === first.toUpperCase()) return s;
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}
