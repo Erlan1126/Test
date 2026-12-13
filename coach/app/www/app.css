@@ -505,7 +505,7 @@ main{overflow-x:clip}
 .meal>div:first-child{min-width:0;flex:1}
 
 /* screen change: one quiet fade, no stagger, no movement */
-main>*{animation:fade var(--d-base) var(--ease-out) both}
+/* (6.7) the v4 fade on every block of every render is gone: tab switches stay still (spec 17). The once-a-day entrance is #screen.enter, section 27 */
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
@@ -946,11 +946,11 @@ html.kb-coach .composer{bottom:8px}
   --spring-soft:linear(0,.033,.112,.216,.33,.443,.548,.643,.725,.794,.85,.895,.93,.956,.976,.99,.999,1.005,1.009,1.011,1.011,1.011,1.01,1.009,1.007,1.006,1.005,1.004,1.003,1.002,1.002,1.001,1.001,1,1);
   --d-spring:340ms;
 }
-/* 1. sheets: rise 340 ms and leave 260 ms on the iOS sheet curve, panel opaque, scrim fades on its own */
-.sheet{animation:scrim var(--d-base) var(--ease-out)}
-@keyframes scrim{from{background-color:transparent}}
+/* 1. sheets: rise 340 ms and leave 260 ms on the iOS sheet curve, panel opaque; the scrim is its own layer and only its opacity animates */
+.sheet{background:none;animation:none}
+.sheet::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--scrim);animation:fade var(--d-base) var(--ease-out) both}
 .sheet>.panel{animation:up 340ms var(--ease-sheet)}
-.sheet.leaving{animation:scrim 260ms var(--ease-sheet) reverse forwards}
+.sheet.leaving::before{animation:fade 260ms var(--ease-sheet) reverse forwards}
 .sheet.leaving>.panel{animation:down 260ms var(--ease-sheet) forwards}
 @keyframes down{to{transform:translateY(105%)}}
 /* 2. entrance: ONLY on cold launch and the first Today of the day. Header stays put; three groups, 40 ms apart, done in under 400 ms */
@@ -961,8 +961,9 @@ html.kb-coach .composer{bottom:8px}
 .ring .mid b{font-variant-numeric:tabular-nums}
 /* 4. goal reached: the number stays; a small check draws beside the data line; one success haptic (app.js). No halo, no swap */
 .goal-mark{display:inline-block;width:16px;height:16px;vertical-align:-3px;margin-right:6px;fill:none;stroke:var(--accent);stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
-.goal-mark path{stroke-dasharray:24;stroke-dashoffset:24;animation:draw 220ms var(--ease-out) forwards}
-.goal-line{animation:fade 200ms var(--ease-out)}
+/* static on every render; it draws ONLY on the moment itself: app.js adds .just to the sky's .goal-line when `reached` is true (once a day) */
+.sky .goal-line.just{animation:fade 200ms var(--ease-out)}
+.sky .goal-line.just .goal-mark path{stroke-dasharray:24;stroke-dashoffset:24;animation:draw 220ms var(--ease-out) forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
 /* 5. AI reading a photo: the placeholder has the exact shape of the meal row it becomes, so nothing jumps */
 .meal.reading .n{display:flex;align-items:center;gap:6px;color:var(--ink-2);font-weight:500}
@@ -995,7 +996,7 @@ input.bad,.field.bad input{box-shadow:inset 0 0 0 1.5px var(--warn)}
   .sheet>.panel,.sheet.leaving>.panel,#toast.in,#screen.enter>*,.swap-in{animation:fade 180ms linear both !important}
   .shake{animation:none}
   .meal.reading .sk::after{animation:none;background:none}
-  .goal-mark path,#toast.in .i{animation-duration:1ms;animation-delay:0s}
+  .sky .goal-line.just .goal-mark path,#toast.in .i{animation-duration:1ms;animation-delay:0s}
   ::view-transition-group(*){animation-duration:1ms}
 }
 /* 27b. slow save (app.js sets button[data-slow] after 200 ms): label stays, a small ring turns beside it; button locked */
