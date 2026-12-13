@@ -2,6 +2,10 @@
 
 Runs as the first part of the Sunday 7 PM ET check-in. One pass, about 15 minutes. Save as `docs/teams/retros/<YYYY-MM-DD>.md`. Rules: [AI team standard, section 5](../playbooks/ai-team-standard/SKILL.md#5-weekly-retro-inside-the-sunday-7-pm-et-check-in).
 
+## 0. Audit result
+
+- Link: `docs/teams/audits/<YYYY-MM-DD>.md` · Areas failed: · Critical findings:
+
 ## 1. New lessons this week
 
 | Venture | New rows | Escapes | Repeats (Held reset) |

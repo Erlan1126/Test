@@ -2,7 +2,7 @@
 
 Every venture's AI team, run by the [AI team standard](../playbooks/ai-team-standard/SKILL.md). The Lead thread of each venture keeps its row current; the Sunday retro checks it. Metrics come from real sources with a date; "not measured" is better than a guess.
 
-Last updated: Dec 12 2026.
+Last updated: Dec 13 2026.
 
 ## Active
 
@@ -60,6 +60,19 @@ These follow the same standard the day they restart. Lessons from their past aud
 | Buildaroo (Big Bruce Studios) | Paused | Day-1 retention | Same; nothing ships incomplete |
 
 Not part of this system: Scam Shield (vaulted).
+
+## Audit (above all teams)
+
+- **Playbook:** [ai-audit](../playbooks/ai-audit/SKILL.md). Template: [AUDIT-TEMPLATE.md](AUDIT-TEMPLATE.md). Reports in `docs/teams/audits/`.
+- **Who:** a fresh thread each run, not anyone who did that week's work; Codex (second model) where reachable.
+- **When:** first part of the Sunday 7 PM ET check-in, before the retro; before any public release; same day for a Critical finding.
+- **Areas:** claims vs evidence, quality against playbooks, money and usage, security and privacy, the lessons loop. Coordinator included.
+- **Reports to:** Alejandro directly, word for word in the check-in.
+
+| Metric | Now |
+| --- | --- |
+| False claims found | first audit Dec 13 |
+| Critical and Major findings closed by next Sunday | first audit Dec 13 |
 
 ## The coordinator (Big Terminal)
 

@@ -7,7 +7,7 @@ How the <Venture> team gets smarter instead of repeating mistakes. Every thread 
 3. Each clean release or episode adds 1 to Held for lessons it tested. A repeat resets Held to 0 and adds a row saying why.
 4. Held 3 or more: move the rule into a playbook with the ID in brackets and mark it promoted. Cross-venture rules also go to `docs/teams/KNOWLEDGE.md`.
 
-Kinds: QA fail · Escape · Review · Design · Metric · Process.
+Kinds: QA fail · Escape · Review · Design · Metric · Process · Audit.
 
 ## Lessons
 
