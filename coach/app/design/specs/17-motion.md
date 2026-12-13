@@ -2,10 +2,10 @@
 
 Status: DRAFT, waiting on Alejandro's OK after the preview videos (`/mnt/project-files/sately/design/6.7/sately-6.7-motion-{light,dark}.mp4`).
 Source: the reel he shared ("high craft transitions"), plus `design/review/6.7/microinteractions-playbook.md` (Apple HIG feedback and haptics, Emil Kowalski's animation standards). An independent motion review is folded in.
-CSS: `www/app.css` section 27, all written. The reference JS is `design/review/6.7/motion-harness.js` (the `H` helpers show the hooks app.js needs). Lessons: L29, L30 (UI craft check).
+CSS: `www/app.css` section 27, all written. The reference JS is `design/review/6.7/motion-harness.js` (the `H` helpers show the hooks app.js needs). Lessons: L31, L32 (UI craft check).
 
 ## UI craft check
-This spec passed the UI craft check (DESIGN.md section 6, L30) before he saw it: an independent taste review, then a Codex critique (`design/review/6.7/craft/codex-67.md`, which lists each MUST and what was done). The frames after the fixes are `craft/after-*.png`.
+This spec passed the UI craft check (DESIGN.md section 6, L32) before he saw it: an independent taste review, then a Codex critique (`design/review/6.7/craft/codex-67.md`, which lists each MUST and what was done). The frames after the fixes are `craft/after-*.png`.
 
 ## Principles
 - Calm and native. Things that appear ease out. Sheets use the iOS sheet curve `cubic-bezier(.32,.72,0,1)` with no overshoot. No gooey or wobbly effects, no halos, no confetti.

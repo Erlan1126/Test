@@ -185,7 +185,7 @@ Result is either **signed off** (commit hash) or a numbered fix list with screen
 
 ### UI craft check (before anything is shown to Alejandro)
 
-Agreed with Alejandro on Dec 13 2026 (lesson L30). No Sately screen, board, icon, motion preview or build goes in front of him until it has passed a **UI craft check**, down to the smallest detail:
+Agreed with Alejandro on Dec 13 2026 (lesson L32). No Sately screen, board, icon, motion preview or build goes in front of him until it has passed a **UI craft check**, down to the smallest detail:
 
 1. **Independent taste review**: a separate reviewer (a subagent that did not make the work) gets only the pictures or frames and this doc, and returns MUST / SHOULD / keep.
 2. **Codex critique**: the same pictures go to Codex (`codex exec -i ...`, prompt saved next to the pictures in `design/review/<release>/`), which returns MUST / SHOULD / keep with exact fixes.
