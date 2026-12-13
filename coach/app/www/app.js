@@ -551,8 +551,7 @@ function welcome() {
   track("welcome_view");
   $("#tabs").hidden = true;
   screen.innerHTML = `<section class="hero">
-    ${MARK.replace('role="img" aria-label="Sately"', 'aria-hidden="true"')}
-    <svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg>
+    <div class="brand-lockup">${MARK.replace('role="img" aria-label="Sately"', 'aria-hidden="true"')}<svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg></div>
     <h1>Keep the muscle. Keep the results.</h1>
     <p class="muted">A calm meal coach for GLP-1 medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
