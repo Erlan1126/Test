@@ -726,3 +726,6 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 /* 22. Today order (spec 14): section heading with one small action on the same line */
 .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);margin:var(--s8) 0 var(--s3)}
 .sec-head h2{margin:0}
+/* 23. Wordmark (spec 15): outlined "sately" in warm ink, colour stays in the icon */
+.wordmark{display:block;height:34px;width:auto;aspect-ratio:2.633;color:var(--ink);margin:var(--s3) auto 0}
+.hero .wordmark{height:36px}
