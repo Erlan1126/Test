@@ -92,6 +92,11 @@
       if (/\b(dose|mg|skip my|stop my)\b/i.test(t)) return { reply: "I can't advise on your dose, timing, or stopping or switching your medicine. Your prescriber or pharmacist is the right person for that. I'm happy to help with what to eat around your shot day.", action: "none", meal: null, safety: "dose" };
       db.chats = (db.chats || 0) + 1;
       if (db.chats > 20) { const e = new Error("That's today's coach chats. You can still log meals any way you like. Chats come back at midnight."); e.status = 429; throw e; }
+      if (/sick|queasy|nause/i.test(t)) return { reply: "Sorry you feel rough. Go small and cool: a few spoons of Greek yogurt, a protein shake in sips, or cottage cheese. Can't keep fluids down? Call your doctor.", action: "none", meal: null };
+      if (/salmon/i.test(t)) {
+        const meal = { id: nid(), day: b.day, name: "Grilled salmon, quinoa and broccoli", protein_g: 38, protein_low: 35, protein_high: 40, fiber_g: 6, calories: 540, tip: "", source: "coach" }; db.meals.push(meal);
+        return { reply: "Nice choice. I logged salmon, quinoa and broccoli, about 35–40 g protein. That leaves about 20 g for today.", action: "log", meal };
+      }
       if (/\b(had|ate|drank)\b/i.test(t)) {
         const meal = { id: nid(), day: b.day, name: "2 eggs and Greek yogurt", protein_g: 32, fiber_g: 0, calories: 300, tip: "", source: "coach" }; db.meals.push(meal);
         return { reply: "Nice start. Two eggs and a cup of Greek yogurt is about 32 g of protein, so you have about 20 g left for today.", action: "log", meal };
