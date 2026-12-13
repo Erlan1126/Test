@@ -137,7 +137,7 @@ test.describe("dose schedule", () => {
   test("every 3 days: saves, shows on You, and Today shows the next dose after a shot", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.tabMe(page).click();
-    await page.locator("#screen").getByRole("button", { name: /dose schedule/i }).click();
+    await UI.doseSchedule(page).click();
     const sheet = UI.sheet(page);
     await sheet.getByText(/every few days/i).click();
     await sheet.getByLabel(/every how many days/i).fill("0");
@@ -146,10 +146,12 @@ test.describe("dose schedule", () => {
     await sheet.getByLabel(/every how many days/i).fill("3");
     await sheet.getByRole("button", { name: /^save$/i }).click();
     await expect(UI.toast(page)).toContainText(/every 3 days/i);
-    await expect(page.locator("#screen")).toContainText(/every 3 days/i);
+    // 6.6: the schedule shows on the Dose schedule row of Edit plan (You is a summary now).
+    const schedLine = async () => { await UI.tabMe(page).click(); if (!(await UI.sheet(page).locator("#sched-l").isVisible().catch(() => false))) await page.locator("#screen #plan").click(); return UI.sheet(page).locator("#sched-l"); };
+    await expect(await schedLine()).toContainText(/every 3 days/i);
     await page.reload();
-    await UI.tabMe(page).click();
-    await expect(page.locator("#screen")).toContainText(/every 3 days/i);
+    await expect(await schedLine()).toContainText(/every 3 days/i);
+    await UI.sheet(page).getByRole("button", { name: /^close$/i }).first().click();
     await UI.tabToday(page).click();
     await UI.logShot(page).click();
     await UI.sheet(page).getByLabel(/^dose/i).fill("2.5 mg");
@@ -160,7 +162,7 @@ test.describe("dose schedule", () => {
   test("set days: refuses no days, saves Mon and Thu", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.tabMe(page).click();
-    await page.locator("#screen").getByRole("button", { name: /dose schedule/i }).click();
+    await UI.doseSchedule(page).click();
     const sheet = UI.sheet(page);
     await sheet.getByText(/set days/i).click();
     for (const c of await sheet.getByRole("checkbox").all()) if (await c.isChecked()) await c.uncheck();
@@ -169,7 +171,9 @@ test.describe("dose schedule", () => {
     await sheet.getByRole("checkbox", { name: "Mon", exact: true }).check();
     await sheet.getByRole("checkbox", { name: "Thu", exact: true }).check();
     await sheet.getByRole("button", { name: /^save$/i }).click();
-    await expect(page.locator("#screen")).toContainText(/Mon and Thu/);
+    await expect(UI.toast(page)).toContainText(/Mon and Thu/);
+    if (!(await UI.sheet(page).locator("#sched-l").isVisible().catch(() => false))) await page.locator("#screen #plan").click();
+    await expect(UI.sheet(page).locator("#sched-l")).toContainText(/Mon and Thu/);
   });
 });
 

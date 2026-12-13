@@ -2,7 +2,7 @@
 import { test, expect, signUpAndSetup, dismissPaywall, login, SERVER } from "./fixtures";
 import { UI } from "./ui";
 
-const easyProtein = (p) => p.locator("section", { hasText: /easy protein/i }).getByRole("button").first();
+const easyProtein = (p) => UI.easyLog(p); // 6.6: tile -> portion step -> Log
 const today = () => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 const dayFor = async (token: string) => (await fetch(`${SERVER}/api/day?day=${today()}`, { headers: { authorization: `Bearer ${token}` } })).json();
 // No signal for the server only: the screens themselves live on the phone, as in the real app.

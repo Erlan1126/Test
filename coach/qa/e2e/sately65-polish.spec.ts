@@ -2,12 +2,12 @@
 // sight, a free way to log numbers, and no wall of zeros for a new user.
 import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
 import type { Page } from "@playwright/test";
+import { UI } from "./ui";
 
 const sheet = (p: Page) => p.locator("#sheet");
 const at = (hhmm: string, day = "2026-12-14") => new Date(`${day}T${hhmm}:00-05:00`);
 async function openDescribe(page: Page) {
-  await page.locator("#fab-log").click();
-  await sheet(page).getByRole("button", { name: /describe it instead/i }).click();
+  await UI.typeMeal(page).click(); // 6.6: the typed check sits behind barcode "Describe it instead"
   const allow = page.locator("#aiyes");
   if (await allow.isVisible().catch(() => false)) await allow.click();
   await expect(sheet(page).locator("textarea")).toBeVisible();
@@ -57,8 +57,7 @@ test("Enter numbers: a free meal with no AI, offered in Log meal and when you sa
   await signUpAndSetup(page); await dismissPaywall(page);
   let aiCalls = 0; await page.route("**/api/meals", (r) => { if (r.request().method() === "POST" && JSON.parse(r.request().postData() || "{}").text !== undefined) aiCalls++; return r.continue(); });
   // From the consent screen's Not now.
-  await page.locator("#fab-log").click();
-  await sheet(page).getByRole("button", { name: /describe it instead/i }).click();
+  await UI.typeMeal(page).click();
   await sheet(page).getByRole("button", { name: /not now/i }).click();
   await expect(sheet(page).getByRole("button", { name: /enter numbers/i })).toBeVisible();
   await sheet(page).getByRole("button", { name: /enter numbers/i }).click();

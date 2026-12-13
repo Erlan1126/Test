@@ -9,7 +9,7 @@ const OFF = JSON.parse(readFileSync(new URL("../fixtures/openfoodfacts.json", im
 export const SERVER = `http://localhost:${process.env.QA_SERVER_PORT || 3100}`;
 export const STUB = "http://127.0.0.1:4010";
 
-export type QaInit = Partial<{ camera: string; barcode: string | null; offerings: string; introEligible: boolean; purchase: string; notifications: string; health: boolean }>;
+export type QaInit = Partial<{ camera: string; barcode: string | null; offerings: string; introEligible: boolean; purchase: string; notifications: string; health: boolean; speech: string }>;
 type Problems = { errors: string[]; external: string[]; serverErrors: string[] };
 
 export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({

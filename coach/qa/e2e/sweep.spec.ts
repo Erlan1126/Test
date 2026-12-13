@@ -22,7 +22,7 @@ for (const px of [23, 28]) {
     await UI.logShot(page).click(); await look("log-shot sheet"); await UI.closeSheet(page).click();
     await UI.tabProgress(page).click(); await look("progress");
     await UI.tabMe(page).click(); await look("you");
-    await page.locator("#screen").getByRole("button", { name: /send feedback/i }).click(); await look("feedback sheet");
+    await UI.sendFeedback(page).click(); await look("feedback sheet");
     expect(found, `layout problems at ${px}pt text`).toEqual({});
   });
 }
@@ -39,7 +39,7 @@ test("HTML in a name, a meal name and feedback is shown as text, never run", asy
   await UI.closeSheet(page).click();
   await expect(UI.mealsList(page)).toContainText("onerror");
   await UI.tabMe(page).click();
-  await page.locator("#screen").getByRole("button", { name: /send feedback/i }).click();
+  await UI.sendFeedback(page).click();
   await UI.sheet(page).getByLabel(/your note/i).fill(evil);
   await UI.sheet(page).getByRole("button", { name: /^send$/i }).click();
   await expect(UI.toast(page)).toContainText(/sent/i);

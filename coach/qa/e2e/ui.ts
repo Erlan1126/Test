@@ -5,6 +5,14 @@ import type { Page } from "@playwright/test";
 
 const btn = (p: Page, name: RegExp) => p.getByRole("button", { name });
 const sheet = (p: Page) => p.locator("#sheet");
+// A control inside a You sheet: opens the row's sheet first unless that control is already showing.
+const inSheet = (p: Page, row: string, name: RegExp) => ({
+  click: async () => {
+    const target = sheet(p).getByRole("button", { name });
+    if (!(await target.isVisible().catch(() => false))) await p.locator(`#screen ${row}`).click();
+    await target.click();
+  },
+});
 
 export const UI = {
   // welcome + account
@@ -31,7 +39,20 @@ export const UI = {
   // today
   // Since 6.5 (spec 14) Log meal lives only in the tab-bar accessory; typing is one step in its sheet.
   addMeal: (p: Page) => p.locator("#fab-log"),
-  typeMeal: (p: Page) => ({ click: async () => { await p.locator("#fab-log").click(); await sheet(p).getByRole("button", { name: /describe it instead/i }).click(); } }),
+  // 6.6 (spec 16): "Describe a meal" in the Log sheet now opens the Coach chat. The typed AI check still exists
+  // behind a barcode the food database doesn't know ("Describe it instead"), so the gate reaches it that way.
+  typeMeal: (p: Page) => ({ click: async () => {
+    const was = await p.evaluate(() => { const q = (window as any).__qa; const b = q.barcode; q.barcode = "9999999999999"; return b; });
+    await p.locator("#fab-log").click();
+    await sheet(p).getByRole("button", { name: /scan a barcode/i }).click();
+    await sheet(p).getByRole("button", { name: /describe it instead/i }).click();
+    await p.evaluate((b) => { (window as any).__qa.barcode = b; }, was);
+  } }),
+  // 6.6: an easy-protein tile opens a portion step; logging one portion is the old one-tap.
+  easyLog: (p: Page, name: RegExp = /./) => ({ click: async () => {
+    await p.locator("#screen [data-easy]", { hasText: name }).first().click();
+    await sheet(p).locator("#qlog").click();
+  } }),
   whatToEat: (p: Page) => p.locator("#screen").getByRole("button", { name: /what to eat|meal ideas|ideas/i }).first(),
   addWater: (p: Page) => p.locator("#screen").getByRole("button", { name: /add 8 (ounces|oz)/i }).first(),
   logShot: (p: Page) => p.locator("#screen").getByRole("button", { name: /log shot/i }).last(), // the focus card can say "Log shot" too
@@ -59,8 +80,11 @@ export const UI = {
   restore: (p: Page) => sheet(p).getByRole("button", { name: /restore purchase/i }),
   saveShot: (p: Page) => sheet(p).getByRole("button", { name: /^log shot$/i }),
   deleteMeal: (p: Page) => sheet(p).getByRole("button", { name: /delete meal|tap again to delete/i }),
-  // me
-  logOut: (p: Page) => p.locator("#screen").getByRole("button", { name: /log out|sign out/i }),
-  deleteAccount: (p: Page) => p.locator("#screen").getByRole("button", { name: /delete (my )?account/i }),
+  // me (6.6: You is a summary; account, help and plan live in sheets)
+  logOut: (p: Page) => inSheet(p, "#acct", /^log out$/i),
+  deleteAccount: (p: Page) => inSheet(p, "#acct", /^delete account$/i),
+  sendFeedback: (p: Page) => inSheet(p, "#help", /^send feedback$/i),
+  doseSchedule: (p: Page) => inSheet(p, "#plan", /dose schedule/i),
+  foodPrefs: (p: Page) => p.locator("#screen").getByRole("button", { name: /edit food preferences/i }),
   toast: (p: Page) => p.locator("#toast"),
 };

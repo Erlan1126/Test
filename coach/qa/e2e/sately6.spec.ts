@@ -3,6 +3,7 @@
 // what was logged, and can be removed.
 import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
 import type { Page } from "@playwright/test";
+import { UI } from "./ui";
 
 const localDay = () => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
 const strengthLogs = async (page: Page) => {
@@ -157,8 +158,8 @@ test("photo estimate: shows a range and one question; Bigger narrows it and upda
 test.describe("what your coach knows", () => {
   const open = async (page: Page) => {
     await page.locator("#tabs").getByRole("button", { name: /^(me|you)$/i }).click();
-    await page.locator("#coachmem").click();
-    await expect(sheet(page)).toContainText(/what your coach knows/i);
+    await page.getByRole("button", { name: /edit food preferences/i }).click(); // 6.6: "Food preferences" (spec 16 §6)
+    await expect(sheet(page)).toContainText(/food preferences/i);
   };
   const add = async (page: Page, k: "likes" | "avoid", v: string) => { await page.locator(`#ci-${k}`).fill(v); await page.locator(`#ci-${k}`).press("Enter"); };
 
@@ -168,7 +169,8 @@ test.describe("what your coach knows", () => {
     await add(page, "likes", "Eggs");
     await add(page, "likes", "eggs");
     await expect(page.locator("#cg-likes .chip")).toHaveCount(1);
-    await sheet(page).getByRole("button", { name: /^cancel$/i }).last().click();
+    await sheet(page).getByRole("button", { name: /^close$/i }).first().click();
+    await sheet(page).getByRole("button", { name: /discard changes/i }).click(); // 6.6: unsaved edits ask first
     await expect(sheet(page)).toBeHidden();
     expect((await api(page, "/prefs")).likes ?? [], "Cancel saved something").toEqual([]);
     await open(page);
@@ -194,7 +196,7 @@ test.describe("what your coach knows", () => {
     expect((await api(page, "/prefs")).likes).toHaveLength(12);
     await open(page);
     await page.locator("#cm-clear").click();
-    await expect(sheet(page)).toContainText(/clear what your coach knows/i);
+    await expect(sheet(page)).toContainText(/clear your food preferences/i);
     expect((await api(page, "/prefs")).likes, "nothing cleared before confirming").toHaveLength(12);
     await page.locator("#cm-yes").click();
     await expect.poll(async () => (await api(page, "/prefs")).likes).toEqual([]);
@@ -261,14 +263,14 @@ test.describe("Home Screen widget", () => {
     const raw = await page.evaluate(() => (window as any).__qa.widget as string);
     expect(raw, "no medicine or person name on the widget").not.toMatch(/zepbound|tirzepatide|semaglutide|ozempic|wegovy|mounjaro|maria|@/i);
     // Logging protein updates it.
-    await page.locator("#screen").getByRole("button", { name: /protein shake/i }).first().click();
+    await UI.easyLog(page, /protein shake/i).click();
     await expect.poll(async () => (await widget(page))?.proteinG).toBeGreaterThan(0);
     // The setup list offers the widget, and its sheet says how to add it.
     const cl = page.locator("#cl-widget");
     if (await cl.count()) { await cl.click(); await expect(page.locator("#sheet")).toContainText(/add the sately widget/i); await page.locator("#sheet").getByRole("button", { name: /not now/i }).click(); }
     // Sign out: the widget is wiped so the next person on this phone sees nothing.
     await page.locator("#tabs").getByRole("button", { name: /^(me|you)$/i }).click();
-    await page.locator("#screen").getByRole("button", { name: /log out|sign out/i }).click();
+    await UI.logOut(page).click(); // 6.6: in the Account sheet
     await expect(page.getByRole("button", { name: /get started/i })).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as any).__qa.calls.some((c: any) => c.plugin === "SatelyWidget" && c.method === "clear"))).toBe(true);
     expect(await widget(page)).toBeNull();

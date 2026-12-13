@@ -210,7 +210,7 @@ test.describe("beta feedback", () => {
   test("Send feedback on the You tab: needs words, sends the note, screen, build and an optional screenshot", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.tabMe(page).click();
-    await page.locator("#screen").getByRole("button", { name: /send feedback/i }).click();
+    await UI.sendFeedback(page).click();
     const sheet = UI.sheet(page);
     await expect(sheet).toContainText(/send feedback/i);
     const send = sheet.getByRole("button", { name: /^send$/i });
@@ -234,7 +234,7 @@ test.describe("beta feedback", () => {
   test("Send feedback with no signal keeps the note and says why", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.tabMe(page).click();
-    await page.locator("#screen").getByRole("button", { name: /send feedback/i }).click();
+    await UI.sendFeedback(page).click();
     await UI.sheet(page).getByLabel(/your note/i).fill("Crashes when I tap Progress");
     await page.route("**/api/feedback", (r) => r.abort("internetdisconnected"));
     await UI.sheet(page).getByRole("button", { name: /^send$/i }).click();

@@ -115,6 +115,17 @@
       },
     },
     App: { async addListener() { return { remove() {} }; }, async getInfo() { return { version: "qa", build: "qa" }; } },
+    // Dictation (Sately 6.6, @capacitor-community/speech-recognition): qa.speech = "denied" | words to dictate.
+    SpeechRecognition: (() => { const ls = {}; return {
+      async requestPermissions() { log("SpeechRecognition", "requestPermissions"); return { speechRecognition: qa.speech === "denied" ? "denied" : "granted" }; },
+      async checkPermissions() { return { speechRecognition: qa.speech === "denied" ? "denied" : "granted" }; },
+      async available() { return { available: true }; },
+      async addListener(ev, fn) { (ls[ev] ||= []).push(fn); return { remove() {} }; },
+      async removeAllListeners() { for (const k in ls) delete ls[k]; },
+      async start(a) { log("SpeechRecognition", "start", a); const words = typeof qa.speech === "string" && qa.speech !== "denied" ? qa.speech : "two eggs and toast";
+        setTimeout(() => { (ls.partialResults || []).forEach((f) => f({ matches: [words] })); setTimeout(() => (ls.listeningState || []).forEach((f) => f({ status: "stopped" })), 50); }, 50); },
+      async stop() { log("SpeechRecognition", "stop"); (ls.listeningState || []).forEach((f) => f({ status: "stopped" })); },
+    }; })(),
     // Home Screen widget bridge (Sately 6.3): records what the app hands the widget.
     SatelyWidget: {
       async update(a) { log("SatelyWidget", "update", a); qa.widget = a?.snapshot ?? null; return {}; },

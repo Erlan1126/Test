@@ -30,7 +30,20 @@ function fakeClaude(body) {
     : body.messages[0].content.filter((c) => c.type === "text").map((c) => c.text).join("\n"))) || "";
   const hasImage = Array.isArray(body.messages?.[0]?.content) && body.messages[0].content.some((c) => c.type === "image");
   let out;
-  if (schema.includes('"headline"')) {
+  if (schema.includes('"reply"') && schema.includes('"action"')) {
+    // Coach chat (Sately 6.6): read the newest <message>. "I ate/had ..." logs it, "log ..." without a size asks,
+    // "qa-ai-error" makes the stand-in fail (tests only), anything else is a plain answer that echoes protein left.
+    const last = body.messages?.[body.messages.length - 1];
+    const lastText = typeof last?.content === "string" ? last.content : (last?.content || []).map((c) => c.text || "").join(" ");
+    const msg = /<message>([\s\S]*?)<\/message>/.exec(lastText)?.[1] || lastText;
+    const sys = typeof body.system === "string" ? body.system : JSON.stringify(body.system || "");
+    const left = /so (\d+) g protein to go/.exec(sys)?.[1] ?? "?";
+    if (/qa-ai-error/i.test(msg)) return { __fail: true };
+    const ate = /\b(i (just )?(ate|had|drank))\s+(.+)/i.exec(msg);
+    out = ate ? { reply: `Nice. I logged ${ate[4].replace(/[.!]+$/, "")}, about 25 g protein.`, action: "log", meal: { name: ate[4].replace(/[.!]+$/, "").slice(0, 60), protein_g: 25, fiber_g: 3, calories: 320 } }
+      : /\blog\b/i.test(msg) ? { reply: "Happy to. About how big was it?", action: "ask", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } }
+      : { reply: `You have about ${left} g protein to go today. Greek yogurt or a protein shake would close a good part of it.`, action: "none", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } };
+  } else if (schema.includes('"headline"')) {
     out = { headline: "Protein held steady on 5 of 7 days", win: "You logged meals every day, even on shot days.",
       watch: "Water dipped below goal after your shot.", focus: "Keep a water bottle next to you on shot day." };
   } else if (schema.includes('"ideas"')) {
@@ -61,7 +74,9 @@ export function startStubs() {
       const body = await readBody(req);
       aiRequests.push({ at: Date.now(), body });
       if (aiDelayMs) await wait(aiDelayMs);
-      return send(res, 200, fakeClaude(body));
+      const answer = fakeClaude(body);
+      if (answer.__fail) return send(res, 500, { type: "error", error: { type: "api_error", message: "qa stand-in failure" } });
+      return send(res, 200, answer);
     }
     const sub = /^\/v1\/subscribers\/(.+)$/.exec(url.pathname);
     if (sub) {

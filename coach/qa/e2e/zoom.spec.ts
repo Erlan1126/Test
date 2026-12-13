@@ -67,7 +67,7 @@ for (const base of [14, 17]) {
     await UI.logShot(page).click(); await look("log shot"); await UI.closeSheet(page).click();
     await UI.tabProgress(page).click(); await look("progress");
     await UI.tabMe(page).click(); await look("you");
-    await page.locator("#screen").getByRole("button", { name: /send feedback/i }).click(); await look("feedback");
+    await UI.sendFeedback(page).click(); await look("feedback");
     expect(found, "things that make iOS zoom the app").toEqual({});
   });
 }
