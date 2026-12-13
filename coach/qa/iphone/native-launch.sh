@@ -35,7 +35,7 @@ echo "runtime $RT device $DT"
 tl() { # seconds cmd...: hard time limit; kills the whole process group, because SIGALRM did not stop simctl
   local t=$1; shift
   set +e; ( "$@" ) & local p=$!
-  ( sleep "$t"; echo "time limit ${t}s: $*"; pkill -9 -f "simctl" 2>/dev/null; kill -9 $p 2>/dev/null ) & local w=$!
+  ( sleep "$t"; echo "time limit ${t}s: $*" >&2; pkill -9 -f "simctl" 2>/dev/null; kill -9 $p 2>/dev/null ) >/dev/null 2>&1 & local w=$!
   wait $p; local rc=$?; kill $w 2>/dev/null; set -e; return $rc
 }
 echo "creating simulator"; UDID=$(tl 180 xcrun simctl create sately-launch "$DT" "$RT"); echo "created $UDID"
