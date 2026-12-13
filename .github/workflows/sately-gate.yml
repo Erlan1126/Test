@@ -114,17 +114,8 @@ jobs:
           curl -sf http://127.0.0.1:5173/ | grep -q "__qa/cap-shim.js"
       - name: Start safaridriver
         run: |
-          # The runner's default Xcode (16.4) is older than its newest iPhone runtime (iOS 26.x). Driving an iOS 26
-          # simulator with Xcode 16 tools is what stalled the check (Dec 12), so use the newest Xcode 26 installed.
-          ls -d /Applications/Xcode*.app
-          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$X" ]; then
-            sudo xcode-select -s "$X/Contents/Developer"
-            # safaridriver finds the simulator through Simulator.app's devices:// handler: register this Xcode's copy.
-            SIM="$X/Contents/Developer/Applications/Simulator.app"
-            /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$SIM"
-            open -g -a "$SIM"; sleep 5
-          fi
+          # Keep the runner's default Xcode: switching to Xcode 26 broke safaridriver ("Could not find Simulator.app").
+          # run.mjs instead picks the newest iPhone runtime this Xcode supports, so tools match the OS (lesson L19).
           xcodebuild -version; xcrun simctl list runtimes | grep iOS
           sudo safaridriver --enable
           nohup safaridriver -p 4444 > "$RUNNER_TEMP/safaridriver.log" 2>&1 &

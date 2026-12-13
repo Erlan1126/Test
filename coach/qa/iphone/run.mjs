@@ -29,6 +29,12 @@ function pickDevices() {
     .filter((d) => /^iPhone/.test(d.name));
   if (!all.length) throw new Error("no iPhone simulators on this machine");
   const ver = (rt) => rt.match(/iOS-(\d+)-(\d+)/)?.slice(1).map(Number) ?? [0, 0];
+  // Use the newest runtime the selected Xcode's own SDK supports (Xcode 16.x -> iOS 18.x): driving a newer
+  // runtime with older tools stalled the check (Dec 12, lesson L19). QA_IOS_RUNTIME="26" overrides.
+  let sdk = process.env.QA_IOS_RUNTIME;
+  if (!sdk) { try { sdk = execFileSync("xcrun", ["--sdk", "iphonesimulator", "--show-sdk-version"], { encoding: "utf8", timeout: 60_000 }).trim().split(".")[0]; } catch {} }
+  const ok = all.filter((d) => !sdk || ver(d.rt)[0] === Number(sdk));
+  if (ok.length) all.splice(0, all.length, ...ok);
   const newest = all.map((d) => ver(d.rt)).sort((a, b) => b[0] - a[0] || b[1] - a[1])[0].join("-");
   const cur = all.filter((d) => d.rt.includes(`iOS-${newest}`));
   // The smallest screen there is (SE / 16e / mini) and the biggest (Pro Max / Plus).

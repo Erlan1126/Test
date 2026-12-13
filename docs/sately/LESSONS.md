@@ -45,7 +45,7 @@ Kinds: **QA fail** (caught by the gate) · **Slipped** (reached TestFlight or Al
 | L14 | Dec 12 | QA fail | Nightly backup skipped the new coach memory and coach note tables; restore was never tested. | New tables join `lib/backup.ts` TABLES; a real backup-and-restore test runs in every gate. | 1 | active |
 | L15 | Dec 12 | QA fail | Gift-code script printed 500 one-time codes (each a free year) into the build log. | Secrets and codes go to build artifacts, logs print counts only. | 1 | active |
 | L16 | Dec 12 | Process | The new Mac simulator job hung and posted a false release-gate failure twice. | Time limits on every simulator call, one phone instead of two, a retry with fresh simulator + safaridriver; a stalled simulator is a warning, real app problems still block. | 0 | active |
-| L19 | Dec 12 | Process | The iPhone check still stalled on 1 of 2 runs after L16: the Mac used Xcode 16.4 tools to drive an iOS 26.2 simulator, a hung Safari session was retried instead of replaced, and the retry ran against a wedged simulator service. | Gate selects the newest Xcode 26 on the runner; a hung session gets a rebooted simulator; the retry restarts CoreSimulatorService. Rule: tools must match the OS they test. | 0 | active |
+| L19 | Dec 12 | Process | The iPhone check still stalled on 1 of 2 runs after L16: the Mac used Xcode 16.4 tools to drive an iOS 26.2 simulator, a hung Safari session was retried instead of replaced, and the retry ran against a wedged simulator service. | The check runs the newest iPhone runtime the runner's Xcode supports (switching to Xcode 26 broke safaridriver); a hung session gets a rebooted simulator; the retry restarts CoreSimulatorService. Rule: tools must match the OS they test. | 0 | active |
 
 ## Promoted
 
