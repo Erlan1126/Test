@@ -130,10 +130,11 @@ test("smallest iPhone: the billed amount sits with the buy button and nothing co
   await page.waitForTimeout(600);
   const terms = UI.sheet(page).getByText(/then \$49\.99 a year\. renews automatically/i);
   await expect(terms).toBeInViewport({ ratio: 1 });
-  // Every line of each plan card is really visible: the topmost element at its centre is the line itself.
-  const hidden = await page.evaluate(() => [...document.querySelectorAll("#sheet .plans [role=radio] *")]
-    .filter((e) => e.children.length === 0 && e.textContent!.trim())
-    .filter((e) => { const b = e.getBoundingClientRect(); const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !top || !(top === e || e.contains(top) || top.contains(e)); })
-    .map((e) => e.textContent!.trim()));
-  expect(hidden, "plan card text covered").toEqual([]);
+  // Both prices are really on screen, not under the sticky footer (the rest of the cards may scroll under it, Design 34d).
+  for (const price of [/^\$49\.99/, /^\$9\.99/]) {
+    const el = UI.sheet(page).locator(".plans [role=radio] span").filter({ hasText: price }).first();
+    await expect(el).toBeInViewport({ ratio: 1 });
+    const covered = await el.evaluate((e) => { const b = e.getBoundingClientRect(); const top = document.elementFromPoint(b.left + 4, b.top + b.height / 2); return !top || !(top === e || e.contains(top) || top.contains(e)); });
+    expect(covered, `${price} is covered`).toBe(false);
+  }
 });
