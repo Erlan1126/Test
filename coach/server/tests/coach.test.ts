@@ -182,3 +182,20 @@ test("App Review setup: only a short-lived ASC token that Apple accepts for the 
   assert.equal(await holdsAscKey("x.y.z", { now, fetchFn: (async () => { called = true; return new Response("{}"); }) as unknown as typeof fetch }), false);
   assert.equal(called, false, "a malformed token never reaches Apple");
 });
+
+test("Free vs Pro: memory and Monday note", async () => {
+  const { prefsFor, freePrefsChangeOk, noteFor } = await import("../lib/coach.ts");
+  const saved = { likes: ["Eggs"], avoid: ["peanuts"], notes: "Night shifts." };
+  // Free: the AI still always respects foods to avoid (allergies), but not likes or notes.
+  assert.deepEqual(prefsFor(saved, false), { likes: [], avoid: ["peanuts"], notes: "" });
+  assert.deepEqual(prefsFor(saved, true), saved);
+  // Free may add or remove avoids and remove anything; adding likes or a new note needs Pro.
+  assert.ok(freePrefsChangeOk(saved, { likes: ["eggs"], avoid: ["peanuts", "shellfish"], notes: "Night shifts." }));
+  assert.ok(freePrefsChangeOk(saved, { likes: [], avoid: [], notes: "" }));
+  assert.ok(!freePrefsChangeOk(saved, { likes: ["Eggs", "Tofu"], avoid: [], notes: "Night shifts." }));
+  assert.ok(!freePrefsChangeOk(saved, { likes: ["Eggs"], avoid: [], notes: "Something new" }));
+  assert.ok(!freePrefsChangeOk(null, { likes: ["Tofu"], avoid: [], notes: "" }));
+  const note = { headline: "Steady week", win: "You hit 100 g on 4 days.", watch: "Day 2 dipped.", focus: "Add a shake on day 2." };
+  assert.deepEqual(noteFor(note, false), { headline: "Steady week", locked: true });
+  assert.deepEqual(noteFor(note, true), { ...note, locked: false });
+});
