@@ -28,7 +28,7 @@ Craft check: the taste review scored it 7.5 and Codex scored it 7.5 (codex-69.md
    - Monthly: "Subscribe for $9.99 a month", with "Billed today. Renews every month." No trial wording anywhere.
    - Use "7 days" everywhere, never "1 week".
 9. From setup only: `button.ghost#pw-free` "Continue free", right under the purchase line.
-10. "Restore purchase" link, then the short legal line: "Payment is charged to your Apple ID when the trial ends (or today). Cancel in Settings, your name, Subscriptions. Terms of Use · Privacy Policy", then "Sately's coach is AI, not a medical professional."
+10. "Restore purchase" link, then the full App Store 3.1.2 legal text (QA store check, a7b9925). It must keep three facts: auto-renewal, cancel at least 24 hours before the period ends, and trial conversion. "Payment is charged to your Apple ID when you confirm, or when the free trial ends. The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions. When the free trial ends (yearly plan, eligible new subscribers), the paid subscription starts." Then Terms of Use · Privacy Policy, then "Sately's coach is AI, not a medical professional." Never shorten it below those three facts.
 11. Never open on app launch.
 
 ## Today, Pro user
