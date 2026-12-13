@@ -917,3 +917,20 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 .portions button{width:auto;min-width:56px;min-height:44px;border-radius:999px;background:var(--fill);color:var(--ink);font-weight:600;font-size:16px;padding:0 14px}
 .portions button.on{background:var(--primary);color:var(--on-primary)}
 .bubble .logged .undo+.undo{margin-left:4px}
+
+/* ---------- 25. Coding wiring for 6.6 (functional only; Design may restyle) ---------- */
+.composer textarea{flex:1;min-width:0;border:0;background:transparent;resize:none;font:inherit;font-size:17px;line-height:22px;padding:9px 0;margin:0;color:var(--ink);max-height:126px;box-shadow:none;outline:none;min-height:40px}
+.composer textarea::placeholder{color:var(--ink-2)}
+.composer{border-radius:24px;align-items:flex-end}
+.composer .icon[hidden]{display:none}
+.composer #mic.on{background:var(--primary);color:var(--on-primary,#fff)}
+.chat-pad{height:calc(var(--tabbar) + var(--safe-bottom) + 96px)}
+/* Keyboard open on Coach: the tab bar steps aside and the composer docks 8 px above the keyboard (spec 16 §2). */
+html.kb-coach #tabs,html.kb-coach #fab-log{display:none}
+html.kb-coach .composer{bottom:8px}
+.log-foot{font-size:13px;margin:var(--s3) var(--s1) 0}
+.discard{margin:0 0 var(--s3)}
+.discard .actions{display:flex;flex-direction:column;gap:var(--s2)}
+.meet{display:flex;align-items:center;gap:var(--s3)}
+.meet .grow1 p{margin:2px 0 0;font-size:15px}
+.meal .source{display:block;margin-top:2px}
