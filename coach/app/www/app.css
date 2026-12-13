@@ -1225,27 +1225,29 @@ html[data-big-type] .sheet .panel:has(.pro-list) .plans{grid-template-columns:1f
    Tap anywhere skips. Later launches: no overlay, the first screen fades in (220 ms). Reduce Motion: the
    still lockup fades in and out. It never waits on the network and never runs twice.
    Markup (app.js, first child of body): div#intro.intro[aria-hidden=true] > div.intro-mark > svg (the icon art
-   with the sun as circle.intro-sun) + svg.intro-wm > use(#i-wordmark). Add .out to leave; remove on animationend. */
-.intro{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
-  background:var(--bg);padding-bottom:6vh;animation:intro-out .32s cubic-bezier(.4,0,.2,1) 1.45s forwards}
-.intro.out{animation:intro-out .18s cubic-bezier(.4,0,.2,1) forwards}
-.intro-mark{width:96px;height:96px;border-radius:22px;overflow:hidden;opacity:0;transform:scale(.94);
-  animation:intro-mark .5s cubic-bezier(.2,.8,.2,1) .05s forwards;box-shadow:0 10px 30px -12px rgba(40,24,40,.35)}
+   with the sun as circle.intro-sun) + svg.intro-wm > use(#i-wordmark). Tap: add .out (ignore taps after 1.2 s). Remove #intro on animationend of intro-end (1.38 s), then add body.launch. Spec 19. */
+.intro{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:var(--bg);animation:intro-end .01s linear 1.38s forwards}
+.intro-mark{width:96px;height:96px;border-radius:22.37%;overflow:hidden;opacity:0;transform:scale(.97);box-shadow:0 10px 30px -12px rgba(40,24,40,.24);
+  animation:intro-mark .35s cubic-bezier(.2,.8,.2,1) .05s forwards,intro-leave .18s cubic-bezier(.4,0,1,1) 1.2s forwards}
 .intro-mark svg{display:block;width:100%;height:100%}
-.intro-sun{transform:translateY(200px);animation:intro-sun .9s cubic-bezier(.33,0,.15,1) .12s forwards;transform-box:view-box}
-.intro-wm{width:132px;height:50px;color:var(--ink);clip-path:inset(0 100% 0 0);opacity:0;
-  animation:intro-wm .55s cubic-bezier(.2,.8,.2,1) .7s forwards}
-@keyframes intro-mark{to{opacity:1;transform:none}}
-@keyframes intro-sun{to{transform:none}}
-@keyframes intro-wm{0%{opacity:0;clip-path:inset(0 100% 0 0)}30%{opacity:1}100%{opacity:1;clip-path:inset(0 0 0 0)}}
-@keyframes intro-out{to{opacity:0;visibility:hidden}}
-/* Later launches: the first screen settles in */
-body.launch main{animation:launch-in .22s ease-out both}
-@keyframes launch-in{from{opacity:0}}
-/* Reduce Motion: global rules switch animations off, so everything is simply visible and app.js removes the
-   overlay on its timer (900 ms here). Never rely on animationend alone. */
+.intro-sun{transform:translateY(200px);animation:intro-sun .76s cubic-bezier(.22,1,.36,1) .12s forwards;transform-box:view-box}
+.intro-wm{width:132px;height:50px;color:#2A1F2D;opacity:0;transform:translateY(4px);
+  animation:intro-wm .36s cubic-bezier(.2,.8,.2,1) .62s forwards,intro-leave .18s cubic-bezier(.4,0,1,1) 1.2s forwards}
+@media (prefers-color-scheme:dark){.intro-wm{color:#FBF4EA}.intro-mark{box-shadow:none}}
+.intro.out>*{animation:intro-leave .16s cubic-bezier(.4,0,1,1) forwards!important}
+/* Same lockup on the welcome screen: rounded like the app icon. */
+.hero .mark{border-radius:22.37%;overflow:hidden}
+/* The welcome screen waits under the overlay, then fades in once app.js removes #intro and adds body.launch. */
+body:has(#intro) main{opacity:0}
+@keyframes intro-mark{to{opacity:1;transform:none}} @keyframes intro-sun{to{transform:none}}
+@keyframes intro-wm{to{opacity:1;transform:none}}
+@keyframes intro-leave{to{opacity:0}}
+@keyframes intro-end{to{visibility:hidden}}
+body.launch main{animation:launch-in .22s ease-out both} @keyframes launch-in{from{opacity:0}}
+/* Reduce Motion: the global rule switches animations off, so the lockup is shown still and complete,
+   held .35 s, then dissolves over .18 s (a plain opacity fade is fine under Reduce Motion). app.js removes it at 550 ms. */
 @media (prefers-reduced-motion:reduce){
-  .intro-mark,.intro-wm,.intro-sun{opacity:1;transform:none;clip-path:none}
+  .intro-mark,.intro-wm,.intro-sun{opacity:1;transform:none}
+  .intro-mark,.intro-wm{animation:intro-leave .18s linear .35s forwards!important}
   body.launch main{animation:none}
 }
-@keyframes intro-fade{to{opacity:1}}
