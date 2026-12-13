@@ -52,6 +52,11 @@ jobs:
       - name: Install the gate
         working-directory: coach/qa
         run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Live barcode lookup (real Open Food Facts, as the app asks it)
+        # Real internet service: a warning if it fails, so an Open Food Facts outage can't hold a release.
+        continue-on-error: true
+        working-directory: coach/qa
+        run: node api/off-live.mjs || { echo "::warning title=Barcode lookup::Real Open Food Facts lookup failed; see this step's log."; exit 1; }
       - name: Run the gate (API, journeys, screens, tap bot, accessibility)
         if: ${{ !inputs.update_screenshots }}
         working-directory: coach/qa
