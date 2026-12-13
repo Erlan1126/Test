@@ -7,7 +7,7 @@ The mark is the protein ring: one accent ring, 78% closed, starting at 12 o'cloc
 | File | Use |
 |---|---|
 | `app-icon.svg` | Default icon (dark field #16171B to #0B0B0F, ring #4CC38A, faint track) |
-| `app-icon-light.svg` | Reference for marketing on light backgrounds |
+| `app-icon-dark.svg` | Dark appearance (Morning S, Dec 13; see spec 12). The old light-ring file is retired |
 | `app-icon-tinted.svg` | iOS 18+ tinted appearance (grayscale on black) |
 
 The master is a full-bleed 1024x1024 square with no rounded corners and no transparency; iOS applies the mask. Ring: center 512, radius 300, stroke 112.
