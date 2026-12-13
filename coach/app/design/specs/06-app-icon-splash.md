@@ -18,3 +18,6 @@ The master is a full-bleed 1024x1024 square with no rounded corners and no trans
 2. Launch screen (Splash): solid `#F2F2F7` in light and `#000000` in dark, no logo, no text. This matches the first frame of the app so launch feels instant (Apple HIG: the launch screen should look like the first screen, not a splash ad).
 3. Remove the old cartoon splash images.
 4. App Store screenshots must be re-shot after the redesign (Design will spec them separately).
+
+## Update Dec 13 2026: "Golden hour clear" (current)
+Alejandro approved a small-size legibility pass of Golden hour (lesson L39): bigger sun (r190), 3-stop sky, flat ground, no reflection or shadow, 40 px porcelain rim. The craft check was a taste review plus Codex (design/review/icon-legibility). app-icon.svg, app-icon-dark.svg and app-icon-tinted.svg are the sources. The three AppIcon-1024 PNGs are rendered with resvg and have no alpha. #i-mark in icons.svg and the brand lockups use the same art. A more minimal redesign is planned after launch.

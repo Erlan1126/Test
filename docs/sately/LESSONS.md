@@ -72,3 +72,4 @@ Kinds: **QA fail** (caught by the gate) · **Slipped** (reached TestFlight or Al
 
 When a lesson is promoted, copy its rule (one or two lines, written as a rule) into the playbook and add
 the lesson ID in brackets, so the playbook says where each rule came from.
+| L39 | Dec 13 | Design | Alejandro, on the Golden hour icon: "the goal of this logo is that in the future it will be redesign and be more minimalistic like most brands do". He agreed the wordmark is strong, but at home-screen size the thin bowl rim and the sky gradient blur together. | Keep Golden hour for 1.0. Design does a small-size legibility pass (bigger sun, fewer sky colours, bolder rim), checked at 180/120/87/80/60/40/29 px and shown side by side before it's applied. A minimal redesign is planned for after launch. Rule: judge a logo at its smallest real size first, and plan each brand mark as a stage toward a simpler one, the way big brands evolve. | 0 | active |
