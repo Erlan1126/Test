@@ -87,7 +87,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section>
           <h2>Everything for your GLP-1 week, nothing extra.</h2>
           <div className="feat">
-            <figure><img src="/landing/photo-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Snap your plate, see its protein</h3><p>One photo logs the meal. Your daily target comes from your goal weight.</p></figure>
+            <figure><img src="/landing/photo-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Snap your plate</h3><p>One photo logs the meal and shows its protein.</p></figure>
             <figure><img src="/landing/rough-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Gentle on rough days</h3><p>Tell it you feel queasy and it switches to easy foods that still count.</p></figure>
             <figure><img src="/landing/shot-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Your dose week</h3><p>Log each shot and site. {BRAND} suggests where to rotate next.</p></figure>
             <figure><img src="/landing/progress-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Progress you can keep</h3><p>Weight, streaks and a summary you can show your doctor.</p></figure>
@@ -125,11 +125,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section className="faq">
           <h2>Questions</h2>
           <dl>
-            <div><dt>Which medicines does it work with?</dt> <dd>Any GLP-1 or GIP/GLP-1 medicine, like semaglutide or tirzepatide, weekly shots or daily pills.</dd></div>
-            <div><dt>Is the coach a real person?</dt> <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd></div>
-            <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan.</dd></div>
-            <div><dt>What happens to my data?</dt> <dd>Your meals and notes are yours. We don&apos;t sell data or show ads. <a href="/privacy">Privacy policy</a></dd></div>
-            <div><dt>When can I get it?</dt> <dd>{state.preorder ? "Pre-order now and it downloads to your iPhone on January 12, 2027." : "January 2027 on iPhone. Join the waitlist and we'll email you the day it's out."}</dd></div>
+            <div className="col">
+              <div><dt>Which medicines does it work with?</dt> <dd>Any GLP-1 or GIP/GLP-1 medicine, like semaglutide or tirzepatide, weekly shots or daily pills.</dd></div>
+              <div><dt>Is the coach a real person?</dt> <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd></div>
+            </div>
+            <div className="col">
+              <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan.</dd></div>
+              <div><dt>What happens to my data?</dt> <dd>Your meals and notes are yours. We don&apos;t sell data or show ads. <a href="/privacy">Privacy policy</a></dd></div>
+              <div><dt>When can I get it?</dt> <dd>{state.preorder ? "Pre-order now and it downloads to your iPhone on January 12, 2027." : "January 2027 on iPhone. Join the waitlist and we'll email you the day it's out."}</dd></div>
+            </div>
           </dl>
         </section>
 
