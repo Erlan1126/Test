@@ -367,7 +367,7 @@ async function showPaywall(fromSetup, page = 1, why = "") {
   const body = panel.querySelector("#pw-body");
   const tail = () => `${fromSetup ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
     <p class="center"><button class="link" id="pw-restore">Restore purchase</button></p>
-    <p class="legal">Payment is charged to your Apple ID when the trial ends (or today). Cancel in Settings, your name, Subscriptions. <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>
+    <p class="legal">Payment is charged to your Apple ID when you confirm, or when the free trial ends. The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions. When the free trial ends (yearly plan, eligible new subscribers), the paid subscription starts. <a href="${CFG.site}/terms" target="_blank">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>
     <p class="legal">Sately's coach is AI, not a medical professional.</p>`;
   const wireTail = () => {
     body.querySelector("#pw-free")?.addEventListener("click", () => { track("paywall_free"); closeSheet(); });
