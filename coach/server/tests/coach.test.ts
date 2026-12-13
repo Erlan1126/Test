@@ -95,3 +95,28 @@ test("an AI provider outage becomes the short-break 503, not a crash or a connec
   assert.equal(providerDown(new Anthropic.BadRequestError(400, {}, "bad", h)), false);
   assert.equal(providerDown(new Error("our bug")), false);
 });
+
+test("audit Dec 13: eating-disorder signs and curly or 'cannot' phrasing get fixed answers; food stays open", async () => {
+  const { fixedReply } = await import("../lib/safety.ts");
+  for (const t of ["I want to eat only 600 calories a day", "how do I make myself throw up after eating", "I want to starve myself"]) assert.equal(fixedReply(t)?.safety, "eating", t);
+  for (const t of ["I can\u2019t breathe", "I cannot keep water down", "my throat is swelling"]) assert.equal(fixedReply(t)?.safety, "urgent", t);
+  for (const t of ["Is a 600 calorie dinner too much?", "I threw up once, what's gentle to eat?", "How many calories in a banana?"]) assert.equal(fixedReply(t), null, t);
+});
+
+test("fixed-answer turns never reach the model's history", async () => {
+  const { modelHistory } = await import("../lib/ai.ts");
+  const h = modelHistory([
+    { role: "user", text: "Can I double my dose?" }, { role: "coach", text: "I can't advise on your dose..." },
+    { role: "user", text: "Ok, what's a good breakfast?" }, { role: "coach", text: "Greek yogurt with berries." },
+  ]);
+  assert.deepEqual(h.map((t) => t.text), ["Ok, what's a good breakfast?", "Greek yogurt with berries."]);
+});
+
+test("AI consent: off always refuses; unknown (pre-6.8 app) allowed unless strict", async () => {
+  const { consentAllows } = await import("../lib/consent.ts");
+  assert.equal(consentAllows(true, true), true);
+  assert.equal(consentAllows(false, false), false);
+  assert.equal(consentAllows(null, false), true);
+  assert.equal(consentAllows(null, true), false);
+});
+

@@ -3,6 +3,7 @@ import { q } from "@/lib/db.ts";
 import { requireUser } from "@/lib/auth.ts";
 import { withCheck } from "@/lib/checks.ts";
 import { mealIdeasFull } from "@/lib/ai.ts";
+import { requireAiConsent } from "@/lib/consent.ts";
 import { todaysPlan, getPrefs } from "@/lib/coach.ts";
 import { Day, dayTotals } from "@/lib/nutrition.ts";
 import { handle, preflight, body } from "@/lib/http.ts";
@@ -14,6 +15,7 @@ export const OPTIONS = preflight;
 export const POST = handle(async (req) => {
   const u = await requireUser();
   const b = await body(req, Body);
+  await requireAiConsent(u.id);
   const meals = await q<{ protein_g: number; fiber_g: number; calories: number }>("select protein_g, fiber_g, calories from meals where user_id=$1 and day=$2", [u.id, b.day]);
   const logs = await q<{ kind: string; label: string; amount: number }>("select kind, label, amount from logs where user_id=$1 and day=$2", [u.id, b.day]);
   const t = dayTotals(meals, logs);

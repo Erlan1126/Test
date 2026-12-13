@@ -6,5 +6,7 @@ import { handle, preflight } from "@/lib/http.ts";
 export const OPTIONS = preflight;
 export const DELETE = handle(async () => {
   const u = await requireUser();
+  // AI request records keep only cost and timing, but the privacy page promises everything goes: delete them too.
+  await q("delete from ai_calls where user_id = $1", [u.id]);
   await q("delete from users where id = $1", [u.id]);
 });

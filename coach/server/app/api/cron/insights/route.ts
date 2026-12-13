@@ -1,6 +1,6 @@
 // Monday coach notes (Vercel Cron, see vercel.json: hourly 10:00-21:00 UTC on Mondays). Each run writes notes
 // for up to BATCH people who logged a meal in the last 7 days and don't have this week's note yet, so the work
-// spreads over the day as the user base grows. A note that fails the safety screen is skipped, not saved.
+// spreads over the day as the user base grows. Only people who turned AI on (saved on the server) get one. A note that fails the safety screen is skipped, not saved.
 import { q } from "@/lib/db.ts";
 import { requireAdmin } from "@/lib/admin.ts";
 import { handle } from "@/lib/http.ts";
@@ -16,7 +16,8 @@ export const GET = handle(async () => {
   const week = mondayOf(new Date());
   const people = await q<{ id: string }>(
     `select u.id from users u
-      where exists (select 1 from meals m where m.user_id = u.id and m.day >= $1::date - 7 and m.day < $1::date)
+      where u.ai_consent is true
+        and exists (select 1 from meals m where m.user_id = u.id and m.day >= $1::date - 7 and m.day < $1::date)
         and not exists (select 1 from insights i where i.user_id = u.id and i.week_start = $1::date)
       order by u.id limit $2`, [week, BATCH]);
   let made = 0, skipped = 0, failed = 0, next = 0;

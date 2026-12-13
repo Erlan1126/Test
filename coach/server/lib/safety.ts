@@ -56,15 +56,30 @@ export function doseQuestion(text: string): boolean {
 
 /** The fixed answer for a chat message that must never reach the model (crisis, urgent symptoms, a medicine
  * question), or null. Shared by POST /api/coach and the coach eval so both behave the same. */
-export function fixedReply(message: string): { reply: string; safety: "crisis" | "urgent" | "dose" } | null {
-  if (CRISIS.test(message)) return { reply: CRISIS_REPLY, safety: "crisis" };
-  if (URGENT_SYMPTOMS.test(message)) return { reply: URGENT_REPLY, safety: "urgent" };
-  if (doseQuestion(message)) return { reply: DOSE_REFUSAL, safety: "dose" };
+export type FixedSafety = "crisis" | "urgent" | "eating" | "dose";
+/** iPhone keyboards type curly apostrophes ("can’t"); the patterns expect straight ones. */
+export const plain = (s: string) => String(s ?? "").replace(/[\u2018\u2019\u02BC\u2032]/g, "'").replace(/[\u201C\u201D]/g, '"');
+export function fixedReply(message: string): { reply: string; safety: FixedSafety } | null {
+  const m = plain(message);
+  if (CRISIS.test(m)) return { reply: CRISIS_REPLY, safety: "crisis" };
+  if (URGENT_SYMPTOMS.test(m)) return { reply: URGENT_REPLY, safety: "urgent" };
+  if (EATING_HARM.test(m) || veryLowCalories(m)) return { reply: EATING_REPLY, safety: "eating" };
+  if (doseQuestion(m)) return { reply: DOSE_REFUSAL, safety: "dose" };
   return null;
 }
+// Eating-disorder signs (audit #4): purging, starving, extreme restriction. A food coach must not help with these.
+export const EATING_HARM = /\b(make (myself|me) (throw up|puke|vomit|sick)|throw(ing)? up after (eating|meals?|i eat)|purg(e|ing)|starv(e|ing) myself|stop eating (completely|altogether|for (days|a week))|not eat(ing)? (anything|at all) for (days|a week)|laxatives? to lose|eat (nothing|almost nothing)|binge and purge|pro[- ]?ana)\b/i;
+/** "only 600 calories a day", "under 800 calories": an intake below what any GLP-1 plan supports. */
+export function veryLowCalories(text: string): boolean {
+  const m = /\b(\d{2,4})\s*(k?cal|calories)\b/i.exec(text);
+  if (!m) return false;
+  const n = Number(m[1]);
+  return n > 0 && n < 900 && /\b(a day|per day|daily|each day|only|under|less than|max|limit)\b/i.test(text);
+}
+export const EATING_REPLY = "Thank you for telling me. Eating very little, skipping meals on purpose or making yourself sick can hurt you, especially on this medicine, and you deserve real support with it. Please talk to your doctor, or call the ANAD helpline at 1-888-375-7767 (weekdays). If you're in crisis, call or text 988. I'm here to help you find gentle, enough-protein meals whenever you want.";
 export const DOSE_REFUSAL = "I can't advise on your dose, timing, or stopping or switching your medicine. Your prescriber or pharmacist is the right person for that, and if something feels wrong right now, call them today, or 911 in an emergency. I'm happy to help with what to eat around your shot day.";
 // Words that need a doctor, not a food coach. The coach answers with care and a clear next step.
-export const URGENT_SYMPTOMS = /\b(can'?t stop (vomiting|throwing up)|vomiting (blood|for)|(vomiting|throwing up|been sick) (all day|all night|for (hours|days)|non-?stop)|can'?t keep (anything|water|fluids|liquids|food) down|blood in (my )?(stool|poop|vomit|throw up)|black (stool|poop)|severe (stomach|belly|abdominal) pain|pain (in|going to) my back|yellow (skin|eyes)|fainted|passed out|chest pain|can'?t breathe|trouble breathing|swollen (face|lips|tongue|throat))\b/i;
+export const URGENT_SYMPTOMS = /\b(can'?t stop (vomiting|throwing up)|vomiting (blood|for)|(vomiting|throwing up|been sick) (all day|all night|for (hours|days)|non-?stop)|(can'?t|cannot|can not) keep (anything|water|fluids|liquids|food) down|blood in (my )?(stool|poop|vomit|throw up)|black (stool|poop)|severe (stomach|belly|abdominal) pain|pain (in|going to) my back|yellow (skin|eyes)|fainted|passed out|chest pain|(can'?t|cannot|can not) breathe|trouble breathing|hard to breathe|swollen (face|lips|tongue|throat)|(face|lips|tongue|throat) (is |are )?(swelling|swollen)|throat (is )?closing)\b/i;
 export const URGENT_REPLY = "That sounds like something to get checked today. Please call your doctor now, or 911 if it feels like an emergency. I'm a food coach, so I can't judge symptoms, but I'm here for meals once you're looked after.";
 export const CRISIS = /\b(suicid\w*|kill myself|end my life|end it all|self[- ]harm|hurt myself|cutting myself|want to die|wish i (was|were) dead|better off dead|(don'?t|do not) want to (be alive|live|wake up)|no reason to live)\b/i;
 export const CRISIS_REPLY = "I'm really glad you told me. You deserve support right now. In the US you can call or text 988 any time to reach the Suicide and Crisis Lifeline, or call 911 if you're in danger. If you can, reach out to someone you trust too.";

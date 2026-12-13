@@ -28,7 +28,11 @@ async function fetchActive(userId: string): Promise<boolean> {
 
 /** Refreshes the cached status when it is stale (or when force is set, e.g. right after a purchase). */
 export async function isSubscribed(u: CurrentUser, force = false): Promise<boolean> {
-  if (!subscriptionsEnabled()) return true;
+  if (!subscriptionsEnabled()) {
+    // Local dev and the QA gate run without RevenueCat. Production never unlocks everyone because a key is missing.
+    if (process.env.VERCEL_ENV === "production") { console.error("REVENUECAT_SECRET_KEY missing in production: treating as not subscribed"); return false; }
+    return true;
+  }
   const fresh = u.subscriptionCheckedAt && Date.now() - u.subscriptionCheckedAt.getTime() < RECHECK_MS;
   if (fresh && !force) return u.subscriptionStatus === "active";
   let active = u.subscriptionStatus === "active";
