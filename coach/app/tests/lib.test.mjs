@@ -183,6 +183,9 @@ test("You tags lowercase the food's first letter unless the first word is all ca
   assert.equal(tagFood("Spicy food"), "spicy food");
   assert.equal(tagFood("BBQ ribs"), "BBQ ribs");
   assert.equal(tagFood("eggs"), "eggs");
+  assert.equal(tagFood("Greek yogurt"), "Greek yogurt");
+  assert.equal(tagFood("Caesar salad"), "Caesar salad");
+  assert.equal(tagFood("greek yogurt"), "greek yogurt");
   assert.equal(tagFood(""), "");
 });
 

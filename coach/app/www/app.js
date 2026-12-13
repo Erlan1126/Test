@@ -1256,7 +1256,7 @@ async function today() {
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${meetCard}<div class="sec-head"><h2>Meals</h2><button class="small" id="ideas">${ic("bulb", "sm")}Ideas</button></div>
     <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}Your first meal goes here. Snap a photo, scan a barcode or tap an easy protein.</div>`}</div>
-    ${!a.subscribed ? `<p class="quota">${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Go Pro</button></p>` : ""}
+    ${!a.subscribed ? `<p class="quota">${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">See Pro</button></p>` : ""}
     ${focusCard}
     ${noteCard}
     ${swCard}
@@ -2697,7 +2697,7 @@ function settings() {
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
-    : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro gives you the AI coach, up to 20 chats a day, plus meal photos and ideas."];
+    : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro plans your week: the full Monday note, a plan for the days after your shot, and a coach that remembers you."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
   const remOn = Object.values(pr.reminders || {}).filter(Boolean).length;
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";

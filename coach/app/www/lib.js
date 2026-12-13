@@ -682,11 +682,14 @@ export function chatHistory(msgs, n = 12) {
 }
 
 /** A food name as it reads after "Likes" or "Skips" on the You tags: "Salmon" -> "salmon", "Spicy food" ->
- * "spicy food", but a first word in all capitals ("BBQ ribs") stays as written. Only the first letter changes. */
+ * "spicy food", but a first word in all capitals ("BBQ ribs") or a capitalised proper word ("Greek yogurt") stays as written. Only the first letter changes. */
+const PROPER_FOOD = /^(greek|thai|italian|mexican|indian|chinese|japanese|korean|french|cajun|caesar|swiss|parmesan|cuban|turkish|lebanese|vietnamese|spanish|irish|english|dijon|buffalo|cobb|waldorf|reuben|philly|tex-mex|nashville|hawaiian|moroccan|persian|polish|german|brazilian|peruvian|caribbean|jamaican|mediterranean|asian|bolognese|alfredo|marsala|florentine|romano|gouda|brie|cheddar|monterey|colby|havarti|feta)$/i;
 export function tagFood(x) {
   const s = String(x ?? "").trim();
   const first = s.split(/\s+/)[0] || "";
   if (first.length > 1 && first === first.toUpperCase()) return s;
+  // A word typed with a capital that names a place, a person or a cheese keeps it: "Greek yogurt", "Caesar salad".
+  if (/^[A-Z]/.test(first) && PROPER_FOOD.test(first)) return s;
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
