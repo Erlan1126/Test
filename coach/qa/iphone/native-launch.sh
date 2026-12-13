@@ -10,6 +10,7 @@ BUNDLE=com.erlenco.sately
 mkdir -p "$OUT"
 
 # Newest Xcode on the runner builds the app (Capacitor 8); its newest iOS runtime runs it.
+DEFAULT_XC=$(xcode-select -p)
 XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
 [ -n "$XC" ] && sudo xcode-select -s "$XC/Contents/Developer"
 xcodebuild -version
@@ -24,7 +25,11 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sd
 APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
 [ -d "$APP" ] || { echo "App.app not built"; exit 1; }
 
-RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")
+# Run it with the runner's default Xcode and the iOS runtime that matches it: a newer runtime driven by
+# mismatched tools hangs in simctl boot (lesson L19, same as the iPhone check).
+sudo xcode-select -s "$DEFAULT_XC"; xcodebuild -version | head -1
+SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+RT=$(xcrun simctl list runtimes -j | SDK="$SDK" python3 -c "import json,sys,os; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; m=[x for x in r if x['version'].startswith(os.environ['SDK'])]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print((m or r)[-1]['identifier'])")
 DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'iPhone-16e' in x['identifier'] or 'iPhone-17-Pro' in x['identifier']]; print(sorted(d)[0])")
 echo "runtime $RT device $DT"
 # simctl can hang on a cold runner (lesson L19): every simctl step gets a time limit, boots one clean retry.
