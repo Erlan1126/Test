@@ -1201,3 +1201,5 @@ textarea[readonly]{color:var(--ink-2);background:var(--fill-2,var(--fill))}
 .sheet .panel:has(.pro-list) .plan-opt span i{font-size:var(--t-subhead);font-weight:500;line-height:1;font-style:normal;color:var(--ink-2)}
 .pro-list li span{text-wrap:pretty}
 html[data-big-type] .sheet .panel:has(.pro-list) .plans{grid-template-columns:1fr}
+/* The sticky buy button's 12px ring must not cover its renewal line */
+.sheet .panel:has(.pro-list) #pw-buy+p{margin-top:16px}
