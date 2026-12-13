@@ -51,24 +51,24 @@
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01" /><path d="M3 12h.01" /><path d="M3 19h.01" /><path d="M8 5h13" /><path d="M8 12h13" /><path d="M8 19h13" /></symbol>
 <!-- Sately brand mark "Golden hour" (polished, not Lucide), approved Dec 13. Fixed colours. -->
 <symbol id="i-mark" viewBox="0 0 1024 1024"><defs>
-<linearGradient id="mk-sky" x1="0" y1="0" x2="0" y2="560" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2E2350"/><stop offset="0.45" stop-color="#6B3F6E"/><stop offset="0.75" stop-color="#D9776F"/><stop offset="1" stop-color="#F9B47E"/></linearGradient>
-<radialGradient id="mk-halo" cx="512" cy="560" r="430" gradientTransform="translate(0 560) scale(1 .55) translate(0 -560)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC98A" stop-opacity=".75"/><stop offset=".45" stop-color="#FFC98A" stop-opacity=".22"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/></radialGradient>
+<linearGradient id="mk-sky" x1="0" y1="0" x2="0" y2="536" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2E2350"/><stop offset="0.45" stop-color="#6B3F6E"/><stop offset="0.75" stop-color="#D9776F"/><stop offset="1" stop-color="#F9B47E"/></linearGradient>
+<radialGradient id="mk-halo" cx="512" cy="536" r="430" gradientTransform="translate(0 536) scale(1 .55) translate(0 -536)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC98A" stop-opacity=".75"/><stop offset=".45" stop-color="#FFC98A" stop-opacity=".22"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/></radialGradient>
 <radialGradient id="mk-sun" cx=".5" cy=".38" r=".62"><stop offset="0" stop-color="#FFF1C9"/><stop offset=".55" stop-color="#FFB867"/><stop offset="1" stop-color="#F58A45"/></radialGradient>
-<linearGradient id="mk-gr" x1="0" y1="560" x2="0" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#231A2E"/><stop offset="1" stop-color="#120D19"/></linearGradient>
-<linearGradient id="mk-refl" x1="0" y1="560" x2="0" y2="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC98A" stop-opacity=".30"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/></linearGradient>
+<linearGradient id="mk-gr" x1="0" y1="536" x2="0" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#231A2E"/><stop offset="1" stop-color="#120D19"/></linearGradient>
+<linearGradient id="mk-refl" x1="0" y1="536" x2="0" y2="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC98A" stop-opacity=".30"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/></linearGradient>
 <linearGradient id="mk-bw" x1="194" y1="0" x2="830" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F3ECE2"/><stop offset=".3" stop-color="#FFFFFF"/><stop offset=".62" stop-color="#FBF7F1"/><stop offset="1" stop-color="#E9E0D2"/></linearGradient>
-<linearGradient id="mk-bwv" x1="0" y1="560" x2="0" y2="878" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#3A2A1E" stop-opacity=".10"/></linearGradient>
-<linearGradient id="mk-lip" x1="0" y1="546" x2="0" y2="574" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EFE7DB"/></linearGradient>
-<clipPath id="mk-r"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#mk-r)">
+<linearGradient id="mk-bwv" x1="0" y1="536" x2="0" y2="854" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#3A2A1E" stop-opacity=".10"/></linearGradient>
+<linearGradient id="mk-lip" x1="0" y1="522" x2="0" y2="550" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EFE7DB"/></linearGradient>
+<linearGradient id="mk-hl" x1="0" y1="526" x2="0" y2="546" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFC98A" stop-opacity="0"/><stop offset=".5" stop-color="#FFC98A" stop-opacity=".35"/><stop offset="1" stop-color="#FFC98A" stop-opacity="0"/></linearGradient><clipPath id="mk-r"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#mk-r)">
 <rect width="1024" height="1024" fill="url(#mk-sky)"/>
-<rect width="1024" height="560" fill="url(#mk-halo)"/>
-<circle cx="512" cy="524" r="146" fill="url(#mk-sun)"/>
-<rect y="560" width="1024" height="464" fill="url(#mk-gr)"/>
-<path d="M 300 560 H 724 L 640 900 H 384 Z" fill="url(#mk-refl)"/>
-<rect y="559" width="1024" height="3" fill="#FFC98A" opacity=".55"/>
-<ellipse cx="512" cy="872" rx="197" ry="16" fill="#000" opacity=".28"/>
-<path d="M 210 560 H 814 A 302 302 0 0 1 210 560 Z" fill="url(#mk-bw)"/>
-<path d="M 210 560 H 814 A 302 302 0 0 1 210 560 Z" fill="url(#mk-bwv)"/>
-<rect x="194" y="546" width="636" height="28" rx="14" fill="url(#mk-lip)"/>
+<rect width="1024" height="536" fill="url(#mk-halo)"/>
+<circle cx="512" cy="500" r="146" fill="url(#mk-sun)"/>
+<rect y="536" width="1024" height="488" fill="url(#mk-gr)"/>
+<path d="M 300 536 H 724 L 640 900 H 384 Z" fill="url(#mk-refl)"/>
+<rect y="526" width="1024" height="20" fill="url(#mk-hl)"/>
+<ellipse cx="512" cy="848" rx="197" ry="16" fill="#000" opacity=".28"/>
+<path d="M 210 536 H 814 A 302 302 0 0 1 210 536 Z" fill="url(#mk-bw)"/>
+<path d="M 210 536 H 814 A 302 302 0 0 1 210 536 Z" fill="url(#mk-bwv)"/>
+<rect x="194" y="522" width="636" height="28" rx="14" fill="url(#mk-lip)"/>
 </g></symbol>
 </svg>

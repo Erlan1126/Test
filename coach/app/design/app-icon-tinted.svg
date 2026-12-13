@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="560" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#5A5A5A"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="536" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#5A5A5A"/></linearGradient>
 <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6E6E6"/><stop offset="1" stop-color="#BDBDBD"/></linearGradient>
 <linearGradient id="bw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#F2F2F2"/></linearGradient>
-</defs><rect width="1024" height="1024" fill="url(#sky)"/><rect y="560" width="1024" height="464" fill="#000000"/>
-<circle cx="512" cy="520" r="150" fill="url(#sun)"/>
-<path d="M 208 560 H 816 A 304 304 0 0 1 208 560 Z" fill="url(#bw)"/>
-<rect x="194" y="544" width="636" height="32" rx="16" fill="#FFFFFF"/></svg>
+</defs><rect width="1024" height="1024" fill="url(#sky)"/><rect y="536" width="1024" height="488" fill="#000000"/>
+<circle cx="512" cy="496" r="150" fill="url(#sun)"/>
+<path d="M 208 536 H 816 A 304 304 0 0 1 208 536 Z" fill="url(#bw)"/>
+<rect x="194" y="520" width="636" height="32" rx="16" fill="#FFFFFF"/></svg>

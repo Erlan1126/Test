@@ -14,7 +14,7 @@ real data, never a slogan.
 
 ## 1. The mark (done by Design, nothing for Coding to draw)
 
-- Sunrise sky #2E2350 > #6B3F6E > #D9776F > #F9B47E down to the horizon at y 560 (of 1024), a warm
+- Sunrise sky #2E2350 > #6B3F6E > #D9776F > #F9B47E down to the horizon at y 536 (of 1024), a warm
   horizon halo and line, the sun (r146, radial #FFF1C9 > #F58A45) rising behind a porcelain bowl with a
   rim, a soft shadow and a faint reflection on a plum-black ground (#231A2E > #120D19).
 - Dark appearance: the same scene, a little deeper. Tinted: grey sky, white bowl, grey sun on black.
