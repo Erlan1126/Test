@@ -437,9 +437,18 @@ def _():
     call("PATCH", f"/v1/subscriptions/{YID}", {"data": {"type": "subscriptions", "id": YID, "attributes": {"reviewNote": Y["reviewNote"]}}})
     r = S.get(API + f"/v1/subscriptions/{YID}/appStoreReviewScreenshot", headers={"Authorization": f"Bearer {token()}"}, timeout=60)
     if r.ok and r.json().get("data"):
-        return "screenshot already there"
+        call("DELETE", f"/v1/subscriptionAppStoreReviewScreenshots/{r.json()['data']['id']}")  # replaced with the current paywall
     upload("/v1/subscriptionAppStoreReviewScreenshots", "subscription", "subscriptions", YID, "subscriptionAppStoreReviewScreenshots",
            os.path.join(HERE, "paywall-review.png"))
+
+
+@step("monthly plan: no free trial (the trial is on yearly only, his Pro plan Dec 13 2026)")
+def _():
+    offers = [o for o in get_all(f"/v1/subscriptions/{MONTHLY}/introductoryOffers?limit=200")
+              if o["attributes"].get("offerMode") == "FREE_TRIAL"]
+    for o in offers:
+        call("DELETE", f"/v1/subscriptionIntroductoryOffers/{o['id']}")
+    return f"{len(offers)} removed" if offers else "none to remove"
 
 
 print("\n===== App Store listing =====")
