@@ -1,5 +1,11 @@
 # Sately releases (TestFlight)
 
+## Sately 6.10 (Dec 13 2026)
+Lessons applied: L40
+- The first time you open Sately, a short logo reveal plays: the sun rises behind the bowl and "sately." fades in, then the welcome screen. Tap to skip it. It never plays again.
+- Every later launch simply fades into the app.
+- The launch screen and app background use the same warm colours in light and dark mode.
+
 ## Sately 6.9 (Dec 13 2026)
 Lessons applied: L38, L39
 - Sately Pro plans your week: the full Monday note, a meal plan for the days after your shot, and a coach that remembers your food preferences. Tracking, export and safety stay free.
