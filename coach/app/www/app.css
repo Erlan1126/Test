@@ -938,3 +938,69 @@ html.kb-coach .composer{bottom:8px}
 .meet #sayhi{white-space:nowrap;flex:none;width:auto}
 .meet #meetx{flex:none;width:44px;height:44px;min-width:44px;border-radius:50%;margin-right:-8px}
 .you-hero .edit,.pro-strip button{min-height:44px}
+/* ---------- 27. Motion craft (spec 17, Sately 6.7) ----------
+   Calm and native: ease-out for things that appear, a soft spring (1% overshoot) for things that move,
+   a livelier spring (9%) only for small celebratory marks. Nothing over ~450 ms except the ring fill.
+   Reduce Motion: movement becomes a short crossfade (end of section). */
+:root{
+  --spring-soft:linear(0,.033,.112,.216,.33,.443,.548,.643,.725,.794,.85,.895,.93,.956,.976,.99,.999,1.005,1.009,1.011,1.011,1.011,1.01,1.009,1.007,1.006,1.005,1.004,1.003,1.002,1.002,1.001,1.001,1,1);
+  --spring-pop:linear(0,.053,.182,.347,.52,.682,.819,.928,1.006,1.057,1.085,1.094,1.092,1.081,1.065,1.049,1.033,1.02,1.009,1.001,.995,.992,.991,.991,.992,.993,.995,.997,.998,.999,1,1);
+  --d-spring:440ms;
+}
+/* 1. sheets rise on a soft spring and leave on a quick ease-in */
+.sheet{animation:scrim var(--d-base) var(--ease-out)}
+@keyframes scrim{from{background-color:transparent}}
+.sheet>.panel{animation:up var(--d-spring) var(--spring-soft)}
+.sheet.leaving{animation:scrim 300ms cubic-bezier(.32,.72,0,1) reverse forwards}
+.sheet.leaving>.panel{animation:down 300ms cubic-bezier(.32,.72,0,1) forwards}
+@keyframes down{to{transform:translateY(105%)}}
+/* 2. staggered entrance: ONLY on cold launch and the first Today of the day (never on tab switches); first 4 blocks, 30 ms apart */
+#screen.enter>*:nth-child(-n+4){animation:rise 320ms var(--ease-out) both}
+#screen.enter>*:nth-child(2){animation-delay:30ms}#screen.enter>*:nth-child(3){animation-delay:60ms}#screen.enter>*:nth-child(4){animation-delay:90ms}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+/* 3. the ring total counts up from where it is (existing data-count; continue, never restart, on a second quick log). Tabular digits so it never jitters */
+.ring .mid b{font-variant-numeric:tabular-nums}
+/* 4. goal reached: the number gives way to a drawn check, one soft glow, success haptic (app.js) */
+.ring .done-mark{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.ring .done-mark svg{transform:none;width:64px;height:64px;fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ring .done-mark path{stroke-dasharray:40;stroke-dashoffset:40;animation:draw 420ms 120ms var(--ease-out) forwards}
+.ring.done .mid{animation:out 200ms ease-in forwards}
+.ring.done .mid.back{animation:rise 300ms var(--ease-out) both}
+.ring.done::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:10px solid var(--accent);opacity:0;animation:glow 700ms var(--ease-out) 1}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes out{to{opacity:0;transform:scale(.92)}}
+@keyframes glow{from{opacity:.25;transform:scale(1)}to{opacity:0;transform:scale(1.15)}}
+/* 5. AI reading a photo: a warm shimmer on a placeholder row, then the real row resolves in */
+.meal.reading{position:relative;min-height:var(--row-h,76px)}
+.meal.reading .sk{display:block;height:12px;border-radius:6px;background:var(--fill);margin:4px 0;overflow:hidden;position:relative}
+.meal.reading .sk:nth-child(2){width:55%}
+.meal.reading .sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);
+  background:linear-gradient(90deg,transparent,rgba(255,214,160,.55),transparent);animation:shimmer 1.8s linear infinite;opacity:.65}
+@media (prefers-color-scheme:dark){.meal.reading .sk::after{background:linear-gradient(90deg,transparent,rgba(255,190,120,.16),transparent)}}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.meal .reading-tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2)}
+.meal.revealed>*{animation:resolve 420ms var(--ease-out) both}
+.meal.revealed>*{animation-duration:320ms}
+@keyframes resolve{from{opacity:0;filter:blur(4px)}}
+/* 6. toast: springs in with its check drawing itself */
+#toast.in{animation:toastspring var(--d-spring) var(--spring-soft)}
+@keyframes toastspring{from{opacity:0;transform:translate(-50%,14px) scale(.96)}}
+#toast.in .i{stroke-dasharray:30;stroke-dashoffset:30;animation:draw 360ms 140ms var(--ease-out) forwards}
+/* 7. card to detail: shared element via the View Transitions API (Safari 18+), plain fade elsewhere */
+::view-transition-group(*){animation-duration:380ms;animation-timing-function:var(--spring-soft)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:220ms}
+/* 8. wrong input: one short shake, error haptic (app.js); field turns rose */
+.shake{animation:shake 320ms cubic-bezier(.36,.07,.19,.97)}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+input.bad,.field.bad input{box-shadow:inset 0 0 0 1.5px var(--warn)}
+/* 9. icon swap (e.g. save as usual): old icon scales out, new one in */
+.swap-in{animation:swapin 220ms var(--spring-soft)}
+@keyframes swapin{from{opacity:0;transform:scale(.85)}}
+/* Reduce Motion: keep feedback, drop movement */
+@media (prefers-reduced-motion:reduce){
+  .sheet>.panel,#toast.in,#screen.enter>*,.meal.revealed>*,.ring.done .mid,.swap-in{animation:fade 180ms linear both !important}
+  .shake{animation:none}.ring.done::after{display:none}
+  .meal.reading .sk::after{animation:none;background:none}
+  .ring .done-mark path{animation-duration:1ms;animation-delay:0s}
+  ::view-transition-group(*){animation-duration:1ms}
+}
