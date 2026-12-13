@@ -92,9 +92,9 @@
       if (db.chats > 20) { const e = new Error("That's today's coach chats. You can still log meals any way you like. Chats come back at midnight."); e.status = 429; throw e; }
       if (/\b(had|ate|drank)\b/i.test(t)) {
         const meal = { id: nid(), day: b.day, name: "2 eggs and Greek yogurt", protein_g: 32, fiber_g: 0, calories: 300, tip: "", source: "coach" }; db.meals.push(meal);
-        return { reply: "Nice start. Two eggs and a cup of Greek yogurt is about 32 g of protein.", action: "log", meal };
+        return { reply: "Nice start. Two eggs and a cup of Greek yogurt is about 32 g of protein, so you have about 20 g left for today.", action: "log", meal };
       }
-      return { reply: "Try something small and cool: cottage cheese with berries (about 14 g), or a protein shake sipped slowly (about 30 g).", action: "none", meal: null };
+      return { reply: "You have about 58 g to go. Try something small and cool: cottage cheese with berries (about 14 g), or a palm-sized piece of salmon with rice (about 35–40 g).", action: "none", meal: null };
     }
     if (route === "/meals" && method === "POST") {
       useCheck(); await wait(1600);

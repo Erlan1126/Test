@@ -153,7 +153,7 @@ export function mergeGoalDays(prev, days, goal) {
 /** The one-line status under the protein ring on Today. Plain, calm, first match wins. */
 export function statusLine({ isToday = true, dayName = "", proteinLeft = 0, perMeal = 30, queasy = false, lowAppetite = false, week = null, shotLogged = false, mealsCount = 0, status = "on", roughDays = [], roughDay = false, regain = false, hour = 12 }) {
   if (!isToday) return `Here's how ${dayName} went.`;
-  if (queasy || lowAppetite) return "Go gentle today: small, cool, high-protein bites. Easy picks are below.";
+  if (queasy || lowAppetite) return "Go gentle today: small, cool, high-protein bites. Can't keep fluids down? Call your doctor.";
   if (status !== "stopped" && week?.due && !shotLogged) return "Shot day. Log it when it's done.";
   if (roughDay) {
     const l = roughDays.length ? roughDays : [week?.dayOfWeek].filter(Boolean);
@@ -579,7 +579,7 @@ export function focusFor({ isToday = true, shotDue = false, shotLogged = false, 
     [shotDue && !shotLogged, "shot", "It's shot day. Log it when it's done.", "shot"],
     // An active pill wait beats any food prompt, so the two cards never disagree (Codex #1).
     [pillWaitMin > 0, "pill", `${pillWaitMin} min until you can eat. Start with protein after.`, null],
-    [gentle, "gentle", "Go gentle: small, cool, high-protein bites and steady sips.", "easy"],
+    [gentle, "gentle", "Go gentle: small, cool, high-protein bites and steady sips. Can't keep fluids down? Call your doctor.", "easy"],
     [roughDay, "rough", (() => { const l = roughDays.length ? roughDays : [dayOfWeek].filter(Boolean);
       return `${l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`} to be harder. Keep easy protein close.`; })(), null],
     [goal > 0 && protein < goal * 0.25 && hour >= 14 && mealsCount > 0, "low", `You're at ${Math.round(protein)} of ${goal} g. A shake or yogurt gets you 20 to 30 g fast.`, "meal"],

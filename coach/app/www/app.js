@@ -1103,7 +1103,7 @@ async function today() {
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
   const planShown = isToday && phase && phase !== "steady" && !gentle && !(focus && ["shot", "gentle", "rough"].includes(focus.key));
   const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}</span></p>` : "";
-  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? `<br>about ${Math.round(plan.max_protein_per_meal)} g a meal` : "";
+  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? (phase === "gentle" ? "<br>small 15–20 g bites" : `<br>about ${Math.round(plan.max_protein_per_meal)} g a meal`) : "";
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
   // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
   const off = 100 - Math.min(100, pct * 100);
@@ -1556,7 +1556,7 @@ async function celebrate(hist, t, mealsToday) {
   const seen = new Set(state.prefs.badges || []);
   const fresh = got.filter((b) => !seen.has(b));
   if (!fresh.length) return;
-  await savePrefs({ badges: [...seen, ...fresh], earned: { ...(state.prefs.earned || {}), ...Object.fromEntries(fresh.map((b) => [b, localDay()])) } });
+  await savePrefs({ badges: [...seen, ...fresh], earned: { ...(state.prefs.earned || {}), ...Object.fromEntries(fresh.map((b, i) => [b, DEMO ? addDays("2026-11-02", i * 6) : localDay()])) } });
   if (!seen.size && fresh.length > 1) return; // returning user on a new phone: no flood
   if (state.prefs.milestoneDay === localDay()) return;
   await savePrefs({ milestoneDay: localDay(), pendingMilestone: fresh[fresh.length - 1] });
@@ -1617,25 +1617,18 @@ function widgetSheet() {
   panel.querySelector("#w-done").onclick = async () => { await savePrefs({ setup: { ...state.prefs.setup, widget: true } }); closeSheet(); tap(); today(); };
 }
 
-const SITE_XY = { "Left belly": [86, 150], "Right belly": [134, 150], "Left thigh": [88, 228], "Right thigh": [132, 228], "Left arm": [61, 96], "Right arm": [159, 96] };
 async function shotSheet() {
   const shots = await myShots();
   const last = parseShot(shots[0]?.label);
   let site = nextSite(shots);
-  const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Tap where it went. Sately suggests the next spot so you rotate.</p>
-    <svg class="bodymap" width="220" height="300" viewBox="0 0 220 300" role="group" aria-label="Injection sites">
-      <circle class="outline" cx="110" cy="34" r="22"/>
-      <path class="outline" d="M70 64 Q110 54 150 64 L160 170 Q110 182 60 170 Z"/>
-      <path class="outline" d="M70 66 L44 156 M150 66 L176 156" style="fill:none;stroke:var(--fill);stroke-width:18;stroke-linecap:round"/>
-      <path class="outline" d="M66 170 L74 292 L102 292 L108 186 L112 186 L118 292 L146 292 L154 170 Z"/>
-      ${SITES.map((s) => `<g class="site ${s === last.site ? "last" : ""}" data-site="${s}" tabindex="0" role="button" aria-label="${s}"><circle class="hit" cx="${SITE_XY[s][0]}" cy="${SITE_XY[s][1]}" r="22"/><circle cx="${SITE_XY[s][0]}" cy="${SITE_XY[s][1]}" r="13"/></g>`).join("")}
-    </svg>
-    <div class="legend">${last.site ? `<span><i class="last"></i>Last: ${esc(last.site.toLowerCase())}</span>` : ""}<span><i class="on"></i>This shot: <b id="site-name"></b></span></div>
-    <label for="dose">Dose</label><input id="dose" placeholder="5 mg" maxlength="30" value="${esc(last.dose)}" aria-describedby="dosehelp">
+  const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Pick where it went. Your last spot is marked so you can rotate.</p>
+    <p class="small muted sites-note">Left and right mean your own left and right.</p>
+    <div class="sites" role="radiogroup" aria-label="Injection site">${SITES.map((s) => `<button type="button" class="site ${s === last.site ? "last" : ""}" role="radio" aria-checked="false" data-site="${s}">${s}<small>${s === last.site ? "Last shot" : ""}</small></button>`).join("")}</div>
+    <label for="dose">Dose</label><input id="dose" placeholder="Your prescribed dose" maxlength="30" value="${esc(last.dose)}" aria-describedby="dosehelp">
     <p class="small muted" id="dosehelp">Log the dose your prescriber gave you. Sately never works out doses or units.</p>
     <div class="actions"><button class="big" id="save">Log shot</button></div>`, "Cancel");
-  const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => g.classList.toggle("on", g.dataset.site === s)); panel.querySelector("#site-name").textContent = s.toLowerCase(); };
-  panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { select(); pick(g.dataset.site); }; g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") pick(g.dataset.site); }; });
+  const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => { const on = g.dataset.site === s; g.setAttribute("aria-checked", String(on)); g.querySelector("small").textContent = on ? "This shot" : (g.classList.contains("last") ? "Last shot" : ""); }); };
+  panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { select(); pick(g.dataset.site); }; });
   pick(site);
   panel.querySelector("#save").onclick = guard(async () => {
     try {
@@ -1916,11 +1909,11 @@ async function sendMeal(body, waitMsg) {
     const lo = Math.round(m.protein_low), hi = Math.round(m.protein_high);
     const ranged = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo && m.id != null;
     if (ranged) await saveRange(m.id, [lo, hi]);
-    const rangeHtml = ranged ? `<div class="range-row"><span class="range" id="m-range">About ${lo} to ${hi} g protein</span>${CONFIDENCE[m.confidence] ? `<span class="pill neutral">${CONFIDENCE[m.confidence]}</span>` : ""}</div>
+    const rangeHtml = ranged ? `${CONFIDENCE[m.confidence] ? `<div class="range-row"><span class="pill neutral">${CONFIDENCE[m.confidence]}</span></div>` : ""}
       ${m.question ? `<div class="clarify"><p id="m-q">${esc(m.question)}</p><div class="chips" role="group" aria-labelledby="m-q">${[["less", "Smaller"], ["same", "About that"], ["more", "Bigger"]].map(([v, l]) => `<button type="button" class="chip" data-size="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>` : ""}` : "";
-    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}.</p><p class="small muted">${AI_TAG} ${body.image ? "AI estimates food and portions." : "AI estimate."}</p>
+    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}.</p><p class="small muted"><span class="ai-tag">AI</span> ${body.image ? "AI estimates food and portions." : "AI estimate."}</p>
       ${rangeHtml}
-      <div class="card"><div class="stats"><div><b><span data-count="${Math.round(m.protein_g)}">${Math.round(m.protein_g)}</span> g</b><span>Protein</span></div><div><b>${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b>${m.calories}</b><span>Calories</span></div></div>
+      <div class="card"><div class="stats"><div>${ranged ? `<b><span class="range" id="m-range">${lo}–${hi}</span> g</b>` : `<b><span data-count="${Math.round(m.protein_g)}">${Math.round(m.protein_g)}</span> g</b>`}<span>Protein</span></div><div><b>${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b>${m.calories}</b><span>Calories</span></div></div>
       ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
       ${m.tip ? `<p class="hint">${ic("info")}<span>${esc(m.tip)}</span></p>` : ""}
       <div class="actions"><button class="big" id="done">Done</button><button class="ghost" id="pin">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button></div>
@@ -1947,7 +1940,7 @@ async function sendMeal(body, waitMsg) {
       catch (e) { if (!e.quiet) fail(e.message); return; }
       Object.assign(m, nx);
       const st = panel.querySelectorAll(".stats > div > b"); if (st[1]) st[1].textContent = `${nx.fiber_g} g`; if (st[2]) st[2].textContent = String(nx.calories); await saveRange(m.id, [nlo, nhi]);
-      const r = panel.querySelector("#m-range"); r.classList.remove("swap"); void r.offsetWidth; r.textContent = `About ${nlo} to ${nhi} g protein`; r.classList.add("swap");
+      const r = panel.querySelector("#m-range"); r.classList.remove("swap"); void r.offsetWidth; r.textContent = `${nlo}–${nhi}`; r.classList.add("swap");
       const pn = panel.querySelector(".stats [data-count]"); if (pn) { pn.dataset.count = val; pn.textContent = val; }
       state.hist = null; today(); // Today behind the sheet shows the new range and ring at once
     })));
@@ -2376,7 +2369,7 @@ async function exportCSV() {
 
 // ---------- You ----------
 // ---------- Sately 6b (spec 11): Monday note, coach memory, photo ranges, weekly share card, rating ----------
-const CONFIDENCE = { low: "Rough guess", medium: "Good guess", high: "Confident" };
+const CONFIDENCE = { low: "Estimate", medium: "Good guess", high: "Clear view, estimated portion" };
 let keptAwake = false;
 function awake(on) {
   if (on === keptAwake || !P.KeepAwake) return;
