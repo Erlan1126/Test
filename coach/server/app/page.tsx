@@ -91,7 +91,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section className="coachwrap">
           <div className="coach">
             <div>
-              <h2>Ask your AI <em>coach</em></h2>
+              <h2>Ask your AI coach</h2>
               <p>Not sure what to eat? Ask. Had dinner already? Just tell it, and the coach logs it for you. It knows your protein target and how you feel today.</p>
               <ul>
                 <li>&ldquo;What should I have for dinner?&rdquo;</li>
@@ -137,7 +137,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <div className="col">
               <div><dt>Which medicines is it for?</dt> <dd>People taking GLP&#8209;1 or GIP/GLP&#8209;1 medicines, like semaglutide or tirzepatide, as weekly shots or daily pills. It tracks food and habits; it doesn&apos;t change how your medicine works.</dd></div>
               <div><dt>Is the coach a real person?</dt> <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd></div>
-              <div><dt>What&apos;s free?</dt> <dd>Logging meals, shots, water and weight is free, with 3 photo estimates to try and 3 coach messages a day. Pro adds unlimited photo estimates and more coach time.</dd></div>
+              <div><dt>What&apos;s free?</dt> <dd>Logging meals, shots, water and weight is free, with 3 photo estimates to try and 3 coach messages a day. Pro adds unlimited photo estimates and up to 20 coach messages a day.</dd></div>
             </div>
             <div className="col">
               <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan. Can&apos;t keep fluids down? Call your doctor.</dd></div>

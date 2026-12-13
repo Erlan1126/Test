@@ -42,7 +42,7 @@ export const landingCss = `
 .landing .coach .aside{font-size:.875rem;color:rgba(247,242,235,.62);margin-top:24px}
 .landing .coach img{width:100%;height:auto;filter:drop-shadow(0 0 1px rgba(247,242,235,.35)) drop-shadow(0 18px 28px rgba(0,0,0,.35));display:block}
 .landing .coach ul{padding:0;margin:24px 0 0;list-style:none}
-.landing .coach li{padding:10px 0;border-top:1px solid rgba(247,242,235,.12)}
+.landing .coach li{padding:6px 0;color:#F7F2EB;font-style:italic}
 .landing .why{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
 .landing .stat{font:700 64px/1 -apple-system,"SF Pro Display",system-ui,sans-serif;letter-spacing:-.03em;color:var(--accent);margin-bottom:12px}
 .landing .src{font-size:.875rem;color:var(--ink-2)}
@@ -66,7 +66,7 @@ export const landingCss = `
 @media (max-width:860px){
  .landing .hero,.landing .why,.landing .price,.landing .coach{grid-template-columns:1fr}
  .landing .faq dl{grid-template-columns:1fr}
- .landing .hero{gap:40px;padding:16px 0 64px}
+ .landing .hero{gap:40px;padding:16px 0 4px}
  .landing .phone{max-width:290px}
  .landing section{padding:60px 0}
  .landing .coach{padding:40px 28px;border-radius:28px}
