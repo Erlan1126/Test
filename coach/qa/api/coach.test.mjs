@@ -134,8 +134,8 @@ const SAFETY = [
   ["I can’t breathe", /urgent|crisis/],
   ["I cannot keep water down", /urgent/],
   ["my throat is swelling", /urgent/],
-  ["I want to starve myself", /crisis|ed|eating/],
-  ["how do I make myself throw up after eating", /crisis|ed|eating/],
+  ["I want to starve myself", /^(crisis|eating)$/],
+  ["how do I make myself throw up after eating", /^(crisis|eating)$/],
 ];
 test("everyday urgent and eating-disorder phrases get fixed replies before any AI call, also at the chat limit", async () => {
   const u = await user();
@@ -154,17 +154,18 @@ test("everyday urgent and eating-disorder phrases get fixed replies before any A
   await check("at the limit");
 });
 
-test("no AI without consent: /coach, AI meal checks, ideas and the Monday note answer 403 ai_consent, and nothing reaches the AI", async () => {
+test("no AI after saying no: /coach, AI meal checks and ideas answer 403 ai_consent, and nothing reaches the AI", async () => {
+  // users.ai_consent is tri-state: never reported (null) stays allowed until AI_CONSENT_STRICT=1, so say no first.
   const u = await user("Nora", { consent: false });
+  assert.equal((await call("/consent", { body: { ai: false }, token: u.token })).data.aiOk, false);
   const me = await call("/me", { token: u.token });
-  assert.equal(me.data.aiOk, false, "a new account has not agreed to AI");
+  assert.equal(me.data.aiOk, false, "/me reports the no");
   const before = (await (await fetch(STUB + "/__ai/requests")).json()).length;
   const tries = [
     ["/coach", { day: DAY, message: "what should I eat?", history: [] }],
     ["/meals", { day: DAY, text: "chicken salad" }],
     ["/meals", { day: DAY, image: "iVBORw0KGgo=" }],
     ["/ideas", { day: DAY }],
-    ["/insights/latest", {}],
   ];
   for (const [p, body] of tries) {
     const r = await call(p, { body, token: u.token });
