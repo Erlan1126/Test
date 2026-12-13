@@ -53,14 +53,13 @@ test("Check it stays disabled until there are words", async ({ app: page }) => {
   await expect(go).toBeEnabled();
 });
 
-test("Enter numbers: a free meal with no AI, offered in Log meal and when you say Not now to AI", async ({ app: page }) => {
+test("Enter numbers: a free meal with no AI, offered in Log meal and on the AI consent screen", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   let aiCalls = 0; await page.route("**/api/meals", (r) => { if (r.request().method() === "POST" && JSON.parse(r.request().postData() || "{}").text !== undefined) aiCalls++; return r.continue(); });
   // From the consent screen's Not now.
+  // 6.7: the consent screen itself offers "Enter numbers instead" (no AI, no free check).
   await UI.typeMeal(page).click();
-  await sheet(page).getByRole("button", { name: /not now/i }).click();
-  await expect(sheet(page).getByRole("button", { name: /enter numbers/i })).toBeVisible();
-  await sheet(page).getByRole("button", { name: /enter numbers/i }).click();
+  await sheet(page).getByRole("button", { name: /enter numbers instead/i }).click();
   await sheet(page).getByLabel(/name/i).fill("Tuna sandwich");
   await sheet(page).getByLabel(/protein/i).fill("28");
   await sheet(page).getByRole("button", { name: /^(save|log it|log meal)$/i }).click();

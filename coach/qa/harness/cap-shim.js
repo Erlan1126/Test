@@ -104,7 +104,7 @@
       async mkdir() {}, async readdir() { return { files: [] }; },
     },
     Share: { async share(a) { log("Share", "share", a); return {}; }, async canShare() { return { value: true }; } },
-    Haptics: { async impact(a) { log("Haptics", "impact", a); }, async notification() {}, async vibrate() {} },
+    Haptics: { async impact(a) { log("Haptics", "impact", a); }, async notification(a) { log("Haptics", "notification", a); }, async vibrate() {}, async selectionStart() {}, async selectionChanged() { log("Haptics", "selectionChanged", {}); }, async selectionEnd() {} },
     CapacitorHttp: {
       async get(a) {
         log("CapacitorHttp", "get", { url: a.url });
