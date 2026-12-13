@@ -690,3 +690,36 @@ body:has(.fab-log.in) #toast{bottom:calc(var(--safe-bottom) + var(--tabbar) + va
 .sky .greet.in{animation:fade var(--d-base) var(--ease-out)}
 @media (prefers-reduced-motion:reduce){.sky .greet.in{animation:none}}
 html[data-big-type] .sky .greet{font-size:var(--t-title3)}
+
+/* ---------- 21. Warm minimal: the Golden hour palette (spec 13, Dec 13 2026) ----------
+   Alejandro: "all that green", "user friendly and welcoming and minimalistic". Research: warm accents on a calm
+   neutral base read as approachable (UXmatters 2024; Emerald JRIM 2024 on warm vs cool app colours); Headspace's
+   warm off-white canvas and warm charcoal text instead of pure white/black (Apple "Behind the Design: Headspace").
+   Green is gone: progress is sunrise amber. Every text pair below passes WCAG AA (contrast table in spec 13). */
+:root{
+  --bg:#F7F4EF;--surface:#FFFFFF;--surface-2:#FBF9F6;
+  --ink:#1C1815;--ink-2:#6A625B;--ink-3:#B5ADA5;
+  --sep:rgba(80,60,40,.14);--fill:rgba(120,100,80,.10);--fill-2:rgba(120,100,80,.18);
+  --primary:#1C1815;--on-primary:#FFFFFF;--primary-press:#4A423C;
+  --accent:#A8501F;--accent-soft:rgba(168,80,31,.10);--on-accent:#FFFFFF;
+  --c-fiber:#7A4E9A;--c-water:#2F6DB5;
+  --warn:#9C3D63;--warn-soft:rgba(156,61,99,.10);
+  --surface-press:#EFE9E1;--material:rgba(251,248,244,.80);--material-edge:rgba(80,60,40,.08);
+  --shadow-float:0 8px 32px rgba(60,40,20,.10),0 1px 2px rgba(60,40,20,.06);
+  --skel:rgba(120,100,80,.10);--skel-hi:rgba(120,100,80,.04);
+  --r-lg:20px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#12100E;--surface:#1E1B18;--surface-2:#2A2622;
+  --ink:#FBF7F2;--ink-2:#ADA59C;--ink-3:#5E5852;
+  --sep:rgba(120,105,90,.40);--fill:rgba(140,120,100,.20);--fill-2:rgba(140,120,100,.32);
+  --primary:#FBF7F2;--on-primary:#12100E;--primary-press:#D6CEC4;
+  --accent:#F2A65A;--accent-soft:rgba(242,166,90,.16);--on-accent:#1A0E04;
+  --c-fiber:#C3A3E0;--c-water:#7DB6F0;
+  --warn:#F08AA6;--warn-soft:rgba(240,138,166,.14);
+  --surface-press:#34302B;--material:rgba(30,27,24,.80);--material-edge:rgba(255,240,220,.08);
+  --skel:rgba(140,120,100,.18);--skel-hi:rgba(140,120,100,.08);
+}}
+/* welcoming empty states: the icon sits in a soft sunrise circle, text is readable ink-2, never grey-on-grey */
+.empty{line-height:1.45;text-wrap:balance}
+.empty .i{box-sizing:content-box;width:24px;height:24px;padding:14px;border-radius:50%;background:var(--accent-soft);color:var(--accent);margin-bottom:var(--s3)}

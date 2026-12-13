@@ -5,11 +5,11 @@ import WidgetKit
 
 enum SatelyStyle {
     static func accent(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0x4C / 255, green: 0xC3 / 255, blue: 0x8A / 255)
-                        : Color(red: 0x1A / 255, green: 0x6B / 255, blue: 0x4C / 255)
+        scheme == .dark ? Color(red: 0xF2 / 255, green: 0xA6 / 255, blue: 0x5A / 255)
+                        : Color(red: 0xA8 / 255, green: 0x50 / 255, blue: 0x1F / 255)
     }
     static func surface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0x1C / 255, green: 0x1C / 255, blue: 0x1E / 255) : Color.white
+        scheme == .dark ? Color(red: 0x1E / 255, green: 0x1B / 255, blue: 0x18 / 255) : Color.white
     }
 }
 
