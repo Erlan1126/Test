@@ -216,4 +216,4 @@ Result is either **signed off** (commit hash) or a numbered fix list with screen
 
 
 ## Wordmark (Dec 13 2026)
-Lowercase "sately" in a soft serif (Fraunces, outlined), warm ink only, colour stays in the icon. Files in design/brand/, symbol #i-wordmark, rules in specs/15-wordmark.md.
+Lowercase "sately." in a soft serif (Fraunces, outlined) in plum-black ink, ended by an amber sun full stop ("Sun full stop", picked Dec 13). Files in design/brand/, symbol #i-wordmark, rules in specs/15-wordmark.md.
