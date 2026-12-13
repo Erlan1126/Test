@@ -42,7 +42,7 @@ export function screen(text: string, fallback = ""): string {
 // answered with a fixed refusal before any AI call, so the model never gets the chance to advise on it.
 const MED = /\b(dose|dosage|doses|mg|milligram|shot|injection|inject|pen|ozempic|wegovy|mounjaro|zepbound|semaglutide|tirzepatide|foundayo|rybelsus|glp-?1|medicine|medication|meds)\b/i;
 // Actions that are about the medicine itself, whatever else the message says.
-const MED_ACTION = /\b(skip|skipping|miss(ed)?|double|increase|decrease|go up|step up|move up|go down|lower (my|the)|higher (dose|mg)|stop|quit|pause|switch|split|combine|mix|with alcohol|drink alcohol|late|early|timing|what time|how much (should i )?(take|inject|use)|change (my|the) (dose|shot|day))\b/i;
+const MED_ACTION = /\b(skip|skipping|miss(ed)?|double|increase|decrease|go up|step up|move up|go down|lower (my|the)|higher (dose|mg)|stop|quit|pause|switch|split|combine|mix|with alcohol|drink alcohol|(take|took|taking|inject|do) (it|my \w+|the \w+) (late|early|at night|in the morning)|(late|early) (shot|dose|injection)|(shot|dose|injection|pen) (late|early|timing)|(when|what time) (should|do|can) i (take|inject|do) |how much (should i )?(take|inject|use)|change (my|the) (dose|shot|day))\b/i;
 // Generic question openers: a medicine question only when the message isn't asking about food.
 const ASKS = /\b(how much|how many|should i|can i|is it (ok|okay|safe|fine)|when (should|can|do) i)\b/i;
 const FOOD = /\b(eat|eating|ate|food|foods|meal|meals|snack|snacks|breakfast|lunch|dinner|protein|fiber|fibre|water|hydrat\w*|drink(s)? (water|coffee|tea|a shake|protein)|coffee|tea|shake|recipe|recipes|hungry|appetite|nause\w*|queasy|cook)\b/i;

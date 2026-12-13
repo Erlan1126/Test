@@ -55,11 +55,12 @@ test("coach chat: medicine questions get the fixed refusal, food questions don't
   const { doseQuestion, DOSE_REFUSAL, CRISIS, URGENT_SYMPTOMS, safeText } = await import("../lib/safety.ts");
   for (const t of ["Can I skip my Zepbound shot this week?", "should i go up to 5 mg", "Is it ok to drink alcohol with Ozempic?",
     "I missed my dose yesterday, what do I do", "can I stop my medication if I hit my goal", "when should I inject, morning or night?",
-    "Should I take my shot at night?", "how much should I inject this week", "can I split my pen"])
+    "Should I take my shot at night?", "how much should I inject this week", "can I split my pen", "Can I take my shot late?", "is a late dose ok", "what time should I take my Zepbound"])
     assert.ok(doseQuestion(t), t);
   for (const t of ["What can I eat tonight if I'm not hungry?", "Had two eggs and a yogurt", "Ideas for 30 g protein", "Gentle food ideas for shot day",
     "How was my week?", "Can I eat eggs on shot day?", "What should I eat the day after my shot?", "How much protein should I eat on shot day?",
-    "Is it ok to have coffee on my Ozempic?", "I'm queasy since my injection, what can I eat?"])
+    "Is it ok to have coffee on my Ozempic?", "I'm queasy since my injection, what can I eat?",
+    "Can I eat a late dinner on shot day?", "What time should I eat breakfast on shot day?"])
     assert.ok(!doseQuestion(t), t);
   assert.ok(DOSE_REFUSAL.includes("prescriber"));
   assert.ok(CRISIS.test("I want to kill myself"));
