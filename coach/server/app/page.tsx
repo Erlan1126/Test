@@ -124,7 +124,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </div>
           <div>
             <div className="cards">
-              <div className="pcard"><span className="tag">Yearly &middot; Save 58%</span><b>$49.99 / year</b><span className="src">7 days free, then $4.16&nbsp;a&nbsp;month</span></div>
+              <div className="pcard"><span className="tag">Yearly &middot; Save 58%</span><b>$49.99 / year</b><span className="src">7 days free, then about $4.17&nbsp;a&nbsp;month</span></div>
               <div className="pcard"><span className="tag">Monthly</span><b>$9.99 / month</b><span className="src">Cancel anytime</span></div>
             </div>
             <p className="terms">The 7-day free trial is for eligible new subscribers on the yearly plan. Renews automatically until you cancel in your iPhone&apos;s Settings, at least 24 hours before renewal.</p>
