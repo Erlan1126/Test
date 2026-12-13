@@ -1,0 +1,57 @@
+#!/bin/bash
+# Native launch check: builds the real Sately app for the iOS Simulator, cold-launches it in dark and light mode,
+# records the screen and fails if a grey or white (or, in light mode, dark) frame flashes between the launch
+# screen and the first-launch reveal. Also records the second launch and a Reduce Motion first launch.
+# Contact sheets land in $OUT for a person to look at. Runs on a GitHub macOS runner (job "Sately native launch").
+set -euo pipefail
+APP_DIR="${APP_DIR:-$GITHUB_WORKSPACE/coach/app}"
+OUT="${OUT:-$GITHUB_WORKSPACE/native-launch}"
+BUNDLE=com.erlenco.sately
+mkdir -p "$OUT"
+
+# Newest Xcode on the runner builds the app (Capacitor 8); its newest iOS runtime runs it.
+XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+[ -n "$XC" ] && sudo xcode-select -s "$XC/Contents/Developer"
+xcodebuild -version
+
+cd "$APP_DIR"
+npm ci --no-audit --no-fund
+npx cap sync ios
+set -o pipefail
+xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build \
+  2>&1 | tee "$OUT/xcodebuild.log" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | head -60
+APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
+[ -d "$APP" ] || { echo "App.app not built"; exit 1; }
+
+RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")
+DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'iPhone-16e' in x['identifier'] or 'iPhone-17-Pro' in x['identifier']]; print(sorted(d)[0])")
+echo "runtime $RT device $DT"
+UDID=$(xcrun simctl create sately-launch "$DT" "$RT")
+xcrun simctl boot "$UDID"
+xcrun simctl bootstatus "$UDID" -b >/dev/null
+sleep 5
+
+record() { # name seconds
+  local f="$OUT/$1.mp4"
+  xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$f" & local pid=$!
+  sleep 1.5
+  xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null
+  sleep "$2"
+  kill -INT $pid; wait $pid || true
+  xcrun simctl terminate "$UDID" "$BUNDLE" || true
+  sleep 1
+}
+fresh() { xcrun simctl uninstall "$UDID" "$BUNDLE" 2>/dev/null || true; xcrun simctl install "$UDID" "$APP"; }
+
+xcrun simctl ui "$UDID" appearance dark
+fresh; record dark-first 5
+record dark-second 4
+xcrun simctl ui "$UDID" appearance light
+fresh; record light-first 5
+xcrun simctl ui "$UDID" appearance dark
+xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b >/dev/null; sleep 5
+fresh; record dark-reduce-motion 4
+
+python3 "$GITHUB_WORKSPACE/coach/qa/iphone/launch-frames.py" "$OUT"
