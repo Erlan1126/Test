@@ -4,7 +4,7 @@ import { tagFood,
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
-  PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays,
+  PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -182,10 +182,13 @@ async function useAccount(uid) {
   state.note = undefined; state.noteAt = 0; state.coach = null; state.chat = null; state.chatDraft = "";
 }
 
+// Limit messages (6.9 Pro plan copy): said plainly, with what still works for free, at the top of the paywall.
+const limitWhy = (path) => /^\/meals/.test(path) ? "You've used your 3 free photo estimates. You can still log by typing, scanning a barcode or picking a usual. Pro gives you photo estimates whenever you eat."
+  : /^\/ideas/.test(path) ? "You've used your 3 free AI checks. Easy protein and your usuals are still free. Pro gives you meal ideas whenever you need them." : "";
 async function api(path, opts = {}) {
   if (DEMO) {
     try { return await window.mockApi(path, opts); }
-    catch (e) { if (e.status === 402) { showPaywall(); throw Object.assign(e, { quiet: true }); } throw e; }
+    catch (e) { if (e.status === 402) { showPaywall(false, 2, limitWhy(path)); throw Object.assign(e, { quiet: true }); } throw e; }
   }
   const res = await fetch(CFG.api + path, {
     method: opts.method || (opts.body ? "POST" : "GET"),
@@ -194,7 +197,7 @@ async function api(path, opts = {}) {
   }).catch(() => { throw Object.assign(new Error("No connection. Check your internet and try again."), { offline: true }); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && state.token) { await signOut(true); throw new Error("Please log in again."); }
-  if (res.status === 402) { showPaywall(); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
+  if (res.status === 402) { showPaywall(false, 2, limitWhy(path)); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
   if (res.status === 403 && data.code === "ai_consent") { if (state.prefs?.aiOk) await savePrefs({ aiOk: false }); throw Object.assign(new Error(data.error || "Turn on AI in You to use this."), { status: 403, code: "ai_consent" }); }
   if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: res.status });
   return data;
@@ -336,8 +339,8 @@ async function rcSetup() {
   } catch (e) { console.warn("RevenueCat", e); }
 }
 
-async function showPaywall(fromSetup, page = 1) {
-  track("paywall_view", { from: fromSetup ? "setup" : "app", page });
+async function showPaywall(fromSetup, page = 1, why = "") {
+  track("paywall_view", { from: fromSetup ? "setup" : why ? "limit" : "app", page });
   const goal = state.me?.proteinGoal || 100;
   if (fromSetup && page === 1) {
     const gw = state.prefs.goalWeight, med = state.me?.medication || "";
@@ -352,10 +355,16 @@ async function showPaywall(fromSetup, page = 1) {
     b.onclick = () => { select(); showPaywall(true, 2); }; p1.insertBefore(b, p1.querySelector("[data-close]"));
     return;
   }
-  const panel = openSheet(`<h1 class="center">${fromSetup ? "Start with Pro" : "Sately Pro"}</h1>
-    <p class="center muted">Your AI coach, up to 20 chats a day, plus meal photos, typed meals and meal ideas.</p>
+  // 6.9 Pro plan (his approval Dec 13): Free helps you track, Pro helps you plan the week ahead.
+  const panel = openSheet(`${why ? `<p class="limit-why">${esc(why)}</p>` : ""}<h1 class="center">Plan your week with Sately Pro</h1>
+    <ul class="pro-list">
+      <li>${ic("check", "sm")}<span>A full Monday note from your AI coach on how last week went</span></li>
+      <li>${ic("check", "sm")}<span>A gentle plan for the days after each shot</span></li>
+      <li>${ic("check", "sm")}<span>An AI coach that remembers what works for you, up to 20 chats a day</span></li>
+      <li>${ic("check", "sm")}<span>Photo estimates whenever you eat, with portion ranges</span></li>
+    </ul>
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>
-    <p class="legal center">Logging doses, weight, water, side effects, easy protein, usuals and barcodes is free.</p>`, fromSetup ? "Not now" : "Close");
+    <p class="legal center">Logging meals, doses, weight, water and side effects stays free, and so do your doctor summary and export. Sately's coach is AI, not a person or a medical professional. Not medical advice.</p>`, fromSetup ? "Not now" : "Close");
   const body = panel.querySelector("#pw-body");
   if (!native || !CFG.rcKey) { body.innerHTML = `<div class="empty">${ic("info")}Subscriptions open when the app is in the App Store.</div>`; return; }
   try {
@@ -394,11 +403,11 @@ async function showPaywall(fromSetup, page = 1) {
             <small>${y.per === "year" ? `${esc(monthly(y))} a month` : "Billed monthly"}</small>
           </button>`).join("")}</div>` : ""}
         ${eligible ? `<div class="timeline">
-          <div><i class="on"></i><b>Today</b><span>Your AI coach, meal photos, typed meals and ideas</span></div>
-          ${days > 3 && canRemind ? `<div><i></i><b>Day ${days - 2}</b><span>A reminder before your trial ends</span></div>` : ""}
+          <div><i class="on"></i><b>Today</b><span>Your Monday note, shot-week plan, coach memory and photo estimates</span></div>
+          ${days > 1 && canRemind ? `<div><i></i><b>Day ${days - 1}</b><span>A reminder the day before your trial ends</span></div>` : ""}
           <div><i></i><b>Day ${days || "end"}</b><span>Your plan starts at ${esc(p.priceString)} a ${per}. Cancel anytime before.</span></div>
         </div><p class="center nopay">${ic("check", "sm")} Nothing due today</p>` : ""}
-        <button class="big" id="pw-buy">${eligible ? `Start ${esc(lenAdj)} free trial` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
+        <button class="big" id="pw-buy">${eligible ? `Start ${days} days free` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
         <p class="center small muted">${eligible ? `${esc(cap1(len))} free for eligible new subscribers, then ` : ""}${esc(p.priceString)} a ${per}. Renews automatically. Cancel anytime.</p>
         <p class="center"><button class="link" id="pw-restore">Restore purchase</button></p>
         <p class="legal">Payment is charged to your Apple ID. The subscription renews automatically each ${per} unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions. ${eligible ? "When the free trial ends, the paid subscription starts. " : ""}
@@ -410,7 +419,7 @@ async function showPaywall(fromSetup, page = 1) {
     draw();
   } catch (e) {
     body.innerHTML = `<div class="empty">${ic("alert")}${esc(e.message || "Couldn't load the plans.")}</div><button class="ghost" id="pw-retry">Try again</button>`;
-    body.querySelector("#pw-retry").onclick = () => showPaywall(fromSetup, 2);
+    body.querySelector("#pw-retry").onclick = () => showPaywall(fromSetup, 2, why);
   }
 }
 function money(n, cur) { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur || "USD" }).format(Math.floor(n * 100) / 100); } catch { return `$${(Math.floor(n * 100) / 100).toFixed(2)}`; } }
@@ -482,8 +491,8 @@ async function scheduleReminders() {
   if (list.length) try { await LN().schedule({ notifications: list }); } catch (e) { console.warn("reminders", e); }
 }
 async function trialReminder(days) {
-  if (!(days > 3) || !(await notifyAllowed(true))) return;
-  try { await LN().schedule({ notifications: [{ id: 4, title: "Your free trial ends in 2 days", body: "Keep Sately, or cancel in Settings → your name → Subscriptions.", schedule: { on: { ...ymd(addDays(localDay(), days - 2)), hour: 10, minute: 0 } } }] }); } catch {}
+  if (!(days > 1) || !(await notifyAllowed(true))) return; // 6.9 Pro plan: the day before the trial ends
+  try { await LN().schedule({ notifications: [{ id: 4, title: "Your free trial ends tomorrow", body: "Keep Sately Pro, or cancel in Settings → your name → Subscriptions.", schedule: { on: { ...ymd(addDays(localDay(), days - 1)), hour: 10, minute: 0 } } }] }); } catch {}
 }
 
 // ---------- Apple Health: optional, off until turned on in Me. Health data is never used for ads or marketing. ----------
@@ -860,7 +869,7 @@ $("#fab-log").onclick = async () => {
   if (!$("#fab-log").classList.contains("in")) return;
   if (fabHeld) { fabHeld = false; return; }
   if (!photoFirst()) return snapMeal();
-  if (!state.me.access.allowed) return showPaywall();
+  if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals"));
   if (!(await aiConsent())) return;
   const b64 = await pickImage("camera");
   if (b64) await sendMeal({ image: b64 }, "Reading your photo"); else snapMeal();
@@ -963,7 +972,7 @@ async function askCoach(text, retryOf) {
     if (r.meal) { track("meal_logged", { source: "coach" }); noteSource("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
     const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your coach." }
-      : e.status === 429 ? { kind: "limit", title: state.me?.access?.subscribed ? "That's today's coach chats" : "That's today's free coach chats", text: "You can still log meals any way you like. Chats come back at midnight." }
+      : e.status === 429 ? { kind: "limit", title: isPro() ? "That's today's coach chats" : "That's your 3 coach chats for today", text: isPro() ? "You can still log meals any way you like. Chats come back at midnight." : "They reset tomorrow, or Pro gives you up to 20 a day. You can still log meals any way you like." }
       : e.offline ? { kind: "offline", title: "You're offline", text: "I'll answer when you're back. Anything you log is saved on this phone." }
       : e.status === 503 ? { kind: "error", title: "Your coach is taking a short break", text: "Please try again in a little while." }
       : { kind: "error", title: "I couldn't reach your coach", text: e.status && e.status < 500 && e.message ? e.message : "Check your connection and try again." };
@@ -1093,11 +1102,23 @@ async function today() {
   const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}</p>${focus.act ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
   const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
   // Monday note (spec 11 §1): right after the focus card, while unseen or kept. Never replaces the focus card.
-  const n = state.note, showNote = noteShows(n, isToday);
-  const noteCard = showNote ? `<section class="card note" id="note"${n.seen ? "" : " data-unseen"} aria-labelledby="note-h"><span class="eyebrow">Monday note</span>
+  const n = state.note, showNote = noteShows(n, isToday), noteFull = isPro() && !n?.locked;
+  const noteCard = showNote ? `<section class="card note${noteFull ? "" : " locked"}" id="note"${n.seen ? "" : " data-unseen"} aria-labelledby="note-h"><span class="eyebrow">Monday note</span>
       <h3 class="note-head" id="note-h">${esc(n.headline)}</h3>
-      <dl class="note-rows"><dt>Win</dt><dd>${esc(n.win || "")}</dd><dt>Watch</dt><dd>${esc(n.watch || "")}</dd><dt>This week</dt><dd>${focus && sameIdea(focus.text, n.focus) ? "" : esc(n.focus || "")}</dd></dl>
+      ${noteFull ? "" : `<p class="note-lock">Here's the first line of this week's note. See the full note and next week's plan with Pro.</p><button class="small" data-see-pro="note">See Pro</button>`}
+      <dl class="note-rows"${noteFull ? "" : " hidden"}><dt>Win</dt><dd>${esc(n.win || "")}</dd><dt>Watch</dt><dd>${esc(n.watch || "")}</dd><dt>This week</dt><dd>${focus && sameIdea(focus.text, n.focus) ? "" : esc(n.focus || "")}</dd></dl>
       <div class="note-actions"><button class="small" id="note-ok">Got it</button>${state.prefs.noteKeep === n.week_start ? "" : `<button class="link" id="note-keep">Keep on Today</button>`}</div></section>` : "";
+  // Shot-week plan (6.9, Pro): small, simple meal ideas on days 2-4 of the shot week. Food only, never dose advice.
+  const swDay = isToday && !pill() && !stopped() && !week.due ? week.dayOfWeek : 0;
+  if (swDay >= 2 && swDay <= 4 && isPro() && !state.coach) { await loadCoach(); if (gen !== state.gen) return; }
+  const sw = swDay ? shotWeekPlan({ dayOfWeek: swDay, likes: state.coach?.likes, avoid: state.coach?.avoid }) : null;
+  const swCard = !sw ? "" : isPro() ? `<section class="card shotplan" aria-labelledby="sw-h"><span class="eyebrow">Shot-week plan</span>
+      <h3 id="sw-h">${esc(sw.label)}</h3><p class="small muted">Small, simple meals, about ${sw.protein_g} g protein in all. Eat slowly and stop when you're full.</p>
+      <ul class="sw-ideas">${sw.ideas.map((f) => `<li><span>${esc(f.name)}</span><b>${f.protein_g} g</b></li>`).join("")}</ul>
+      <button class="small" id="sw-ask">Ask your coach for more</button></section>`
+    : `<section class="card shotplan locked" aria-labelledby="sw-h"><span class="eyebrow">Shot-week plan</span>
+      <h3 id="sw-h">${esc(sw.label)}</h3><p class="small muted">A gentle plan for the days after your shot: small meals and protein ideas picked around the foods you like. With Pro.</p>
+      <button class="small" data-see-pro="shotplan">See Pro</button></section>`;
   // Shot-aware plan line (spec 11 §2): one shot or gentle message on screen at a time.
   // Today's check-in wins over the server's symptom-based phase: "Fine" after a queasy morning means no gentle line.
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
@@ -1189,6 +1210,7 @@ async function today() {
     ${!a.subscribed ? `<p class="quota">${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Go Pro</button></p>` : ""}
     ${focusCard}
     ${noteCard}
+    ${swCard}
     ${checklist}
     ${easy}
     ${usualCard}
@@ -1248,6 +1270,8 @@ async function today() {
   document.querySelectorAll("[data-meal]").forEach((b) => (b.onclick = () => editMeal(meals.find((m) => m.id === b.dataset.meal))));
   if (hist && isToday) celebrate(hist, t, meals.length).then(() => { showMilestoneWhenCalm(); if (reached) maybeAskReview(); });
   if (showNote) wireNote(n);
+  screen.querySelectorAll("[data-see-pro]").forEach((b) => (b.onclick = () => { track("pro_tap", { from: b.dataset.seePro }); showPaywall(); }));
+  $("#sw-ask")?.addEventListener("click", () => { state.chatDraft = `It's day ${swDay} of my shot week. What's an easy meal I can eat later?`; openCoach({ focus: true }); });
   if (isToday) { const before = JSON.stringify(state.note ?? null); loadNote().then((nn) => { if (JSON.stringify(nn ?? null) !== before && gen === state.gen && state.tab === "today" && !state.offline) today(); }); }
   if (pill() && state.prefs.pillAt && isToday) tickPillTimer();
 }
@@ -1699,7 +1723,7 @@ async function snapMeal() {
   const panel = openSheet(`<h1>Log a meal</h1>
     <div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("num", "hash", "Enter numbers")}</div>
     <p class="muted log-foot">AI gives an estimate. You can adjust any meal after.</p>`, "Close", { bar: true });
-  const gated = (fn) => async () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(); if (await aiConsent()) fn(); };
+  const gated = (fn) => async () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals")); if (await aiConsent()) fn(); };
   const photo = (src) => async () => {
     const b64 = native ? await pickImage(src) : await pickFileInBrowser().catch(() => null);
     if (b64) await sendMeal({ image: b64, ...(src === "photos" ? { library: true } : {}) }, "Reading your photo");
@@ -1842,7 +1866,7 @@ function shrink(dataUrl, max = 1024) {
 }
 
 async function typeMeal(prefill = "") {
-  if (!state.me.access.allowed) return showPaywall();
+  if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals"));
   if (!(await aiConsent())) return;
   const panel = openSheet(`<h1>Describe your meal</h1><label for="desc">What did you eat?</label><textarea id="desc" rows="3" maxlength="500" placeholder="2 scrambled eggs, toast and half an avocado">${esc(prefill)}</textarea>
     <div class="actions"><button class="big" id="send">Check it</button></div>
@@ -1992,7 +2016,7 @@ function editMeal(m) {
 }
 
 async function ideas() {
-  if (!state.me.access.allowed) return showPaywall();
+  if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/ideas"));
   if (!(await aiConsent())) return;
   // Spec 17 §4: the sheet shows the ideas' shape while the AI works (shimmer after 250 ms), then crossfades to them.
   const sk = `<div class="card idea reading-block" aria-hidden="true"><span class="sk"></span><span class="sk"></span><span class="sk short"></span></div>`;
@@ -2213,7 +2237,7 @@ async function progress() {
       <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : `<p class="small muted">Log how you feel for 2 shot weeks and Sately shows which days tend to be harder.</p>`}</div>` : ""}
     ${note?.headline ? `<div class="card note" id="note-p"><div class="weekhead"><b>This week's note</b><span class="small muted">${esc(shortDate(note.week_start))}</span></div>
-      <h3 class="note-head">${esc(note.headline)}</h3><dl class="note-rows"><dt>Win</dt><dd>${esc(note.win || "")}</dd><dt>Watch</dt><dd>${esc(note.watch || "")}</dd><dt>This week</dt><dd>${esc(note.focus || "")}</dd></dl></div>` : ""}
+      <h3 class="note-head">${esc(note.headline)}</h3>${isPro() && !note.locked ? "" : `<p class="note-lock">See the full note and next week's plan with Pro.</p><button class="small" data-see-pro="note">See Pro</button>`}<dl class="note-rows"${isPro() && !note.locked ? "" : " hidden"}><dt>Win</dt><dd>${esc(note.win || "")}</dd><dt>Watch</dt><dd>${esc(note.watch || "")}</dd><dt>This week</dt><dd>${esc(note.focus || "")}</dd></dl></div>` : ""}
     ${week ? `<div class="card summary"><div class="weekhead"><b>This week</b><span class="small muted">Last 7 days</span></div>
       <ul>${week.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
     ${days.some((d) => d.day >= addDays(localDay(), -6) && d.protein_g >= g.protein) ? `<div class="actions"><button class="ghost" id="share-week">${ic("share", "sm")}Share my week</button></div>` : ""}
@@ -2437,6 +2461,8 @@ function wireNote(n) {
 
 // What the coach knows: likes, foods to avoid and a short note (GET/PUT /prefs).
 const coachCount = (c) => { const k = (c.likes?.length || 0) + (c.avoid?.length || 0) + (c.notes?.trim() ? 1 : 0); return k ? `${k} item${k === 1 ? "" : "s"}` : "Nothing yet. Tell your coach what you like."; };
+// Pro (6.9): test builds without RevenueCat have everything on; otherwise the subscription decides.
+const isPro = () => !CFG.rcKey || !!state.me?.access?.subscribed;
 async function loadCoach() { try { state.coach = await api("/prefs"); } catch {} return state.coach; }
 async function coachMemory() {
   const panel = openSheet(working("Loading your food preferences"), "Close", { bar: true });
@@ -2444,15 +2470,17 @@ async function coachMemory() {
   if (!c) { panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("cloud-off")}Couldn't load this right now. Try again when you're online.</div><button data-close>Close</button>`; return; }
   panel.classList.add("coach-memory");
   const d = { likes: [...(c.likes || [])], avoid: [...(c.avoid || [])], notes: c.notes || "" };
-  const LIMIT = 12, MAXLEN = 40, NOTE = 300;
+  const LIMIT = 12, MAXLEN = 40, NOTE = 300, pro = isPro(); // 6.9: adding is Pro; what's saved stays readable and removable
+
   const chipsOf = (k) => d[k].map((x, i) => `<button type="button" class="chip" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(x)}"><span>${esc(x)}</span>${ic("x")}</button>`).join("");
   const group = (k, label) => `<label id="cl-${k}" for="ci-${k}">${label}</label><div class="chips editable" role="group" aria-labelledby="cl-${k}" id="cg-${k}">${chipsOf(k)}</div>
-    <input class="chip-input" id="ci-${k}" maxlength="${MAXLEN}" placeholder="${d[k].length >= LIMIT ? "12 is the limit" : "Add a food"}" ${d[k].length >= LIMIT ? "disabled" : ""} enterkeyhint="done" autocomplete="off" autocapitalize="sentences">`;
+    <input class="chip-input" id="ci-${k}"${pro ? "" : " hidden"} maxlength="${MAXLEN}" placeholder="${d[k].length >= LIMIT ? "12 is the limit" : "Add a food"}" ${d[k].length >= LIMIT ? "disabled" : ""} enterkeyhint="done" autocomplete="off" autocapitalize="sentences">`;
   // Food preferences (spec 16 §6): preferences, not allergy safety. Save is the checkmark in the sheet bar.
   panel.innerHTML = `<div class="grab"></div><div class="sheet-bar"><button type="button" class="round" data-close aria-label="Close">${ic("x")}</button><button type="button" class="round ok" id="cm-save" aria-label="Save">${ic("check")}</button></div>
-    <h1>Food preferences</h1><p class="lede">Your coach uses these for meal ideas and your Monday note. Change them any time.</p>
+    <h1>Food preferences</h1><p class="lede">${pro ? "Your coach uses these for meal ideas and your Monday note. Change them any time." : "With Pro, your coach remembers the foods you like and skip. Anything you saved stays here, and you can remove it any time."}</p>
+    ${pro ? "" : `<button class="small" id="cm-pro">See Pro</button>`}
     ${group("likes", "Foods you like")}${group("avoid", "Foods to skip")}
-    <label for="cm-note">Anything else</label><textarea id="cm-note" maxlength="${NOTE}" rows="3" placeholder="I work nights, or I'm trying to eat more fish">${esc(d.notes)}</textarea>
+    <label for="cm-note">Anything else</label><textarea id="cm-note" maxlength="${NOTE}"${pro ? "" : " readonly"} rows="3" placeholder="${pro ? "I work nights, or I'm trying to eat more fish" : "Nothing saved"}">${esc(d.notes)}</textarea>
     <span class="count" id="cm-count" aria-live="polite"></span>
     <p class="err" id="cm-err" role="alert"></p>
     <button type="button" class="danger-link" id="cm-clear">Clear all</button>`;
@@ -2482,9 +2510,10 @@ async function coachMemory() {
     });
   }
   q("#cm-note").oninput = () => { dirty(); count(); }; count();
+  q("#cm-pro")?.addEventListener("click", () => { track("pro_tap", { from: "memory" }); closeSheet(); setTimeout(() => showPaywall(), 300); });
   for (const k of ["likes", "avoid"]) q(`#ci-${k}`).addEventListener("input", dirty);
   q("#cm-save").onclick = guard(async () => {
-    for (const k of ["likes", "avoid"]) { const v = q(`#ci-${k}`).value.trim().slice(0, MAXLEN); if (v && d[k].length < LIMIT && !d[k].some((x) => x.toLowerCase() === v.toLowerCase())) d[k].push(v); }
+    if (pro) for (const k of ["likes", "avoid"]) { const v = q(`#ci-${k}`).value.trim().slice(0, MAXLEN); if (v && d[k].length < LIMIT && !d[k].some((x) => x.toLowerCase() === v.toLowerCase())) d[k].push(v); }
     d.notes = q("#cm-note").value.slice(0, NOTE);
     try { state.coach = await api("/prefs", { method: "PUT", body: d }); }
     catch (e) { q("#cm-err").textContent = e.message; return; }

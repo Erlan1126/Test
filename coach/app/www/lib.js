@@ -700,3 +700,30 @@ export function loggedLine(name, protein) {
 export const reachesGoal = (before, add, goal) => Number(goal) > 0 && Number(before) < Number(goal) && Number(before) + Number(add) >= Number(goal);
 /** Where a count animation starts: the number on screen if one is running, else where it was. Never restarts at 0. */
 export const countFrom = (shown, last, to) => (Number.isFinite(shown) ? shown : Number.isFinite(last) ? last : to);
+
+/** Shot-week plan (Pro, 6.9): small, simple meal ideas for the 3 days after a logged shot (shot week days 2-4).
+ * Food ideas only, never dose advice. Foods the person skips are left out, foods they like come first. */
+export const SHOT_WEEK_FOODS = [
+  { name: "Greek yogurt with soft fruit", protein_g: 16, tags: ["yogurt", "fruit", "dairy"] },
+  { name: "Scrambled eggs on toast", protein_g: 14, tags: ["egg", "eggs", "toast", "bread"] },
+  { name: "Cottage cheese and peaches", protein_g: 14, tags: ["cottage cheese", "dairy", "peach"] },
+  { name: "Protein shake, in sips", protein_g: 30, tags: ["shake", "protein shake"] },
+  { name: "Chicken and rice soup", protein_g: 18, tags: ["chicken", "rice", "soup"] },
+  { name: "Baked salmon with mashed potato", protein_g: 30, tags: ["salmon", "fish", "potato"] },
+  { name: "Tofu and rice bowl", protein_g: 16, tags: ["tofu", "soy", "rice"] },
+  { name: "Turkey and cheese roll-ups", protein_g: 15, tags: ["turkey", "cheese", "dairy"] },
+  { name: "Yogurt and banana smoothie", protein_g: 20, tags: ["yogurt", "banana", "smoothie", "dairy"] },
+  { name: "Lentil soup", protein_g: 12, tags: ["lentil", "lentils", "soup"] },
+];
+export function shotWeekPlan({ dayOfWeek = 0, likes = [], avoid = [] } = {}) {
+  if (dayOfWeek < 2 || dayOfWeek > 4) return null;
+  const low = (xs) => (xs || []).map((x) => String(x).toLowerCase().trim()).filter(Boolean);
+  const skip = low(avoid), like = low(likes);
+  const hits = (f, list) => list.some((w) => f.name.toLowerCase().includes(w) || f.tags.some((t) => t.includes(w) || w.includes(t)));
+  const ok = SHOT_WEEK_FOODS.filter((f) => !hits(f, skip));
+  if (ok.length < 3) return null;
+  const off = (dayOfWeek - 2) * 3; // a different set each day
+  const rotated = ok.map((f, i) => ok[(i + off) % ok.length]);
+  const ideas = [...rotated.filter((f) => hits(f, like)), ...rotated.filter((f) => !hits(f, like))].slice(0, 3);
+  return { day: dayOfWeek, label: `Day ${dayOfWeek} of your shot week`, ideas, protein_g: ideas.reduce((s, f) => s + f.protein_g, 0) };
+}
