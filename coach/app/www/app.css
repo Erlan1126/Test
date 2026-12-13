@@ -1218,3 +1218,34 @@ html[data-big-type] .sheet .panel:has(.pro-list) .plans{grid-template-columns:1f
   .pro-list li>.i,.pro-list li>svg{width:16px;height:16px;margin-top:1px}
   .sheet .panel:has(.pro-list) .pro-list+p{margin:-4px 0 10px}
 }
+
+/* ===== 35. First-launch reveal (his OK Dec 13; spec 19) =====
+   First launch only: a quiet ~1.6 s version of the logo reveal on the warm app background, matching the
+   launch screen so there is no colour jump. The sun rises behind the bowl, then the wordmark wipes in.
+   Tap anywhere skips. Later launches: no overlay, the first screen fades in (220 ms). Reduce Motion: the
+   still lockup fades in and out. It never waits on the network and never runs twice.
+   Markup (app.js, first child of body): div#intro.intro[aria-hidden=true] > div.intro-mark > svg (the icon art
+   with the sun as circle.intro-sun) + svg.intro-wm > use(#i-wordmark). Add .out to leave; remove on animationend. */
+.intro{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  background:var(--bg);padding-bottom:6vh;animation:intro-out .32s cubic-bezier(.4,0,.2,1) 1.45s forwards}
+.intro.out{animation:intro-out .18s cubic-bezier(.4,0,.2,1) forwards}
+.intro-mark{width:96px;height:96px;border-radius:22px;overflow:hidden;opacity:0;transform:scale(.94);
+  animation:intro-mark .5s cubic-bezier(.2,.8,.2,1) .05s forwards;box-shadow:0 10px 30px -12px rgba(40,24,40,.35)}
+.intro-mark svg{display:block;width:100%;height:100%}
+.intro-sun{transform:translateY(200px);animation:intro-sun .9s cubic-bezier(.33,0,.15,1) .12s forwards;transform-box:view-box}
+.intro-wm{width:132px;height:50px;color:var(--ink);clip-path:inset(0 100% 0 0);opacity:0;
+  animation:intro-wm .55s cubic-bezier(.2,.8,.2,1) .7s forwards}
+@keyframes intro-mark{to{opacity:1;transform:none}}
+@keyframes intro-sun{to{transform:none}}
+@keyframes intro-wm{0%{opacity:0;clip-path:inset(0 100% 0 0)}30%{opacity:1}100%{opacity:1;clip-path:inset(0 0 0 0)}}
+@keyframes intro-out{to{opacity:0;visibility:hidden}}
+/* Later launches: the first screen settles in */
+body.launch main{animation:launch-in .22s ease-out both}
+@keyframes launch-in{from{opacity:0}}
+/* Reduce Motion: global rules switch animations off, so everything is simply visible and app.js removes the
+   overlay on its timer (900 ms here). Never rely on animationend alone. */
+@media (prefers-reduced-motion:reduce){
+  .intro-mark,.intro-wm,.intro-sun{opacity:1;transform:none;clip-path:none}
+  body.launch main{animation:none}
+}
+@keyframes intro-fade{to{opacity:1}}
