@@ -202,3 +202,13 @@ Result is either **signed off** (commit hash) or a numbered fix list with screen
 - Inputs are never under 16px. `touch-action:manipulation` is set everywhere (this fixes the zoom bug).
 - Yes/no habits log with two quick choices (type and minutes), never a bare checkbox.
 - Research: design/research-sately6.md.
+
+## Identity and Today welcome (Dec 13 2026)
+
+- **App icon = "Morning S"** (Alejandro's pick): cream ground, green S of two round-capped arcs, warm
+  sun dot. Light, dark and tinted 1024 px variants. The old green ring on near-black is retired.
+  Web symbol `#i-mark`, coloured by `--mark-bg/--mark-s/--mark-sun`.
+- **Today sky band**: a soft time-of-day gradient (dawn, day, evening, night) with the icon's sun
+  travelling across the day, the brand mark beside "Today", a first-name greeting ("Welcome back" after
+  20 h away) and one line of real data. Flat on past days, still under Reduce Motion. Spec 12.
+- The sun orange (#F2994A) appears only in the mark and the band. It is never a UI colour.

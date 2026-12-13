@@ -653,3 +653,41 @@ nav#tabs{left:var(--gutter);transform:none;width:calc(100% - 2 * var(--gutter) -
 .fab-log span{display:none}
 .fab-log[hidden],#tabs[hidden]~.fab-log,body:has(.sheet:not([hidden])) .fab-log{display:none}
 body:has(.fab-log.in) #toast{bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4))}
+
+/* ---------- 20. Morning S identity on Today: sky band, greeting, brand mark (spec 12) ---------- */
+:root{--mark-bg:#F6EEDF;--mark-s:#1F6B4C;--mark-sun:#F2994A;--sun:#F2994A}
+@media (prefers-color-scheme:dark){:root{--mark-bg:#22201C;--mark-s:#4CC38A;--mark-sun:#F2994A}}
+.brandmark{width:34px;height:34px;flex:none;border-radius:9px;box-shadow:0 0 0 .5px var(--sep)}
+/* full-bleed band behind the Today header; colour follows the time of day and fades into the page */
+.sky{position:relative;overflow:hidden;margin:calc(-1 * (var(--safe-top) + var(--s2))) calc(-1 * var(--gutter)) var(--s3);
+  padding:calc(var(--safe-top) + var(--s2)) var(--gutter) var(--s8);
+  background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 55%,var(--bg) 100%)}
+.sky[data-tod=dawn]{--sky-top:#FBE3CC;--sky-mid:#F8EDE3}
+.sky[data-tod=day]{--sky-top:#F4ECDA;--sky-mid:#F4F1EA}
+.sky[data-tod=evening]{--sky-top:#F7D6C4;--sky-mid:#F5E7E1}
+.sky[data-tod=night]{--sky-top:#DCE1EC;--sky-mid:#E9EBF1}
+.sky[data-tod=past]{--sky-top:var(--bg);--sky-mid:var(--bg)}
+@media (prefers-color-scheme:dark){
+  .sky[data-tod=dawn]{--sky-top:#3A2A1F;--sky-mid:#1A1411}
+  .sky[data-tod=day]{--sky-top:#2E2A20;--sky-mid:#15130F}
+  .sky[data-tod=evening]{--sky-top:#3B231D;--sky-mid:#1A100D}
+  .sky[data-tod=night]{--sky-top:#18202E;--sky-mid:#0B0E14}
+}
+/* the sun from the icon, large and soft, travelling left to right across the day (--sun-x 0..100, --sun-y 0..100) */
+.sky .sun{position:absolute;width:220px;height:220px;border-radius:50%;pointer-events:none;
+  left:calc(var(--sun-x,70) * 1% - 110px);top:calc(var(--safe-top) + var(--sun-y,30) * 1px - 60px);
+  background:radial-gradient(circle,color-mix(in srgb,var(--sun) 55%,transparent) 0%,color-mix(in srgb,var(--sun) 18%,transparent) 45%,transparent 70%)}
+.sky[data-tod=night] .sun{background:radial-gradient(circle,rgba(255,255,255,.55) 0%,rgba(255,255,255,.12) 40%,transparent 68%);width:160px;height:160px}
+@media (prefers-color-scheme:dark){.sky[data-tod=night] .sun{background:radial-gradient(circle,rgba(220,228,255,.22) 0%,rgba(220,228,255,.06) 40%,transparent 68%)}}
+@media (prefers-color-scheme:dark){.sky .sun{background:radial-gradient(circle,color-mix(in srgb,var(--sun) 30%,transparent) 0%,color-mix(in srgb,var(--sun) 9%,transparent) 45%,transparent 70%)}}
+.sky[data-tod=past] .sun{display:none}
+.sky>*:not(.sun){position:relative}
+.sky .daybar{margin-bottom:0}
+.sky .titlerow{display:flex;align-items:center;gap:var(--s3)}
+.sky .titlerow h1{margin:0}
+.sky .greet{font:600 var(--t-title2)/1.25 var(--font-display);letter-spacing:.01em;margin:var(--s5) 0 var(--s1);color:var(--ink);text-wrap:balance}
+.sky .line{font-size:var(--t-subhead);color:var(--ink-2);margin:0;line-height:1.4;text-wrap:pretty}
+.sky .line b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.sky .greet.in{animation:fade var(--d-base) var(--ease-out)}
+@media (prefers-reduced-motion:reduce){.sky .greet.in{animation:none}}
+html[data-big-type] .sky .greet{font-size:var(--t-title3)}

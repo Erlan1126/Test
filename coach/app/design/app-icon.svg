@@ -1,10 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- Sately app icon master. Full-bleed square: iOS applies the corner mask. Ring = 78% of a circle, starting at 12 o'clock. -->
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16171B"/><stop offset="1" stop-color="#0B0B0F"/></linearGradient>
-  </defs>
+  <!-- Sately app icon "Morning S" (light, default). Picked by Alejandro Dec 13 2026. Full-bleed square: iOS applies the corner mask. -->
+  <defs><radialGradient id="bg" cx="30%" cy="20%" r="90%"><stop offset="0" stop-color="#FBF6EC"/><stop offset="1" stop-color="#F1E6D3"/></radialGradient></defs>
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <circle cx="512" cy="512" r="300" fill="none" stroke="#FFFFFF" stroke-opacity=".08" stroke-width="112"/>
-  <circle cx="512" cy="512" r="300" fill="none" stroke="#4CC38A" stroke-width="112" stroke-linecap="round"
-          pathLength="100" stroke-dasharray="78 100" transform="rotate(-90 512 512)"/>
+  <path d="M 615.9 332 A 120 120 0 1 0 512 512 A 120 120 0 1 1 408.1 692" fill="none" stroke="#1F6B4C" stroke-width="78" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="688" cy="270" r="40" fill="#F2994A"/>
 </svg>
