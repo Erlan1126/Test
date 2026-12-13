@@ -657,7 +657,7 @@ function authForm(mode) {
   screen.innerHTML = `<button class="link back" id="back">${ic("chevron-left", "sm")}Back</button>
     <h1>${signup ? "Create your account" : "Welcome back"}</h1>
     ${signup ? `<p class="muted">Your log is saved to your account, so it moves with you to a new phone.</p>` : ""}
-    ${P.Apple ? `<button type="button" class="big apple" id="apple">Continue with Apple</button><p class="or center small muted"><span>or with email</span></p>` : ""}
+    ${P.Apple ? `<button type="button" class="big apple" id="apple">${ic("apple")}Continue with Apple</button><p class="or center small muted"><span>or with email</span></p>` : ""}
     <form id="f" novalidate>
       ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name">` : ""}
       <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" required>
