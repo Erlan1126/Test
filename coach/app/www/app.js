@@ -932,7 +932,7 @@ async function today() {
       ${isToday ? `<div class="checkin"><p class="feel-label" id="feel-l">${esc(feelLabel)}</p>
       <div class="seg" role="radiogroup" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button role="radio" data-f="${k}" aria-checked="${feeling === k}">${l}</button>`).join("")}</div></div>` : ""}
     </section>
-    ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>You're offline. What you log is saved on this phone.</span></p>` : ""}
+    ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>You're offline. Everything you log is saved and syncs when you're back.</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${easy}
     ${goalsCard}
@@ -949,7 +949,7 @@ async function today() {
     ${!a.subscribed ? `<p class="quota">${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">Go Pro</button></p>` : ""}
     ${usualCard}
     <h2>Meals</h2>
-    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}No meals yet. Log one with a photo, a barcode or a few words.</div>`}</div>
+    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}Your first meal goes here. Snap a photo, scan a barcode or tap an easy protein.</div>`}</div>
     <details class="more"${Object.keys(t.symptoms).some((k) => k !== "nausea" && k !== "no appetite") ? " open" : ""}><summary>Side effects</summary>
       <p class="small muted">Tap to rate: once mild, twice moderate, three times severe.</p>
       <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}" aria-label="${esc(cap1(s))}${l ? `, ${["", "mild", "moderate", "severe"][l]}` : ""}">${esc(cap1(s))}${l ? `<span class="lvl">${["", "mild", "moderate", "severe"][l]}</span>` : ""}</button>`; }).join("")}</div>
@@ -1841,7 +1841,7 @@ async function progress() {
         ${lineChart(weights.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: w.lb })), { goal: state.prefs.goalWeight })}
         ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${ws.toGo} lb to your ${state.prefs.goalWeight} lb goal.` : "You reached your goal weight."}</p>` : ""}
         ${ws.regain && !keep ? `<p class="hint">${ic("info")}<span>Up a little from your low of ${ws.lowest} lb. Common when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</span></p>` : ""}`
-      : `<div class="weekhead"><b>Weight</b></div><div class="empty">${ic("scale")}Weigh in once a week and your trend appears here.</div><div class="center"><button class="small" id="weigh">Weigh in</button></div>`}
+      : `<div class="weekhead"><b>Weight</b></div><div class="empty">${ic("scale")}Weigh in once a week. Your trend shows up here, smoothed so one day never worries you.</div><div class="center"><button class="small" id="weigh">Weigh in</button></div>`}
     </div>
     <div class="card"><div class="weekhead"><b>Protein goal, last 4 weeks</b>${streak ? `<span class="pill">${streak}-day streak</span>` : `<span class="pill neutral">${hits28} of 28 days</span>`}</div>
       ${consistencyGrid(days, g.protein)}
@@ -2084,7 +2084,7 @@ function wireNote(n) {
 }
 
 // What the coach knows: likes, foods to avoid and a short note (GET/PUT /prefs).
-const coachCount = (c) => { const k = (c.likes?.length || 0) + (c.avoid?.length || 0) + (c.notes?.trim() ? 1 : 0); return k ? `${k} item${k === 1 ? "" : "s"}` : "Nothing yet"; };
+const coachCount = (c) => { const k = (c.likes?.length || 0) + (c.avoid?.length || 0) + (c.notes?.trim() ? 1 : 0); return k ? `${k} item${k === 1 ? "" : "s"}` : "Nothing yet. Tell your coach what you like."; };
 async function loadCoach() { try { state.coach = await api("/prefs"); } catch {} return state.coach; }
 async function coachMemory() {
   const panel = openSheet(working("Loading what your coach knows"), "Cancel");
@@ -2183,7 +2183,7 @@ function drawWeekCard(w, withWeight) {
     x.fillStyle = "#FFFFFF"; x.fillText(v, L, y);
     x.fillStyle = W(0.6); x.font = `400 40px ${F}`; x.fillText(l, L, y + 70);
   });
-  w.dots.forEach((on, i) => { x.fillStyle = on ? "#4CC38A" : W(0.2); x.beginPath(); x.arc(L + 28 + i * 124, 1640, 28, 0, Math.PI * 2); x.fill(); });
+  w.dots.forEach((on, i) => { x.fillStyle = on ? "#F2A65A" : W(0.2); x.beginPath(); x.arc(L + 28 + i * 124, 1640, 28, 0, Math.PI * 2); x.fill(); });
   x.fillStyle = W(0.4); x.font = `400 36px ${F}`; x.fillText("Made with Sately", L, 1800);
   return c.toDataURL("image/png");
 }
