@@ -54,6 +54,8 @@ for name in sorted(f[:-4] for f in os.listdir(OUT) if f.endswith(".mp4")):
 
 print(json.dumps(res, indent=1))
 json.dump(res, open(os.path.join(OUT, "result.json"), "w"), indent=1)
+if "dark-first" not in res:
+    print("dark-first launch was not recorded"); sys.exit(1)
 if fails:
     print("FLASH in:", ", ".join(fails)); sys.exit(1)
 print("No background flash in", len(res), "launches")
