@@ -28,6 +28,7 @@ async function fetchActive(userId: string): Promise<boolean> {
 
 /** Refreshes the cached status when it is stale (or when force is set, e.g. right after a purchase). */
 export async function isSubscribed(u: CurrentUser, force = false): Promise<boolean> {
+  if (u.reviewAccess) return true; // the App Review account (lib/review.ts)
   if (!subscriptionsEnabled()) {
     // Local dev and the QA gate run without RevenueCat. Production never unlocks everyone because a key is missing.
     if (process.env.VERCEL_ENV === "production") { console.error("REVENUECAT_SECRET_KEY missing in production: treating as not subscribed"); return false; }

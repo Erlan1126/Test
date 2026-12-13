@@ -7,7 +7,7 @@ export async function scoreboard() {
   const [acc] = await q<{ signups_total: number; set_up_total: number; paying_total: number; signups_7d: number }>(
     `select count(*)::int as signups_total, count(*) filter (where medication <> '')::int as set_up_total,
             count(*) filter (where subscription_status = 'active')::int as paying_total,
-            count(*) filter (where created_at > now() - interval '7 days')::int as signups_7d from users`);
+            count(*) filter (where created_at > now() - interval '7 days')::int as signups_7d from users where not review_access`);
   const [tr] = await q<{ n: number }>(
     `select count(distinct anon_id)::int as n from events where name = 'purchase_done' and props->>'trial' = 'true'`);
   const rows = await q<{ name: string; n: number }>(
@@ -18,7 +18,7 @@ export async function scoreboard() {
     `with act as (
        select user_id, created_at::date as d from meals union select user_id, created_at::date from logs
        union select user_id, created_at::date from events where user_id is not null
-     ), u as (select id, created_at::date as d0 from users where created_at > now() - interval '30 days')
+     ), u as (select id, created_at::date as d0 from users where created_at > now() - interval '30 days' and not review_access)
      select count(*) filter (where u.d0 <= current_date - 1)::int as d1_base,
             count(*) filter (where u.d0 <= current_date - 1 and exists (select 1 from act where act.user_id = u.id and act.d = u.d0 + 1))::int as d1,
             count(*) filter (where u.d0 <= current_date - 7)::int as d7_base,

@@ -143,3 +143,22 @@ test("Sign in with Apple: only a token Apple signed for this app, unexpired, wit
   await bad(make(good, "k2"));
   await bad(make(good, "k1", generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey));
 });
+
+test("App Review account: two believable weeks that pass the same checks as real logs", async () => {
+  const { sampleData, minusDays, REVIEW_DAYS } = await import("../lib/review.ts");
+  const { LogInput } = await import("../lib/nutrition.ts");
+  const today = "2026-12-29";
+  const a = sampleData(today), b = sampleData(today);
+  assert.deepEqual(a, b); // deterministic
+  const days = new Set(a.meals.map((m) => m.day));
+  assert.equal(days.size, REVIEW_DAYS);
+  assert.ok(days.has(today) && days.has(minusDays(today, REVIEW_DAYS - 1)) && !days.has(minusDays(today, REVIEW_DAYS)));
+  assert.equal(minusDays("2027-03-01", 1), "2027-02-28");
+  for (const l of a.logs) assert.ok(LogInput.safeParse({ kind: l.kind, day: l.day, amount: l.amount, label: l.label }).success, JSON.stringify(l));
+  assert.ok(a.logs.filter((l) => l.kind === "shot").length >= 2);
+  const protein = (d: string) => a.meals.filter((m) => m.day === d).reduce((s, m) => s + m.protein_g, 0);
+  assert.ok(protein(today) < 110, "today is only half done");
+  assert.ok(protein(minusDays(today, 1)) >= 80);
+  const w = a.logs.filter((l) => l.kind === "weight").map((l) => l.amount);
+  assert.ok(w.length >= 4 && w[0] > w[w.length - 1], "weight trends gently down");
+});

@@ -5,6 +5,7 @@ import { q } from "@/lib/db.ts";
 import { requireAdmin } from "@/lib/admin.ts";
 import { handle } from "@/lib/http.ts";
 import { dump, seal, open } from "@/lib/backup.ts";
+import { resetReviewAccount } from "@/lib/review.ts";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -32,5 +33,9 @@ export const GET = handle(async () => {
   const old = blobs.map((x) => x.pathname).sort().reverse().slice(KEEP);
   if (old.length) await del(old);
   console.log(`backup ok ${path}`, b.counts);
+
+  // Keep the App Review account's sample data current (no-op until it exists). Never fails the backup.
+  try { const r = await resetReviewAccount(null); if (r) console.log("[review] data refreshed", r.to); }
+  catch (e) { console.error("[review] refresh failed", e); }
   return { ok: true, path, counts: b.counts, kept: Math.min(blobs.length, KEEP) };
 });

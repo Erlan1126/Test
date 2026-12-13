@@ -10,6 +10,8 @@ export type CurrentUser = {
   id: string; email: string; name: string; medication: string;
   proteinGoal: number; fiberGoal: number; waterGoal: number;
   subscriptionStatus: string; subscriptionCheckedAt: Date | null; freeChecksLeft: number;
+  /** The App Review account only (lib/review.ts): Pro without a purchase. */
+  reviewAccess?: boolean;
 };
 
 export async function startSession(userId: string): Promise<string> {
@@ -30,14 +32,14 @@ export async function endSession() {
   if (token) await q("delete from sessions where id = $1", [sha256(token)]);
 }
 
-type Row = { id: string; email: string; name: string; medication: string; protein_goal: number; fiber_goal: number; water_goal: number; subscription_status: string; subscription_checked_at: Date | null; free_checks_left: number };
+type Row = { id: string; email: string; name: string; medication: string; protein_goal: number; fiber_goal: number; water_goal: number; subscription_status: string; subscription_checked_at: Date | null; free_checks_left: number; review_access: boolean };
 
 export async function currentUser(): Promise<CurrentUser | null> {
   const token = await bearer();
   if (!token) return null;
   const rows = await q<Row>(
     `select u.id, u.email, u.name, u.medication, u.protein_goal, u.fiber_goal, u.water_goal,
-            u.subscription_status, u.subscription_checked_at, u.free_checks_left
+            u.subscription_status, u.subscription_checked_at, u.free_checks_left, u.review_access
        from sessions s join users u on u.id = s.user_id
       where s.id = $1 and s.expires_at > now()`,
     [sha256(token)],
@@ -50,6 +52,7 @@ export async function currentUser(): Promise<CurrentUser | null> {
     subscriptionStatus: r.subscription_status,
     subscriptionCheckedAt: r.subscription_checked_at ? new Date(r.subscription_checked_at) : null,
     freeChecksLeft: r.free_checks_left,
+    reviewAccess: r.review_access === true,
   };
 }
 
