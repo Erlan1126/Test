@@ -65,7 +65,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <div>
             <span className="when">{state.preorder ? "Pre-order now. Out on iPhone January 12, 2027" : "Coming to iPhone, January 2027"}</span>
             <h1>Keep the muscle.<br /><em>Keep the results.</em></h1>
-            <p className="lede">A calm meal coach for GLP-1 medicines. Snap a meal to see its protein, ask your coach what to eat, and get through the rough days after your shot.</p>
+            <p className="lede">A calm meal coach for GLP-1 medicines. Snap a meal to see its protein, ask your AI coach what to eat, and get through the rough days after your shot.</p>
             <Join source="hero" state={state} />
             {open && <p className="fine">One email when {BRAND} is ready, plus launch pricing. No spam.</p>}
           </div>
@@ -97,8 +97,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section className="coachwrap">
           <div className="coach">
             <div>
-              <h2>Ask your <em>coach</em>.</h2>
+              <h2>Ask your <em>AI coach</em>.</h2>
               <p>Not sure what to eat? Ask. Had dinner already? Just tell it, and the coach logs it for you. It knows your protein target and how you feel today.</p>
+              <p className="fine">Sately&apos;s coach is AI, not a person or a medical professional.</p>
               <ul>
                 <li>&ldquo;What should I have for dinner?&rdquo;</li>
                 <li>&ldquo;I had grilled salmon with quinoa.&rdquo;</li>
@@ -113,7 +114,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section className="price">
           <div>
             <h2>Simple pricing.</h2>
-            <p>Free to download and start. Pro unlocks unlimited photo checks and more time with the coach. Every plan starts with a free week.</p>
+            <p>Free to download and start. Pro unlocks unlimited photo checks and more time with the AI coach. Every plan starts with a free week.</p>
             <div className="cards">
               <div className="pcard"><span className="tag">Best value</span><b>$49.99 / year</b><span className="src">About $4.17 a month</span></div>
               <div className="pcard"><span className="tag" /><b>$9.99 / month</b><span className="src">Cancel anytime</span></div>
@@ -122,6 +123,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <dl>
             <dt>Which medicines does it work with?</dt>
             <dd>Any GLP-1 or GIP/GLP-1 medicine, like semaglutide or tirzepatide, weekly shots or daily pills.</dd>
+            <dt>Is the coach a real person?</dt>
+            <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd>
             <dt>Is this medical advice?</dt>
             <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan.</dd>
             <dt>What happens to my data?</dt>
