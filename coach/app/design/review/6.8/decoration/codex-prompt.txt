@@ -1,0 +1,5 @@
+You are a senior iOS product designer (Apple, Oura, Things 3 level). UI craft check for Sately (calm GLP-1 meal coach, warm minimal: cream/ink, one sunrise amber, no emoji, nothing childish; the app icon is a porcelain bowl in front of a sun rising over a horizon).
+
+The owner says the lone sun/moon orb on the right of the Today header looks "small and empty". The board shows the current header (row "Now") and three options, each at day light, day dark, night light, night dark: 1 Horizon (soft two-layer hill line across the band bottom, the sun or moon sits on the horizon), 2 Day arc (a small dashed sun-path arc with the sun placed by time of day), 3 Big sun (a large soft orb cropped by the band edge and the card). The header text above is final.
+
+Give: which option to recommend and why (one paragraph), MUST fixes for that option with exact values, and one line on what's wrong with each of the others. Be concrete and brief.
