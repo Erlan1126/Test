@@ -1,0 +1,137 @@
+// Sately 1.0 first-launch logo reveal (design spec 19, coach/app/design/specs/19-launch-reveal.md, QA section):
+// shows once, a tap skips it, Reduce Motion is still and short, the logo and the welcome screen never share a
+// frame, it never waits on the network, and screenshot runs (?demo) never see it.
+import { test, expect } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+test.use({ qa: { intro: true } });
+
+// Watch the reveal from inside the page, before the app's own inline script runs: when #intro leaves the DOM
+// (performance.now, ms since navigation) and every animation frame where the centred logo and the welcome
+// screen are both visible.
+async function watch(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as any; w.__rv = { removed: -1, both: 0, frames: 0, sawIntro: false };
+    const tick = () => {
+      const el = document.getElementById("intro");
+      const main = document.querySelector("main");
+      if (el) {
+        w.__rv.sawIntro = true;
+        const mark = el.querySelector(".intro-mark") as HTMLElement | null;
+        const markOn = !!mark && +getComputedStyle(mark).opacity > 0.05 && getComputedStyle(el).visibility !== "hidden";
+        const mainOn = !!main && +getComputedStyle(main).opacity > 0.05;
+        w.__rv.frames++; if (markOn && mainOn) w.__rv.both++;
+      } else if (w.__rv.sawIntro && w.__rv.removed < 0) w.__rv.removed = performance.now();
+      if (w.__rv.removed < 0 && performance.now() < 6000) requestAnimationFrame(tick);
+    };
+    // sawIntro means the reveal was painted: the markup is always parsed, then removed before first paint when seen.
+    requestAnimationFrame(tick);
+    new MutationObserver(() => {
+      if (w.__rv.sawIntro && w.__rv.removed < 0 && !document.getElementById("intro")) w.__rv.removed = performance.now();
+    }).observe(document, { childList: true, subtree: true });
+  });
+}
+const rv = (page: Page) => page.evaluate(() => (window as any).__rv as { removed: number; both: number; frames: number; sawIntro: boolean });
+const welcome = (page: Page) => page.getByRole("button", { name: /get started|create account|sign up/i }).first();
+
+test("first launch shows the reveal once, then the welcome screen; the next launch only fades in", async ({ app: page }) => {
+  await watch(page);
+  await page.goto("/");
+  const intro = page.locator("#intro");
+  await expect(intro, "the reveal is on screen at first launch").toHaveCount(1);
+  await expect(intro).toHaveAttribute("aria-hidden", "true");
+  await expect(intro.locator(".intro-mark svg"), "the icon art").toHaveCount(1);
+  await expect(intro.locator(".intro-wm"), "the wordmark").toHaveCount(1);
+  await expect(intro).toHaveCount(0, { timeout: 4000 });
+  const r = await rv(page);
+  expect(r.removed, "the reveal ends on its own (about 1.4 s, fallback 1.7 s)").toBeGreaterThan(1100);
+  expect(r.removed).toBeLessThan(2300);
+  expect(r.both, "frames with the centred logo and the welcome screen both visible").toBe(0);
+  await expect(welcome(page), "the welcome screen is usable after the reveal").toBeVisible();
+  await expect.poll(() => page.locator("main").evaluate((m) => +getComputedStyle(m).opacity)).toBeGreaterThan(0.99);
+  expect(await page.evaluate(() => localStorage.getItem("introSeen"))).toBe("1");
+
+  await page.reload();
+  expect(await page.evaluate(() => (window as any).__rv.sawIntro), "the reveal never plays a second time").toBe(false);
+  await expect(page.locator("#intro")).toHaveCount(0);
+  await expect(welcome(page)).toBeVisible();
+});
+
+test("a tap during the reveal skips it within 0.2 s, and the welcome screen takes the tap's place", async ({ app: page }) => {
+  await watch(page);
+  await page.goto("/");
+  await expect(page.locator("#intro")).toHaveCount(1);
+  await page.waitForTimeout(350);
+  const tapAt = await page.evaluate(() => performance.now());
+  await page.mouse.click(200, 400);
+  await expect(page.locator("#intro")).toHaveCount(0, { timeout: 1500 });
+  const r = await rv(page);
+  expect(r.removed - tapAt, "ms from tap to the reveal leaving").toBeLessThan(450);
+  expect(r.removed, "it left early, not at its normal end").toBeLessThan(1100);
+  expect(r.both).toBe(0);
+  await expect(welcome(page)).toBeVisible();
+});
+
+test("a tap late in the reveal (after 1.2 s) is ignored and the reveal ends normally", async ({ app: page }) => {
+  await watch(page);
+  await page.goto("/");
+  // The app times the 1.2 s from its own script start, which comes just before the overlay's animations start:
+  // wait on the overlay's own clock (its intro-end timer) so the tap is surely late, then tap in the last ~0.1 s.
+  const late = await page.waitForFunction(() => {
+    const el = document.getElementById("intro"); if (!el) return "gone";
+    const a = el.getAnimations().find((x) => (x as CSSAnimation).animationName === "intro-end");
+    return a && Number(a.currentTime) > 1250 ? "late" : false;
+  }, null, { timeout: 3000, polling: "raf" }).then((h) => h.jsonValue()).catch(() => "gone");
+  if (late === "late") {
+    await page.evaluate(() => document.getElementById("intro")?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
+    expect(await page.locator("#intro.out").count(), "a late tap does not start the skip").toBe(0);
+  }
+  await expect(page.locator("#intro")).toHaveCount(0, { timeout: 3000 });
+  expect((await rv(page)).both).toBe(0);
+});
+
+test.describe("Reduce Motion", () => {
+  test.use({ reducedMotion: "reduce" });
+  test("the lockup is still and complete, and gone by 0.6 s with nothing left on screen", async ({ app: page }) => {
+    await watch(page);
+    await page.goto("/");
+    const intro = page.locator("#intro");
+    if (await intro.count()) {
+      const still = await page.evaluate(() => {
+        const sun = document.querySelector(".intro-sun") as Element | null;
+        const mark = document.querySelector(".intro-mark") as HTMLElement | null;
+        return { sun: sun ? getComputedStyle(sun).transform : "gone", mark: mark ? getComputedStyle(mark).transform : "gone" };
+      });
+      expect(["none", "gone"], "the sun is already risen (no slide)").toContain(still.sun === "matrix(1, 0, 0, 1, 0, 0)" ? "none" : still.sun);
+      expect(["none", "gone"], "the icon is full size (no scale)").toContain(still.mark === "matrix(1, 0, 0, 1, 0, 0)" ? "none" : still.mark);
+    }
+    await expect(intro).toHaveCount(0, { timeout: 2000 });
+    const r = await rv(page);
+    expect(r.removed, "ms until the reveal is gone under Reduce Motion (spec: 0.55 s)").toBeLessThan(800);
+    expect(r.both).toBe(0);
+    await expect(welcome(page)).toBeVisible();
+  });
+});
+
+test("no network on first launch: the reveal keeps its timing and never sticks", async ({ app: page }) => {
+  await watch(page);
+  await page.route(/\/api\//, (route) => route.abort("internetdisconnected"));
+  await page.goto("/");
+  await expect(page.locator("#intro")).toHaveCount(1);
+  await expect(page.locator("#intro")).toHaveCount(0, { timeout: 4000 });
+  const r = await rv(page);
+  expect(r.removed).toBeLessThan(2300);
+  expect(r.both).toBe(0);
+  await expect(welcome(page)).toBeVisible();
+});
+
+test("screenshot runs (?demo) never show the reveal, unless ?intro=1 asks for it", async ({ app: page }) => {
+  await watch(page);
+  await page.goto("/?demo");
+  await expect(page.locator("#screen")).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__rv.sawIntro), "?demo shows no reveal").toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem("introSeen")), "?demo does not use up the first launch").toBeNull();
+  await page.goto("/?demo&intro=1");
+  await expect(page.locator("#intro")).toHaveCount(1);
+  await expect(page.locator("#intro")).toHaveCount(0, { timeout: 4000 });
+});

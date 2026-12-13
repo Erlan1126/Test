@@ -9,7 +9,7 @@ const OFF = JSON.parse(readFileSync(new URL("../fixtures/openfoodfacts.json", im
 export const SERVER = `http://localhost:${process.env.QA_SERVER_PORT || 3100}`;
 export const STUB = "http://127.0.0.1:4010";
 
-export type QaInit = Partial<{ camera: string; barcode: string | null; offerings: string; introEligible: boolean; purchase: string; notifications: string; health: boolean; speech: string; apple: unknown }>;
+export type QaInit = Partial<{ camera: string; barcode: string | null; offerings: string; introEligible: boolean; purchase: string; notifications: string; health: boolean; speech: string; apple: unknown; intro: boolean }>;
 type Problems = { errors: string[]; external: string[]; serverErrors: string[] };
 
 export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
@@ -18,6 +18,9 @@ export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
   app: async ({ page, qa, problems }, use, testInfo) => {
     await page.addInitScript((init) => { (window as any).__qaInit = init; }, qa);
     await page.addInitScript(SHIM);
+    // The first-launch logo reveal (spec 19) plays once per install. Journeys start from a fresh install, so
+    // mark it seen unless a test asks for it (qa.intro): only e2e/launch-reveal.spec.ts tests the reveal itself.
+    if (!qa.intro) await page.addInitScript(() => { try { localStorage.setItem("introSeen", "1"); } catch {} });
     // Seal the network: the app may only talk to the local server. Open Food Facts gets fixtures.
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
