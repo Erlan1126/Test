@@ -27,7 +27,7 @@ APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
 
 # Run it with the runner's default Xcode and the iOS runtime that matches it: a newer runtime driven by
 # mismatched tools hangs in simctl boot (lesson L19, same as the iPhone check).
-sudo xcode-select -s "$DEFAULT_XC"; xcodebuild -version | head -1
+sudo xcode-select -s "$DEFAULT_XC"; xcodebuild -version
 SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
 RT=$(xcrun simctl list runtimes -j | SDK="$SDK" python3 -c "import json,sys,os; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; m=[x for x in r if x['version'].startswith(os.environ['SDK'])]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print((m or r)[-1]['identifier'])")
 DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if 'iPhone-16e' in x['identifier'] or 'iPhone-17-Pro' in x['identifier']]; print(sorted(d)[0])")
