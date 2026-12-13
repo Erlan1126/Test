@@ -120,3 +120,26 @@ test("AI consent: off always refuses; unknown (pre-6.8 app) allowed unless stric
   assert.equal(consentAllows(null, true), false);
 });
 
+
+test("Sign in with Apple: only a token Apple signed for this app, unexpired, with the right nonce", async () => {
+  const { generateKeyPairSync, sign, createHash } = await import("node:crypto");
+  const { verifyAppleToken } = await import("../lib/apple.ts");
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const keys = [{ ...publicKey.export({ format: "jwk" }), kid: "k1" }];
+  const now = Date.parse("2026-12-13T12:00:00Z");
+  const make = (claims: object, kid = "k1", key = privateKey) => {
+    const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const head = `${enc({ alg: "RS256", kid })}.${enc(claims)}`;
+    return `${head}.${sign("RSA-SHA256", Buffer.from(head), key).toString("base64url")}`;
+  };
+  const good = { iss: "https://appleid.apple.com", aud: "com.erlenco.sately", sub: "001.abc", email: "a@b.com", email_verified: "true",
+    exp: now / 1000 + 600, iat: now / 1000, nonce: createHash("sha256").update("n1").digest("hex") };
+  assert.equal((await verifyAppleToken(make(good), { keys, now, nonce: "n1" })).sub, "001.abc");
+  const bad = async (t: string, o = {}) => assert.rejects(verifyAppleToken(t, { keys, now, ...o }));
+  await bad(make({ ...good, aud: "com.other.app" }));
+  await bad(make({ ...good, iss: "https://evil.example" }));
+  await bad(make({ ...good, exp: now / 1000 - 1 }));
+  await bad(make(good), { nonce: "other" });
+  await bad(make(good, "k2"));
+  await bad(make(good, "k1", generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey));
+});
