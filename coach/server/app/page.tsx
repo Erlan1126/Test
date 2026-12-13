@@ -120,14 +120,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <div>
             <h2>Simple pricing</h2>
             <p><b>Free:</b> log meals, shots, water and weight, 3 photo estimates to try, and 3 coach messages a day.</p>
-            <p><b>Pro:</b> unlimited photo estimates and up to 20 coach messages a day.</p>
+            <p><b>Pro:</b> plan your week. A full Monday note from your AI coach, a gentle plan for the days after each shot, a coach that remembers what works for you with up to 20 messages a day, and unlimited photo estimates.</p>
           </div>
           <div>
             <div className="cards">
-              <div className="pcard"><span className="tag">Yearly &middot; Save 58%</span><b>$49.99 / year</b><span className="src">About $4.17 a month</span></div>
+              <div className="pcard"><span className="tag">Yearly &middot; Save 58%</span><b>$49.99 / year</b><span className="src">7 days free, then about $4.17 a month</span></div>
               <div className="pcard"><span className="tag">Monthly</span><b>$9.99 / month</b><span className="src">Cancel anytime</span></div>
             </div>
-            <p className="terms">7 days free for eligible new subscribers, then the plan you pick. Renews automatically until you cancel in your iPhone&apos;s Settings, at least 24 hours before renewal.</p>
+            <p className="terms">The 7-day free trial is for eligible new subscribers on the yearly plan. Renews automatically until you cancel in your iPhone&apos;s Settings, at least 24 hours before renewal.</p>
           </div>
         </section>
 
@@ -137,7 +137,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <div className="col">
               <div><dt>Which medicines is it for?</dt> <dd>People taking GLP&#8209;1 or GIP/GLP&#8209;1 medicines, like semaglutide or tirzepatide, as weekly shots or daily pills. It tracks food and habits; it doesn&apos;t change how your medicine works.</dd></div>
               <div><dt>Is the coach a real person?</dt> <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd></div>
-              <div><dt>What&apos;s free?</dt> <dd>Logging meals, shots, water and weight is free, with 3 photo estimates to try and 3 coach messages a day. Pro adds unlimited photo estimates and up to 20 coach messages a day.</dd></div>
+              <div><dt>What&apos;s free?</dt> <dd>Logging meals, shots, water and weight is free, with 3 photo estimates to try and 3 coach messages a day. Your export and doctor summary are always free. Pro adds the full Monday note, a plan for the days after each shot, coach memory, unlimited photo estimates and up to 20 coach messages a day.</dd></div>
             </div>
             <div className="col">
               <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan. Can&apos;t keep fluids down? Call your doctor.</dd></div>
