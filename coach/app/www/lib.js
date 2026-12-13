@@ -634,7 +634,10 @@ export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen 
   const greet = first ? `${hello}, ${first}` : hello;
   // Spec 14: the line always leads with protein left (the reason people open the app), then one bit of context.
   const left = Math.max(0, Math.ceil((goal || 0) - (protein || 0)));
-  const head = goal > 0 ? (left > 0 ? `<b>${left} g</b> protein to go` : "Protein goal reached") : "";
+  // Spec 17 §5: once the goal is met the line is a small drawn check and "Protein goal reached." (nothing after it).
+  const GOAL = `<span class="goal-line"><svg class="goal-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>Protein goal reached.</span>`;
+  if (goal > 0 && left <= 0) return { tod, sunX, sunY, greet, line: GOAL };
+  const head = goal > 0 ? `<b>${left} g</b> protein to go` : "";
   const ctx = !pill && weekDay > 0 ? `Day ${weekDay} of your shot week` : pill && pillDay > 0 ? `Day ${pillDay} on ${esc(medication)}` : !anyLogged ? "Your first week" : "";
   // Gentle day is already the pill above, so the line doesn't repeat it (spec 16 §1).
   const line = gentle ? head : [head, ctx].filter(Boolean).join(" · ");
@@ -672,3 +675,14 @@ export function tagFood(x) {
   if (first.length > 1 && first === first.toUpperCase()) return s;
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
+
+// ---- Sately 6.7: motion craft (spec 17) ----
+/** The confirmation toast after a quick log: food name, middle dot, amount. No portion prefix, no full stop. */
+export function loggedLine(name, protein) {
+  const n = String(name || "").replace(/^[½¼¾\d.]+\s*×\s*/, "").trim() || "Meal";
+  return `${n} · +${Math.round(Number(protein) || 0)} g`;
+}
+/** True when this log takes protein from below the goal to the goal or past it (success haptic, no log haptic). */
+export const reachesGoal = (before, add, goal) => Number(goal) > 0 && Number(before) < Number(goal) && Number(before) + Number(add) >= Number(goal);
+/** Where a count animation starts: the number on screen if one is running, else where it was. Never restarts at 0. */
+export const countFrom = (shown, last, to) => (Number.isFinite(shown) ? shown : Number.isFinite(last) ? last : to);

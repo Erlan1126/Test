@@ -4,7 +4,7 @@ import { tagFood,
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
-  PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory,
+  PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom,
 } from "./lib.js";
 
 const CFG = window.APP_CONFIG;
@@ -58,23 +58,47 @@ const ic = (name, cls = "") => `<svg class="i${cls ? ` ${cls}` : ""}" aria-hidde
 /** The 56px accent circle that anchors a sheet, in place of a picture. */
 const anchor = (name) => `<div class="anchor">${ic(name, "lg")}</div>`;
 let toastTimer;
-/** A toast; with {undo} it carries an Undo button and stays 5 s (a press on it pauses the timer). Spec 10 §3. */
+/** A toast; with {undo} it carries an Undo button. Spec 17 §3: one row, 3 s (4 s with Undo, paused while touched).
+ * It never rises over a sheet that is still leaving: it waits until the sheet has gone, plus 120 ms. With {swap}, a toast
+ * that is already up keeps its place and only its text changes (a second quick log doesn't animate in again). */
+let toastWait = null;
 function toast(msg, icon, opts = {}) {
-  const t = $("#toast"); t.innerHTML = `${icon ? ic(icon) : ""}<span>${esc(msg)}</span>${opts.undo ? `<button class="undo">Undo</button>` : ""}`; t.hidden = false;
-  t.classList.remove("in"); void t.offsetWidth; t.classList.add("in");
-  const ms = opts.ms || (opts.undo ? 5000 : 2200);
+  clearTimeout(toastWait);
+  const left = sheetGoneAt - Date.now();
+  if (left > 0) { toastWait = setTimeout(() => toast(msg, icon, opts), left + 120); return; }
+  const t = $("#toast"), up = !t.hidden && opts.swap;
+  t.innerHTML = `${icon ? ic(icon) : ""}<span>${esc(msg)}</span>${opts.undo ? `<button class="undo">Undo</button>` : ""}`; t.hidden = false;
+  if (!up) { t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); }
+  const ms = opts.ms || (opts.undo ? 4000 : 3000);
   const arm = (d) => { clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), d); };
   arm(ms);
   t.onpointerdown = opts.undo ? () => clearTimeout(toastTimer) : null;
   t.onpointerup = opts.undo ? () => arm(2500) : null;
+  // Swipe down to dismiss (spec 17 §3).
+  let y0 = null;
+  t.addEventListener("pointerdown", (e) => { y0 = e.clientY; }, { once: true });
+  t.onpointermove = (e) => { if (y0 != null && e.clientY - y0 > 24) { y0 = null; clearTimeout(toastTimer); t.hidden = true; } };
   const u = t.querySelector(".undo");
   if (u) u.onclick = async () => {
     u.disabled = true;
+    // Undo wins: pending choreography stops and the prior total comes back without replaying the count.
+    clearTimeout(toastWait); state.still = true;
     try { await opts.undo(); tap("LIGHT"); toast("Removed", "", { ms: 1500 }); } catch (e) { fail(e.message); }
   };
 }
 /** Undo for a one-tap log: removes exactly the items it created, then redraws. */
 const undoOf = (path, ...rs) => async () => { for (const r of rs.flat()) if (r?.id != null) await removeItem(path, r.id); render(); };
+/** Wrong input (spec 17 §6): the value stays, one short shake, a rose outline and a reason that stays; error haptic.
+ * The next keystroke clears it. */
+function fieldErr(input, msg) {
+  const w = input.parentElement, id = `${input.id}-err`;
+  w.querySelector(".field-err")?.remove();
+  const e = document.createElement("span"); e.className = "field-err"; e.id = id; e.textContent = msg; w.appendChild(e);
+  input.classList.add("bad"); input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", id);
+  if (!reduceMotion()) { w.classList.remove("shake"); void w.offsetWidth; w.classList.add("shake"); }
+  notify("ERROR"); input.focus();
+  input.addEventListener("input", () => { input.classList.remove("bad"); input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); e.remove(); w.classList.remove("shake"); }, { once: true });
+}
 /** A failure: a warning haptic and the message. */
 const fail = (msg) => { notify("WARNING"); toast(msg || "Something went wrong.", "alert"); };
 /** Confirms a save, and says plainly when it is waiting on the phone for a connection. */
@@ -89,7 +113,7 @@ function repeatSaved(r, key, add, fmt, path) {
   // The Undo covers the whole run of repeat taps ("24 oz added" undoes all three glasses).
   return saved(r, msg, path ? undoOf(path, lastRepeat.rs.slice()) : null);
 }
-const saved = (r, msg, undo) => (r?.local ? toast(`${msg} Saved on this phone. Syncs when you're online.`, "cloud-off", { undo }) : toast(msg, "check", { undo }));
+const saved = (r, msg, undo) => (r?.local ? toast(`${msg} Saved on this phone. Syncs when you're online.`, "cloud-off", { undo }) : toast(msg, "check", { undo, swap: true }));
 const cap1 = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 const longDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 const shortDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -102,14 +126,42 @@ function dayTitle(day) {
 }
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Numbers count up to their value once, so a new total feels earned. */
+// The protein number on screen while it counts, so a second quick log retargets from there (spec 17 §3).
+let shownProtein = NaN;
 function countUp(root = document) {
   if (reduceMotion()) return;
   root.querySelectorAll("[data-count]").forEach((el) => {
     const to = +el.dataset.count, from = +(el.dataset.from || 0), t0 = performance.now(), dec = String(el.dataset.count).includes(".") ? 1 : 0;
+    const ring = !!el.closest(".ring");
     if (!isFinite(to) || to === from) return;
-    const step = (t) => { const k = Math.min(1, (t - t0) / 650), e = 1 - Math.pow(1 - k, 3); el.textContent = (from + (to - from) * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); };
+    const step = (t) => {
+      if (!el.isConnected) return;
+      const k = Math.min(1, (t - t0) / 500), e = 1 - Math.pow(1 - k, 3), v = from + (to - from) * e;
+      el.textContent = v.toFixed(dec); if (ring) shownProtein = k < 1 ? v : NaN;
+      if (k < 1) requestAnimationFrame(step);
+    };
     requestAnimationFrame(step);
   });
+}
+/** VoiceOver hears the final total once, never the digits in between (spec 17). */
+function say(text) {
+  let r = $("#sr-live");
+  if (!r) { r = document.createElement("div"); r.id = "sr-live"; r.className = "sr-only"; r.setAttribute("aria-live", "polite"); document.body.appendChild(r); }
+  r.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
+  r.textContent = ""; setTimeout(() => { r.textContent = text; }, 60);
+}
+/** The light log haptic, unless this log reaches the protein goal: then the goal's success haptic plays alone. */
+let lastGoal = 0;
+function logTap(addProtein) {
+  if (state.tab === "today" && lastRingDay === state.day && reachesGoal(lastProtein ?? 0, addProtein, lastGoal)) return;
+  tap("LIGHT");
+}
+/** After a log from a sheet: scroll back to the ring as the sheet leaves; quiet re-render (no new cards) until the next visit. */
+function afterLog() {
+  // Cards stay exactly as they were on screen: none appears and none disappears during the confirmation.
+  if (!state.quiet) state.quietMeet = !!$(".meet");
+  state.quiet = true;
+  if (state.tab === "today" && window.scrollY > 0) window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
 }
 const skeleton = (n = 4) => `<div class="skel h"></div>${Array.from({ length: n }, (_, i) => `<div class="skel" style="height:${[150, 96, 120, 80][i % 4]}px"></div>`).join("")}`;
 
@@ -181,7 +233,8 @@ const guard = (fn) => async function (e) {
   const b = e?.type === "submit" ? e.submitter || e.currentTarget?.querySelector("button[type=submit], button.big") : e?.currentTarget;
   if (b?.dataset.busy) return;
   if (b) { b.dataset.busy = "1"; b.disabled = true; b.setAttribute("aria-busy", "true"); }
-  try { return await fn.call(this, e); } finally { if (b) { delete b.dataset.busy; b.disabled = false; b.removeAttribute("aria-busy"); } }
+  const slow = b && setTimeout(() => { if (b.dataset.busy) b.dataset.slow = "1"; }, 200); // spec 17 §3: spinner after 200 ms
+  try { return await fn.call(this, e); } finally { clearTimeout(slow); if (b) { delete b.dataset.busy; delete b.dataset.slow; b.disabled = false; b.removeAttribute("aria-busy"); } }
 };
 /** POST a log or a one-tap meal. If it can't reach the server it is kept on the phone and sent later. */
 async function send(path, body0) {
@@ -512,7 +565,7 @@ function howLevels() {
 
 // ---------- sheet ----------
 // Bottom sheets are real dialogs: named, focus moves in and comes back, the page behind is inert, Escape closes.
-let sheetReturn = null, sheetTimer = null;
+let sheetReturn = null, sheetTimer = null, sheetGoneAt = 0;
 // For sheets the app opens on its own (milestones, the survey): they wait for a calm moment.
 let lastSheetClose = 0, lastTouch = 0;
 document.addEventListener("pointerdown", () => { lastTouch = Date.now(); }, true);
@@ -522,7 +575,7 @@ const calmOnToday = () => $("#sheet").hidden && state.tab === "today" && Date.no
 const sheetBar = (save) => `<div class="sheet-bar"><button type="button" class="round" data-close aria-label="Close">${ic("x")}</button>${save ? `<button type="submit" form="${save}" class="round ok" aria-label="Save">${ic("check")}</button>` : ""}</div>`;
 function openSheet(html, closeLabel = "Close", opts = {}) {
   const s = $("#sheet");
-  clearTimeout(sheetTimer); s.classList.remove("closing");
+  clearTimeout(sheetTimer); s.classList.remove("closing", "leaving"); sheetGoneAt = 0;
   clearTimeout(toastTimer); $("#toast").hidden = true;
   if (s.hidden) sheetReturn = document.activeElement;
   s.innerHTML = opts.bar ? `<div class="panel" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${sheetBar(opts.save)}${html}</div>`
@@ -553,10 +606,11 @@ function closeSheet(force) {
   if (sheetReturn?.isConnected) sheetReturn.focus({ preventScroll: true });
   sheetReturn = null;
   lastSheetClose = Date.now();
-  const hide = () => { s.hidden = true; s.innerHTML = ""; s.classList.remove("closing"); };
-  if (reduceMotion()) return hide();
-  s.classList.add("closing");
-  clearTimeout(sheetTimer); sheetTimer = setTimeout(hide, 240);
+  const hide = () => { s.hidden = true; s.innerHTML = ""; s.classList.remove("closing", "leaving"); };
+  // Spec 17 §2: the panel leaves in 260 ms on the sheet curve; the toast waits for it (sheetGoneAt).
+  const ms = reduceMotion() ? 180 : 260;
+  s.classList.add("closing", "leaving"); sheetGoneAt = Date.now() + ms;
+  clearTimeout(sheetTimer); sheetTimer = setTimeout(hide, ms);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
 
@@ -787,7 +841,7 @@ function render() {
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
   ({ today, coach, progress, settings })[state.tab]();
 }
-document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; select(); render(); }));
+document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; state.quiet = false; clearTimeout(toastWait); select(); render(); }));
 
 // ---------- Coach (Sately 6.6, spec 16 §2) ----------
 // The conversation lives on this phone, per account (never shared between accounts on one phone). The server gets
@@ -1009,13 +1063,18 @@ async function today() {
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
   const planShown = isToday && phase && phase !== "steady" && !gentle && !(focus && ["shot", "gentle", "rough"].includes(focus.key));
   const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}</span></p>` : "";
-  const perMealCap = isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? `<br>about ${Math.round(plan.max_protein_per_meal)} g a meal` : "";
+  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? `<br>about ${Math.round(plan.max_protein_per_meal)} g a meal` : "";
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
   // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
   const off = 100 - Math.min(100, pct * 100);
-  const bigMove = !reduceMotion() && lastRingDay === state.day && lastPct !== null && Math.abs(Math.min(1, pct) - Math.min(1, lastPct)) >= 0.1;
-  const fromOff = bigMove ? 100 - Math.min(100, lastPct * 100) : off;
-  const reached = isToday && pct >= 1 && lastRingDay === state.day && lastPct !== null && lastPct < 1;
+  const bigMove = !reduceMotion() && !state.still && lastRingDay === state.day && lastPct !== null && Math.abs(Math.min(1, pct) - Math.min(1, lastPct)) >= 0.1;
+  // Retarget from what is on screen: the arc's current offset and the number mid-count (spec 17 §3).
+  const liveOff = bigMove ? parseFloat(getComputedStyle(screen.querySelector(".ring .val") || document.body).strokeDashoffset) : NaN;
+  const fromOff = bigMove ? (Number.isFinite(liveOff) ? liveOff : 100 - Math.min(100, lastPct * 100)) : off;
+  const countStart = bigMove ? Math.round(countFrom(shownProtein, lastProtein, Math.round(t.protein_g))) : Math.round(t.protein_g);
+  // Goal reached plays once a day, guarded against re-renders (spec 17 §5).
+  const reached = isToday && pct >= 1 && lastRingDay === state.day && lastPct !== null && lastPct < 1 && state.goalDay !== state.day;
+  if (reached) state.goalDay = state.day;
   const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">One tap, no photo</span></div>
       <div class="scroller">${easyList.map((f, i) => `<button data-easy="${i}">${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
   { let book = state.prefs.book || {}; const before = book;
@@ -1053,7 +1112,8 @@ async function today() {
     weekDay: !pill() && !stopped() ? week.dayOfWeek : 0, pillDay: pill() && shots.length ? pillDays + 1 : 0, protein: t.protein_g, goal: g.protein,
     anyLogged: meals.length > 0 || shots.length > 0 || !!hist?.days.some((d) => d.protein_g > 0) });
   // First run (spec 16 §3): once, the first time Today shows after setup, one card introduces the coach.
-  const meetCard = isToday && !state.prefs.metCoach ? `<section class="card meet" aria-label="Meet your coach"><div class="presence sm" aria-hidden="true"></div>
+  // No card appears during a confirmation: after a log the re-render stays quiet until the next visit (spec 17).
+  const meetCard = isToday && !state.prefs.metCoach && (!state.quiet || state.quietMeet) ? `<section class="card meet" aria-label="Meet your coach"><div class="presence sm" aria-hidden="true"></div>
     <div class="grow1"><b>Meet your coach</b><p class="muted">Ask what to eat, or tell it what you had and it logs it for you.</p></div>
     <button class="small" id="sayhi">Say hi</button><button class="icon" id="meetx" aria-label="Dismiss">${ic("x", "sm")}</button></section>` : "";
   const greetIn = isToday && state.greetIn ? " in" : "";
@@ -1075,7 +1135,7 @@ async function today() {
     <section class="hero-ring">
       <div class="ring" role="img" aria-label="${Math.round(t.protein_g)} of ${g.protein} grams of protein">
         <svg viewBox="0 0 184 184" aria-hidden="true"><circle class="track" cx="92" cy="92" r="80"/><circle class="val" cx="92" cy="92" r="80" pathLength="100" stroke-dasharray="100" style="stroke-dashoffset:${fromOff}${pct <= 0 ? ";opacity:0" : ""}"/></svg>
-        <div class="mid"><b data-count="${Math.round(t.protein_g)}" data-from="${bigMove ? lastProtein ?? Math.round(t.protein_g) : Math.round(t.protein_g)}">${Math.round(t.protein_g)}</b><span>of ${g.protein} g${perMealCap || " protein"}</span></div>
+        <div class="mid"><b data-count="${Math.round(t.protein_g)}" data-from="${countStart}">${Math.round(t.protein_g)}</b><span>of ${g.protein} g${pct >= 1 ? "" : perMealCap || " protein"}</span></div>
       </div>
       ${planLine}
       ${focus ? "" : `<p class="status">${esc(status)}</p>`}
@@ -1108,7 +1168,11 @@ async function today() {
   const ring = screen.querySelector(".ring .val");
   if (ring && fromOff !== off) requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = off; }));
   if (reached) notify("SUCCESS");
-  countUp(screen); lastProtein = Math.round(t.protein_g); lastPct = pct; lastRingDay = state.day;
+  const changed = lastRingDay === state.day && lastProtein !== null && lastProtein !== Math.round(t.protein_g);
+  if (changed) say(`${Math.round(t.protein_g)} of ${g.protein} grams of protein${pct >= 1 ? ". Protein goal reached." : ""}`);
+  // Entrance (spec 17 §1): cold launch and the first Today of each day only. The header stays; three blocks rise.
+  if (isToday && state.enterDay !== localDay()) { state.enterDay = localDay(); if (!reduceMotion()) { screen.classList.add("enter"); setTimeout(() => screen.classList.remove("enter"), 600); } }
+  countUp(screen); lastProtein = Math.round(t.protein_g); lastPct = pct; lastRingDay = state.day; lastGoal = g.protein; state.still = false;
   $("#keep")?.addEventListener("click", keepPlan);
   $("#prev").onclick = () => { state.day = addDays(state.day, -1); today(); };
   $("#next").onclick = () => { if (!isToday) { state.day = addDays(state.day, 1); today(); } };
@@ -1212,7 +1276,7 @@ function qtySheet(f, src) {
     go.textContent = `Log ${p.protein_g} g protein`;
     panel.querySelectorAll("[data-p]").forEach((b) => { const on = +b.dataset.p === mult; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
   };
-  panel.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { mult = +b.dataset.p; tap(); paint(); }));
+  panel.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { mult = +b.dataset.p; select(); paint(); }));
   paint();
   // guard() locks the button while saving; the sheet's one client id stops a double log on retry.
   go.onclick = guard(async () => {
@@ -1220,8 +1284,8 @@ function qtySheet(f, src) {
     try {
       const r = await send("/meals", { day: state.day, quick: p, source: src === "usual" ? "usual" : "quick", client_id: cid });
       if (src === "usual") await savePrefs({ book: remember(state.prefs.book, f) });
-      noteSource(src); closeSheet(true); tap("MEDIUM");
-      saved(r, `${p.name}: +${p.protein_g} g protein.`, undoOf("/meals", [r]));
+      noteSource(src); logTap(p.protein_g); closeSheet(true); afterLog();
+      saved(r, loggedLine(f.name, p.protein_g), undoOf("/meals", [r]));
       today();
     } catch (e) { if (!e.quiet) fail(e.message); }
   });
@@ -1235,7 +1299,7 @@ function logUsual(u) {
 async function toggleUsual(name, btn) {
   const fav = !isStarred(state.prefs.book, name);
   await savePrefs({ book: starMeal(state.prefs.book, name, fav) });
-  if (btn) btn.innerHTML = fav ? `${ic("star-fill", "sm")}Pinned` : `${ic("star", "sm")}Pin to usuals`;
+  if (btn) btn.innerHTML = fav ? `${ic("star-fill", "sm swap-in")}Pinned` : `${ic("star", "sm swap-in")}Pin to usuals`;
   select(); toast(fav ? "Pinned to your usuals" : "Unpinned", fav ? "check" : "");
 }
 
@@ -1768,9 +1832,11 @@ function enterNumbers(pre = {}) {
     const name = String(f.name || "").trim(), num = (v) => (String(v ?? "").trim() === "" ? 0 : +v);
     const q = { name, protein_g: num(f.protein_g), fiber_g: num(f.fiber_g), calories: Math.round(num(f.calories)) };
     if (!name) return (err.textContent = "Give it a name, like \"Chicken salad\".");
-    if (String(f.protein_g ?? "").trim() === "" || !Number.isFinite(q.protein_g) || q.protein_g < 0 || q.protein_g > 300) return (err.textContent = "Protein should be between 0 and 300 g.");
-    if (!Number.isFinite(q.fiber_g) || q.fiber_g < 0 || q.fiber_g > 100) return (err.textContent = "Fiber should be between 0 and 100 g.");
-    if (!Number.isFinite(q.calories) || q.calories < 0 || q.calories > 5000) return (err.textContent = "Calories should be between 0 and 5000.");
+    const el = (id) => e.target.querySelector(id);
+    if (String(f.protein_g ?? "").trim() === "" || !Number.isFinite(q.protein_g)) return fieldErr(el("#np"), "Add the protein, even 0.");
+    if (q.protein_g < 0 || q.protein_g > 300) return fieldErr(el("#np"), q.protein_g < 0 ? "Can't be below 0." : "Up to 300 g.");
+    if (!Number.isFinite(q.fiber_g) || q.fiber_g < 0 || q.fiber_g > 100) return fieldErr(el("#nfb"), "Up to 100 g.");
+    if (!Number.isFinite(q.calories) || q.calories < 0 || q.calories > 5000) return fieldErr(el("#nc"), "Up to 5000.");
     // One entry above 80 g asks once (spec 16 §4): no blocking, no lecture.
     if (bigMeal(q.protein_g) && err.dataset.big !== String(q.protein_g)) {
       err.dataset.big = String(q.protein_g);
@@ -1783,8 +1849,8 @@ function enterNumbers(pre = {}) {
       const r = await send("/meals", { day: state.day, quick: q, source: "entered" });
       track("meal_logged", { source: "numbers" }); noteSource("numbers");
       await savePrefs({ book: remember(state.prefs.book, q) });
-      closeSheet(); tap("MEDIUM");
-      saved(r, `${name}: +${Math.round(q.protein_g)} g protein.`, undoOf("/meals", [r]));
+      logTap(q.protein_g); closeSheet(); afterLog();
+      saved(r, loggedLine(name, q.protein_g), undoOf("/meals", [r]));
       today();
     } catch (x) { if (!x.quiet) err.textContent = x.message; }
   }));
@@ -2627,6 +2693,7 @@ setInterval(() => {
 // Coming back to the app: send anything saved offline, and jump to a new day.
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState !== "visible" || !state.me) return;
+  state.quiet = false; // a new visit: cards held back after a log may show again
   if (state.outbox.length) { await sync(); state.hist = null; if (state.tab === "today") today(); }
   if (await healthPull()) render();
   if (state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }

@@ -141,7 +141,7 @@ test("skyBand: welcome band greeting, sun and line (spec 12)", async () => {
   assert.ok(noon.sunY < 10 && noon.sunX === 50);
   assert.equal(skyBand({ now: at(9), name: "A", lastOpen: at(9).getTime() - 21 * 3600e3 }).greet, "Welcome back, A");
   assert.equal(skyBand({ now: at(9), weekDay: 4, protein: 48, goal: 110, anyLogged: true }).line, "<b>62 g</b> protein to go · Day 4 of your shot week");
-  assert.equal(skyBand({ now: at(9), pill: true, medication: "Foundayo", pillDay: 3, protein: 120, goal: 110, anyLogged: true }).line, "Protein goal reached · Day 3 on Foundayo");
+  assert.equal(skyBand({ now: at(9), pill: true, medication: "Foundayo", pillDay: 3, protein: 120, goal: 110, anyLogged: true }).line, '<span class="goal-line"><svg class="goal-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>Protein goal reached.</span>');
   assert.equal(skyBand({ now: at(9), protein: 80.4, goal: 110, anyLogged: true }).line, "<b>30 g</b> protein to go");
   assert.equal(skyBand({ now: at(9), goal: 110 }).line, "<b>110 g</b> protein to go · Your first week");
   assert.equal(skyBand({ now: at(9), gentle: true, weekDay: 2, protein: 10, goal: 110 }).line, "<b>100 g</b> protein to go");
@@ -184,4 +184,19 @@ test("You tags lowercase the food's first letter unless the first word is all ca
   assert.equal(tagFood("BBQ ribs"), "BBQ ribs");
   assert.equal(tagFood("eggs"), "eggs");
   assert.equal(tagFood(""), "");
+});
+
+test("6.7 motion: toast line, goal crossing, count start (spec 17)", async () => {
+  const { loggedLine, reachesGoal, countFrom } = await import("../www/lib.js");
+  assert.equal(loggedLine("Protein shake", 45), "Protein shake · +45 g");
+  assert.equal(loggedLine("1½ × Protein shake", 45.4), "Protein shake · +45 g");
+  assert.equal(loggedLine("½ × Greek yogurt", 9), "Greek yogurt · +9 g");
+  assert.equal(loggedLine("", 10), "Meal · +10 g");
+  assert.equal(reachesGoal(90, 25, 110), true);
+  assert.equal(reachesGoal(110, 25, 110), false, "already met: no second success");
+  assert.equal(reachesGoal(50, 25, 110), false);
+  assert.equal(reachesGoal(50, 25, 0), false);
+  assert.equal(countFrom(72, 60, 95), 72, "retargets from the number on screen");
+  assert.equal(countFrom(NaN, 60, 95), 60);
+  assert.equal(countFrom(NaN, undefined, 95), 95);
 });
