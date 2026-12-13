@@ -8,7 +8,7 @@ export const landingCss = `
 .landing header{padding:28px 0}
 .landing header img{height:34px;width:auto;display:block}
 .landing .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center;padding:40px 0 72px}
-.landing h1{font:700 clamp(2.4rem,5.4vw,4rem)/1.04 -apple-system,"SF Pro Display",system-ui,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.025em;margin:0 0 20px;text-wrap:balance}
+.landing h1{font:700 clamp(2.3rem,4.4vw,3.2rem)/1.06 -apple-system,"SF Pro Display",system-ui,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.025em;margin:0 0 20px;text-wrap:balance}
 .landing h1 em,.landing h2 em{font-style:normal;color:var(--accent)}
 .landing .lede{font-size:1.18rem;color:var(--ink-2);max-width:30em;margin:0 0 32px}
 .landing form.join{display:flex;gap:10px;max-width:460px}
@@ -39,8 +39,10 @@ export const landingCss = `
 .landing .coach img{width:100%;height:auto;filter:drop-shadow(0 0 1px rgba(247,242,235,.35)) drop-shadow(0 24px 40px rgba(0,0,0,.45));display:block}
 .landing .coach ul{padding:0;margin:24px 0 0;list-style:none}
 .landing .coach li{padding:10px 0;border-top:1px solid rgba(247,242,235,.12)}
-.landing .price{display:grid;grid-template-columns:1fr 1fr;gap:56px}
-.landing .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}
+.landing .price{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.landing .faq dl{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}
+
+.landing .cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .landing .pcard{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:28px}
 .landing .pcard b{font-size:1.6rem;display:block;letter-spacing:-.02em}
 .landing .tag{font-size:.78rem;font-weight:600;color:var(--accent);min-height:1.2em;display:block}
@@ -53,6 +55,7 @@ export const landingCss = `
 .landing footer a{margin-right:18px}
 @media (max-width:860px){
  .landing .hero,.landing .why,.landing .price,.landing .coach{grid-template-columns:1fr}
+ .landing .faq dl{grid-template-columns:1fr}
  .landing .hero{gap:40px;padding-top:16px}
  .landing .feat{grid-template-columns:1fr 1fr}
  .landing .coach{padding:40px 28px;border-radius:28px}

@@ -7,10 +7,10 @@ import { landingCss } from "./landing-css.ts";
 
 export const metadata: Metadata = {
   title: `${BRAND}: the GLP-1 meal coach`,
-  description: "Keep the muscle. Keep the results. A calm meal coach for GLP-1 medicines, coming to iPhone in January 2027.",
+  description: "Support your muscle while you lose. A calm meal coach for GLP-1 medicines, coming to iPhone in January 2027.",
   openGraph: {
     title: `${BRAND}: the GLP-1 meal coach`,
-    description: "Keep the muscle. Keep the results. Coming to iPhone, January 2027.",
+    description: "Support your muscle while you lose. Coming to iPhone, January 2027.",
     images: ["/landing/today-phone.webp"],
   },
 };
@@ -64,13 +64,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <div className="hero" id="join">
           <div>
             <span className="when">{state.preorder ? "Pre-order now. Out on iPhone January 12, 2027" : "Coming to iPhone, January 2027"}</span>
-            <h1>Keep the muscle.<br /><em>Keep the results.</em></h1>
+            <h1>Support your muscle<br /><em>while you lose.</em></h1>
             <p className="lede">A calm meal coach for GLP-1 medicines. Snap a meal to see its protein, ask your AI coach what to eat, and get through the rough days after your shot.</p>
             <Join source="hero" state={state} />
             {open && <p className="fine">One email when {BRAND} is ready, plus launch pricing. No spam.</p>}
           </div>
           <img className="phone" src="/landing/today-phone.webp" width={720} height={1494}
-            alt={`${BRAND} Today screen: 49 of 110 g protein, meals and a How do you feel today check-in`} />
+            alt={`${BRAND} Today screen: 52 of 110 g protein, a How do you feel today check-in and meals`} />
         </div>
 
         <section className="why">
@@ -87,7 +87,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section>
           <h2>Everything for your GLP-1 week, nothing extra.</h2>
           <div className="feat">
-            <figure><img src="/landing/today-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Protein, at a glance</h3><p>A daily target from your goal weight, and a photo of your plate is enough to log a meal.</p></figure>
+            <figure><img src="/landing/photo-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Snap your plate, see its protein</h3><p>One photo logs the meal. Your daily target comes from your goal weight.</p></figure>
             <figure><img src="/landing/rough-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Gentle on rough days</h3><p>Tell it you feel queasy and it switches to easy foods that still count.</p></figure>
             <figure><img src="/landing/shot-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Your dose week</h3><p>Log each shot and site. {BRAND} suggests where to rotate next.</p></figure>
             <figure><img src="/landing/progress-phone.webp" alt="" loading="lazy" width={720} height={1494} /><h3>Progress you can keep</h3><p>Weight, streaks and a summary you can show your doctor.</p></figure>
@@ -114,23 +114,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section className="price">
           <div>
             <h2>Simple pricing.</h2>
-            <p>Free to download and start. Pro unlocks unlimited photo checks and more time with the AI coach. Every plan starts with a free week.</p>
+            <p>Free to download and start. Pro unlocks unlimited photo checks and more time with the AI coach. New subscribers get the first week free.</p>
+          </div>
             <div className="cards">
               <div className="pcard"><span className="tag">Best value</span><b>$49.99 / year</b><span className="src">About $4.17 a month</span></div>
-              <div className="pcard"><span className="tag" /><b>$9.99 / month</b><span className="src">Cancel anytime</span></div>
+              <div className="pcard"><span className="tag">&nbsp;</span><b>$9.99 / month</b><span className="src">Cancel anytime</span></div>
             </div>
-          </div>
+        </section>
+
+        <section className="faq">
+          <h2>Questions</h2>
           <dl>
-            <dt>Which medicines does it work with?</dt>
-            <dd>Any GLP-1 or GIP/GLP-1 medicine, like semaglutide or tirzepatide, weekly shots or daily pills.</dd>
-            <dt>Is the coach a real person?</dt>
-            <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd>
-            <dt>Is this medical advice?</dt>
-            <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan.</dd>
-            <dt>What happens to my data?</dt>
-            <dd>Your meals and notes are yours. We don&apos;t sell data or show ads. <a href="/privacy">Privacy policy</a></dd>
-            <dt>When can I get it?</dt>
-            <dd>{state.preorder ? "Pre-order now and it downloads to your iPhone on January 12, 2027." : "January 2027 on iPhone. Join the waitlist and we'll email you the day it's out."}</dd>
+            <div><dt>Which medicines does it work with?</dt> <dd>Any GLP-1 or GIP/GLP-1 medicine, like semaglutide or tirzepatide, weekly shots or daily pills.</dd></div>
+            <div><dt>Is the coach a real person?</dt> <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd></div>
+            <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan.</dd></div>
+            <div><dt>What happens to my data?</dt> <dd>Your meals and notes are yours. We don&apos;t sell data or show ads. <a href="/privacy">Privacy policy</a></dd></div>
+            <div><dt>When can I get it?</dt> <dd>{state.preorder ? "Pre-order now and it downloads to your iPhone on January 12, 2027." : "January 2027 on iPhone. Join the waitlist and we'll email you the day it's out."}</dd></div>
           </dl>
         </section>
 

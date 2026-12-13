@@ -3,7 +3,7 @@ import { BRAND } from "@/lib/brand.ts";
 
 export const metadata: Metadata = {
   title: `${BRAND}: the GLP-1 meal coach`,
-  description: "Keep the muscle. Keep the results. A calm meal coach for GLP-1 medicines like semaglutide and tirzepatide.",
+  description: "Support your muscle while you lose. A calm AI meal coach for GLP-1 medicines like semaglutide and tirzepatide.",
 };
 
 const css = `:root{--ink:#1C1427;--muted:#5E5566;--line:rgba(28,20,39,.10);--bg:#F7F2EB;--accent:#C2582B}
