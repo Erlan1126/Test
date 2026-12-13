@@ -42,7 +42,7 @@ workflows:
         auth: integration
         submit_to_testflight: false
 
-  # GLP-1 meal coach (Erlen & Co.), named Sately. Lives in coach/app. Same
+  # GLP-1 meal coach (Erlan & Co.), named Sately. Lives in coach/app. Same
   # "App Store Connect key" integration. Before the first run: register the bundle id
   # and create the app in App Store Connect (coach/README.md, "First TestFlight build").
   glp-coach-ios:
@@ -157,6 +157,9 @@ workflows:
     working_directory: coach/store
     integrations:
       app_store_connect: App Store Connect key
+    environment:
+      groups:
+        - beta_review # App Review contact for the 1.0 submission (secret, never in git)
     scripts:
       - name: Fill in the App Store listing through Apple's API
         script: |

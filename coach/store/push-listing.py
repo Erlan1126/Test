@@ -191,6 +191,24 @@ def _():
     call("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions", "id": VER, "attributes": {"copyright": L["copyright"]}}})
 
 
+@step("App Review details (contact, no demo account, notes)")
+def _():
+    # Contact comes from the Codemagic group beta_review (secret env), never from git.
+    contact = {k: os.environ[e].strip() for k, e in (("contactFirstName", "REVIEW_FIRST_NAME"), ("contactLastName", "REVIEW_LAST_NAME"),
+               ("contactPhone", "REVIEW_PHONE"), ("contactEmail", "REVIEW_EMAIL")) if os.environ.get(e, "").strip()}
+    attrs = {"demoAccountRequired": False, "notes": L["reviewNotes"], **contact}
+    r = S.get(API + f"/v1/appStoreVersions/{VER}/appStoreReviewDetail", headers={"Authorization": f"Bearer {token()}"}, timeout=60)
+    have = r.ok and r.json().get("data")
+    if have:
+        call("PATCH", f"/v1/appStoreReviewDetails/{have['id']}", {"data": {"type": "appStoreReviewDetails", "id": have["id"], "attributes": attrs}})
+        return "updated" + ("" if contact else " (no contact env; kept what App Store Connect has)")
+    if len(contact) < 4:
+        raise RuntimeError("no review contact: add the beta_review group to this workflow")
+    call("POST", "/v1/appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": attrs,
+         "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": VER}}}}})
+    return "created"
+
+
 VLOC = None
 
 

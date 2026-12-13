@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main className="wrap">
       <h1>{BRAND} privacy policy</h1>
-      <p className="muted">Last updated December 11, 2026. Operated by Erlen &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 13, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>What we keep</h2>
       <ul>
         <li>Your email, a scrambled (hashed) password and the name you enter.</li>
@@ -24,6 +24,10 @@ export default function Privacy() {
       <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
       <h2>Your coach</h2>
       <p>If you tell the coach foods you like or avoid, or add a short note about yourself, we keep it so meal ideas and your Monday note fit you. Each Monday we may write a short note from your past week's totals (protein, fiber, water, shots, side effects and workouts). To write it, those totals and your coach notes are sent to our AI provider, Anthropic, which does not use them to train its models. You can change or clear what the coach knows at any time, and it is deleted when you delete your account.</p>
+      <h2>Coach conversations</h2>
+      <p>When you write or speak to the Coach, your message, the last few messages of the conversation, and what the answer needs (your goals, today's and this week's meal totals, your plan, food preferences, first name and medicine name) are sent to our AI provider, Anthropic, to write the reply, then not kept by us. Anthropic does not use this data to train its models. The conversation itself is saved only on your phone, and you can clear it in the app. If the Coach logs a meal for you, that meal is saved like any other meal you log. Messages about a crisis, urgent symptoms or your medicine dose get a fixed answer and are never sent to the AI.</p>
+      <h2>Speaking to the Coach</h2>
+      <p>If you use the microphone, Apple's speech recognition turns your words into text on your iPhone (or Apple's servers, under Apple's privacy policy). Sately receives only the text, and only sends it when you tap send.</p>
       <h2>Progress photos</h2>
       <p>Progress photos stay on your phone. They are never uploaded.</p>
       <h2>Apple Health</h2>
@@ -39,7 +43,7 @@ export default function Privacy() {
       <h2>Deleting your data</h2>
       <p>In the app: the You tab, then Delete account. Your account, every log and any feedback you sent are deleted right away from the live service, and drop out of the encrypted backups within 35 days.</p>
       <h2>Contact</h2>
-      <p>Questions: use the contact link on the App Store page.</p>
+      <p>Questions: write to <a href="mailto:hello@erlanandco.com">hello@erlanandco.com</a>.</p>
     </main>
   );
 }
