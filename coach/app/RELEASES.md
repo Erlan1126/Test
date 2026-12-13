@@ -1,5 +1,15 @@
 # Sately releases (TestFlight)
 
+## Sately 6.6 (Dec 13 2026)
+Lessons applied: L28, L30
+- New Coach tab: ask what to eat, or tell it what you had and it logs the meal for you. Talk or type. Pro gets up to 20 chats a day, free accounts 3.
+- Questions about doses, shot timing or urgent symptoms get a fixed, safe answer that points you to your care team, never AI advice.
+- Easy protein and usuals ask how much first (½, 1, 1½ or 2 portions), and a very big meal asks once before saving.
+- Every meal shows where it came from (Photo · AI, Described · AI, Coach · AI, Barcode, Entered, Quick add, Usual).
+- The You tab is rebuilt: account, plan, help and food preferences open as sheets. Your coach uses your food preferences.
+- Sheets use the iOS 27 style: an X to close and a check to save, and a "Discard changes?" ask if you leave mid-edit.
+- Clearer meal source text and a bigger Edit button for food preferences (accessibility).
+
 ## Sately 6.5 (Dec 13 2026)
 Lessons applied: L17, L20, L21, L22, L23, L24, L25, L26, L27
 - Today puts protein left first: it now sits in the welcome band ("62 g protein to go"), with your meals right under the ring.
