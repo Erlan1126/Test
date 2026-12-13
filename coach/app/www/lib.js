@@ -604,9 +604,9 @@ export function widgetSnapshot({ day, protein = 0, goal = 0, pill = false, stopp
   };
 }
 
-/** The Today welcome band (spec 12): time of day, sun spot, greeting and one line. Pure, so it can be tested.
+/** The Today welcome band (spec 12, line per spec 14): time of day, sun spot, greeting and one line. Pure, so it can be tested.
  *  Never shows weight. `lastOpen` is ms since epoch of the previous open (0 = never). */
-export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen = 0, gentle = false, pill = false, medication = "", weekDay = 0, pillDay = 0, yesterdayProtein = 0, goal = 0, anyLogged = false } = {}) {
+export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen = 0, gentle = false, pill = false, medication = "", weekDay = 0, pillDay = 0, protein = 0, goal = 0, anyLogged = false } = {}) {
   if (!isToday) return { tod: "past", sunX: 50, sunY: 64, greet: "", line: "" };
   const hr = now.getHours();
   const tod = hr >= 5 && hr < 11 ? "dawn" : hr >= 11 && hr < 17 ? "day" : hr >= 17 && hr < 21 ? "evening" : "night";
@@ -620,13 +620,10 @@ export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen 
   const back = lastOpen > 0 && now.getTime() - lastOpen >= 20 * 3600e3;
   const hello = back ? "Welcome back" : tod === "dawn" ? "Good morning" : tod === "day" ? "Good afternoon" : "Good evening";
   const greet = first ? `${hello}, ${first}` : hello;
-  const p = Math.round(yesterdayProtein || 0);
-  const yest = p > 0 && goal > 0 ? `<b>${p} of ${Math.round(goal)} g</b> protein yesterday` : "";
-  let line = "";
-  if (gentle) line = "Gentle day. Small, cool, high-protein bites.";
-  else if (!pill && weekDay > 0) line = `Day ${weekDay} of your shot week${yest ? ` · ${yest}` : ""}`;
-  else if (pill && pillDay > 0) line = `Day ${pillDay} on ${esc(medication)}${yest ? ` · ${yest}` : ""}`;
-  else if (yest) line = `Yesterday <b>${p} of ${Math.round(goal)} g</b> protein`;
-  else if (!anyLogged) line = "Your first week. One good meal at a time.";
+  // Spec 14: the line always leads with protein left (the reason people open the app), then one bit of context.
+  const left = Math.max(0, Math.ceil((goal || 0) - (protein || 0)));
+  const head = goal > 0 ? (left > 0 ? `<b>${left} g</b> protein to go` : "Protein goal reached") : "";
+  const ctx = !pill && weekDay > 0 ? `Day ${weekDay} of your shot week` : pill && pillDay > 0 ? `Day ${pillDay} on ${esc(medication)}` : !anyLogged ? "Your first week" : "";
+  const line = gentle ? (head ? `Gentle day · ${head}` : "Gentle day") : [head, ctx].filter(Boolean).join(" · ");
   return { tod, sunX, sunY, greet, line };
 }
