@@ -33,6 +33,11 @@ uses under 24 px tall. This section wins where the text below differs.
 - The sun stays amber in every theme; the word is plum-black on light and cream on dark. Never recolour the letters with gradients, never stretch it, never set "Sately" in another font as the logo.
 - In the app the icon (#i-mark) and the wordmark appear together only on the welcome screen.
 
-## Coding (app.js, welcome())
+## Coding (app.js, welcome()), updated after the 6.5 review
+Wrap the mark and the wordmark together: `<div class="brand-lockup">${MARK with aria-hidden}<svg class="wordmark" ...></div>`.
+Icon and name then sit side by side, left-aligned with the headline (app.css .brand-lockup). Centred name under a
+left-aligned icon looked misaligned.
+
+Original note:
 Right under `${MARK}` in the welcome hero add:
 `<svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg>`

@@ -730,3 +730,8 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 .wordmark{display:block;height:34px;width:auto;aspect-ratio:2.676;color:#2A1F2D;margin:var(--s3) auto 0}
 @media (prefers-color-scheme:dark){.wordmark{color:#FBF4EA}}
 .hero .wordmark{height:36px}
+/* Welcome lockup (spec 15): icon and name side by side, left-aligned with the headline */
+.hero .brand-lockup{display:flex;align-items:center;gap:14px;margin-bottom:var(--s2)}
+.hero .brand-lockup .mark{margin:0}
+.hero .brand-lockup .wordmark{margin:0;height:30px}
+@media (max-height:700px){.hero .brand-lockup .wordmark{height:26px}}
