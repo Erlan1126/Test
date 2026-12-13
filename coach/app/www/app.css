@@ -868,7 +868,7 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
   background:linear-gradient(to bottom,transparent,var(--bg) 85%)}
 .nb{white-space:nowrap}
 .bubble .logged>span{flex:1;min-width:0;white-space:nowrap}
-.bubble .logged .undo{flex:none;width:auto;display:inline;padding:13px 12px;margin:-13px -12px -13px 0}
+.bubble .logged .undo{flex:none;width:auto;display:inline;padding:14px 12px;margin:-14px -12px -14px 0}
 .bubble.ai:has(.logged){min-width:78%}
 /* You, r3: Sately's own settings, not a copy of iOS Settings (his note: "fake Apple"). Warm cards, sunrise accent, plain rows */
 .you-hero{position:relative;overflow:hidden;border-radius:24px;padding:var(--s5);margin:var(--s3) 0 var(--s4);
@@ -934,3 +934,7 @@ html.kb-coach .composer{bottom:8px}
 .meet{display:flex;align-items:center;gap:var(--s3)}
 .meet .grow1 p{margin:2px 0 0;font-size:15px}
 .meal .source{display:block;margin-top:2px}
+/* ---------- 26. 6.6 review fixes (Design) ---------- */
+.meet #sayhi{white-space:nowrap;flex:none;width:auto}
+.meet #meetx{flex:none;width:44px;height:44px;min-width:44px;border-radius:50%;margin-right:-8px}
+.you-hero .edit,.pro-strip button{min-height:44px}
