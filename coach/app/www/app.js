@@ -19,7 +19,7 @@ const P = DEMO ? window.DEMO_P : native ? {
   Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
   LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: plugin("Health"), Filesystem: plugin("Filesystem"),
   Barcode: plugin("CapacitorBarcodeScanner"), KeepAwake: plugin("KeepAwake"), InAppReview: plugin("InAppReview"),
-  Speech: plugin("SpeechRecognition"),
+  Speech: plugin("SpeechRecognition"), Apple: plugin("SignInWithApple"),
 } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
@@ -657,6 +657,7 @@ function authForm(mode) {
   screen.innerHTML = `<button class="link back" id="back">${ic("chevron-left", "sm")}Back</button>
     <h1>${signup ? "Create your account" : "Welcome back"}</h1>
     ${signup ? `<p class="muted">Your log is saved to your account, so it moves with you to a new phone.</p>` : ""}
+    ${P.Apple ? `<button type="button" class="big apple" id="apple">Continue with Apple</button><p class="or center small muted"><span>or with email</span></p>` : ""}
     <form id="f" novalidate>
       ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name">` : ""}
       <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" required>
@@ -664,9 +665,11 @@ function authForm(mode) {
       ${signup ? `<p class="small muted" id="pwhelp">At least 8 characters.</p>` : ""}
       <p class="err" id="err" role="alert"></p>
       <button class="big" id="submit">${signup ? "Create account" : "Log in"}</button>
+      ${!signup && P.Apple ? `<p class="small muted center">Forgot your password? Continue with Apple using the same email.</p>` : ""}
       ${signup ? `<p class="legal">By continuing you agree to the <a href="${CFG.site}/terms" target="_blank">Terms</a> and <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a>.</p>` : ""}
     </form>`;
   $("#back").onclick = welcome;
+  if ($("#apple")) $("#apple").onclick = guard(appleSignIn);
   $("#f").onsubmit = async (e) => {
     e.preventDefault();
     const btn = $("#submit"), label = btn.textContent;
@@ -680,6 +683,25 @@ function authForm(mode) {
       if (signup) setup(); else { state.tab = "today"; render(); }
     } catch (err) { $("#err").textContent = err.message; btn.disabled = false; btn.textContent = label; }
   };
+}
+
+// Sign in with Apple (audit #6: a way back in without a password). The server checks Apple's token and a one-time
+// nonce: Apple gets its SHA-256, the server gets the raw value. It links an account with the same Apple-verified email.
+const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
+async function appleSignIn() {
+  $("#err").textContent = "";
+  const raw = hex(crypto.getRandomValues(new Uint8Array(16)));
+  const hashed = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)));
+  let res;
+  try { res = (await P.Apple.authorize({ clientId: "com.erlenco.sately", redirectURI: `${CFG.site}/`, scopes: "email name", nonce: hashed })).response; }
+  catch (e) { if (!/cancel|1001/i.test(`${e?.code || ""} ${e?.message || ""}`)) $("#err").textContent = "Sign in with Apple didn't finish. Please try again."; return; }
+  try {
+    const r = await api("/auth/apple", { body: { identityToken: res.identityToken, nonce: raw, ...(res.givenName ? { name: res.givenName } : {}) } });
+    state.token = r.token; await store.set("token", r.token);
+    track(r.created ? "signup_done" : "login_done", { via: "apple" });
+    await loadMe(); await sync().catch(() => {});
+    if (r.created) setup(); else { state.tab = "today"; render(); }
+  } catch (err) { $("#err").textContent = err.message; }
 }
 
 // ---------- setup: four short steps, then the plan and the paywall ----------

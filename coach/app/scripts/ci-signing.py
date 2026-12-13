@@ -6,7 +6,7 @@ Codemagic integration, so nobody has to sign in to the developer website."""
 import glob, json, os, subprocess, sys, time
 
 BUNDLE = "com.erlenco.sately"
-CAPS = ["HealthKit"]
+CAPS = ["HealthKit", "Sign In with Apple"]
 PROFILES = os.path.expanduser("~/Library/MobileDevice/Provisioning Profiles")
 
 

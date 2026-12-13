@@ -53,6 +53,7 @@
       if ((b.password || "").length < 8) fail("Password needs at least 8 characters.");
       if (b.name) db.me.name = b.name; db.me.email = b.email; db.me.id = `demo-${b.email.toLowerCase()}`; return { token: "demo", userId: db.me.id };
     }
+    if (route === "/auth/apple") { if (!b.identityToken || !b.nonce) fail("Sign in with Apple didn't finish."); db.me.name = b.name || db.me.name || "Maria"; db.me.email = "apple@example.com"; db.me.id = "demo-apple"; return { token: "demo", userId: db.me.id, created: true }; }
     if (route === "/auth/logout") return { ok: true };
     if (route === "/feedback" && method === "POST") return { id: nid() };
     if (route === "/me" && method === "PUT") {
@@ -121,6 +122,7 @@
   const PLATE = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#3b302a"/><circle cx="300" cy="300" r="250" fill="#f4f2ee"/><path d="M180 220 Q280 160 400 200 Q440 240 390 280 Q280 310 200 280 Q160 250 180 220Z" fill="#f08a5d"/><g fill="#e9d8a6"><circle cx="230" cy="380" r="14"/><circle cx="260" cy="400" r="14"/><circle cx="210" cy="410" r="14"/><circle cx="245" cy="430" r="14"/></g><g fill="#3f8f3a"><circle cx="380" cy="380" r="30"/><circle cx="420" cy="410" r="26"/><circle cx="370" cy="425" r="24"/></g></svg>');
   const mem = {};
   window.DEMO_P = {
+    Apple: { async authorize() { await wait(300); return { response: { user: "demo", email: "apple@example.com", givenName: "Maria", familyName: null, identityToken: "demo.token.sig", authorizationCode: "x" } }; } },
     Preferences: { async get({ key }) { return { value: mem[key] ?? null }; }, async set({ key, value }) { mem[key] = value; }, async remove({ key }) { delete mem[key]; } },
     Camera: {
       async requestPermissions() { return { camera: "granted", photos: "granted" }; },
