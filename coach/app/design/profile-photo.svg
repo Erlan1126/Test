@@ -1,7 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080"><defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="520" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3B2A5E"/><stop offset="1" stop-color="#F49A73"/></linearGradient></defs>
-<rect width="1080" height="1080" fill="url(#sky)"/>
-<circle cx="540" cy="470" r="165" fill="#FFB155"/>
-<rect y="520" width="1080" height="560" fill="#1C1427"/>
-<path d="M 228 520 H 852 A 312 312 0 0 1 228 520 Z" fill="#FFFFFF"/>
-<rect x="210" y="500" width="660" height="40" rx="20" fill="#FFFFFF"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1024 1024"><!-- Flat social avatar, "Golden hour clear" (Dec 13 2026): hard edges survive IG's ~320px JPEG --><defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="484" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#35244F"/><stop offset="1" stop-color="#ED956B"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<circle cx="512" cy="476" r="190" fill="#FFB567"/>
+<rect y="484" width="1024" height="540" fill="#1D1628"/>
+<path d="M 200 494 H 824 A 312 312 0 0 1 200 494 Z" fill="#EFE6D9"/>
+<rect x="200" y="504" width="624" height="6" fill="#B9A48C" opacity=".45"/>
+<rect x="184" y="464" width="656" height="40" rx="20" fill="#FFFAF2"/>
+</svg>

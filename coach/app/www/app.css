@@ -1203,3 +1203,9 @@ textarea[readonly]{color:var(--ink-2);background:var(--fill-2,var(--fill))}
 html[data-big-type] .sheet .panel:has(.pro-list) .plans{grid-template-columns:1fr}
 /* The sticky buy button's 12px ring must not cover its renewal line */
 .sheet .panel:has(.pro-list) #pw-buy+p{margin-top:16px}
+/* 34d. QA 6.9 (SE first view): the buy button and its billed-amount line stay together in one sticky footer
+   (App Store 3.1.2). Markup: div.pw-cta > button#pw-buy + p (renewal line). Solid footer with a hairline, no fade. */
+.sheet .panel:has(.pro-list) #pw-buy{position:static;box-shadow:none}
+.sheet .panel:has(.pro-list) #pw-buy+p{margin-top:8px}
+.pw-cta{position:sticky;bottom:calc(-1 * (var(--safe-bottom) + var(--s5)));z-index:2;margin:var(--s3) calc(-1 * var(--gutter)) 0;padding:12px var(--gutter) calc(10px + var(--safe-bottom) + var(--s5));background:var(--bg);box-shadow:0 -1px 0 var(--sep)}
+.pw-cta>p{margin:8px 0 0;text-align:center;font-size:var(--t-footnote);color:var(--ink-2)}
