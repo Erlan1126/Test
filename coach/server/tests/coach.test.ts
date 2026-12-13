@@ -162,3 +162,23 @@ test("App Review account: two believable weeks that pass the same checks as real
   const w = a.logs.filter((l) => l.kind === "weight").map((l) => l.amount);
   assert.ok(w.length >= 4 && w[0] > w[w.length - 1], "weight trends gently down");
 });
+
+test("App Review setup: only a short-lived ASC token that Apple accepts for the Sately app", async () => {
+  const { holdsAscKey, looksLikeAscToken, readJwt } = await import("../lib/asc.ts");
+  const now = Date.parse("2026-12-13T12:00:00Z");
+  const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const tok = (h: object, p: object) => `${enc(h)}.${enc(p)}.sig`;
+  const good = tok({ alg: "ES256", kid: "K1" }, { iss: "i", aud: "appstoreconnect-v1", iat: now / 1000, exp: now / 1000 + 1200 });
+  assert.ok(looksLikeAscToken(readJwt(good), now));
+  assert.ok(!looksLikeAscToken(readJwt(tok({ alg: "ES256", kid: "K1" }, { aud: "appstoreconnect-v1", exp: now / 1000 + 7200 })), now), "too long-lived");
+  assert.ok(!looksLikeAscToken(readJwt(tok({ alg: "ES256", kid: "K1" }, { aud: "appstoreconnect-v1", exp: now / 1000 - 1 })), now), "expired");
+  assert.ok(!looksLikeAscToken(readJwt(tok({ alg: "HS256", kid: "K1" }, { aud: "appstoreconnect-v1", exp: now / 1000 + 600 })), now));
+  assert.ok(!looksLikeAscToken(readJwt("not-a-jwt"), now));
+  const apple = (status: number, bundle: string) => (async () => new Response(JSON.stringify({ data: [{ attributes: { bundleId: bundle } }] }), { status })) as unknown as typeof fetch;
+  assert.equal(await holdsAscKey(good, { now, fetchFn: apple(200, "com.erlenco.sately") }), true);
+  assert.equal(await holdsAscKey(good, { now, fetchFn: apple(401, "com.erlenco.sately") }), false);
+  assert.equal(await holdsAscKey(good, { now, fetchFn: apple(200, "com.other.app") }), false);
+  let called = false;
+  assert.equal(await holdsAscKey("x.y.z", { now, fetchFn: (async () => { called = true; return new Response("{}"); }) as unknown as typeof fetch }), false);
+  assert.equal(called, false, "a malformed token never reaches Apple");
+});
