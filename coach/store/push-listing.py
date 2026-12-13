@@ -191,12 +191,33 @@ def _():
     call("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions", "id": VER, "attributes": {"copyright": L["copyright"]}}})
 
 
-@step("App Review details (contact, no demo account, notes)")
+def review_account():
+    """Audit #7: a fresh App Review account for each push. The password is made here, sent once to our server
+    (which sets Pro, AI consent and 14 days of sample data) and to App Store Connect, and is never printed or saved.
+    Without REVIEW_SETUP_TOKEN (Codemagic group beta_review) the old "no demo account" setup is kept."""
+    tok = os.environ.get("REVIEW_SETUP_TOKEN", "").strip()
+    if not tok:
+        return {"demoAccountRequired": False}, None
+    import secrets
+    pw = secrets.token_urlsafe(24)
+    base = os.environ.get("SATELY_API_ORIGIN", "https://sately.vercel.app").rstrip("/")
+    r = S.post(base + "/api/admin/review-account", json={"password": pw}, headers={"Authorization": f"Bearer {tok}"}, timeout=60)
+    if not r.ok:
+        raise RuntimeError(f"review account setup failed: HTTP {r.status_code}")
+    j = r.json()
+    return {"demoAccountRequired": True, "demoAccountName": j["email"], "demoAccountPassword": pw}, j
+
+
+@step("App Review details (contact, demo account, notes)")
 def _():
     # Contact comes from the Codemagic group beta_review (secret env), never from git.
     contact = {k: os.environ[e].strip() for k, e in (("contactFirstName", "REVIEW_FIRST_NAME"), ("contactLastName", "REVIEW_LAST_NAME"),
                ("contactPhone", "REVIEW_PHONE"), ("contactEmail", "REVIEW_EMAIL")) if os.environ.get(e, "").strip()}
-    attrs = {"demoAccountRequired": False, "notes": L["reviewNotes"], **contact}
+    demo, info = review_account()
+    notes = L["reviewNotes"] if not demo["demoAccountRequired"] else L.get("reviewNotesDemo", L["reviewNotes"])
+    attrs = {**demo, "notes": notes, **contact}
+    if info:
+        print(f"  review account ready: {info.get('meals')} meals and {info.get('logs')} logs, {info.get('from')} to {info.get('to')}")
     r = S.get(API + f"/v1/appStoreVersions/{VER}/appStoreReviewDetail", headers={"Authorization": f"Bearer {token()}"}, timeout=60)
     have = r.ok and r.json().get("data")
     if have:
