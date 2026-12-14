@@ -26,6 +26,9 @@ Lessons that are true across every venture. Every Lead reads this when a thread 
 | K13 | Store screenshots and listings are remade after every look change. | Sately L13 | Sately listing check |
 | K14 | Every video ending is checked frame by frame: no cross-fade back to the opening, no torn or blended frames. | W&B EP118-124 (Dec 12) | W&B `frame-scan.js` |
 | K15 | Facts in scripts are checked against sources before voice is recorded; legends are told as legends. | W&B EP127-128 Codex review | W&B `script-check.js` + Codex script review |
+| K20 | Every promise in user-facing copy (limits, privacy, "free", "first", "nobody", "only") has a test or two sources that try to break it. | Sately L26, L33, L34, N3; W&B EP127 (Dec 12-13) | Sately gate "unlimited" check (L34), claims-vs-limits check (retro Dec 13); W&B `script-check.js` + Codex |
+| K21 | Judge a brand asset or video at its real final size and format (home-screen icon sizes, a ~320 px social squeeze, phone playback) before anyone sees it. | Sately L22, L39 (Dec 13) | `premium-design-rules` size check |
+| K22 | When a post beats the average, make more of that exact message in new formats before moving to a new topic (Rabbit Hole). | W&B rule Dec 12; Sately L29 | W&B weekly research; Sately growth review |
 
 ## Working with Alejandro
 
