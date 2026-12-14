@@ -63,8 +63,29 @@ if va.get("releaseType") == "AFTER_APPROVAL":
 subs = []
 for g in call("GET", f"/v1/apps/{APP}/subscriptionGroups")["data"]:
     subs += call("GET", f"/v1/subscriptionGroups/{g['id']}/subscriptions?limit=50")["data"]
+def get(path):
+    try:
+        return call("GET", path)
+    except Exception as e:
+        return {"error": str(e)[:300]}
+
+for g in call("GET", f"/v1/apps/{APP}/subscriptionGroups")["data"]:
+    gl = get(f"/v1/subscriptionGroups/{g['id']}/subscriptionGroupLocalizations").get("data", [])
+    print(f"Group {g['attributes'].get('referenceName')}: localizations {[(l['attributes']['locale'], l['attributes'].get('name'), l['attributes'].get('state')) for l in gl]}")
 for s in subs:
-    print(f"Subscription {s['attributes']['productId']}: {s['attributes']['state']}")
+    a = s["attributes"]
+    print(f"Subscription {a['productId']}: {a['state']} (period {a.get('subscriptionPeriod')}, review note {'set' if a.get('reviewNote') else 'MISSING'})")
+    if a["state"] != "MISSING_METADATA":
+        continue
+    locs = get(f"/v1/subscriptions/{s['id']}/subscriptionLocalizations").get("data", [])
+    print("   localizations:", [(l["attributes"]["locale"], l["attributes"].get("name"), len(l["attributes"].get("description") or ""), l["attributes"].get("state")) for l in locs])
+    shot = get(f"/v1/subscriptions/{s['id']}/appStoreReviewScreenshot")
+    sd = (shot.get("data") or {}).get("attributes", {}) if isinstance(shot.get("data"), dict) else {}
+    print("   review screenshot:", shot.get("error") or (sd.get("fileName"), (sd.get("assetDeliveryState") or {}).get("state"), (sd.get("assetDeliveryState") or {}).get("errors")))
+    prices = get(f"/v1/subscriptions/{s['id']}/prices?limit=200")
+    print("   prices:", prices.get("error") or len(prices.get("data", [])), "(first page)")
+    av = get(f"/v1/subscriptions/{s['id']}/subscriptionAvailability")
+    print("   availability:", av.get("error") or (av.get("data") or {}).get("attributes"))
 
 if not REAL:
     print("\nDRY RUN OK: would attach the build above, submit the subscriptions that are READY_TO_SUBMIT, and send version 1.0 to App Review.")
