@@ -62,8 +62,8 @@
   --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
   --tabbar:64px;
   /* Tab bar sits where iOS 26 puts its floating bar: 21 pt above the screen edge on Face ID iPhones
-     (34 pt inset - 13), 8 pt on Home-button iPhones. Section 36, his note Dec 14. */
-  --bar-bottom:max(8px,calc(var(--safe-bottom) - 13px));
+     (34 pt inset - 13), 12 pt on Home-button iPhones. Section 36, his note Dec 14. */
+  --bar-bottom:max(12px,calc(var(--safe-bottom) - 13px));
 
   /* legacy names still read by app.js inline styles; map to the new palette. Remove when app.js stops using them. */
   --card:var(--surface);--muted:var(--ink-2);--line:var(--sep);--accent-2:var(--fill);--accent-ink:var(--accent);
@@ -1261,18 +1261,25 @@ body.launch main{animation:launch-in .22s ease-out both} @keyframes launch-in{fr
    because the crescent mask also cuts box-shadow), stars around the moon only, a roomier band and a
    lighter far hill. Tab bar: see --bar-bottom in :root. */
 .sky:has(.scape){padding-bottom:38px}
-.sky:has(.scape)[data-tod=night]{padding-bottom:44px}
-.sky:has(.scape)[data-tod=night] .sun{width:44px;height:44px;left:calc(84% - 22px);bottom:22px;z-index:1;
-  -webkit-mask:radial-gradient(circle at 76% 30%,transparent 15px,#000 15.5px);mask:radial-gradient(circle at 76% 30%,transparent 15px,#000 15.5px)}
-.sky:has(.scape)[data-tod=night]::after{display:block;content:"";position:absolute;z-index:0;pointer-events:none;width:180px;height:180px;
-  left:calc(84% - 90px);bottom:-46px;border-radius:50%;background:radial-gradient(circle,rgba(150,137,165,.20) 0%,rgba(150,137,165,.07) 34%,transparent 64%)}
+.sky:has(.scape)[data-tod=night]{padding-bottom:48px}
+.sky:has(.scape)[data-tod=night] .sun{width:44px;height:44px;left:calc(84% - 22px);bottom:26px;z-index:1;background:linear-gradient(155deg,#B4A9C4 0%,#8C7F9E 100%);
+  -webkit-mask:radial-gradient(circle at 76% 30%,transparent 14.5px,#000 16.5px);mask:radial-gradient(circle at 76% 30%,transparent 14.5px,#000 16.5px)}
+.sky:has(.scape)[data-tod=night]::after{display:block;content:"";position:absolute;z-index:0;pointer-events:none;width:128px;height:128px;
+  left:calc(84% - 64px);bottom:-16px;border-radius:50%;background:radial-gradient(circle,rgba(150,137,165,.22) 0%,rgba(150,137,165,.08) 40%,transparent 70%)}
 .sky:has(.scape)[data-tod=night]::before{clip-path:none;
-  background:radial-gradient(1.4px 1.4px at 70% 34%,#fff 99%,transparent),radial-gradient(1px 1px at 76% 58%,#fff 99%,transparent),
-    radial-gradient(1.2px 1.2px at 95% 46%,#fff 99%,transparent),radial-gradient(1px 1px at 90% 26%,#fff 99%,transparent),
-    radial-gradient(1px 1px at 93% 72%,#fff 99%,transparent),radial-gradient(1.2px 1.2px at 80% 20%,#fff 99%,transparent);
-  -webkit-mask:radial-gradient(ellipse 22% 60% at 84% 50%,#000 55%,transparent 100%);mask:radial-gradient(ellipse 22% 60% at 84% 50%,#000 55%,transparent 100%)}
+  background:radial-gradient(1.2px 1.2px at 95% 52%,#fff 99%,transparent),
+    radial-gradient(1.2px 1.2px at 91% 40%,#fff 99%,transparent),radial-gradient(1.2px 1.2px at 94% 78%,#fff 99%,transparent),
+    radial-gradient(1.2px 1.2px at 77% 70%,#fff 99%,transparent);
+  /* stars only around the moon, clear of the date row, the arrows and the greeting */
+  -webkit-mask:radial-gradient(ellipse 18% 34% at 86% 66%,#000 55%,transparent 100%);mask:radial-gradient(ellipse 18% 34% at 86% 66%,#000 55%,transparent 100%)}
 .sky:has(.scape)[data-tod=night] .line{max-width:calc(84% - 40px)}
 @media (prefers-color-scheme:dark){
   .sky .scape .far{fill:rgba(0,0,0,.16)}
-  .sky:has(.scape)[data-tod=night] .sun{box-shadow:none}
-  .sky:has(.scape)[data-tod=night]::after{background:radial-gradient(circle,rgba(245,231,206,.16) 0%,rgba(245,231,206,.05) 34%,transparent 64%)}}
+  .sky:has(.scape)[data-tod=night] .sun{box-shadow:none;background:linear-gradient(155deg,#FBF1DE,#E9D9BC)}
+  .sky:has(.scape)[data-tod=night]::after{background:radial-gradient(circle,rgba(245,231,206,.12) 0%,rgba(245,231,206,.04) 40%,transparent 70%)}}
+/* Craft check (taste review + Codex, Dec 14): the tab bar was see-through enough that meal text read through it;
+   the selected Fine/Queasy/Rough segment was a cool grey in dark; Edit pills competed with meal names. */
+nav#tabs{background:rgba(251,248,244,.94)}
+@media (prefers-color-scheme:dark){nav#tabs{background:rgba(30,27,24,.96)}
+  .seg button.on,.seg button[aria-pressed=true],.seg button[aria-checked=true]{background:#59514B;--press-bg:#59514B}}
+.meal button.link.small{min-height:44px;padding:0 14px;border:4px solid transparent;background-clip:padding-box}
