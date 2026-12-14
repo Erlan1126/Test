@@ -166,3 +166,27 @@ workflows:
         script: |
           python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
           python3 push-listing.py
+
+  sately-submit:
+    name: Sately 1.0 to App Review (dry run unless SUBMIT=1)
+    max_build_duration: 15
+    instance_type: mac_mini_m2
+    working_directory: coach/store
+    # Dry run only (changes nothing); trigger removed in the next commit. The real submit needs his card.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
+    integrations:
+      app_store_connect: App Store Connect key
+    environment:
+      vars:
+        SUBMIT: "0"
+    scripts:
+      - name: Send version 1.0 to App Review through Apple's API
+        script: |
+          python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
+          python3 submit-review.py
