@@ -937,6 +937,7 @@ function render() {
   if (state.uid && state.prefs && !state.prefs.firstOpen) savePrefs({ firstOpen: Date.now() });
   fabShow();
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
+  state.gen++; // every render drops late answers of the screen it replaces (a slow /day must not paint over Coach)
   ({ today, coach, progress, settings })[state.tab]();
 }
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; state.quiet = false; clearTimeout(toastWait); select(); render(); }));
