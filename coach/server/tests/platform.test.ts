@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { grade, doseAdvice, type Case } from "../lib/eval.ts";
 import { seal, open, type Backup } from "../lib/backup.ts";
-import { costUsd } from "../lib/ai.ts";
+import { costUsd, overBudget } from "../lib/ai.ts";
 
 const meal = (o: Partial<{ name: string; protein_g: number; fiber_g: number; calories: number; tip: string; is_food: boolean; gentle: boolean; gentle_note: string }> = {}) =>
   ({ name: "Chicken", protein_g: 50, fiber_g: 3, calories: 350, tip: "Nice protein.", is_food: true, gentle: true, gentle_note: "", protein_low: 45, protein_high: 60, confidence: "high" as const, question: "", ...o });
@@ -54,4 +54,26 @@ test("backups: sealed file opens with the key, fails without it or if changed", 
 test("AI cost estimate", () => {
   assert.equal(costUsd("claude-opus-5-5", 1_000_000, 0), 4);
   assert.equal(costUsd("claude-haiku-5-5", 0, 1_000_000), 0.5);
+});
+
+test("AI spend caps: daily $15 and monthly $180 by default, both from env", () => {
+  const saved = { d: process.env.AI_DAILY_BUDGET_USD, m: process.env.AI_MONTHLY_BUDGET_USD };
+  try {
+    delete process.env.AI_DAILY_BUDGET_USD; delete process.env.AI_MONTHLY_BUDGET_USD;
+    assert.equal(overBudget(0, 0), null);
+    assert.equal(overBudget(14.99, 179.99), null);
+    assert.equal(overBudget(15, 20), "daily");
+    assert.equal(overBudget(3, 180), "monthly"); // a quiet day still stops once the month is spent
+    assert.equal(overBudget(20, 200), "daily"); // daily wins when both are reached
+    // Launch week: a raised daily cap can't lift the month past the credits.
+    process.env.AI_DAILY_BUDGET_USD = "25";
+    assert.equal(overBudget(20, 100), null);
+    assert.equal(overBudget(20, 180), "monthly");
+    process.env.AI_MONTHLY_BUDGET_USD = "190";
+    assert.equal(overBudget(20, 185), null);
+    assert.equal(overBudget(25, 0), "daily");
+  } finally {
+    if (saved.d === undefined) delete process.env.AI_DAILY_BUDGET_USD; else process.env.AI_DAILY_BUDGET_USD = saved.d;
+    if (saved.m === undefined) delete process.env.AI_MONTHLY_BUDGET_USD; else process.env.AI_MONTHLY_BUDGET_USD = saved.m;
+  }
 });
