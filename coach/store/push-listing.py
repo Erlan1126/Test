@@ -263,11 +263,10 @@ def upload(create_path, rel_name, rel_type, rel_id, res_type, path):
     return res["id"]
 
 
-# Apple takes a subscription review screenshot only at an iPhone screenshot size. QA renders the paywall
-# tall (paywall-review.png, 1320x3720) so all of it shows; paywall-review-fit.png is that picture fitted
-# into 1320x2868 (6.9"). A 1320x3720 upload is accepted, then fails processing with IMAGE_INCORRECT_DIMENSIONS
-# and leaves the subscription MISSING_METADATA (Dec 14 2026), so the step now waits for Apple's verdict.
-REVIEW_SHOT = os.path.join(HERE, "paywall-review-fit.png")
+# Apple takes a subscription review screenshot only at an iPhone screenshot size. A 1320x3720 upload is
+# accepted, then fails processing with IMAGE_INCORRECT_DIMENSIONS and leaves the subscription MISSING_METADATA
+# (Dec 14 2026), so QA renders paywall-review.png at 1320x2868 (6.9") and the step waits for Apple's verdict.
+REVIEW_SHOT = os.path.join(HERE, "paywall-review.png")
 
 
 def wait_review_shot(sub_id):

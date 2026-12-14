@@ -1,5 +1,12 @@
 # Sately releases (TestFlight)
 
+## Sately 1.0.1 (Dec 14 2026)
+Lessons applied: L41, L42, L43, L47
+- Today at night: a bigger, softer moon with a glow, no longer cut off at the top, and stars that keep clear of it.
+- The tab bar sits lower, like other iPhone apps, with no empty gap under it.
+- The protein ring reads more clearly: a bolder number, a calmer goal line under it, and a slimmer ring.
+- Meal tips are shorter (two lines at most), and the mood buttons are easier to tap.
+
 ## Sately 6.11 (Dec 14 2026)
 Lessons applied: L40
 - The logo reveal now always shows in full on first launch, even when the phone takes a moment to draw the first screen.
