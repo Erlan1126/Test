@@ -185,3 +185,13 @@ create table if not exists password_resets (
   created_at timestamptz not null default now()
 );
 create index if not exists password_resets_user_idx on password_resets (user_id, created_at desc);
+
+-- Landing page waitlist (sately.vercel.app). Email only, lower-cased, plus which form it came from.
+-- Used once: to email people when Sately is out. Deleted on request (hello@erlanandco.com).
+create table if not exists waitlist (
+  id bigserial primary key,
+  email text not null unique,
+  source text not null default 'other',
+  created_at timestamptz not null default now(),
+  emailed_at timestamptz
+);

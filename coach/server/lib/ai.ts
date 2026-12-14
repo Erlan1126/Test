@@ -75,14 +75,23 @@ async function record(kind: string, userId: string | undefined, model: string, i
   } catch (e) { console.error("ai_calls insert failed", e); }
 }
 
+// One slow AI call must not hold a request until the 60 s function limit: give up after 25 s, retry once,
+// and let providerDown() turn the timeout into the app's "short break" message. The SDK default
+// (10 minutes, 2 retries) would let a stuck call run past the route's maxDuration and end as a bare 504.
+export const AI_CLIENT_OPTIONS = { timeout: 25_000, maxRetries: 1 } as const;
+
 let _client: Anthropic | null = null;
 export function claude() {
-  if (!_client) _client = new Anthropic(); // reads ANTHROPIC_API_KEY (and ANTHROPIC_BASE_URL in tests)
+  if (!_client) _client = new Anthropic(AI_CLIENT_OPTIONS); // reads ANTHROPIC_API_KEY (and ANTHROPIC_BASE_URL in tests)
   return _client;
 }
 
-function json<T>(res: Anthropic.Message): T {
-  if (res.stop_reason === "refusal") throw new Error("The AI declined this request.");
+// The model's safety layer can decline a request (often an odd or non-food photo). That is not a server
+// fault, so the app gets a plain 422 it can show, instead of a 500 "Something went wrong".
+export const REFUSED = "I can't read that one. Try a photo of just the food, or describe it in words.";
+
+export function json<T>(res: Anthropic.Message): T {
+  if (res.stop_reason === "refusal") throw new HttpError(422, REFUSED, "ai_refused");
   const block = res.content.find((b) => b.type === "text");
   if (!block || block.type !== "text") throw new Error("No text in AI response.");
   return JSON.parse(block.text) as T;
@@ -141,11 +150,19 @@ Look closely at the protein foods (meat, fish, eggs, dairy, tofu, beans) and the
     messages: [{ role: "user", content }],
   } as Anthropic.MessageCreateParamsNonStreaming);
   const r = json<MealResult>(res);
+  const fixed = safetyOverride(input.text);
   const confidence = (["high", "medium", "low"] as const).includes(r.confidence) ? r.confidence : "medium";
   return { ...r, ...saneMeal(r), name: String(r.name || "Meal").slice(0, 80),
-    tip: screen(String(r.tip || "").slice(0, 220)),
+    tip: fixed ?? screen(String(r.tip || "").slice(0, 220)),
     gentle: r.gentle !== false, gentle_note: r.gentle === false ? screen(String(r.gentle_note || "").slice(0, 200)) : "",
     confidence, question: confidence === "low" ? screen(String(r.question || "").slice(0, 120)) : "" };
+}
+
+/** Pure: when the user's own words hit a safety rule (crisis, urgent symptoms, harmful eating, dose
+ * questions), the fixed, reviewed reply is shown in place of whatever the model wrote. Same rules as the
+ * coach chat, so a meal note or an ideas note can't slip past them. */
+export function safetyOverride(text?: string): string | null {
+  return text ? fixedReply(text)?.reply ?? null : null;
 }
 
 export type Idea = { name: string; why: string; protein_g: number; fiber_g: number; how: string };
@@ -185,7 +202,7 @@ Keep portions small (appetite is low on these medicines), easy, and from a norma
   const ideas = (r.ideas ?? []).map((i) => ({ name: screen(String(i.name).slice(0, 80)), why: screen(String(i.why).slice(0, 240)), how: screen(String(i.how).slice(0, 300)),
     protein_g: n(i.protein_g, 120), fiber_g: n(i.fiber_g, 60) })).filter((i) => i.name && i.why && i.how).slice(0, 3);
   // The safety note is meant to send people to a doctor, so it may name the medicine; it still can't advise on it.
-  return { ideas, safety_note: screen(String(r.safety_note || "").slice(0, 240)) };
+  return { ideas, safety_note: safetyOverride(ctx.note) ?? screen(String(r.safety_note || "").slice(0, 240)) };
 }
 
 export type WeeklyNote = { headline: string; win: string; watch: string; focus: string };

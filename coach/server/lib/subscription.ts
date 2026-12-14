@@ -6,6 +6,7 @@ import type { CurrentUser } from "./auth.ts";
 
 export const ENTITLEMENT = "pro";
 const RECHECK_MS = 10 * 60 * 1000;
+export const RC_TIMEOUT_MS = 5000;
 
 export const subscriptionsEnabled = () => Boolean(process.env.REVENUECAT_SECRET_KEY);
 
@@ -21,6 +22,8 @@ async function fetchActive(userId: string): Promise<boolean> {
   const base = process.env.REVENUECAT_API_URL || "https://api.revenuecat.com";
   const res = await fetch(`${base}/v1/subscribers/${encodeURIComponent(userId)}`, {
     headers: { Authorization: `Bearer ${process.env.REVENUECAT_SECRET_KEY}` },
+    // A slow RevenueCat must not stall every AI request: after 5 s isSubscribed() falls back to the cached status.
+    signal: AbortSignal.timeout(RC_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`RevenueCat ${res.status}`);
   return entitlementActive(await res.json());
