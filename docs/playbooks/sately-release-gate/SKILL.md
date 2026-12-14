@@ -61,3 +61,7 @@ Codex (his ChatGPT) works on its own branch as a second reviewer; Claude reviews
 - Every promise in app or store copy has a test that uses it (see `coach/qa/api/claims.test.mjs`). [L26]
 - Measure the core job's taps and scroll on a 375x667 phone before every release. [L27]
 - A candidate that moves a control updates `e2e/ui.ts` in the same push; every safety refusal has a test that it still lets ordinary food questions through. [L30]
+- Every privacy claim (toast, review notes, policy) has a test that tries to break it, in the app and on the server. [L33]
+- Store and app text never states a limit, price or trial the code doesn't have; `claims.test.mjs` checks it every gate run. [L34]
+- Safety tests come from real wording lists (curly apostrophes included), never from the regex being tested. [L35]
+- Once money has moved, the app only reassures and retries quietly; it never shows a failure that invites paying twice. [L36]
