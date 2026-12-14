@@ -979,7 +979,7 @@ async function coach() {
       <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
     + `<div class="chat" aria-live="polite">${rows}${coachBusy ? `<div class="bubble ai typing" role="status" aria-label="Coach is responding"><i></i><i></i><i></i></div>` : ""}</div>
     <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
-    <form class="composer" id="cmp"><textarea id="cmsg" rows="1" maxlength="600" aria-label="Ask your coach" placeholder="Ask your coach"></textarea>
+    <form class="composer" id="cmp"><textarea id="cmsg" rows="1" maxlength="600" aria-label="Ask your AI coach" placeholder="Ask your AI coach"></textarea>
       <button type="button" class="icon" id="mic" aria-label="Dictate">${ic("mic")}</button>
       <button type="submit" class="icon send" id="csend" aria-label="Send" hidden>${ic("arrow-up")}</button></form>`;
   const box = $("#cmsg"), micB = $("#mic"), sendB = $("#csend");
