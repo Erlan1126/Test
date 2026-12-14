@@ -173,14 +173,7 @@ workflows:
     instance_type: mac_mini_m2
     working_directory: coach/store
     # Dry runs from 59897d0..b26d792 picked build 2612140204 (6.11), release MANUAL. Real submit: SUBMIT=1, only with his card.
-    # One more dry run (subscriptions should now be READY_TO_SUBMIT); trigger removed in the next commit.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-2de2bd
-          include: true
-      cancel_previous_builds: true
+    # Dry run 33ee192: both subscriptions READY_TO_SUBMIT.
     integrations:
       app_store_connect: App Store Connect key
     environment:
