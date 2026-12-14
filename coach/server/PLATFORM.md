@@ -9,7 +9,7 @@ Owned by the Platform & AI team. Plain-language runbook.
 | Login | Per 15 min: 10 tries per email from one network, 30 per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
 | Signup | 10 accounts per network per hour | Each account gets free AI checks |
 | AI per person | 60 calls a day (`AI_CALLS_PER_USER_DAY`) | A stolen token or script can't drain the budget |
-| AI for everyone | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) | Hard cost ceiling inside the $200/month API credit |
+| AI for everyone | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) or $180 in a UTC month (`AI_MONTHLY_BUDGET_USD`) | Hard cost ceiling inside the $200/month API credit, even when the daily cap is raised for launch week |
 | Analytics | 600 events per phone per day | Junk can't fill the database |
 
 Network limits use a short hash of the IP, never the IP itself, and are skipped for local runs (QA gate).
@@ -95,4 +95,4 @@ only uses `PREVIEW_DATABASE_URL`.
 ## Vercel settings this needs (production)
 
 `ADMIN_TOKEN`, `CRON_SECRET`, `BACKUP_KEY` (32 random bytes, base64), a private Blob store connected to
-the project. Optional: `AI_MODEL`, `AI_DAILY_BUDGET_USD`, `AI_CALLS_PER_USER_DAY`.
+the project. Optional: `AI_MODEL`, `AI_DAILY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, `AI_CALLS_PER_USER_DAY`.

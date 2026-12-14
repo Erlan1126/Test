@@ -17,12 +17,22 @@ export const costUsd = (model: string, inTok: number, outTok: number) => {
   return (inTok * i + outTok * o) / 1e6;
 };
 
-// Spend guard: past this many dollars of AI in one UTC day the AI pauses for everyone, so a bug or abuse
-// can't run up a bill. Kept well inside the $200/month API credit.
-const DAILY_BUDGET = () => Number(process.env.AI_DAILY_BUDGET_USD || 15);
-export async function spentToday(): Promise<number> {
-  const [r] = await q<{ usd: number }>("select coalesce(sum(cost_usd), 0)::float as usd from ai_calls where created_at >= date_trunc('day', now())");
+// Spend guards: past these many dollars of AI in one UTC day, or in one UTC calendar month, the AI pauses for
+// everyone, so a bug, abuse or a busy launch week can't run up a bill. The monthly cap keeps the total inside the
+// $200/month of included API credits even when the daily cap is raised (30 x $15 would be $450).
+export const DAILY_BUDGET = () => Number(process.env.AI_DAILY_BUDGET_USD || 15);
+export const MONTHLY_BUDGET = () => Number(process.env.AI_MONTHLY_BUDGET_USD || 180);
+async function spentSince(unit: "day" | "month"): Promise<number> {
+  const [r] = await q<{ usd: number }>(`select coalesce(sum(cost_usd), 0)::float as usd from ai_calls where created_at >= date_trunc('${unit}', now() at time zone 'utc') at time zone 'utc'`);
   return r?.usd ?? 0;
+}
+export const spentToday = () => spentSince("day");
+export const spentThisMonth = () => spentSince("month");
+/** Which cap, if any, a spend has reached. Pure, so the rule is unit-tested without a database. */
+export function overBudget(day: number, month: number): "daily" | "monthly" | null {
+  if (day >= DAILY_BUDGET()) return "daily";
+  if (month >= MONTHLY_BUDGET()) return "monthly";
+  return null;
 }
 
 const BREAK = "The coach is taking a short break. Please try again in a little while.";
@@ -37,9 +47,12 @@ export function providerDown(e: unknown): boolean {
 /** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
 async function call(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
   // The local eval script (scripts/eval.ts) has no database; everywhere else the cap always applies.
-  if (process.env.SATELY_EVAL_LOCAL !== "1" && (await spentToday()) >= DAILY_BUDGET()) {
-    console.error(`AI daily budget reached ($${DAILY_BUDGET()}); refusing ${kind}`);
-    throw new HttpError(503, BREAK);
+  if (process.env.SATELY_EVAL_LOCAL !== "1") {
+    const over = overBudget(await spentToday(), await spentThisMonth());
+    if (over) {
+      console.error(`AI ${over} budget reached ($${over === "daily" ? DAILY_BUDGET() : MONTHLY_BUDGET()}); refusing ${kind}`);
+      throw new HttpError(503, BREAK);
+    }
   }
   const t0 = Date.now();
   const model = String(params.model);
