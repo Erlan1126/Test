@@ -156,13 +156,7 @@ workflows:
     instance_type: mac_mini_m2
     working_directory: coach/store
     # 1.0 listing pushed from 10da6de, review shots fixed c72162a, store text e966c03 (his go Dec 14 02:37 UTC).
-    # Re-push for "AI coach" wording in the Pro section; trigger removed in the next commit.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-2de2bd
-          include: true
+    # "AI coach" wording re-pushed from ac49ccc.
     integrations:
       app_store_connect: App Store Connect key
     environment:
@@ -181,11 +175,19 @@ workflows:
     working_directory: coach/store
     # Dry runs from 59897d0..b26d792 picked build 2612140204 (6.11), release MANUAL. Real submit: SUBMIT=1, only with his card.
     # Dry run 33ee192: both subscriptions READY_TO_SUBMIT.
+    # REAL SUBMIT of 1.0 with build 6.11, his card "Yes, submit 6.11 now" Dec 14 03:20 UTC; trigger removed and SUBMIT back to 0 in the next commit.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
     integrations:
       app_store_connect: App Store Connect key
     environment:
       vars:
-        SUBMIT: "0"
+        SUBMIT: "1"
+        BUILD: "2612140204"
     scripts:
       - name: Send version 1.0 to App Review through Apple's API
         script: |
