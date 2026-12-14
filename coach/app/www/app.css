@@ -1388,3 +1388,23 @@ body:has(.sky[data-tod=evening]){--sk1:#E8AA98;--sk2:#F3D5CA;--sk3:#F6E8E0}
   body:has(.sky[data-tod=day]){--sk1:#22466A;--sk2:#1C2A37;--sk3:#18171A}
   body:has(.sky[data-tod=night]){--sk1:#172246;--sk2:#12162B;--sk3:#151319}
   body:has(.sky[data-tod=evening]){--sk1:#7E3A36;--sk2:#371D1C;--sk3:#1A1311}}
+/* 37e (auditor): on the light sky the date line and the data line need 4.5:1; darker ink there only */
+@media (prefers-color-scheme:light){
+  .sky:has(.scape):not([data-tod=past]) .dayrow .date,.sky:has(.scape):not([data-tod=past]) .line{color:#453E39}}
+
+/* 41. Largest text sizes (AX3+, qa.md #1-2, audit #5): nothing leaves the screen, nothing overlaps.
+   Rows let their button drop under the text; the greeting gets real line-height; titles never break
+   mid-word and scale down to fit 375. */
+html[data-big-type] .sky .dayrow+.greet,html[data-big-type] .sky .greet{line-height:1.15}
+html[data-big-type] h1{overflow-wrap:normal;word-break:normal;hyphens:none;font-size:min(var(--t-large),12vw)}
+html[data-big-type] .meet{flex-wrap:wrap;position:relative;padding-right:52px}
+html[data-big-type] .meet .grow1{flex:1 1 100%;min-width:0}
+html[data-big-type] .meet #meetx{position:absolute;top:8px;right:12px;margin:0}
+html[data-big-type] .stat{flex-wrap:wrap}
+html[data-big-type] .stat>*{min-width:0}
+html[data-big-type] .stats{grid-template-columns:1fr;row-gap:var(--s2)}
+html[data-big-type] .bars-x{font-size:12px;gap:2px}
+html[data-big-type] .card>table{display:block;overflow-x:auto;max-width:100%}
+html[data-big-type] button.line{flex-wrap:wrap;row-gap:4px}
+html[data-big-type] button.line>span:first-of-type{flex:1 1 60%;min-width:0}
+html[data-big-type] .sky .dayrow+.greet,html[data-big-type] .sky .greet{font-size:min(var(--t-title2),10.5vw);overflow-wrap:normal;max-width:none}
