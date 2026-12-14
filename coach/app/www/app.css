@@ -1416,3 +1416,9 @@ html[data-big-type] .y-card .tags span{font-size:var(--t-subhead)}
 /* 37f (Codex): dark skies, date line and data line at >=4.5:1 at every time of day (evening top #7E3A36 was 4.3) */
 @media (prefers-color-scheme:dark){
   .sky:has(.scape):not([data-tod=past]) .dayrow .date,.sky:has(.scape):not([data-tod=past]) .line{color:#D9D1C7}}
+
+/* 1.0.1: optional "Where did you hear about Sately?" chips on the last setup step (Design to polish) */
+.source{border:0;padding:0;margin:var(--s4) 0 var(--s2);min-width:0}
+.source legend{padding:0;margin-bottom:var(--s2)}
+.source .chip{text-transform:none}
+.source .chip[aria-pressed=true]{background:var(--primary);color:var(--on-primary);--press-bg:var(--primary-press)}
