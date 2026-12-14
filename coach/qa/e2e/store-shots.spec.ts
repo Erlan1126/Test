@@ -95,13 +95,22 @@ test("store screenshots", async ({ app: page }) => {
   await page.waitForLoadState("networkidle");
   await shot(6);
 
-  // The paywall App Review sees next to the subscriptions (push-listing.py uploads it as paywall-review.png):
-  // the real 6.9+ sheet, yearly selected, trial line only where Apple says the person is eligible.
+  // The paywall App Review sees next to the subscriptions (push-listing.py uploads it): the real 6.9+ sheet,
+  // yearly selected, trial line only where Apple says the person is eligible. Apple takes it only at an iPhone
+  // screenshot size, so it is rendered straight at 6.9" (440x956 at 3x = 1320x2868), not tall and fitted
+  // (a 1320x3720 picture failed IMAGE_INCORRECT_DIMENSIONS, Dec 14). It shows the screen exactly as a person
+  // sees it: plans, prices, the trial timeline and the sticky Subscribe footer with the renewal line.
   await UI.tabToday(page).click();
-  await page.setViewportSize({ width: 440, height: 1240 }); // tall enough that Restore and Terms/Privacy show too
+  await page.setViewportSize({ width: 440, height: 956 });
   await page.locator("#upgrade").click();
-  await expect(page.locator("#pw-buy")).toBeVisible();
-  await expect(page.locator("#sheet").getByText(/terms/i).first()).toBeInViewport();
+  await expect(page.locator("#pw-buy")).toBeInViewport();
+  await expect(page.locator("#sheet").getByText(/\$49\.99/).first()).toBeInViewport();
+  await expect(page.locator("#sheet").getByText(/renews automatically/i).first()).toBeInViewport();
   await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(OUT, "../paywall-review.png"), animations: "disabled", caret: "hide" });
+  const review = await page.screenshot({ path: path.join(OUT, "../paywall-review.png"), animations: "disabled", caret: "hide" });
+  expect([review.readUInt32BE(16), review.readUInt32BE(20)], "App Review screenshot is exactly 1320x2868").toEqual([1320, 2868]);
+  // Restore and Terms/Privacy are one scroll down in the same sheet (Apple 3.1.2 needs them in the app).
+  for (const t of [/restore purchase/i, /terms of use/i, /privacy policy/i]) {
+    const el = page.locator("#sheet").getByText(t).first(); await el.scrollIntoViewIfNeeded(); await expect(el).toBeInViewport();
+  }
 });
