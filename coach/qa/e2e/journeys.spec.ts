@@ -177,6 +177,36 @@ test.describe("logging food", () => {
     await UI.closeSheet(page).click();
     await expect(UI.freeChecksNote(page)).toContainText("2");
   });
+
+  test("a doctor or urgent safety note from the server shows above the ideas (1.0.1)", async ({ app: page }) => {
+    const note = "Please call your doctor before changing your dose.";
+    await page.route("**/api/ideas", async (route) => {
+      const res = await route.fetch(); const body = await res.json();
+      await route.fulfill({ response: res, json: { ...body, safety_note: note } });
+    });
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await UI.whatToEat(page).click(); await UI.allowAi(page).click();
+    const card = UI.sheet(page).getByRole("note");
+    await expect(card).toContainText(note);
+    const firstIdea = UI.sheet(page).locator(".card.idea").first();
+    await expect(firstIdea).toBeVisible();
+    // measure both in one frame once the sheet has finished sliding in
+    const gap = await page.evaluate(async () => {
+      await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+      const n = document.querySelector(".idea-safety")!.getBoundingClientRect(), i = document.querySelector(".card.idea")!.getBoundingClientRect();
+      return { noteBottom: n.bottom, ideaTop: i.top, first: document.querySelector(".idea-safety")!.compareDocumentPosition(document.querySelector(".card.idea")!) & 4 };
+    });
+    expect(gap.first).toBeTruthy();
+    expect(gap.noteBottom).toBeLessThanOrEqual(gap.ideaTop);
+    await expect(card).toBeInViewport();
+  });
+
+  test("no safety note card when the server sends none", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await UI.whatToEat(page).click(); await UI.allowAi(page).click();
+    await expect(UI.sheet(page)).toContainText(/cottage cheese/i);
+    await expect(UI.sheet(page).locator(".idea-safety")).toHaveCount(0);
+  });
 });
 
 test.describe("logging the rest", () => {
