@@ -155,13 +155,7 @@ workflows:
     max_build_duration: 15
     instance_type: mac_mini_m2
     working_directory: coach/store
-    # 1.0 listing push, his go Dec 14 02:37 UTC ("do that for me"); trigger removed in the next commit.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-2de2bd
-          include: true
+    # 1.0 listing pushed from 10da6de (his go Dec 14 02:37 UTC; trigger removed in the next commit).
     integrations:
       app_store_connect: App Store Connect key
     environment:
