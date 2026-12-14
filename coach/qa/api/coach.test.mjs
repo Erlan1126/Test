@@ -196,3 +196,36 @@ test("strict consent (prod since 1.0): an account that never answered gets 403 a
   assert.equal((await call("/consent", { body: { ai: true }, token: u.token })).data.aiOk, true);
   assert.equal((await chat(u, "what should I eat?")).status, 200, "Allow AI unlocks the coach");
 });
+
+test("1.0.1 (Codex C2): /me aiConsent is null before any answer, then follows /consent exactly", async () => {
+  const u = await user("Nora", { consent: false });
+  assert.equal((await call("/me", { token: u.token })).data.aiConsent, null);
+  await call("/consent", { body: { ai: true }, token: u.token });
+  assert.equal((await call("/me", { token: u.token })).data.aiConsent, true);
+  await call("/consent", { body: { ai: false }, token: u.token });
+  const me = (await call("/me", { token: u.token })).data;
+  assert.equal(me.aiConsent, false); assert.equal(me.aiOk, false);
+});
+
+test("1.0.1 (Codex C3): the same client_id twice gives one meal, one AI call and one free check", async () => {
+  const u = await user("Theo");
+  const left0 = (await call("/me", { token: u.token })).data.access.freeChecksLeft;
+  const calls0 = (await (await fetch(STUB + "/__ai/requests")).json()).length;
+  const body = { day: DAY, text: "two eggs and toast", client_id: `qa-c3-${Date.now()}` };
+  const a = await call("/meals", { body, token: u.token });
+  const b = await call("/meals", { body, token: u.token });
+  assert.equal(a.status, 200, JSON.stringify(a.data)); assert.equal(b.status, 200, JSON.stringify(b.data));
+  assert.equal(b.data.id, a.data.id, "Try again returns the meal already saved");
+  assert.equal(b.data.name, a.data.name); assert.equal(b.data.protein_g, a.data.protein_g);
+  assert.equal((await (await fetch(STUB + "/__ai/requests")).json()).length - calls0, 1, "exactly one AI call");
+  assert.equal((await call("/me", { token: u.token })).data.access.freeChecksLeft, left0 - 1, "exactly one free check spent");
+  const day = (await call(`/day?day=${DAY}`, { token: u.token })).data;
+  assert.equal(day.meals.filter((m) => m.id === a.data.id).length, 1);
+  assert.equal(day.meals.length, 1, "one meal on the day");
+  // A different id is a new meal, and another person's same id is not theirs.
+  const c = await call("/meals", { body: { ...body, client_id: body.client_id + "-b" }, token: u.token });
+  assert.notEqual(c.data.id, a.data.id);
+  const other = await user("Uma");
+  const o = await call("/meals", { body, token: other.token });
+  assert.equal(o.status, 200); assert.notEqual(o.data.id, a.data.id, "client_id is scoped to the person");
+});
