@@ -61,6 +61,9 @@
 
   --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
   --tabbar:64px;
+  /* Tab bar sits where iOS 26 puts its floating bar: 21 pt above the screen edge on Face ID iPhones
+     (34 pt inset - 13), 12 pt on Home-button iPhones. Section 36, his note Dec 14. */
+  --bar-bottom:max(12px,calc(var(--safe-bottom) - 13px));
 
   /* legacy names still read by app.js inline styles; map to the new palette. Remove when app.js stops using them. */
   --card:var(--surface);--muted:var(--ink-2);--line:var(--sep);--accent-2:var(--fill);--accent-ink:var(--accent);
@@ -86,7 +89,7 @@
 html{font:17px/1.3 var(--font);font:-apple-system-body;font-family:var(--font);touch-action:manipulation;overflow-x:hidden}
 html,body{margin:0;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;font-weight:400;letter-spacing:-.01em}
 body{line-height:1.3}
-main{padding:calc(var(--safe-top) + var(--s2)) var(--gutter) calc(var(--safe-bottom) + var(--tabbar) + var(--s8));max-width:560px;margin:0 auto}
+main{padding:calc(var(--safe-top) + var(--s2)) var(--gutter) calc(var(--bar-bottom) - 6px + var(--tabbar) + var(--s8));max-width:560px;margin:0 auto}
 @media (max-width:380px){:root{--gutter:16px}}
 main:has(>.hero){padding-bottom:calc(var(--safe-bottom) + var(--s4))}
 h1{font:700 var(--t-large)/1.2 var(--font-display);letter-spacing:.011em;margin:var(--s2) 0 var(--s4);text-wrap:balance}
@@ -395,7 +398,7 @@ td .i{width:16px;height:16px;stroke-width:2;color:var(--ink-2);margin-right:4px}
 #slide{width:100%;margin:var(--s2) 0 var(--s3);accent-color:var(--ink);min-height:44px;background:none;padding:0}
 
 /* ---------- 11. Tab bar, sheet, toast, loading ---------- */
-nav#tabs{position:fixed;left:50%;transform:translateX(-50%);width:min(calc(100% - 2 * var(--gutter)),400px);bottom:calc(var(--safe-bottom) + 6px);display:flex;
+nav#tabs{position:fixed;left:50%;transform:translateX(-50%);width:min(calc(100% - 2 * var(--gutter)),400px);bottom:var(--bar-bottom);display:flex;
   background:var(--material);backdrop-filter:saturate(180%) blur(24px);-webkit-backdrop-filter:saturate(180%) blur(24px);
   border-radius:var(--r-full);padding:4px;box-shadow:var(--shadow-float),inset 0 0 0 .5px var(--material-edge);z-index:10}
 nav#tabs button{flex:1;background:none;color:var(--ink-2);font-size:var(--t-caption2);font-weight:500;letter-spacing:0;min-height:54px;padding:6px 4px;border-radius:var(--r-full);
@@ -415,7 +418,7 @@ nav#tabs button:active{transform:none;opacity:1;background:var(--fill)}
 @keyframes up{from{transform:translateY(100%)}}
 .sheet.closing{animation:fade var(--d-fast) var(--ease) reverse forwards}
 .sheet.closing>.panel{animation:up var(--d-base) var(--ease) reverse forwards}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4));display:flex;align-items:center;gap:var(--s2);
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bar-bottom) - 6px + var(--tabbar) + var(--s4));display:flex;align-items:center;gap:var(--s2);
   background:var(--ink);color:var(--surface);padding:12px 18px;border-radius:var(--r-full);font-size:var(--t-subhead);font-weight:500;z-index:30;max-width:calc(100vw - 2 * var(--gutter));box-shadow:var(--shadow-float)}
 #toast .i{width:18px;height:18px;stroke-width:2}
 #toast.in{animation:toastin var(--d-base) var(--ease-out)}
@@ -546,7 +549,7 @@ button.is-pressed.is-pressed.is-pressed{background-color:var(--press-bg,var(--pr
 @media (prefers-color-scheme:dark){.seg button[aria-checked=true],.seg button[aria-pressed=true],.seg button.on{--press-bg:#636366}}
 
 /* ---------- 17. Sately 6a (spec 10): floating Log meal, undo toast, marked state, strength player, text sizes, range ---------- */
-.fab-log{position:fixed;right:var(--gutter);bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4));width:auto;min-height:52px;padding:0 var(--s5) 0 var(--s4);z-index:11;
+.fab-log{position:fixed;right:var(--gutter);bottom:calc(var(--bar-bottom) - 6px + var(--tabbar) + var(--s4));width:auto;min-height:52px;padding:0 var(--s5) 0 var(--s4);z-index:11;
   box-shadow:var(--shadow-float);opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity var(--d-fast) var(--ease-out),transform var(--d-fast) var(--ease-out)}
 .fab-log .i{width:20px;height:20px;stroke-width:2}
 .fab-log.in{opacity:1;transform:none;pointer-events:auto}
@@ -586,7 +589,7 @@ body:has(.sheet:not([hidden])) .fab-log{opacity:0;pointer-events:none}
 #toast{width:max-content}
 #toast>span{min-width:0}
 #toast .undo{min-width:44px;white-space:nowrap;flex:none}
-body:has(.fab-log.in) #toast{bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4) + 52px + var(--s3))}
+body:has(.fab-log.in) #toast{bottom:calc(var(--bar-bottom) - 6px + var(--tabbar) + var(--s4) + 52px + var(--s3))}
 .panel.player>.pl{display:flex;flex-direction:column;flex:1;min-height:0}
 .player .target,.player .rest{margin-top:auto}
 .player .setline,.player .rest-adj{padding-bottom:0;margin-bottom:auto}
@@ -644,7 +647,7 @@ html[data-big-type] .note-rows dd{margin-bottom:var(--s2)}
    never over content, which already clears the tab bar. Glass material + ink icon, so it is chrome, not a second primary. */
 nav#tabs{left:var(--gutter);transform:none;width:calc(100% - 2 * var(--gutter) - 62px - var(--s2));max-width:none}
 @media (min-width:520px){nav#tabs{left:calc(50% - 235px);width:400px}}
-.fab-log,.fab-log.in{position:fixed;right:var(--gutter);bottom:calc(var(--safe-bottom) + 6px);width:62px;height:62px;min-height:62px;padding:0;border-radius:var(--r-full);
+.fab-log,.fab-log.in{position:fixed;right:var(--gutter);bottom:var(--bar-bottom);width:62px;height:62px;min-height:62px;padding:0;border-radius:var(--r-full);
   background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);color:var(--ink);
   box-shadow:var(--shadow-float),inset 0 0 0 .5px var(--material-edge);transform:none;z-index:10;--press-bg:var(--fill-2);--press-scale:.94}
 .fab-log{opacity:0;pointer-events:none}.fab-log.in{opacity:1;pointer-events:auto}
@@ -652,7 +655,7 @@ nav#tabs{left:var(--gutter);transform:none;width:calc(100% - 2 * var(--gutter) -
 .fab-log .i{width:26px;height:26px;stroke-width:1.75}
 .fab-log span{display:none}
 .fab-log[hidden],#tabs[hidden]~.fab-log,body:has(.sheet:not([hidden])) .fab-log{display:none}
-body:has(.fab-log.in) #toast{bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s4))}
+body:has(.fab-log.in) #toast{bottom:calc(var(--bar-bottom) - 6px + var(--tabbar) + var(--s4))}
 
 /* ---------- 20. Golden hour identity on Today: sky band, greeting, brand mark (spec 12) ---------- */
 :root{--sun:#F2A65A} /* the brand mark (#i-mark) has fixed colours */
@@ -797,7 +800,7 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 .ai-row{display:flex;gap:var(--s2);align-items:flex-end}
 .bubble .logged{display:flex;align-items:center;gap:6px;margin-top:var(--s2);padding-top:var(--s2);border-top:.5px solid var(--sep);font-size:14px;color:var(--ink-2)}
 .bubble .logged b{color:var(--ink)}
-.composer{position:fixed;left:var(--gutter);right:var(--gutter);bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s3));display:flex;align-items:center;gap:var(--s2);
+.composer{position:fixed;left:var(--gutter);right:var(--gutter);bottom:calc(var(--bar-bottom) - 6px + var(--tabbar) + var(--s3));display:flex;align-items:center;gap:var(--s2);
   padding:6px 6px 6px 18px;border-radius:999px;background:var(--material);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);
   box-shadow:0 0 0 .5px var(--sep),0 8px 30px rgba(0,0,0,.10);z-index:11}
 .composer span{flex:1;color:var(--ink-3)}
@@ -864,7 +867,7 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 @media (prefers-color-scheme:dark){.list .ico{background:#2A2622;color:#F2EDE6}}
 .profile .avatar{background:#E8DFD3;color:var(--ink)}
 @media (prefers-color-scheme:dark){.profile .avatar{background:#3A332C;color:#F2EDE6}}
-.coach-fade{position:fixed;left:0;right:0;bottom:calc(var(--safe-bottom) + var(--tabbar) + var(--s3) + 30px);height:56px;pointer-events:none;z-index:10;
+.coach-fade{position:fixed;left:0;right:0;bottom:calc(var(--bar-bottom) - 6px + var(--tabbar) + var(--s3) + 30px);height:56px;pointer-events:none;z-index:10;
   background:linear-gradient(to bottom,transparent,var(--bg) 85%)}
 .nb{white-space:nowrap}
 .bubble .logged>span{flex:1;min-width:0;white-space:nowrap}
@@ -924,7 +927,7 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 .composer{border-radius:24px;align-items:flex-end}
 .composer .icon[hidden]{display:none}
 .composer #mic.on{background:var(--primary);color:var(--on-primary,#fff)}
-.chat-pad{height:calc(var(--tabbar) + var(--safe-bottom) + 96px)}
+.chat-pad{height:calc(var(--tabbar) + var(--bar-bottom) - 6px + 96px)}
 /* Keyboard open on Coach: the tab bar steps aside and the composer docks 8 px above the keyboard (spec 16 §2). */
 html.kb-coach #tabs,html.kb-coach #fab-log{display:none}
 html.kb-coach .composer{bottom:8px}
@@ -1251,3 +1254,32 @@ body.launch main{animation:launch-in .22s ease-out both} @keyframes launch-in{fr
   .intro-mark,.intro-wm{animation:intro-leave .18s linear .35s forwards!important}
   body.launch main{animation:none}
 }
+
+/* ---------- 36. Polish from Alejandro's 6.11 notes (Dec 14) ----------
+   Night header: the moon was 32 px, squeezed onto the hills beside the data line, and read as a flat cut-out;
+   the stars were clipped to a sliver. Now: a 44 px crescent in its own space, a soft halo (on ::after,
+   because the crescent mask also cuts box-shadow), stars around the moon only, a roomier band and a
+   lighter far hill. Tab bar: see --bar-bottom in :root. */
+.sky:has(.scape){padding-bottom:38px}
+.sky:has(.scape)[data-tod=night]{padding-bottom:48px}
+.sky:has(.scape)[data-tod=night] .sun{width:44px;height:44px;left:calc(84% - 22px);bottom:26px;z-index:1;background:linear-gradient(155deg,#B4A9C4 0%,#8C7F9E 100%);
+  -webkit-mask:radial-gradient(circle at 76% 30%,transparent 14.5px,#000 16.5px);mask:radial-gradient(circle at 76% 30%,transparent 14.5px,#000 16.5px)}
+.sky:has(.scape)[data-tod=night]::after{display:block;content:"";position:absolute;z-index:0;pointer-events:none;width:128px;height:128px;
+  left:calc(84% - 64px);bottom:-16px;border-radius:50%;background:radial-gradient(circle,rgba(150,137,165,.22) 0%,rgba(150,137,165,.08) 40%,transparent 70%)}
+.sky:has(.scape)[data-tod=night]::before{clip-path:none;
+  background:radial-gradient(1.2px 1.2px at 95% 52%,#fff 99%,transparent),
+    radial-gradient(1.2px 1.2px at 91% 40%,#fff 99%,transparent),radial-gradient(1.2px 1.2px at 94% 78%,#fff 99%,transparent),
+    radial-gradient(1.2px 1.2px at 77% 70%,#fff 99%,transparent);
+  /* stars only around the moon, clear of the date row, the arrows and the greeting */
+  -webkit-mask:radial-gradient(ellipse 18% 34% at 86% 66%,#000 55%,transparent 100%);mask:radial-gradient(ellipse 18% 34% at 86% 66%,#000 55%,transparent 100%)}
+.sky:has(.scape)[data-tod=night] .line{max-width:calc(84% - 40px)}
+@media (prefers-color-scheme:dark){
+  .sky .scape .far{fill:rgba(0,0,0,.16)}
+  .sky:has(.scape)[data-tod=night] .sun{box-shadow:none;background:linear-gradient(155deg,#FBF1DE,#E9D9BC)}
+  .sky:has(.scape)[data-tod=night]::after{background:radial-gradient(circle,rgba(245,231,206,.12) 0%,rgba(245,231,206,.04) 40%,transparent 70%)}}
+/* Craft check (taste review + Codex, Dec 14): the tab bar was see-through enough that meal text read through it;
+   the selected Fine/Queasy/Rough segment was a cool grey in dark; Edit pills competed with meal names. */
+nav#tabs{background:rgba(251,248,244,.94)}
+@media (prefers-color-scheme:dark){nav#tabs{background:rgba(30,27,24,.96)}
+  .seg button.on,.seg button[aria-pressed=true],.seg button[aria-checked=true]{background:#59514B;--press-bg:#59514B}}
+.meal button.link.small{min-height:44px;padding:0 14px;border:4px solid transparent;background-clip:padding-box}
