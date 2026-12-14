@@ -57,7 +57,7 @@ record() { # name seconds
   tl 90 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null || echo "launch hit its time limit"
   sleep "$2"
   kill -INT $pid
-  for _ in $(seq 1 30); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+  for _ in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
   kill -9 $pid 2>/dev/null || true
   xcrun simctl terminate "$UDID" "$BUNDLE" || true
   sleep 1
