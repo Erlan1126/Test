@@ -2842,16 +2842,24 @@ window.addEventListener("online", async () => {
 let shownToday = localDay();
 setInterval(() => {
   const now = localDay();
-  if (now !== shownToday && state.me && state.tab === "today" && state.day === shownToday && document.visibilityState === "visible") { state.day = now; today(); }
+  if (now !== shownToday && state.me && state.day === shownToday) {
+    // QA 1.0.1 #4: the day rolls over on every tab, not only Today; Today repaints only when on screen.
+    state.day = now;
+    if (state.tab === "today" && document.visibilityState === "visible") today();
+  }
   shownToday = now;
 }, 30000);
 // Coming back to the app: send anything saved offline, and jump to a new day.
+let dayWasToday = true; // was the shown day "today" when the app went to the background?
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState !== "visible" || !state.me) return;
+  if (document.visibilityState === "hidden") { dayWasToday = state.day === localDay(); return; }
+  bigType(); // QA 1.0.1 #3: a text size changed in iOS Settings applies on return, not only after a relaunch
+  if (!state.me) return;
+  // QA 1.0.1 #4: back on a new day from any tab, "today" moves to the new day (a past day picked on purpose stays).
+  if (dayWasToday && state.day !== localDay()) { state.day = localDay(); shownToday = state.day; if (state.tab === "today") today(); }
   state.quiet = false; // a new visit: cards held back after a log may show again
   if (state.outbox.length) { await sync(); state.hist = null; if (state.tab === "today") today(); }
   if (await healthPull()) render();
-  if (state.tab === "today" && state.day !== localDay()) { state.day = localDay(); today(); }
 });
 
 // ---------- start ----------
