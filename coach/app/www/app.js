@@ -486,6 +486,8 @@ async function redeem() {
   catch (e) { return fail(e.message || "Couldn't open the code sheet."); }
   const id = ++redeemWatch;
   for (const ms of [4000, 12000, 30000, 60000, 120000]) setTimeout(() => { if (redeemWatch === id) redeemCheck(); }, ms);
+  // Stop watching after the last check, so an unused code doesn't cost a RevenueCat lookup on every return (QA note).
+  setTimeout(() => { if (redeemWatch === id) redeemWatch = 0; }, 125000);
 }
 
 // ---------- reminders (on the phone, nothing sent to a server) ----------
