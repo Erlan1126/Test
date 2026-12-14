@@ -38,3 +38,44 @@ test('RELEASES.md: every release after 6.3 starts with "Lessons applied:"', () =
     for (const id of named) assert.ok(ids.includes(id), `${title}: ${id} is not in docs/sately/LESSONS.md`);
   }
 });
+
+// ---- Release scoring (audit A1, Dec 14): Held must move at every QA PASS, and promotion must happen. ----
+const scoring = (lessons.split(/^## Release scoring/m)[1] || '').split(/^## /m)[0];
+const scoreRows = scoring.split('\n').filter((l) => /^\|\s*\d+(\.\d+)*\s*\|/.test(l)).map((l) => {
+  const c = l.split('|').map((x) => x.trim());
+  const list = (t) => (t.match(/L\d+/g) || []);
+  return { release: c[1], pass: c[2], held: list(c[3]), reset: list(c[4]) };
+});
+const releaseOrder = releases.split(/^## /m).slice(1).map((sec) => {
+  const m = sec.match(/^Sately (\d+(?:\.\d+)?) /); const first = sec.split('\n').slice(1).find((l) => l.trim()) || '';
+  return m && { release: m[1], applied: first.startsWith('Lessons applied:') ? first.match(/L\d+/g) || [] : null };
+}).filter(Boolean); // newest first
+
+test('LESSONS.md: every QA-passed release since 6.4 has a scoring row (the newest may wait)', () => {
+  assert.ok(scoreRows.length > 0, 'no "## Release scoring" table in docs/sately/LESSONS.md');
+  const cut = releaseOrder.findIndex((r) => r.release === '6.4');
+  assert.ok(cut >= 0, 'Sately 6.4 entry not found');
+  const mustScore = releaseOrder.slice(1, cut + 1).map((r) => r.release);
+  const scored = scoreRows.map((r) => r.release);
+  for (const r of mustScore) assert.ok(scored.includes(r), `Sately ${r} passed QA but has no row in "Release scoring": add it with the PASS (audit A1)`);
+  for (const row of scoreRows) {
+    for (const id of [...row.held, ...row.reset]) assert.ok(ids.includes(id), `scoring ${row.release}: ${id} is not a lesson`);
+    const i = releaseOrder.findIndex((r) => r.release === row.release);
+    const older = releaseOrder.slice(i + 1).flatMap((r) => r.applied || []);
+    const own = (releaseOrder[i]?.applied || []).filter((id) => !older.includes(id));
+    for (const id of row.held) assert.ok(!own.includes(id), `scoring ${row.release}: ${id} was first applied in this release, so it starts counting in the next one`);
+  }
+});
+
+test('LESSONS.md: Held equals the scored releases since the last reset, and 3+ is promoted', () => {
+  const order = [...scoreRows].sort((a, b) => releaseOrder.findIndex((r) => r.release === b.release) - releaseOrder.findIndex((r) => r.release === a.release));
+  for (const r of rows) {
+    const c = r.split('|').map((s) => s.trim());
+    const [id, held, status] = [c[1], c[6], c[7]];
+    if (held.endsWith('+') || /^replaced by L\d+/.test(status)) continue; // promoted before scoring, or folded into a newer lesson
+    let n = 0;
+    for (const row of order) { if (row.reset.includes(id)) n = 0; else if (row.held.includes(id)) n++; }
+    assert.equal(Number(held), n, `${id}: Held says ${held} but "Release scoring" counts ${n}`);
+    if (n >= 3) assert.match(status, /^promoted \((sately-release-gate|premium-design-rules)\)/, `${id} held ${n} releases: promote it to a playbook (audit A1)`);
+  }
+});
