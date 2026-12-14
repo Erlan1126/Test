@@ -68,6 +68,12 @@ fresh() { xcrun simctl uninstall "$UDID" "$BUNDLE" 2>/dev/null || true; xcrun si
 look() { xcrun simctl ui "$UDID" appearance "$1"; sleep 12; }
 look dark
 fresh; record dark-first 10
+# A lost first recording is nearly always the simulator (launch hit its time limit, 0 frames), not the app:
+# reboot the simulator and try the first launch once more before the frame check calls it missing.
+if [ ! -s "$OUT/dark-first.mp4" ]; then
+  echo "dark-first not recorded; rebooting the simulator and retrying once"
+  set +e; tl 120 xcrun simctl shutdown "$UDID"; boot; look dark; fresh; record dark-first 10; set -e
+fi
 record dark-second 8
 # The rest is extra evidence: a simulator hiccup there is logged, not fatal (dark-first is the must-have).
 set +e
