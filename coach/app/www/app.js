@@ -1985,6 +1985,8 @@ async function sendMeal(body, waitMsg) {
   // instead of logging it twice and spending a second free check (Codex C3).
   body.client_id ||= crypto.randomUUID?.() || `m-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const panel = openSheet(body.image ? reading(waitMsg) : working(waitMsg), "Close");
+  // Closed (or still sliding away, ~260 ms) before the answer came: the panel is gone, so speak with a toast instead.
+  const gone = () => !panel.isConnected || $("#sheet").hidden || $("#sheet").classList.contains("leaving");
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     track("meal_logged", { source: body.image ? "photo" : "text" }); noteSource(body.image ? "photo" : "text");
@@ -1994,7 +1996,7 @@ async function sendMeal(body, waitMsg) {
     const starred = isStarred(state.prefs.book, m.name);
     // Photo estimates miss protein most often: show the range, a neutral confidence word and one optional question (spec 11 §4).
     // Closing the sheet can't stop a check the server already took: if it was closed, say the meal was saved and offer Undo (Codex C7).
-    if (!panel.isConnected || $("#sheet").hidden) {
+    if (gone()) {
       saved(m, loggedLine(m.name, m.protein_g), undoOf("/meals", [m]));
       api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today());
       return;
@@ -2042,6 +2044,7 @@ async function sendMeal(body, waitMsg) {
     api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today());
   } catch (e) {
     if (e.quiet) return;
+    if (gone()) return fail(e.offline ? "You're offline, so that meal wasn't logged. Try again when you're back online." : `That meal wasn't logged. ${e.message}`);
     notify("WARNING");
     // Never a dead end: the words or photo stay here, so one tap tries again (spec: QA polish audit #1).
     const msg = e.offline ? (body.image ? "You're offline. Your photo is kept here. Try again when you're back online." : "You're offline. Your words are kept here. Try again when you're back online.") : e.message;
