@@ -175,19 +175,13 @@ workflows:
     working_directory: coach/store
     # Dry runs from 59897d0..b26d792 picked build 2612140204 (6.11), release MANUAL. Real submit: SUBMIT=1, only with his card.
     # Dry run 33ee192: both subscriptions READY_TO_SUBMIT.
-    # REAL SUBMIT of 1.0 with build 6.11, his card "Yes, submit 6.11 now" Dec 14 03:20 UTC; trigger removed and SUBMIT back to 0 in the next commit.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-2de2bd
-          include: true
+    # d24c42c (his card 03:20 UTC) attached build 6.11 to version 1.0, then Apple refused the API submit: the first
+    # subscription must go with the version on the website, and the Regulated Medical Device declaration is missing.
     integrations:
       app_store_connect: App Store Connect key
     environment:
       vars:
-        SUBMIT: "1"
-        BUILD: "2612140204"
+        SUBMIT: "0"
     scripts:
       - name: Send version 1.0 to App Review through Apple's API
         script: |
