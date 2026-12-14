@@ -3,6 +3,7 @@
 ## Sately 1.0.1 rebuild (Dec 14 2026)
 Lessons applied: L48
 - Switching tabs quickly on a slow connection no longer shows Today under the Coach tab.
+- With Larger Text on a small iPhone, the Today date can wrap to two lines, so the day arrows always stay on screen.
 
 ## Sately 1.0.1 (Dec 14 2026)
 Lessons applied: L41, L42, L43, L47
