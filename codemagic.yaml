@@ -54,7 +54,8 @@ workflows:
     # after Design and QA sign off, and remove it in the next commit. The first script step
     # still refuses to build unless the QA gate passed on that exact commit.
     # Sately 1.0.1 built from 26fc28c as 2612140354 (trigger removed in the next commit).
-    # Sately 1.0.1 rebuild candidate (tab-switch race fix b82e175; QA PASS b82e175, Design OK b82e175; this commit adds RELEASES.md so the gate runs on it):
+    # Sately 1.0.1 rebuild candidate (tab-switch race fix b82e175; QA PASS b82e175, Design OK b82e175). The push of 959a2fb
+    # started no Codemagic build (webhook never arrived), so this note is the trigger commit; the gate runs on it:
     triggering:
       events:
         - push
