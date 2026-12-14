@@ -262,6 +262,25 @@ def upload(create_path, rel_name, rel_type, rel_id, res_type, path):
     return res["id"]
 
 
+# Apple takes a subscription review screenshot only at an iPhone screenshot size. QA renders the paywall
+# tall (paywall-review.png, 1320x3720) so all of it shows; paywall-review-fit.png is that picture fitted
+# into 1320x2868 (6.9"). A 1320x3720 upload is accepted, then fails processing with IMAGE_INCORRECT_DIMENSIONS
+# and leaves the subscription MISSING_METADATA (Dec 14 2026), so the step now waits for Apple's verdict.
+REVIEW_SHOT = os.path.join(HERE, "paywall-review-fit.png")
+
+
+def wait_review_shot(sub_id):
+    for _ in range(18):
+        time.sleep(5)
+        d = call("GET", f"/v1/subscriptions/{sub_id}/appStoreReviewScreenshot")["data"]
+        st = (d["attributes"].get("assetDeliveryState") or {})
+        if st.get("state") == "COMPLETE":
+            return "processed"
+        if st.get("state") == "FAILED":
+            raise RuntimeError(f"Apple rejected the review screenshot: {st.get('errors')}")
+    raise RuntimeError("review screenshot still processing after 90 s")
+
+
 @step("iPhone 6.9\" screenshots")
 def _():
     if not VLOC:
@@ -307,7 +326,8 @@ def _():
     if r.ok and r.json().get("data"):
         call("DELETE", f"/v1/subscriptionAppStoreReviewScreenshots/{r.json()['data']['id']}")
     upload("/v1/subscriptionAppStoreReviewScreenshots", "subscription", "subscriptions", s, "subscriptionAppStoreReviewScreenshots",
-           os.path.join(HERE, "paywall-review.png"))
+           REVIEW_SHOT)
+    return wait_review_shot(s)
 
 
 # ---------- yearly plan (he approved $49.99/yr on Dec 11 2026) ----------
@@ -439,7 +459,8 @@ def _():
     if r.ok and r.json().get("data"):
         call("DELETE", f"/v1/subscriptionAppStoreReviewScreenshots/{r.json()['data']['id']}")  # replaced with the current paywall
     upload("/v1/subscriptionAppStoreReviewScreenshots", "subscription", "subscriptions", YID, "subscriptionAppStoreReviewScreenshots",
-           os.path.join(HERE, "paywall-review.png"))
+           REVIEW_SHOT)
+    return wait_review_shot(YID)
 
 
 @step("monthly plan: no free trial (the trial is on yearly only, his Pro plan Dec 13 2026)")
