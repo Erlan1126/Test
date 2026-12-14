@@ -27,6 +27,28 @@ for (const px of [23, 28]) {
   });
 }
 
+// The Today header must fit on every date, not only on the day the gate runs (a Monday-only overflow at
+// 28pt pushed the day arrows off a 375 pt screen, Dec 14). Pin the widest dates, with the Gentle day pill on.
+for (const [when, label] of [["2026-11-25T09:00:00-05:00", "Wed, Nov 25"], ["2026-09-30T09:00:00-04:00", "Wed, Sep 30"], ["2026-12-14T09:00:00-05:00", "Mon, Dec 14"]] as const) {
+  for (const px of [0, 23, 28]) {
+    test(`${px ? `big text ${px}pt` : "normal text"} on ${label} with Gentle day: the Today header fits and both day arrows are on screen`, async ({ app: page }) => {
+      await page.clock.install({ time: new Date(when) });
+      await signUpAndSetup(page); await dismissPaywall(page);
+      await page.locator("#screen").getByRole("radio", { name: /^rough$/i }).or(page.locator("#screen").getByRole("button", { name: /^rough$/i })).first().click();
+      await expect(page.locator("#screen .sky")).toContainText(/gentle day/i);
+      if (px) { await page.addStyleTag({ content: `html{font-size:${px}px !important}` }); await page.evaluate(() => dispatchEvent(new Event("resize"))); } // the app sets data-big-type on resize
+      await page.waitForTimeout(300);
+      await expect(page.locator("#screen .sky")).toContainText(new RegExp(label.replace(/ /g, "\\s*"), "i"));
+      for (const id of ["#prev", "#next"]) {
+        const r = await page.locator(id).evaluate((e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right }; });
+        expect(r.l, `${id} starts on screen`).toBeGreaterThanOrEqual(0);
+        expect(r.r, `${id} ends on screen`).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+      }
+      expect(report(await layoutIssues(page)), "layout problems in the header").toEqual([]);
+    });
+  }
+}
+
 // ---------- hostile input ----------
 test("HTML in a name, a meal name and feedback is shown as text, never run", async ({ app: page }) => {
   const evil = `<img src=x onerror="window.__xss=1">`;
