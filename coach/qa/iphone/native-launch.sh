@@ -67,15 +67,15 @@ fresh() { xcrun simctl uninstall "$UDID" "$BUNDLE" 2>/dev/null || true; xcrun si
 # Changing the appearance restarts SpringBoard: give it time, or the next launch hangs.
 look() { xcrun simctl ui "$UDID" appearance "$1"; sleep 12; }
 look dark
-fresh; record dark-first 5
-record dark-second 4
+fresh; record dark-first 10
+record dark-second 8
 # The rest is extra evidence: a simulator hiccup there is logged, not fatal (dark-first is the must-have).
 set +e
 look light
-fresh; record light-first 5 || echo "light-first not recorded"
+fresh; record light-first 10 || echo "light-first not recorded"
 look dark
 xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
-tl 120 xcrun simctl shutdown "$UDID"; boot && { fresh; record dark-reduce-motion 4 || echo "reduce-motion not recorded"; }
+tl 120 xcrun simctl shutdown "$UDID"; boot && { fresh; record dark-reduce-motion 8 || echo "reduce-motion not recorded"; }
 set -e
 for f in "$OUT"/*.mp4; do [ -s "$f" ] || rm -f "$f"; done
 python3 "$GITHUB_WORKSPACE/coach/qa/iphone/launch-frames.py" "$OUT"

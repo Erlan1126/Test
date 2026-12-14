@@ -2,9 +2,9 @@
 
 For each recording: frames at 60 fps are reduced to a 9 x 20 grey grid. The band at 12-22 % of the
 screen height (above the logo, below the status bar) is the background. Once the launch screen is up
-(band matches the expected background), every later frame within 3.5 s must stay that colour:
+(band matches the expected background), every later frame within 8 s (CI simulators are slow to show the web view) must stay that colour:
 dark mode mean < 60 (splash #12100E is about 17), light mode mean > 200 (#F7F4EF is about 244).
-Writes a contact sheet per recording (10 fps, first 3 s) for a person to look at.
+Writes a contact sheet per recording (3 fps, first 10 s) for a person to look at.
 """
 import json, os, subprocess, sys
 
@@ -31,15 +31,15 @@ for name in sorted(f[:-4] for f in os.listdir(OUT) if f.endswith(".mp4")):
     if start is None:
         bad.append("launch screen background never appeared")
     else:
-        for i in range(start, min(n, start + 210)):
+        for i in range(start, min(n, start + 480)):
             if not ok_bg(band[i]):
                 bad.append(f"frame {i} ({(i - start) / 60:.2f}s after launch screen) band={band[i]:.0f}")
     res[name] = {"frames": n, "launchFrame": start, "bandMin": round(min(band)), "bandMax": round(max(band[start:] if start is not None else band)), "bad": bad[:10]}
     if bad:
         fails.append(name)
     s = (start or 0) / 60
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0, s - .2):.2f}", "-i", mp4, "-t", "3",
-                    "-vf", "fps=10,scale=150:-1,tile=10x3:padding=4:color=gray", "-frames:v", "1",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{max(0, s - .2):.2f}", "-i", mp4, "-t", "10",
+                    "-vf", "fps=3,scale=150:-1,tile=10x3:padding=4:color=gray", "-frames:v", "1",
                     os.path.join(OUT, name + "-sheet.png")], check=True)
     # Also print a small JPEG of the sheet into the log (between markers), so a reviewer who can read the
     # job log but not download artifacts can still look at the frames.
