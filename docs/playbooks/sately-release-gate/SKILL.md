@@ -42,3 +42,22 @@ Codex (his ChatGPT) works on its own branch as a second reviewer; Claude reviews
 - Sately budget cap: **$100/month** for ads + tools, keep the ledger in `/mnt/project-files/sately/beta/beta-plan-and-posts.md`. Spend inside the cap without asking; above it needs his OK.
 - AI cost: pauses at $15/day; model changes are his decision after eval data (weekly eval Mondays 09:00 UTC).
 - App Store submission, public release, price changes, and anything under his Apple account name are his to approve.
+
+## Promoted from Sately lessons (held 3+ QA-passed releases; scored Dec 14 in docs/sately/LESSONS.md)
+
+- Fields are never under 16 px at any iPhone text size, and the gate checks it on a real iOS Simulator with a self-test that puts the bug back. [L4]
+- The gate runs in the phones' time zone (`TZ=America/New_York`); Node date helpers must match. [L6]
+- Any change made from a sheet redraws the screen behind it; tests check that screen after the sheet closes. [L7]
+- Every quick control is tested with double taps and a held, slow network; delete by saved ids, last tap wins. [L8]
+- Floating controls never cover another control or tab; the gate scrolls every screen to prove it. [L9]
+- Every primary control is reachable by VoiceOver and its name contains its visible text. [L10]
+- Beta and store scripts read contact and review data from the build env and check it before submitting. [L11]
+- A build trigger commit touches `coach/` and nothing is pushed until the build is past its gate step. [L12]
+- Store screenshots are remade from the gate's store-shots run after every look change and checked by eye. [L13]
+- Every new table joins the backup list, and a real backup-and-restore runs in every gate. [L14]
+- Secrets and codes go to build artifacts; logs print counts only. [L15]
+- Tools must match the OS they test; every simulator call has a time limit and a clean retry. [L19]
+- Every error state offers a way forward and keeps what the person gave. [L25]
+- Every promise in app or store copy has a test that uses it (see `coach/qa/api/claims.test.mjs`). [L26]
+- Measure the core job's taps and scroll on a 375x667 phone before every release. [L27]
+- A candidate that moves a control updates `e2e/ui.ts` in the same push; every safety refusal has a test that it still lets ordinary food questions through. [L30]

@@ -39,3 +39,17 @@ Render every screen at 375x667, 393x852 and 440x956, light and dark, plus large 
 
 - Don't send him phone previews, demo links or browser mockups of app changes. Deliver through TestFlight only (he said "forget about it" to previews).
 - Don't ask him to pick between many near-identical options. Offer at most 2-3 clearly different directions, with a recommendation.
+
+## Promoted from Sately lessons (held 3+ QA-passed releases; scored Dec 14 in docs/sately/LESSONS.md)
+
+- A check-off must mean something: it takes a real choice, shows what was logged and can be undone. [L5]
+- Colour follows the brand: the accent appears in at most 1 to 2 places on a screen, for progress only. [L17]
+- Press states are set in JS on pointerdown (iOS `:active` is unreliable) and every control family visibly changes. [L18]
+- Brand marks are warm and open (light ground, one friendly form), never a cold abstract shape on black. [L20]
+- A home screen greets the person and leads with the one line that matters today; still under Reduce Motion. [L21]
+- No brand asset ships without a check at its real sizes (1024, 180, 110, 60), full-res files, an independent taste review, and a flat version for social avatars checked after a ~320 px JPEG squeeze. [L22]
+- When the brand changes, re-derive the UI accent from it the same day and show before/after screenshots first. [L23]
+- Brand colour lives in the icon plus one small accent; letters stay in one ink. "Polish" means a visible signature detail, not only spacing. [L24]
+- Borrow iOS behaviour (sheets, tab bar, gestures), never copy iOS Settings looks; every screen looks like the product, not like Apple. [L28]
+- Motion confirms one thing once, uses only transform and opacity, never plays on actions repeated all day, and is shown as video before it is built. [L31]
+- Nothing reaches Alejandro that only its maker has checked: an independent taste review plus a Codex critique on the real pictures. [L32]
