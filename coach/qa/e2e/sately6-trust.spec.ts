@@ -161,3 +161,20 @@ test("C7: offline Coach note no longer promises an answer", async ({ app: page, 
   await expect(c).not.toContainText(/I'll answer when you're back/i);
   problems.errors.splice(0); problems.serverErrors.length = 0;
 });
+
+test("C7: a meal check that fails after Close says so in a toast (not silent)", async ({ app: page, problems }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  let release!: () => void; const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/meals", async (r) => { if (r.request().method() !== "POST") return r.continue(); await held;
+    return r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "The AI is busy. Try again in a minute." }) }); });
+  await UI.typeMeal(page).click();
+  if (await page.locator("#aiyes").isVisible().catch(() => false)) await page.locator("#aiyes").click();
+  await sheet(page).locator("textarea").fill("two eggs and toast");
+  await sheet(page).getByRole("button", { name: /check it/i }).click();
+  await sheet(page).getByRole("button", { name: /^close$/i }).first().click();
+  await page.waitForTimeout(400); release();
+  await expect(UI.toast(page)).toContainText(/wasn't logged/i);
+  await expect(UI.toast(page)).toContainText(/busy/i);
+  expect((await serverMeals(page)).length).toBe(0);
+  problems.errors.splice(0); problems.serverErrors.length = 0;
+});
