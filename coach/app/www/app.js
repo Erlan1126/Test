@@ -359,7 +359,7 @@ async function showPaywall(fromSetup, page = 1, why = "") {
   // An X at the top closes it (no bottom "Not now"); from setup, "Continue free" sits under the purchase line.
   const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo/.test(why) ? `<br><button class="link" id="pw-type">Type this meal instead</button>` : ""}</div>` : "";
   const panel = openSheet(`${whyHtml}<h1>Plan your week with Sately Pro</h1>
-    <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "An AI coach that remembers your preferences", "Photo estimates with portion ranges"]
+    <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "An AI coach that remembers your preferences", "Photo estimates every day, with portion ranges"]
       .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>
     <p class="small muted">Includes up to 20 AI coach chats a day.</p>
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>`, "Close", { bar: true });
