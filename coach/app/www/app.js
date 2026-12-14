@@ -1023,7 +1023,7 @@ async function askCoach(text, retryOf) {
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
     if (r.meal) { track("meal_logged", { source: "coach" }); noteSource("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
-    const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your coach." }
+    const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
       : e.status === 429 ? { kind: "limit", title: isPro() ? "That's today's coach chats" : "That's your 3 coach chats for today", text: isPro() ? "You can still log meals any way you like. Chats come back at midnight." : "They reset tomorrow, or Pro gives you up to 20 a day. You can still log meals any way you like." }
       : e.offline ? { kind: "offline", title: "You're offline", text: "I'll answer when you're back. Anything you log is saved on this phone." }
       : e.status === 503 ? { kind: "error", title: "Your coach is taking a short break", text: "Please try again in a little while." }
@@ -2513,7 +2513,7 @@ function wireNote(n) {
 }
 
 // What the coach knows: likes, foods to avoid and a short note (GET/PUT /prefs).
-const coachCount = (c) => { const k = (c.likes?.length || 0) + (c.avoid?.length || 0) + (c.notes?.trim() ? 1 : 0); return k ? `${k} item${k === 1 ? "" : "s"}` : "Nothing yet. Tell your coach what you like."; };
+const coachCount = (c) => { const k = (c.likes?.length || 0) + (c.avoid?.length || 0) + (c.notes?.trim() ? 1 : 0); return k ? `${k} item${k === 1 ? "" : "s"}` : "Nothing yet. Tell your AI coach what you like."; };
 // Locked Pro cards (spec 18): the whole card opens the offer, by tap or Enter/Space.
 function wireSeePro(root) {
   root.querySelectorAll("[data-see-pro]").forEach((b) => {
@@ -2538,7 +2538,7 @@ async function coachMemory() {
     <input class="chip-input" id="ci-${k}"${pro || k === "avoid" ? "" : " hidden"} maxlength="${MAXLEN}" placeholder="${d[k].length >= LIMIT ? "12 is the limit" : "Add a food"}" ${d[k].length >= LIMIT ? "disabled" : ""} enterkeyhint="done" autocomplete="off" autocapitalize="sentences">`;
   // Food preferences (spec 16 §6): preferences, not allergy safety. Save is the checkmark in the sheet bar.
   panel.innerHTML = `<div class="grab"></div><div class="sheet-bar"><button type="button" class="round" data-close aria-label="Close">${ic("x")}</button>${pro ? `<button type="button" class="round ok" id="cm-save" aria-label="Save">${ic("check")}</button>` : ""}</div>
-    <h1>Food preferences</h1><p class="lede">${pro ? "Your coach uses these for meal ideas and your Monday note. Change them any time." : "Your saved preferences stay here, and you can remove them anytime. With Pro, you can add more and your coach uses them in meal ideas."}</p>
+    <h1>Food preferences</h1><p class="lede">${pro ? "Your AI coach uses these for meal ideas and your Monday note. Change them any time." : "Your saved preferences stay here, and you can remove them anytime. With Pro, you can add more and your AI coach uses them in meal ideas."}</p>
     ${group("likes", "Foods you like")}${group("avoid", "Foods to skip")}
     ${pro ? `<label for="cm-note">Anything else</label><textarea id="cm-note" maxlength="${NOTE}" rows="3" placeholder="I work nights, or I'm trying to eat more fish">${esc(d.notes)}</textarea>
     <span class="count" id="cm-count" aria-live="polite"></span>` : d.notes ? `<label>Anything else</label><p class="cm-note-ro">${esc(d.notes)}</p>` : ""}
@@ -2704,7 +2704,7 @@ function settings() {
   const c = state.coach;
   const dayOn = pr.since ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(pr.since + "T12:00:00")) / 864e5) + 1) : 1;
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
-  const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your coach what you like.</span>`;
+  const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
     : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro plans your week: the full Monday note, a plan for the days after your shot, and an AI coach that remembers you."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
@@ -2714,7 +2714,7 @@ function settings() {
     <section class="you-hero"><div class="who"><b>${esc(me.name || "You")}</b><span>${esc(medLine(me, pr))}</span></div>
       <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${pr.goalWeight} lb` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>on your plan</small></div></div>
       <button class="edit" id="plan">Edit plan</button></section>
-    <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
+    <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>
       ${ln("notes", "file", "Monday notes", noteDay)}</section>
     <div class="pro-strip"><div class="grow1"><b>${esc(pro[0])}</b><span>${esc(pro[1])}</span></div><button id="sub">${a.subscribed && CFG.rcKey ? "Manage" : "See Pro"}</button></div>
@@ -2768,7 +2768,7 @@ function planSheet() {
 async function notesSheet() {
   const n = await loadNote();
   openSheet(n ? `<h1>${esc(n.headline)}</h1><div class="note-rows"><p><b>Win</b> ${esc(n.win)}</p><p><b>Watch</b> ${esc(n.watch)}</p><p><b>This week</b> ${esc(n.focus)}</p></div>`
-    : `<h1>Monday notes</h1><p class="muted">Every Monday your coach writes a short note from your own week: one win, one thing to watch and one focus. Log a few meals and the first one arrives next Monday.</p>`, "Close", { bar: true });
+    : `<h1>Monday notes</h1><p class="muted">Every Monday your AI coach writes a short note from your own week: one win, one thing to watch and one focus. Log a few meals and the first one arrives next Monday.</p>`, "Close", { bar: true });
 }
 function remindersSheet() {
   const pr = state.prefs;
