@@ -8,12 +8,13 @@ run that changes nothing and prints what it would do. Steps:
   3. attach the build, add both subscriptions to the submission, then submit the version.
 Never prints keys, the review account password or offer codes."""
 import os, sys, time
+from datetime import datetime, timezone
 import importlib.util
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REAL = os.environ.get("SUBMIT") == "1"
 WANT_BUILD = os.environ.get("BUILD", "").strip()
-NOT_BEFORE = os.environ.get("BUILD_NOT_BEFORE", "2026-12-14T01:50:00")  # 6.11 trigger d862929 went up at 01:55 UTC
+NOT_BEFORE = os.environ.get("BUILD_NOT_BEFORE", "2026-12-14T01:50:00+00:00")  # 6.11 trigger d862929 went up at 01:55 UTC
 
 # Reuse the signed API client from push-listing.py without running its listing steps.
 src = open(os.path.join(HERE, "push-listing.py")).read()
@@ -49,7 +50,7 @@ else:
     build = next((b for b in builds if b["attributes"]["processingState"] == "VALID" and not b["attributes"].get("expired")), None)
 if not build or build["attributes"]["processingState"] != "VALID":
     sys.exit("No valid build to ship")
-if build["attributes"]["uploadedDate"][:19] < NOT_BEFORE:
+if datetime.fromisoformat(build["attributes"]["uploadedDate"]) < datetime.fromisoformat(NOT_BEFORE):  # Apple gives local offsets (-08:00)
     sys.exit(f"Newest valid build {fmt(build)} is older than the 6.11 upload ({NOT_BEFORE}): stopping")
 print("Build to ship:", fmt(build))
 
