@@ -20,7 +20,7 @@ export default function Support() {
       <h2>Apple Health</h2>
       <p>Turn it on or off in the app: You, then Apple Health. You can also change access in the Health app, under Sharing, then Apps, then {BRAND}.</p>
       <h2>What can the Coach do?</h2>
-      <p>Text or talk to the Coach tab about food: what to eat on a low-appetite day, how to reach your protein, or simply tell it what you ate and it logs the meal for you. It never advises on your medicine or dose; ask your prescriber about those. Your conversation stays on your phone.</p>
+      <p>Text or talk to the Coach tab about food: what to eat on a low-appetite day, how to reach your protein, or simply tell it what you ate and it logs the meal for you. It never advises on your medicine or dose; ask your prescriber about those. Your messages are sent to our AI provider, Anthropic, to write each reply (see the privacy policy); we don&apos;t keep the conversation on our servers, and its history is saved only on your phone.</p>
       <h2>Getting my data</h2>
       <p>On the Progress tab: Summary for my doctor, or Export my data for a spreadsheet of the last three months. Both are free.</p>
       <h2>Deleting my account</h2>
