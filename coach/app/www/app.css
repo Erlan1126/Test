@@ -1438,6 +1438,8 @@ fieldset.source~#allow+p.center{position:sticky;z-index:3;bottom:0;margin:0;box-
 /* 41c (QA sweep-ax, 53 px): section heads never split a word; the button wraps below instead.
    Meet card body grows with Dynamic Type. */
 html[data-big-type] .sec-head{flex-wrap:wrap;row-gap:var(--s2)}
+html[data-big-type] .weekhead{flex-wrap:wrap;row-gap:var(--s1)}
+html[data-big-type] .weekhead .pill{white-space:normal;max-width:100%}
 html[data-big-type] .sec-head h2{overflow-wrap:normal;word-break:keep-all;hyphens:none;min-width:0}
 html[data-big-type] h1,html[data-big-type] h2{word-break:keep-all}
 html[data-big-type] .meet .grow1 p{font-size:var(--t-subhead)}
