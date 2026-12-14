@@ -1408,3 +1408,4 @@ html[data-big-type] .card>table{display:block;overflow-x:auto;max-width:100%}
 html[data-big-type] button.line{flex-wrap:wrap;row-gap:4px}
 html[data-big-type] button.line>span:first-of-type{flex:1 1 60%;min-width:0}
 html[data-big-type] .sky .dayrow+.greet,html[data-big-type] .sky .greet{font-size:min(var(--t-title2),10.5vw);overflow-wrap:normal;max-width:none}
+@media (prefers-color-scheme:light){.sky:has(.scape)[data-tod=night] .dayrow .date,.sky:has(.scape)[data-tod=night] .line{color:#2E2A33}}
