@@ -1,0 +1,26 @@
+name: Sately live check
+# One-off live checks of the production server with a throwaway account (approved by Alejandro, Dec 14 2026).
+# Runs when QA pushes coach/qa/live/prod-check.mjs. Never prints tokens, passwords or reset codes.
+on:
+  push:
+    branches: [claude/project-thread-f6lwmj]
+    paths:
+      - coach/qa/live/prod-check.mjs
+permissions:
+  contents: read
+concurrency: sately-live-check
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Make the key for the reset code
+        run: node coach/qa/live/prod-check.mjs keygen
+      - name: Live checks against production
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node coach/qa/live/prod-check.mjs
