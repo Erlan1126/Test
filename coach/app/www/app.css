@@ -1413,3 +1413,6 @@ html[data-big-type] .sky .dayrow+.greet,html[data-big-type] .sky .greet{font-siz
 html[data-big-type] .you-hero .stats b{font-size:var(--t-title3)}
 html[data-big-type] .you-hero .stats small{font-size:var(--t-footnote)}
 html[data-big-type] .y-card .tags span{font-size:var(--t-subhead)}
+/* 37f (Codex): dark skies, date line and data line at >=4.5:1 at every time of day (evening top #7E3A36 was 4.3) */
+@media (prefers-color-scheme:dark){
+  .sky:has(.scape):not([data-tod=past]) .dayrow .date,.sky:has(.scape):not([data-tod=past]) .line{color:#D9D1C7}}
