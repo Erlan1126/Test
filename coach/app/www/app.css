@@ -1304,3 +1304,115 @@ nav#tabs{background:rgba(251,248,244,.94)}
 /* meal rows: name 17, facts 13, the coach note 14/19, at most 2 lines */
 .meal .tip{font-size:14px;line-height:19px;margin-top:6px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .meal .m{margin-top:3px}
+/* ---------- 37. Today header redo: one sky for the whole screen (his notes Dec 14, 12:35 PM: the day
+   header "looks so short and bland", "doesn't merge with the whole screen"; his idea: a sky-blue finish
+   at the very top). The band and its hills are gone. The sky is painted on the page itself, behind the
+   status bar, and fades into the page under the ring card, so there is no edge. The sun or moon sits
+   whole in its own space at the right of the data line; its height tells the time of day. ---------- */
+body:has(.sky[data-tod]:not([data-tod=past])){background:linear-gradient(180deg,var(--sk1) 0,var(--sk2) 250px,var(--sk3) 420px,var(--bg) 620px) no-repeat,var(--bg)}
+body:has(.sky[data-tod=dawn]){--sk1:#C9BEE4;--sk2:#F2D6CC;--sk3:#F6E9E1}
+body:has(.sky[data-tod=day]){--sk1:#93C2E6;--sk2:#CBE1EF;--sk3:#E9EFF0}
+body:has(.sky[data-tod=evening]){--sk1:#E59A9C;--sk2:#F2CEC8;--sk3:#F6E7E0}
+body:has(.sky[data-tod=night]){--sk1:#7E8DBE;--sk2:#C9CFE3;--sk3:#ECE9EA}
+@media (prefers-color-scheme:dark){
+  body:has(.sky[data-tod=dawn]){--sk1:#3E2F52;--sk2:#2C1F28;--sk3:#1C1517}
+  body:has(.sky[data-tod=day]){--sk1:#21456A;--sk2:#1A2C3B;--sk3:#151A1E}
+  body:has(.sky[data-tod=evening]){--sk1:#86393A;--sk2:#3A1C1D;--sk3:#1A1311}
+  body:has(.sky[data-tod=night]){--sk1:#152043;--sk2:#10152A;--sk3:#12121A}}
+.sky:not([data-tod=past]),.sky:has(.scape),.sky:has(.scape)[data-tod=night],.sky:has(.scape)[data-tod=day]{background:none;clip-path:none;padding-bottom:40px;margin-bottom:var(--s4)}
+.sky .scape{display:none}
+/* the sun: whole, at the right of the data line; high at midday, low and warmer at dawn and evening */
+.sky:has(.scape):not([data-tod=night]) .sun{-webkit-mask:none;mask:none;width:44px;height:44px;left:calc(84% - 22px);top:auto;bottom:22px;z-index:1;
+  background:radial-gradient(circle at 40% 36%,#FFF3D9 0%,#FFD48A 52%,#FFB35C 100%);box-shadow:none}
+.sky:has(.scape)[data-tod=dawn] .sun,.sky:has(.scape)[data-tod=evening] .sun{bottom:16px;background:radial-gradient(circle at 40% 36%,#FFE6C2 0%,#FFB067 55%,#F0864A 100%)}
+.sky:has(.scape)[data-tod=evening] .sun{background:radial-gradient(circle at 40% 36%,#FFF6E6 0%,#FFD9A6 55%,#FFB877 100%)}
+.sky:has(.scape):not([data-tod=night])::after{display:block;width:200px;height:200px;left:calc(84% - 100px);top:auto;bottom:-56px;z-index:0;
+  background:radial-gradient(closest-side,rgba(255,214,140,.42) 0%,rgba(255,220,160,.16) 42%,transparent 100%)}
+.sky:has(.scape)[data-tod=day]::after{bottom:-56px;background:radial-gradient(closest-side,rgba(255,236,190,.55) 0%,rgba(255,226,170,.18) 42%,transparent 100%)}
+.sky:has(.scape)[data-tod=dawn]::after,.sky:has(.scape)[data-tod=evening]::after{width:280px;height:200px;left:calc(84% - 140px);bottom:-72px;
+  background:radial-gradient(closest-side,rgba(255,170,110,.40) 0%,rgba(255,180,130,.14) 45%,transparent 100%)}
+.sky:has(.scape)[data-tod=night] .sun{bottom:22px}
+.sky:has(.scape)[data-tod=night]::after{bottom:-42px}
+.sky:has(.scape)[data-tod=night]::before{-webkit-mask:radial-gradient(ellipse 15% 30% at 86% 80%,#000 50%,transparent 100%);mask:radial-gradient(ellipse 15% 30% at 86% 80%,#000 50%,transparent 100%)}
+.sky:has(.scape) .line,.sky:has(.scape)[data-tod=night] .line{max-width:calc(84% - 40px)}
+@media (prefers-color-scheme:dark){
+  .sky:has(.scape):not([data-tod=night])::after{background:radial-gradient(closest-side,rgba(255,170,90,.22) 0%,rgba(255,170,90,.07) 45%,transparent 100%)}
+  .sky:has(.scape)[data-tod=day] .sun{background:radial-gradient(circle at 40% 36%,#FFF0D0 0%,#FFCB7E 55%,#F7A452 100%)}}
+/* Under the floating tab bar: content no longer peeks out between the bar and the screen edge
+   (his 12:35 PM screenshot). A soft scroll-edge fade, like iOS 26 gives its own bars. */
+body:has(nav#tabs:not([hidden]))::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:9;pointer-events:none;
+  height:calc(var(--bar-bottom) + var(--tabbar) / 2 + 6px);background:linear-gradient(to top,var(--bg) 0%,var(--bg) 45%,color-mix(in srgb,var(--bg) 0%,transparent) 100%)}
+/* 37b (craft check): the night moon is pale on the dusk-blue light sky too; the day pill and arrows
+   take a light frosted fill on the sky instead of grey. */
+@media (prefers-color-scheme:light){.sky:has(.scape)[data-tod=night] .sun{background:linear-gradient(155deg,#FFF8EA,#EEDDBE)}}
+.sky:has(.scape):not([data-tod=past]) .dayrow .date .pill,.sky:has(.scape):not([data-tod=past]) .nav button.icon{background:rgba(255,255,255,.48);color:var(--ink)}
+@media (prefers-color-scheme:dark){.sky:has(.scape):not([data-tod=past]) .dayrow .date .pill,.sky:has(.scape):not([data-tod=past]) .nav button.icon{background:rgba(255,255,255,.12);color:var(--ink)}}
+/* 37c (Coding/auditor review): a taller sky, and the sun follows the hour. app.js already gives
+   --sun-x (12 at 5 AM to 88 at 9 PM) and --sun-y (64 low, 6 high at midday). The sun travels the clear
+   space under the greeting and right of the data line: low and left at dawn, highest at midday,
+   lower and right in the evening. The moon keeps its place. */
+body:has(.sky[data-tod]:not([data-tod=past])){background:linear-gradient(180deg,var(--sk1) 0,var(--sk2) 290px,var(--sk3) 480px,var(--bg) 700px) no-repeat,var(--bg)}
+.sky:not([data-tod=past]),.sky:has(.scape),.sky:has(.scape)[data-tod=night],.sky:has(.scape)[data-tod=day]{padding-bottom:64px}
+.sky:has(.scape){--sl:calc(60% + var(--sun-x,80) * .3%);--sb:calc(8px + (64 - var(--sun-y,28)) * .46px)}
+.sky:has(.scape)[data-tod=night]{--sl:84%;--sb:26px}
+.sky:has(.scape)[data-tod=day] .sun,.sky:has(.scape)[data-tod=dawn] .sun,.sky:has(.scape)[data-tod=evening] .sun,.sky:has(.scape)[data-tod=night] .sun{left:calc(var(--sl) - 22px);bottom:var(--sb)}
+.sky:has(.scape):not([data-tod=night])::after,.sky:has(.scape)[data-tod=day]::after{left:calc(var(--sl) - 100px);bottom:calc(var(--sb) - 78px)}
+.sky:has(.scape)[data-tod=dawn]::after,.sky:has(.scape)[data-tod=evening]::after{left:calc(var(--sl) - 140px);bottom:calc(var(--sb) - 88px)}
+.sky:has(.scape)[data-tod=night]::after{left:calc(84% - 64px);bottom:-38px}
+.sky:has(.scape) .line,.sky:has(.scape)[data-tod=night] .line{max-width:calc(var(--sl) - 34px)}
+/* 38. Meal ideas safety note (Coding dc98acf): shows only when the server sends a doctor or urgent note.
+   Calm, not alarming: a soft rose wash, the icon in the warning colour, ink text. */
+.card.idea-safety{background:var(--warn-soft);border:0;box-shadow:none;padding:12px 14px;border-radius:14px;margin:0 0 var(--s3)}
+.card.idea-safety p.small{display:flex;gap:10px;align-items:flex-start;margin:0;color:var(--ink);font-size:var(--t-subhead,15px);line-height:1.4;text-wrap:pretty}
+.card.idea-safety p.small svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--warn)}
+/* 39. No one-word last lines on the welcome screen ("place.", "seconds") */
+.hero p,.features li,.bullets li{text-wrap:pretty}
+/* 40. Coach first open on short screens (audit #11): the 4th suggestion sat under the composer at 375x667.
+   Smaller presence, tighter intro and rows, so all four fit above the composer. */
+@media (max-height:700px){
+  .coach-top{padding:var(--s4) 0 var(--s2)}
+  .coach-top:not(.compact) .presence{width:56px;height:56px}
+  .coach-top h1{margin:var(--s3) 0 var(--s1)}
+  .suggest{gap:6px;margin:var(--s3) 0}
+  .suggest button{min-height:48px;padding:11px 16px}}
+/* 37d (second review): the sun's path must read at a glance. A taller clear space under the data line
+   (84 px) lets it travel from low-left at dawn to highest near the middle at midday and low-right in the
+   evening, always below the text, so the data line keeps its full width. Softer apricot evening;
+   dark skies end in a warm near-black so the card join isn't muddy. */
+.sky:not([data-tod=past]),.sky:has(.scape),.sky:has(.scape)[data-tod=night],.sky:has(.scape)[data-tod=day]{padding-bottom:84px}
+.sky:has(.scape){--sl:calc(14% + (var(--sun-x,80) - 12) * .97%);--sb:calc(6px + (64 - var(--sun-y,28)) * .48px)}
+.sky:has(.scape)[data-tod=night]{--sl:84%;--sb:22px}
+.sky:has(.scape) .line,.sky:has(.scape)[data-tod=night] .line{max-width:none}
+body:has(.sky[data-tod=evening]){--sk1:#E8AA98;--sk2:#F3D5CA;--sk3:#F6E8E0}
+@media (prefers-color-scheme:dark){
+  body:has(.sky[data-tod=day]){--sk1:#22466A;--sk2:#1C2A37;--sk3:#18171A}
+  body:has(.sky[data-tod=night]){--sk1:#172246;--sk2:#12162B;--sk3:#151319}
+  body:has(.sky[data-tod=evening]){--sk1:#7E3A36;--sk2:#371D1C;--sk3:#1A1311}}
+/* 37e (auditor): on the light sky the date line and the data line need 4.5:1; darker ink there only */
+@media (prefers-color-scheme:light){
+  .sky:has(.scape):not([data-tod=past]) .dayrow .date,.sky:has(.scape):not([data-tod=past]) .line{color:#453E39}}
+
+/* 41. Largest text sizes (AX3+, qa.md #1-2, audit #5): nothing leaves the screen, nothing overlaps.
+   Rows let their button drop under the text; the greeting gets real line-height; titles never break
+   mid-word and scale down to fit 375. */
+html[data-big-type] .sky .dayrow+.greet,html[data-big-type] .sky .greet{line-height:1.15}
+html[data-big-type] h1{overflow-wrap:normal;word-break:normal;hyphens:none;font-size:min(var(--t-large),12vw)}
+html[data-big-type] .meet{flex-wrap:wrap;position:relative;padding-right:52px}
+html[data-big-type] .meet .grow1{flex:1 1 100%;min-width:0}
+html[data-big-type] .meet #meetx{position:absolute;top:8px;right:12px;margin:0}
+html[data-big-type] .stat{flex-wrap:wrap}
+html[data-big-type] .stat>*{min-width:0}
+html[data-big-type] .stats{grid-template-columns:1fr;row-gap:var(--s2)}
+html[data-big-type] .bars-x{font-size:12px;gap:2px}
+html[data-big-type] .card>table{display:block;overflow-x:auto;max-width:100%}
+html[data-big-type] button.line{flex-wrap:wrap;row-gap:4px}
+html[data-big-type] button.line>span:first-of-type{flex:1 1 60%;min-width:0}
+html[data-big-type] .sky .dayrow+.greet,html[data-big-type] .sky .greet{font-size:min(var(--t-title2),10.5vw);overflow-wrap:normal;max-width:none}
+@media (prefers-color-scheme:light){.sky:has(.scape)[data-tod=night] .dayrow .date,.sky:has(.scape)[data-tod=night] .line{color:var(--ink)}}
+/* 41b (auditor): You hero numbers and labels grow with Dynamic Type too */
+html[data-big-type] .you-hero .stats b{font-size:var(--t-title3)}
+html[data-big-type] .you-hero .stats small{font-size:var(--t-footnote)}
+html[data-big-type] .y-card .tags span{font-size:var(--t-subhead)}
+/* 37f (Codex): dark skies, date line and data line at >=4.5:1 at every time of day (evening top #7E3A36 was 4.3) */
+@media (prefers-color-scheme:dark){
+  .sky:has(.scape):not([data-tod=past]) .dayrow .date,.sky:has(.scape):not([data-tod=past]) .line{color:#D9D1C7}}
