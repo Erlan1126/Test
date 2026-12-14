@@ -359,9 +359,9 @@ async function showPaywall(fromSetup, page = 1, why = "") {
   // An X at the top closes it (no bottom "Not now"); from setup, "Continue free" sits under the purchase line.
   const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo/.test(why) ? `<br><button class="link" id="pw-type">Type this meal instead</button>` : ""}</div>` : "";
   const panel = openSheet(`${whyHtml}<h1>Plan your week with Sately Pro</h1>
-    <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "A coach that remembers your preferences", "Photo estimates with portion ranges"]
+    <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "An AI coach that remembers your preferences", "Photo estimates with portion ranges"]
       .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>
-    <p class="small muted">Includes up to 20 coach chats a day.</p>
+    <p class="small muted">Includes up to 20 AI coach chats a day.</p>
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>`, "Close", { bar: true });
   panel.querySelector("#pw-type")?.addEventListener("click", () => { closeSheet(); setTimeout(() => enterNumbers(), 300); });
   const body = panel.querySelector("#pw-body");
@@ -654,8 +654,8 @@ function welcome() {
   $("#tabs").hidden = true;
   screen.innerHTML = `<section class="hero">
     <div class="brand-lockup">${MARK.replace('role="img" aria-label="Sately"', 'aria-hidden="true"')}<svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg></div>
-    <h1>Keep the muscle. Keep the results.</h1>
-    <p class="muted">A calm meal coach for GLP-1 medicines. Protein, strength and your dose week, in one place.</p>
+    <h1>Eat enough protein while losing weight.</h1>
+    <p class="muted">A calm AI meal coach for GLP-1 medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
       <li>${ic("camera")}<span>Photograph a meal and see the protein in seconds</span></li>
       <li>${ic("message")}<span>Ask your AI coach what to eat, or tell it what you had</span></li>
@@ -1225,8 +1225,8 @@ async function today() {
     anyLogged: meals.length > 0 || shots.length > 0 || !!hist?.days.some((d) => d.protein_g > 0) });
   // First run (spec 16 §3): once, the first time Today shows after setup, one card introduces the coach.
   // No card appears during a confirmation: after a log the re-render stays quiet until the next visit (spec 17).
-  const meetCard = isToday && !state.prefs.metCoach && (!state.quiet || state.quietMeet) ? `<section class="card meet" aria-label="Meet your coach"><div class="presence sm" aria-hidden="true"></div>
-    <div class="grow1"><b>Meet your coach</b><p class="muted">Ask what to eat, or tell it what you had and it logs it for you.</p></div>
+  const meetCard = isToday && !state.prefs.metCoach && (!state.quiet || state.quietMeet) ? `<section class="card meet" aria-label="Meet your AI coach"><div class="presence sm" aria-hidden="true"></div>
+    <div class="grow1"><b>Meet your AI coach</b><p class="muted">Ask what to eat, or tell it what you had and it logs it for you.</p></div>
     <button class="small" id="sayhi">Say hi</button><button class="icon" id="meetx" aria-label="Dismiss">${ic("x", "sm")}</button></section>` : "";
   const greetIn = isToday && state.greetIn ? " in" : "";
   if (isToday) state.greetIn = false;
@@ -2705,7 +2705,7 @@ function settings() {
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
-    : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro plans your week: the full Monday note, a plan for the days after your shot, and a coach that remembers you."];
+    : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro plans your week: the full Monday note, a plan for the days after your shot, and an AI coach that remembers you."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
   const remOn = Object.values(pr.reminders || {}).filter(Boolean).length;
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";
