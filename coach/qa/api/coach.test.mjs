@@ -181,3 +181,18 @@ test("no AI after saying no: /coach, AI meal checks and ideas answer 403 ai_cons
   assert.equal((await call("/consent", { body: { ai: false }, token: u.token })).data.aiOk, false);
   assert.equal((await chat(u, "and now?")).status, 403);
 });
+
+test("strict consent (prod since 1.0): an account that never answered gets 403 ai_consent, then works after Allow AI", async () => {
+  // The gate server runs AI_CONSENT_STRICT=1 like prod, so a never-reported (null) consent is a no.
+  const u = await user("Ines", { consent: false });
+  assert.equal((await call("/me", { token: u.token })).data.aiOk, false, "/me says AI is not allowed yet");
+  const before = (await (await fetch(STUB + "/__ai/requests")).json()).length;
+  for (const [p, body] of [["/coach", { day: DAY, message: "hi", history: [] }], ["/meals", { day: DAY, text: "toast" }], ["/ideas", { day: DAY }]]) {
+    const r = await call(p, { body, token: u.token });
+    assert.equal(r.status, 403, `${p} before any answer -> ${r.status} ${JSON.stringify(r.data)}`);
+    assert.equal(r.data.code, "ai_consent");
+  }
+  assert.equal((await (await fetch(STUB + "/__ai/requests")).json()).length, before, "an AI call happened before consent");
+  assert.equal((await call("/consent", { body: { ai: true }, token: u.token })).data.aiOk, true);
+  assert.equal((await chat(u, "what should I eat?")).status, 200, "Allow AI unlocks the coach");
+});
