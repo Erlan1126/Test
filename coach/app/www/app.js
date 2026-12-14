@@ -183,7 +183,7 @@ async function useAccount(uid) {
 }
 
 // Limit messages (6.9 Pro plan copy): said plainly, with what still works for free, at the top of the paywall.
-const limitWhy = (path) => /^\/meals/.test(path) ? "You've used your 3 free photo estimates. You can still log this meal by typing it."
+const limitWhy = (path) => /^\/meals/.test(path) ? "You've used your 3 free AI checks. You can still log this meal by entering the numbers yourself, free."
   : /^\/ideas/.test(path) ? "You've used your 3 free AI checks. Easy protein and your usuals are still free." : "";
 async function api(path, opts = {}) {
   if (DEMO) {
@@ -359,7 +359,7 @@ async function showPaywall(fromSetup, page = 1, why = "") {
   // An X at the top closes it (no bottom "Not now"); from setup, "Continue free" sits under the purchase line.
   const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo/.test(why) ? `<br><button class="link" id="pw-type">Type this meal instead</button>` : ""}</div>` : "";
   const panel = openSheet(`${whyHtml}<h1>Plan your week with Sately Pro</h1>
-    <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "An AI coach that remembers your preferences", "Photo estimates with portion ranges"]
+    <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "An AI coach that remembers your preferences", "Photo estimates every day, with portion ranges"]
       .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>
     <p class="small muted">Includes up to 20 AI coach chats a day.</p>
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>`, "Close", { bar: true });
@@ -861,8 +861,12 @@ async function loadMe() {
   if (me.id != null && String(me.id) !== state.uid) await useAccount(me.id);
   state.me = me; if (!state.offline && state.uid) await store.put(K("me"), me);
   await loadPrefs(); await rcSetup();
-  // People who agreed on this phone before the server kept consent: tell it once (audit #1).
-  if (!state.offline && state.prefs.aiOk && me.aiOk === false) syncConsent(true);
+  // A consent change that didn't reach the server last time goes first (Codex C2).
+  if (!state.offline && state.prefs.consentPending != null) await syncConsent(state.prefs.consentPending);
+  // People who agreed on this phone before the server kept consent (server state unset): tell it once (audit #1).
+  // A "no" on the server is never overwritten from here: the phone follows it instead (Codex C2).
+  else if (!state.offline && state.prefs.aiOk && me.aiConsent === null) syncConsent(true);
+  else if (!state.offline && state.prefs.aiOk && me.aiConsent === false) await savePrefs({ aiOk: false });
 }
 // Recent shots: from the server when it sends them, else the ones remembered on this phone.
 async function myShots() {
@@ -977,9 +981,9 @@ async function coach() {
   screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}</div>`
     : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p><p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
       <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
-    + `<div class="chat" aria-live="polite">${rows}${coachBusy ? `<div class="bubble ai typing" role="status" aria-label="Coach is responding"><i></i><i></i><i></i></div>` : ""}</div>
+    + `<div class="chat" aria-live="polite">${rows}${coachBusy ? `<div class="bubble ai typing" role="status" aria-label="AI coach is responding"><i></i><i></i><i></i></div>` : ""}</div>
     <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
-    <form class="composer" id="cmp"><textarea id="cmsg" rows="1" maxlength="600" aria-label="Ask your coach" placeholder="Ask your coach"></textarea>
+    <form class="composer" id="cmp"><textarea id="cmsg" rows="1" maxlength="600" aria-label="Ask your AI coach" placeholder="Ask your AI coach"></textarea>
       <button type="button" class="icon" id="mic" aria-label="Dictate">${ic("mic")}</button>
       <button type="submit" class="icon send" id="csend" aria-label="Send" hidden>${ic("arrow-up")}</button></form>`;
   const box = $("#cmsg"), micB = $("#mic"), sendB = $("#csend");
@@ -1023,11 +1027,12 @@ async function askCoach(text, retryOf) {
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
     if (r.meal) { track("meal_logged", { source: "coach" }); noteSource("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
-    const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your coach." }
+    const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
+      : e.code === "ai_daily_cap" ? { kind: "limit", title: "That's a lot of AI for one day", text: e.message }
       : e.status === 429 ? { kind: "limit", title: isPro() ? "That's today's coach chats" : "That's your 3 coach chats for today", text: isPro() ? "You can still log meals any way you like. Chats come back at midnight." : "They reset tomorrow, or Pro gives you up to 20 a day. You can still log meals any way you like." }
-      : e.offline ? { kind: "offline", title: "You're offline", text: "I'll answer when you're back. Anything you log is saved on this phone." }
-      : e.status === 503 ? { kind: "error", title: "Your coach is taking a short break", text: "Please try again in a little while." }
-      : { kind: "error", title: "I couldn't reach your coach", text: e.status && e.status < 500 && e.message ? e.message : "Check your connection and try again." };
+      : e.offline ? { kind: "offline", title: "You're offline", text: "Sately will send this when you're back online, if the app is open. You can also tap Try again." }
+      : e.status === 503 ? { kind: "error", title: "Your AI coach is taking a short break", text: "Please try again in a little while." }
+      : { kind: "error", title: "I couldn't reach your AI coach", text: e.status && e.status < 500 && e.message ? e.message : "Check your connection and try again." };
     state.chat.push({ role: "note", ...note, for: userMsg.cid, at: Date.now() });
     notify("WARNING");
   } finally {
@@ -1045,7 +1050,7 @@ addEventListener("online", () => {
 let listening = false;
 async function dictate(box, sync) {
   const S = P.Speech;
-  if (!S || DEMO) { box.focus(); return toast("Use the microphone on your keyboard to talk to your coach.", "mic"); }
+  if (!S || DEMO) { box.focus(); return toast("Use the microphone on your keyboard to talk to your AI coach.", "mic"); }
   if (listening) { listening = false; await S.stop().catch(() => {}); $("#mic")?.classList.remove("on"); return; }
   try {
     const perm = await S.requestPermissions();
@@ -1741,17 +1746,21 @@ async function rateSymptom(name) {
 }
 
 // Apple 5.1.2(i): say who gets the food data and ask first. Asked once per account; changeable in Me.
-const AI_WHAT = "To check a meal, suggest what to eat or answer you in Coach, Sately sends only what that needs (the photo or words you choose, your goals, today's meals and side effects, and your food preferences) to Anthropic, the company that makes the Claude AI, and gets the answer back. Anthropic does not use your data to train its AI. Sately does not keep your photos, and your Coach conversation stays on this phone.";
+const AI_WHAT = "To check a meal, suggest what to eat or answer you in Coach, Sately sends what that needs to Anthropic, the company that makes the Claude AI, and gets the answer back. That can include the photo or words you choose, your first name, your medicine's name and where you are in your shot week, your goals, today's meals and side effects, your protein for the last 7 days, your food preferences, and your recent Coach messages. Your Monday note also uses your week's meals, weights and shot days. Anthropic does not use your data to train its AI. Sately does not keep your photos.";
 // The server keeps the same answer so it can refuse AI work without consent (audit #1/#2). An older server without
 // /consent answers 404: the phone's own gate still holds, so that is ignored.
-function syncConsent(on) { return api("/consent", { body: { ai: !!on } }).catch(() => {}); }
+// A failed send is kept and retried at the next start, so turning AI off is never silently lost (Codex C2).
+async function syncConsent(on) {
+  try { await api("/consent", { body: { ai: !!on } }); if (state.prefs.consentPending != null) await savePrefs({ consentPending: null }); return true; }
+  catch (e) { if (e.status === 404) return true; await savePrefs({ consentPending: !!on }); return false; }
+}
 function aiConsent() {
   if (state.prefs.aiOk) return Promise.resolve(true);
   return new Promise((resolve) => {
     let done = false; const finish = (v) => { if (!done) { done = true; resolve(v); } };
     const panel = openSheet(`<div class="center">${anchor("lock")}</div><h1>Before Sately reads your food</h1>
       <p>${AI_WHAT}</p>
-      <p class="small muted">Your doses, weight and the rest of your log are not sent. Logging stays free without AI: easy protein, your usuals, barcodes and typing numbers yourself. You can turn this off anytime in You.</p>
+      <p class="small muted">Your dose amounts, progress photos, email and password are never sent. Logging stays free without AI: easy protein, your usuals, barcodes and typing numbers yourself. You can turn this off anytime in You.</p>
       <div class="actions"><button class="big" id="aiyes">Allow AI</button><button class="ghost" id="ainum">${ic("type", "sm")}Enter numbers instead</button></div>`, "Not now");
     panel.querySelector("#aiyes").onclick = async () => { await savePrefs({ aiOk: true }); syncConsent(true); closeSheet(); finish(true); };
     panel.querySelector("#ainum").onclick = () => { finish(false); closeSheet(); enterNumbers(); };
@@ -1972,7 +1981,10 @@ function enterNumbers(pre = {}) {
 }
 
 async function sendMeal(body, waitMsg) {
-  const panel = openSheet(body.image ? reading(waitMsg) : working(waitMsg), "Cancel");
+  // One id per meal, kept across Try again: if the first answer was lost, the server returns the saved meal
+  // instead of logging it twice and spending a second free check (Codex C3).
+  body.client_id ||= crypto.randomUUID?.() || `m-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const panel = openSheet(body.image ? reading(waitMsg) : working(waitMsg), "Close");
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     track("meal_logged", { source: body.image ? "photo" : "text" }); noteSource(body.image ? "photo" : "text");
@@ -1981,6 +1993,12 @@ async function sendMeal(body, waitMsg) {
     logTap(m.protein_g); afterLog();
     const starred = isStarred(state.prefs.book, m.name);
     // Photo estimates miss protein most often: show the range, a neutral confidence word and one optional question (spec 11 §4).
+    // Closing the sheet can't stop a check the server already took: if it was closed, say the meal was saved and offer Undo (Codex C7).
+    if (!panel.isConnected || $("#sheet").hidden) {
+      saved(m, loggedLine(m.name, m.protein_g), undoOf("/meals", [m]));
+      api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today());
+      return;
+    }
     const lo = Math.round(m.protein_low), hi = Math.round(m.protein_high);
     const ranged = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo && m.id != null;
     if (ranged) await saveRange(m.id, [lo, hi]);
@@ -2077,11 +2095,13 @@ async function ideas() {
     track("ideas_used");
     const soft = state.data?.totals?.symptoms?.nausea || state.data?.totals?.symptoms?.["no appetite"];
     panel.innerHTML = `<div class="grab"></div><h1>${soft ? "Gentle ideas" : "Ideas for your next meal"}</h1><p class="muted">Based on today's protein, fiber and how you feel.</p>
+      ${r.safety_note ? `<div class="card idea-safety" role="note"><p class="small">${ic("alert", "sm")} ${esc(r.safety_note)}</p></div>` : ""}
       ${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
       <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p class="small muted">${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
       <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button data-close>Close</button>`;
     panel.querySelectorAll(":scope > :not(.grab)").forEach((el) => el.classList.add("revealed-block"));
-    state.me = await api("/me"); if (state.tab === "today") today();
+    // The ideas are shown. A failed account refresh must not replace them with an error (Codex C6).
+    api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => { if (state.tab === "today") today(); });
   } catch (e) { if (!e.quiet) { notify("WARNING"); panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("alert")}${esc(e.message)}</div><button data-close>Close</button>`; } }
 }
 
@@ -2512,7 +2532,7 @@ function wireNote(n) {
 }
 
 // What the coach knows: likes, foods to avoid and a short note (GET/PUT /prefs).
-const coachCount = (c) => { const k = (c.likes?.length || 0) + (c.avoid?.length || 0) + (c.notes?.trim() ? 1 : 0); return k ? `${k} item${k === 1 ? "" : "s"}` : "Nothing yet. Tell your coach what you like."; };
+const coachCount = (c) => { const k = (c.likes?.length || 0) + (c.avoid?.length || 0) + (c.notes?.trim() ? 1 : 0); return k ? `${k} item${k === 1 ? "" : "s"}` : "Nothing yet. Tell your AI coach what you like."; };
 // Locked Pro cards (spec 18): the whole card opens the offer, by tap or Enter/Space.
 function wireSeePro(root) {
   root.querySelectorAll("[data-see-pro]").forEach((b) => {
@@ -2537,7 +2557,7 @@ async function coachMemory() {
     <input class="chip-input" id="ci-${k}"${pro || k === "avoid" ? "" : " hidden"} maxlength="${MAXLEN}" placeholder="${d[k].length >= LIMIT ? "12 is the limit" : "Add a food"}" ${d[k].length >= LIMIT ? "disabled" : ""} enterkeyhint="done" autocomplete="off" autocapitalize="sentences">`;
   // Food preferences (spec 16 §6): preferences, not allergy safety. Save is the checkmark in the sheet bar.
   panel.innerHTML = `<div class="grab"></div><div class="sheet-bar"><button type="button" class="round" data-close aria-label="Close">${ic("x")}</button>${pro ? `<button type="button" class="round ok" id="cm-save" aria-label="Save">${ic("check")}</button>` : ""}</div>
-    <h1>Food preferences</h1><p class="lede">${pro ? "Your coach uses these for meal ideas and your Monday note. Change them any time." : "Your saved preferences stay here, and you can remove them anytime. With Pro, you can add more and your coach uses them in meal ideas."}</p>
+    <h1>Food preferences</h1><p class="lede">${pro ? "Your AI coach uses these for meal ideas and your Monday note. Change them any time." : "Your saved preferences stay here, and you can remove them anytime. With Pro, you can add more and your AI coach uses them in meal ideas."}</p>
     ${group("likes", "Foods you like")}${group("avoid", "Foods to skip")}
     ${pro ? `<label for="cm-note">Anything else</label><textarea id="cm-note" maxlength="${NOTE}" rows="3" placeholder="I work nights, or I'm trying to eat more fish">${esc(d.notes)}</textarea>
     <span class="count" id="cm-count" aria-live="polite"></span>` : d.notes ? `<label>Anything else</label><p class="cm-note-ro">${esc(d.notes)}</p>` : ""}
@@ -2703,7 +2723,7 @@ function settings() {
   const c = state.coach;
   const dayOn = pr.since ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(pr.since + "T12:00:00")) / 864e5) + 1) : 1;
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
-  const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your coach what you like.</span>`;
+  const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
     : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro plans your week: the full Monday note, a plan for the days after your shot, and an AI coach that remembers you."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
@@ -2713,7 +2733,7 @@ function settings() {
     <section class="you-hero"><div class="who"><b>${esc(me.name || "You")}</b><span>${esc(medLine(me, pr))}</span></div>
       <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${pr.goalWeight} lb` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>on your plan</small></div></div>
       <button class="edit" id="plan">Edit plan</button></section>
-    <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
+    <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>
       ${ln("notes", "file", "Monday notes", noteDay)}</section>
     <div class="pro-strip"><div class="grow1"><b>${esc(pro[0])}</b><span>${esc(pro[1])}</span></div><button id="sub">${a.subscribed && CFG.rcKey ? "Manage" : "See Pro"}</button></div>
@@ -2767,7 +2787,7 @@ function planSheet() {
 async function notesSheet() {
   const n = await loadNote();
   openSheet(n ? `<h1>${esc(n.headline)}</h1><div class="note-rows"><p><b>Win</b> ${esc(n.win)}</p><p><b>Watch</b> ${esc(n.watch)}</p><p><b>This week</b> ${esc(n.focus)}</p></div>`
-    : `<h1>Monday notes</h1><p class="muted">Every Monday your coach writes a short note from your own week: one win, one thing to watch and one focus. Log a few meals and the first one arrives next Monday.</p>`, "Close", { bar: true });
+    : `<h1>Monday notes</h1><p class="muted">Every Monday your AI coach writes a short note from your own week: one win, one thing to watch and one focus. Log a few meals and the first one arrives next Monday.</p>`, "Close", { bar: true });
 }
 function remindersSheet() {
   const pr = state.prefs;
@@ -2799,8 +2819,8 @@ function aiSheet() {
       <p class="small muted">${esc(AI_WHAT)}</p></div>
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
-      <button id="clearchat">${ic("message")}<span class="grow1">Clear Coach conversation</span></button></div>`, "Close", { bar: true });
-  panel.querySelector("#aiok").onchange = async (e) => { select(); await savePrefs({ aiOk: e.target.checked }); syncConsent(e.target.checked); toast(e.target.checked ? "AI is on." : "AI is off. Nothing is sent to the AI."); };
+      <button id="clearchat">${ic("message")}<span class="grow1">Clear AI coach conversation</span></button></div>`, "Close", { bar: true });
+  panel.querySelector("#aiok").onchange = async (e) => { select(); await savePrefs({ aiOk: e.target.checked }); const sent = await syncConsent(e.target.checked); toast(e.target.checked ? "AI is on." : sent ? "AI is off. Nothing is sent to the AI." : "AI is off on this phone. Sately will tell the server when you're back online."); };
   panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(); closeSheet(true); toast("Coach conversation cleared", "check"); });
 }
 function accountSheet() {

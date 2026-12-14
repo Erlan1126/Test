@@ -133,7 +133,7 @@ test("an older server without /api/coach (404) shows an error with Try again, no
   await openCoachTab(page);
   await send(page, "Hello coach");
   const note = chat(page).locator(".bubble.note").last();
-  await expect(note).toContainText(/couldn't reach your coach/i);
+  await expect(note).toContainText(/couldn't reach your AI coach/i);
   await expect(note).not.toContainText(/DOCTYPE|<h1>/);
   await expect(note.getByRole("button", { name: "Try again" })).toBeVisible();
 });

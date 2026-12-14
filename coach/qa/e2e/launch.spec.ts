@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const sheet = (p: Page) => p.locator("#sheet");
-const coachTab = (p: Page) => p.locator("#tabs").getByRole("button", { name: /^coach$/i });
+const coachTab = (p: Page) => p.locator("#tabs").getByRole("button", { name: /^(ai )?coach$/i });
 async function send(page: Page, text: string) { await page.locator("#cmsg").fill(text); await page.locator("#csend").click(); }
 function countCoach(page: Page) { const n = { v: 0 }; page.on("request", (r) => { if (/\/api\/coach\b/.test(r.url())) n.v++; }); return n; }
 
