@@ -97,12 +97,13 @@ def _():
     return f"{L['primaryCategory']} / {L['secondaryCategory']}"
 
 
-@step("subtitle + privacy policy URL")
+@step("name, subtitle + privacy policy URL")
 def _():
     locs = call("GET", f"/v1/appInfos/{INFO}/appInfoLocalizations")["data"]
     loc = next(l for l in locs if l["attributes"]["locale"] == L["locale"])
     call("PATCH", f"/v1/appInfoLocalizations/{loc['id']}", {"data": {"type": "appInfoLocalizations", "id": loc["id"], "attributes": {
-        "subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]}}})
+        **({"name": L["name"]} if L.get("name") else {}), "subtitle": L["subtitle"], "privacyPolicyUrl": L["privacyPolicyUrl"]}}})
+    return f"{L.get('name') or '(name unchanged)'} / {L['subtitle']}"
 
 
 FREQ = ["alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons", "horrorOrFearThemes",
