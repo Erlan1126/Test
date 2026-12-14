@@ -155,14 +155,7 @@ workflows:
     max_build_duration: 15
     instance_type: mac_mini_m2
     working_directory: coach/store
-    # Re-run of the 1.0 listing push (his go Dec 14 02:37 UTC) to replace the review screenshot Apple
-    # rejected (IMAGE_INCORRECT_DIMENSIONS); trigger removed in the next commit.
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-2de2bd
-          include: true
+    # 1.0 listing pushed from 10da6de, review shots fixed c72162a, store text e966c03 (his go Dec 14 02:37 UTC).
     integrations:
       app_store_connect: App Store Connect key
     environment:
@@ -180,6 +173,14 @@ workflows:
     instance_type: mac_mini_m2
     working_directory: coach/store
     # Dry runs from 59897d0..b26d792 picked build 2612140204 (6.11), release MANUAL. Real submit: SUBMIT=1, only with his card.
+    # One more dry run (subscriptions should now be READY_TO_SUBMIT); trigger removed in the next commit.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
     integrations:
       app_store_connect: App Store Connect key
     environment:
