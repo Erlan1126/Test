@@ -45,9 +45,9 @@ export const POST = handle(async (req) => {
   const used = await hit(`chat:${u.id}:${b.day}`, 2 * 86400);
   if (used > cap) {
     throw new HttpError(429, a.subscribed ? "That's today's coach chats. You can still log meals any way you like. Chats come back at midnight."
-      : "That's today's free coach chats. You can still log meals any way you like. Chats come back at midnight, or start Pro for more.");
+      : "That's today's free coach chats. You can still log meals any way you like. Chats come back at midnight, or start Pro for more.", "chat_limit");
   }
-  await limit(`ai:${u.id}`, Number(process.env.AI_CALLS_PER_USER_DAY || 60), 86400, "You've used the coach a lot today. It resets tomorrow, and you can still log meals by hand.");
+  await limit(`ai:${u.id}`, Number(process.env.AI_CALLS_PER_USER_DAY || 60), 86400, "You've used your AI coach a lot today. It resets tomorrow, and you can still log meals by hand.", "ai_daily_cap");
 
   const meals = await q<{ name: string; protein_g: number; fiber_g: number; calories: number }>("select name, protein_g, fiber_g, calories from meals where user_id=$1 and day=$2 order by created_at", [u.id, b.day]);
   const logs = await q<{ kind: string; label: string; amount: number }>("select kind, label, amount from logs where user_id=$1 and day=$2", [u.id, b.day]);

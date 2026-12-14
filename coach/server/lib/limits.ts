@@ -15,8 +15,8 @@ export async function hit(key: string, windowSec: number): Promise<number> {
 }
 
 /** Throws a 429 with `message` once `key` passes `max` hits in a window of `windowSec` seconds. */
-export async function limit(key: string, max: number, windowSec: number, message: string): Promise<void> {
-  if ((await hit(key, windowSec)) > max) throw new HttpError(429, message);
+export async function limit(key: string, max: number, windowSec: number, message: string, code?: string): Promise<void> {
+  if ((await hit(key, windowSec)) > max) throw new HttpError(429, message, code);
 }
 
 /**
