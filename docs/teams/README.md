@@ -2,14 +2,14 @@
 
 Every venture's AI team, run by the [AI team standard](../playbooks/ai-team-standard/SKILL.md). The Lead thread of each venture keeps its row current; the Sunday retro checks it. Metrics come from real sources with a date; "not measured" is better than a guess.
 
-Last updated: Dec 13 2026.
+Last updated: Dec 13 2026 (weekly retro, [retros/2026-12-13.md](retros/2026-12-13.md)).
 
 ## Active
 
 ### Sately (Erlan & Co., main goal until about Jan 10 2027)
 
 - **Lead:** Coding thread "Build an AI subscription app for social audiences".
-- **Roles:** Build = Coding; Review = Design ("Make Sately look premium and polished") and QA ("Make Sately bug-free before every release"); Platform & AI ("Make Sately's data and AI coach trustworthy") reviews server and coach; Growth = "Plan how Sately gets its first users"; Codex = second-model reviewer.
+- **Roles:** Build = Coding; Review = Design ("Make Sately feel premium in motion") and QA ("Make Sately bug-free before every release"); Platform & AI ("Make Sately's data and AI coach trustworthy") reviews server and coach; Growth = "Plan how Sately gets its first users"; Codex = second-model reviewer.
 - **Gates:** `sately-release-gate` playbook. G2 = GitHub "Sately release gate" (web checks + real iPhone Simulator check); G3 = Design sign-off on the exact commit; Codemagic refuses builds without the green check.
 - **Lessons:** `docs/sately/LESSONS.md` (reference format; QA bumps Held at each PASS).
 - **Golden set:** QA gate tests (each escape adds one); coach eval (weekly, Mondays 09:00 UTC, Platform).
@@ -17,9 +17,9 @@ Last updated: Dec 13 2026.
 
 | Team | Owns this number | Now |
 | --- | --- | --- |
-| Coding | First-pass rate of candidates through the gate | not measured; from RELEASES.md at first retro |
-| Design | Fix items per candidate (falling) | not measured |
-| QA | Escapes: bugs reaching TestFlight or Alejandro | 2 slipped on Dec 12 (L4, L8 in LESSONS.md) |
+| Coding | First-pass rate of candidates through the gate | Dec 13: 5 releases (6.6-6.10) through the gate, all with `Lessons applied:`; first-pass rate not yet logged in RELEASES.md |
+| Design | Fix items per candidate (falling) | not measured; Dec 13: 2 of 13 design notes were repeats (L22, L23) |
+| QA | Escapes: bugs reaching TestFlight or Alejandro | Dec 12: 2 (L4, L8). Dec 13: 0; 4 caught by the pre-release audit (L33-L36) |
 | Platform & AI | Coach eval score; AI cost per active user per day (cap $15/day total) | see `coach/server/PLATFORM.md` |
 | Growth | Beta signups, then trial-to-paid | not measured |
 
@@ -35,10 +35,10 @@ Last updated: Dec 13 2026.
 | Team | Owns this number | Now |
 | --- | --- | --- |
 | Research | Share of episodes beating the channel median at 48 h | week of Dec 12: best EP119 (IG 2,004), worst EP112 (IG 187) |
-| Script | Codex FIX verdicts per script (falling) | EP125-128: FIX on all four |
+| Script | Codex FIX verdicts per script (falling) | Dec 12: FIX on 4 of 4 (EP125-128) |
 | Visuals + Production | Frame-scan fails per final (falling) | not measured |
-| QA | Escapes: problems found after upload | Dec 12: EP118-124 ending cross-fade, EP119/120/123 transitions |
-| Growth | Follows per 1,000 views | not measured; baseline due at first retro |
+| QA | Escapes: problems found after upload | Dec 12: 7 finals (EP118-124 ending cross-fade; EP119/120/123 transitions) |
+| Growth | Follows per 1,000 views | not measured as of Dec 13 (vidIQ credits 0 until Jan 10; needs `stats-pull.js` on the Mac) |
 
 ### Gary (experiment through Jan 31 2027)
 
@@ -71,8 +71,8 @@ Not part of this system: Scam Shield (vaulted).
 
 | Metric | Now |
 | --- | --- |
-| False claims found | first audit Dec 13 |
-| Critical and Major findings closed by next Sunday | first audit Dec 13 |
+| False claims found | Dec 13: 0 of 5 sampled ([audits/2026-12-13.md](audits/2026-12-13.md)) |
+| Critical and Major findings closed by next Sunday | Dec 13: 0 Critical, 2 Major open (A1, A2), due Dec 20 |
 
 ## The coordinator (Big Terminal)
 

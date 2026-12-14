@@ -31,7 +31,7 @@ Codex (his ChatGPT) works on its own branch as a second reviewer; Claude reviews
 ## Known traps (each one cost a release)
 
 - Desktop Chromium can't see iOS-only bugs: inputs under 16px auto-zoom, `:active` not firing, WKWebView quirks. Gate has `e2e/zoom.spec.ts`; plan is a Codemagic iOS Simulator check.
-- Gate runs with `TZ=America/New_York`; Node helpers must match the phones.
+- Gate runs with `TZ=America/New_York`; Node helpers must match the phones. [L6]
 - `e2e/ui.ts` maps controls by accessible name. A redesign that renames a button updates it there; a control without an accessible name is a bug.
 - Vercel previews build every branch; keep the preview DB guard (from PR #106) on every branch so previews never touch production data.
 - Local Postgres for QA: `/tmp/pgq/data`, port 5433, refuses non-local DBs.
