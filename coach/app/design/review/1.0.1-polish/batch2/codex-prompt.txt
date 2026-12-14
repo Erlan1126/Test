@@ -1,0 +1,4 @@
+You are a senior iOS product designer (Apple, Oura, Things level). Review polish batch 2 on the Today screen of "Sately", a calm meal coach for people on GLP-1 medicines. Premium, quiet, never childish, no emoji, never fake Apple. No new features.
+Changes: ring numeral weight 700->600; "of 110 g" 13->15 pt medium, phase line "small 15-20 g bites" on its own 12 pt line; ring track 7% ink, stroke 14->12; mood control (Fine/Queasy/Rough) 36 pt visible height with a 44 pt hit area; meal coach note 14/19 pt, clamped to 2 lines, more space under the facts line.
+before-after.png: top row = before batch 2, bottom row = after (393 light night, 393 dark evening, 375 light evening, 440 dark night). ring-crop.png: before/after crops (light pair, then dark pair).
+Answer: score before/after 1-10; MUST fixes with exact values; SHOULD fixes; anything that made it worse. Short.
