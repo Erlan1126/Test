@@ -14,6 +14,7 @@ Lessons that are true across every venture. Every Lead reads this when a thread 
 | K6 | Secrets, codes and keys never go to logs; logs print counts only. | Sately L15 | Sately build scripts |
 | K7 | Every long-running automated job has a time limit and a retry, and a stall is reported as a warning, not as a pass or a false failure. | Sately L16; W&B weekly research when the Mac is offline | Sately iPhone check |
 | K8 | Record where each pipeline really lives (which machine, which branch) in the registry and memory. Work done in the wrong place is lost or duplicated. | W&B pipeline on the Mac; Sately coding branch | Registry, project memory |
+| K23 | Every recurring output (posts, builds, reports) has an owner, a daily run that checks the next 48 hours, and a separate daily ops check that confirms it. Work that runs only when someone asks will stall without anyone noticing. | W&B Mon Dec 14: 4 empty slots found by Alejandro, not by us (request-driven production, no slot check); Gary dark Dec 11-13 (no run at all) | W&B `slot-check.js` in the 10 AM daily run; daily ops check ([ops-check.md](ops-check.md)) |
 
 ## Product and design
 

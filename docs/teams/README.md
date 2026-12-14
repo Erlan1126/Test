@@ -61,6 +61,17 @@ These follow the same standard the day they restart. Lessons from their past aud
 
 Not part of this system: Scam Shield (vaulted).
 
+## Ops check (daily, across ventures)
+
+- **Playbook:** [ops-check.md](ops-check.md). Thread "Run a daily check that nothing has stalled", scheduled daily at 9:14 AM ET (before the W&B 10 AM run).
+- **Role:** reads only, never fixes. Checks with evidence: W&B next 48 h of slots (uploader log on the Mac), Gary 7 PM + 9 PM posts (YouTube RSS), the Sately post queue, threads stuck or blocked over 24 h, failed or stopped threads, and that scheduled-task chains are still alive.
+- **Output:** `/mnt/project-files/ops/daily-<date>.md`; gaps go to the coordinator the same morning, silent when all pass.
+
+| Metric | Now |
+| --- | --- |
+| Gaps Alejandro found before the ops check did (target 0) | Dec 13: 1 (W&B empty Monday). Check started that night |
+| Gaps flagged the same day | Dec 13 first run: 2 (W&B Mon/Tue slots, Gary dark since Dec 10) |
+
 ## Audit (above all teams)
 
 - **Playbook:** [ai-audit](../playbooks/ai-audit/SKILL.md). Template: [AUDIT-TEMPLATE.md](AUDIT-TEMPLATE.md). Reports in `docs/teams/audits/`.
