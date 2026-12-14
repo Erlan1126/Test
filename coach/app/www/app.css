@@ -1422,3 +1422,22 @@ html[data-big-type] .y-card .tags span{font-size:var(--t-subhead)}
 .source legend{padding:0;margin-bottom:var(--s2)}
 .source .chip{text-transform:none}
 .source .chip[aria-pressed=true]{background:var(--primary);color:var(--on-primary);--press-bg:var(--primary-press)}
+
+/* 42. Setup step 4 with the optional "Where did you hear about Sately?" (1.0.1). The question must never
+   push the step's action off screen: "Turn on reminders" and "Not now" stay pinned at the bottom
+   (like the paywall footer), the reminders and the question scroll above them under a soft fade.
+   The question reads as secondary: a quiet label, compact chips, selected chip in ink. */
+.source{margin:var(--s5) 0 var(--s4)}
+.source legend{font-size:var(--t-footnote);color:var(--ink-2)}
+.source .chips{display:flex;flex-wrap:wrap;gap:8px}
+.source .chip{font-size:var(--t-subhead);padding-left:12px;padding-right:12px}
+fieldset.source~#allow{position:sticky;z-index:3;margin:0;bottom:calc(var(--safe-bottom) + max(56px, 1.6rem + 24px));
+  box-shadow:0 -28px 22px 6px var(--bg),0 0 0 10px var(--bg)}
+fieldset.source~#allow+p.center{position:sticky;z-index:3;bottom:0;margin:0;box-sizing:border-box;background:var(--bg);
+  height:calc(var(--safe-bottom) + max(56px, 1.6rem + 24px));padding:6px 0 0;display:flex;justify-content:center;align-items:flex-start}
+/* 41c (QA sweep-ax, 53 px): section heads never split a word; the button wraps below instead.
+   Meet card body grows with Dynamic Type. */
+html[data-big-type] .sec-head{flex-wrap:wrap;row-gap:var(--s2)}
+html[data-big-type] .sec-head h2{overflow-wrap:normal;word-break:keep-all;hyphens:none;min-width:0}
+html[data-big-type] h1,html[data-big-type] h2{word-break:keep-all}
+html[data-big-type] .meet .grow1 p{font-size:var(--t-subhead)}
