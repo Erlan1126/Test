@@ -72,7 +72,7 @@ test('LESSONS.md: Held equals the scored releases since the last reset, and 3+ i
   for (const r of rows) {
     const c = r.split('|').map((s) => s.trim());
     const [id, held, status] = [c[1], c[6], c[7]];
-    if (held.endsWith('+') || /^replaced by L\d+/.test(status)) continue; // promoted before scoring, or folded into a newer lesson
+    if (held.endsWith('+') || /^(replaced by|retired \(replaced by) L\d+/.test(status)) continue; // promoted before scoring, or folded into a newer lesson
     let n = 0;
     for (const row of order) { if (row.reset.includes(id)) n = 0; else if (row.held.includes(id)) n++; }
     assert.equal(Number(held), n, `${id}: Held says ${held} but "Release scoring" counts ${n}`);
