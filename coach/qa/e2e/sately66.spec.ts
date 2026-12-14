@@ -273,3 +273,18 @@ test("Food preferences: add likes and skips, no duplicates, saved to the server 
   await expect(sheet(page).locator("#cg-avoid")).not.toContainText("Pork");
   await expect(sheet(page).locator("#cm-note")).toHaveValue("I work nights");
 });
+
+test("a slow Today answer never paints over Coach (tab switch while /day is loading)", async ({ app: page }) => {
+  // Found as a flake on CI (Dec 14): Today's late /day answer replaced the Coach screen, so #cmsg vanished.
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await openCoachTab(page);
+  let release!: () => void; const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/day?*", async (r) => { await held; await r.continue(); });
+  await page.locator('[data-tab="today"]').click();
+  await page.waitForTimeout(300); // Today's /day request is now in flight
+  await openCoachTab(page);
+  release();
+  await page.waitForTimeout(1500);
+  await expect(page.locator("#cmsg"), "Coach is still on screen after Today's answer lands").toBeVisible();
+  await expect(page.locator('#tabs [data-tab="coach"]')).toHaveClass(/\bon\b/);
+});
