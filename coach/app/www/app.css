@@ -1409,3 +1409,7 @@ html[data-big-type] button.line{flex-wrap:wrap;row-gap:4px}
 html[data-big-type] button.line>span:first-of-type{flex:1 1 60%;min-width:0}
 html[data-big-type] .sky .dayrow+.greet,html[data-big-type] .sky .greet{font-size:min(var(--t-title2),10.5vw);overflow-wrap:normal;max-width:none}
 @media (prefers-color-scheme:light){.sky:has(.scape)[data-tod=night] .dayrow .date,.sky:has(.scape)[data-tod=night] .line{color:var(--ink)}}
+/* 41b (auditor): You hero numbers and labels grow with Dynamic Type too */
+html[data-big-type] .you-hero .stats b{font-size:var(--t-title3)}
+html[data-big-type] .you-hero .stats small{font-size:var(--t-footnote)}
+html[data-big-type] .y-card .tags span{font-size:var(--t-subhead)}
