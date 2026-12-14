@@ -1,5 +1,9 @@
 # Sately releases (TestFlight)
 
+## Sately 6.11 (Dec 14 2026)
+Lessons applied: L40
+- The logo reveal now always shows in full on first launch, even when the phone takes a moment to draw the first screen.
+
 ## Sately 6.10 (Dec 13 2026)
 Lessons applied: L40
 - The first time you open Sately, a short logo reveal plays: the sun rises behind the bowl and "sately." fades in, then the welcome screen. Tap to skip it. It never plays again.
