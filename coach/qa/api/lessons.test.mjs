@@ -20,7 +20,7 @@ test('LESSONS.md: ids are unique and every lesson says what changed', () => {
     // | ID | Date | Kind | What happened | What changed | Held | Status |
     assert.equal(c.length, 9, `lesson row needs 7 columns: ${r}`);
     assert.ok(c[5].length > 10, `${c[1]}: "What changed because of it" is empty`);
-    assert.match(c[3], /^(QA fail|Slipped|Review|Design|Metric|Process|Audit)$/, `${c[1]}: unknown kind "${c[3]}"`);
+    assert.match(c[3], /^(QA fail|Slipped|Review|Design|Metric|Process|Audit|Direction|Growth)$/, `${c[1]}: unknown kind "${c[3]}"`);
     assert.match(c[6], /^\d+\+?$/, `${c[1]}: Held must be a number`);
   }
 });
