@@ -12,6 +12,7 @@
     purchase: "ok",           // "ok" | "cancel" | "fail"
     notifications: "granted",
     health: true,
+    redeem: "ok",             // 1.0.1 Apple code sheet: "ok" (code worked) | "close" (closed, no code) | "fail" | "missing" (old plugin)
   }, window.__qaInit || {}));
   const log = (plugin, method, args) => { qa.calls.push({ plugin, method, args: JSON.parse(JSON.stringify(args ?? null)) }); };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -80,6 +81,12 @@
         return { customerInfo: { entitlements: { active: { pro: {} } } }, productIdentifier: a?.aPackage?.product?.identifier };
       },
       async restorePurchases() { log("Purchases", "restorePurchases"); return { customerInfo: {} }; },
+      async presentCodeRedemptionSheet() {
+        log("Purchases", "presentCodeRedemptionSheet");
+        await wait(200);
+        if (qa.redeem === "fail") throw new Error("Couldn't open the code sheet.");
+        if (qa.redeem === "ok") await fetch("http://127.0.0.1:4010/__rc/subscribe", { method: "POST", body: JSON.stringify({ id: appUserID }) });
+      },
       async getCustomerInfo() { return { customerInfo: {} }; },
     },
     Health: {
@@ -140,6 +147,7 @@
     },
   };
   Plugins.CapacitorBarcodeScanner && (Plugins.Barcode = Plugins.CapacitorBarcodeScanner);
+  if (qa.redeem === "missing") delete Plugins.Purchases.presentCodeRedemptionSheet; // an older RevenueCat plugin without the code sheet
 
   window.Capacitor = {
     isNativePlatform: () => true,
