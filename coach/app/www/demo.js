@@ -147,6 +147,7 @@
       async checkTrialOrIntroductoryPriceEligibility({ productIdentifiers }) { return Object.fromEntries(productIdentifiers.map((id) => [id, { status: 2 }])); },
       async purchasePackage() { await wait(900); db.subscribed = true; return {}; },
       async restorePurchases() { await wait(500); },
+      async presentCodeRedemptionSheet() { await wait(300); db.subscribed = true; },
     },
   };
 })();

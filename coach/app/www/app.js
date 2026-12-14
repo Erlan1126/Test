@@ -366,13 +366,14 @@ async function showPaywall(fromSetup, page = 1, why = "") {
   panel.querySelector("#pw-type")?.addEventListener("click", () => { closeSheet(); setTimeout(() => enterNumbers(), 300); });
   const body = panel.querySelector("#pw-body");
   const tail = (trial = false) => `${fromSetup ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
-    <p class="center"><button class="link" id="pw-restore">Restore purchase</button></p>
+    <p class="center"><button class="link" id="pw-restore">Restore purchase</button>${canRedeem() ? ` · <button class="link" id="pw-redeem">Redeem a code</button>` : ""}</p>
     <p class="legal">${trial ? "Payment is charged to your Apple ID when the free trial ends. When the free trial ends, the paid subscription starts." : "Payment is charged to your Apple ID when you confirm."} The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions.</p>
     <p class="legal"><a href="${CFG.site}/terms" target="_blank" style="white-space:nowrap">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank" style="white-space:nowrap">Privacy Policy</a></p>
     <p class="legal">Sately's coach is AI, not a medical professional.</p>`;
   const wireTail = () => {
     body.querySelector("#pw-free")?.addEventListener("click", () => { track("paywall_free"); closeSheet(); });
     body.querySelector("#pw-restore")?.addEventListener("click", restore);
+    body.querySelector("#pw-redeem")?.addEventListener("click", redeem);
   };
   if (!native || !CFG.rcKey) { body.innerHTML = `<div class="empty">${ic("info")}Subscriptions open when the app is in the App Store.</div>${tail()}`; wireTail(); return; }
   try {
@@ -468,6 +469,23 @@ async function buy(pkg, trial) {
 async function restore() {
   try { await P.Purchases.restorePurchases(); track("restore_done"); await afterPurchase(false); if (!state.me.access.subscribed) toast("No subscription found for this Apple ID."); }
   catch (e) { fail(e.message || "Couldn't restore."); }
+}
+// 1.0.1 (his OK Dec 14): creator and promo codes open Apple's own redeem sheet (RevenueCat). Apple says nothing back when a
+// code is used, so Sately checks the subscription a few times afterwards and when the person comes back to the app.
+const canRedeem = () => native && CFG.rcKey && typeof P.Purchases?.presentCodeRedemptionSheet === "function";
+let redeemWatch = 0;
+async function redeemCheck() {
+  if (!redeemWatch || !state.me) return;
+  try { state.me = await api("/me?refresh=1"); } catch { return; }
+  if (!state.me.access.subscribed) return;
+  redeemWatch = 0; track("redeem_done"); closeSheet(true); notify("SUCCESS"); toast("Your code worked. Welcome to Pro.", "check"); render();
+}
+async function redeem() {
+  track("redeem_open");
+  try { await P.Purchases.presentCodeRedemptionSheet(); }
+  catch (e) { return fail(e.message || "Couldn't open the code sheet."); }
+  const id = ++redeemWatch;
+  for (const ms of [4000, 12000, 30000, 60000, 120000]) setTimeout(() => { if (redeemWatch === id) redeemCheck(); }, ms);
 }
 
 // ---------- reminders (on the phone, nothing sent to a server) ----------
@@ -804,6 +822,8 @@ function setup(step = 1, draft = {}) {
       ${toggleRow("protein", "Afternoon protein check", true, "4 PM")}
       ${toggleRow("weigh", "Monday weigh-in", true, "8 AM")}
     </div>
+    <fieldset class="source"><legend class="small muted">Where did you hear about Sately? Optional.</legend>
+      <div class="chips">${SOURCES.map(([v, l]) => `<button type="button" class="chip" data-src="${v}" aria-pressed="${state.prefs.source === v}">${l}</button>`).join("")}</div></fieldset>
     <button class="big" id="allow">Turn on reminders</button>
     <p class="center"><button class="link" id="skip">Not now</button></p>`;
   screen.innerHTML = `${dots}${back}${html}`;
@@ -834,6 +854,11 @@ function setup(step = 1, draft = {}) {
     }
   };
   $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
+  screen.querySelectorAll("[data-src]").forEach((b) => (b.onclick = async () => {
+    const on = b.getAttribute("aria-pressed") !== "true";
+    screen.querySelectorAll("[data-src]").forEach((x) => x.setAttribute("aria-pressed", String(on && x === b)));
+    select(); await savePrefs({ source: on ? b.dataset.src : null });
+  }));
   $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
   $("#allow")?.addEventListener("click", async () => {
     const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
@@ -843,8 +868,10 @@ function setup(step = 1, draft = {}) {
   });
 }
 const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>`;
+// Where people heard about Sately (1.0.1, his OK Dec 14): one optional tap, sent only with setup_done, to judge ad and creator channels.
+const SOURCES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["creator", "A creator"], ["appstore", "App Store"], ["friend", "A friend"], ["other", "Other"]];
 function finishSetup() {
-  track("setup_done");
+  track("setup_done", state.prefs.source ? { source: state.prefs.source } : undefined);
   state.tab = "today"; render();
   if (!state.me.access.subscribed) setTimeout(() => showPaywall(true), 450);
 }
@@ -1985,6 +2012,8 @@ async function sendMeal(body, waitMsg) {
   // instead of logging it twice and spending a second free check (Codex C3).
   body.client_id ||= crypto.randomUUID?.() || `m-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const panel = openSheet(body.image ? reading(waitMsg) : working(waitMsg), "Close");
+  // Closed (or still sliding away, ~260 ms) before the answer came: the panel is gone, so speak with a toast instead.
+  const gone = () => !panel.isConnected || $("#sheet").hidden || $("#sheet").classList.contains("leaving");
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     track("meal_logged", { source: body.image ? "photo" : "text" }); noteSource(body.image ? "photo" : "text");
@@ -1994,7 +2023,7 @@ async function sendMeal(body, waitMsg) {
     const starred = isStarred(state.prefs.book, m.name);
     // Photo estimates miss protein most often: show the range, a neutral confidence word and one optional question (spec 11 §4).
     // Closing the sheet can't stop a check the server already took: if it was closed, say the meal was saved and offer Undo (Codex C7).
-    if (!panel.isConnected || $("#sheet").hidden) {
+    if (gone()) {
       saved(m, loggedLine(m.name, m.protein_g), undoOf("/meals", [m]));
       api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today());
       return;
@@ -2042,6 +2071,7 @@ async function sendMeal(body, waitMsg) {
     api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today());
   } catch (e) {
     if (e.quiet) return;
+    if (gone()) return fail(e.offline ? "You're offline, so that meal wasn't logged. Try again when you're back online." : `That meal wasn't logged. ${e.message}`);
     notify("WARNING");
     // Never a dead end: the words or photo stay here, so one tap tries again (spec: QA polish audit #1).
     const msg = e.offline ? (body.image ? "You're offline. Your photo is kept here. Try again when you're back online." : "You're offline. Your words are kept here. Try again when you're back online.") : e.message;
@@ -2827,10 +2857,12 @@ function accountSheet() {
   const me = state.me, a = me.access;
   const panel = openSheet(`<h1>Account</h1><p class="muted">${esc(me.email)}</p>
     <div class="list">${native && CFG.rcKey && !a.subscribed ? `<button id="restore">${ic("refresh")}<span class="grow1">Restore purchase</span></button>` : ""}
+      ${canRedeem() && !a.subscribed ? `<button id="redeem">${ic("sparkle")}<span class="grow1">Redeem a code</span></button>` : ""}
       ${CFG.rcKey && a.subscribed ? `<a href="itms-apps://apps.apple.com/account/subscriptions">${ic("sparkle")}<span class="grow1">Manage subscription</span>${ic("external", "chev")}</a>` : ""}
       <button id="out">${ic("person")}<span class="grow1">Log out</span></button>
       <button id="delete" class="bad">${ic("x")}<span class="grow1">Delete account</span></button></div>`, "Close", { bar: true });
   panel.querySelector("#restore")?.addEventListener("click", restore);
+  panel.querySelector("#redeem")?.addEventListener("click", redeem);
   panel.querySelector("#out").onclick = () => { closeSheet(true); signOut(false); };
   panel.querySelector("#delete").onclick = () => {
     const p2 = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
@@ -2881,6 +2913,7 @@ document.addEventListener("visibilitychange", async () => {
   state.quiet = false; // a new visit: cards held back after a log may show again
   if (state.outbox.length) { await sync(); state.hist = null; if (state.tab === "today") today(); }
   if (await healthPull()) render();
+  redeemCheck(); // back from Apple's redeem sheet or the App Store
 });
 
 // ---------- start ----------
