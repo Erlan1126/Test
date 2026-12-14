@@ -1312,12 +1312,12 @@ nav#tabs{background:rgba(251,248,244,.94)}
 body:has(.sky[data-tod]:not([data-tod=past])){background:linear-gradient(180deg,var(--sk1) 0,var(--sk2) 250px,var(--sk3) 420px,var(--bg) 620px) no-repeat,var(--bg)}
 body:has(.sky[data-tod=dawn]){--sk1:#C9BEE4;--sk2:#F2D6CC;--sk3:#F6E9E1}
 body:has(.sky[data-tod=day]){--sk1:#93C2E6;--sk2:#CBE1EF;--sk3:#E9EFF0}
-body:has(.sky[data-tod=evening]){--sk1:#EBA585;--sk2:#F3CFC2;--sk3:#F5E6DF}
-body:has(.sky[data-tod=night]){--sk1:#AEA9C6;--sk2:#DCD7E3;--sk3:#ECE8E8}
+body:has(.sky[data-tod=evening]){--sk1:#E59A9C;--sk2:#F2CEC8;--sk3:#F6E7E0}
+body:has(.sky[data-tod=night]){--sk1:#7E8DBE;--sk2:#C9CFE3;--sk3:#ECE9EA}
 @media (prefers-color-scheme:dark){
   body:has(.sky[data-tod=dawn]){--sk1:#3E2F52;--sk2:#2C1F28;--sk3:#1C1517}
   body:has(.sky[data-tod=day]){--sk1:#21456A;--sk2:#1A2C3B;--sk3:#151A1E}
-  body:has(.sky[data-tod=evening]){--sk1:#57302C;--sk2:#2E1A17;--sk3:#1B1411}
+  body:has(.sky[data-tod=evening]){--sk1:#86393A;--sk2:#3A1C1D;--sk3:#1A1311}
   body:has(.sky[data-tod=night]){--sk1:#152043;--sk2:#10152A;--sk3:#12121A}}
 .sky:not([data-tod=past]),.sky:has(.scape),.sky:has(.scape)[data-tod=night],.sky:has(.scape)[data-tod=day]{background:none;clip-path:none;padding-bottom:40px;margin-bottom:var(--s4)}
 .sky .scape{display:none}
@@ -1325,9 +1325,10 @@ body:has(.sky[data-tod=night]){--sk1:#AEA9C6;--sk2:#DCD7E3;--sk3:#ECE8E8}
 .sky:has(.scape):not([data-tod=night]) .sun{-webkit-mask:none;mask:none;width:44px;height:44px;left:calc(84% - 22px);top:auto;bottom:22px;z-index:1;
   background:radial-gradient(circle at 40% 36%,#FFF3D9 0%,#FFD48A 52%,#FFB35C 100%);box-shadow:none}
 .sky:has(.scape)[data-tod=dawn] .sun,.sky:has(.scape)[data-tod=evening] .sun{bottom:16px;background:radial-gradient(circle at 40% 36%,#FFE6C2 0%,#FFB067 55%,#F0864A 100%)}
+.sky:has(.scape)[data-tod=evening] .sun{background:radial-gradient(circle at 40% 36%,#FFF6E6 0%,#FFD9A6 55%,#FFB877 100%)}
 .sky:has(.scape):not([data-tod=night])::after{display:block;width:200px;height:200px;left:calc(84% - 100px);top:auto;bottom:-56px;z-index:0;
   background:radial-gradient(closest-side,rgba(255,214,140,.42) 0%,rgba(255,220,160,.16) 42%,transparent 100%)}
-.sky:has(.scape)[data-tod=day]::after{bottom:-56px;background:radial-gradient(closest-side,rgba(255,250,235,.75) 0%,rgba(255,240,205,.28) 40%,transparent 100%)}
+.sky:has(.scape)[data-tod=day]::after{bottom:-56px;background:radial-gradient(closest-side,rgba(255,236,190,.55) 0%,rgba(255,226,170,.18) 42%,transparent 100%)}
 .sky:has(.scape)[data-tod=dawn]::after,.sky:has(.scape)[data-tod=evening]::after{width:280px;height:200px;left:calc(84% - 140px);bottom:-72px;
   background:radial-gradient(closest-side,rgba(255,170,110,.40) 0%,rgba(255,180,130,.14) 45%,transparent 100%)}
 .sky:has(.scape)[data-tod=night] .sun{bottom:22px}
@@ -1340,4 +1341,29 @@ body:has(.sky[data-tod=night]){--sk1:#AEA9C6;--sk2:#DCD7E3;--sk3:#ECE8E8}
 /* Under the floating tab bar: content no longer peeks out between the bar and the screen edge
    (his 12:35 PM screenshot). A soft scroll-edge fade, like iOS 26 gives its own bars. */
 body:has(nav#tabs:not([hidden]))::after{content:"";position:fixed;left:0;right:0;bottom:0;z-index:9;pointer-events:none;
-  height:calc(var(--bar-bottom) + var(--tabbar) + 28px);background:linear-gradient(to top,var(--bg) 0%,var(--bg) 58%,color-mix(in srgb,var(--bg) 0%,transparent) 100%)}
+  height:calc(var(--bar-bottom) + var(--tabbar) / 2 + 6px);background:linear-gradient(to top,var(--bg) 0%,var(--bg) 45%,color-mix(in srgb,var(--bg) 0%,transparent) 100%)}
+/* 37b (craft check): the night moon is pale on the dusk-blue light sky too; the day pill and arrows
+   take a light frosted fill on the sky instead of grey. */
+@media (prefers-color-scheme:light){.sky:has(.scape)[data-tod=night] .sun{background:linear-gradient(155deg,#FFF8EA,#EEDDBE)}}
+.sky:has(.scape):not([data-tod=past]) .dayrow .date .pill,.sky:has(.scape):not([data-tod=past]) .nav button.icon{background:rgba(255,255,255,.48);color:var(--ink)}
+@media (prefers-color-scheme:dark){.sky:has(.scape):not([data-tod=past]) .dayrow .date .pill,.sky:has(.scape):not([data-tod=past]) .nav button.icon{background:rgba(255,255,255,.12);color:var(--ink)}}
+/* 37c (Coding/auditor review): a taller sky, and the sun follows the hour. app.js already gives
+   --sun-x (12 at 5 AM to 88 at 9 PM) and --sun-y (64 low, 6 high at midday). The sun travels the clear
+   space under the greeting and right of the data line: low and left at dawn, highest at midday,
+   lower and right in the evening. The moon keeps its place. */
+body:has(.sky[data-tod]:not([data-tod=past])){background:linear-gradient(180deg,var(--sk1) 0,var(--sk2) 290px,var(--sk3) 480px,var(--bg) 700px) no-repeat,var(--bg)}
+.sky:not([data-tod=past]),.sky:has(.scape),.sky:has(.scape)[data-tod=night],.sky:has(.scape)[data-tod=day]{padding-bottom:64px}
+.sky:has(.scape){--sl:calc(60% + var(--sun-x,80) * .3%);--sb:calc(8px + (64 - var(--sun-y,28)) * .46px)}
+.sky:has(.scape)[data-tod=night]{--sl:84%;--sb:26px}
+.sky:has(.scape)[data-tod=day] .sun,.sky:has(.scape)[data-tod=dawn] .sun,.sky:has(.scape)[data-tod=evening] .sun,.sky:has(.scape)[data-tod=night] .sun{left:calc(var(--sl) - 22px);bottom:var(--sb)}
+.sky:has(.scape):not([data-tod=night])::after,.sky:has(.scape)[data-tod=day]::after{left:calc(var(--sl) - 100px);bottom:calc(var(--sb) - 78px)}
+.sky:has(.scape)[data-tod=dawn]::after,.sky:has(.scape)[data-tod=evening]::after{left:calc(var(--sl) - 140px);bottom:calc(var(--sb) - 88px)}
+.sky:has(.scape)[data-tod=night]::after{left:calc(84% - 64px);bottom:-38px}
+.sky:has(.scape) .line,.sky:has(.scape)[data-tod=night] .line{max-width:calc(var(--sl) - 34px)}
+/* 38. Meal ideas safety note (Coding dc98acf): shows only when the server sends a doctor or urgent note.
+   Calm, not alarming: a soft rose wash, the icon in the warning colour, ink text. */
+.card.idea-safety{background:var(--warn-soft);border:0;box-shadow:none;padding:12px 14px;border-radius:14px;margin:0 0 var(--s3)}
+.card.idea-safety p.small{display:flex;gap:10px;align-items:flex-start;margin:0;color:var(--ink);font-size:var(--t-subhead,15px);line-height:1.4;text-wrap:pretty}
+.card.idea-safety p.small svg{flex:none;width:18px;height:18px;margin-top:2px;color:var(--warn)}
+/* 39. No one-word last lines on the welcome screen ("place.", "seconds") */
+.hero p,.features li,.bullets li{text-wrap:pretty}
