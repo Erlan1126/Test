@@ -5,7 +5,8 @@
 // Checks: AI consent (strict), 3 free AI checks then 402, 3 coach chats a day then 429, Pro locks for a free
 // account, real Forgot password email (old session signed out), account deletion.
 import { generateKeyPairSync, privateDecrypt, randomBytes, constants, createPrivateKey } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 import assert from "node:assert/strict";
 
 const BASE = "https://sately-erlanrios26-3734.vercel.app/api";
@@ -43,9 +44,10 @@ async function waitForCode() {
 
 // "keygen" (its own workflow step, so the notice with the public key is published when that step ends):
 // makes the key pair and keeps the private half in the runner's temp folder.
-const KEYFILE = `${process.env.RUNNER_TEMP || "/tmp"}/qa-live-key.pem`;
+const KEYFILE = process.env.QA_KEYFILE || `${process.env.RUNNER_TEMP || "/tmp"}/qa-live/key.pem`;
 if (process.argv[2] === "keygen") {
   const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  mkdirSync(dirname(KEYFILE), { recursive: true });
   writeFileSync(KEYFILE, privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 });
   console.log("::notice title=QA live check public key::" + publicKey.export({ type: "spki", format: "der" }).toString("base64"));
   process.exit(0);

@@ -1,6 +1,8 @@
 name: Sately live check
 # One-off live checks of the production server with a throwaway account (approved by Alejandro, Dec 14 2026).
 # Runs when QA pushes coach/qa/live/prod-check.mjs. Never prints tokens, passwords or reset codes.
+# Job "key" ends first so its notice (the public key for the reset code) is readable while "live" waits for the code.
+# The private key travels between the jobs in the Actions cache (not downloadable like artifacts) and is deleted after.
 on:
   push:
     branches: [claude/project-thread-f6lwmj]
@@ -10,9 +12,9 @@ permissions:
   contents: read
 concurrency: sately-live-check
 jobs:
-  live:
+  key:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,7 +22,38 @@ jobs:
           node-version: 22
       - name: Make the key for the reset code
         run: node coach/qa/live/prod-check.mjs keygen
+        env:
+          QA_KEYFILE: ${{ runner.temp }}/qa-live/key.pem
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/qa-live
+          key: qa-live-key-${{ github.run_id }}
+  live:
+    needs: key
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/qa-live
+          key: qa-live-key-${{ github.run_id }}
+          fail-on-cache-miss: true
       - name: Live checks against production
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QA_KEYFILE: ${{ runner.temp }}/qa-live/key.pem
         run: node coach/qa/live/prod-check.mjs
+      - name: Delete the key
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          rm -rf "$RUNNER_TEMP/qa-live"
+          gh cache delete "qa-live-key-${{ github.run_id }}" -R "$GITHUB_REPOSITORY" || true
