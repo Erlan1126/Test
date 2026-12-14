@@ -183,7 +183,7 @@ async function useAccount(uid) {
 }
 
 // Limit messages (6.9 Pro plan copy): said plainly, with what still works for free, at the top of the paywall.
-const limitWhy = (path) => /^\/meals/.test(path) ? "You've used your 3 free photo estimates. You can still log this meal by typing it."
+const limitWhy = (path) => /^\/meals/.test(path) ? "You've used your 3 free AI checks. You can still log this meal by entering the numbers yourself, free."
   : /^\/ideas/.test(path) ? "You've used your 3 free AI checks. Easy protein and your usuals are still free." : "";
 async function api(path, opts = {}) {
   if (DEMO) {
@@ -1028,8 +1028,9 @@ async function askCoach(text, retryOf) {
     if (r.meal) { track("meal_logged", { source: "coach" }); noteSource("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
     const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
+      : e.code === "ai_daily_cap" ? { kind: "limit", title: "That's a lot of AI for one day", text: e.message }
       : e.status === 429 ? { kind: "limit", title: isPro() ? "That's today's coach chats" : "That's your 3 coach chats for today", text: isPro() ? "You can still log meals any way you like. Chats come back at midnight." : "They reset tomorrow, or Pro gives you up to 20 a day. You can still log meals any way you like." }
-      : e.offline ? { kind: "offline", title: "You're offline", text: "I'll answer when you're back. Anything you log is saved on this phone." }
+      : e.offline ? { kind: "offline", title: "You're offline", text: "Sately will send this when you're back online, if the app is open. You can also tap Try again." }
       : e.status === 503 ? { kind: "error", title: "Your AI coach is taking a short break", text: "Please try again in a little while." }
       : { kind: "error", title: "I couldn't reach your AI coach", text: e.status && e.status < 500 && e.message ? e.message : "Check your connection and try again." };
     state.chat.push({ role: "note", ...note, for: userMsg.cid, at: Date.now() });
@@ -1983,7 +1984,7 @@ async function sendMeal(body, waitMsg) {
   // One id per meal, kept across Try again: if the first answer was lost, the server returns the saved meal
   // instead of logging it twice and spending a second free check (Codex C3).
   body.client_id ||= crypto.randomUUID?.() || `m-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const panel = openSheet(body.image ? reading(waitMsg) : working(waitMsg), "Cancel");
+  const panel = openSheet(body.image ? reading(waitMsg) : working(waitMsg), "Close");
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     track("meal_logged", { source: body.image ? "photo" : "text" }); noteSource(body.image ? "photo" : "text");
@@ -1992,6 +1993,12 @@ async function sendMeal(body, waitMsg) {
     logTap(m.protein_g); afterLog();
     const starred = isStarred(state.prefs.book, m.name);
     // Photo estimates miss protein most often: show the range, a neutral confidence word and one optional question (spec 11 §4).
+    // Closing the sheet can't stop a check the server already took: if it was closed, say the meal was saved and offer Undo (Codex C7).
+    if (!panel.isConnected || $("#sheet").hidden) {
+      saved(m, loggedLine(m.name, m.protein_g), undoOf("/meals", [m]));
+      api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today());
+      return;
+    }
     const lo = Math.round(m.protein_low), hi = Math.round(m.protein_high);
     const ranged = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo && m.id != null;
     if (ranged) await saveRange(m.id, [lo, hi]);
@@ -2093,7 +2100,8 @@ async function ideas() {
       <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p class="small muted">${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
       <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button data-close>Close</button>`;
     panel.querySelectorAll(":scope > :not(.grab)").forEach((el) => el.classList.add("revealed-block"));
-    state.me = await api("/me"); if (state.tab === "today") today();
+    // The ideas are shown. A failed account refresh must not replace them with an error (Codex C6).
+    api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => { if (state.tab === "today") today(); });
   } catch (e) { if (!e.quiet) { notify("WARNING"); panel.innerHTML = `<div class="grab"></div><div class="empty">${ic("alert")}${esc(e.message)}</div><button data-close>Close</button>`; } }
 }
 

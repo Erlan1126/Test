@@ -12,7 +12,7 @@ const NO_CHECKS = "Your free checks are used up. Start your free week to keep go
  * refunded if `fn` throws. `keep(result)` false also refunds (for example, a photo that isn't food).
  */
 export async function withCheck<T>(u: CurrentUser, fn: () => Promise<T>, keep: (r: T) => boolean = () => true): Promise<T> {
-  await limit(`ai:${u.id}`, AI_PER_DAY(), 86400, "You've used the coach a lot today. It resets tomorrow, and you can still log meals by hand.");
+  await limit(`ai:${u.id}`, AI_PER_DAY(), 86400, "You've used your AI coach a lot today. It resets tomorrow, and you can still log meals by hand.", "ai_daily_cap");
   const a = await access(u);
   if (a.subscribed) return fn();
   if (!(await reserveFreeCheck(u))) throw new HttpError(402, NO_CHECKS);
