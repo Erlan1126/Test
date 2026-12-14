@@ -135,3 +135,43 @@ test("screenshot runs (?demo) never show the reveal, unless ?intro=1 asks for it
   await expect(page.locator("#intro")).toHaveCount(1);
   await expect(page.locator("#intro")).toHaveCount(0, { timeout: 4000 });
 });
+
+// A cold web view can paint late (the CI iOS Simulator showed the overlay gone before its first frame, Dec 14).
+// The fallback must count from the first painted frame: frames held back 1.5 s, CSS animations off (so only the
+// fallback can end it), the reveal must still be there 1.7 s after the frames start, and leave soon after.
+async function slowPaint(page: Page, holdMs: number | null) {
+  await page.addInitScript((hold) => {
+    const w = window as any; w.__gone = -1;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = ((f: FrameRequestCallback) =>
+      hold === null ? 0 : (setTimeout(() => raf(f), Math.max(0, hold - performance.now())) as unknown as number)) as any;
+    document.addEventListener("DOMContentLoaded", () => {
+      const s = document.createElement("style"); s.textContent = ".intro,.intro *{animation:none!important}"; document.head.appendChild(s);
+    });
+    new MutationObserver(() => { if (w.__gone < 0 && document.readyState !== "loading" && !document.getElementById("intro")) w.__gone = performance.now(); })
+      .observe(document, { childList: true, subtree: true });
+  }, holdMs);
+}
+
+test("late first paint: the reveal waits for the first frame before its fallback starts", async ({ app: page }) => {
+  await slowPaint(page, 1500);
+  await page.goto("/");
+  await expect(page.locator("#intro")).toHaveCount(1);
+  await page.waitForTimeout(2600); // old timer (1.7 s from script start) would have removed it by now
+  await expect(page.locator("#intro"), "still showing: the fallback counts from the first painted frame").toHaveCount(1);
+  await expect(page.locator("#intro")).toHaveCount(0, { timeout: 3000 });
+  const gone = await page.evaluate(() => (window as any).__gone);
+  expect(gone, "about 1.5 s hold + 1.7 s fallback").toBeGreaterThan(3000);
+  expect(gone).toBeLessThan(4200);
+  await expect(welcome(page)).toBeVisible();
+});
+
+test("no frames at all: the 4 s hard cap still ends the reveal", async ({ app: page }) => {
+  await slowPaint(page, null);
+  await page.goto("/");
+  await expect(page.locator("#intro")).toHaveCount(1);
+  await expect(page.locator("#intro")).toHaveCount(0, { timeout: 5000 });
+  const gone = await page.evaluate(() => (window as any).__gone);
+  expect(gone, "the hard cap is 4 s from script start").toBeGreaterThan(3700);
+  expect(gone).toBeLessThan(4600);
+});
