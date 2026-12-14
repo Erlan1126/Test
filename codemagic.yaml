@@ -156,6 +156,13 @@ workflows:
     instance_type: mac_mini_m2
     working_directory: coach/store
     # 1.0 listing pushed from 10da6de, review shots fixed c72162a, store text e966c03 (his go Dec 14 02:37 UTC).
+    # Re-push for "AI coach" wording in the Pro section; trigger removed in the next commit.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
     integrations:
       app_store_connect: App Store Connect key
     environment:
