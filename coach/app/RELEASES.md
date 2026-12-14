@@ -1,5 +1,9 @@
 # Sately releases (TestFlight)
 
+## Sately 1.0.1 rebuild (Dec 14 2026)
+Lessons applied: L48
+- Switching tabs quickly on a slow connection no longer shows Today under the Coach tab.
+
 ## Sately 1.0.1 (Dec 14 2026)
 Lessons applied: L41, L42, L43, L47
 - Today at night: a bigger, softer moon with a glow, no longer cut off at the top, and stars that keep clear of it.
