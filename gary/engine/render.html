@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Inter Display";src:url("file:///usr/share/fonts/opentype/inter/InterDisplay-Black.otf");font-weight:900}
+@font-face{font-family:"Inter Display";src:url("file:///usr/share/fonts/opentype/inter/InterDisplay-ExtraBold.otf");font-weight:800}
+html,body{margin:0;background:#000}
+</style></head><body><canvas id="c" width="1080" height="1920"></canvas>
+<script src="lib.js"></script>
+<script>
+// window.setup(timing, amp, epSrc) then window.frame(T) draws one frame.
+let TM = null, EP = null;
+window.setup = async (timing, amp, fps) => {
+  TM = timing; TM.amp = amp; TM.fps = fps;
+  TM.L = i => TM.lines[i]; TM.w = (i, k) => TM.lines[i].words[Math.min(k, TM.lines[i].words.length - 1)][1];
+  TM.beak = T => { const a = TM.amp[Math.floor(T * fps)] || 0; return clamp(a * 1.6, 0, 1); };
+  EP = window.EP; window.TMref = TM; await document.fonts.load('900 96px "Inter Display"'); await document.fonts.load('800 40px "Inter Display"');
+  return true;
+};
+window.frame = T => {
+  const ctx = document.getElementById('c').getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  let si = 0; EP.shots.forEach((s, i) => { if (T >= TM.L(s.line).start - 0.06) si = i; });
+  const sh = EP.shots[si], t0 = si === 0 ? 0 : TM.L(sh.line).start - 0.06, lt = T - t0;
+  const nxt = EP.shots[si + 1], dur = nxt ? TM.L(nxt.line).start - 0.06 - t0 : TM.duration - t0;
+  ctx.save();
+  const z = (sh.zoom || 1) * (1 + (sh.push ?? 0.04) * clamp(lt / Math.max(dur, .1), 0, 1));
+  const fx = sh.fx || W / 2, fy = sh.fy || H * .62;
+  ctx.translate(fx, fy); ctx.scale(z, z); ctx.translate(-fx, -fy);
+  sh.draw(ctx, T, lt, TM);
+  ctx.restore();
+  if (si > 0) flash(ctx, T, t0, .1);
+  const cy = captions(ctx, TM, T) || 360;
+  tracker(ctx, TM, T, Math.max(cy + 40, 470));
+  return true;
+};
+window.grab = q => document.getElementById('c').toDataURL('image/jpeg', q);
+</script></body></html>
