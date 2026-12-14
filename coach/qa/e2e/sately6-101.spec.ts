@@ -37,8 +37,13 @@ test("Face ID: the last meal scrolls fully clear of the tab bar and Log meal", a
   await signUpAndSetup(page); await dismissPaywall(page);
   await faceId(page);
   for (let i = 0; i < 5; i++) { await UI.easyLog(page).click(); await expect(page.locator("#sheet")).toBeHidden(); }
-  await page.evaluate(() => window.scrollTo(0, document.scrollingElement!.scrollHeight));
-  await page.waitForTimeout(400);
+  // Today can grow after the last log (goal moment, refreshed cards): scroll to the true bottom once the
+  // page height has settled, the way a person keeps scrolling, then measure.
+  await expect.poll(async () => page.evaluate(async () => {
+    const s = document.scrollingElement!; const h = s.scrollHeight; s.scrollTo(0, h);
+    await new Promise((r) => setTimeout(r, 350));
+    return s.scrollHeight === h && Math.abs(s.scrollTop + innerHeight - s.scrollHeight) < 2;
+  }), { timeout: 10_000 }).toBe(true);
   const lastMeal = await page.locator("#meals > *").last().evaluate((e) => e.getBoundingClientRect().bottom);
   const lastThing = await page.evaluate(() => Math.max(...[...document.querySelectorAll<HTMLElement>("#screen *")]
     .filter((e) => e.offsetParent && getComputedStyle(e).position !== "fixed" && e.getBoundingClientRect().height > 0 && (e.innerText || "").trim())
