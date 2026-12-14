@@ -54,3 +54,5 @@ Render every screen at 375x667, 393x852 and 440x956, light and dark, plus large 
 - Motion confirms one thing once, uses only transform and opacity, never plays on actions repeated all day, and is shown as video before it is built. [L31]
 - Nothing reaches Alejandro that only its maker has checked: an independent taste review plus a Codex critique on the real pictures. [L32]
 - Measure the visible gaps between stacked text (line box plus margin), not just the margins, and lead with the person, not the screen name. [L37]
+- Before launch, every paid tier must answer "what does a person get every week that they can't get free?"; their own data (export, doctor summary) and safety answers stay free. [L38]
+- Judge a logo at its smallest real size first, and plan each brand mark as a stage toward a simpler one. [L39]
