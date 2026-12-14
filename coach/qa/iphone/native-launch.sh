@@ -54,9 +54,9 @@ record() { # name seconds
   local f="$OUT/$1.mp4"
   xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$f" & local pid=$!
   sleep 1.5
-  tl 90 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null || echo "launch hit its time limit"
+  tl 180 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null || echo "launch hit its time limit"
   sleep "$2"
-  kill -INT $pid
+  kill -INT $pid 2>/dev/null || true
   for _ in $(seq 1 90); do kill -0 $pid 2>/dev/null || break; sleep 1; done
   kill -9 $pid 2>/dev/null || true
   xcrun simctl terminate "$UDID" "$BUNDLE" || true
