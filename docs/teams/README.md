@@ -72,7 +72,7 @@ Not part of this system: Scam Shield (vaulted).
 | Metric | Now |
 | --- | --- |
 | False claims found | Dec 13: 0 of 5 sampled ([audits/2026-12-13.md](audits/2026-12-13.md)) |
-| Critical and Major findings closed by next Sunday | Dec 13: 0 Critical, 2 Major; A1 closed Dec 14, A2 open (due Dec 20) |
+| Critical and Major findings closed by next Sunday | Dec 13: 0 Critical, 2 Major; A1 closed Dec 14, A2 closed pending deploy Dec 14 |
 
 ## The coordinator (Big Terminal)
 
