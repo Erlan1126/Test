@@ -35,12 +35,21 @@ export const POST = handle(async (req) => {
     return { id: row.id, ...k, tip: "", source: b.source };
   }
   await requireAiConsent(u.id);
+  // Same client_id as a meal already saved (Try again after a lost answer): return that meal, with no second
+  // AI call and no second free check (Codex C3).
+  const cid = clientId(b.client_id);
+  if (cid) {
+    const [dup] = await q<{ id: string; name: string; protein_g: number; fiber_g: number; calories: number; tip: string; source: string }>(
+      "select id, name, protein_g, fiber_g, calories, tip, source from meals where user_id = $1 and client_id = $2", [u.id, cid]);
+    if (dup) return { id: dup.id, source: dup.source, name: dup.name, protein_g: Number(dup.protein_g), fiber_g: Number(dup.fiber_g), calories: Number(dup.calories), tip: dup.tip || "" };
+  }
   // A free check is reserved before the AI call and given back if it fails or the photo isn't food.
   const m = await withCheck(u, () => analyzeMeal({ imageJpegBase64: b.image, text: b.text }, u.id), (r) => r.is_food);
   if (!m.is_food) throw new HttpError(422, "That doesn't look like food. Try another photo or type what you ate.");
   const [row] = await q<{ id: string }>(
-    "insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id",
-    [u.id, b.day, m.name, m.protein_g, m.fiber_g, m.calories, m.tip, b.image ? (b.library ? "library" : "photo") : "text"]);
+    `insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source, client_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+     on conflict (user_id, client_id) where client_id is not null do update set client_id = excluded.client_id returning id`,
+    [u.id, b.day, m.name, m.protein_g, m.fiber_g, m.calories, m.tip, b.image ? (b.library ? "library" : "photo") : "text", cid]);
   return { id: row.id, source: b.image ? (b.library ? "library" : "photo") : "text", name: m.name, protein_g: m.protein_g, fiber_g: m.fiber_g, calories: m.calories, tip: m.tip, gentle: m.gentle, gentle_note: m.gentle_note,
     protein_low: m.protein_low, protein_high: m.protein_high, confidence: m.confidence, question: m.question };
 });
