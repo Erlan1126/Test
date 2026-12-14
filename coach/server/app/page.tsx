@@ -120,7 +120,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <div>
             <h2>Simple pricing</h2>
             <p><b>Free:</b> log meals, shots, water and weight, 3 photo estimates to try, and 3 coach messages a day.</p>
-            <p><b>Pro:</b> plan your week. A full Monday note from your AI coach, a gentle plan for the days after each shot, a coach that remembers what works for you with up to 20 messages a day, and unlimited photo estimates.</p>
+            <p><b>Pro:</b> plan your week. A full Monday note from your AI coach, a gentle plan for the days after each shot, a coach that remembers what works for you with up to 20 messages a day, and photo estimates every day, with portion ranges.</p>
           </div>
           <div>
             <div className="cards">
@@ -137,7 +137,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <div className="col">
               <div><dt>Which medicines is it for?</dt> <dd>People taking GLP&#8209;1 or GIP/GLP&#8209;1 medicines, like semaglutide or tirzepatide, as weekly shots or daily pills. It tracks food and habits; it doesn&apos;t change how your medicine works.</dd></div>
               <div><dt>Is the coach a real person?</dt> <dd>No. The coach is AI. It answers food questions and can log meals for you, and it never gives advice about your medicine or dose.</dd></div>
-              <div><dt>What&apos;s free?</dt> <dd>Logging meals, shots, water and weight is free, with 3 photo estimates to try and 3 coach messages a day. Your export and doctor summary are always free. Pro adds the full Monday note, a plan for the days after each shot, coach memory, unlimited photo estimates and up to 20 coach messages a day.</dd></div>
+              <div><dt>What&apos;s free?</dt> <dd>Logging meals, shots, water and weight is free, with 3 photo estimates to try and 3 coach messages a day. Your export and doctor summary are always free. Pro adds the full Monday note, a plan for the days after each shot, coach memory, photo estimates every day and up to 20 coach messages a day.</dd></div>
             </div>
             <div className="col">
               <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan. Can&apos;t keep fluids down? Call your doctor.</dd></div>
