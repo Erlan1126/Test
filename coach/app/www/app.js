@@ -2841,6 +2841,7 @@ window.addEventListener("online", async () => {
 // Midnight while the app is open: a screen showing "today" moves to the new day before anything is logged on the old one.
 let shownToday = localDay();
 setInterval(() => {
+  if (document.visibilityState !== "visible") return; // hidden: the return handler moves the day and repaints (QA 31f8f6b)
   const now = localDay();
   if (now !== shownToday && state.me && state.day === shownToday) {
     // QA 1.0.1 #4: the day rolls over on every tab, not only Today; Today repaints only when on screen.
