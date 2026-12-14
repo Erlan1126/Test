@@ -229,3 +229,16 @@ test("1.0.1 (Codex C3): the same client_id twice gives one meal, one AI call and
   const o = await call("/meals", { body, token: other.token });
   assert.equal(o.status, 200); assert.notEqual(o.data.id, a.data.id, "client_id is scoped to the person");
 });
+
+test("1.0.1 (Codex C7): the per-day AI cap answers 429 code ai_daily_cap; the chat cap answers code chat_limit", async () => {
+  const u = await user("Vera");
+  let last;
+  for (let i = 0; i < 4; i++) last = await chat(u, `hi ${i}`);
+  assert.equal(last.status, 429, JSON.stringify(last.data)); assert.equal(last.data.code, "chat_limit");
+  const v = await user("Wes");
+  const cap = Number(process.env.AI_CALLS_PER_USER_DAY || 60);
+  for (let i = 0; i < cap; i++) await call("/meals", { body: { day: DAY, text: "toast" }, token: v.token }); // 3 checks, then 402s, all counted
+  const r = await call("/meals", { body: { day: DAY, text: "toast" }, token: v.token });
+  assert.equal(r.status, 429, JSON.stringify(r.data)); assert.equal(r.data.code, "ai_daily_cap");
+  assert.match(r.data.error, /AI coach a lot today/);
+});

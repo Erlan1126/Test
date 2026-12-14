@@ -96,3 +96,68 @@ test("C3: the first answer is lost, Try again: one meal, one free check, the sam
   await expect(UI.freeChecksNote(page)).toContainText("2");
   problems.errors.splice(0); problems.serverErrors.length = 0; // the lost answer was ours
 });
+
+// ---- 4f8d800 (Codex C4, C6, C7) ----
+const today = (page: Page) => page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
+const serverMeals = async (page: Page) => (await api(page, `/day?day=${await today(page)}`)).meals;
+
+test("C7: closing the sheet while a meal is checked says it was saved, and Undo removes it", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  let release!: () => void; const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/meals", async (r) => { if (r.request().method() === "POST") { const res = await r.fetch(); await held; return r.fulfill({ response: res }); } return r.continue(); });
+  await UI.typeMeal(page).click();
+  if (await page.locator("#aiyes").isVisible().catch(() => false)) await page.locator("#aiyes").click();
+  await sheet(page).locator("textarea").fill("two eggs and toast");
+  await sheet(page).getByRole("button", { name: /check it/i }).click();
+  const close = sheet(page).getByRole("button", { name: /^close$/i }).first();
+  await expect(close).toBeVisible();
+  await expect(sheet(page).getByRole("button", { name: /^cancel$/i })).toHaveCount(0);
+  await close.click();
+  release();
+  await expect(UI.toast(page)).toContainText(/two eggs and toast|logged/i);
+  await expect(UI.toast(page).getByRole("button", { name: /undo/i })).toBeVisible();
+  await expect.poll(async () => (await serverMeals(page)).length).toBe(1);
+  await UI.toast(page).getByRole("button", { name: /undo/i }).click();
+  await expect.poll(async () => (await serverMeals(page)).length).toBe(0);
+});
+
+test("C6: meal ideas stay on screen when the account refresh after them fails", async ({ app: page, problems }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  let ideasDone = false;
+  page.on("response", (r) => { if (r.url().endsWith("/api/ideas")) ideasDone = true; });
+  await page.route("**/api/me", (r) => (ideasDone && r.request().method() === "GET" ? r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"Something went wrong."}' }) : r.continue()));
+  await UI.whatToEat(page).click(); await UI.allowAi(page).click();
+  await expect(UI.sheet(page)).toContainText(/cottage cheese/i);
+  await page.waitForTimeout(1500);
+  await expect(UI.sheet(page)).toContainText(/cottage cheese/i);
+  await expect(UI.sheet(page)).not.toContainText(/something went wrong/i);
+  problems.errors.splice(0); problems.serverErrors.length = 0; // the 500 was ours
+});
+
+test("C7: the 60-call AI cap says so in Coach, not 'your 3 coach chats'", async ({ app: page, problems }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  const msg = "You've used your AI coach a lot today. It resets tomorrow, and you can still log meals by hand.";
+  await page.route("**/api/coach", (r) => r.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: msg, code: "ai_daily_cap" }) }));
+  await page.locator('[data-tab="coach"]').first().click();
+  await page.locator("#cmsg").fill("what should I eat?");
+  await page.locator("#csend").click();
+  if (await page.locator("#sheet #aiyes").isVisible().catch(() => false)) await page.locator("#sheet #aiyes").click();
+  const c = page.locator("#screen .chat");
+  await expect(c).toContainText(/a lot of AI for one day/i);
+  await expect(c).toContainText(/resets tomorrow/i);
+  await expect(c).not.toContainText(/3 coach chats/i);
+  problems.errors.splice(0); problems.serverErrors.length = 0;
+});
+
+test("C7: offline Coach note no longer promises an answer", async ({ app: page, problems }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.locator('[data-tab="coach"]').first().click();
+  await page.route("**/api/coach", (r) => r.abort("internetdisconnected"));
+  await page.locator("#cmsg").fill("hello");
+  await page.locator("#csend").click();
+  if (await page.locator("#sheet #aiyes").isVisible().catch(() => false)) await page.locator("#sheet #aiyes").click();
+  const c = page.locator("#screen .chat");
+  await expect(c).toContainText(/if the app is open/i);
+  await expect(c).not.toContainText(/I'll answer when you're back/i);
+  problems.errors.splice(0); problems.serverErrors.length = 0;
+});
