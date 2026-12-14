@@ -2077,6 +2077,7 @@ async function ideas() {
     track("ideas_used");
     const soft = state.data?.totals?.symptoms?.nausea || state.data?.totals?.symptoms?.["no appetite"];
     panel.innerHTML = `<div class="grab"></div><h1>${soft ? "Gentle ideas" : "Ideas for your next meal"}</h1><p class="muted">Based on today's protein, fiber and how you feel.</p>
+      ${r.safety_note ? `<div class="card idea-safety" role="note"><p class="small">${ic("alert", "sm")} ${esc(r.safety_note)}</p></div>` : ""}
       ${r.ideas.map((i) => `<div class="card idea"><b>${esc(i.name)}</b>
       <p class="small"><span class="pill">${Math.round(i.protein_g)} g protein</span> · ${Math.round(i.fiber_g)} g fiber</p><p class="small muted">${esc(i.why)}</p><p class="small muted">${esc(i.how)}</p></div>`).join("")}
       <p class="legal">General food ideas, not medical advice. If side effects are severe or don't stop, call your doctor.</p><button data-close>Close</button>`;
