@@ -1102,7 +1102,10 @@ html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 /* Site picker, craft check: "Last shot" says it in words, not with a second outline; 16pt corners. */
 .sites .site{border-radius:16px}
 .sites .site.last{border-color:transparent}
-.sky .dayrow .date{white-space:nowrap}
+/* Any text size (it only wraps when it can't fit, so normal sizes stay on one line): the date may wrap to a second line so the day arrows never leave the screen
+   (QA sweep 28pt on a 375pt phone, Dec 14: "TODAY · MON, DEC 14" pushed Next day 7px off-screen). */
+.sky .dayrow .date{white-space:normal;flex-wrap:wrap;min-width:0;row-gap:4px}
+.sky .dayrow .nav{flex:none}
 
 /* ===== 33. Today header horizon (6.8, Alejandro picked "Horizon" Dec 13) =====
    The sun (or moon) sits on a soft two-layer horizon across the bottom of the band, echoing the
