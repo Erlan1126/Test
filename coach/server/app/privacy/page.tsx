@@ -6,14 +6,14 @@ export default function Privacy() {
   return (
     <main className="wrap">
       <h1>{BRAND} privacy policy</h1>
-      <p className="muted">Last updated December 13, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 14, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>What we keep</h2>
       <ul>
         <li>Your email, a scrambled (hashed) password and the name you enter.</li>
         <li>What you log: meal names with their protein, fiber and calories; water; shot days with the label you type; side effects you rate; weight, waist and strength sessions; your goals, goal weight, medicine name and whether you are taking, tapering or stopped.</li>
       </ul>
-      <h2>Meal photos</h2>
-      <p>Photos are sent to our AI provider (Anthropic) to read the meal, then thrown away. We never store your photos. Anthropic does not use this data to train its models.</p>
+      <h2>Meal checks and meal ideas</h2>
+      <p>To check a meal or suggest what to eat, the photo or words you choose are sent to our AI provider (Anthropic) with what the answer needs: your goals, today's meals and side effects, your food preferences, your first name, your medicine's name and where you are in your shot week. Photos are thrown away after the meal is read. We never store your photos. Anthropic does not use this data to train its models.</p>
       <h2>How the app is used</h2>
       <p>To make the app better we count steps like opening the app, finishing setup, seeing the subscription screen and logging a meal. These counts go only to our own server, tied to a random ID made on your phone (and to your account once you sign in). They never include what you ate, your weight, your medicine or anything you type, and we use no outside analytics or advertising company.</p>
       <p>For each AI request we also keep its size, cost, speed and whether it worked, so we can keep the service fast and affordable. Not the photo or the words.</p>
@@ -23,9 +23,9 @@ export default function Privacy() {
       <h2>Feedback and surveys</h2>
       <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
       <h2>Your coach</h2>
-      <p>If you tell the coach foods you like or avoid, or add a short note about yourself, we keep it so meal ideas and your Monday note fit you. Each Monday we may write a short note from your past week's totals (protein, fiber, water, shots, side effects and workouts). To write it, those totals and your coach notes are sent to our AI provider, Anthropic, which does not use them to train its models. You can change or clear what the coach knows at any time, and it is deleted when you delete your account.</p>
+      <p>If you tell the coach foods you like or avoid, or add a short note about yourself, we keep it so meal ideas and your Monday note fit you. Each Monday we may write a short note from your past week's totals (protein, fiber, water, weights, shot days, side effects and workouts). To write it, those totals and your coach notes are sent to our AI provider, Anthropic, which does not use them to train its models. You can change or clear what the coach knows at any time, and it is deleted when you delete your account.</p>
       <h2>Coach conversations</h2>
-      <p>When you write or speak to the Coach, your message, the last few messages of the conversation, and what the answer needs (your goals, today's and this week's meal totals, your plan, food preferences, first name and medicine name) are sent to our AI provider, Anthropic, to write the reply, then not kept by us. Anthropic does not use this data to train its models. The conversation itself is saved only on your phone, and you can clear it in the app. If the Coach logs a meal for you, that meal is saved like any other meal you log. Messages about a crisis, urgent symptoms or your medicine dose get a fixed answer and are never sent to the AI.</p>
+      <p>When you write or speak to the Coach, your message, the last few messages of the conversation, and what the answer needs (your goals, today's meals and side effects, your protein for the last 7 days, your plan and where you are in your shot week, food preferences, first name and medicine name) are sent to our AI provider, Anthropic, to write the reply, then not kept by us. Anthropic does not use this data to train its models. The conversation itself is saved only on your phone, and you can clear it in the app. If the Coach logs a meal for you, that meal is saved like any other meal you log. Messages about a crisis, urgent symptoms or your medicine dose get a fixed answer and are never sent to the AI.</p>
       <h2>Speaking to the Coach</h2>
       <p>If you use the microphone, Apple's speech recognition turns your words into text on your iPhone (or Apple's servers, under Apple's privacy policy). Sately receives only the text, and only sends it when you tap send.</p>
       <h2>Progress photos</h2>
