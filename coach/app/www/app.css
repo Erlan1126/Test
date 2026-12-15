@@ -1593,3 +1593,5 @@ html[data-big-type] .card.meet{grid-template-columns:minmax(0,1fr) 32px;grid-tem
 html[data-big-type] .card.meet .presence{display:none}
 /* Auditor on 2a389d7: at big text the pinned consent footer took about 60% of the sheet, so the actions flow after the list there */
 html[data-big-type] .panel>.consent-group~.actions,html[data-big-type] .panel>.consent-group~.actions~[data-close]{position:static;box-shadow:none;height:auto;margin:var(--s4) 0 0;padding:0}
+/* QA gate on 44c1891: the Meet card's dismiss X is a full 44x44 tap target (axe); the glyph stays where Design put it */
+.card.meet #meetx{width:44px;height:44px;min-width:44px;min-height:44px;margin:-8px -6px -6px 0}
