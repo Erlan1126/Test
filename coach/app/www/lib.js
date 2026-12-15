@@ -496,6 +496,45 @@ export function offFood(p, servings = 1) {
   return out;
 }
 
+// The rest of the label (fat, carbs, sugar, sodium), on the same serving basis offFood picked.
+export function offLabel(p, servings = 1) {
+  if (!p) return null;
+  const n = p.nutriments || {};
+  const num = (v) => (v === undefined || v === null || v === "" || isNaN(+v) ? null : +v);
+  const sq = num(p.serving_quantity);
+  const main = ["proteins", "fiber", "energy-kcal"];
+  const hasServing = main.some((k) => num(n[`${k}_serving`]) !== null);
+  const bySrv = hasServing || (sq && main.some((k) => num(n[`${k}_100g`]) !== null));
+  const s = Math.max(0.25, Math.min(10, +servings || 1));
+  const keys = { fat_g: "fat", carbs_g: "carbohydrates", sugars_g: "sugars", sodium_mg: "sodium" };
+  const out = { missing: [] };
+  for (const [field, k] of Object.entries(keys)) {
+    const srv = num(n[`${k}_serving`]), h = num(n[`${k}_100g`]);
+    let v = bySrv ? (srv !== null ? srv : h !== null && sq ? (h * sq) / 100 : null) : h;
+    if (v === null) { out.missing.push(field); out[field] = null; continue; }
+    if (field === "sodium_mg") v *= 1000; // Open Food Facts stores sodium in grams
+    out[field] = field === "sodium_mg" ? Math.round(v * s) : Math.round(v * s * 10) / 10;
+  }
+  return out;
+}
+
+// What the label alone can honestly say for a GLP-1 stomach: no AI, rules only.
+// Rich (15 g fat or 25 g sugar a portion) gets the "may sit heavy" note; protein per 100 calories gets one tip.
+export function labelNotes(food, label) {
+  const out = { heavy: null, tip: null };
+  if (!food) return out;
+  const fat = label?.fat_g, sugar = label?.sugars_g;
+  if (fat != null && fat >= 15) out.heavy = `Rich: ${Math.round(fat)} g fat in this portion. Smaller portions usually sit better on a GLP-1.`;
+  else if (sugar != null && sugar >= 25) out.heavy = `Sweet: ${Math.round(sugar)} g sugar in this portion. Smaller portions usually sit better on a GLP-1.`;
+  const miss = food.missing || [];
+  if (!miss.includes("protein_g") && !miss.includes("calories") && food.calories >= 50) {
+    const d = Math.round((food.protein_g / food.calories) * 1000) / 10;
+    if (d >= 10) out.tip = `Protein-dense: ${d} g protein per 100 calories.`;
+    else if (d < 5) out.tip = `Light on protein for its calories (${d} g per 100). Pair it with a protein, like Greek yogurt or eggs.`;
+  }
+  return out;
+}
+
 // Progress photos: a small index kept on the phone (the pictures never leave it).
 export function addPhoto(list, p) {
   const out = (list || []).filter((x) => x.id !== p.id).concat([{ id: p.id, day: p.day, lb: p.lb ?? null }]);
