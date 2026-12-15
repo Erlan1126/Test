@@ -1814,9 +1814,9 @@ async function syncConsent(on) {
 // What the AI sees, as a list people can skim (audit U14). The privacy policy says the same.
 const AI_SENT = ["The photo or words you choose", "Your first name", "Your medicine's name and where you are in your shot week", "Your goals, today's meals and side effects", "Your protein for the last 7 days", "Your food preferences", "Your recent Coach messages", "For your Monday note: your week's meals, weights and shot days"];
 const AI_NEVER = ["Your dose amounts", "Your progress photos", "Your email and password"];
-const aiWhatList = () => `<p class="ai-lead">To check a meal, suggest what to eat or answer you in Coach, Sately sends what that needs to Anthropic, the company that makes the Claude AI, and gets the answer back.</p>
-  <h3 class="ai-h">What can be sent</h3><ul class="ai-list">${AI_SENT.map((t) => `<li>${t}</li>`).join("")}</ul>
-  <h3 class="ai-h">Never sent</h3><ul class="ai-list never">${AI_NEVER.map((t) => `<li>${t}</li>`).join("")}</ul>
+const aiWhatList = () => `<p class="consent-lede">To check a meal, suggest what to eat or answer you in Coach, Sately sends what that needs to Anthropic, the company that makes the Claude AI, and gets the answer back.</p>
+  <section class="consent-group"><h2>What can be sent</h2><ul>${AI_SENT.map((t) => `<li>${ic("check", "sm")}<span>${t}</span></li>`).join("")}</ul></section>
+  <section class="consent-group"><h2>Never sent</h2><ul>${AI_NEVER.map((t) => `<li>${ic("x", "sm")}<span>${t}</span></li>`).join("")}</ul></section>
   <p class="small muted">Anthropic does not use your data to train its AI. Sately does not keep your photos.</p>`;
 function aiConsent() {
   if (state.prefs.aiOk) return Promise.resolve(true);
