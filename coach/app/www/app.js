@@ -626,6 +626,17 @@ const calmOnToday = () => $("#sheet").hidden && state.tab === "today" && Date.no
 // It replaces the stacked bottom Cancel button. `save` names the form whose submit the checkmark triggers.
 const sheetBar = (save) => `<div class="sheet-bar"><button type="button" class="round" data-close aria-label="Close">${ic("x")}</button>${save ? `<button type="submit" form="${save}" class="round ok" aria-label="Save">${ic("check")}</button>` : ""}</div>`;
 let sheetSize = null;
+// The keyboard covers the bottom of the layout viewport on iOS. While it is up, the sheet takes the visible
+// viewport's size and place, so the focused field and Save stay reachable (audit U8).
+const vv = window.visualViewport;
+function fitSheet() {
+  const s = $("#sheet"), root = document.documentElement;
+  const kb = vv && !s.hidden && vv.height < window.innerHeight - 80;
+  root.classList.toggle("kb-sheet", !!kb);
+  if (kb) { s.style.top = vv.offsetTop + "px"; s.style.height = vv.height + "px"; s.style.bottom = "auto"; root.style.setProperty("--vvh", vv.height + "px"); }
+  else { s.style.top = s.style.height = s.style.bottom = ""; root.style.removeProperty("--vvh"); }
+}
+vv?.addEventListener("resize", fitSheet); vv?.addEventListener("scroll", fitSheet);
 function openSheet(html, closeLabel = "Close", opts = {}) {
   const s = $("#sheet");
   clearTimeout(sheetTimer); s.classList.remove("closing", "leaving"); sheetGoneAt = 0;
@@ -643,6 +654,8 @@ function openSheet(html, closeLabel = "Close", opts = {}) {
   const dock = () => { const h = panel.offsetHeight / window.innerHeight, on = panel.classList.contains("tall"); if (!on && h > 0.78) panel.classList.add("tall"); else if (on && h < 0.66) panel.classList.remove("tall"); };
   if (typeof ResizeObserver === "function") { sheetSize = new ResizeObserver(dock); sheetSize.observe(panel); } else dock();
   s.onclick = (e) => { if (e.target === s || e.target.closest("[data-close]")) closeSheet(); };
+  fitSheet();
+  panel.addEventListener("focusin", (e) => { if (e.target.matches("input, textarea, select")) setTimeout(() => e.target.scrollIntoView({ block: "nearest" }), 320); });
   setTimeout(() => { if (!s.hidden && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true }); }, 30);
   return panel;
 }
@@ -664,7 +677,7 @@ function closeSheet(force) {
   if (sheetReturn?.isConnected) sheetReturn.focus({ preventScroll: true });
   sheetReturn = null;
   lastSheetClose = Date.now();
-  const hide = () => { s.hidden = true; s.innerHTML = ""; s.classList.remove("closing", "leaving"); };
+  const hide = () => { s.hidden = true; s.innerHTML = ""; s.classList.remove("closing", "leaving"); fitSheet(); };
   // Spec 17 §2: the panel leaves in 260 ms on the sheet curve; the toast waits for it (sheetGoneAt).
   const ms = reduceMotion() ? 180 : 260;
   s.classList.add("closing", "leaving"); sheetGoneAt = Date.now() + ms;
@@ -988,7 +1001,7 @@ const nbsp = (t) => esc(t).replace(/(\d+(?:\.\d+)?) (g|oz|lb|cal|min)\b/g, '<spa
 const chatTime = (at) => { const d = new Date(at); const day = localDay(d) === localDay() ? "Today" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); return `${day} ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`; };
 async function loadChat() { if (!state.chat) state.chat = (await store.json(K("chat"), [])) || []; return state.chat; }
 async function saveChat() { state.chat = state.chat.slice(-60); if (state.uid) await store.put(K("chat"), state.chat); }
-let coachBusy = false, coachFocus = false, undoTimer = 0;
+let coachBusy = false, coachFocus = false, undoTimer = 0, coachSize = null;
 function openCoach(opts = {}) {
   coachFocus = !!opts.focus;
   state.tab = "coach"; select(); render();
@@ -1022,6 +1035,16 @@ async function coach() {
       <button type="button" class="icon" id="mic" aria-label="Dictate">${ic("mic")}</button>
       <button type="submit" class="icon send" id="csend" aria-label="Send" hidden>${ic("arrow-up")}</button></form>`;
   const box = $("#cmsg"), micB = $("#mic"), sendB = $("#csend");
+  coachSize?.disconnect();
+  if (typeof ResizeObserver === "function") {
+    const cmp = $("#cmp"), root = document.documentElement;
+    coachSize = new ResizeObserver(() => {
+      const atEnd = window.innerHeight + window.scrollY >= root.scrollHeight - 48;
+      root.style.setProperty("--composer-h", cmp.offsetHeight + "px");
+      if (atEnd && window.scrollY > 0) window.scrollTo(0, root.scrollHeight);
+    });
+    coachSize.observe(cmp);
+  }
   const sync = () => { const has = box.value.trim().length > 0; sendB.hidden = !has; micB.hidden = has; sendB.disabled = coachBusy; box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 5 * 22 + 16) + "px"; };
   box.value = state.chatDraft || ""; sync();
   box.oninput = () => { state.chatDraft = box.value; sync(); };
@@ -1725,9 +1748,9 @@ async function setFeelingNow(f, was) {
 
 function widgetSheet() {
   const panel = openSheet(`<div class="anchor">${ic("today")}</div><h1>Add the Sately widget</h1>
-    <div class="plan"><b>1</b><span>Touch and hold an empty area of your Home Screen</span></div>
-    <div class="plan"><b>2</b><span>Tap Edit, then Add Widget</span></div>
-    <div class="plan"><b>3</b><span>Search for Sately and pick a size</span></div>
+    <div class="plan"><div><b>1</b><p>Touch and hold an empty area of your Home Screen</p></div>
+    <div><b>2</b><p>Tap Edit, then Add Widget</p></div>
+    <div><b>3</b><p>Search for Sately and pick a size</p></div></div>
     <button class="big" id="w-done">Done, I added it</button>`, "Not now");
   panel.querySelector("#w-done").onclick = async () => { await savePrefs({ setup: { ...state.prefs.setup, widget: true } }); closeSheet(); tap(); today(); };
 }
@@ -1781,7 +1804,6 @@ async function rateSymptom(name) {
 }
 
 // Apple 5.1.2(i): say who gets the food data and ask first. Asked once per account; changeable in Me.
-const AI_WHAT = "To check a meal, suggest what to eat or answer you in Coach, Sately sends what that needs to Anthropic, the company that makes the Claude AI, and gets the answer back. That can include the photo or words you choose, your first name, your medicine's name and where you are in your shot week, your goals, today's meals and side effects, your protein for the last 7 days, your food preferences, and your recent Coach messages. Your Monday note also uses your week's meals, weights and shot days. Anthropic does not use your data to train its AI. Sately does not keep your photos.";
 // The server keeps the same answer so it can refuse AI work without consent (audit #1/#2). An older server without
 // /consent answers 404: the phone's own gate still holds, so that is ignored.
 // A failed send is kept and retried at the next start, so turning AI off is never silently lost (Codex C2).
@@ -1789,13 +1811,20 @@ async function syncConsent(on) {
   try { await api("/consent", { body: { ai: !!on } }); if (state.prefs.consentPending != null) await savePrefs({ consentPending: null }); return true; }
   catch (e) { if (e.status === 404) return true; await savePrefs({ consentPending: !!on }); return false; }
 }
+// What the AI sees, as a list people can skim (audit U14). The privacy policy says the same.
+const AI_SENT = ["The photo or words you choose", "Your first name", "Your medicine's name and where you are in your shot week", "Your goals, today's meals and side effects", "Your protein for the last 7 days", "Your food preferences", "Your recent Coach messages", "For your Monday note: your week's meals, weights and shot days"];
+const AI_NEVER = ["Your dose amounts", "Your progress photos", "Your email and password"];
+const aiWhatList = () => `<p class="ai-lead">To check a meal, suggest what to eat or answer you in Coach, Sately sends what that needs to Anthropic, the company that makes the Claude AI, and gets the answer back.</p>
+  <h3 class="ai-h">What can be sent</h3><ul class="ai-list">${AI_SENT.map((t) => `<li>${t}</li>`).join("")}</ul>
+  <h3 class="ai-h">Never sent</h3><ul class="ai-list never">${AI_NEVER.map((t) => `<li>${t}</li>`).join("")}</ul>
+  <p class="small muted">Anthropic does not use your data to train its AI. Sately does not keep your photos.</p>`;
 function aiConsent() {
   if (state.prefs.aiOk) return Promise.resolve(true);
   return new Promise((resolve) => {
     let done = false; const finish = (v) => { if (!done) { done = true; resolve(v); } };
     const panel = openSheet(`<div class="center">${anchor("lock")}</div><h1>Before Sately reads your food</h1>
-      <p>${AI_WHAT}</p>
-      <p class="small muted">Your dose amounts, progress photos, email and password are never sent. Logging stays free without AI: easy protein, your usuals, barcodes and typing numbers yourself. You can turn this off anytime in You.</p>
+      ${aiWhatList()}
+      <p class="small muted">Logging stays free without AI: easy protein, your usuals, barcodes and typing numbers yourself. You can turn this off anytime in You.</p>
       <div class="actions"><button class="big" id="aiyes">Allow AI</button><button class="ghost" id="ainum">${ic("type", "sm")}Enter numbers instead</button></div>`, "Not now");
     panel.querySelector("#aiyes").onclick = async () => { await savePrefs({ aiOk: true }); syncConsent(true); closeSheet(); finish(true); };
     panel.querySelector("#ainum").onclick = () => { finish(false); closeSheet(); enterNumbers(); };
@@ -1978,11 +2007,11 @@ async function typeMeal(prefill = "") {
 
 // Free logging with no AI (the consent screen promises it): a name and protein, fiber and calories optional.
 function enterNumbers(pre = {}) {
-  const panel = openSheet(`<h1>Enter numbers</h1><p class="small muted">Free, no AI. Find them on the label or the menu.</p><form id="nf" novalidate>
+  const panel = openSheet(`<h1>Enter numbers</h1><p class="small muted">Free, no AI. Find them on the label or the menu. Fiber and calories are optional.</p><form id="nf" novalidate>
     <label for="nn">Name</label><input id="nn" name="name" maxlength="80" value="${esc(pre.name || "")}" placeholder="Greek yogurt and berries" autocomplete="off">
     <div class="row"><div><label for="np">Protein (g)</label><input id="np" name="protein_g" type="number" inputmode="decimal" min="0" max="300"></div>
-    <div><label for="nfb">Fiber (g)</label><input id="nfb" name="fiber_g" type="number" inputmode="decimal" min="0" max="100" placeholder="Optional"></div>
-    <div><label for="nc">Calories</label><input id="nc" name="calories" type="number" inputmode="numeric" min="0" max="5000" placeholder="Optional"></div></div>
+    <div><label for="nfb">Fiber (g)</label><input id="nfb" name="fiber_g" type="number" inputmode="decimal" min="0" max="100"></div>
+    <div><label for="nc">Calories</label><input id="nc" name="calories" type="number" inputmode="numeric" min="0" max="5000"></div></div>
     <p class="err" id="err" role="alert"></p><div class="actions"><button class="big">Save</button></div></form>`, "Close", { bar: true });
   const err = panel.querySelector("#err");
   // Changing protein after the big-meal question resets it.
@@ -2155,7 +2184,7 @@ function scheduleSheet() {
     ${seg("smode", [["weekly", "Weekly"], ["every", "Every few days"], ["days", "Set days"]], mode)}
     <div id="s-every" ${mode === "every" ? "" : "hidden"}><label for="s-n">Every how many days?</label><input id="s-n" type="number" inputmode="numeric" min="1" max="28" value="${cur.every && cur.every !== 7 ? cur.every : 10}"></div>
     <div id="s-days" ${mode === "days" ? "" : "hidden"}><label id="s-days-l">On which days?</label>
-      <div class="seg" role="group" aria-labelledby="s-days-l">${WEEKDAYS.map((d, i) => `<label><input type="checkbox" name="sday" value="${i}" ${cur.weekdays?.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></div>
+      <div class="seg days" role="group" aria-labelledby="s-days-l">${WEEKDAYS.map((d, i) => `<label><input type="checkbox" name="sday" value="${i}" ${cur.weekdays?.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></div>
     <p class="err" id="s-err" role="alert"></p><button class="big" id="s-save">Save</button>`, "Cancel");
   const q = (sel) => panel.querySelector(sel);
   panel.querySelectorAll('input[name="smode"]').forEach((r) => (r.onchange = () => { q("#s-every").hidden = r.value !== "every"; q("#s-days").hidden = r.value !== "days"; select(); }));
@@ -2780,7 +2809,7 @@ function settings() {
     <div class="pro-strip"><div class="grow1"><b>${esc(pro[0])}</b><span>${esc(pro[1])}</span></div><button id="sub">${a.subscribed && CFG.rcKey ? "Manage" : "See Pro"}</button></div>
     <p class="y-label">Settings</p>
     <section class="y-card y-list">${ln("rem", "bell", "Reminders", remOn ? `${remOn} on` : "Off")}${ln("hk", "heart", "Apple Health", pr.health ? "Connected" : "Off")}${ln("ai", "shield", "AI and privacy")}${ln("acct", "person", "Account")}${ln("help", "message", "Help and feedback")}</section>
-    <div class="you-foot"><svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg><span>${CFG.version ? `Version ${esc(CFG.version)}` : ""}</span>
+    <div class="you-foot"><svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg>${CFG.version ? `<span>Version ${esc(CFG.version)}</span>` : ""}
       <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.</p></div>`;
   $("#plan").onclick = planSheet;
   $("#prefs").onclick = coachMemory;
@@ -2857,7 +2886,7 @@ function healthSheet() {
 function aiSheet() {
   const panel = openSheet(`<h1>AI and privacy</h1><div class="card">
       <label class="toggle"><span>Use AI for meal checks and Coach</span><input type="checkbox" id="aiok" ${state.prefs.aiOk ? "checked" : ""}><i></i></label>
-      <p class="small muted">${esc(AI_WHAT)}</p></div>
+      </div>${aiWhatList()}
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
       <button id="clearchat">${ic("message")}<span class="grow1">Clear AI coach conversation</span></button></div>`, "Close", { bar: true });
