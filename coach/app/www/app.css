@@ -1443,3 +1443,10 @@ html[data-big-type] .weekhead .pill{white-space:normal;max-width:100%}
 html[data-big-type] .sec-head h2{overflow-wrap:normal;word-break:keep-all;hyphens:none;min-width:0}
 html[data-big-type] h1,html[data-big-type] h2{word-break:keep-all}
 html[data-big-type] .meet .grow1 p{font-size:var(--t-subhead)}
+
+/* 43. Barcode sheet: the rest of the label (fat, carbs, sugar, sodium) under the three main numbers. Coding draft, Design to refine. */
+.label-rows{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s2);margin:var(--s3) 0 0;padding-top:var(--s3);border-top:1px solid var(--line)}
+.label-rows div{min-width:0;text-align:center}
+.label-rows dt{font-size:var(--t-caption);color:var(--ink-2)}
+.label-rows dd{margin:0;font-size:var(--t-subhead);font-weight:600;font-variant-numeric:tabular-nums}
+html[data-big-type] .label-rows{grid-template-columns:repeat(2,1fr)}
