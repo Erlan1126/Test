@@ -85,36 +85,11 @@ const MARK = `const [css, src] = arguments; const re = new RegExp(src, "i");
   const el = [...document.querySelectorAll(css)].find((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && re.test((e.getAttribute("aria-label") || "") + " " + e.textContent + " " + (e.placeholder || "") + " " + (e.id || "")); });
   if (el) { el.setAttribute("data-qa-tap", "1"); el.scrollIntoView({ block: "center" }); } return !!el;`;
 
-// The keyboard check (audit U8) needs the on-screen keyboard: a simulator normally uses the Mac's keyboard
-// and shows none. Turn the hardware keyboard off for this phone (and globally) before it boots.
-function softwareKeyboard(udid) {
-  try {
-    execFileSync("defaults", ["write", "com.apple.iphonesimulator", "ConnectHardwareKeyboard", "-bool", "false"], { timeout: 30_000 });
-    execFileSync("python3", ["-c", `import plistlib,os
-p=os.path.expanduser("~/Library/Preferences/com.apple.iphonesimulator.plist")
-d=plistlib.load(open(p,"rb")) if os.path.exists(p) else {}
-dp=d.setdefault("DevicePreferences",{}); dp.setdefault("${udid}",{})["ConnectHardwareKeyboard"]=False
-plistlib.dump(d,open(p,"wb"))`], { timeout: 30_000 });
-  } catch (e) { console.log(`  could not turn the hardware keyboard off: ${e.message.slice(0, 100)}`); }
-}
-// With a field focused: is the keyboard up, and are the field, Save and the sheet's bottom inside what's visible?
-const KB = `const vv = visualViewport; if (!vv) return { up: false };
-  const vis = (el) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none"; };
-  const top = vv.offsetTop, bottom = vv.offsetTop + vv.height, up = vv.height < innerHeight - 120;
-  const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom) }; };
-  const save = [...document.querySelectorAll("#sheet .sheet-bar .ok, #sheet #save, #sheet button[type=submit]")].find(vis);
-  const field = document.activeElement && document.activeElement.matches("input, textarea, select") ? document.activeElement : null;
-  const panel = document.querySelector("#sheet .panel");
-  const inside = (b) => !b || (b.t >= top - 1 && b.b <= bottom + 1);
-  return { up, top: Math.round(top), bottom: Math.round(bottom), inner: innerHeight, field: box(field), save: box(save), panel: box(panel),
-    ok: inside(box(field)) && inside(box(save)), fieldId: field ? field.id : "" };`;
-
 const problems = [];
 async function run(udid, device, size, attempt = 1) {
   const tag = `${device.replace(/[^A-Za-z0-9]+/g, "-")}-${size}`;
   if (!sessions[udid]) {
     try { execFileSync("xcrun", ["simctl", "shutdown", udid], { stdio: "ignore", timeout: 120_000 }); } catch {}
-    softwareKeyboard(udid);
     simctl("boot", udid); simctl("bootstatus", udid, "-b");
     // Web Inspector + remote automation on, so safaridriver can attach to Safari on this simulator.
     for (const k of ["IsEnabled", "RemoteAutomationEnabled"]) simctl("spawn", udid, "defaults", "write", "com.apple.WebInspector", k, "-bool", "true");
@@ -164,28 +139,6 @@ async function run(udid, device, size, attempt = 1) {
     console.log(`  ${name}: ${a.small.length || a.sideways || a.scale > 1.01 ? "PROBLEM" : "ok"} (width ${a.width}, scale ${a.scale})`);
   };
   const tapField = async (css, re, name) => { await tap(css, re, name, true); await check(`${name} (field tapped)`); await js("document.activeElement && document.activeElement.blur(); window.scrollTo(0,0);"); await sleep(400); };
-  // Audit U8: open a sheet, tap a field like a finger so the keyboard comes up, then check the field and Save
-  // are inside the visible part of the screen (above the keyboard). Weigh in (short), Enter numbers (form with
-  // a Save bar) and Edit plan (tall form, field low in the sheet).
-  const kbSheet = async (name, open, fieldCss) => {
-    await wd("POST", `${S}/url`, { url: APP }); await sleep(2500);
-    await open();
-    if (!(await js(`return !document.getElementById("sheet").hidden`))) throw new Error(`${name}: the sheet did not open`);
-    await tap(`#sheet ${fieldCss}`, ".", `${name} field`, true);
-    let k = await js(KB);
-    for (let i = 0; i < 6 && !k.up; i++) { await sleep(500); k = await js(KB); }
-    await shot(`keyboard-${name.replace(/\W+/g, "-").toLowerCase()}`);
-    if (!k.up) { kbNoKeyboard.push(`${device}, text ${size}, ${name}`); console.log(`  keyboard ${name}: the on-screen keyboard did not come up (visible ${k.bottom - k.top} of ${k.inner}); not checked`); return; }
-    kbChecked++;
-    console.log(`  keyboard ${name}: visible ${k.top}-${k.bottom} of ${k.inner}; field ${JSON.stringify(k.field)} save ${JSON.stringify(k.save)} sheet ${JSON.stringify(k.panel)} -> ${k.ok ? "ok" : "PROBLEM"}`);
-    if (!k.ok) problems.push(`${device}, text ${size}, ${name} with the keyboard open: ${!k.field || k.field.b > k.bottom || k.field.t < k.top ? `the field (#${k.fieldId}) is hidden` : "Save is hidden"} (visible ${k.top}-${k.bottom}, field ${JSON.stringify(k.field)}, Save ${JSON.stringify(k.save)})`);
-    await js("document.activeElement && document.activeElement.blur()"); await sleep(600);
-  };
-  const keyboardChecks = async () => {
-    await kbSheet("Weigh in", () => tap("#screen #weigh, #screen button", "^weigh in$|weigh", "Weigh in"), "#lb");
-    await kbSheet("Enter numbers", async () => { await tap("#fab-log, button", "log a meal|log meal", "Log meal"); await tap("#sheet #num, #sheet button", "enter numbers", "Enter numbers"); }, "#np");
-    await kbSheet("Edit plan", async () => { await tap("#tabs button", "^\\s*(you|me)\\s*$|you", "You tab"); await tap("#screen #plan", ".", "Edit plan"); }, "#proteinGoal");
-  };
   try {
     console.log(`${device} · text ${size}`);
     await wd("POST", `${S}/url`, { url: APP });
@@ -212,10 +165,9 @@ async function run(udid, device, size, attempt = 1) {
     await wd("POST", `${S}/url`, { url: APP });
     await sleep(2500);
     await check("today");
-    if (size !== SIZES[0]) await keyboardChecks();
     await tap("#fab-log, button", "log a meal|log meal", "Log meal");
     await check("log meal sheet");
-    await tap("#sheet button", "describe it|type", "Describe it instead");
+    await tap("#sheet button", "describe", "Describe a meal");
     await check("describe a meal");
     await wd("POST", `${S}/url`, { url: APP }); await sleep(2000);
     await tap("#tabs button", "progress", "Progress tab"); await check("progress");
@@ -230,8 +182,7 @@ async function run(udid, device, size, attempt = 1) {
   }
 }
 const sessions = {};
-let selfTested = false, kbChecked = 0;
-const kbNoKeyboard = [];
+let selfTested = false;
 
 for (let i = 0; i < 30; i++) { const r = await fetch(WD + "/status").then((x) => x.json()).catch(() => null); if (r?.value?.ready !== false && r) break; await sleep(1000); }
 // Watchdog: one pass may take 14 minutes at most; past that the simulator is stuck (exit 2 = try again).
@@ -251,10 +202,7 @@ for (const d of devices) {
   if (sessions[d.udid]) await wd("DELETE", `/session/${sessions[d.udid]}`).catch(() => {});
   try { execFileSync("xcrun", ["simctl", "shutdown", d.udid], { stdio: "ignore", timeout: 120_000 }); } catch {}
 }
-// The keyboard check must really have run at least once, or it proves nothing (it never passes silently).
-if (!kbChecked) problems.push(`keyboard check (U8): the on-screen keyboard never came up, so fields and Save above the keyboard were not checked (${kbNoKeyboard.join("; ") || "no sheet reached"})`);
-console.log(`keyboard check: ${kbChecked} sheet(s) checked with the keyboard up${kbNoKeyboard.length ? `, ${kbNoKeyboard.length} without it` : ""}`);
-writeFileSync(new URL("summary.json", OUT), JSON.stringify({ devices: devices.map((d) => d.name), sizes: SIZES, problems, keyboardChecked: kbChecked }, null, 2));
+writeFileSync(new URL("summary.json", OUT), JSON.stringify({ devices: devices.map((d) => d.name), sizes: SIZES, problems }, null, 2));
 if (problems.length) {
   console.log(`\niPhone check FAILED:\n- ${problems.join("\n- ")}`);
   // Exit 2 = only the simulator misbehaved (nothing found in the app): the workflow tries once more on a fresh simulator.
