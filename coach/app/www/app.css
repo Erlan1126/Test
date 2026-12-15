@@ -1450,3 +1450,25 @@ html[data-big-type] .meet .grow1 p{font-size:var(--t-subhead)}
 .label-rows dt{font-size:var(--t-caption);color:var(--ink-2)}
 .label-rows dd{margin:0;font-size:var(--t-subhead);font-weight:600;font-variant-numeric:tabular-nums}
 html[data-big-type] .label-rows{grid-template-columns:repeat(2,1fr)}
+/* 43 (Design): the rest of the label reads as a quiet nutrition list under the three big numbers,
+   left-aligned like them: two columns of name and value pairs on hairlines, not a second row of
+   stats competing with protein. The rich-portion note stays calm (warn wash, ink text). */
+.label-rows{grid-template-columns:1fr 1fr;column-gap:var(--s5);row-gap:0;margin:var(--s3) 0 0;padding-top:var(--s1);border-top:.5px solid var(--sep)}
+.label-rows div{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2);text-align:left;padding:8px 0;border-bottom:.5px solid var(--sep)}
+.label-rows div:nth-last-child(-n+2){border-bottom:0}
+.label-rows dt{font-size:var(--t-subhead);color:var(--ink-2)}
+.label-rows dd{font-size:var(--t-subhead);font-weight:500;color:var(--ink)}
+html[data-big-type] .label-rows{grid-template-columns:1fr}
+html[data-big-type] .label-rows div:nth-last-child(2){border-bottom:.5px solid var(--sep)}
+.card .gentle.heavy{color:var(--ink);align-items:flex-start;line-height:1.35;margin-top:var(--s3)}
+.card .gentle.heavy .i{color:var(--warn);flex:none;margin-top:1px}
+/* 43b (craft check): equal number columns; no stray dividers when they stack at big text; the label list
+   sits a step below the big numbers; the rich note is a calm neutral callout like the tip, with only its
+   icon in the warning colour; footer lines balance. */
+.stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+html[data-big-type] .stats:not(.you-hero .stats) div+div{border-left:0;padding-left:0;padding-top:var(--s2);border-top:.5px solid var(--sep)}
+.label-rows dt{font-size:var(--t-footnote)}
+.label-rows dd{font-size:var(--t-footnote);font-weight:600}
+.card .gentle.heavy{background:var(--surface-2);color:var(--ink-2);font-weight:400;padding:10px 12px}
+.sheet .panel p.small.muted.center{text-wrap:balance}
+html[data-big-type] .serving button.icon{width:52px;height:52px}
