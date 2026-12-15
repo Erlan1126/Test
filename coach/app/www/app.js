@@ -124,6 +124,8 @@ function dayTitle(day) {
   const back = (new Date(`${localDay()}T12:00:00`) - new Date(`${day}T12:00:00`)) / 864e5;
   return back < 7 ? new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" }) : shortDate(day);
 }
+/** Big text: "Today", else "Sat 12", so the day column never breaks mid-word (QA 42-sheet gate). */
+const dayShort = (day) => dayLabel(day) === "Today" ? "Today" : new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Numbers count up to their value once, so a new total feels earned. */
 // The protein number on screen while it counts, so a second quick log retargets from there (spec 17 §3).
@@ -655,7 +657,7 @@ function openSheet(html, closeLabel = "Close", opts = {}) {
   if (typeof ResizeObserver === "function") { sheetSize = new ResizeObserver(dock); sheetSize.observe(panel); } else dock();
   s.onclick = (e) => { if (e.target === s || e.target.closest("[data-close]")) closeSheet(); };
   fitSheet();
-  panel.addEventListener("focusin", (e) => { if (e.target.matches("input, textarea, select")) setTimeout(() => e.target.scrollIntoView({ block: "nearest" }), 320); });
+  panel.addEventListener("focusin", (e) => { if (e.target.matches("input, textarea, select")) setTimeout(() => { if (document.documentElement.classList.contains("kb-sheet")) e.target.scrollIntoView({ block: "nearest" }); }, 320); });
   setTimeout(() => { if (!s.hidden && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true }); }, 30);
   return panel;
 }
@@ -2181,7 +2183,7 @@ function scheduleSheet() {
   const cur = normSchedule(state.prefs.schedule);
   const mode = cur.weekdays ? "days" : cur.every === 7 ? "weekly" : "every";
   const panel = openSheet(`<h1>Dose schedule</h1><p class="muted">Match what your prescriber told you. Sately uses it for the shot strip and your reminder.</p>
-    ${seg("smode", [["weekly", "Weekly"], ["every", "Every few days"], ["days", "Set days"]], mode)}
+    ${seg("smode", [["weekly", "Weekly"], ["every", "Every few days"], ["days", "Set days"]], mode).replace('class="seg"', 'class="seg fit"')}
     <div id="s-every" ${mode === "every" ? "" : "hidden"}><label for="s-n">Every how many days?</label><input id="s-n" type="number" inputmode="numeric" min="1" max="28" value="${cur.every && cur.every !== 7 ? cur.every : 10}"></div>
     <div id="s-days" ${mode === "days" ? "" : "hidden"}><label id="s-days-l">On which days?</label>
       <div class="seg days" role="group" aria-labelledby="s-days-l">${WEEKDAYS.map((d, i) => `<label><input type="checkbox" name="sday" value="${i}" ${cur.weekdays?.includes(i) ? "checked" : ""}><span>${d}</span></label>`).join("")}</div></div>
@@ -2386,7 +2388,7 @@ async function progress() {
       <div class="bars" role="img" aria-label="Protein goal reached on ${hit} of the last ${last14.length} days">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%"></div>`).join("")}<span class="goal-line" style="bottom:${Math.round((g.protein / max) * 100)}%"></span></div>
       <div class="bars-x" aria-hidden="true">${last14.map((d) => `<span class="${d.day === localDay() ? "now" : ""}">${+d.day.slice(8)}</span>`).join("")}</div></div>
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
-      ${last14.slice().reverse().map((d) => `<tr><td>${esc(dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
+      ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
     <div class="list">${listRow("doc", "file", "Summary for your doctor")}${listRow("csv", "share", "Export data (CSV)")}</div>
     <p class="small muted center">Both are free. Your data is yours.</p>`;
   countUp(screen);

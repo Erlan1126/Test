@@ -1516,7 +1516,8 @@ html[data-big-type] .panel .row{flex-direction:column;align-items:stretch}
 .panel.player>[data-close]{flex:none}
 /* U14: styled by Design in section 46 (.consent-group) */
 /* U15: long names, chips and links never push past the phone */
-.note-rows dd,.bubble,.chip,.chips .chip,.idea b,.you-hero .who b,.you-hero .who span,.list .grow1,.y-card .tags span{min-width:0;overflow-wrap:anywhere}
+/* break-word, not anywhere: a long URL or name still breaks, but short words like "Constipation" never split */
+.note-rows dd,.bubble,.chip,.chips .chip,.idea b,.you-hero .who b,.you-hero .who span,.list .grow1,.y-card .tags span{min-width:0;overflow-wrap:break-word}
 .chips:empty{display:none}
 
 .site small:empty{display:none}
@@ -1556,3 +1557,27 @@ input::placeholder,textarea::placeholder{color:var(--ink-2);opacity:1}
 .consent-group li+li{border-top:.5px solid var(--sep)}
 .consent-group li .i{flex:none;width:16px;height:16px;margin-top:2px;color:var(--ink-2)}
 .panel .consent-lede{margin:0 0 var(--s4);line-height:1.4}
+/* QA 42-sheet gate (9ea6d6a): segmented controls never break a word; the dose-mode control sizes to its words;
+   at big text segments stack; the day column and strength rows stay readable */
+.seg span{overflow-wrap:normal;word-break:normal;hyphens:none}
+.seg.fit label{flex:1 1 auto}
+.seg.fit span{white-space:nowrap;padding-left:10px;padding-right:10px}
+html[data-big-type] .seg:not(.days){flex-direction:column}
+html[data-big-type] .seg:not(.days) span{white-space:normal}
+html[data-big-type] .card>table td:first-child{white-space:nowrap;overflow-wrap:normal}
+html[data-big-type] .row-item{flex-wrap:wrap;row-gap:var(--s1)}
+html[data-big-type] .row-item .grow1{flex:1 1 100%;min-width:0}
+html[data-big-type] .chip,html[data-big-type] .weekhead b{overflow-wrap:break-word}
+html[data-big-type] .meal{flex-wrap:wrap;row-gap:var(--s1)}
+html[data-big-type] .meal>div:first-child{flex:1 1 100%}
+html:not([data-big-type]) .you-hero .stats small{white-space:nowrap}
+
+/* Auditor re-check (a)-(d) on bfe3d50 */
+#slide{-webkit-appearance:auto;appearance:auto}
+.cmp{max-height:45vh;max-height:45dvh;aspect-ratio:auto;height:min(45dvh,calc((100vw - 2 * var(--gutter)) * 4 / 3))}
+.sheet>.panel{--panel-bottom:calc(var(--safe-bottom) * .5 + var(--s5))}
+.sheet>.panel.tall,.sheet>.panel.player{--panel-bottom:calc(var(--safe-bottom) + var(--s4))}
+html.kb-sheet .sheet>.panel{--panel-bottom:var(--s4)}
+.pw-cta{bottom:calc(-1 * var(--panel-bottom));padding-bottom:calc(10px + var(--panel-bottom))}
+.ai-note,.log-foot{font-size:var(--t-footnote)}
+html[data-big-type] .weekhead b{font-size:min(var(--t-body),9vw)}
