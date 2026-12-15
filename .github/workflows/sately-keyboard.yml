@@ -35,7 +35,12 @@ jobs:
         run: |
           (cd coach/server && npm ci --no-audit --no-fund)
           (cd coach/qa && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund)
-          brew tap facebook/fb >/dev/null && brew install idb-companion >/dev/null
+          # idb_companion from facebook/idb's own release (brew refuses the untrusted facebook/fb tap).
+          URL=$(curl -sfL -H "authorization: Bearer ${{ github.token }}" https://api.github.com/repos/facebook/idb/releases/latest | python3 -c "import json,sys; print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.tar.gz') and 'companion' in a['name']][0])")
+          echo "idb_companion from $URL"
+          mkdir -p "$RUNNER_TEMP/idbc" && curl -sfL "$URL" | tar -xz -C "$RUNNER_TEMP/idbc"
+          BIN=$(dirname "$(find "$RUNNER_TEMP/idbc" -name idb_companion -type f | head -1)")
+          chmod +x "$BIN/idb_companion"; echo "$BIN" >> "$GITHUB_PATH"; "$BIN/idb_companion" --version || true
           python3 -m pip install --break-system-packages --quiet fb-idb pillow
       - name: Start the stand-ins and the local server
         working-directory: coach/qa
