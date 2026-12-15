@@ -1530,14 +1530,16 @@ html[data-big-type] .panel .row{flex-direction:column;align-items:stretch}
 .gentle.heavy{background:var(--fill);color:var(--ink-2);font-weight:400;align-items:flex-start;line-height:1.35;padding:10px 12px}
 .card .gentle.heavy{background:var(--surface-2)}
 .gentle.heavy .i,.card .gentle.heavy .i{color:var(--ink-2);flex:none;margin-top:1px}
-.card.meet{display:grid;grid-template-columns:28px minmax(0,1fr) 32px;grid-template-areas:"orb text x" ". say .";
+.card.meet{display:grid;grid-template-columns:28px minmax(0,1fr) 36px;grid-template-areas:"orb text x" ". say .";
   column-gap:var(--s3);row-gap:var(--s3);align-items:start;padding-right:var(--s3)}
 .card.meet .presence{grid-area:orb;margin-top:0}
 .card.meet .grow1{grid-area:text;min-width:0}
 .card.meet .grow1 p{text-wrap:pretty}
 .card.meet #sayhi{grid-area:say;justify-self:start}
-.card.meet #meetx{grid-area:x;position:relative;top:auto;right:auto;width:32px;height:32px;min-width:32px;min-height:32px;margin:-2px 0 0;justify-self:end}
-.card.meet #meetx:after{inset:-6px}
+.card.meet #meetx{grid-area:x;position:relative;top:auto;right:auto;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;box-sizing:border-box;margin:-8px -8px 0 0;justify-self:end}
+/* QA: the X is a full 44 pt target at every text size (the older big-text rule pinned it absolutely) */
+html[data-big-type] .card.meet #meetx{position:relative;top:auto;right:auto;margin:-8px -8px 0 0}
+.card.meet #meetx:after{inset:0}
 /* big text: the orb and X share the first line, the words take the whole width under them */
 html[data-big-type] .card.meet{grid-template-columns:28px minmax(0,1fr) 32px;grid-template-areas:"orb . x" "text text text" "say say say";padding-right:var(--s3)}
 /* (c) U11: words never use the tertiary ink (2.0:1 light, 2.7:1 dark). Placeholders, Coach day stamps and
@@ -1589,9 +1591,7 @@ html[data-big-type] .weekhead b{font-size:min(var(--t-body),9vw)}
 .panel>.consent-group~.actions~[data-close]{position:sticky;z-index:3;bottom:calc(-1 * (var(--safe-bottom) + var(--s5)));margin:0 0 calc(-1 * (var(--safe-bottom) + var(--s5)));
   width:100%;height:calc(var(--safe-bottom) + 56px);padding:0 0 var(--safe-bottom);background:var(--bg);border-radius:0;box-sizing:border-box}
 /* (f) largest text: the orb steps aside so the title starts on the first line next to the X */
-html[data-big-type] .card.meet{grid-template-columns:minmax(0,1fr) 32px;grid-template-areas:"text x" "say say"}
+html[data-big-type] .card.meet{grid-template-columns:minmax(0,1fr) 36px;grid-template-areas:"text x" "say say"}
 html[data-big-type] .card.meet .presence{display:none}
 /* Auditor on 2a389d7: at big text the pinned consent footer took about 60% of the sheet, so the actions flow after the list there */
 html[data-big-type] .panel>.consent-group~.actions,html[data-big-type] .panel>.consent-group~.actions~[data-close]{position:static;box-shadow:none;height:auto;margin:var(--s4) 0 0;padding:0}
-/* QA gate on 44c1891: the Meet card's dismiss X is a full 44x44 tap target (axe); the glyph stays where Design put it */
-.card.meet #meetx{width:44px;height:44px;min-width:44px;min-height:44px;margin:-8px -6px -6px 0}
