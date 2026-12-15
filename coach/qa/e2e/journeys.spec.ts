@@ -170,6 +170,33 @@ test.describe("logging food", () => {
     await expect(UI.sheet(page)).toContainText(/missing protein/i);
   });
 
+  test("barcode label (1.0.1): fat, carbs, sugar and sodium rows, a rich-food note and a light-protein tip, all from the label", async ({ app: page }) => {
+    await page.addInitScript(() => { (window as any).__qa.barcode = "0000000000024"; }); // peanut butter, per 100 g + a 32 g serving
+    await signUpAndSetup(page); await dismissPaywall(page);
+    const aiBodies: any[] = []; page.on("request", (r) => { if (/\/api\/(meals|ideas)$/.test(r.url()) && r.method() === "POST") aiBodies.push(r.postDataJSON()); });
+    await UI.addMeal(page).click(); await UI.scanBarcode(page).click();
+    const s = UI.sheet(page);
+    await expect(s).toContainText(/peanut butter/i);
+    const rows = s.locator("dl.label-rows");
+    await expect(rows).toBeVisible();
+    for (const [t, v] of [["Fat", "16 g"], ["Carbs", "7 g"], ["Sugar", "2.9 g"], ["Sodium", "144 mg"]]) await expect(rows.locator("div", { has: page.locator("dt", { hasText: t }) }).locator("dd")).toHaveText(v);
+    await expect(s).toContainText("Rich: 16 g fat in this portion");
+    await expect(s).toContainText(/Light on protein for its calories/);
+    await UI.logIt(page).click();
+    await expect(UI.mealsList(page)).toContainText(/peanut butter/i);
+    expect(aiBodies.filter((b) => b.text || b.image), "label notes are rules, no AI").toHaveLength(0);
+  });
+
+  test("barcode label (1.0.1): a sparse entry shows no label rows and no tip", async ({ app: page }) => {
+    await page.addInitScript(() => { (window as any).__qa.barcode = "0000000000031"; });
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await UI.addMeal(page).click(); await UI.scanBarcode(page).click();
+    const s = UI.sheet(page);
+    await expect(s).toContainText(/rice cakes/i);
+    await expect(s.locator("dl.label-rows")).toHaveCount(0);
+    await expect(s).not.toContainText(/Protein-dense|Light on protein|Rich:|Sweet:/);
+  });
+
   test("meal ideas come back and use a free check", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.whatToEat(page).click(); await UI.allowAi(page).click();
