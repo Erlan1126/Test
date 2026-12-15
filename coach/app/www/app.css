@@ -143,7 +143,8 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--ink-2) 50%),
 textarea{min-height:96px;resize:none}
 input::placeholder,textarea::placeholder{color:var(--ink-3)}
 input:focus,select:focus,textarea:focus{outline:none;box-shadow:0 0 0 2px var(--ink)}
-.card input,.card select,.card textarea,.panel input,.panel select,.panel textarea{background:var(--fill)}
+/* background-color, not background: the shorthand wiped the select arrow (audit U4) */
+.card input,.card select,.card textarea,.panel input,.panel select,.panel textarea{background-color:var(--fill)}
 /* segmented control (also the "How do you feel" control on Today) */
 .seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;gap:0}
 .seg label{flex:1;margin:0;font-size:var(--t-subhead);font-weight:500;color:var(--ink);position:relative}
@@ -1488,6 +1489,37 @@ html[data-big-type] .serving button.icon{width:52px;height:52px}
   html:not([data-big-type]) .source .chips{gap:6px}}
 /* the pinned footer's soft fade must not rest over the last chips when the step fits the screen */
 .source{margin-bottom:44px}
+
+/* ---------- 45. Full-app audit fixes, Coding (Dec 15; audit.md U2-U10, U12, U14, U15) ---------- */
+/* U2: the round X lines up with the checkmark (the generic 12 px Close margin was meant for the bottom button) */
+.sheet-bar [data-close]{margin-top:0}
+.sheet-bar .round{padding:0}
+/* U3: the sheet bar stays in view, so Save never scrolls away on long forms */
+.sheet-bar{position:sticky;top:calc(-1 * var(--s2));z-index:3;background:var(--bg);margin-left:-4px;margin-right:-4px;padding:var(--s2) 0;margin-top:calc(-1 * var(--s2))}
+/* U5: weekdays never split into single letters: 4 + 3, and 3 a row at big text */
+.seg.days{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.seg.days span{white-space:nowrap;overflow-wrap:normal}
+html[data-big-type] .seg.days{grid-template-columns:repeat(3,1fr)}
+/* U6: Coach reserves the composer once (main already reserves the tab bar) */
+.chat{margin-bottom:0}
+.chat-pad{height:calc(var(--composer-h,58px) + var(--s3))}
+/* U7: the logged receipt wraps instead of colliding */
+.bubble .logged{flex-wrap:wrap;row-gap:var(--s1)}
+.bubble .logged>span{white-space:normal;flex:1 1 55%}
+.bubble .logged .undo{white-space:nowrap}
+/* U8: keyboard up: the sheet fills the visible viewport, no safe-area padding under it */
+html.kb-sheet .sheet>.panel{max-height:calc(var(--vvh,100vh) - 8px);margin-bottom:0;padding-bottom:var(--s4)}
+/* U9: number fields stack at big text instead of squeezing */
+html[data-big-type] .panel .row{flex-direction:column;align-items:stretch}
+/* U12: the guided strength player is a full-height sheet with the home bar kept clear */
+.sheet>.panel.player{width:100%;margin:0;border-radius:var(--r-xl) var(--r-xl) 0 0;min-height:92vh;min-height:92dvh;padding-bottom:calc(var(--safe-bottom) + var(--s4))}
+.panel.player>[data-close]{flex:none}
+/* U14: styled by Design in section 46 (.consent-group) */
+/* U15: long names, chips and links never push past the phone */
+.note-rows dd,.bubble,.chip,.chips .chip,.idea b,.you-hero .who b,.you-hero .who span,.list .grow1,.y-card .tags span{min-width:0;overflow-wrap:anywhere}
+.chips:empty{display:none}
+
+.site small:empty{display:none}
 
 /* 46. Design full-app pass on 1.0.1 (Dec 15; Coding's own pass is section 45).
    (a) "May sit heavy" notes are calm everywhere, not only on cards: the theme's --warn is rose, which read
