@@ -1472,3 +1472,9 @@ html[data-big-type] .stats:not(.you-hero .stats) div+div{border-left:0;padding-l
 .card .gentle.heavy{background:var(--surface-2);color:var(--ink-2);font-weight:400;padding:10px 12px}
 .sheet .panel p.small.muted.center{text-wrap:balance}
 html[data-big-type] .serving button.icon{width:52px;height:52px}
+
+/* 44. His Dec 15 phone notes. (a) Settings list: no empty band and hairline above the first row.
+   (b) A near-full-height sheet docks to the bottom edge (iOS large detent) instead of floating with a gap under it. */
+.y-card.y-list{padding-top:var(--s2)}
+.y-card.y-list>.line:first-child{border-top:0}
+.sheet>.panel.tall{width:100%;margin:0;border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:calc(var(--safe-bottom) + var(--s4))}

@@ -625,6 +625,7 @@ const calmOnToday = () => $("#sheet").hidden && state.tab === "today" && Date.no
 // iOS 26 sheet bar (spec 16 §5): a 44 pt glass X on the leading edge and, for forms, an ink checkmark (Save) trailing.
 // It replaces the stacked bottom Cancel button. `save` names the form whose submit the checkmark triggers.
 const sheetBar = (save) => `<div class="sheet-bar"><button type="button" class="round" data-close aria-label="Close">${ic("x")}</button>${save ? `<button type="submit" form="${save}" class="round ok" aria-label="Save">${ic("check")}</button>` : ""}</div>`;
+let sheetSize = null;
 function openSheet(html, closeLabel = "Close", opts = {}) {
   const s = $("#sheet");
   clearTimeout(sheetTimer); s.classList.remove("closing", "leaving"); sheetGoneAt = 0;
@@ -636,6 +637,11 @@ function openSheet(html, closeLabel = "Close", opts = {}) {
   const panel = s.querySelector(".panel"), h = panel.querySelector("h1");
   if (h) { h.id = "sheet-title"; panel.setAttribute("aria-labelledby", "sheet-title"); } else panel.setAttribute("aria-label", "Details");
   for (const el of [screen, $("#tabs")]) el.inert = true;
+  // A sheet that grows near full height docks to the bottom edge like an iOS large sheet, instead of floating with a strip under it.
+  sheetSize?.disconnect();
+  // Two thresholds so docking (which widens the panel and can shorten it) never flips it back and forth.
+  const dock = () => { const h = panel.offsetHeight / window.innerHeight, on = panel.classList.contains("tall"); if (!on && h > 0.78) panel.classList.add("tall"); else if (on && h < 0.66) panel.classList.remove("tall"); };
+  if (typeof ResizeObserver === "function") { sheetSize = new ResizeObserver(dock); sheetSize.observe(panel); } else dock();
   s.onclick = (e) => { if (e.target === s || e.target.closest("[data-close]")) closeSheet(); };
   setTimeout(() => { if (!s.hidden && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true }); }, 30);
   return panel;
@@ -2821,7 +2827,7 @@ function planSheet() {
 }
 async function notesSheet() {
   const n = await loadNote();
-  openSheet(n ? `<h1>${esc(n.headline)}</h1><div class="note-rows"><p><b>Win</b> ${esc(n.win)}</p><p><b>Watch</b> ${esc(n.watch)}</p><p><b>This week</b> ${esc(n.focus)}</p></div>`
+  openSheet(n ? `<h1>${esc(n.headline)}</h1><dl class="note-rows"><dt>Win</dt><dd>${esc(n.win || "")}</dd><dt>Watch</dt><dd>${esc(n.watch || "")}</dd><dt>This week</dt><dd>${esc(n.focus || "")}</dd></dl>`
     : `<h1>Monday notes</h1><p class="muted">Every Monday your AI coach writes a short note from your own week: one win, one thing to watch and one focus. Log a few meals and the first one arrives next Monday.</p>`, "Close", { bar: true });
 }
 function remindersSheet() {
