@@ -1,5 +1,17 @@
 # Sately releases (TestFlight)
 
+## Sately 1.0.1 final (Dec 15 2026)
+Lessons applied: L48, L50, L52, L53, L54
+- Every sheet fits small iPhones and Larger Text: no squeezed or broken words, tall sheets sit at the bottom, and sheets move up above the keyboard.
+- The AI permission screen lists exactly what can be sent to the AI and what never is.
+- Barcode results show fat, carbs, sugar and salt from the package label, with a calm note when a food is heavy.
+- Redeem a code from Pro, and an optional "Where did you hear about Sately?" question in setup.
+- Coach messages written before midnight count for the day you wrote them, even if they send later.
+- The weight chart is scaled to your weigh-ins, so real progress shows as a slope.
+- Share my week carries an App Store line and a link.
+- Gentler, accurate wording about protein and muscle; the "Keep it off" card is now "Holding steady".
+- Many small fixes from a full-app review: buttons, lists, the coach composer and the Meet card.
+
 ## Sately 1.0.1 rebuild (Dec 14 2026)
 Lessons applied: L48
 - Switching tabs quickly on a slow connection no longer shows Today under the Coach tab.
