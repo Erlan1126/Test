@@ -1488,3 +1488,39 @@ html[data-big-type] .serving button.icon{width:52px;height:52px}
   html:not([data-big-type]) .source .chips{gap:6px}}
 /* the pinned footer's soft fade must not rest over the last chips when the step fits the screen */
 .source{margin-bottom:44px}
+
+/* 46. Design full-app pass on 1.0.1 (Dec 15; Coding's own pass is section 45).
+   (a) "May sit heavy" notes are calm everywhere, not only on cards: the theme's --warn is rose, which read
+       as an alarm on a meal someone already ate. Neutral fill, secondary ink, icon in secondary ink.
+   (b) Meet your AI coach (QA L53): the sentence gets the card's full text column. The orb and the dismiss X
+       sit on the title line, "Say hi" goes under the text, so the body never wraps into 3-4 short lines. */
+.gentle.heavy{background:var(--fill);color:var(--ink-2);font-weight:400;align-items:flex-start;line-height:1.35;padding:10px 12px}
+.card .gentle.heavy{background:var(--surface-2)}
+.gentle.heavy .i,.card .gentle.heavy .i{color:var(--ink-2);flex:none;margin-top:1px}
+.card.meet{display:grid;grid-template-columns:28px minmax(0,1fr) 32px;grid-template-areas:"orb text x" ". say .";
+  column-gap:var(--s3);row-gap:var(--s3);align-items:start;padding-right:var(--s3)}
+.card.meet .presence{grid-area:orb;margin-top:0}
+.card.meet .grow1{grid-area:text;min-width:0}
+.card.meet .grow1 p{text-wrap:pretty}
+.card.meet #sayhi{grid-area:say;justify-self:start}
+.card.meet #meetx{grid-area:x;position:relative;top:auto;right:auto;width:32px;height:32px;min-width:32px;min-height:32px;margin:-2px 0 0;justify-self:end}
+.card.meet #meetx:after{inset:-6px}
+/* big text: the orb and X share the first line, the words take the whole width under them */
+html[data-big-type] .card.meet{grid-template-columns:28px minmax(0,1fr) 32px;grid-template-areas:"orb . x" "text text text" "say say say";padding-right:var(--s3)}
+/* (c) U11: words never use the tertiary ink (2.0:1 light, 2.7:1 dark). Placeholders, Coach day stamps and
+       the compact Coach line, the You footer and the Coach composer hint move to ink-2; chart goal lines and
+       the unselected plan radio are graphics a person must see, so they move to ink-2 as well (3:1+). */
+input::placeholder,textarea::placeholder{color:var(--ink-2);opacity:1}
+.composer span,.coach-top.compact small,.chat-day,.you-foot{color:var(--ink-2)}
+.chart .goal-line{stroke:var(--ink-2)}
+.bars .goal-line{border-top-color:var(--ink-2)}
+.plan-opt:not(.on)::after{box-shadow:inset 0 0 0 1.5px var(--ink-2)}
+/* (d) U14: the AI consent sheet as two short grouped lists (same words): what is sent, what is never sent.
+   Markup: <section class="consent-group"><h2>What is sent</h2><ul><li>${ic("check","sm")}...</li></ul></section> */
+.consent-group{background:var(--surface);border-radius:var(--r-lg);margin:0 0 var(--s3);padding:var(--s3) var(--s4) var(--s1)}
+.consent-group h2{font-size:var(--t-footnote);font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.02em;margin:0 0 2px}
+.consent-group ul{list-style:none;margin:0;padding:0}
+.consent-group li{display:flex;gap:var(--s3);align-items:flex-start;padding:9px 0;font-size:var(--t-subhead);line-height:1.35;color:var(--ink)}
+.consent-group li+li{border-top:.5px solid var(--sep)}
+.consent-group li .i{flex:none;width:16px;height:16px;margin-top:2px;color:var(--ink-2)}
+.panel .consent-lede{margin:0 0 var(--s4);line-height:1.4}
