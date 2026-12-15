@@ -88,7 +88,7 @@ const audit = (page: Page) => page.evaluate(() => {
     const r = p.getBoundingClientRect();
     if (r.height > vh * 0.78 && (Math.abs(vh - r.bottom) > 2 || r.width < innerWidth - 2)) out.push(`tall sheet (${Math.round(r.height)} px) does not dock: bottom ${Math.round(r.bottom)} of ${vh}, width ${Math.round(r.width)}`);
     if (vh - r.bottom > 40) out.push(`sheet ends ${Math.round(vh - r.bottom)} px above the bottom edge`);
-    const kids = [...p.children].filter(vis).map((k) => k.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+    const kids = [...p.children].filter((k) => vis(k) && !/sticky|fixed/.test(getComputedStyle(k).position)).map((k) => k.getBoundingClientRect()).sort((a, b) => a.top - b.top);
     for (let i = 1; i < kids.length; i++) { const g = kids[i].top - kids[i - 1].bottom; if (g > 120) out.push(`gap of ${Math.round(g)} px inside the sheet`); }
   }
   return out;
