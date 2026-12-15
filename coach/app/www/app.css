@@ -1591,3 +1591,5 @@ html[data-big-type] .weekhead b{font-size:min(var(--t-body),9vw)}
 /* (f) largest text: the orb steps aside so the title starts on the first line next to the X */
 html[data-big-type] .card.meet{grid-template-columns:minmax(0,1fr) 32px;grid-template-areas:"text x" "say say"}
 html[data-big-type] .card.meet .presence{display:none}
+/* Auditor on 2a389d7: at big text the pinned consent footer took about 60% of the sheet, so the actions flow after the list there */
+html[data-big-type] .panel>.consent-group~.actions,html[data-big-type] .panel>.consent-group~.actions~[data-close]{position:static;box-shadow:none;height:auto;margin:var(--s4) 0 0;padding:0}
