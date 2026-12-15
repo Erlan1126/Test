@@ -336,9 +336,23 @@ let rcReady = false;
 async function rcSetup() {
   if (!native || !CFG.rcKey || !P.Purchases || !state.me) return;
   try {
-    if (!rcReady) { await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id }); rcReady = true; }
+    if (!rcReady) {
+      await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id }); rcReady = true;
+      // Apple Ads attribution (Growth, 1.0.1): Apple's AdServices token, no tracking prompt and no device ID.
+      P.Purchases.enableAdServicesAttributionTokenCollection?.().catch?.(() => {});
+    }
     else await P.Purchases.logIn({ appUserID: state.me.id });
   } catch (e) { console.warn("RevenueCat", e); }
+}
+// The "where did you hear" answer also goes to RevenueCat, where payers live, so cost per payer can be judged per channel.
+async function rcSource(source) {
+  if (!source) return;
+  try {
+    if (!rcReady) await rcSetup();
+    if (!rcReady) return;
+    await P.Purchases.setAttributes({ source });
+    await P.Purchases.setMediaSource({ mediaSource: source });
+  } catch (e) { console.warn("RevenueCat source", e); }
 }
 
 async function showPaywall(fromSetup, page = 1, why = "") {
@@ -581,11 +595,11 @@ function keepRange(ws) {
 }
 function keepPlan() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), range = keepRange(ws), g = state.me.proteinGoal;
-  openSheet(`<h1>Your keep-it-off plan</h1>
+  openSheet(`<h1>Your plan to hold steady</h1>
     <p class="muted">When people stop a GLP-1, hunger usually comes back and weight tends to follow: in one large study, people regained about two-thirds of what they lost within a year of stopping. The habits below are the part you keep.</p>
     <div class="plan">
-      <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It keeps you full and protects muscle.</p></div>
-      <div><b>2</b><p><strong>Strength twice a week</strong>Muscle keeps your metabolism and your shape.</p></div>
+      <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It keeps you full and helps keep muscle.</p></div>
+      <div><b>2</b><p><strong>Strength twice a week</strong>Strength work helps you keep muscle as you lose weight.</p></div>
       <div><b>3</b><p><strong>Weigh in weekly${range ? `, and stay between ${range.low} and ${range.high} lb` : ""}</strong>If you drift above it, Sately shows it early, while it's small.</p></div>
       <div><b>4</b><p><strong>Fiber, water, slow meals</strong>Stop at comfortable, not full. It's what the medicine taught you.</p></div>
     </div>
@@ -593,7 +607,7 @@ function keepPlan() {
 }
 function rangeSheet() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), r = keepRange(ws) || { low: "", high: "" };
-  const panel = openSheet(`<h1>Your keep-it-off range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about 3 lb either side of their goal.</p>
+  const panel = openSheet(`<h1>Your steady range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about 3 lb either side of their goal.</p>
     <div class="row"><div><label for="lo">Low (lb)</label><input id="lo" type="number" inputmode="decimal" value="${r.low}"></div><div><label for="hi">High (lb)</label><input id="hi" type="number" inputmode="decimal" value="${r.high}"></div></div>
     <button class="big" id="save">Save range</button>`);
   panel.querySelector("#save").onclick = async () => {
@@ -895,6 +909,7 @@ const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${l
 const SOURCES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["creator", "A creator"], ["appstore", "App Store"], ["friend", "A friend"], ["other", "Other"]];
 function finishSetup() {
   track("setup_done", state.prefs.source ? { source: state.prefs.source } : undefined);
+  rcSource(state.prefs.source);
   state.tab = "today"; render();
   if (!state.me.access.subscribed) setTimeout(() => showPaywall(true), 450);
 }
@@ -1076,14 +1091,17 @@ async function coach() {
 async function askCoach(text, retryOf) {
   await loadChat();
   if (!(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
-  if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; }
+  if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; }
   const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
   state.chat = state.chat.filter((m) => !(m.role === "note" && m.for === userMsg.cid));
   coachBusy = true; await saveChat(); if (state.tab === "coach") coach();
   const history = chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
   try {
-    const r = await api("/coach", { body: { day: localDay(), message: userMsg.text, history, client_id: userMsg.cid } });
+    // The day the message was written, so a meal described at 11:58 PM and sent after midnight lands on that day.
+    // Past about 20 hours the server would refuse that day (it allows 36 h around UTC noon), so an old retry goes to today.
+    const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
+    const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid } });
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
     if (r.meal) { track("meal_logged", { source: "coach" }); noteSource("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
@@ -1262,7 +1280,7 @@ async function today() {
       <div class="scroller">${mine.map((u, i) => `<button data-usual="${i}">${u.fav ? `<span class="star" aria-label="Pinned">${ic("star-fill")}</span>` : ""}<span class="un">${esc(u.name)}</span><b>${u.protein_g} g</b></button>`).join("")}</div></section>` : "";
   const keepCard = state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0) ? (() => {
     const m = maintainStatus(myWeights(), keepRange(ws));
-    return `<button class="card keep" id="keep" aria-label="Keep it off: open your plan"><div class="weekhead"><b>Keep it off</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${m.over} lb above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
+    return `<button class="card keep" id="keep" aria-label="Holding steady: open your plan"><div class="weekhead"><b>Holding steady</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${m.over} lb above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
       <p class="small muted">${state.prefs.medStatus === "stopped" ? "Off the medicine, protein, strength and a weekly weigh-in do the work." : state.prefs.medStatus === "tapering" ? "Tapering is the time to lock in the habits." : "You reached your goal. Now the goal is staying here."}</p></button>`;
   })() : "";
   const waiting = state.outbox.length;
@@ -1528,7 +1546,7 @@ async function saveStrength(body, replace = []) {
 function strengthSheet(marked) {
   const last = state.prefs.strengthLast || {};
   const panel = openSheet(`<div class="log-strength"><h1>Log strength</h1>
-    <p class="muted">${marked.length ? "You marked a session. Add what you did so it counts." : "Muscle protects your results. Two sessions a week is the target."}</p>
+    <p class="muted">${marked.length ? "You marked a session. Add what you did so it counts." : "Strength work helps keep muscle. Two sessions a week is the target."}</p>
     <div id="s-health"></div>
     <label id="stype-l">Type</label>${chips("stype", STR_TYPES.map((t) => [t, t]), "")}
     <label id="smin-l">Minutes</label>${chips("smin", STR_MIN.map((m) => [m, m === 60 ? "60+" : String(m)]), last.min || "")}
@@ -1678,9 +1696,9 @@ function weighIn() {
 const MILESTONE_LINE = {
   "first-meal": "Your first meal is in. Every one after this makes your numbers more useful.",
   "first-shot": "Your first dose is logged. Sately now tracks your week and suggests the next site.",
-  "protein-1": "You reached your protein goal for the first time. That's what protects muscle.",
+  "protein-1": "You reached your protein goal for the first time. That helps you keep muscle.",
   "streak-3": "Three days in a row at your protein goal.",
-  "streak-7": "Seven days in a row at your protein goal. That's what protects muscle.",
+  "streak-7": "Seven days in a row at your protein goal. That helps you keep muscle.",
   "strong-2": "Two strength sessions in one week. Muscle is what keeps the results.",
   "water-5": "Five days at your water goal. It helps with nausea and constipation.",
   "weigh-4": "Four weigh-ins. Your trend line is taking shape on Progress.",
@@ -2075,7 +2093,7 @@ async function sendMeal(body, waitMsg) {
     if (ranged) await saveRange(m.id, [lo, hi]);
     const rangeHtml = ranged ? `${CONFIDENCE[m.confidence] ? `<div class="range-row"><span class="pill neutral">${CONFIDENCE[m.confidence]}</span></div>` : ""}
       ${m.question ? `<div class="clarify"><p id="m-q">${esc(m.question)}</p><div class="chips" role="group" aria-labelledby="m-q">${[["less", "Smaller"], ["same", "About that"], ["more", "Bigger"]].map(([v, l]) => `<button type="button" class="chip" data-size="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>` : ""}` : "";
-    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}.</p><p class="small muted"><span class="ai-tag">AI</span> ${body.image ? "AI estimates food and portions." : "AI estimate."}</p>
+    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}.</p><p class="small muted">${body.image ? "AI estimates food and portions." : "AI estimate."}</p>
       ${rangeHtml}
       <div class="card"><div class="stats"><div>${ranged ? `<b><span class="range" id="m-range">${lo}–${hi}</span> g</b>` : `<b><span data-count="${Math.round(m.protein_g)}">${Math.round(m.protein_g)}</span> g</b>`}<span>Protein</span></div><div><b>${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b>${m.calories}</b><span>Calories</span></div></div>
       ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
@@ -2274,8 +2292,14 @@ async function maybeSurvey(isToday) {
 // ---------- Progress ----------
 function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
   if (points.length < 2) return "";
-  const xs = points.map((p) => p.x), ys = points.map((p) => p.y).concat(goal ? [goal] : []);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 2, y1 = Math.max(...ys) + 2;
+  // Honest scale (1.0.1): the range comes from the weigh-ins, padded 15% (at least 2 lb) and rounded to 5 lb, so real
+  // loss shows as a slope. A far-off goal no longer squashes the line flat; it is drawn only if it falls nearby.
+  const xs = points.map((p) => p.x), ws = points.map((p) => p.y);
+  const lo = Math.min(...ws), hi = Math.max(...ws), pad = Math.max(2, (hi - lo) * 0.15);
+  let y0 = Math.floor((lo - pad) / 5) * 5, y1 = Math.ceil((hi + pad) / 5) * 5;
+  const near = !!goal && goal >= y0 - (y1 - y0) * 0.25 && goal <= y1 + (y1 - y0) * 0.25;
+  if (near) { y0 = Math.min(y0, Math.floor(goal / 5) * 5); y1 = Math.max(y1, Math.ceil(goal / 5) * 5); }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
   const X = (x) => 8 + ((x - x0) / (x1 - x0 || 1)) * (w - 16), Y = (y) => 10 + (1 - (y - y0) / (y1 - y0 || 1)) * (h - 30);
   const d = points.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join(" ");
   const area = `${d} L${X(x1).toFixed(1)} ${h - 20} L${X(x0).toFixed(1)} ${h - 20} Z`;
@@ -2283,7 +2307,8 @@ function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
   const dl = (x) => shortDate(new Date(x).toISOString().slice(0, 10));
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Weight trend from ${points[0].y} to ${last.y} lb">
     <path class="area" d="${area}"/>
-    ${goal ? `<line class="goal-line" x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}"/><text x="${w - 8}" y="${Y(goal) - 6}" text-anchor="end" class="lbl">Goal ${goal}</text>` : ""}
+    ${near ? `<line class="goal-line" x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}"/><text x="${w - 8}" y="${Math.max(12, Y(goal) - 6)}" text-anchor="end" class="lbl">Goal ${goal}</text>`
+      : goal ? `<text x="${w - 8}" y="12" text-anchor="end" class="lbl">Goal ${goal} lb</text>` : ""}
     <path class="line" d="${d}"/>
     <circle class="dot" cx="${X(last.x)}" cy="${Y(last.y)}" r="4"/>
     <text x="8" y="${h - 4}" class="lbl">${dl(points[0].x)}</text><text x="${w - 8}" y="${h - 4}" text-anchor="end" class="lbl">${dl(last.x)}</text></svg>`;
@@ -2370,11 +2395,11 @@ async function progress() {
       <div class="milestones">${miles.map(([id, name, how, icon]) => `<div class="milestone ${got.has(id) ? "on" : ""}">${ic(milestoneIcon(id, icon))}<div><b>${esc(name)}</b><span>${got.has(id) ? (earned[id] ? `Earned ${shortDate(earned[id])}` : "Earned") : esc(how)}</span></div></div>`).join("")}</div>
     </div>
     ${photosCard()}
-    ${keep ? `<div class="card"><div class="weekhead"><b>Keep it off</b><button class="link small" id="range">${range ? `${range.low}–${range.high} lb` : "Set range"}</button></div>
+    ${keep ? `<div class="card"><div class="weekhead"><b>Holding steady</b><button class="link small" id="range">${range ? `${range.low}–${range.high} lb` : "Set range"}</button></div>
       ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${ms.over} lb above your range` : "Below your range"}</b></p>
       <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
       ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
-      <div class="actions"><button class="ghost" id="plan">My keep-it-off plan</button></div></div>` : ""}
+      <div class="actions"><button class="ghost" id="plan">My plan to hold steady</button></div></div>` : ""}
     ${showLevel ? `<div class="card"><div class="weekhead"><b>Your shot cycle</b><span class="small muted">${esc(state.me.medication || "")}</span></div>
       ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
       <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
@@ -2732,7 +2757,8 @@ function drawWeekCard(w, withWeight) {
     x.fillStyle = W(0.6); x.font = `400 40px ${F}`; x.fillText(l, L, y + 70);
   });
   w.dots.forEach((on, i) => { x.fillStyle = on ? "#F2A65A" : W(0.2); x.beginPath(); x.arc(L + 28 + i * 124, 1640, 28, 0, Math.PI * 2); x.fill(); });
-  x.fillStyle = W(0.4); x.font = `400 36px ${F}`; x.fillText("Made with Sately", L, 1800);
+  // Story shares drop any text, so the words on the image are what people can follow (Growth, 1.0.1).
+  x.fillStyle = W(0.5); x.font = `400 36px ${F}`; x.fillText("Sately · GLP-1 AI meal coach on the App Store", L, 1800, R - L);
   return c.toDataURL("image/png");
 }
 function shareWeek(days, g) {
@@ -2751,7 +2777,7 @@ function shareWeek(days, g) {
     try {
       if (P.Filesystem && P.Share && !DEMO) {
         const f = await P.Filesystem.writeFile({ path: name, data: data.split(",")[1], directory: "CACHE" });
-        await P.Share.share({ files: [f.uri], dialogTitle: "Share your week" });
+        await P.Share.share({ files: [f.uri], text: "My week with Sately https://sately.vercel.app/?src=share", dialogTitle: "Share your week" });
       } else {
         const a = Object.assign(document.createElement("a"), { href: data, download: name });
         document.body.append(a); a.click(); a.remove(); toast("Image saved", "check");

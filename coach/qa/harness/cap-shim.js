@@ -81,6 +81,9 @@
         return { customerInfo: { entitlements: { active: { pro: {} } } }, productIdentifier: a?.aPackage?.product?.identifier };
       },
       async restorePurchases() { log("Purchases", "restorePurchases"); return { customerInfo: {} }; },
+      async enableAdServicesAttributionTokenCollection() { log("Purchases", "enableAdServicesAttributionTokenCollection"); },
+      async setAttributes(a) { log("Purchases", "setAttributes", a); },
+      async setMediaSource(a) { log("Purchases", "setMediaSource", a); },
       async presentCodeRedemptionSheet() {
         log("Purchases", "presentCodeRedemptionSheet");
         await wait(200);
