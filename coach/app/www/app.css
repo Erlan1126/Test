@@ -1524,3 +1524,13 @@ input::placeholder,textarea::placeholder{color:var(--ink-2);opacity:1}
 .consent-group li+li{border-top:.5px solid var(--sep)}
 .consent-group li .i{flex:none;width:16px;height:16px;margin-top:2px;color:var(--ink-2)}
 .panel .consent-lede{margin:0 0 var(--s4);line-height:1.4}
+/* (e) Taste review MUST: the longer consent sheet must never hide its answer. "Allow AI", "Enter numbers
+       instead" and "Not now" stay pinned at the bottom (same pattern as setup step 4), the lists scroll under a soft fade.
+       A sticky box stops at the panel's padding, so the offsets add back the panel's bottom padding (safe area + s5). */
+.panel>.consent-group~.actions{position:sticky;z-index:3;bottom:calc(56px - var(--s5));margin-top:var(--s4);
+  padding-top:var(--s2);background:var(--bg);box-shadow:0 -24px 18px 0 var(--bg)}
+.panel>.consent-group~.actions~[data-close]{position:sticky;z-index:3;bottom:calc(-1 * (var(--safe-bottom) + var(--s5)));margin:0 0 calc(-1 * (var(--safe-bottom) + var(--s5)));
+  width:100%;height:calc(var(--safe-bottom) + 56px);padding:0 0 var(--safe-bottom);background:var(--bg);border-radius:0;box-sizing:border-box}
+/* (f) largest text: the orb steps aside so the title starts on the first line next to the X */
+html[data-big-type] .card.meet{grid-template-columns:minmax(0,1fr) 32px;grid-template-areas:"text x" "say say"}
+html[data-big-type] .card.meet .presence{display:none}
