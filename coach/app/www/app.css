@@ -1478,3 +1478,13 @@ html[data-big-type] .serving button.icon{width:52px;height:52px}
 .y-card.y-list{padding-top:var(--s2)}
 .y-card.y-list>.line:first-child{border-top:0}
 .sheet>.panel.tall{width:100%;margin:0;border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:calc(var(--safe-bottom) + var(--s4))}
+/* 42b (QA, iPhone SE): at short heights with normal text the whole step fits, so the actions are not pinned
+   (a pinned footer covered the last chip at rest) and the question sits a little tighter. Big text keeps
+   the pinned footer, where the step can't fit anyway. */
+@media (max-height:700px){
+  html:not([data-big-type]) fieldset.source~#allow,html:not([data-big-type]) fieldset.source~#allow+p.center{position:static;box-shadow:none;height:auto}
+  html:not([data-big-type]) fieldset.source~#allow+p.center{padding:4px 0 var(--safe-bottom);display:block}
+  html:not([data-big-type]) .source{margin:var(--s3) 0 var(--s3)}
+  html:not([data-big-type]) .source .chips{gap:6px}}
+/* the pinned footer's soft fade must not rest over the last chips when the step fits the screen */
+.source{margin-bottom:44px}
