@@ -25,7 +25,14 @@ def idb(*a, timeout=60):
 
 def ax():
     """Every accessibility element on screen (the web view's content included), with its frame in points."""
-    out = idb("ui", "describe-all", "--json")
+    for i in range(12):  # the accessibility service can take a while to see the app after launch
+        try:
+            out = idb("ui", "describe-all", "--json")
+            break
+        except RuntimeError as e:
+            if i == 11 or "frontmost" not in str(e):
+                raise
+            time.sleep(2)
     try:
         items = json.loads(out)
     except json.JSONDecodeError:

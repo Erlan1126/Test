@@ -54,7 +54,10 @@ curl -sf -X POST "$API/logs" -H 'content-type: application/json' -H "authorizati
 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 6; xcrun simctl terminate "$UDID" "$BUNDLE" || true
 xcrun simctl spawn "$UDID" defaults write "$BUNDLE" CapacitorStorage.token -string "$TOKEN"
 xcrun simctl spawn "$UDID" defaults write "$BUNDLE" CapacitorStorage.uid -string "$UIDV"
+# Accessibility on, so idb can read the web view's buttons and fields.
+for k in ApplicationAccessibilityEnabled AccessibilityEnabled; do xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility "$k" -bool true || true; done
 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null
 sleep 10
+xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null || true  # brings it to the front again if anything covered it
 idb connect "$UDID" >/dev/null 2>&1 || true
 python3 "$GITHUB_WORKSPACE/coach/qa/iphone/keyboard.py" "$UDID" "$OUT"
