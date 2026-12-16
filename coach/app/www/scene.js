@@ -160,7 +160,8 @@ export function drawScene(_screen = document.getElementById("screen"), opts = {}
 }
 
 let raf = 0, lastH = 0;
-export function redrawScene() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = 0; lastH = pageH(); drawScene(); }); }
+// The art is drawn for the page height; dataset.sceneH says which height, so tests can wait until it matches.
+export function redrawScene() { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = 0; drawScene(); lastH = pageH(); root.dataset.sceneH = String(lastH); }); }
 
 /* Meal segments on the ring (approved "meal-segment ring"). app.js calls this after drawing the ring, e.g.
    ringSegments(document.querySelector(".ring svg"), [{ name: "Breakfast", g: 24 }, { name: "Lunch", g: 28 }], 110)
@@ -183,7 +184,8 @@ export function ringSegments(svgEl, meals, goal) {
 function start() {
   const screen = document.getElementById("screen"); if (!screen) return;
   new MutationObserver(redrawScene).observe(screen, { childList: true });
-  new ResizeObserver(() => { if (Math.abs(pageH() - lastH) > 24) redrawScene(); }).observe(screen);
+  // Any height change redraws (one per frame at most), so the shoreline always sits at the real bottom of the page.
+  const ro = new ResizeObserver(() => { if (pageH() !== lastH) redrawScene(); }); ro.observe(screen); ro.observe(document.body);
   document.getElementById("tabs") && new MutationObserver(redrawScene).observe(document.getElementById("tabs"), { attributes: true, subtree: true, attributeFilter: ["class", "hidden"] });
   addEventListener("resize", redrawScene);
   document.fonts?.ready.then(redrawScene);
