@@ -3,7 +3,7 @@
 import { tagFood,
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
+  BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan,
 } from "./lib.js";
 
@@ -127,6 +127,15 @@ function dayTitle(day) {
 /** Big text: "Today", else "Sat 12", so the day column never breaks mid-word (QA 42-sheet gate). */
 const dayShort = (day) => dayLabel(day) === "Today" ? "Today" : new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The goal-hit moment (next update): the sun warms and the water sparkles once, 2.4 s (Design styles .goal-hit).
+ *  Not with reduced motion; the haptic and the drawn check still say it. */
+let goalTimer = 0;
+function goalMoment() {
+  const root = document.getElementById("screen") || document.body;
+  if (reduceMotion()) return;
+  clearTimeout(goalTimer); root.classList.remove("goal-hit"); void root.offsetWidth; root.classList.add("goal-hit");
+  goalTimer = setTimeout(() => root.classList.remove("goal-hit"), 2400);
+}
 /** Numbers count up to their value once, so a new total feels earned. */
 // The protein number on screen while it counts, so a second quick log retargets from there (spec 17 §3).
 let shownProtein = NaN;
@@ -185,7 +194,25 @@ async function useAccount(uid) {
 }
 
 // Limit messages (6.9 Pro plan copy): said plainly, with what still works for free, at the top of the paywall.
-const limitWhy = (path) => /^\/meals/.test(path) ? "You've used your 3 free AI checks. You can still log this meal by entering the numbers yourself, free."
+// Free week (next update, his "go" Dec 16): new accounts get one free AI check a day for their first week
+// (server: access.freePlan "week" + freeWeekEnds); accounts from before keep the old 3 for life.
+const onFreeWeek = () => state.me?.access?.freePlan === "week";
+const freeWeekOver = (a) => a?.freePlan === "week" && a.freeWeekEnds && Date.now() >= Date.parse(a.freeWeekEnds);
+const freeWeekEndDay = (a) => new Date(a.freeWeekEnds).toLocaleDateString("en-US", { weekday: "short" });
+/** The free-checks line on Today and You: "{n} free AI check(s) today · free week ends Fri", then "Next free check tomorrow", then "Free week is over". */
+function quotaLine(a) {
+  if (a?.freePlan !== "week") return { text: `${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, pro: true };
+  if (freeWeekOver(a)) return { text: "Free week is over", pro: true };
+  if (a.freeChecksLeft > 0) return { text: `${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} today · free week ends ${freeWeekEndDay(a)}`, pro: false };
+  return { text: "Next free check tomorrow", pro: true };
+}
+const limitWhy = (path) => onFreeWeek() && freeWeekOver(state.me.access)
+  ? (/^\/meals/.test(path) ? "Your free week of AI checks is over. Enter the numbers yourself for free, or go Pro for photo estimates every day."
+    : /^\/ideas/.test(path) ? "Your free week of AI checks is over. Easy protein and your usuals are still free." : "")
+  : onFreeWeek()
+  ? (/^\/meals/.test(path) ? "That's today's free AI check. Enter the numbers yourself for free, or go Pro for photo estimates every day."
+    : /^\/ideas/.test(path) ? "That's today's free AI check. Easy protein and your usuals are still free." : "")
+  : /^\/meals/.test(path) ? "You've used your 3 free AI checks. You can still log this meal by entering the numbers yourself, free."
   : /^\/ideas/.test(path) ? "You've used your 3 free AI checks. Easy protein and your usuals are still free." : "";
 async function api(path, opts = {}) {
   if (DEMO) {
@@ -262,6 +289,7 @@ async function send(path, body0) {
   }
 }
 async function removeItem(path, id) {
+  if (String(id).startsWith("pending-")) throw new Error("Still saving. Try again in a moment.");
   state.hist = null;
   if (String(id).startsWith("local-")) { state.outbox = state.outbox.filter((i) => i.id !== id); return saveOutbox(); }
   return api(`${path}/${id}`, { method: "DELETE" });
@@ -293,11 +321,19 @@ async function sync() {
   try { await syncing; } finally { syncing = null; }
 }
 /** Today's server data plus anything still on the phone. */
+// Taps still saving (Dec 16 QA): any repaint from the server keeps them until their save lands or fails.
+const pendingLogs = new Map(); // temp id -> optimistic log not yet saved
+const pendingMeals = new Map(); // temp id -> optimistic meal (easy protein, usuals) not yet saved
+const goneLogs = new Set(); // ids whose delete is still running
+const pendingGone = new Set(); // optimistic entries removed while their save was still running
 function withLocal(data) {
   const mine = state.outbox.filter((i) => i.body.day === data.day);
-  if (!mine.length) return data;
-  const meals = [...data.meals, ...mine.filter((i) => i.path === "/meals").map((i) => ({ id: i.id, ...i.body.quick, tip: "" }))];
-  const logs = [...data.logs, ...mine.filter((i) => i.path === "/logs").map((i) => ({ id: i.id, ...i.body }))];
+  const adds = [...pendingLogs.values()].filter((l) => l.day === data.day && !pendingGone.has(l.id));
+  const addMeals = [...pendingMeals.values()].filter((m) => m.day === data.day);
+  const kept = goneLogs.size ? data.logs.filter((l) => !goneLogs.has(String(l.id))) : data.logs;
+  if (!mine.length && !adds.length && !addMeals.length && kept === data.logs) return data;
+  const meals = [...data.meals, ...mine.filter((i) => i.path === "/meals").map((i) => ({ id: i.id, ...i.body.quick, tip: "" })), ...addMeals];
+  const logs = [...kept, ...mine.filter((i) => i.path === "/logs").map((i) => ({ id: i.id, ...i.body })), ...adds];
   return { ...data, meals, logs, totals: dayTotals(meals, logs) };
 }
 /** The last 8 weeks of days, cached for a few minutes: streaks, strength, the shot-day pattern, badges. */
@@ -336,9 +372,23 @@ let rcReady = false;
 async function rcSetup() {
   if (!native || !CFG.rcKey || !P.Purchases || !state.me) return;
   try {
-    if (!rcReady) { await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id }); rcReady = true; }
+    if (!rcReady) {
+      await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id }); rcReady = true;
+      // Apple Ads attribution (Growth, 1.0.1): Apple's AdServices token, no tracking prompt and no device ID.
+      P.Purchases.enableAdServicesAttributionTokenCollection?.().catch?.(() => {});
+    }
     else await P.Purchases.logIn({ appUserID: state.me.id });
   } catch (e) { console.warn("RevenueCat", e); }
+}
+// The "where did you hear" answer also goes to RevenueCat, where payers live, so cost per payer can be judged per channel.
+async function rcSource(source) {
+  if (!source) return;
+  try {
+    if (!rcReady) await rcSetup();
+    if (!rcReady) return;
+    await P.Purchases.setAttributes({ source });
+    await P.Purchases.setMediaSource({ mediaSource: source });
+  } catch (e) { console.warn("RevenueCat source", e); }
 }
 
 async function showPaywall(fromSetup, page = 1, why = "") {
@@ -559,8 +609,10 @@ async function healthPull(force) {
     ]);
     const r = healthImports({ samples: w?.samples || [], workouts: wk?.workouts || [], weightDays: myWeights().map((x) => x.day),
       strengthDays: h.days.filter((d) => d.strength).map((d) => d.day), seen: state.prefs.healthSeen || [] });
-    for (const x of r.weights) await send("/logs", { day: x.day, kind: "weight", amount: x.lb });
-    for (const x of r.strength) await send("/logs", { day: x.day, kind: "strength", amount: x.minutes, label: "Apple Health" });
+    // Four at a time instead of one by one (a month of Health data is up to ~60 saves).
+    const jobs = [...r.weights.map((x) => () => send("/logs", { day: x.day, kind: "weight", amount: x.lb })),
+      ...r.strength.map((x) => () => send("/logs", { day: x.day, kind: "strength", amount: x.minutes, label: "Apple Health" }))];
+    for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map((j) => j()));
     const n = r.weights.length + r.strength.length;
     if (n) {
       await savePrefs({ healthSeen: [...r.weights.map((x) => `w:${x.day}`), ...r.strength.map((x) => `s:${x.day}`), ...(state.prefs.healthSeen || [])].slice(0, 200) });
@@ -581,11 +633,11 @@ function keepRange(ws) {
 }
 function keepPlan() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), range = keepRange(ws), g = state.me.proteinGoal;
-  openSheet(`<h1>Your keep-it-off plan</h1>
+  openSheet(`<h1>Your plan to hold steady</h1>
     <p class="muted">When people stop a GLP-1, hunger usually comes back and weight tends to follow: in one large study, people regained about two-thirds of what they lost within a year of stopping. The habits below are the part you keep.</p>
     <div class="plan">
-      <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It keeps you full and protects muscle.</p></div>
-      <div><b>2</b><p><strong>Strength twice a week</strong>Muscle keeps your metabolism and your shape.</p></div>
+      <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It keeps you full and helps keep muscle.</p></div>
+      <div><b>2</b><p><strong>Strength twice a week</strong>Strength work helps you keep muscle as you lose weight.</p></div>
       <div><b>3</b><p><strong>Weigh in weekly${range ? `, and stay between ${range.low} and ${range.high} lb` : ""}</strong>If you drift above it, Sately shows it early, while it's small.</p></div>
       <div><b>4</b><p><strong>Fiber, water, slow meals</strong>Stop at comfortable, not full. It's what the medicine taught you.</p></div>
     </div>
@@ -593,7 +645,7 @@ function keepPlan() {
 }
 function rangeSheet() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), r = keepRange(ws) || { low: "", high: "" };
-  const panel = openSheet(`<h1>Your keep-it-off range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about 3 lb either side of their goal.</p>
+  const panel = openSheet(`<h1>Your steady range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about 3 lb either side of their goal.</p>
     <div class="row"><div><label for="lo">Low (lb)</label><input id="lo" type="number" inputmode="decimal" value="${r.low}"></div><div><label for="hi">High (lb)</label><input id="hi" type="number" inputmode="decimal" value="${r.high}"></div></div>
     <button class="big" id="save">Save range</button>`);
   panel.querySelector("#save").onclick = async () => {
@@ -895,6 +947,7 @@ const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${l
 const SOURCES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["creator", "A creator"], ["appstore", "App Store"], ["friend", "A friend"], ["other", "Other"]];
 function finishSetup() {
   track("setup_done", state.prefs.source ? { source: state.prefs.source } : undefined);
+  rcSource(state.prefs.source);
   state.tab = "today"; render();
   if (!state.me.access.subscribed) setTimeout(() => showPaywall(true), 450);
 }
@@ -1076,14 +1129,17 @@ async function coach() {
 async function askCoach(text, retryOf) {
   await loadChat();
   if (!(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
-  if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; }
+  if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; }
   const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
   state.chat = state.chat.filter((m) => !(m.role === "note" && m.for === userMsg.cid));
   coachBusy = true; await saveChat(); if (state.tab === "coach") coach();
   const history = chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
   try {
-    const r = await api("/coach", { body: { day: localDay(), message: userMsg.text, history, client_id: userMsg.cid } });
+    // The day the message was written, so a meal described at 11:58 PM and sent after midnight lands on that day.
+    // Past about 20 hours the server would refuse that day (it allows 36 h around UTC noon), so an old retry goes to today.
+    const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
+    const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid } });
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
     if (r.meal) { track("meal_logged", { source: "coach" }); noteSource("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
@@ -1130,11 +1186,16 @@ async function dictate(box, sync) {
 // ---------- Today ----------
 const FEELINGS = [["fine", "Fine"], ["nausea", "Queasy"], ["rough", "Rough"]];
 let lastFocus = null;
+// Real sunrise and sunset for the sky (next update): from the time zone, worked out once a day.
+let sunMemo = { day: "", sun: null };
+function todaySun() { const d = localDay(); if (sunMemo.day !== d) sunMemo = { day: d, sun: sunTimes(new Date()) }; return sunMemo.sun; }
 let lastProtein = null, lastPct = null, lastRingDay = null;
 
-async function today() {
+async function today(opts) {
   if (state.tab !== "today" || !state.me) return; // a late refresh from another screen
   const gen = ++state.gen, forDay = state.day;
+  // local: repaint from what's already on the phone, no /day round trip (instant feedback after a tap).
+  const useLocal = opts?.local === true && state.data?.day === forDay;
   if (!state.data) screen.innerHTML = `<div class="skel h"></div><div class="skel" style="height:320px"></div><div class="skel" style="height:120px"></div><div class="skel" style="height:160px"></div>`;
   let hist = null;
   try {
@@ -1142,11 +1203,12 @@ async function today() {
     const fresh = state.hist && Date.now() - state.histAt < 180000;
     const hp = fresh ? Promise.resolve(state.hist) : history().catch(() => null);
     const stale = !fresh && state.histLast;
-    const [day, h] = await Promise.all([api(`/day?day=${forDay}`), stale ? state.histLast : hp]);
+    const [day, h] = await Promise.all([useLocal ? null : api(`/day?day=${forDay}`), stale ? state.histLast : hp]);
     if (gen !== state.gen || forDay !== state.day || !state.me) return; // the user moved on: drop this answer
-    state.offline = false; state.data = withLocal(day); hist = h;
+    if (!useLocal) { state.offline = false; state.data = withLocal(day); }
+    hist = h;
     if (stale) hp.then((nh) => { if (nh && gen === state.gen && forDay === state.day && state.tab === "today") today(); });
-    if (state.uid) store.put(K("day"), day).catch(() => {});
+    if (state.uid && !useLocal) store.put(K("day"), day).catch(() => {});
   } catch (e) {
     if (gen !== state.gen || !state.me) return;
     if (e.offline) {
@@ -1262,7 +1324,7 @@ async function today() {
       <div class="scroller">${mine.map((u, i) => `<button data-usual="${i}">${u.fav ? `<span class="star" aria-label="Pinned">${ic("star-fill")}</span>` : ""}<span class="un">${esc(u.name)}</span><b>${u.protein_g} g</b></button>`).join("")}</div></section>` : "";
   const keepCard = state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0) ? (() => {
     const m = maintainStatus(myWeights(), keepRange(ws));
-    return `<button class="card keep" id="keep" aria-label="Keep it off: open your plan"><div class="weekhead"><b>Keep it off</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${m.over} lb above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
+    return `<button class="card keep" id="keep" aria-label="Holding steady: open your plan"><div class="weekhead"><b>Holding steady</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${m.over} lb above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
       <p class="small muted">${state.prefs.medStatus === "stopped" ? "Off the medicine, protein, strength and a weekly weigh-in do the work." : state.prefs.medStatus === "tapering" ? "Tapering is the time to lock in the habits." : "You reached your goal. Now the goal is staying here."}</p></button>`;
   })() : "";
   const waiting = state.outbox.length;
@@ -1287,7 +1349,7 @@ async function today() {
   if (isToday && state.welcomeDay !== localDay()) { state.welcomeDay = localDay(); state.welcomeFrom = lastOpen; state.greetIn = !lastOpen || localDay(new Date(lastOpen)) !== localDay(); }
   const sky = skyBand({ isToday, name: state.me?.name, lastOpen: state.welcomeFrom || 0, gentle, pill: pill() && !stopped(), medication: state.me?.medication,
     weekDay: !pill() && !stopped() ? week.dayOfWeek : 0, pillDay: pill() && shots.length ? pillDays + 1 : 0, protein: t.protein_g, goal: g.protein,
-    anyLogged: meals.length > 0 || shots.length > 0 || !!hist?.days.some((d) => d.protein_g > 0) });
+    anyLogged: meals.length > 0 || shots.length > 0 || !!hist?.days.some((d) => d.protein_g > 0), sun: todaySun() });
   // First run (spec 16 §3): once, the first time Today shows after setup, one card introduces the coach.
   // No card appears during a confirmation: after a log the re-render stays quiet until the next visit (spec 17).
   const meetCard = isToday && !state.prefs.metCoach && (!state.quiet || state.quietMeet) ? `<section class="card meet" aria-label="Meet your AI coach"><div class="presence sm" aria-hidden="true"></div>
@@ -1323,7 +1385,7 @@ async function today() {
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${meetCard}<div class="sec-head"><h2>Meals</h2><button class="small" id="ideas">${ic("bulb", "sm")}Ideas</button></div>
     <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}Your first meal goes here. Snap a photo, scan a barcode or tap an easy protein.</div>`}</div>
-    ${!a.subscribed ? `<p class="quota">${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left · <button class="link small" id="upgrade">See Pro</button></p>` : ""}
+    ${!a.subscribed ? (({ text, pro }) => `<p class="quota">${text}${pro ? ` · <button class="link small" id="upgrade">See Pro</button>` : ""}</p>`)(quotaLine(a)) : ""}
     ${focusCard}
     ${noteCard}
     ${swCard}
@@ -1345,7 +1407,7 @@ async function today() {
   if (isToday && state.uid && !DEMO) store.put(K("lastOpen"), Date.now());
   const ring = screen.querySelector(".ring .val");
   if (ring && fromOff !== off) requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = off; }));
-  if (reached) notify("SUCCESS");
+  if (reached) { notify("SUCCESS"); goalMoment(); }
   const changed = lastRingDay === state.day && lastProtein !== null && lastProtein !== Math.round(t.protein_g);
   if (changed) say(`${Math.round(t.protein_g)} of ${g.protein} grams of protein${pct >= 1 ? ". Protein goal reached." : ""}`);
   // Entrance (spec 17 §1): cold launch and the first Today of each day only. The header stays; three blocks rise.
@@ -1359,7 +1421,7 @@ async function today() {
   $("#meetx")?.addEventListener("click", () => { savePrefs({ metCoach: Date.now() }); $(".meet")?.remove(); });
   $("#strength").onclick = () => toggleStrength(logs);
   $("#weigh").onclick = weighIn;
-  $("#water-more").onclick = async () => { try { const r = await send("/logs", { day: state.day, kind: "water", amount: 8 }); tap(); repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added"), "/logs"); today(); } catch (e) { if (!e.quiet) fail(e.message); } };
+  $("#water-more").onclick = () => addLogNow({ kind: "water", amount: 8 }, (r) => repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added"), "/logs"));
   maybeSurvey(isToday);
   $("#water-less").onclick = () => removeLogs(logs.filter((l) => l.kind === "water").slice(-1));
   document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(easyList[+b.dataset.easy])));
@@ -1462,12 +1524,12 @@ function qtySheet(f, src) {
   // guard() locks the button while saving; the sheet's one client id stops a double log on retry.
   go.onclick = guard(async () => {
     const p = portionOf(f, mult);
+    // Closes and shows on Today at once; the save runs behind it (his "it lags" note, Dec 16).
+    noteSource(src); logTap(p.protein_g); closeSheet(true); afterLog();
     try {
-      const r = await send("/meals", { day: state.day, quick: p, source: src === "usual" ? "usual" : "quick", client_id: cid });
+      const r = await addMealNow(p, { source: src === "usual" ? "usual" : "quick", client_id: cid });
       if (src === "usual") await savePrefs({ book: remember(state.prefs.book, f) });
-      noteSource(src); logTap(p.protein_g); closeSheet(true); afterLog();
       saved(r, loggedLine(f.name, p.protein_g), undoOf("/meals", [r]));
-      today();
     } catch (e) { if (!e.quiet) fail(e.message); }
   });
 }
@@ -1521,14 +1583,13 @@ async function toggleStrengthNow(logs) {
 }
 /** Saves a strength session; a bare "marked" tap from before is replaced by the real one. */
 async function saveStrength(body, replace = []) {
-  const r = await send("/logs", { day: state.day, kind: "strength", ...body });
-  for (const l of replace) await removeItem("/logs", l.id).catch(() => {});
+  const [r] = await Promise.all([send("/logs", { day: state.day, kind: "strength", ...body }), ...replace.map((l) => removeItem("/logs", l.id).catch(() => {}))]);
   return r;
 }
 function strengthSheet(marked) {
   const last = state.prefs.strengthLast || {};
   const panel = openSheet(`<div class="log-strength"><h1>Log strength</h1>
-    <p class="muted">${marked.length ? "You marked a session. Add what you did so it counts." : "Muscle protects your results. Two sessions a week is the target."}</p>
+    <p class="muted">${marked.length ? "You marked a session. Add what you did so it counts." : "Strength work helps keep muscle. Two sessions a week is the target."}</p>
     <div id="s-health"></div>
     <label id="stype-l">Type</label>${chips("stype", STR_TYPES.map((t) => [t, t]), "")}
     <label id="smin-l">Minutes</label>${chips("smin", STR_MIN.map((m) => [m, m === 60 ? "60+" : String(m)]), last.min || "")}
@@ -1662,9 +1723,9 @@ function weighIn() {
     const lb = +panel.querySelector("#lb").value, waist = +panel.querySelector("#waist").value;
     if (!(lb >= 70 && lb <= 700)) return fail("Enter pounds between 70 and 700.");
     try {
-      const r = await send("/logs", { day: forDay, kind: "weight", amount: Math.round(lb * 10) / 10 });
+      const [r] = await Promise.all([send("/logs", { day: forDay, kind: "weight", amount: Math.round(lb * 10) / 10 }),
+        waist >= 15 && waist <= 90 ? send("/logs", { day: forDay, kind: "waist", amount: Math.round(waist * 10) / 10 }) : null]);
       healthSaveWeight(lb);
-      if (waist >= 15 && waist <= 90) await send("/logs", { day: forDay, kind: "waist", amount: Math.round(waist * 10) / 10 });
       await loadMe().catch(() => {});
       closeSheet(); tap();
       const now = weightStats(myWeights(), state.prefs.goalWeight);
@@ -1678,9 +1739,9 @@ function weighIn() {
 const MILESTONE_LINE = {
   "first-meal": "Your first meal is in. Every one after this makes your numbers more useful.",
   "first-shot": "Your first dose is logged. Sately now tracks your week and suggests the next site.",
-  "protein-1": "You reached your protein goal for the first time. That's what protects muscle.",
+  "protein-1": "You reached your protein goal for the first time. That helps you keep muscle.",
   "streak-3": "Three days in a row at your protein goal.",
-  "streak-7": "Seven days in a row at your protein goal. That's what protects muscle.",
+  "streak-7": "Seven days in a row at your protein goal. That helps you keep muscle.",
   "strong-2": "Two strength sessions in one week. Muscle is what keeps the results.",
   "water-5": "Five days at your water goal. It helps with nausea and constipation.",
   "weigh-4": "Four weigh-ins. Your trend line is taking shape on Progress.",
@@ -1730,22 +1791,34 @@ async function setFeeling(f, was) {
 }
 /** The check-in replaces only the entries it made itself; symptoms logged another way (or earlier, worse) stay for the doctor report. */
 async function setFeelingNow(f, was) {
-  const prev = state.prefs.checkin?.day === state.day ? state.prefs.checkin.ids || [] : [];
+  const day = state.day, before = state.prefs.checkin, beforeGentle = state.prefs.gentleBefore;
+  const prev = before?.day === day ? before.ids || [] : [];
   select();
+  // Show it now (his Dec 16 note: the tap took "like a minute"): the choice and gentle mode come from the phone,
+  // then the old entries are removed and the new ones saved in the background, all at once.
+  await savePrefs({ checkin: { day, f, ids: prev }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
+  today({ local: true });
   try {
     // Remove by the saved ids, not via state.data.logs: a quick second tap can land before Today
     // reloads, and the first tap's entries would then be missed and left behind. 404 = already gone.
-    for (const id of prev) {
-      try { await removeItem("/logs", id); } catch (e) { if (e.status !== 404) throw e; }
-      state.data.logs = state.data.logs.filter((l) => String(l.id) !== String(id));
+    const labels = f === "nausea" ? ["nausea"] : f === "rough" ? ["no appetite", "fatigue"] : [];
+    const [, made] = await Promise.all([
+      Promise.all(prev.map((id) => removeItem("/logs", id).catch((e) => { if (e.status !== 404) throw e; }))),
+      Promise.all(labels.map((label) => send("/logs", { day, kind: "symptom", label, amount: 1, source: "manual" }))),
+    ]);
+    const ids = made.filter((r) => r?.id != null).map((r) => String(r.id));
+    if (state.data?.day === day) {
+      const logs = state.data.logs.filter((l) => !prev.includes(String(l.id)))
+        .concat(made.map((r, i) => ({ ...(r || {}), day, kind: "symptom", label: labels[i], amount: 1, source: "manual" })));
+      state.data = { ...state.data, logs, totals: dayTotals(state.data.meals, logs) };
     }
-    const ids = [];
-    const add = async (label) => { const r = await send("/logs", { day: state.day, kind: "symptom", label, amount: 1, source: "manual" }); if (r?.id != null) ids.push(String(r.id)); };
-    if (f === "nausea") await add("nausea");
-    if (f === "rough") { await add("no appetite"); await add("fatigue"); }
-    await savePrefs({ checkin: { day: state.day, f, ids }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
-    today();
-  } catch (e) { fail(e.message); }
+    if (state.prefs.checkin?.day === day && state.prefs.checkin.f === f) await savePrefs({ checkin: { day, f, ids } });
+    if (state.day === day) today({ local: true });
+  } catch (e) {
+    // Put back what was there, say so, and reload the day so the screen matches the server.
+    await savePrefs({ checkin: before, gentleBefore: beforeGentle });
+    fail(e.message); today();
+  }
 }
 
 function widgetSheet() {
@@ -1792,17 +1865,61 @@ const mealRow = (m) => `<div class="meal${state.revealId != null && String(m.id)
 async function addLog(body, msg) {
   try { const r = await send("/logs", { day: state.day, ...body }); tap(); saved(r, msg); today(); } catch (e) { if (!e.quiet) fail(e.message); }
 }
+// Optimistic logs (Dec 16, his "it lags" note): the screen changes on the tap from what's on the phone,
+// the save runs in the background, and a failure puts things back with the usual error.
+/** An easy protein or usual: on Today at once, saved in the background, taken back with an error if the save fails. */
+async function addMealNow(quick, extra) {
+  const day = state.day, temp = { id: `pending-m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, day, ...quick, tip: "", source: extra.source };
+  pendingMeals.set(temp.id, temp);
+  if (state.data?.day === day) { const meals = [...state.data.meals, temp]; state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; today({ local: true }); }
+  try {
+    const r = await send("/meals", { day, quick, ...extra });
+    pendingMeals.delete(temp.id);
+    if (state.data?.day === day) { const meals = state.data.meals.map((m) => (m.id === temp.id ? { ...temp, ...(r || {}), id: r?.id ?? temp.id } : m)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
+    if (state.day === day) today({ local: true });
+    return r;
+  } catch (e) {
+    pendingMeals.delete(temp.id);
+    if (state.data?.day === day) { const meals = state.data.meals.filter((m) => m.id !== temp.id); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
+    if (state.day === day) today({ local: true });
+    throw e;
+  }
+}
+function setDayLogs(logs) { if (state.data) state.data = { ...state.data, logs, totals: dayTotals(state.data.meals, logs) }; }
+async function addLogNow(body, onSaved) {
+  const day = state.day, temp = { id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, day, source: "manual", ...body };
+  pendingLogs.set(temp.id, temp);
+  if (state.data?.day === day) { setDayLogs([...state.data.logs, temp]); tap(); today({ local: true }); }
+  try {
+    const r = await send("/logs", { day, ...body });
+    pendingLogs.delete(temp.id);
+    if (pendingGone.delete(temp.id)) { if (r?.id != null) { const rid = String(r.id); goneLogs.add(rid); await removeItem("/logs", r.id).catch(() => {}); goneLogs.delete(rid); } return; }
+    if (state.data?.day === day) setDayLogs(state.data.logs.map((l) => (l.id === temp.id ? { ...temp, ...(r || {}), id: r?.id ?? temp.id } : l)));
+    onSaved?.(r);
+    if (state.day === day) today({ local: true });
+  } catch (e) {
+    pendingLogs.delete(temp.id); pendingGone.delete(temp.id);
+    if (state.data?.day === day) setDayLogs(state.data.logs.filter((l) => l.id !== temp.id));
+    if (!e.quiet) fail(e.message);
+    if (state.day === day) today({ local: true });
+  }
+}
 async function removeLogs(list) {
-  try { for (const l of list) await removeItem("/logs", l.id); today(); } catch (e) { fail(e.message); }
+  const day = state.day, gone = new Set(list.map((l) => String(l.id)));
+  const before = state.data?.day === day ? state.data.logs : null;
+  if (before) { setDayLogs(before.filter((l) => !gone.has(String(l.id)))); today({ local: true }); }
+  const real = list.map((l) => String(l.id)).filter((id) => !id.startsWith("pending-"));
+  real.forEach((id) => goneLogs.add(id));
+  try {
+    await Promise.all(list.map((l) => (String(l.id).startsWith("pending-") ? pendingGone.add(String(l.id)) : removeItem("/logs", l.id).catch((e) => { if (e.status !== 404) throw e; }))));
+    real.forEach((id) => goneLogs.delete(id));
+  } catch (e) { real.forEach((id) => goneLogs.delete(id)); fail(e.message); today(); }
 }
 async function rateSymptom(name) {
   const logs = state.data.logs.filter((l) => l.kind === "symptom" && l.label === name);
   const next = nextLevel(state.data.totals.symptoms[name] || 0);
-  try {
-    for (const l of logs) await removeItem("/logs", l.id);
-    if (next) await send("/logs", { day: state.day, kind: "symptom", label: name, amount: next });
-    tap(); today();
-  } catch (e) { fail(e.message); }
+  // Paint first, save behind (same as water and the mood check).
+  await Promise.all([logs.length ? removeLogs(logs) : null, next ? addLogNow({ kind: "symptom", label: name, amount: next }) : (tap(), null)]);
 }
 
 // Apple 5.1.2(i): say who gets the food data and ask first. Asked once per account; changeable in Me.
@@ -2075,7 +2192,7 @@ async function sendMeal(body, waitMsg) {
     if (ranged) await saveRange(m.id, [lo, hi]);
     const rangeHtml = ranged ? `${CONFIDENCE[m.confidence] ? `<div class="range-row"><span class="pill neutral">${CONFIDENCE[m.confidence]}</span></div>` : ""}
       ${m.question ? `<div class="clarify"><p id="m-q">${esc(m.question)}</p><div class="chips" role="group" aria-labelledby="m-q">${[["less", "Smaller"], ["same", "About that"], ["more", "Bigger"]].map(([v, l]) => `<button type="button" class="chip" data-size="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>` : ""}` : "";
-    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}.</p><p class="small muted"><span class="ai-tag">AI</span> ${body.image ? "AI estimates food and portions." : "AI estimate."}</p>
+    panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}.</p><p class="small muted">${body.image ? "AI estimates food and portions." : "AI estimate."}</p>
       ${rangeHtml}
       <div class="card"><div class="stats"><div>${ranged ? `<b><span class="range" id="m-range">${lo}–${hi}</span> g</b>` : `<b><span data-count="${Math.round(m.protein_g)}">${Math.round(m.protein_g)}</span> g</b>`}<span>Protein</span></div><div><b>${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b>${m.calories}</b><span>Calories</span></div></div>
       ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
@@ -2274,8 +2391,14 @@ async function maybeSurvey(isToday) {
 // ---------- Progress ----------
 function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
   if (points.length < 2) return "";
-  const xs = points.map((p) => p.x), ys = points.map((p) => p.y).concat(goal ? [goal] : []);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) - 2, y1 = Math.max(...ys) + 2;
+  // Honest scale (1.0.1): the range comes from the weigh-ins, padded 15% (at least 2 lb) and rounded to 5 lb, so real
+  // loss shows as a slope. A far-off goal no longer squashes the line flat; it is drawn only if it falls nearby.
+  const xs = points.map((p) => p.x), ws = points.map((p) => p.y);
+  const lo = Math.min(...ws), hi = Math.max(...ws), pad = Math.max(2, (hi - lo) * 0.15);
+  let y0 = Math.floor((lo - pad) / 5) * 5, y1 = Math.ceil((hi + pad) / 5) * 5;
+  const near = !!goal && goal >= y0 - (y1 - y0) * 0.25 && goal <= y1 + (y1 - y0) * 0.25;
+  if (near) { y0 = Math.min(y0, Math.floor(goal / 5) * 5); y1 = Math.max(y1, Math.ceil(goal / 5) * 5); }
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
   const X = (x) => 8 + ((x - x0) / (x1 - x0 || 1)) * (w - 16), Y = (y) => 10 + (1 - (y - y0) / (y1 - y0 || 1)) * (h - 30);
   const d = points.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)} ${Y(p.y).toFixed(1)}`).join(" ");
   const area = `${d} L${X(x1).toFixed(1)} ${h - 20} L${X(x0).toFixed(1)} ${h - 20} Z`;
@@ -2283,7 +2406,8 @@ function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
   const dl = (x) => shortDate(new Date(x).toISOString().slice(0, 10));
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Weight trend from ${points[0].y} to ${last.y} lb">
     <path class="area" d="${area}"/>
-    ${goal ? `<line class="goal-line" x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}"/><text x="${w - 8}" y="${Y(goal) - 6}" text-anchor="end" class="lbl">Goal ${goal}</text>` : ""}
+    ${near ? `<line class="goal-line" x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}"/><text x="${w - 8}" y="${Math.max(12, Y(goal) - 6)}" text-anchor="end" class="lbl">Goal ${goal}</text>`
+      : goal ? `<text x="${w - 8}" y="12" text-anchor="end" class="lbl">Goal ${goal} lb</text>` : ""}
     <path class="line" d="${d}"/>
     <circle class="dot" cx="${X(last.x)}" cy="${Y(last.y)}" r="4"/>
     <text x="8" y="${h - 4}" class="lbl">${dl(points[0].x)}</text><text x="${w - 8}" y="${h - 4}" text-anchor="end" class="lbl">${dl(last.x)}</text></svg>`;
@@ -2370,11 +2494,11 @@ async function progress() {
       <div class="milestones">${miles.map(([id, name, how, icon]) => `<div class="milestone ${got.has(id) ? "on" : ""}">${ic(milestoneIcon(id, icon))}<div><b>${esc(name)}</b><span>${got.has(id) ? (earned[id] ? `Earned ${shortDate(earned[id])}` : "Earned") : esc(how)}</span></div></div>`).join("")}</div>
     </div>
     ${photosCard()}
-    ${keep ? `<div class="card"><div class="weekhead"><b>Keep it off</b><button class="link small" id="range">${range ? `${range.low}–${range.high} lb` : "Set range"}</button></div>
+    ${keep ? `<div class="card"><div class="weekhead"><b>Holding steady</b><button class="link small" id="range">${range ? `${range.low}–${range.high} lb` : "Set range"}</button></div>
       ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${ms.over} lb above your range` : "Below your range"}</b></p>
       <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
       ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
-      <div class="actions"><button class="ghost" id="plan">My keep-it-off plan</button></div></div>` : ""}
+      <div class="actions"><button class="ghost" id="plan">My plan to hold steady</button></div></div>` : ""}
     ${showLevel ? `<div class="card"><div class="weekhead"><b>Your shot cycle</b><span class="small muted">${esc(state.me.medication || "")}</span></div>
       ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
       <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
@@ -2732,7 +2856,8 @@ function drawWeekCard(w, withWeight) {
     x.fillStyle = W(0.6); x.font = `400 40px ${F}`; x.fillText(l, L, y + 70);
   });
   w.dots.forEach((on, i) => { x.fillStyle = on ? "#F2A65A" : W(0.2); x.beginPath(); x.arc(L + 28 + i * 124, 1640, 28, 0, Math.PI * 2); x.fill(); });
-  x.fillStyle = W(0.4); x.font = `400 36px ${F}`; x.fillText("Made with Sately", L, 1800);
+  // Story shares drop any text, so the words on the image are what people can follow (Growth, 1.0.1).
+  x.fillStyle = W(0.5); x.font = `400 36px ${F}`; x.fillText("Sately · GLP-1 AI meal coach on the App Store", L, 1800, R - L);
   return c.toDataURL("image/png");
 }
 function shareWeek(days, g) {
@@ -2751,7 +2876,7 @@ function shareWeek(days, g) {
     try {
       if (P.Filesystem && P.Share && !DEMO) {
         const f = await P.Filesystem.writeFile({ path: name, data: data.split(",")[1], directory: "CACHE" });
-        await P.Share.share({ files: [f.uri], dialogTitle: "Share your week" });
+        await P.Share.share({ files: [f.uri], text: "My week with Sately https://sately.vercel.app/?src=share", dialogTitle: "Share your week" });
       } else {
         const a = Object.assign(document.createElement("a"), { href: data, download: name });
         document.body.append(a); a.click(); a.remove(); toast("Image saved", "check");
@@ -2797,7 +2922,7 @@ function settings() {
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
-    : [`${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, "Pro plans your week: the full Monday note, a plan for the days after your shot, and an AI coach that remembers you."];
+    : [quotaLine(a).text, "Pro plans your week: the full Monday note, a plan for the days after your shot, and an AI coach that remembers you."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
   const remOn = Object.values(pr.reminders || {}).filter(Boolean).length;
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";

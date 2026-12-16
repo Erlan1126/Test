@@ -150,8 +150,8 @@ struct MediumWidgetView: View {
                 Text(m.doseLogged ? "Taken" : "Due").font(.system(size: 20, weight: .bold))
                     .foregroundStyle(Color.primary)
             case .none:
-                Text("Keep it off").font(.system(size: 20, weight: .bold))
-                Text("Protein protects your muscle").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
+                Text("Stay steady").font(.system(size: 20, weight: .bold))
+                Text("Protein helps keep muscle").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(2)
             }
             if m.gentle {
                 Rectangle().fill(Color.secondary.opacity(0.35)).frame(height: 0.5).padding(.vertical, 6)

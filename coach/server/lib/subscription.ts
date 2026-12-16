@@ -45,11 +45,43 @@ export async function isSubscribed(u: CurrentUser, force = false): Promise<boole
   return active;
 }
 
-export type Access = { subscribed: boolean; freeChecksLeft: number; allowed: boolean };
+export type Access = {
+  subscribed: boolean; freeChecksLeft: number; allowed: boolean;
+  /** "week": 1 free AI check a day for the first FREE_WEEK_DAYS days. "lifetime": the old 3 checks for life. */
+  freePlan: "week" | "lifetime"; freeWeekEnds: string | null;
+};
+
+// Free week (his "go", Dec 16). 1 check a day for the first 7 days after signup; a day not used carries
+// over inside the week, so someone who skips Monday can do two on Tuesday. Nothing carries past day 7.
+export const FREE_CHECKS_PER_DAY = 1;
+export const FREE_WEEK_DAYS = 7;
+export const freeWeekOn = () => process.env.FREE_WEEK_CHECKS === "1";
+/** week_checks_used for a new account: 0 (free week) only while the flag is on, else NULL (lifetime checks). */
+export const newUserWeekChecks = () => (freeWeekOn() ? 0 : null);
+const DAY_MS = 86_400_000;
+
+/** Free-week checks earned so far (pure, for tests): day 1 gives 1, day 7 gives 7, after day 7 none are left. */
+export function weekAllowance(createdAt: Date, now = new Date()): number {
+  const days = Math.floor((now.getTime() - createdAt.getTime()) / DAY_MS);
+  if (days < 0) return FREE_CHECKS_PER_DAY;
+  if (days >= FREE_WEEK_DAYS) return 0;
+  return (days + 1) * FREE_CHECKS_PER_DAY;
+}
+const onWeek = (u: CurrentUser) => freeWeekOn() && u.weekChecksUsed !== null;
+export function freeChecksLeft(u: CurrentUser, now = new Date()): number {
+  if (!onWeek(u)) return u.freeChecksLeft;
+  return Math.max(0, weekAllowance(u.createdAt, now) - (u.weekChecksUsed ?? 0));
+}
 
 export async function access(u: CurrentUser, force = false): Promise<Access> {
   const subscribed = await isSubscribed(u, force);
-  return { subscribed, freeChecksLeft: u.freeChecksLeft, allowed: subscribed || u.freeChecksLeft > 0 };
+  const left = freeChecksLeft(u);
+  const week = onWeek(u);
+  return {
+    subscribed, freeChecksLeft: left, allowed: subscribed || left > 0,
+    freePlan: week ? "week" : "lifetime",
+    freeWeekEnds: week ? new Date(u.createdAt.getTime() + FREE_WEEK_DAYS * DAY_MS).toISOString() : null,
+  };
 }
 
 /**
@@ -57,12 +89,22 @@ export async function access(u: CurrentUser, force = false): Promise<Access> {
  * can't spend more checks than are left. Returns false when none are left.
  */
 export async function reserveFreeCheck(u: CurrentUser): Promise<boolean> {
+  if (onWeek(u)) {
+    const rows = await q(
+      `update users set week_checks_used = week_checks_used + 1
+        where id = $1 and week_checks_used is not null
+          and now() < created_at + make_interval(days => $2)
+          and week_checks_used < (floor(extract(epoch from now() - created_at) / 86400)::int + 1) * $3
+        returning week_checks_used`, [u.id, FREE_WEEK_DAYS, FREE_CHECKS_PER_DAY]);
+    return rows.length > 0;
+  }
   const rows = await q("update users set free_checks_left = free_checks_left - 1 where id = $1 and free_checks_left > 0 returning free_checks_left", [u.id]);
   return rows.length > 0;
 }
 /** Give a reserved check back when the AI call failed or the photo wasn't food. */
 export async function refundFreeCheck(u: CurrentUser) {
-  await q("update users set free_checks_left = free_checks_left + 1 where id = $1", [u.id]);
+  if (onWeek(u)) await q("update users set week_checks_used = greatest(week_checks_used - 1, 0) where id = $1 and week_checks_used is not null", [u.id]);
+  else await q("update users set free_checks_left = free_checks_left + 1 where id = $1", [u.id]);
 }
 
 /**

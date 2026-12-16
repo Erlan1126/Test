@@ -41,7 +41,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/idbc" && curl -sfL "$URL" | tar -xz -C "$RUNNER_TEMP/idbc"
           BIN=$(dirname "$(find "$RUNNER_TEMP/idbc" -name idb_companion -type f | head -1)")
           chmod +x "$BIN/idb_companion"; echo "$BIN" >> "$GITHUB_PATH"; "$BIN/idb_companion" --version || true
-          python3 -m pip install --break-system-packages --quiet fb-idb pillow
+          python3 -m pip install --break-system-packages --quiet fb-idb pillow websocket-client
+          brew install ios-webkit-debug-proxy >/dev/null
       - name: Start the stand-ins and the local server
         working-directory: coach/qa
         run: |

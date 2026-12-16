@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { q } from "@/lib/db.ts";
+import { newUserWeekChecks } from "@/lib/subscription.ts";
 import { hashPassword } from "@/lib/crypto.ts";
 import { startSession } from "@/lib/auth.ts";
 import { verifyAppleToken, truthy } from "@/lib/apple.ts";
@@ -34,8 +35,8 @@ export const POST = handle(async (req) => {
     if (ip) await limit(`signup:${ip}`, 10, 3600, "Too many new accounts from this network. Please try again in an hour.");
     // No password: a random one nobody knows, so only Apple can sign in to this account.
     [u] = await q<{ id: string }>(
-      "insert into users (email, password_hash, name, apple_sub) values ($1, $2, $3, $4) returning id",
-      [email ?? `${c.sub}@apple.sately.invalid`, hashPassword(randomBytes(24).toString("hex")), b.name ?? "", c.sub]);
+      "insert into users (email, password_hash, name, apple_sub, week_checks_used) values ($1, $2, $3, $4, $5) returning id",
+      [email ?? `${c.sub}@apple.sately.invalid`, hashPassword(randomBytes(24).toString("hex")), b.name ?? "", c.sub, newUserWeekChecks()]);
     created = true;
   } else if (b.name) {
     await q("update users set name = $2 where id = $1 and name = ''", [u.id, b.name]);

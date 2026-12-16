@@ -173,6 +173,13 @@ create unique index if not exists users_apple_sub_idx on users (apple_sub) where
 -- App Review account (audit #7, lib/review.ts): Pro granted by the server, never set for anyone else.
 alter table users add column if not exists review_access boolean not null default false;
 
+-- Free week (next update, his "go" Dec 16): new accounts get 1 free AI check a day for their first 7 days
+-- (unused days carry over inside the week) instead of 3 for life. NULL = an account from before the free week,
+-- which keeps its free_checks_left. Signup sets 0 only while env FREE_WEEK_CHECKS=1 (lib/subscription.ts
+-- newUserWeekChecks), so accounts made before the flag goes on stay on lifetime checks. No column default.
+alter table users add column if not exists week_checks_used integer;
+alter table users alter column week_checks_used drop default;
+
 -- Password reset by email (audit #6): a 6-digit code, kept only as a hash, valid 30 minutes, 5 tries.
 -- Not in backups (short-lived). Deleted with the account.
 create table if not exists password_resets (

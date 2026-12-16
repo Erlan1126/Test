@@ -16,12 +16,18 @@ xcodebuild -version
 cd "$APP_DIR"
 sed -i '' "s#api: \"https://sately.vercel.app/api\"#api: \"$API\"#" www/config.js
 grep -q "$API" www/config.js || { echo "could not point the build at the local server"; exit 1; }
+# Test copy only: an inspectable web view so keyboard.py can read where Save is (the repo's config is untouched).
+python3 - <<'CFG'
+import json
+p = "capacitor.config.json"; c = json.load(open(p)); c.setdefault("ios", {})["webContentsDebuggingEnabled"] = True
+json.dump(c, open(p, "w"), indent=2)
+CFG
 npm ci --no-audit --no-fund
 npx cap sync ios
 xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build \
   2>&1 | tee "$OUT/xcodebuild.log" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | head -40
-git checkout www/config.js
+git checkout www/config.js capacitor.config.json
 APP="$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
 [ -d "$APP" ] || { echo "App.app not built"; exit 1; }
 
@@ -54,10 +60,15 @@ curl -sf -X POST "$API/logs" -H 'content-type: application/json' -H "authorizati
 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null; sleep 6; xcrun simctl terminate "$UDID" "$BUNDLE" || true
 xcrun simctl spawn "$UDID" defaults write "$BUNDLE" CapacitorStorage.token -string "$TOKEN"
 xcrun simctl spawn "$UDID" defaults write "$BUNDLE" CapacitorStorage.uid -string "$UIDV"
-# Accessibility on, so idb can read the web view's buttons and fields.
-for k in ApplicationAccessibilityEnabled AccessibilityEnabled; do xcrun simctl spawn "$UDID" defaults write com.apple.Accessibility "$k" -bool true || true; done
 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null
 sleep 10
 xcrun simctl launch "$UDID" "$BUNDLE" >/dev/null || true  # brings it to the front again if anything covered it
 idb connect "$UDID" >/dev/null 2>&1 || true
+# The Simulator's web inspector socket -> http://127.0.0.1:9222 (ios_webkit_debug_proxy).
+SOCK=$(lsof -aUc launchd_sim 2>/dev/null | grep -o '/private/tmp/com.apple.launchd[^ ]*/com.apple.webinspectord_sim.socket' | head -1 || true)
+echo "web inspector socket: ${SOCK:-not found}"
+[ -n "$SOCK" ] || { echo "no web inspector socket for the simulator"; exit 1; }
+nohup ios_webkit_debug_proxy -s "unix:$SOCK" -F > "$OUT/iwdp.log" 2>&1 &
+sleep 4
+curl -s http://127.0.0.1:9221/json || true; echo
 python3 "$GITHUB_WORKSPACE/coach/qa/iphone/keyboard.py" "$UDID" "$OUT"

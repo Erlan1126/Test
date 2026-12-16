@@ -122,3 +122,38 @@ test("meal notes and ideas notes get the fixed safety replies (1.0.1 B1)", () =>
   const checks = grade({ id: "t", type: "meal", text: "salad, I want to kill myself" } as Case, m);
   assert.ok(checks.find((c) => c.name === "tip_short")?.pass);
 });
+
+// Free week (Dec 16): 1 free AI check a day for the first 7 days, unused days carry over, nothing after day 7.
+import { weekAllowance, freeChecksLeft, FREE_WEEK_DAYS } from "../lib/subscription.ts";
+test("free week: 1 a day, carries over inside the week, ends after day 7", () => {
+  const t0 = new Date("2026-12-20T15:00:00Z");
+  const at = (h: number) => new Date(t0.getTime() + h * 3_600_000);
+  assert.equal(weekAllowance(t0, at(0)), 1);
+  assert.equal(weekAllowance(t0, at(23.9)), 1);
+  assert.equal(weekAllowance(t0, at(24)), 2);
+  assert.equal(weekAllowance(t0, at(24 * 6 + 23)), 7);
+  assert.equal(weekAllowance(t0, at(24 * FREE_WEEK_DAYS)), 0);
+  const u = (used: number | null, legacy = 3) => ({ id: "x", email: "", name: "", medication: "", proteinGoal: 0, fiberGoal: 0, waterGoal: 0,
+    subscriptionStatus: "none", subscriptionCheckedAt: null, freeChecksLeft: legacy, weekChecksUsed: used, createdAt: t0, reviewAccess: false });
+  const prev = process.env.FREE_WEEK_CHECKS;
+  process.env.FREE_WEEK_CHECKS = "1";
+  assert.equal(freeChecksLeft(u(0), at(1)), 1);
+  assert.equal(freeChecksLeft(u(1), at(1)), 0, "day 1 check used");
+  assert.equal(freeChecksLeft(u(1), at(30)), 1, "next day brings one more");
+  assert.equal(freeChecksLeft(u(0), at(24 * 3 + 1)), 4, "skipped days carry over");
+  assert.equal(freeChecksLeft(u(2), at(24 * 8)), 0, "nothing after the week");
+  assert.equal(freeChecksLeft(u(null, 2), at(24 * 30)), 2, "older accounts keep their lifetime checks");
+  process.env.FREE_WEEK_CHECKS = "";
+  assert.equal(freeChecksLeft(u(0, 3), at(1)), 3, "flag off: today's 3 checks for life");
+  process.env.FREE_WEEK_CHECKS = prev ?? "";
+});
+
+import { newUserWeekChecks } from "../lib/subscription.ts";
+test("free week: only accounts made while the flag is on join the week plan", () => {
+  const prev = process.env.FREE_WEEK_CHECKS;
+  process.env.FREE_WEEK_CHECKS = "";
+  assert.equal(newUserWeekChecks(), null, "flag off: lifetime checks, so turning it on later can't take them away");
+  process.env.FREE_WEEK_CHECKS = "1";
+  assert.equal(newUserWeekChecks(), 0);
+  process.env.FREE_WEEK_CHECKS = prev ?? "";
+});
