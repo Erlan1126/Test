@@ -11,6 +11,14 @@ test.use({ reducedMotion: "reduce" });
 test("screen tour", async ({ app: page }, info) => {
   test.setTimeout(150_000);
   await page.clock.setFixedTime(new Date("2026-12-14T13:00:00-05:00"));
+  // The server stamps meals with the real time, and the ring names each meal by its time (Breakfast/Lunch/Snack/
+  // Dinner), so the label changed with the hour the gate ran (Dec 16: "Breakfast" vs "Snack"). Pin meal times to the
+  // tour's clock.
+  await page.route("**/api/day?*", async (r) => {
+    const res = await r.fetch(); const body = await res.json().catch(() => null);
+    if (body && Array.isArray(body.meals)) body.meals = body.meals.map((m: any, i: number) => ({ ...m, created_at: new Date(Date.parse("2026-12-14T12:30:00-05:00") + i * 60000).toISOString() }));
+    await r.fulfill({ response: res, json: body ?? undefined });
+  });
   const report: Record<string, Issue[]> = {};
   const shot = async (label: string) => {
     await page.waitForTimeout(350); // let sheets finish sliding in
