@@ -1,27 +1,45 @@
 // PREVIEW ONLY (Dec 16): DOM mocks for the next-update screenshots. Loaded by render.js after Today has drawn.
 window.__proto = function (o) {
   const root = document.documentElement;
-  if (o.art) root.classList.add("art-" + o.art);
+  if (o.art === "mix") { root.classList.add("art-mix", "art-coast", "art-clouds"); } else if (o.art) root.classList.add("art-" + o.art);
+  const A = (k) => o.art === k || (o.art === "mix" && (k === "clouds" || k === "coast"));
   if (o.font) root.classList.add("font-" + o.font);
+  if (o.ink) root.classList.add("ink-d");
   const sky = document.querySelector(".sky");
   const fade = (id, cls) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="${cls}"/><stop offset="1" class="${cls}" style="stop-opacity:0"/></linearGradient>`;
   const svg = (inner) => `<svg class="art" viewBox="0 0 400 118" preserveAspectRatio="none" aria-hidden="true"><defs>${fade("fh1", "s-h1")}${fade("fh2", "s-h2")}${fade("fsea", "s-sea")}</defs>${inner}</svg>`;
   if (sky && o.art === "hills") sky.insertAdjacentHTML("beforeend", svg(
     `<path fill="url(#fh1)" d="M0 66 C50 58 96 52 150 56 C210 60 250 44 300 42 C340 40 370 48 400 52 V118 H0Z"/>
      <path fill="url(#fh2)" d="M0 84 C70 74 140 76 210 82 C270 87 330 74 400 78 V118 H0Z"/>`));
-  if (sky && o.art === "clouds") sky.insertAdjacentHTML("beforeend", svg(
+  if (sky && A("clouds")) sky.insertAdjacentHTML(o.art === "mix" ? "afterbegin" : "beforeend", svg(
     `<g class="cl"><ellipse cx="64" cy="40" rx="46" ry="11"/><ellipse cx="92" cy="33" rx="28" ry="12"/><ellipse cx="48" cy="34" rx="20" ry="9"/></g>
      <g class="cl"><ellipse cx="236" cy="62" rx="58" ry="10"/><ellipse cx="262" cy="54" rx="30" ry="12"/><ellipse cx="214" cy="56" rx="22" ry="9"/></g>
      <g class="cl"><ellipse cx="352" cy="24" rx="34" ry="7"/><ellipse cx="368" cy="19" rx="18" ry="8"/></g>
 `));
-  if (sky && o.art === "coast") {
+  if (sky && A("coast")) {
     sky.insertAdjacentHTML("beforeend", svg(
       `<path class="hd" d="M0 70 C30 58 60 52 96 60 C120 66 140 72 168 74 L168 76 H0Z"/>
        <rect fill="url(#fsea)" x="0" y="74" width="400" height="44"/>`));
     sky.insertAdjacentHTML("beforeend", `<div class="glint" aria-hidden="true"></div>`);
   }
+  // Card looks (his note Dec 16 02:26 UTC: the ring card feels plain)
+  if (o.full) root.classList.add("bg-full");
+  if (o.card === "glass" || o.card === "both") root.classList.add("card-glass");
+  if (o.card === "sun" || o.card === "both") {
+    root.classList.add("card-sun"); if (o.segments === false) root.classList.add("ring-plain");
+    const svgEl = document.querySelector(".ring svg");
+    if (svgEl) {
+      const meals = o.segments === false ? [52] : [24, 28], goal = 110, gap = o.segments === false ? 0 : 1.4; let at = 0;
+      const segs = meals.map((g) => { const len = (g / goal) * 100 - gap; const c = `<circle class="seg-val" cx="92" cy="92" r="80" pathLength="100" stroke="url(#sunring)" stroke-dasharray="${len.toFixed(2)} ${(100 - len).toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}"/>`; at += (g / goal) * 100; return c; }).join("");
+      svgEl.querySelector(".val").style.display = "none";
+      svgEl.insertAdjacentHTML("afterbegin", `<defs><linearGradient id="sunring" gradientUnits="userSpaceOnUse" x1="92" y1="12" x2="92" y2="172"><stop offset="0" class="sr1"/><stop offset="1" class="sr2"/></linearGradient></defs>`);
+      svgEl.insertAdjacentHTML("beforeend", segs);
+      if (o.segments !== false) document.querySelector(".ring").insertAdjacentHTML("beforeend", `<div class="ring-legend"><span><i></i>Breakfast 24 g</span><span><i></i>Lunch 28 g</span></div>`);
+    }
+  }
   if (!o.today) return;
   const t = o.today;
+  setTimeout(() => o.sea && window.__sea(), 0);
   root.classList.add("proto-today");
   const $ = (s) => document.querySelector(s);
   const ring = $(".hero-ring"), checkin = $(".checkin");
@@ -141,4 +159,29 @@ window.__proto2 = function (o) {
       <div class="pw-cta"><button class="big">Start 7 days free</button><p class="pw-renew">Then $49.99 a year. Renews automatically.</p></div>
       <button class="ghost">Continue free</button>`;
   }
+};
+
+// Full-length art (his ask Dec 16 02:28 UTC): the coast keeps going down the page: calm water, light ripples,
+// the sun or moon reflected, and a shoreline at the very bottom. Scrolls with the page (no fixed layer, no blur under it).
+window.__sea = function () {
+  const sky = document.querySelector(".sky"), sun = document.querySelector(".sky .sun");
+  if (!sky) return;
+  document.documentElement.classList.add("sea-on");
+  document.getElementById("proto-sea")?.remove();
+  const top = sky.getBoundingClientRect().bottom + scrollY - 2;
+  const H = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - top;
+  const W = innerWidth, sx = sun ? sun.getBoundingClientRect().left + sun.offsetWidth / 2 : W * 0.6;
+  let seed = 7; const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const lines = []; for (let i = 0; i < Math.round(H / 14); i++) {
+    const y = 10 + r() * (H - 200), w = 18 + r() * 110 * (0.5 + y / H), x = r() * W, op = (0.10 + r() * 0.22) * (1 - y / H * 0.6);
+    lines.push(`<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${(1 + (y / H) * 1.5).toFixed(1)}" rx="1" class="rip" opacity="${op.toFixed(2)}"/>`);
+  }
+  const refl = []; for (let y = 4, k = 0; y < Math.min(620, H - 200); y += 7 + r() * 9 + k * 0.5, k++) {
+    const w = (44 - k * 0.7) * (0.55 + r() * 0.6); if (w < 6) break;
+    refl.push(`<rect x="${(sx - w / 2 + (r() - 0.5) * 10).toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${(1.4 + r() * 1.4).toFixed(1)}" rx="1" class="gl" opacity="${((0.35 + r() * 0.4) * (1 - y / 620)).toFixed(2)}"/>`);
+  }
+  const shore = `<path class="sand" d="M0 ${H - 120} C${W * 0.25} ${H - 150} ${W * 0.55} ${H - 96} ${W} ${H - 132} V${H} H0Z"/>
+    <path class="foam" d="M0 ${H - 120} C${W * 0.25} ${H - 150} ${W * 0.55} ${H - 96} ${W} ${H - 132}" fill="none"/>
+    <path class="foam f2" d="M0 ${H - 106} C${W * 0.3} ${H - 128} ${W * 0.6} ${H - 86} ${W} ${H - 116}" fill="none"/>`;
+  document.body.insertAdjacentHTML("afterbegin", `<div id="proto-sea" aria-hidden="true" style="top:${top}px;height:${H}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${lines.join("")}${refl.join("")}${shore}</svg></div>`);
 };
