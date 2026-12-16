@@ -1243,6 +1243,8 @@ const FEELINGS = [["fine", "Fine"], ["nausea", "Queasy"], ["rough", "Rough"]];
 let lastFocus = null;
 // Real sunrise and sunset for the sky (next update): from the time zone, worked out once a day.
 let sunMemo = { day: "", sun: null };
+/** Quiet Sately sign-off at the end of Today and Progress, like You (his idea, Dec 16; Design 51). */
+const TAB_FOOT = `<div class="tab-foot" aria-hidden="true"><svg class="wordmark"><use href="#i-wordmark"/></svg></div>`;
 function todaySun() { const d = localDay(); if (sunMemo.day !== d) sunMemo = { day: d, sun: sunTimes(new Date()) }; return sunMemo.sun; }
 let lastProtein = null, lastPct = null, lastRingDay = null;
 
@@ -1468,7 +1470,7 @@ async function today(opts) {
       <p class="small muted">Tap to rate: once mild, twice moderate, three times severe.</p>
       <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}" aria-label="${esc(cap1(s))}${l ? `, ${["", "mild", "moderate", "severe"][l]}` : ""}">${esc(cap1(s))}${l ? `<span class="lvl">${["", "mild", "moderate", "severe"][l]}</span>` : ""}</button>`; }).join("")}</div>
     </details>
-    <p class="legal center">AI estimates can be off. Not medical advice.</p>`;
+    <p class="legal center">AI estimates can be off. Not medical advice.</p>${TAB_FOOT}`;
   if (isToday && state.uid && !DEMO) store.put(K("lastOpen"), Date.now());
   // Next update item 1: the ring fills in one arc per meal (by time of day), with a small legend under it.
   if (pct > 0) ringSegments(screen.querySelector(".ring svg"), mealSlots(meals), g.protein);
@@ -2607,7 +2609,7 @@ async function progress() {
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
       ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
     <div class="list">${listRow("doc", "file", "Summary for your doctor")}${listRow("csv", "share", "Export data (CSV)")}</div>
-    <p class="small muted center">Both are free. Your data is yours.</p>`;
+    <p class="small muted center">Both are free. Your data is yours.</p>${TAB_FOOT}`;
   countUp(screen);
   $("#range")?.addEventListener("click", rangeSheet);
   $("#plan")?.addEventListener("click", keepPlan);

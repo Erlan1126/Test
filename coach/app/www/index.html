@@ -24,7 +24,7 @@
 <path d="M 200 494 H 824 A 312 312 0 0 1 200 494 Z" fill="url(#in-bw)"/>
 <rect x="200" y="504" width="624" height="6" fill="#B9A48C" opacity=".35"/>
 <rect x="184" y="464" width="656" height="40" rx="20" fill="#FFFAF2"/>
-</svg></div><svg class="intro-wm"><use href="#i-wordmark" width="100%" height="100%"/></svg></div>
+</svg></div><svg class="intro-wm"><use href="#i-wordmark" width="100%" height="100%"/></svg><div class="intro-scene"><div class="is-sky"></div><i class="is-cl c1"></i><i class="is-cl c2"></i><div class="is-sun"></div><div class="is-sea"><i class="is-col"></i></div></div></div>
 <script>
 /* First-launch reveal (spec 19). Runs before first paint; never waits on the network, auth or RevenueCat. */
 (function () {
@@ -32,6 +32,10 @@
   var q = location.search, seen = false;
   try { seen = !!localStorage.getItem("introSeen"); } catch (e) {}
   var demo = /[?&]demo\b/.test(q) || /-git-/.test(location.hostname);
+  // Next update (sheet 22b, his ask Dec 16): in the app the reveal plays on every cold launch, ending on the first
+  // screen; on the web it stays first-launch only (and QA's fixtures keep skipping it with introSeen).
+  var cap = window.Capacitor, app = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  if (app && !demo) seen = false;
   if (seen || (demo && !/[?&]intro=1\b/.test(q))) {
     el.remove();
     if (seen) { document.body.classList.add("launch"); setTimeout(function () { document.body.classList.remove("launch"); }, 300); }
@@ -40,8 +44,7 @@
   try { localStorage.setItem("introSeen", "1"); } catch (e) {}
   var t0 = Date.now(), done = false;
   var gone = function () {
-    if (done) return; done = true; el.remove();
-    document.body.classList.add("launch"); setTimeout(function () { document.body.classList.remove("launch"); }, 300);
+    if (done) return; done = true; el.remove(); // the scene already crossfaded into the first screen: no second fade
   };
   el.addEventListener("animationend", function (e) { if (e.target === el && e.animationName === "intro-end") gone(); });
   el.addEventListener("pointerdown", function () { if (Date.now() - t0 > 1200 || done) return; el.classList.add("out"); setTimeout(gone, 200); });
@@ -49,7 +52,7 @@
   // The fallback counts from the first painted frame, not from script start: a cold web view can paint
   // late, and the reveal must still be seen. 4 s from start is a hard cap if frames never come.
   var raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
-  raf(function () { raf(function () { t0 = Date.now(); el.classList.add("go"); setTimeout(gone, still ? 550 : 1700); }); });
+  raf(function () { raf(function () { t0 = Date.now(); el.classList.add("go"); setTimeout(gone, still ? 550 : 1850); }); });
   setTimeout(gone, 4000);
 })();
 </script>
