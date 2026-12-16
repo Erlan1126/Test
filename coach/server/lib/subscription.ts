@@ -56,6 +56,8 @@ export type Access = {
 export const FREE_CHECKS_PER_DAY = 1;
 export const FREE_WEEK_DAYS = 7;
 export const freeWeekOn = () => process.env.FREE_WEEK_CHECKS === "1";
+/** week_checks_used for a new account: 0 (free week) only while the flag is on, else NULL (lifetime checks). */
+export const newUserWeekChecks = () => (freeWeekOn() ? 0 : null);
 const DAY_MS = 86_400_000;
 
 /** Free-week checks earned so far (pure, for tests): day 1 gives 1, day 7 gives 7, after day 7 none are left. */
