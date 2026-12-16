@@ -190,7 +190,13 @@ function start() {
   new MutationObserver(redrawScene).observe(screen, { childList: true });
   // Any height change redraws (one per frame at most), so the shoreline always sits at the real bottom of the page.
   const ro = new ResizeObserver(() => { if (pageH() !== lastH) redrawScene(); }); ro.observe(screen); ro.observe(document.body);
-  document.getElementById("tabs") && new MutationObserver(redrawScene).observe(document.getElementById("tabs"), { attributes: true, subtree: true, attributeFilter: ["class", "hidden"] });
+  // The tab bar only matters when it shows/hides or the selected tab changes. Finger-down/up toggles .is-pressed on its
+  // buttons; redrawing the whole scene for that made every tab tap rebuild the sea (lag + a flash on switch).
+  const nav = document.getElementById("tabs");
+  if (nav) { let key = "";
+    const navKey = () => `${nav.hidden}|${nav.querySelector("button.on")?.dataset.tab || ""}`;
+    key = navKey();
+    new MutationObserver(() => { const k = navKey(); if (k !== key) { key = k; redrawScene(); } }).observe(nav, { attributes: true, subtree: true, attributeFilter: ["class", "hidden"] }); }
   addEventListener("resize", redrawScene);
   document.fonts?.ready.then(redrawScene);
   redrawScene();
