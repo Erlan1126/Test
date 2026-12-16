@@ -56,6 +56,14 @@ workflows:
     # Sately 1.0.1 built from 26fc28c as 2612140354 (trigger removed in the next commit).
     # Sately 1.0.1 final built from b169b71 as 2612150322 (trigger removed in the next commit).
     # Sately 1.1.0 interim built from c001b6a as 2612160829 (QA PASS). b9d0d7f also built as 2612160813 (same app code, older screenshot baselines) after an approval run marked its gate green. Trigger removed in the next commit.
+    # Sately 1.1.0 review fixes (his 1.1.0 phone notes: tabs, + menu, Coach box, press, haptics; QA PASS 3ac69e2 gate 49886226424; his go Dec 16 20:07 UTC). One build; trigger removed in the next commit:
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
     # Builds are planned releases only (L49): the trigger goes in the release commit and comes out right after.
     # Next planned build: Sately 1.0.1 rebuild (tab-switch race b82e175 + big-text date 62d0c7d, QA PASS 533c5e9, Design OK).
     integrations:
