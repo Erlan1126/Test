@@ -74,6 +74,16 @@ jobs:
           gh workflow run sately-gate.yml --ref "${GITHUB_REF_NAME}"
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Print screenshot diffs into the log (artifacts can't be opened from the QA container)
+        if: failure()
+        working-directory: coach/qa
+        run: |
+          # Each failed screen: expected, actual and diff side by side at half size, as base64 between markers.
+          for d in $(find test-results -name '*-diff.png' | head -6); do
+            b="${d%-diff.png}"; o=/tmp/sheet-$(basename "$(dirname "$d")").png
+            convert "$b-expected.png" "$b-actual.png" "$d" +append -resize 50% "$o" || continue
+            echo "==DIFF $(dirname "$d") BEGIN=="; base64 -w 0 "$o"; echo; echo "==DIFF END=="
+          done
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
