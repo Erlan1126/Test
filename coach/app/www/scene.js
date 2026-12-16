@@ -137,25 +137,29 @@ function drawBand(tab, tod) {
   document.body.insertAdjacentHTML("afterbegin", `<div id="scene-band" aria-hidden="true" style="height:${Hb}px">${svg}</div>`);
 }
 
-function clearLayers() {
+// Classes the next draw puts back stay on: taking them off for a moment lets the style reads below see the
+// page without the scene, which starts card colour transitions on every redraw.
+function clearLayers(keep = []) {
   document.getElementById("scene-sea")?.remove(); document.getElementById("scene-band")?.remove();
-  root.classList.remove("sea-on", "tab-art", "tab-coach", "tab-progress", "tab-settings", "tab-you", "tab-welcome", "tab-setup");
-  ["--sk1", "--sk2", "--sk3"].forEach((p) => root.style.removeProperty(p));
+  root.classList.remove(...["sea-on", "tab-art", "tab-coach", "tab-progress", "tab-settings", "tab-you", "tab-welcome", "tab-setup"].filter((c) => !keep.includes(c)));
+  if (!keep.includes("tab-art")) ["--sk1", "--sk2", "--sk3"].forEach((p) => root.style.removeProperty(p));
 }
 
 /** Draw the scene for what #screen shows now. opts.tab / opts.tod override what scene.js reads from the page. */
 export function drawScene(_screen = document.getElementById("screen"), opts = {}) {
   const tab = opts.tab || whichScreen();
-  clearLayers();
-  if (!tab) return;
   const sky = document.querySelector("#screen .sky[data-tod]");
-  if (tab === "today" && sky && sky.dataset.tod !== "past") {
+  const sea = tab === "today" && sky && sky.dataset.tod !== "past", band = tab && tab !== "today" ? (tab === "settings" ? "you" : tab) : null;
+  // Today before its sky is on screen (data still coming) keeps sea-on, so cards don't flash to the plain look and back.
+  clearLayers(sea || (tab === "today" && !sky) ? ["sea-on"] : band ? ["sea-on", "tab-art", "tab-" + band] : []);
+  if (!tab) return;
+  if (sea) {
     memo.tod = opts.tod || sky.dataset.tod;
     const cs = getComputedStyle(document.body);
     memo.sk = [1, 2, 3].map((i) => cs.getPropertyValue("--sk" + i).trim());
     todayArt(sky); drawSea(sky);
-  } else if (tab !== "today") {
-    drawBand(tab === "settings" ? "you" : tab, opts.tod || memo.tod || hourTod());
+  } else if (band) {
+    drawBand(band, opts.tod || memo.tod || hourTod());
   }
 }
 
