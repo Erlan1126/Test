@@ -1,4 +1,4 @@
-// Sately 1.0 first-launch logo reveal (design spec 19, coach/app/design/specs/19-launch-reveal.md, QA section):
+// Sately launch reveal (design spec 19; Dec 16 redo = app.css section 51, sheets 22b/30: icon + name, circle of sky, crossfade, ~2.1 s, coach/app/design/specs/19-launch-reveal.md, QA section):
 // shows once, a tap skips it, Reduce Motion is still and short, the logo and the welcome screen never share a
 // frame, it never waits on the network, and screenshot runs (?demo) never see it.
 import { test, expect } from "./fixtures";
@@ -17,9 +17,11 @@ async function watch(page: Page) {
       const main = document.querySelector("main");
       if (el) {
         w.__rv.sawIntro = true;
-        const mark = el.querySelector(".intro-mark") as HTMLElement | null;
-        const markOn = !!mark && +getComputedStyle(mark).opacity > 0.05 && getComputedStyle(el).visibility !== "hidden";
-        const mainOn = !!main && +getComputedStyle(main).opacity > 0.05;
+        // Since the Dec 16 reveal (sheet 22b) the scene crossfades into the first screen, so the screen shows
+        // through the fading overlay. The rule stays: the centred icon or name never shows while it does.
+        const on = (sel: string) => { const n = el.querySelector(sel) as Element | null; return !!n && +getComputedStyle(n).opacity > 0.05; };
+        const markOn = (on(".intro-mark") || on(".intro-wm")) && getComputedStyle(el).visibility !== "hidden";
+        const mainOn = !!main && +getComputedStyle(main).opacity > 0.05 && +getComputedStyle(el).opacity < 0.98;
         w.__rv.frames++; if (markOn && mainOn) w.__rv.both++;
       } else if (w.__rv.sawIntro && w.__rv.removed < 0) w.__rv.removed = performance.now();
       if (w.__rv.removed < 0 && performance.now() < 6000) requestAnimationFrame(tick);
@@ -44,8 +46,8 @@ test("first launch shows the reveal once, then the welcome screen; the next laun
   await expect(intro.locator(".intro-wm"), "the wordmark").toHaveCount(1);
   await expect(intro).toHaveCount(0, { timeout: 4000 });
   const r = await rv(page);
-  expect(r.removed, "the reveal ends on its own (about 1.4 s, fallback 1.7 s)").toBeGreaterThan(1100);
-  expect(r.removed).toBeLessThan(2300);
+  expect(r.removed, "the reveal ends on its own (about 2.1 s, fallback 2.18 s)").toBeGreaterThan(1800);
+  expect(r.removed).toBeLessThan(2700);
   expect(r.both, "frames with the centred logo and the welcome screen both visible").toBe(0);
   await expect(welcome(page), "the welcome screen is usable after the reveal").toBeVisible();
   await expect.poll(() => page.locator("main").evaluate((m) => +getComputedStyle(m).opacity)).toBeGreaterThan(0.99);
@@ -120,7 +122,7 @@ test("no network on first launch: the reveal keeps its timing and never sticks",
   await expect(page.locator("#intro")).toHaveCount(1);
   await expect(page.locator("#intro")).toHaveCount(0, { timeout: 4000 });
   const r = await rv(page);
-  expect(r.removed).toBeLessThan(2300);
+  expect(r.removed).toBeLessThan(2700);
   expect(r.both).toBe(0);
   await expect(welcome(page)).toBeVisible();
 });
@@ -154,7 +156,7 @@ test("late first paint: the reveal waits for the first frame before it starts", 
   await slowPaint(page, 1500);
   await page.goto("/");
   await expect(page.locator("#intro")).toHaveCount(1);
-  await page.waitForTimeout(2300); // a reveal that started at script start would have ended at 1.4 s
+  await page.waitForTimeout(2300); // a reveal that started at script start would have ended at 2.1 s
   await expect(page.locator("#intro"), "still showing: the reveal starts at the first painted frame").toHaveCount(1);
   await expect(page.locator("#intro")).toHaveCount(0, { timeout: 3000 });
   const gone = await page.evaluate(() => (window as any).__gone);

@@ -84,7 +84,9 @@ def shot(name):
 RECT = """(() => { const el = document.querySelector(%s); if (!el) return null; el.scrollIntoView({block: "nearest"});
   const r = el.getBoundingClientRect(), vv = visualViewport;
   return { x: r.left - vv.offsetLeft + r.width / 2, y: r.top - vv.offsetTop + r.height / 2, top: r.top - vv.offsetTop, bottom: r.bottom - vv.offsetTop, w: r.width, h: r.height }; })()"""
-VIEW = """(() => ({ vh: visualViewport.height, inner: innerHeight, sheet: !document.getElementById("sheet").hidden,
+# The app now keeps the web view full height under the keyboard (Capacitor resize "none") and publishes the native
+# keyboard height as html --kb-h; the visible height is what the keyboard leaves either way.
+VIEW = """(() => ({ vh: Math.min(visualViewport.height, innerHeight - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--kb-h")) || 0)), inner: innerHeight, sheet: !document.getElementById("sheet").hidden,
   title: (document.querySelector("#sheet h1") || {}).textContent || "", err: (document.querySelector("#sheet [role=alert]") || {}).textContent || "",
   focused: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : "" }))()"""
 
