@@ -1,7 +1,7 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
 import { tagFood,
-  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
+  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan,
@@ -1833,11 +1833,14 @@ function widgetSheet() {
 async function shotSheet() {
   const shots = await myShots();
   const last = parseShot(shots[0]?.label);
+  // Item 26: the dose is an optional number of milligrams, filled with the last one logged (never a suggestion).
+  const lastMg = parseMg(last.dose);
   let site = nextSite(shots);
   const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Pick where it went. Your last spot is marked so you can rotate.</p>
     <p class="small muted sites-note">Left and right mean your own left and right.</p>
     <div class="sites" role="radiogroup" aria-label="Injection site">${SITES.map((s) => `<button type="button" class="site ${s === last.site ? "last" : ""}" role="radio" aria-checked="false" data-site="${s}">${s}<small>${s === last.site ? "Last shot" : ""}</small></button>`).join("")}</div>
-    <label for="dose">Dose</label><input id="dose" placeholder="Your prescribed dose" maxlength="30" value="${esc(last.dose)}" aria-describedby="dosehelp">
+    <label for="dose">Dose in mg <span class="muted">(optional)</span></label>
+    <div class="dose-in"><input id="dose" inputmode="decimal" autocomplete="off" maxlength="6" value="${lastMg ?? ""}" aria-describedby="dosehelp"><span aria-hidden="true">mg</span></div>
     <p class="small muted" id="dosehelp">Log the dose your prescriber gave you. Sately never works out doses or units.</p>
     <div class="actions"><button class="big" id="save">Log shot</button></div>`, "Cancel");
   const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => { const on = g.dataset.site === s; g.setAttribute("aria-checked", String(on)); g.querySelector("small").textContent = on ? "This shot" : (g.classList.contains("last") ? "Last shot" : ""); }); };
@@ -1845,7 +1848,9 @@ async function shotSheet() {
   pick(site);
   panel.querySelector("#save").onclick = guard(async () => {
     try {
-      const label = shotLabel(panel.querySelector("#dose").value, site);
+      const typed = panel.querySelector("#dose").value, mg = parseMg(typed);
+      if (typed.trim() && mg == null) { fail("Type the dose in mg, like 2.5, or leave it empty."); panel.querySelector("#dose").focus(); return; }
+      const label = shotLabel(mg ? `${mg} mg` : "", site);
       const r = await send("/logs", { day: state.day, kind: "shot", label });
       await rememberShot(state.day, label);
       const day = state.day;
@@ -2469,6 +2474,7 @@ async function progress() {
   const note = await noteP;
   if (gen !== state.gen) return;
   const showLevel = !pill() && !stopped() && shots.length;
+  const steps = pill() ? [] : doseSteps(shots);
   const pattern = !pill() ? cyclePattern(days) : { text: "" };
   const week = weekSummary(days, g);
   const max = Math.max(g.protein, ...last14.map((d) => d.protein_g)) || 1;
@@ -2503,6 +2509,9 @@ async function progress() {
       ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
       <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : `<p class="small muted">Log how you feel for 2 shot weeks and Sately shows which days tend to be harder.</p>`}</div>` : ""}
+    ${steps.length ? `<div class="card" id="dose-steps"><div class="weekhead"><b>Dose steps</b><span class="small muted">From your shot log</span></div>
+      <ol class="dose-steps">${steps.map((st, i) => `<li${i === steps.length - 1 ? ' class="now"' : ""}><b>${st.mg} mg</b><span>${i === steps.length - 1 ? "Since" : "From"} ${esc(shortDate(st.from))} · ${st.count} ${st.count === 1 ? "shot" : "shots"}</span></li>`).join("")}</ol>
+      <p class="small muted">What you logged, not advice. Sately never works out doses.</p></div>` : ""}
     ${note?.headline ? `<div class="card note${isPro() ? "" : " locked"}" id="note-p"${isPro() ? "" : ' role="button" tabindex="0" data-see-pro="note"'}><div class="weekhead"><b>This week's note</b><span class="small muted">${esc(shortDate(note.week_start))}</span></div>
       <h3 class="note-head">${esc(note.headline)}</h3>${isPro() ? "" : `<p class="note-lock"><span>Read your weekly review and plan ahead.</span>${ic("chevron-right")}</p>`}<dl class="note-rows"${isPro() ? "" : " hidden"}><dt>Win</dt><dd>${esc(note.win || "")}</dd><dt>Watch</dt><dd>${esc(note.watch || "")}</dd><dt>This week</dt><dd>${esc(note.focus || "")}</dd></dl></div>` : ""}
     ${week ? `<div class="card summary"><div class="weekhead"><b>This week</b><span class="small muted">Last 7 days</span></div>

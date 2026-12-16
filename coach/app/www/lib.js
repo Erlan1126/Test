@@ -240,6 +240,32 @@ export function doseNumber(label = "") {
   return m ? Number(m[1]) : null;
 }
 
+/** A typed dose as milligrams: "5", "2.5 mg", ",5" -> 5, 2.5, 0.5; null when empty, not a number, or out of 0-60 mg. */
+export function parseMg(text = "") {
+  const t = String(text).trim().replace(",", ".").replace(/\s*mg$/i, "");
+  if (!t || !/^\d*\.?\d+$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 && n <= 60 ? Math.round(n * 100) / 100 : null;
+}
+
+/**
+ * The dose steps from the logged shots, oldest first: each time the milligrams change a new step starts
+ * ("2.5 mg from Oct 1, 4 shots"). Shots without a milligram number are left out. Only records what was logged:
+ * Sately never suggests a dose.
+ */
+export function doseSteps(shots = []) {
+  const known = shots.filter((s) => s && s.label !== "pill" && /^\d{4}-\d{2}-\d{2}$/.test(s.day || ""))
+    .map((s) => ({ day: s.day, mg: doseNumber(s.label) })).filter((s) => s.mg > 0)
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const steps = [];
+  for (const s of known) {
+    const cur = steps[steps.length - 1];
+    if (cur && cur.mg === s.mg) { cur.last = s.day; cur.count++; }
+    else steps.push({ mg: s.mg, from: s.day, last: s.day, count: 1 });
+  }
+  return steps;
+}
+
 const dayNum = (day) => { const [y, m, d] = day.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
 
 /**

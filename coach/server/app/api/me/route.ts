@@ -22,9 +22,9 @@ export const GET = handle(async (req) => {
   const u = await requireUser();
   // ?refresh=1 right after a purchase so the new subscription shows at once.
   const a = await access(u, new URL(req.url).searchParams.get("refresh") === "1");
-  // The last few shots drive the shot-week strip and the injection-site rotation.
+  // The last shots drive the shot-week strip, the injection-site rotation and the dose steps in Progress.
   const shots = await q<{ day: string; label: string }>(
-    "select to_char(day, 'YYYY-MM-DD') as day, label from logs where user_id = $1 and kind = 'shot' order by day desc, created_at desc limit 20", [u.id]);
+    "select to_char(day, 'YYYY-MM-DD') as day, label from logs where user_id = $1 and kind = 'shot' order by day desc, created_at desc limit 60", [u.id]);
   const extra = await q<{ goal_weight: number | null; med_status: string }>("select goal_weight::float as goal_weight, med_status from users where id = $1", [u.id]);
   const weights = await q<{ day: string; lb: number }>(
     "select distinct on (day) to_char(day, 'YYYY-MM-DD') as day, amount::float as lb from logs where user_id = $1 and kind = 'weight' order by day desc, created_at desc limit 400", [u.id]);

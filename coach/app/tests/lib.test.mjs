@@ -231,3 +231,30 @@ test("shotWeekPlan: days 2-4 only, skips avoided foods, likes first, varies by d
   const d3 = L.shotWeekPlan({ dayOfWeek: 3 });
   assert.notDeepEqual(d3.ideas.map((f) => f.name), L.shotWeekPlan({ dayOfWeek: 2 }).ideas.map((f) => f.name));
 });
+
+import { parseMg, doseSteps } from "../www/lib.js";
+test("parseMg reads typed milligrams and refuses the rest", () => {
+  assert.equal(parseMg("5"), 5);
+  assert.equal(parseMg("2.5 mg"), 2.5);
+  assert.equal(parseMg(",5"), 0.5);
+  assert.equal(parseMg(""), null);
+  assert.equal(parseMg("20 units"), null);
+  assert.equal(parseMg("0"), null);
+  assert.equal(parseMg("75"), null);
+});
+test("doseSteps groups logged doses into steps, oldest first", () => {
+  const shots = [
+    { day: "2026-12-01", label: "7.5 mg · Left arm" },
+    { day: "2026-11-24", label: "5 mg · Right thigh" },
+    { day: "2026-11-17", label: "5 mg" },
+    { day: "2026-11-10", label: "Left belly" },
+    { day: "2026-11-03", label: "2.5 mg · Right belly" },
+    { day: "2026-11-05", label: "pill" },
+  ];
+  assert.deepEqual(doseSteps(shots), [
+    { mg: 2.5, from: "2026-11-03", last: "2026-11-03", count: 1 },
+    { mg: 5, from: "2026-11-17", last: "2026-11-24", count: 2 },
+    { mg: 7.5, from: "2026-12-01", last: "2026-12-01", count: 1 },
+  ]);
+  assert.deepEqual(doseSteps([{ day: "2026-11-03", label: "20 units" }]), []);
+});
