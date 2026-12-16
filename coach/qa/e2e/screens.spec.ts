@@ -14,6 +14,9 @@ test("screen tour", async ({ app: page }, info) => {
   const report: Record<string, Issue[]> = {};
   const shot = async (label: string) => {
     await page.waitForTimeout(350); // let sheets finish sliding in
+    // And wait until every finite animation is done (the living scene loops forever, so skip those). An approval
+    // run once saved the plan sheet mid-slide, without its dimmed backdrop (Dec 16, 07-plan std-light).
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || (a.effect?.getTiming().iterations ?? 1) === Infinity), null, { timeout: 5000 }).catch(() => {});
     // The scene art is drawn for the page height (scene.js sets html[data-scene-h] after each draw).
     // Wait until it matches the page, so the sand and shoreline are where they will stay (flake fix, L48).
     await page.waitForFunction(() => {
