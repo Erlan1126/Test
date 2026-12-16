@@ -52,7 +52,7 @@
   // The fallback counts from the first painted frame, not from script start: a cold web view can paint
   // late, and the reveal must still be seen. 4 s from start is a hard cap if frames never come.
   var raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
-  raf(function () { raf(function () { t0 = Date.now(); el.classList.add("go"); setTimeout(gone, still ? 550 : 1850); }); });
+  raf(function () { raf(function () { t0 = Date.now(); el.classList.add("go"); setTimeout(gone, still ? 550 : 2180); }); });
   setTimeout(gone, 4000);
 })();
 </script>
