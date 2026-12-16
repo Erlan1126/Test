@@ -1,7 +1,7 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
 import { tagFood,
-  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
+  esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan,
@@ -379,6 +379,13 @@ async function loadPrefs() {
 async function savePrefs(patch) { state.prefs = { ...state.prefs, ...patch }; if (state.uid) await store.put(K("prefs"), state.prefs); }
 const pill = () => isPill(state.me?.medication);
 const stopped = () => state.prefs.medStatus === "stopped";
+// Item 30: the person's units (Settings), defaulting to the phone's region. W/V convert stored lb/oz for the screen.
+const mu = () => ({ ...measureFor(navigator.language), ...(state.prefs?.measure || {}) });
+const WU = () => mu().w, VU = () => mu().v;
+const W = (lb) => toW(lb, WU()), V = (oz) => toV(oz, VU());
+const wIn = (v) => fromW(v, WU());
+const wBad = () => (WU() === "kg" ? "Enter kilograms between 32 and 317." : "Enter pounds between 70 and 700.");
+const glassOz = () => (GLASSES.includes(state.prefs?.glass) ? state.prefs.glass : 8);
 
 // Weights: from the server when it sends them, plus any still on the phone.
 function myWeights() {
@@ -422,7 +429,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
         <div><b>${ic("target")}</b><p><strong>${goal} g of protein a day</strong>About ${proteinPerMeal(goal)} g a meal, a starting point that supports muscle</p></div>
         <div><b>${ic(pill() ? "pill" : "syringe")}</b><p><strong>${pill() ? "Your daily pill" : "Your shot week"}</strong>${pill() ? (waitToEat(med) ? "With the 30-minute timer" : "A quick daily check-in") : "Site rotation and the days that tend to be harder"}</p></div>
         <div><b>${ic("dumbbell")}</b><p><strong>Two strength sessions a week</strong>Tracked on Today</p></div>
-        <div><b>${ic("chart")}</b><p><strong>${gw ? `A trend line to ${gw} lb` : "Your weight trend"}</strong>Then a range to stay in</p></div>
+        <div><b>${ic("chart")}</b><p><strong>${gw ? `A trend line to ${W(gw)} ${WU()}` : "Your weight trend"}</strong>Then a range to stay in</p></div>
       </div>`, "Not now");
     const b = document.createElement("button"); b.className = "big"; b.textContent = "Continue";
     b.onclick = () => { select(); showPaywall(true, 2); }; p1.insertBefore(b, p1.querySelector("[data-close]"));
@@ -690,19 +697,19 @@ function keepPlan() {
     <div class="plan">
       <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It keeps you full and helps keep muscle.</p></div>
       <div><b>2</b><p><strong>Strength twice a week</strong>Strength work helps you keep muscle as you lose weight.</p></div>
-      <div><b>3</b><p><strong>Weigh in weekly${range ? `, and stay between ${range.low} and ${range.high} lb` : ""}</strong>If you drift above it, Sately shows it early, while it's small.</p></div>
+      <div><b>3</b><p><strong>Weigh in weekly${range ? `, and stay between ${W(range.low)} and ${W(range.high)} ${WU()}` : ""}</strong>If you drift above it, Sately shows it early, while it's small.</p></div>
       <div><b>4</b><p><strong>Fiber, water, slow meals</strong>Stop at comfortable, not full. It's what the medicine taught you.</p></div>
     </div>
     <p class="legal">Any change to your medicine is a decision for you and your doctor. Source: Wilding et al., STEP 1 extension, Diabetes Obes Metab 2022.</p>`, "Done");
 }
 function rangeSheet() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), r = keepRange(ws) || { low: "", high: "" };
-  const panel = openSheet(`<h1>Your steady range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about 3 lb either side of their goal.</p>
-    <div class="row"><div><label for="lo">Low (lb)</label><input id="lo" type="number" inputmode="decimal" value="${r.low}"></div><div><label for="hi">High (lb)</label><input id="hi" type="number" inputmode="decimal" value="${r.high}"></div></div>
+  const panel = openSheet(`<h1>Your steady range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about ${WU() === "kg" ? "1.5 kg" : "3 lb"} either side of their goal.</p>
+    <div class="row"><div><label for="lo">Low (${WU()})</label><input id="lo" type="number" inputmode="decimal" step="any" value="${W(r.low)}"></div><div><label for="hi">High (${WU()})</label><input id="hi" type="number" inputmode="decimal" step="any" value="${W(r.high)}"></div></div>
     <button class="big" id="save">Save range</button>`);
   panel.querySelector("#save").onclick = async () => {
-    const low = +panel.querySelector("#lo").value, high = +panel.querySelector("#hi").value;
-    if (!(low >= 70 && high <= 700 && high >= low && high - low <= 30)) return toast("Pick a range in pounds, up to 30 lb wide.");
+    const low = wIn(panel.querySelector("#lo").value), high = wIn(panel.querySelector("#hi").value);
+    if (!(low >= 70 && high <= 700 && high >= low && high - low <= 30.05)) return toast(WU() === "kg" ? "Pick a range in kilograms, up to 13.6 kg wide." : "Pick a range in pounds, up to 30 lb wide.");
     await savePrefs({ keepRange: { low, high } }); closeSheet(); toast("Range saved", "check"); render();
   };
 }
@@ -956,15 +963,16 @@ function setup(step = 1, draft = {}) {
     <label>Where are you with it?</label>${seg("medStatus", STATUS, d.medStatus)}
     <p class="err" id="err" role="alert"></p><button class="big">Continue</button></form>`;
   if (step === 2) html = `<h1>Where are you now?</h1>
-    <p class="muted">In pounds. Your goal weight sets your protein target.</p>
-    <form id="s"><div class="row"><div><label for="weight">Current weight</label><input id="weight" name="weight" type="number" inputmode="decimal" min="70" max="700" value="${esc(d.weight)}" placeholder="212"></div>
-    <div><label for="goalWeight">Goal weight</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" min="70" max="700" value="${esc(d.goalWeight)}" placeholder="170"></div></div>
+    <p class="muted">Your goal weight sets your protein target.</p>
+    <div class="seg wunit" role="radiogroup" aria-label="Weight in">${["lb", "kg"].map((u) => `<button type="button" role="radio" data-wu="${u}" aria-checked="${WU() === u}">${u}</button>`).join("")}</div>
+    <form id="s"><div class="row"><div><label for="weight">Current weight (${WU()})</label><input id="weight" name="weight" type="number" inputmode="decimal" step="any" value="${esc(d.weight ? W(d.weight) : "")}" placeholder="${WU() === "kg" ? "96" : "212"}"></div>
+    <div><label for="goalWeight">Goal weight (${WU()})</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" step="any" value="${esc(d.goalWeight ? W(d.goalWeight) : "")}" placeholder="${WU() === "kg" ? "77" : "170"}"></div></div>
     <p class="err" id="err" role="alert"></p><button class="big">Continue</button><p class="center"><button class="link" type="button" id="skip">Skip for now</button></p></form>`;
   if (step === 3) {
     const sug = proteinFor(d.goalWeight) || d.proteinGoal || 100;
     html = `<h1>Your protein goal</h1>
     <div class="card result"><div class="num">${sug}<small>g a day</small></div>
-    <p class="small muted">${d.goalWeight ? `1.4 g per kg of your ${esc(d.goalWeight)} lb goal, about ${proteinPerMeal(sug)} g a meal.` : "A practical starting point."}</p>
+    <p class="small muted">${d.goalWeight ? `1.4 g per kg of your ${esc(W(d.goalWeight))} ${WU()} goal, about ${proteinPerMeal(sug)} g a meal.` : "A practical starting point."}</p>
     <p class="small muted">On GLP-1 medicines up to a quarter of weight lost can be muscle. Protein and strength work help keep it.</p>
     <button class="link small" type="button" id="how">How this is calculated</button></div>
     <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${sug}" aria-describedby="phelp">
@@ -989,9 +997,9 @@ function setup(step = 1, draft = {}) {
     $("#err").textContent = "";
     if (step === 1) { if (!v.medication) return ($("#err").textContent = "Choose your medicine, or Other."); select(); return setup(2, { ...d, ...v }); }
     if (step === 2) {
-      const w = +v.weight, g = +v.goalWeight;
-      if ((v.weight && !(w >= 70 && w <= 700)) || (v.goalWeight && !(g >= 70 && g <= 700))) return ($("#err").textContent = "Enter pounds between 70 and 700.");
-      select(); return setup(3, { ...d, ...v });
+      const w = wIn(v.weight), g = wIn(v.goalWeight);
+      if ((v.weight && !(w >= 70 && w <= 700)) || (v.goalWeight && !(g >= 70 && g <= 700))) return ($("#err").textContent = wBad());
+      select(); return setup(3, { ...d, weight: v.weight ? w : "", goalWeight: v.goalWeight ? g : "" }); // kept in pounds
     }
     if (step === 3) {
       const pg = Math.round(+v.proteinGoal);
@@ -1007,6 +1015,7 @@ function setup(step = 1, draft = {}) {
     }
   };
   $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
+  document.querySelectorAll("[data-wu]").forEach((b) => (b.onclick = async () => { select(); await savePrefs({ measure: { ...(state.prefs.measure || {}), w: b.dataset.wu } }); setup(2, d); }));
   $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
   $("#allow")?.addEventListener("click", async () => {
     const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
@@ -1376,8 +1385,8 @@ async function today(opts) {
   const pillDays = pill() && shots.length ? Math.max(0, Math.round((new Date(`${state.day}T12:00:00`) - new Date(`${shots[shots.length - 1].day}T12:00:00`)) / 864e5)) : 0;
   const askNow = isToday && !stopped() && !feeling && checkinDue({ pill: pill(), dayOfWeek: week.dayOfWeek, pillDays, gentleBefore: !!state.prefs.gentleBefore });
   const feelLabel = askNow && !pill() ? `Day ${week.dayOfWeek - 1} after your shot. How is your appetite?` : "How is your appetite today?";
-  const drops = Math.max(4, Math.min(12, Math.round(g.water / 8)));
-  const full = Math.min(drops, Math.floor(t.water_oz / 8));
+  const drops = Math.max(4, Math.min(12, Math.round(g.water / glassOz())));
+  const full = Math.min(drops, Math.floor(t.water_oz / glassOz()));
   const lastSite = parseShot(shots[0]?.label).site;
   const strength = hist ? strengthThisWeek(hist.days.map((d) => (d.day === state.day ? { ...d, strength: t.strength } : d)), state.day) : t.strength;
   // Setup checklist (spec 07 A): first meal, shot day (or pill reminder), widget when the app has one.
@@ -1449,7 +1458,7 @@ async function today(opts) {
       <div class="scroller">${mine.map((u, i) => `<button data-usual="${i}">${u.fav ? `<span class="star" aria-label="Pinned">${ic("star-fill")}</span>` : ""}<span class="un">${esc(u.name)}</span><b>${u.protein_g} g</b></button>`).join("")}</div></section>` : "";
   const keepCard = state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0) ? (() => {
     const m = maintainStatus(myWeights(), keepRange(ws));
-    return `<button class="card keep" id="keep" aria-label="Holding steady: open your plan"><div class="weekhead"><b>Holding steady</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${m.over} lb above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
+    return `<button class="card keep" id="keep" aria-label="Holding steady: open your plan"><div class="weekhead"><b>Holding steady</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${W(m.over)} ${WU()} above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
       <p class="small muted">${state.prefs.medStatus === "stopped" ? "Off the medicine, protein, strength and a weekly weigh-in do the work." : state.prefs.medStatus === "tapering" ? "Tapering is the time to lock in the habits." : "You reached your goal. Now the goal is staying here."}</p></button>`;
   })() : "";
   const waiting = state.outbox.length;
@@ -1463,7 +1472,7 @@ async function today(opts) {
       ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(shots).toLowerCase())}.</p>` : ""}
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : ""}
     </div>`;
-  const waterRow = `<div class="goal" data-k="water"><div class="t"><span class="lead">${gentle ? "Fluids" : "Water"} ${Math.round(t.water_oz)} / ${g.water} oz</span><span>${gentle ? "Small sips all day" : `${full} of ${drops} glasses`}</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove 8 ounces of water" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add 8 oz of water">${ic("plus", "sm")}8 oz</button></div></div>`;
+  const waterRow = `<div class="goal" data-k="water"><div class="t"><span class="lead">${gentle ? "Fluids" : "Water"} ${V(t.water_oz)} / ${V(g.water)} ${VU()}</span><span>${gentle ? "Small sips all day" : `${full} of ${drops} glasses`}</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove the last water you added" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add ${VU() === "ml" ? `${V(glassOz())} milliliters` : `${glassOz()} ounces`} of water">${ic("plus", "sm")}${VU() === "ml" ? `${V(glassOz())} ml` : `${glassOz()} oz`}</button></div></div>`;
   const goalsCard = `<div class="card">${gentle ? waterRow : ""}
       <div class="goal" data-k="fiber"><div class="t"><span class="lead">Fiber ${Math.round(t.fiber_g)} / ${g.fiber} g</span><span>${t.fiber_g >= g.fiber ? "Done" : "Beans, berries, chia"}</span></div><div class="meter"><i style="width:${Math.min(100, (t.fiber_g / g.fiber) * 100)}%"></i></div></div>
       ${gentle ? "" : waterRow}
@@ -1546,7 +1555,7 @@ async function today(opts) {
     ${keepCard}
     <div class="duo">
       <button class="tile ${t.strength ? "done" : strMarked ? "marked" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : strMarked ? "Marked" : "Strength"}</b>${t.strength ? `<span class="sub">${esc(strLogs.filter((l) => l.label).map(strengthText).join(", "))}</span>` : strMarked ? `<span class="sub">Add details to count it</span>` : ""}<span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
-      <button class="tile" id="weigh">${ws ? `<b class="big-num">${ws.latest}<small>lb</small></b><b>Weigh in</b><span>${ws.count > 1 && ws.lost ? `${ws.lost > 0 ? "−" : "+"}${Math.abs(ws.lost)} lb since start` : "Weekly is enough"}</span>` : `${ic("scale")}<b>Add your weight</b><span>Weekly is enough</span>`}</button>
+      <button class="tile" id="weigh">${ws ? `<b class="big-num">${W(ws.latest)}<small>${WU()}</small></b><b>Weigh in</b><span>${ws.count > 1 && ws.lost ? `${ws.lost > 0 ? "−" : "+"}${Math.abs(W(ws.lost))} ${WU()} since start` : "Weekly is enough"}</span>` : `${ic("scale")}<b>Add your weight</b><span>Weekly is enough</span>`}</button>
     </div>
     <details class="more"${Object.keys(t.symptoms).some((k) => k !== "nausea" && k !== "no appetite") ? " open" : ""}><summary>Side effects</summary>
       <p class="small muted">Tap to rate: once mild, twice moderate, three times severe.</p>
@@ -1573,7 +1582,7 @@ async function today(opts) {
   $("#meetx")?.addEventListener("click", () => { savePrefs({ metCoach: Date.now() }); $(".meet")?.remove(); });
   $("#strength").onclick = () => toggleStrength(logs);
   $("#weigh").onclick = weighIn;
-  $("#water-more").onclick = () => addLogNow({ kind: "water", amount: 8 }, (r) => repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added"), "/logs"));
+  $("#water-more").onclick = () => { const gl = glassOz(); addLogNow({ kind: "water", amount: gl }, (r) => repeatSaved(r, "water", gl, (oz) => (oz > gl ? `${V(oz)} ${VU()} added` : "Water added"), "/logs")); };
   maybeSurvey(isToday);
   $("#water-less").onclick = () => removeLogs(logs.filter((l) => l.kind === "water").slice(-1));
   document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(easyList[+b.dataset.easy])));
@@ -1879,13 +1888,13 @@ function weighIn() {
   const forDay = state.tab === "today" ? state.day : localDay();
   const panel = openSheet(`<h1>Weigh in${forDay !== localDay() ? ` for ${esc(dayTitle(forDay).toLowerCase() === "yesterday" ? "yesterday" : dayTitle(forDay))}` : ""}</h1>
     <p class="muted">Same time, same scale. The trend matters more than one day.</p>
-    <div class="row"><div><label for="lb">Weight (lb)</label><input id="lb" type="number" inputmode="decimal" min="70" max="700" value="${ws ? ws.latest : ""}"></div>
+    <div class="row"><div><label for="lb">Weight (${WU()})</label><input id="lb" type="number" inputmode="decimal" step="any" value="${ws ? W(ws.latest) : ""}"></div>
     <div><label for="waist">Waist (in, optional)</label><input id="waist" type="number" inputmode="decimal" min="15" max="90"></div></div>
     <div class="actions"><button class="big" id="save">Save</button></div>`, "Cancel");
   panel.querySelector("#lb").focus();
   panel.querySelector("#save").onclick = guard(async () => {
-    const lb = +panel.querySelector("#lb").value, waist = +panel.querySelector("#waist").value;
-    if (!(lb >= 70 && lb <= 700)) return fail("Enter pounds between 70 and 700.");
+    const lb = wIn(panel.querySelector("#lb").value), waist = +panel.querySelector("#waist").value;
+    if (!(lb >= 70 && lb <= 700)) return fail(wBad());
     try {
       const [r] = await Promise.all([send("/logs", { day: forDay, kind: "weight", amount: Math.round(lb * 10) / 10 }),
         waist >= 15 && waist <= 90 ? send("/logs", { day: forDay, kind: "waist", amount: Math.round(waist * 10) / 10 }) : null]);
@@ -1893,7 +1902,7 @@ function weighIn() {
       await loadMe().catch(() => {});
       closeSheet(); tap();
       const now = weightStats(myWeights(), state.prefs.goalWeight);
-      saved(r, now && now.count > 1 && now.lost > 0 ? `Saved. Down ${now.lost} lb since you started.` : "Saved", undoOf("/logs", r));
+      saved(r, now && now.count > 1 && now.lost > 0 ? `Saved. Down ${W(now.lost)} ${WU()} since you started.` : "Saved", undoOf("/logs", r));
       render();
     } catch (e) { fail(e.message); }
   });
@@ -2712,10 +2721,10 @@ function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
   const area = `${d} L${X(x1).toFixed(1)} ${h - 20} L${X(x0).toFixed(1)} ${h - 20} Z`;
   const last = points[points.length - 1];
   const dl = (x) => shortDate(new Date(x).toISOString().slice(0, 10));
-  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Weight trend from ${points[0].y} to ${last.y} lb">
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Weight trend from ${points[0].y} to ${last.y} ${WU()}">
     <path class="area" d="${area}"/>
     ${near ? `<line class="goal-line" x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}"/><text x="${w - 8}" y="${Math.max(12, Y(goal) - 6)}" text-anchor="end" class="lbl">Goal ${goal}</text>`
-      : goal ? `<text x="${w - 8}" y="12" text-anchor="end" class="lbl">Goal ${goal} lb</text>` : ""}
+      : goal ? `<text x="${w - 8}" y="12" text-anchor="end" class="lbl">Goal ${goal} ${WU()}</text>` : ""}
     <path class="line" d="${d}"/>
     <circle class="dot" cx="${X(last.x)}" cy="${Y(last.y)}" r="4"/>
     <text x="8" y="${h - 4}" class="lbl">${dl(points[0].x)}</text><text x="${w - 8}" y="${h - 4}" text-anchor="end" class="lbl">${dl(last.x)}</text></svg>`;
@@ -2791,11 +2800,11 @@ async function progress() {
   const miles = BADGES.slice().sort((x, y) => Number(got.has(y[0])) - Number(got.has(x[0])));
   screen.innerHTML = `<h1>Progress</h1>
     <div class="card">
-      ${ws ? `<div class="stat"><div><div class="big-num">${ws.count > 1 ? `${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(ws.lost)}` : ws.latest}<small>lb</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${ws.perWeek} lb a week` : ""}` : "Starting weight. Weigh in weekly."}</p></div>
+      ${ws ? `<div class="stat"><div><div class="big-num">${ws.count > 1 ? `${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(W(ws.lost))}` : W(ws.latest)}<small>${WU()}</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${W(ws.perWeek)} ${WU()} a week` : ""}` : "Starting weight. Weigh in weekly."}</p></div>
         <button class="small" id="weigh">Weigh in</button></div>
-        ${lineChart(weights.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: w.lb })), { goal: state.prefs.goalWeight })}
-        ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${ws.toGo} lb to your ${state.prefs.goalWeight} lb goal.` : "You reached your goal weight."}</p>` : ""}
-        ${ws.regain && !keep ? `<p class="hint">${ic("info")}<span>Up a little from your low of ${ws.lowest} lb. Common when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</span></p>` : ""}`
+        ${lineChart(weights.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: W(w.lb) })), { goal: W(state.prefs.goalWeight) })}
+        ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${W(ws.toGo)} ${WU()} to your ${W(state.prefs.goalWeight)} ${WU()} goal.` : "You reached your goal weight."}</p>` : ""}
+        ${ws.regain && !keep ? `<p class="hint">${ic("info")}<span>Up a little from your low of ${W(ws.lowest)} ${WU()}. Common when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</span></p>` : ""}`
       : `<div class="weekhead"><b>Weight</b></div><div class="empty">${ic("scale")}Weigh in once a week. Your trend shows up here, smoothed so one day never worries you.</div><div class="center"><button class="small" id="weigh">Weigh in</button></div>`}
     </div>
     ${fewDays ? startCard : `<div class="card"><div class="weekhead"><b>Protein goal, last 4 weeks</b>${streak ? `<span class="pill">${streak}-day streak</span>` : `<span class="pill neutral">${hits28} of 28 days</span>`}</div>
@@ -2806,8 +2815,8 @@ async function progress() {
       <div class="milestones">${miles.map(([id, name, how, icon]) => `<div class="milestone ${got.has(id) ? "on" : ""}">${ic(milestoneIcon(id, icon))}<div><b>${esc(name)}</b><span>${got.has(id) ? (earned[id] ? `Earned ${shortDate(earned[id])}` : "Earned") : esc(how)}</span></div></div>`).join("")}</div>
     </div>
     ${photosCard()}
-    ${keep ? `<div class="card"><div class="weekhead"><b>Holding steady</b><button class="link small" id="range">${range ? `${range.low}–${range.high} lb` : "Set range"}</button></div>
-      ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${ms.over} lb above your range` : "Below your range"}</b></p>
+    ${keep ? `<div class="card"><div class="weekhead"><b>Holding steady</b><button class="link small" id="range">${range ? `${W(range.low)}–${W(range.high)} ${WU()}` : "Set range"}</button></div>
+      ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${W(ms.over)} ${WU()} above your range` : "Below your range"}</b></p>
       <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
       ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
       <div class="actions"><button class="ghost" id="plan">My plan to hold steady</button></div></div>` : ""}
@@ -2927,7 +2936,7 @@ function addProgressPhoto() {
 
 async function viewPhoto(id) {
   const p = (state.prefs.photos || []).find((x) => x.id === id); if (!p) return;
-  const panel = openSheet(`<h1>${esc(photoDay(p.day))}</h1>${p.lb ? `<p class="muted">${p.lb} lb that day</p>` : ""}
+  const panel = openSheet(`<h1>${esc(photoDay(p.day))}</h1>${p.lb ? `<p class="muted">${W(p.lb)} ${WU()} that day</p>` : ""}
     <img class="photo-big" alt="Progress photo"><button class="danger" id="delph">Delete photo</button>`);
   const src = await photoFiles.load(id); if (src) panel.querySelector("img").src = src;
   const del = panel.querySelector("#delph");
@@ -2953,7 +2962,7 @@ async function comparePhotos() {
   const load = async () => {
     const a = list[+pa.value], b = list[+pb.value];
     const p2 = photoPair([a, b].sort((x, y) => (x.day < y.day ? -1 : 1)));
-    panel.querySelector("#cmpnote").textContent = p2 ? `${p2.days ? `${p2.days} day${p2.days === 1 ? "" : "s"} apart` : "Same day"}${p2.lost > 0 ? ` · ${p2.lost} lb down` : ""}. Slide to see the change.` : "Pick two photos.";
+    panel.querySelector("#cmpnote").textContent = p2 ? `${p2.days ? `${p2.days} day${p2.days === 1 ? "" : "s"} apart` : "Same day"}${p2.lost > 0 ? ` · ${W(p2.lost)} ${WU()} down` : ""}. Slide to see the change.` : "Pick two photos.";
     const [sa, sb] = await Promise.all([photoFiles.load(a.id), photoFiles.load(b.id)]);
     if (sa) panel.querySelector("#ca").src = sa; if (sb) cb.src = sb;
   };
@@ -3167,7 +3176,7 @@ function drawWeekCard(w, withWeight) {
   x.font = `400 40px ${F}`; x.fillText(w.dates, L, 268);
   const stats = [[`${w.hit}/7`, "protein days"], [String(w.strength), `strength session${w.strength === 1 ? "" : "s"}`]];
   // Weight direction only when the person turns it on: never a hidden hint, never an arrow that reads as good news.
-  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(w.change)} lb`, "weight this week"]);
+  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(W(w.change))} ${WU()}`, "weight this week"]);
   const gap = stats.length > 3 ? 270 : 330;
   stats.forEach(([v, l], i) => {
     const y = 560 + i * gap; let px = 168;
@@ -3248,14 +3257,14 @@ function settings() {
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";
   screen.innerHTML = `<h1>You</h1>
     <section class="you-hero"><div class="who"><b>${esc(me.name || "You")}</b><span>${esc(medLine(me, pr))}</span></div>
-      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${pr.goalWeight} lb` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>on your plan</small></div></div>
+      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>on your plan</small></div></div>
       <button class="edit" id="plan">Edit plan</button></section>
     <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>
       ${ln("notes", "file", "Monday notes", noteDay)}</section>
     <div class="pro-strip"><div class="grow1"><b>${esc(pro[0])}</b><span>${esc(pro[1])}</span></div><button id="sub">${a.subscribed && CFG.rcKey ? "Manage" : "See Pro"}</button></div>
     <p class="y-label">Settings</p>
-    <section class="y-card y-list">${ln("rem", "bell", "Reminders", remOn ? `${remOn} on` : "Off")}${ln("hk", "heart", "Apple Health", pr.health ? "Connected" : "Off")}${ln("ai", "shield", "AI and privacy")}${ln("acct", "person", "Account")}${ln("help", "message", "Help and feedback")}</section>
+    <section class="y-card y-list">${ln("rem", "bell", "Reminders", remOn ? `${remOn} on` : "Off")}${ln("units", "scale", "Units", `${WU()}, ${VU()}`)}${ln("hk", "heart", "Apple Health", pr.health ? "Connected" : "Off")}${ln("ai", "shield", "AI and privacy")}${ln("acct", "person", "Account")}${ln("help", "message", "Help and feedback")}</section>
     <div class="you-foot"><svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg>${CFG.version ? `<span>Version ${esc(CFG.version)}</span>` : ""}
       <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.</p></div>`;
   $("#plan").onclick = planSheet;
@@ -3263,6 +3272,7 @@ function settings() {
   $("#notes").onclick = notesSheet;
   $("#sub").onclick = () => (a.subscribed && CFG.rcKey ? (location.href = "itms-apps://apps.apple.com/account/subscriptions") : showPaywall());
   $("#rem").onclick = remindersSheet;
+  $("#units").onclick = unitsSheet;
   $("#hk").onclick = healthSheet;
   $("#ai").onclick = aiSheet;
   $("#acct").onclick = accountSheet;
@@ -3270,19 +3280,39 @@ function settings() {
   if (!state.coach) loadCoach().then((cc) => { if (cc && state.tab === "settings") settings(); });
   if (state.note === undefined) loadNote().then((n) => { if (n && state.tab === "settings") settings(); });
 }
+// Items 30 + 34: weight in lb or kg, water in oz or ml, and the glass the water + button adds. Saved on the tap.
+function unitsSheet() {
+  const glassL = (oz) => (VU() === "ml" ? `${V(oz)} ml` : `${oz} oz`);
+  const segU = (key, opts, cur) => `<div class="seg units-set" role="radiogroup" data-key="${key}">${opts.map(([v, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${String(v) === String(cur)}">${l}</button>`).join("")}</div>`;
+  const draw = () => `<div class="grab"></div><h1>Units</h1>
+    <label>Weight</label>${segU("w", [["lb", "Pounds (lb)"], ["kg", "Kilograms (kg)"]], WU())}
+    <label>Water</label>${segU("v", [["oz", "Ounces (oz)"], ["ml", "Milliliters (ml)"]], VU())}
+    <label>Your glass</label>${segU("glass", GLASSES.map((g) => [g, glassL(g)]), glassOz())}
+    <p class="small muted">The water + button adds one glass. Sately keeps your history the same whichever you pick.</p>`;
+  const panel = openSheet(draw().replace('<div class="grab"></div>', ""), "Done");
+  const wire = () => panel.querySelectorAll(".units-set [data-v]").forEach((b) => (b.onclick = async () => {
+    const key = b.parentElement.dataset.key; select();
+    if (key === "glass") await savePrefs({ glass: Number(b.dataset.v) });
+    else await savePrefs({ measure: { ...(state.prefs.measure || {}), [key]: b.dataset.v } });
+    panel.querySelectorAll(".units-set").forEach((g) => g.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.v === String({ w: WU(), v: VU(), glass: glassOz() }[g.dataset.key])))));
+    panel.querySelectorAll('.units-set[data-key="glass"] [data-v]').forEach((x) => (x.textContent = glassL(Number(x.dataset.v))));
+    const row = $("#units .val"); if (row) row.textContent = `${WU()}, ${VU()}`;
+  }));
+  wire();
+}
 function planSheet() {
   const me = state.me, pr = state.prefs;
   const panel = openSheet(`<h1>Your plan</h1><form id="g">
       <label for="medication">Your GLP-1 medicine</label>${medSelect(me.medication)}
       <label>Where are you with it?</label>${seg("medStatus", STATUS, pr.medStatus)}
       ${pill() ? "" : `<button type="button" class="toggle" id="sched"><span>Dose schedule<small id="sched-l">${esc(scheduleLabel(pr.schedule))}</small></span>${ic("chevron-right", "chev")}</button>`}
-      <div class="row"><div><label for="goalWeight">Goal weight (lb)</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" min="70" max="700" value="${pr.goalWeight ?? ""}"></div>
+      <div class="row"><div><label for="goalWeight">Goal weight (${WU()})</label><input id="goalWeight" name="goalWeight" type="number" inputmode="decimal" step="any" value="${pr.goalWeight != null ? W(pr.goalWeight) : ""}"></div>
       <div><label for="proteinGoal">Protein (g a day)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${me.proteinGoal}"></div></div>
       <p class="small muted"><span id="psug"></span> <button class="link small" type="button" id="how">How</button></p>
       <div class="row"><div><label for="fiberGoal">Fiber (g a day)</label><input id="fiberGoal" name="fiberGoal" type="number" inputmode="numeric" min="5" max="80" value="${me.fiberGoal}"></div>
-      <div><label for="waterGoal">Water (oz a day)</label><input id="waterGoal" name="waterGoal" type="number" inputmode="numeric" min="16" max="200" value="${me.waterGoal}"></div></div>
+      <div><label for="waterGoal">Water (${VU()} a day)</label><input id="waterGoal" name="waterGoal" type="number" inputmode="numeric" value="${V(me.waterGoal)}"></div></div>
       <p class="err" id="err" role="alert"></p></form>`, "Close", { bar: true, save: "g" });
-  const gw = panel.querySelector("#goalWeight"), sug = () => { const s = proteinFor(gw.value); panel.querySelector("#psug").textContent = s ? `Suggested: ${s} g for a ${gw.value} lb goal.` : ""; };
+  const gw = panel.querySelector("#goalWeight"), sug = () => { const s = proteinFor(wIn(gw.value)); panel.querySelector("#psug").textContent = s ? `Suggested: ${s} g for a ${gw.value} ${WU()} goal.` : ""; };
   gw.oninput = sug; sug();
   const form = panel.querySelector("#g");
   form.addEventListener("input", () => (panel.dataset.dirty = "1"));
@@ -3293,9 +3323,10 @@ function planSheet() {
   form.onsubmit = guard(async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(form).entries());
-    const goalWeight = f.goalWeight ? +f.goalWeight : null;
+    const goalWeight = f.goalWeight ? wIn(f.goalWeight) : null;
+    if (goalWeight != null && !(goalWeight >= 70 && goalWeight <= 700)) { panel.querySelector("#err").textContent = wBad(); return; }
     try {
-      await api("/me", { method: "PUT", body: { name: me.name, medication: f.medication, proteinGoal: +f.proteinGoal, fiberGoal: +f.fiberGoal, waterGoal: +f.waterGoal, goalWeight, medStatus: f.medStatus } });
+      await api("/me", { method: "PUT", body: { name: me.name, medication: f.medication, proteinGoal: +f.proteinGoal, fiberGoal: +f.fiberGoal, waterGoal: Math.max(16, Math.min(200, fromV(f.waterGoal, VU()))), goalWeight, medStatus: f.medStatus } });
       await savePrefs({ goalWeight, medStatus: f.medStatus });
       await loadMe(); state.hist = null; scheduleReminders(); closeSheet(true); toast("Saved", "check"); settings();
     } catch (err) { panel.querySelector("#err").textContent = err.message; }
