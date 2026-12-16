@@ -20,7 +20,7 @@ const P = DEMO ? window.DEMO_P : native ? {
   Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
   LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: plugin("Health"), Filesystem: plugin("Filesystem"),
   Barcode: plugin("CapacitorBarcodeScanner"), KeepAwake: plugin("KeepAwake"), InAppReview: plugin("InAppReview"),
-  Speech: plugin("SpeechRecognition"), Apple: plugin("SignInWithApple"),
+  Speech: plugin("SpeechRecognition"), Apple: plugin("SignInWithApple"), Keyboard: plugin("Keyboard"),
 } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
@@ -1043,16 +1043,27 @@ function fabShow() {
 // never open first, because many people want to scan or type instead.
 $("#fab-log").addEventListener("contextmenu", (e) => e.preventDefault());
 $("#fab-log").onclick = () => { if ($("#fab-log").classList.contains("in")) { tap(); snapMeal(); } };
-// Coach message box: the composer moves when the keyboard is really up (the visible viewport shrinks), to sit 8 px
-// above it, instead of jumping on focus before the keyboard rises (his 1.1.0 review: "it glitches out").
+// Coach message box: while the keyboard is up the tab bar steps aside and the composer sits 8 px above the keyboard.
+// On the phone the native keyboard events give the real height (his 1.1.0 build: in the app the visible viewport
+// is scrolled, not shrunk, so the old viewport maths saw no keyboard and the tab bar stayed above it). In a browser
+// the visual viewport stands in. Nothing moves on focus alone, before a keyboard rises (his "it glitches out").
+let nativeKb = 0;
 function fitCoachKb() {
   const root = document.documentElement, v = window.visualViewport;
-  const kb = v ? Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)) : 0;
-  const on = kb > 80 && document.activeElement?.id === "cmsg";
+  const covered = nativeKb || (v ? Math.max(0, Math.round(window.innerHeight - v.height)) : 0); // how much a keyboard covers
+  const on = covered > 80 && document.activeElement?.id === "cmsg";
+  // Where the composer must sit, from the bottom of the layout: the native height, or what the visible area leaves.
+  const lift = nativeKb || (v ? Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)) : 0);
   root.classList.toggle("kb-coach", on);
-  if (on) root.style.setProperty("--kb", kb + "px"); else root.style.removeProperty("--kb");
+  if (on) root.style.setProperty("--kb", lift + "px"); else root.style.removeProperty("--kb");
 }
 window.visualViewport?.addEventListener("resize", fitCoachKb); window.visualViewport?.addEventListener("scroll", fitCoachKb);
+if (P.Keyboard) {
+  // The dark "< > Done" bar iOS puts over the keyboard for web fields: the black line he saw over the Coach box.
+  P.Keyboard.setAccessoryBarVisible?.({ isVisible: false })?.catch?.(() => {});
+  P.Keyboard.addListener?.("keyboardWillShow", (info) => { nativeKb = Math.round(info?.keyboardHeight || 0); fitCoachKb(); });
+  P.Keyboard.addListener?.("keyboardWillHide", () => { nativeKb = 0; fitCoachKb(); });
+}
 document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
 document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); fitCoachKb(); }, 50); });
 // Largest accessibility text sizes: tiles stack and tabs go icon-only (spec 10 §6).

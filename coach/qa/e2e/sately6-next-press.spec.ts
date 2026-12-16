@@ -85,3 +85,20 @@ test("barcode: Log it closes the sheet on the tap and the meal shows while the s
   await expect(UI.mealsList(page)).toContainText("30 g protein");
   await page.unroute("**/api/meals");
 });
+
+test("Coach typing on the phone: the native keyboard hides the tab bar, the box sits just above it, and the dark Done bar is off", async ({ app: page }) => {
+  // His find on build 2612162129: in the app the tab bar stayed above the keyboard with a black line over the box.
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.locator('#tabs [data-tab="coach"]').click();
+  await page.locator("#cmsg").focus();
+  expect(await page.evaluate(() => (window as any).__qa.calls.some((c: any) => c.plugin === "Keyboard" && c.method === "setAccessoryBarVisible" && c.args?.isVisible === false))).toBe(true);
+  await expect(page.locator("#tabs")).toBeVisible(); // focus alone moves nothing
+  await page.evaluate(() => (window as any).__qa.keyboardShow(336));
+  await expect(page.locator("html")).toHaveClass(/kb-coach/);
+  await expect(page.locator("#tabs")).toBeHidden();
+  const gap = await page.evaluate(() => window.innerHeight - 336 - (document.querySelector("#cmp") as HTMLElement).getBoundingClientRect().bottom);
+  expect(Math.round(gap), "composer 8 px above the keyboard").toBe(8);
+  await page.evaluate(() => (window as any).__qa.keyboardHide());
+  await expect(page.locator("html")).not.toHaveClass(/kb-coach/);
+  await expect(page.locator("#tabs")).toBeVisible();
+});
