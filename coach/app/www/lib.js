@@ -837,7 +837,7 @@ export const BIG_MEAL_PROTEIN = 80;
 export const bigMeal = (protein) => Number(protein) > BIG_MEAL_PROTEIN;
 /** Where a meal came from, shown in small grey under it. AI sources say so. */
 export function sourceLabel(src) {
-  return ({ photo: "Photo · AI", library: "Library · AI", text: "Described · AI", coach: "Coach · AI", barcode: "Barcode", entered: "Entered", quick: "Quick add", usual: "Usual" })[src] || "";
+  return ({ photo: "Photo · AI", library: "Library · AI", text: "Described · AI", coach: "Coach · AI", barcode: "Barcode", search: "Food search", label: "Label", entered: "Entered", quick: "Quick add", usual: "Usual" })[src] || "";
 }
 /** First open of the Coach tab vs a conversation: what the header shows. Pure for tests. */
 export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.length > 0;

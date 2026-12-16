@@ -2168,7 +2168,7 @@ const AI_TAG = `<span class="ai-tag">AI</span>`;
 const logRow = (id, icon, label, ai) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ai ? AI_TAG : ""}${ic("chevron-right", "chev")}</button>`;
 async function snapMeal() {
   const panel = openSheet(`<h1>Log a meal</h1>
-    <div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("num", "hash", "Enter numbers")}</div>
+    <div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("find", "search", "Search foods")}${logRow("num", "hash", "Enter numbers")}</div>
     <p class="muted log-foot">AI gives an estimate. You can adjust any meal after.</p>`, "Close", { bar: true });
   const gated = (fn) => async () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals")); if (await aiConsent()) fn(); };
   const photo = (src) => async () => {
@@ -2179,8 +2179,43 @@ async function snapMeal() {
   panel.querySelector("#lib").onclick = gated(photo("photos"));
   panel.querySelector("#bar").onclick = () => { closeSheet(); scanFood(); };
   panel.querySelector("#num").onclick = () => { closeSheet(); enterNumbers(); };
+  panel.querySelector("#find").onclick = () => { closeSheet(); setTimeout(foodSearch, 300); };
   // "Describe a meal" opens Coach with the composer focused (log by talking).
   panel.querySelector("#desc").onclick = () => { closeSheet(); openCoach({ focus: true }); };
+}
+
+// Item 29: typed food search (USDA FoodData Central branded foods, through the server). Free: no AI, no check
+// used. A result opens the same sheet as a scanned barcode (amounts in g, oz, ml, cup or servings).
+async function foodSearch() {
+  const panel = openSheet(`<h1>Search foods</h1>
+    <label class="search-in">${ic("search", "sm")}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="80" placeholder="Brand and food, like Fairlife shake" aria-label="Search foods"></label>
+    <div id="fres" aria-live="polite"></div>
+    <p class="small muted center">Packaged foods from USDA FoodData Central. Not AI. For a home-cooked meal, describe it instead.</p>`, "Cancel");
+  const inp = panel.querySelector("#fq"), out = panel.querySelector("#fres");
+  let seq = 0, wait = null, found = [];
+  const none = (h, t, why) => { out.innerHTML = `<div class="empty small"><b>${h}</b><span>${t}</span></div><div class="actions">${why === "off" ? `<button class="big" id="f-bar">Scan the barcode</button>` : ""}<button class="ghost" id="f-num">Enter from the label</button></div>`;
+    out.querySelector("#f-bar")?.addEventListener("click", () => { closeSheet(); scanFood(); });
+    out.querySelector("#f-num").onclick = () => { closeSheet(); setTimeout(() => enterNumbers(), 300); }; };
+  const run = async () => {
+    const words = inp.value.trim(), me = ++seq;
+    if (words.length < 2) { out.innerHTML = ""; return; }
+    out.innerHTML = `<p class="small muted center">Searching</p>`;
+    try {
+      const r = await api(`/food/search?q=${encodeURIComponent(words)}`);
+      if (me !== seq || !panel.isConnected) return;
+      found = (r?.products || []).filter((p) => offFood(p).per);
+      if (!found.length) return none("Nothing found", "Try the brand name, or fewer words.", "miss");
+      out.innerHTML = `<ul class="food-list">${found.map((p, i) => { const f = offFood(p); return `<li><button type="button" class="food-row" data-f="${i}"><span><b>${esc(f.name)}</b><small>${esc([p.brands, `${f.protein_g} g protein · ${f.per}`].filter(Boolean).join(" · "))}</small></span>${ic("chevron-right", "sm")}</button></li>`; }).join("")}</ul>`;
+      out.querySelectorAll("[data-f]").forEach((b) => { b.onclick = () => { const p = found[Number(b.dataset.f)]; select(); inp.blur(); productSheet(panel, p, `fdc:${p.fdc_id || p.code}`, "search"); }; });
+    } catch (e) {
+      if (me !== seq || !panel.isConnected) return;
+      if (e.offline) return none("No connection", "Search needs the internet. You can enter the numbers from the label.", "offline");
+      none("Food search isn't available right now", "Scan the barcode, or enter the numbers from the label.", "off");
+    }
+  };
+  inp.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 350); };
+  inp.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(wait); run(); inp.blur(); } };
+  setTimeout(() => inp.focus(), 50);
 }
 
 // Barcode → Open Food Facts → numbers. Free: no AI, no free check used.
@@ -2229,6 +2264,11 @@ async function lookupBarcode(code) {
     prod = { product_name: mine.name, serving_size: "", nutriments: { proteins_serving: mine.protein_g, fiber_serving: mine.fiber_g, "energy-kcal_serving": mine.calories } };
     food = offFood(prod); offline = false;
   }
+  // Item 28: USDA FoodData Central branded foods, through the server, when Open Food Facts has none.
+  // Until the server has its key it answers 503, which is the same as a miss.
+  if ((!food || !food.name || !food.per) && !offline) {
+    try { const r = await api(`/food/barcode?code=${encodeURIComponent(code)}`); if (r?.found && r.product) { prod = r.product; food = offFood(prod); } } catch { /* a miss */ }
+  }
   if ($("#sheet").hidden || !panel.isConnected) return; // closed while it looked
   if (!food || !food.name || !food.per) {
     panel.innerHTML = `<div class="grab"></div>${offline ? `<h1>No connection</h1><p class="muted">Sately couldn't reach the food database. Try again when you're online, or describe it instead.</p>` : `<h1>Not in the food database yet</h1><p class="muted">Copy one serving from the package label and Sately remembers it for this barcode. Or describe it and Sately works out the numbers.</p>`}
@@ -2237,7 +2277,13 @@ async function lookupBarcode(code) {
     panel.querySelector("#labelit")?.addEventListener("click", () => { closeSheet(); setTimeout(() => enterNumbers({ barcode: code }), 300); });
     return;
   }
+  productSheet(panel, prod, code, "barcode");
+}
+/** A packaged food's sheet: amount (servings or g/oz/ml/cup), its label numbers, Log it. Used by a barcode scan
+ *  (key = the barcode) and by typed food search (key = the product), source "barcode" or "search". */
+function productSheet(panel, prod, code, source) {
   let n = 1;
+  const usda = prod?.source === "USDA FoodData Central";
   const cid = crypto.randomUUID?.() || `b-${Date.now()}`; // one id per sheet: a retry never logs twice
   // Item 27: servings, or weigh/measure it (g, oz, ml, fl oz, cup). The last unit and amount used for this barcode come back.
   const uinfo = offUnits(prod), mem = (state.prefs.units || {})[code];
@@ -2263,7 +2309,7 @@ async function lookupBarcode(code) {
       ${units}${amountRow}
       <div id="nums">${numsHtml(f, lab, notes)}</div>
       <div class="actions"><button class="big" id="log">Log it</button></div>
-      <p class="small muted center">From the package label, via Open Food Facts. Not AI. Check the label if it looks off.</p><button data-close>Cancel</button>`;
+      <p class="small muted center">From the package label, via ${usda ? "USDA FoodData Central" : "Open Food Facts"}. Not AI. Check the label if it looks off.</p><button data-close>Cancel</button>`;
     const fits = (k) => { const x = offFood(prod, k); return x.protein_g <= 300 && x.fiber_g <= 100 && x.calories <= 5000; };
     panel.querySelectorAll(".units [data-u]").forEach((b) => (b.onclick = () => {
       if (b.dataset.u === unit) return;
@@ -2298,7 +2344,7 @@ async function lookupBarcode(code) {
       // Closes on the tap and shows on Today at once; the save runs behind it (his 1.1.0 review, like usuals).
       logTap(m.protein_g); closeSheet(true); afterLog();
       try {
-        const r = await addMealNow(m, { source: "barcode", client_id: cid });
+        const r = await addMealNow(m, { source, client_id: cid });
         await savePrefs({ book: remember(state.prefs.book, m) });
         saved(r, `${m.name}, ${m.protein_g} g protein`, undoOf("/meals", [r]));
       } catch (e) { if (!e.quiet) fail(e.message); }

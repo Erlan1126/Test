@@ -20,7 +20,7 @@ const Body = z.object({
   client_id: z.string().optional(),
   quick: z.object({ name: z.string().trim().min(1).max(80), protein_g: z.number().min(0).max(300), fiber_g: z.number().min(0).max(100), calories: z.number().int().min(0).max(5000) }).optional(),
   // Where a no-AI meal came from, shown in small grey on the meal (spec 16): one-tap food, a usual, barcode or typed numbers.
-  source: z.enum(["quick", "usual", "barcode", "entered", "label"]).default("quick"),
+  source: z.enum(["quick", "usual", "barcode", "entered", "label", "search"]).default("quick"),
 }).refine((b) => b.image || b.text || b.quick, "Add a photo or describe the meal.");
 
 export const maxDuration = 60;
