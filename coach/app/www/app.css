@@ -2007,3 +2007,38 @@ html.sea-on .panel .pw-cta,html.tab-art .panel .pw-cta{background:var(--surface)
 .nu-dose-h b{font-size:var(--t-body)}
 .vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .nu-check .what b{font-size:inherit;margin:0}
+
+/* 49 (Design, Dec 16, from his 1.1.0 review; approved "Ok" 18:54 UTC).
+   A. Coach bottom: no cream/dark slab behind "Ask your AI coach". The chat fade melts into the sea tone (the same tone as
+      the tab bar fade), so the composer's glass sits on water, not on a band of page colour.
+   B. One press language for glass: a pressed control brightens a little and settles in (scale .97), like light on glass.
+      No grey or ink block swaps in over the sea. Solid ink buttons keep their solid look and lift a touch. */
+
+/* A. Coach bottom */
+html.tab-coach .coach-fade{background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--sk1) 80%,var(--bg)) 85%)!important}
+@media (prefers-color-scheme:dark){html.tab-coach .coach-fade{background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--sk2) 50%,var(--bg)) 85%)!important}}
+html.tab-coach #scene-band .sand,html.tab-coach #scene-band .foam{display:none}
+html.tab-coach .composer{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 18px rgba(30,50,80,.10)!important}
+@media (prefers-color-scheme:dark){html.tab-coach .composer{box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 6px 18px rgba(0,0,0,.28)!important}}
+
+/* B. Press on glass: light, not a colour block */
+html.sea-on{--glow:rgba(255,255,255,.34);--tabglow:rgba(30,50,80,.10)}
+@media (prefers-color-scheme:dark){html.sea-on{--glow:rgba(255,255,255,.10);--tabglow:rgba(255,255,255,.12)}}
+html.sea-on button.ghost,html.sea-on button.small:not(.primary),html.sea-on button.icon,html.sea-on button.round,html.sea-on .chip:not(.on):not([aria-pressed=true]),html.sea-on .seg button,html.sea-on .daybar button,html.sea-on .nu-doses button:not([aria-checked=true]){--press-bg:var(--fill)}
+html.sea-on .tile,html.sea-on .list>button,html.sea-on button.card,html.sea-on .suggest button,html.sea-on .plan-opt,html.sea-on .easy .scroller button{--press-bg:transparent}
+html.sea-on :is(button.ghost,button.small:not(.primary),button.icon,button.round,.chip:not(.on):not([aria-pressed=true]),.seg button:not([aria-pressed=true]):not([aria-checked=true]),.daybar button,.nu-doses button:not([aria-checked=true])).is-pressed.is-pressed.is-pressed{background-image:linear-gradient(var(--glow),var(--glow))}
+html.sea-on .tile.is-pressed,html.sea-on .list>button.is-pressed,html.sea-on button.card.is-pressed,html.sea-on .suggest button.is-pressed{--press-scale:.985}
+/* solid ink buttons (Log shot, Save, Start) lift instead of greying */
+html.sea-on button.big.is-pressed.is-pressed.is-pressed,html.sea-on button.primary.is-pressed.is-pressed.is-pressed,html.sea-on .send.is-pressed.is-pressed.is-pressed,html.sea-on button.edit.is-pressed.is-pressed.is-pressed,html.sea-on .nu-doses button[aria-checked=true].is-pressed.is-pressed.is-pressed{
+  background-color:color-mix(in srgb,var(--primary) 86%,var(--on-primary))!important}
+/* tab bar: the item glows inside the glass bar; the selected pill never flashes grey */
+html.sea-on nav#tabs button.is-pressed.is-pressed.is-pressed{background-color:transparent!important;background-image:radial-gradient(closest-side,var(--tabglow),transparent)!important;transform:scale(.96)}
+html.sea-on nav#tabs button.on.is-pressed.is-pressed.is-pressed{background-color:rgba(255,255,255,.72)!important;background-image:none!important}
+@media (prefers-color-scheme:dark){html.sea-on nav#tabs button.on.is-pressed.is-pressed.is-pressed{background-color:rgba(255,255,255,.20)!important}}
+/* selected segment / chips keep their own colour and just settle */
+html.sea-on .seg button.is-pressed.is-pressed.is-pressed{background-image:linear-gradient(var(--glow),var(--glow));transform:scale(.97)}
+/* glass rows and cards (background is fixed with !important, so the old press showed nothing): light comes up inside the glass */
+html.sea-on :is(.suggest button,button.card,.list>button,.tile,.plan-opt,.easy .scroller button,.y-card button).is-pressed{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 999px var(--glow)!important}
+@media (prefers-color-scheme:dark){html.sea-on :is(.suggest button,button.card,.list>button,.tile,.plan-opt,.easy .scroller button,.y-card button).is-pressed{
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 999px var(--glow)!important}}
