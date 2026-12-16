@@ -2051,7 +2051,7 @@ html.tab-setup:not([data-big-type]) fieldset.source~#allow,html.tab-setup:not([d
   position:static;box-shadow:none;height:auto}
 html.tab-setup:not([data-big-type]) fieldset.source~#allow+p.center{background:none}
 html.tab-setup:not([data-big-type]) fieldset.source~#allow{margin-top:var(--s2)}
-html.tab-setup:not([data-big-type]) fieldset.source~#allow+p.center{display:block;padding:var(--s2) 0 var(--safe-bottom)}
+html.tab-setup:not([data-big-type]) fieldset.source~#allow+p.center{display:block;padding:var(--s2) 0 calc(var(--safe-bottom) + 72px)} /* QA: keep "Not now" above the shoreline (the line ran through it) */
 html.tab-setup[data-big-type] fieldset.source~#allow{box-shadow:0 0 0 10px color-mix(in srgb,var(--surface) 72%,transparent)}
 html.tab-setup[data-big-type] fieldset.source~#allow+p.center{background:color-mix(in srgb,var(--surface) 72%,transparent);
   -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
