@@ -116,7 +116,7 @@ test('trials: only the plan that has one, for the length it has', () => {
 // Banned health claims (Growth copy rules, Dec 12; L56 escape Dec 16: the native widget said
 // "Keep it off / Protein protects your muscle" because this check never read Swift files).
 // Scans visible strings in the web app, the listing AND the native widget/app Swift sources.
-import { readdirSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 const swiftFiles = [];
 (function walkDir(d) {
   for (const n of readdirSync(root + d)) {
