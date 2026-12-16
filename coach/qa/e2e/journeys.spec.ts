@@ -84,7 +84,7 @@ test.describe("logging food", () => {
     await expect(page.locator("#screen .sky .line"), "protein left in the band (6.5: the ring is the only protein display)").toContainText(/79 g protein to go/i);
     // What went to the AI: only the meal words, never the email or name.
     // Other tests run at the same time, so only look at this meal's request.
-    const sent = JSON.stringify((await aiRequests()).filter((r) => JSON.stringify(r).includes("two eggs and toast")));
+    const sent = JSON.stringify((await aiRequests()).filter((r) => JSON.stringify(r).includes("<note>two eggs and toast</note>")));
     expect(sent).toContain("two eggs and toast");
     expect(sent).not.toMatch(/@example\.com|Maria/);
     // Second time: no consent sheet again.
@@ -157,7 +157,7 @@ test.describe("logging food", () => {
     await page.addInitScript(() => { (window as any).__qa.barcode = "9999999999999"; });
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.addMeal(page).click(); await UI.scanBarcode(page).click();
-    await expect(UI.sheet(page)).toContainText(/not found/i);
+    await expect(UI.sheet(page)).toContainText(/not in the food database/i); // item 28: enter from the label, or describe it
     await UI.typeInstead(page).click();
     await UI.allowAi(page).click();
     await expect(UI.mealText(page)).toBeVisible();

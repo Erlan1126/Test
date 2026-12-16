@@ -2126,3 +2126,39 @@ html.kb-coach .composer{box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 14%,t
 .tab-foot{display:flex;justify-content:center;margin:var(--s6) 0 var(--s2)}
 .tab-foot .wordmark{height:22px;width:84px;color:var(--ink-3);opacity:.75}
 @media (prefers-color-scheme:dark){.tab-foot .wordmark{color:var(--ink-2);opacity:.6}}
+/* 52 (Coding, next update items 7 + 9, from Design sheet 06 / proto.css 1:1, proto- -> nu-; Design may restyle).
+   After-first-win card on Today (.nu-src: source question or widget) and the first-meal Pro sheet (.nu-win, .nu-week). */
+.nu-src{position:relative}
+.nu-src h3{padding-right:40px}
+.nu-src .chips{margin-top:10px}
+.nu-src .chip{text-transform:none}
+.nu-src .sub{color:var(--ink-2);font-size:var(--t-subhead);margin:6px 0 12px}
+.nu-src>.nu-x{position:absolute;top:8px;right:8px;width:44px;height:44px;min-height:44px;padding:0;box-sizing:border-box;display:grid;place-items:center}
+.nu-win{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--accent);margin:0 0 4px}
+.nu-win .i{width:16px;height:16px}
+.nu-week{margin:var(--s3) 0 var(--s4);padding:14px;border-radius:16px;background:var(--surface-2,var(--fill))}
+.nu-week .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
+.nu-week .strip div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-radius:12px;background:var(--surface)}
+.nu-week .strip span{font-size:13px;font-weight:600}
+.nu-week .strip i{font-style:normal;font-size:10px;color:var(--ink-2);min-height:12px}
+.nu-week .strip .shot{background:var(--ink);color:var(--surface)}.nu-week .strip .shot i{color:inherit;opacity:.8}
+.nu-week .strip .gentle{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.nu-week ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.nu-week li{font-size:13px;color:var(--ink-2);display:flex;flex-direction:column}
+.nu-week li b{font-size:15px;color:var(--ink);font-weight:600}
+html.font-b .nu-week li b{font-family:var(--font-display);font-weight:560}
+.sheet .panel:has(.nu-week) h1{margin-top:0}
+/* Item 27 (Coding; Design may restyle): weigh or measure on the barcode sheet. */
+.sheet .seg.units{margin:var(--s3) 0 var(--s2)}
+.sheet .amount{display:flex;justify-content:center;align-items:center;gap:10px;margin:var(--s2) 0 var(--s3)}
+.sheet .amount input{flex:0 0 auto;width:132px;text-align:center;font:600 var(--t-title1,28px)/1.1 var(--font-display);font-variant-numeric:tabular-nums;padding:10px 12px;border-radius:14px}
+.sheet .amount>*{flex:0 0 auto}
+.sheet .amount .unit{font-size:var(--t-body);color:var(--ink-2)}
+/* Short phones (SE, mini): the week strip already lists what Pro adds, so the plan cards and both prices stay above the buy bar (3.1.2). */
+@media (max-height:740px){.sheet .panel:has(.nu-week) .pro-list{display:none}}
+/* Keyboard up on a field (html[data-kb], --kb-h from the native keyboard; Coach has its own kb-coach rules):
+   a sheet sits on top of the keyboard and scrolls inside the space left, and screens get room to scroll a field up. */
+html[data-kb] .sheet{padding-bottom:var(--kb-h)}
+html[data-kb] .sheet>.panel{max-height:calc(100% - 12px)}
+html[data-kb]:not(.kb-coach) #screen{padding-bottom:calc(var(--kb-h) + 24px)}
+html[data-kb] #tabs,html[data-kb] #fab-log{display:none}

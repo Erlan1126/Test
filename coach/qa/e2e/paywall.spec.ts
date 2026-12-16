@@ -1,5 +1,5 @@
 // The paywall and subscriptions, with a fake App Store (harness/cap-shim.js) and a fake RevenueCat.
-import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, openPro } from "./fixtures";
 import { UI } from "./ui";
 
 const calls = (page, method: string) => page.evaluate((m) => (window as any).__qa.calls.filter((c) => c.method === m), method);
@@ -13,10 +13,9 @@ async function useAllFreeChecks(page) {
   }
 }
 
-test("after setup: the plan, then both plans with yearly picked first and an honest trial timeline", async ({ app: page }) => {
+test("after the first meal: your week, then both plans with yearly picked first and an honest trial timeline", async ({ app: page }) => {
   await signUpAndSetup(page);
-  await expect(UI.continue(page)).toBeVisible();
-  await UI.continue(page).click();
+  await openPro(page); // next update item 7: Pro after the first meal, not after setup
   await expect(UI.planYearly(page)).toHaveAttribute("aria-checked", "true");
   await expect(UI.planMonthly(page)).toHaveAttribute("aria-checked", "false");
   await expect(UI.sheet(page)).toContainText("$49.99");
@@ -52,7 +51,7 @@ test.describe(() => {
   test.use({ qa: { introEligible: false } });
   test("someone who already had a trial is never offered one: billed today, no timeline", async ({ app: page }) => {
     await signUpAndSetup(page);
-    await UI.continue(page).click();
+    await openPro(page);
     await expect(UI.planYearly(page)).toHaveAttribute("aria-checked", "true");
     await expect(UI.buy(page)).toHaveText(/^Subscribe for \$49\.99 a year$/);
     await expect(UI.sheet(page)).toContainText(/billed today\. renews every year/i);
@@ -89,7 +88,7 @@ test.describe("not eligible for a trial", () => {
   test.use({ qa: { introEligible: false } });
   test("never promises a free week to someone who already used one", async ({ app: page }) => {
     await signUpAndSetup(page);
-    await UI.continue(page).click();
+    await openPro(page);
     await expect(UI.buy(page)).toHaveText(/subscribe for \$49\.99/i);
     await expect(UI.sheet(page)).not.toContainText(/free (week|trial)|no payment due|start my free/i);
   });
@@ -99,7 +98,7 @@ test.describe("purchase cancelled", () => {
   test.use({ qa: { purchase: "cancel" } });
   test("cancelling in the App Store sheet shows no error and unlocks nothing", async ({ app: page }) => {
     await signUpAndSetup(page);
-    await UI.continue(page).click();
+    await openPro(page);
     await UI.buy(page).click();
     await page.waitForTimeout(500);
     await expect(UI.toast(page)).toBeHidden();
@@ -111,14 +110,14 @@ test.describe("no plans available", () => {
   test.use({ qa: { offerings: "none" } });
   test("a store outage gives a clear message, not a broken sheet", async ({ app: page }) => {
     await signUpAndSetup(page);
-    await UI.continue(page).click();
+    await openPro(page);
     await expect(UI.sheet(page)).toContainText(/no plan (is )?available/i);
   });
 });
 
 test("restore with nothing to restore says so", async ({ app: page }) => {
   await signUpAndSetup(page);
-  await UI.continue(page).click();
+  await openPro(page);
   await UI.restore(page).click();
   await expect(UI.toast(page)).toContainText(/no subscription found/i);
 });
@@ -126,7 +125,7 @@ test("restore with nothing to restore says so", async ({ app: page }) => {
 test("smallest iPhone: the billed amount sits with the buy button and nothing covers the plan cards (3.1.2)", async ({ app: page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await signUpAndSetup(page);
-  await UI.continue(page).click();
+  await openPro(page);
   await expect(UI.buy(page)).toBeVisible();
   await page.waitForTimeout(600);
   const terms = UI.sheet(page).getByText(/then \$49\.99 a year\. renews automatically/i);

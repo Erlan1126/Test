@@ -144,6 +144,32 @@ export function shotWeek(lastShotDay, today = localDay(), schedule) {
   return { days, dayOfWeek: inCycle ? since + 1 : 0, due: !inCycle, since: lastShotDay ? since : null, nextDue };
 }
 
+/**
+ * "Your week with Pro" (next update item 7): the 7 days ahead, from the person's own shot day, with what Pro adds.
+ * Shot users with a logged dose start on the next dose day when it falls in the coming week (else today); the two
+ * days after it are gentle days. Every week has one Monday, the day of the full Monday note. No dose known: no shot tags.
+ */
+export function proWeek({ lastShotDay = null, schedule, today = localDay(), pill = false, stopped = false } = {}) {
+  const letters = ["S", "M", "T", "W", "T", "F", "S"], names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const shots = !pill && !stopped && !!lastShotDay;
+  const next = shots ? nextDueDay(lastShotDay, schedule, today) : null;
+  const shotToday = shots && lastShotDay === today;
+  const start = shotToday ? today : next && next >= today && daysBetween(today, next) < 7 ? next : today;
+  const shotAt = shotToday || (next && start === next) ? 0 : -1;
+  const days = [...Array(7)].map((_, i) => {
+    const day = addDays(start, i), dow = weekdayOf(day);
+    const tag = i === shotAt ? "shot" : shotAt === 0 && (i === 1 || i === 2) ? "gentle" : dow === 1 ? "note" : "";
+    return { day, dow, letter: letters[dow], tag };
+  });
+  const lines = [];
+  if (shotAt === 0) {
+    lines.push({ when: `${names[days[0].dow]}, shot day`, what: "A protein-first breakfast before your shot" });
+    lines.push({ when: `${names[days[1].dow]} and ${names[days[2].dow]}`, what: "Gentle days: cool, easy foods in 15–20 g bites" });
+  } else lines.push({ when: "Every day", what: "An AI coach that remembers what you like" });
+  lines.push({ when: "Mon", what: "Your first Monday note from your AI coach" });
+  return { days, lines };
+}
+
 /** Every day the protein goal was hit, kept on the phone so growth never shrinks. */
 export function mergeGoalDays(prev, days, goal) {
   const set = new Set(prev || []);
@@ -518,7 +544,7 @@ export function offFood(p, servings = 1) {
   // Per serving when the label gives one, else per 100 g. Each nutrient picks its own source.
   const bySrv = hasServing || (sq && has100);
   const per = bySrv ? (p.serving_size ? `1 serving (${p.serving_size})` : sq ? `1 serving (${sq} g)` : "1 serving") : "100 g";
-  const s = Math.max(0.25, Math.min(10, +servings || 1));
+  const s = Math.max(0.01, Math.min(50, +servings || 1));
   const out = { name, per, missing: [] };
   for (const [field, k] of Object.entries(keys)) {
     const srv = num(n[`${k}_serving`]), h = num(n[`${k}_100g`]);
@@ -531,6 +557,33 @@ export function offFood(p, servings = 1) {
   return out;
 }
 
+// Next update item 27 (his note: "it just lets me put servings", like MyFitnessPal): weigh it or measure it.
+// Grams and ounces for foods, millilitres, fluid ounces and cups for drinks (Open Food Facts gives drinks per 100 ml).
+export const AMOUNT_UNITS = { serving: { label: "Servings", short: "serving" }, g: { label: "g", to: 1 }, oz: { label: "oz", to: 28.3495 },
+  ml: { label: "ml", to: 1 }, floz: { label: "fl oz", to: 29.5735 }, cup: { label: "cup", to: 240 } };
+/** Which units a product can be logged in, and how much one serving is in grams or millilitres (null if unknown). */
+export function offUnits(p) {
+  if (!p) return { units: ["serving"], unitSize: null, liquid: false };
+  const f = offFood(p);
+  if (!f?.per) return { units: ["serving"], unitSize: null, liquid: false };
+  const txt = `${p.serving_size || ""} ${p.quantity || ""}`;
+  const liquid = /\d\s*(ml|cl|l|fl\.?\s*oz)\b/i.test(txt);
+  const sq = +p.serving_quantity > 0 ? +p.serving_quantity : null;
+  const per100 = f.per === "100 g";
+  if (!per100 && !sq) return { units: ["serving"], unitSize: null, liquid };
+  return { units: liquid ? ["serving", "ml", "floz", "cup"] : ["serving", "g", "oz"], unitSize: per100 ? null : sq, liquid };
+}
+/** Servings on offFood's basis for an amount in a unit; null when it can't be worked out. */
+export function offServings(p, amount, unit = "serving") {
+  const a = +amount;
+  if (!(a > 0)) return null;
+  if (unit === "serving") return a;
+  const u = AMOUNT_UNITS[unit], f = offFood(p), info = offUnits(p);
+  if (!u?.to || !f?.per || !info.units.includes(unit)) return null;
+  const qty = a * u.to; // grams or millilitres
+  return f.per === "100 g" ? qty / 100 : qty / info.unitSize;
+}
+
 // The rest of the label (fat, carbs, sugar, sodium), on the same serving basis offFood picked.
 export function offLabel(p, servings = 1) {
   if (!p) return null;
@@ -540,7 +593,7 @@ export function offLabel(p, servings = 1) {
   const main = ["proteins", "fiber", "energy-kcal"];
   const hasServing = main.some((k) => num(n[`${k}_serving`]) !== null);
   const bySrv = hasServing || (sq && main.some((k) => num(n[`${k}_100g`]) !== null));
-  const s = Math.max(0.25, Math.min(10, +servings || 1));
+  const s = Math.max(0.01, Math.min(50, +servings || 1));
   const keys = { fat_g: "fat", carbs_g: "carbohydrates", sugars_g: "sugars", sodium_mg: "sodium" };
   const out = { missing: [] };
   for (const [field, k] of Object.entries(keys)) {

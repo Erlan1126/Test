@@ -9,7 +9,7 @@ const OFF = JSON.parse(readFileSync(new URL("../fixtures/openfoodfacts.json", im
 export const SERVER = `http://localhost:${process.env.QA_SERVER_PORT || 3100}`;
 export const STUB = "http://127.0.0.1:4010";
 
-export type QaInit = Partial<{ camera: string; barcode: string | null; offerings: string; introEligible: boolean; purchase: string; notifications: string; health: boolean; speech: string; apple: unknown; intro: boolean }>;
+export type QaInit = Partial<{ camera: string; barcode: string | null; offerings: string; introEligible: boolean; purchase: string; notifications: string; health: boolean; speech: string; apple: unknown; intro: boolean; firstPro: boolean }>;
 type Problems = { errors: string[]; external: string[]; serverErrors: string[] };
 
 export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
@@ -21,6 +21,9 @@ export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
     // The first-launch logo reveal (spec 19) plays once per install. Journeys start from a fresh install, so
     // mark it seen unless a test asks for it (qa.intro): only e2e/launch-reveal.spec.ts tests the reveal itself.
     if (!qa.intro) await page.addInitScript(() => { try { localStorage.setItem("introSeen", "1"); } catch {} });
+    // Next update item 7: Pro opens once, after the first logged meal. Journeys that aren't about it close it
+    // with "Continue free" whenever it shows, as a person would; e2e/sately6-next-firstwin.spec.ts sets qa.firstPro.
+    if (!qa.firstPro) await page.addLocatorHandler(page.locator("#sheet .nu-week"), async () => { await page.locator("#sheet #pw-free").click(); });
     // Seal the network: the app may only talk to the local server. Open Food Facts gets fixtures.
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
@@ -80,9 +83,17 @@ export async function signUpAndSetup(page: Page, opts: { name?: string; medicati
 /** Closes the plan/paywall that opens right after setup, if it shows. */
 export async function dismissPaywall(page: Page) {
   const later = UI.maybeLater(page);
-  await later.waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
+  await later.waitFor({ state: "visible", timeout: 400 }).catch(() => {}); // next update item 7: no paywall after setup any more
   if (await later.isVisible()) await later.click();
   await expect(page.locator("#sheet")).toBeHidden();
+}
+
+// Next update item 7: Pro opens after the first logged meal (never after setup). Tests about the paywall get there
+// the way a person does: log a protein shake. Turns off the fixture's auto "Continue free" for this page.
+export async function openPro(page: Page) {
+  await page.removeLocatorHandler(page.locator("#sheet .nu-week"));
+  await UI.easyLog(page, /protein shake/i).click();
+  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 9000 });
 }
 
 export async function login(page: Page, address: string, password = PASSWORD) {

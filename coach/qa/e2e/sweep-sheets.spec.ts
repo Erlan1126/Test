@@ -7,7 +7,7 @@
 // 375 and 440 (+393), plus big text (53 px), and two more checks: nothing wider than the screen, and no wrapped
 // text box narrower than 120 px. Only the four loading states (sending a meal, barcode lookup, ideas and food
 // preferences while they load) are not audited: they last a moment and hold one line of text.
-import { test, expect, signUpAndSetup, dismissPaywall, makePro, SERVER } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, makePro, openPro, SERVER } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 import pg from "pg";
@@ -239,7 +239,7 @@ test("the paywall and the free limit sheets (free account)", async ({ app: page 
     await page.setViewportSize({ width: w, height: h });
     if (w === 375) await signUpAndSetup(page);
     else { await page.reload(); await expect(UI.tabToday(page)).toBeVisible(); await page.locator("#screen").getByRole("button", { name: /see pro/i }).first().click(); }
-    if (w === 375) { await expect(page.locator("#sheet")).toContainText(/your plan is ready/i); await settle(page); expect(await audit(page), "your plan is ready").toEqual([]); await page.locator("#sheet").getByRole("button", { name: /^continue$/i }).click(); }
+    if (w === 375) await openPro(page); // item 7: Pro after the first meal (your week, then the plans)
     await expect(page.locator("#sheet")).toBeVisible(); await settle(page);
     const r = await audit(page);
     expect(r, `paywall ${w}`).toEqual([]);
