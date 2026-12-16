@@ -35,7 +35,7 @@ for (const [when, label] of [["2026-11-25T09:00:00-05:00", "Wed, Nov 25"], ["202
       await page.clock.install({ time: new Date(when) });
       await signUpAndSetup(page); await dismissPaywall(page);
       await page.locator("#screen").getByRole("radio", { name: /^rough$/i }).or(page.locator("#screen").getByRole("button", { name: /^rough$/i })).first().click();
-      await expect(page.locator("#screen .sky")).toContainText(/gentle day/i);
+      await expect(page.locator("#screen .nu-check .what")).toContainText(/gentle day/i); // next update: the pill left the header; the appetite card says it
       if (px) { await page.addStyleTag({ content: `html{font-size:${px}px !important}` }); await page.evaluate(() => dispatchEvent(new Event("resize"))); } // the app sets data-big-type on resize
       await page.waitForTimeout(300);
       await expect(page.locator("#screen .sky")).toContainText(new RegExp(label.replace(/ /g, "\\s*"), "i"));

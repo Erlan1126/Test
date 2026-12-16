@@ -6,6 +6,7 @@ import { tagFood,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan,
 } from "./lib.js";
+import { ringSegments } from "./scene.js";
 
 const CFG = window.APP_CONFIG;
 const Cap = window.Capacitor;
@@ -1184,6 +1185,15 @@ async function dictate(box, sync) {
 }
 
 // ---------- Today ----------
+/** Meals grouped into Breakfast / Lunch / Snack / Dinner by the time they were logged, in order, for the ring arcs. */
+function mealSlots(meals) {
+  const slot = (m) => { const d = m.created_at ? new Date(m.created_at) : new Date(), h = d.getHours() + d.getMinutes() / 60;
+    return h < 10.5 ? "Breakfast" : h < 15 ? "Lunch" : h < 17 ? "Snack" : "Dinner"; };
+  const out = [];
+  for (const m of meals) { const name = slot(m), last = out[out.length - 1];
+    if (last && last.name === name) last.g += Number(m.protein_g) || 0; else out.push({ name, g: Number(m.protein_g) || 0 }); }
+  return out;
+}
 const FEELINGS = [["fine", "Fine"], ["nausea", "Queasy"], ["rough", "Rough"]];
 let lastFocus = null;
 // Real sunrise and sunset for the sky (next update): from the time zone, worked out once a day.
@@ -1249,7 +1259,7 @@ async function today(opts) {
   if (isToday && !DEMO) pushWidget(widgetSnapshot({ day: state.day, protein: t.protein_g, goal: g.protein, pill: pill(), stopped: stopped(), lastDoseDay: shots[0]?.day, nextDoseDay: week.nextDue, doseLoggedToday: !!t.shot, gentle }));
   const pillDays = pill() && shots.length ? Math.max(0, Math.round((new Date(`${state.day}T12:00:00`) - new Date(`${shots[shots.length - 1].day}T12:00:00`)) / 864e5)) : 0;
   const askNow = isToday && !stopped() && !feeling && checkinDue({ pill: pill(), dayOfWeek: week.dayOfWeek, pillDays, gentleBefore: !!state.prefs.gentleBefore });
-  const feelLabel = askNow && !pill() ? `Day ${week.dayOfWeek - 1} after your shot. How are you feeling?` : "How do you feel today?";
+  const feelLabel = askNow && !pill() ? `Day ${week.dayOfWeek - 1} after your shot. How is your appetite?` : "How is your appetite today?";
   const drops = Math.max(4, Math.min(12, Math.round(g.water / 8)));
   const full = Math.min(drops, Math.floor(t.water_oz / 8));
   const lastSite = parseShot(shots[0]?.label).site;
@@ -1355,12 +1365,22 @@ async function today(opts) {
   const meetCard = isToday && !state.prefs.metCoach && (!state.quiet || state.quietMeet) ? `<section class="card meet" aria-label="Meet your AI coach"><div class="presence sm" aria-hidden="true"></div>
     <div class="grow1"><b>Meet your AI coach</b><p class="muted">Ask what to eat, or tell it what you had and it logs it for you.</p></div>
     <button class="small" id="sayhi">Say hi</button><button class="icon" id="meetx" aria-label="Dismiss">${ic("x", "sm")}</button></section>` : "";
+  // Next update items 3 and 4: on day 1 Today leads with the ring, one Log a meal button, Get set up and the
+  // appetite check; the rest sits lower. The appetite check is its own card and says what a gentle day changes.
+  // Spec 17: no card appears or moves on the quiet re-render after a log, so the day-1 layout holds until the next visit.
+  const noData = isToday && !(meals.length > 0 || shots.length > 0 || !!hist?.days.some((d) => d.protein_g > 0));
+  const day1 = noData || (isToday && state.quiet && state.day1On === localDay());
+  state.day1On = day1 ? localDay() : null;
+  const moodCard = isToday ? `<section class="nu-check checkin" aria-labelledby="feel-l"><b id="feel-l" class="feel-label">${esc(feelLabel)}</b>
+    <p class="sub">Sately adjusts today's foods and goals to it.</p>
+    <div class="seg" role="radiogroup" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button role="radio" data-f="${k}" aria-checked="${feeling === k}">${l}</button>`).join("")}</div>
+    ${gentle ? `<div class="what">${ic("drop", "sm")}<div><b>Gentle day on. Today Sately:</b><ul><li>puts cool, easy foods first</li><li>moves fluids to the top</li><li>suggests small 15–20 g bites</li></ul></div></div>` : ""}</section>` : "";
   const greetIn = isToday && state.greetIn ? " in" : "";
   if (isToday) state.greetIn = false;
   screen.innerHTML = `
     <section class="sky" data-tod="${sky.tod}" style="--sun-x:${sky.sunX};--sun-y:${sky.sunY}">
       <div class="sun" aria-hidden="true"></div>
-      <div class="dayrow"><span class="date">${esc(sky.greet ? `Today · ${new Date(`${state.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : longDate(state.day))}${gentle ? `<span class="pill neutral">Gentle day</span>` : ""}</span>
+      <div class="dayrow"><span class="date">${esc(sky.greet ? `Today · ${new Date(`${state.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : longDate(state.day))}</span>
         <div class="nav">
           <button class="icon" id="prev" aria-label="Previous day">${ic("chevron-left", "sm")}</button>
           <button class="icon" id="next" aria-label="Next day" ${isToday ? "disabled" : ""}>${ic("chevron-right", "sm")}</button>
@@ -1378,9 +1398,9 @@ async function today(opts) {
       </div>
       ${planLine}
       ${focus ? "" : `<p class="status">${esc(status)}</p>`}
-      ${isToday ? `<div class="checkin"><p class="feel-label" id="feel-l">${esc(feelLabel)}</p>
-      <div class="seg" role="radiogroup" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button role="radio" data-f="${k}" aria-checked="${feeling === k}">${l}</button>`).join("")}</div></div>` : ""}
     </section>
+    ${day1 ? `<button class="big nu-cta" id="logmeal">${ic("camera", "sm")}Log a meal</button>${checklist}` : ""}
+    ${moodCard}
     ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>You're offline. Everything you log is saved and syncs when you're back.</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${meetCard}<div class="sec-head"><h2>Meals</h2><button class="small" id="ideas">${ic("bulb", "sm")}Ideas</button></div>
@@ -1389,7 +1409,7 @@ async function today(opts) {
     ${focusCard}
     ${noteCard}
     ${swCard}
-    ${checklist}
+    ${day1 ? "" : checklist}
     ${easy}
     ${usualCard}
     ${goalsCard}
@@ -1405,6 +1425,8 @@ async function today(opts) {
     </details>
     <p class="legal center">AI estimates can be off. Not medical advice.</p>`;
   if (isToday && state.uid && !DEMO) store.put(K("lastOpen"), Date.now());
+  // Next update item 1: the ring fills in one arc per meal (by time of day), with a small legend under it.
+  if (pct > 0) ringSegments(screen.querySelector(".ring svg"), mealSlots(meals), g.protein);
   const ring = screen.querySelector(".ring .val");
   if (ring && fromOff !== off) requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = off; }));
   if (reached) { notify("SUCCESS"); goalMoment(); }
@@ -1417,6 +1439,7 @@ async function today(opts) {
   $("#prev").onclick = () => { state.day = addDays(state.day, -1); today(); };
   $("#next").onclick = () => { if (!isToday) { state.day = addDays(state.day, 1); today(); } };
   $("#ideas").onclick = ideas;
+  $("#logmeal")?.addEventListener("click", () => { tap(); snapMeal(); });
   $("#sayhi")?.addEventListener("click", () => { savePrefs({ metCoach: Date.now() }); openCoach({ focus: true }); });
   $("#meetx")?.addEventListener("click", () => { savePrefs({ metCoach: Date.now() }); $(".meet")?.remove(); });
   $("#strength").onclick = () => toggleStrength(logs);
@@ -1429,7 +1452,7 @@ async function today(opts) {
   $("#upgrade")?.addEventListener("click", () => showPaywall());
   $("#shot")?.addEventListener("click", shotSheet);
   $("#pill")?.addEventListener("click", takePill);
-  document.querySelectorAll(".hero-ring .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling); }));
+  document.querySelectorAll(".checkin .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling); }));
   $("#focus-act")?.addEventListener("click", () => ({ shot: shotSheet, meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy:not(.usual)")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
   { const ft = screen.querySelector('.focus-text[style*="opacity"]'); if (ft) requestAnimationFrame(() => requestAnimationFrame(() => { ft.style.opacity = ""; })); }
   lastFocus = focus?.text || null;
@@ -1782,7 +1805,7 @@ function showMilestoneWhenCalm() {
 // A tap that lands while one is still saving is kept (last tap wins) and runs right after.
 let feelNext = null;
 async function setFeeling(f, was) {
-  if (feelBusy) { feelNext = f; document.querySelectorAll(".hero-ring .seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.f === f))); return; }
+  if (feelBusy) { feelNext = f; document.querySelectorAll(".checkin .seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.f === f))); return; }
   feelBusy = true;
   try {
     await setFeelingNow(f, was);
@@ -1841,7 +1864,7 @@ async function shotSheet() {
     <p class="small muted sites-note">Left and right mean your own left and right.</p>
     <div class="sites" role="radiogroup" aria-label="Injection site">${SITES.map((s) => `<button type="button" class="site ${s === last.site ? "last" : ""}" role="radio" aria-checked="false" data-site="${s}">${s}<small>${s === last.site ? "Last shot" : ""}</small></button>`).join("")}</div>
     <div class="nu-dose-h"><b id="dose-l">Dose</b><span class="small muted">${lastMg ? "Same as last time" : "Optional"}</span></div>
-    ${chips.length ? `<div class="nu-doses" role="radiogroup" aria-labelledby="dose-l">${chips.map((d) => `<button type="button" role="radio" aria-checked="${d === lastMg}" data-mg="${d}">${d}<small>mg</small></button>`).join("")}</div>
+    ${chips.length ? `<div class="nu-doses" role="radiogroup" aria-label="Pen strength">${chips.map((d) => `<button type="button" role="radio" aria-checked="${d === lastMg}" data-mg="${d}">${d}<small>mg</small></button>`).join("")}</div>
     <p class="other-dose"${typedOther ? " hidden" : ""}><button type="button" class="link small" id="other-dose">Other dose</button></p>` : ""}
     <div class="dose-in"${chips.length && !typedOther ? " hidden" : ""}><label for="dose" class="vh">Dose in mg</label><input id="dose" inputmode="decimal" autocomplete="off" maxlength="6" value="${lastMg ?? ""}" aria-describedby="dosehelp"><span aria-hidden="true">mg</span></div>
     <p class="small muted" id="dosehelp">Log the dose your prescriber gave you. Sately never works out doses or units.</p>

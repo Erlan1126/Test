@@ -29,7 +29,7 @@ test.describe("first-day checklist", () => {
     await expect(UI.sheet(page)).toContainText(/photo|type|barcode/i);
     await UI.closeSheet(page).click();
     await UI.checklist(page).getByRole("button", { name: /set your shot day/i }).click();
-    await expect(UI.sheet(page).getByLabel(/^dose/i)).toBeVisible();
+    await expect(UI.sheet(page).getByRole("radiogroup", { name: /pen strength/i })).toBeVisible();
   });
 });
 
@@ -154,7 +154,7 @@ test.describe("dose schedule", () => {
     await UI.sheet(page).getByRole("button", { name: /^close$/i }).first().click();
     await UI.tabToday(page).click();
     await UI.logShot(page).click();
-    await UI.sheet(page).getByLabel(/^dose/i).fill("2.5 mg");
+    await UI.sheet(page).getByRole("radio", { name: /^2\.5\s*mg$/ }).click();
     await UI.saveShot(page).click();
     await expect(page.locator("#screen")).toContainText(/next dose/i);
   });

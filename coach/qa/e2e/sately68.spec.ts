@@ -52,7 +52,7 @@ test("shot sites: six labelled radio buttons, own left and right, the pick is sa
   await pick.click();
   await expect(pick).toHaveAttribute("aria-checked", "true");
   await expect(group.locator('[aria-checked="true"]')).toHaveCount(1);
-  await sheet(page).getByLabel(/^dose/i).fill("5 mg");
+  await sheet(page).getByRole("radio", { name: /^5\s*mg$/ }).click();
   await UI.saveShot(page).click();
   await expect(page.locator("#screen")).toContainText(/shot logged|logged/i);
   // The shot is saved with the site the person picked.

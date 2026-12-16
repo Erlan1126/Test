@@ -219,7 +219,7 @@ test.describe("logging food", () => {
     await expect(firstIdea).toBeVisible();
     // measure both in one frame once the sheet has finished sliding in
     const gap = await page.evaluate(async () => {
-      await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})));
+      await Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))); // the living scene loops forever
       const n = document.querySelector(".idea-safety")!.getBoundingClientRect(), i = document.querySelector(".card.idea")!.getBoundingClientRect();
       return { noteBottom: n.bottom, ideaTop: i.top, first: document.querySelector(".idea-safety")!.compareDocumentPosition(document.querySelector(".card.idea")!) & 4 };
     });
@@ -242,7 +242,7 @@ test.describe("logging the rest", () => {
     await UI.addWater(page).click();
     await expect(page.locator("#screen")).toContainText(/Water 8 \//);
     await UI.logShot(page).click();
-    await UI.sheet(page).getByLabel(/^dose/i).fill("5 mg");
+    await UI.sheet(page).getByRole("radio", { name: /^5\s*mg$/ }).click(); // Zepbound pen strengths (item 26)
     await UI.saveShot(page).click();
     await expect(page.locator("#screen")).toContainText(/shot logged|logged/i);
     await page.reload();

@@ -35,7 +35,7 @@ test("after setup: the plan, then both plans with yearly picked first and an hon
   await expect(UI.sheet(page)).toContainText(/coach is AI, not a medical professional/i);
   await expect(UI.planYearly(page)).toHaveAccessibleName(/yearly.*\$49\.99/i);
   await expect(UI.sheet(page).getByRole("button", { name: /continue free/i })).toBeVisible();
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running")); // measure the settled sheet
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity)); // measure the settled sheet (the living scene loops forever)
   const x = (await UI.sheet(page).locator(".sheet-bar [data-close]").boundingBox())!;
   expect(Math.min(x.width, x.height)).toBeGreaterThanOrEqual(44);
   await UI.planMonthly(page).click();
