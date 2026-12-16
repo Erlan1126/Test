@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');const ONLY=process.env.ONLY;const OUT=process.argv[2]||'tabs';require('fs').mkdirSync(OUT,{recursive:true});
 const S=[];for(const scheme of ['light','dark'])for(const v of ['before','after']){
- for(const t of ['coach','chat','progress','progress-low','you','you-low']) S.push({n:`${t}-${v}-${scheme}`,t,v,scheme});
+ for(const t of ['coach','chat','progress','progress-low','you','you-low','progress-full','you-full']) S.push({n:`${t}-${v}-${scheme}`,t,v,scheme});
  for(const t of ['sheet-weigh','sheet-log','sheet-shot']) S.push({n:`${t}-${v}-${scheme}`,t,v,scheme});}
 (async()=>{const b=await chromium.launch();
 for(const s of S){if(ONLY&&!new RegExp(ONLY).test(s.n))continue;
@@ -23,5 +23,9 @@ for(const s of S){if(ONLY&&!new RegExp(ONLY).test(s.n))continue;
  if(s.t==='sheet-log'){await p.click('#fab-log');await W(900);}
  if(s.t==='sheet-shot'){await p.evaluate(()=>document.querySelector('#shot,#cl-shot')?.click());await W(1200);}
  if(s.t.endsWith('-low')) await p.evaluate(()=>window.scrollTo(0,1e6));
- await W(300);await p.screenshot({path:`${OUT}/${s.n}.png`});await c.close();}
+ if(s.t.endsWith('-full')) await p.addStyleTag({content:'nav#tabs,#fab-log,.composer{visibility:hidden!important}body::after{display:none!important}'});
+ await W(300);await p.screenshot({path:`${OUT}/${s.n}.png`,fullPage:s.t.endsWith('-full')});
+ if(s.v==='after'&&/full/.test(s.t)){const buf=await p.screenshot({fullPage:true});const pts=await p.evaluate(()=>{const out=[];const pick=[...document.querySelectorAll('#screen td,#screen th,#screen .small,#screen small,#screen .muted,#screen .val,#screen li,#screen .line span,#screen p')].filter(e=>e.offsetParent&&e.textContent.trim());
+  for(const e of pick){const r=e.getBoundingClientRect();if(r.width<4)continue;const cs=getComputedStyle(e);out.push({t:e.textContent.trim().slice(0,24),c:cs.color,x:Math.max(2,r.left-3),y:r.top+scrollY+r.height/2})}return out});
+  require('fs').writeFileSync(`${OUT}/${s.n}.pts.json`,JSON.stringify(pts));require('fs').writeFileSync(`${OUT}/${s.n}.raw.png`,buf);}await c.close();}
 await b.close();console.log('done');})();

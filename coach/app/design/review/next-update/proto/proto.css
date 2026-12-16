@@ -226,3 +226,32 @@ html.tab-art .you-hero::after{display:none}
 /* sheets: mostly solid so nothing behind reads as a smudge; the sticky top bar matches the panel exactly */
 html.tab-art .panel,html.sea-on .panel{background:color-mix(in srgb,var(--surface) 93%,transparent)!important}
 html.tab-art .sheet-bar,html.sea-on .sheet-bar{background:transparent!important}
+
+/* ---- other tabs v2 (his note 03:29 UTC): the scene runs to the bottom like Today, and the SAME glass as Today ---- */
+#proto-band .b-e0{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}#proto-band .b-e1{stop-color:color-mix(in srgb,var(--sk1) 70%,var(--sk2))}#proto-band .b-e2{stop-color:color-mix(in srgb,var(--sk1) 80%,var(--bg))}
+#proto-band .sand{fill:#EADCC8}#proto-band .foam{stroke:#fff;stroke-width:2;opacity:.7}#proto-band .foam.f2{opacity:.35}
+@media (prefers-color-scheme:dark){#proto-band .b-e0{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}#proto-band .b-e1{stop-color:color-mix(in srgb,var(--sk2) 70%,#05070c)}#proto-band .b-e2{stop-color:color-mix(in srgb,var(--sk2) 50%,var(--bg))}
+  #proto-band .sand{fill:#2B2620}#proto-band .foam{stroke:#C9D6EE;opacity:.35}#proto-band .foam.f2{opacity:.18}}
+html.tab-art #screen>:last-child{margin-bottom:150px}
+html.tab-coach #screen>:last-child{margin-bottom:0}
+/* Today's card glass, exactly: 62% light / 52% dark, top highlight, 1 px bright top edge */
+html.tab-art .card,html.tab-art .suggest button,html.tab-art .y-card,html.tab-art .pro-strip,html.tab-art .you-hero,html.tab-art .bubble.ai,html.tab-art .composer,html.tab-art .list,html.tab-art details{
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 40%),color-mix(in srgb,var(--surface) 62%,transparent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.45),0 8px 24px rgba(40,60,90,.10)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.tab-progress #screen>.card:first-of-type,html.tab-you .you-hero,html.tab-coach .composer{
+  background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) 52%,transparent)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6)}
+@media (prefers-color-scheme:dark){
+ html.tab-art .card,html.tab-art .suggest button,html.tab-art .y-card,html.tab-art .pro-strip,html.tab-art .you-hero,html.tab-art .bubble.ai,html.tab-art .composer,html.tab-art .list,html.tab-art details{
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),color-mix(in srgb,var(--surface) 52%,transparent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.10),0 8px 24px rgba(0,0,0,.30)!important}
+ html.tab-progress #screen>.card:first-of-type,html.tab-you .you-hero,html.tab-coach .composer{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) 45%,transparent)!important}}
+/* inner tiles and rows stay clear so the glass reads as one sheet */
+html.tab-art .you-hero .stats>div{background:color-mix(in srgb,var(--surface) 55%,transparent)!important}
+html.tab-art .y-label,html.tab-art .legal,html.tab-art #screen>p{color:var(--ink)!important}
+/* sheets: glass over the art, ~85% so text stays AA */
+html.tab-art .panel,html.sea-on .panel{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0) 25%),color-mix(in srgb,var(--surface) 85%,transparent)!important}
+@media (prefers-color-scheme:dark){html.tab-art .panel,html.sea-on .panel{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 25%),color-mix(in srgb,var(--surface) 85%,transparent)!important}}
+/* the scroll-edge fade under the tab bar fades into the sea, not the old beige page */
+html.tab-art body::after,html.sea-on body::after{background:linear-gradient(to top,color-mix(in srgb,var(--sk1) 80%,var(--bg)) 0%,color-mix(in srgb,color-mix(in srgb,var(--sk1) 80%,var(--bg)) 70%,transparent) 45%,transparent 100%)!important}
+@media (prefers-color-scheme:dark){html.tab-art body::after,html.sea-on body::after{background:linear-gradient(to top,color-mix(in srgb,var(--sk2) 50%,var(--bg)) 0%,color-mix(in srgb,color-mix(in srgb,var(--sk2) 50%,var(--bg)) 70%,transparent) 45%,transparent 100%)!important}}
