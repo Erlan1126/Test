@@ -1584,12 +1584,12 @@ async function today(opts) {
   $("#shot-edit")?.addEventListener("click", () => { const l = (state.data?.logs || []).filter((x) => x.kind === "shot" && x.label !== "pill").pop(); if (l) shotSheet({ id: l.id, day: state.day, label: l.label }); });
   $("#pill")?.addEventListener("click", takePill);
   document.querySelectorAll(".checkin .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling); }));
-  $("#focus-act")?.addEventListener("click", () => ({ shot: shotSheet, meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy:not(.usual)")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
+  $("#focus-act")?.addEventListener("click", () => ({ shot: () => shotSheet(), meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy:not(.usual)")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
   { const ft = screen.querySelector('.focus-text[style*="opacity"]'); if (ft) requestAnimationFrame(() => requestAnimationFrame(() => { ft.style.opacity = ""; })); }
   lastFocus = focus?.text || null;
   $("#cl-close")?.addEventListener("click", () => { select(); savePrefs({ setup: { ...state.prefs.setup, hidden: true } }); $("#checklist")?.remove(); });
   $("#cl-meal")?.addEventListener("click", snapMeal);
-  $("#cl-shot")?.addEventListener("click", shotSheet);
+  $("#cl-shot")?.addEventListener("click", () => shotSheet());
   $("#cl-pill")?.addEventListener("click", async () => { await savePrefs({ setup: { ...state.prefs.setup, pill: true } }); tap(); state.tab = "settings"; render(); });
   $("#winwidget")?.addEventListener("click", widgetSheet);
   screen.querySelectorAll("#afterwin [data-src]").forEach((b) => (b.onclick = async () => {
@@ -1995,6 +1995,7 @@ function widgetSheet() {
 }
 
 async function shotSheet(edit = null) {
+  if (!edit?.label && edit?.id == null) edit = null; // a click event is not a shot
   const shots = await myShots();
   const last = parseShot(shots[0]?.label), cur = edit ? parseShot(edit.label) : null;
   // Item 26: the dose is an optional number of milligrams, filled with the last one logged (never a suggestion).
