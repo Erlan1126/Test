@@ -158,6 +158,52 @@ Look closely at the protein foods (meat, fish, eggs, dairy, tofu, beans) and the
     confidence, question: confidence === "low" ? screen(String(r.question || "").slice(0, 120)) : "" };
 }
 
+// Nutrition label photo (next update): read the printed per-serving numbers, never estimate.
+const num = { type: ["number", "null"] } as const;
+const LABEL_SCHEMA = {
+  type: "object",
+  properties: {
+    is_label: { type: "boolean", description: "true only if the photo shows a printed Nutrition Facts (or similar) panel" },
+    name: { type: "string", description: "The product name if it is visible on the package, else empty string" },
+    serving_size: { type: "string", description: "The serving size exactly as printed, e.g. '2/3 cup (55g)'. Empty string if not readable" },
+    serving_grams: { ...num, description: "Grams (or ml) in one serving if printed, else null" },
+    calories: num, protein_g: num, fiber_g: num, fat_g: num, carbs_g: num, sugars_g: num, sodium_mg: num,
+  },
+  required: ["is_label", "name", "serving_size", "serving_grams", "calories", "protein_g", "fiber_g", "fat_g", "carbs_g", "sugars_g", "sodium_mg"],
+  additionalProperties: false,
+} as const;
+export type LabelResult = {
+  is_label: boolean; name: string; serving_size: string; serving_grams: number | null;
+  calories: number | null; protein_g: number | null; fiber_g: number | null; fat_g: number | null;
+  carbs_g: number | null; sugars_g: number | null; sodium_mg: number | null; missing: string[];
+};
+const LABEL_LIMITS: Record<string, number> = { calories: 5000, protein_g: 300, fiber_g: 100, fat_g: 300, carbs_g: 500, sugars_g: 300, sodium_mg: 20000, serving_grams: 2000 };
+/** Pure: keeps only plausible printed numbers; anything unreadable or impossible becomes null and is listed in missing. */
+export function cleanLabel(r: Partial<LabelResult>): LabelResult {
+  const out = { is_label: r.is_label === true, name: String(r.name || "").trim().slice(0, 80), serving_size: String(r.serving_size || "").trim().slice(0, 60), missing: [] as string[] } as LabelResult;
+  for (const [k, max] of Object.entries(LABEL_LIMITS)) {
+    const v = (r as Record<string, unknown>)[k];
+    const ok = typeof v === "number" && isFinite(v) && v >= 0 && v <= max;
+    (out as Record<string, unknown>)[k] = ok ? (k === "calories" || k === "sodium_mg" ? Math.round(v) : Math.round(v * 10) / 10) : null;
+    if (!ok && k !== "serving_grams") out.missing.push(k);
+  }
+  return out;
+}
+/** Reads a nutrition label photo: the per-serving numbers as printed. Nothing is estimated. */
+export async function readLabel(imageJpegBase64: string, userId?: string, model = MODEL): Promise<LabelResult> {
+  const res = await call("label_photo", userId, {
+    model, max_tokens: 1500, system: SAFETY,
+    output_config: { effort: "low", format: { type: "json_schema", schema: LABEL_SCHEMA } },
+    messages: [{ role: "user", content: [
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: imageJpegBase64 } },
+      { type: "text", text: `Read this nutrition label. Copy the PER SERVING numbers exactly as printed (not per container, not % Daily Value).
+Do not estimate or calculate anything: if a number is cut off, blurry or not on the label, use null. Fiber is "Dietary Fiber"; sugars is "Total Sugars"; carbs is "Total Carbohydrate"; sodium in mg.
+If the photo is not a nutrition label, set is_label false and every number to null.` },
+    ] }],
+  } as Anthropic.MessageCreateParamsNonStreaming);
+  return cleanLabel(json<LabelResult>(res));
+}
+
 /** Pure: when the user's own words hit a safety rule (crisis, urgent symptoms, harmful eating, dose
  * questions), the fixed, reviewed reply is shown in place of whatever the model wrote. Same rules as the
  * coach chat, so a meal note or an ideas note can't slip past them. */

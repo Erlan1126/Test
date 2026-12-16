@@ -202,3 +202,12 @@ create table if not exists waitlist (
   created_at timestamptz not null default now(),
   emailed_at timestamptz
 );
+
+-- Food lookup cache (lib/fdc.ts): USDA FoodData Central answers by barcode or search words, so repeat scans
+-- don't spend the API's 1,000-an-hour allowance. data null = not found (kept 1 day); found kept 30 days.
+-- Public product data only, nothing about users, so not in backups.
+create table if not exists food_cache (
+  key text primary key,
+  data jsonb,
+  created_at timestamptz not null default now()
+);

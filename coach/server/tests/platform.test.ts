@@ -157,3 +157,37 @@ test("free week: only accounts made while the flag is on join the week plan", ()
   assert.equal(newUserWeekChecks(), 0);
   process.env.FREE_WEEK_CHECKS = prev ?? "";
 });
+
+// Food lookup (next update): USDA FoodData Central -> Open Food Facts shape, barcode forms, label photo cleanup.
+import { fdcToOff, gtinForms } from "../lib/fdc.ts";
+import { cleanLabel } from "../lib/ai.ts";
+test("FDC branded food becomes an Open Food Facts product", () => {
+  // Real FDC search row (apple juice, 240 ml serving, values per 100 ml).
+  const p = fdcToOff({ fdcId: 1, description: "APPLE", brandName: "BEST CHOICE", gtinUpc: "070038322238", servingSize: 240, servingSizeUnit: "ml",
+    householdServingFullText: "8 OZA", packageWeight: "64 fl oz/2 Quart/1.89 L",
+    foodNutrients: [{ nutrientNumber: "203", value: 0 }, { nutrientNumber: "205", value: 11.7 }, { nutrientNumber: "208", value: 46 },
+      { nutrientNumber: "269", value: 11.7 }, { nutrientNumber: "307", value: 15 }, { nutrientNumber: "401", value: 32.5 }] });
+  assert.equal(p.product_name, "Apple"); assert.equal(p.brands, "Best Choice");
+  assert.equal(p.serving_quantity, 240); assert.equal(p.serving_size, "8 oza, 240 ml");
+  assert.equal(p.nutriments["energy-kcal_100g"], 46);
+  assert.equal(p.nutriments["energy-kcal_serving"], 110.4);
+  assert.equal(p.nutriments["sodium_100g"], 0.015, "sodium in grams, like Open Food Facts");
+  assert.equal(p.nutriments["proteins_serving"], 0);
+  assert.equal(p.nutriments["fiber_100g"], undefined, "missing stays missing, not 0");
+  assert.equal(Object.keys(p.nutriments).some((k) => k.startsWith("vitamin")), false);
+  // A serving in pieces can't be scaled: per-100 values only.
+  const q = fdcToOff({ servingSize: 1, servingSizeUnit: "ONZ", foodNutrients: [{ nutrientNumber: "203", value: 10 }] });
+  assert.equal(q.serving_quantity, null); assert.equal(q.nutriments["proteins_serving"], undefined);
+});
+test("barcode forms: as scanned first, then 12/13/14 digits", () => {
+  assert.deepEqual(gtinForms("70038322238"), ["70038322238", "070038322238", "0070038322238", "00070038322238"]);
+  assert.deepEqual(gtinForms("0070038322238"), ["0070038322238", "070038322238", "00070038322238"]);
+  assert.equal(gtinForms("12ab"), null); assert.equal(gtinForms("123"), null);
+});
+test("label photo: printed numbers only, impossible ones dropped", () => {
+  const r = cleanLabel({ is_label: true, name: "Oats", serving_size: "1/2 cup (40g)", serving_grams: 40, calories: 150.4, protein_g: 5.04, fiber_g: null, fat_g: 3, carbs_g: 27, sugars_g: 1, sodium_mg: 9999999 });
+  assert.equal(r.calories, 150); assert.equal(r.protein_g, 5);
+  assert.equal(r.fiber_g, null); assert.equal(r.sodium_mg, null);
+  assert.deepEqual(r.missing, ["fiber_g", "sodium_mg"]);
+  assert.equal(cleanLabel({ is_label: "yes" as unknown as boolean }).is_label, false);
+});
