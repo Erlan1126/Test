@@ -1150,9 +1150,11 @@ const FEELINGS = [["fine", "Fine"], ["nausea", "Queasy"], ["rough", "Rough"]];
 let lastFocus = null;
 let lastProtein = null, lastPct = null, lastRingDay = null;
 
-async function today() {
+async function today(opts) {
   if (state.tab !== "today" || !state.me) return; // a late refresh from another screen
   const gen = ++state.gen, forDay = state.day;
+  // local: repaint from what's already on the phone, no /day round trip (instant feedback after a tap).
+  const useLocal = opts?.local === true && state.data?.day === forDay;
   if (!state.data) screen.innerHTML = `<div class="skel h"></div><div class="skel" style="height:320px"></div><div class="skel" style="height:120px"></div><div class="skel" style="height:160px"></div>`;
   let hist = null;
   try {
@@ -1160,11 +1162,12 @@ async function today() {
     const fresh = state.hist && Date.now() - state.histAt < 180000;
     const hp = fresh ? Promise.resolve(state.hist) : history().catch(() => null);
     const stale = !fresh && state.histLast;
-    const [day, h] = await Promise.all([api(`/day?day=${forDay}`), stale ? state.histLast : hp]);
+    const [day, h] = await Promise.all([useLocal ? null : api(`/day?day=${forDay}`), stale ? state.histLast : hp]);
     if (gen !== state.gen || forDay !== state.day || !state.me) return; // the user moved on: drop this answer
-    state.offline = false; state.data = withLocal(day); hist = h;
+    if (!useLocal) { state.offline = false; state.data = withLocal(day); }
+    hist = h;
     if (stale) hp.then((nh) => { if (nh && gen === state.gen && forDay === state.day && state.tab === "today") today(); });
-    if (state.uid) store.put(K("day"), day).catch(() => {});
+    if (state.uid && !useLocal) store.put(K("day"), day).catch(() => {});
   } catch (e) {
     if (gen !== state.gen || !state.me) return;
     if (e.offline) {
@@ -1748,22 +1751,34 @@ async function setFeeling(f, was) {
 }
 /** The check-in replaces only the entries it made itself; symptoms logged another way (or earlier, worse) stay for the doctor report. */
 async function setFeelingNow(f, was) {
-  const prev = state.prefs.checkin?.day === state.day ? state.prefs.checkin.ids || [] : [];
+  const day = state.day, before = state.prefs.checkin, beforeGentle = state.prefs.gentleBefore;
+  const prev = before?.day === day ? before.ids || [] : [];
   select();
+  // Show it now (his Dec 16 note: the tap took "like a minute"): the choice and gentle mode come from the phone,
+  // then the old entries are removed and the new ones saved in the background, all at once.
+  await savePrefs({ checkin: { day, f, ids: prev }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
+  today({ local: true });
   try {
     // Remove by the saved ids, not via state.data.logs: a quick second tap can land before Today
     // reloads, and the first tap's entries would then be missed and left behind. 404 = already gone.
-    for (const id of prev) {
-      try { await removeItem("/logs", id); } catch (e) { if (e.status !== 404) throw e; }
-      state.data.logs = state.data.logs.filter((l) => String(l.id) !== String(id));
+    const labels = f === "nausea" ? ["nausea"] : f === "rough" ? ["no appetite", "fatigue"] : [];
+    const [, made] = await Promise.all([
+      Promise.all(prev.map((id) => removeItem("/logs", id).catch((e) => { if (e.status !== 404) throw e; }))),
+      Promise.all(labels.map((label) => send("/logs", { day, kind: "symptom", label, amount: 1, source: "manual" }))),
+    ]);
+    const ids = made.filter((r) => r?.id != null).map((r) => String(r.id));
+    if (state.data?.day === day) {
+      const logs = state.data.logs.filter((l) => !prev.includes(String(l.id)))
+        .concat(made.map((r, i) => ({ ...(r || {}), day, kind: "symptom", label: labels[i], amount: 1, source: "manual" })));
+      state.data = { ...state.data, logs, totals: dayTotals(state.data.meals, logs) };
     }
-    const ids = [];
-    const add = async (label) => { const r = await send("/logs", { day: state.day, kind: "symptom", label, amount: 1, source: "manual" }); if (r?.id != null) ids.push(String(r.id)); };
-    if (f === "nausea") await add("nausea");
-    if (f === "rough") { await add("no appetite"); await add("fatigue"); }
-    await savePrefs({ checkin: { day: state.day, f, ids }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
-    today();
-  } catch (e) { fail(e.message); }
+    if (state.prefs.checkin?.day === day && state.prefs.checkin.f === f) await savePrefs({ checkin: { day, f, ids } });
+    if (state.day === day) today({ local: true });
+  } catch (e) {
+    // Put back what was there, say so, and reload the day so the screen matches the server.
+    await savePrefs({ checkin: before, gentleBefore: beforeGentle });
+    fail(e.message); today();
+  }
 }
 
 function widgetSheet() {
