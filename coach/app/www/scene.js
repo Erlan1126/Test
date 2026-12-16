@@ -100,7 +100,11 @@ function drawBand(tab, tod) {
     hz = b.bottom + scrollY + 10; sun = { x: b.left + b.width / 2, r: 0 }; // the coach orb is the sun
   } else {
     const h = screen?.querySelector("h1"); const hb = h ? R(h) : { bottom: 170 };
-    hz = hb.bottom + scrollY + 16; sun = { x: W * 0.8, y: hz - 58, r: 15 };
+    hz = hb.bottom + scrollY + 16;
+    // the sun sits beside the heading's last line, at least 44 px clear of every line it shares a height with
+    let lines = []; if (h) { const rg = document.createRange(); rg.selectNodeContents(h); lines = [...rg.getClientRects()]; }
+    const sy = hb.bottom - 22, x = Math.min(W - 30, Math.max(W * 0.84, ...lines.filter((l) => l.bottom > sy - 18 && l.top < sy + 18).map((l) => l.right + 44)));
+    sun = { x, y: sy + scrollY, r: 15 };
   }
   const Hb = pageH();
   const sug = document.querySelector(".suggest"), msgs = [...document.querySelectorAll(".chat > *")], last = msgs[msgs.length - 1];

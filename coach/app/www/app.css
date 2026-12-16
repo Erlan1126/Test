@@ -2069,3 +2069,10 @@ html.tab-setup[data-big-type] fieldset.source~#allow+p.center{background:color-m
   #scene-sea>svg>path[stroke="url(#rip)"]{animation-timing-function:steps(36)}
   #scene-sea>svg>path[stroke="url(#rip)"]:nth-of-type(3n){animation-timing-function:steps(44)}
   #scene-sea>svg>path[stroke="url(#rip)"]:nth-of-type(3n+1){animation-timing-function:steps(52)}}
+/* Goal hit, stronger (QA, Dec 16: at 0.85 s it read the same as a normal Today). The sun blooms clearly warm and
+   the water sparkles larger; still one 2.4 s moment, still nothing with Reduce Motion. Same keyframe names, so these win. */
+@keyframes pr-warm{0%{scale:1;filter:none}
+  35%{scale:1.24;filter:saturate(1.4) brightness(1.12) drop-shadow(0 0 22px rgba(255,186,100,.95)) drop-shadow(0 0 48px rgba(255,205,130,.7))}
+  100%{scale:1;filter:none}}
+@keyframes pr-spark{0%{opacity:0;scale:.3}30%{opacity:1;scale:1.9}100%{opacity:0;scale:.8}}
+@keyframes pr-flare{0%{opacity:1}35%{opacity:1;filter:url(#rblur) brightness(1.9)}100%{opacity:1}}
