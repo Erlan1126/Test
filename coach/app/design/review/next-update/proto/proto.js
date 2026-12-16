@@ -207,7 +207,9 @@ window.__sea = function () {
       if (t + b.width / 2 <= 400 && t - b.width / 2 >= 0) g.setAttribute("transform", `translate(${(t - c).toFixed(0)} 0)`); else g.remove(); } });
   sky.querySelector(".glint")?.remove();
   if (sun) { const sb = sun.getBoundingClientRect().bottom + scrollY - hz; sun.style.clipPath = sb > 0 ? `inset(-300px -300px ${sb.toFixed(0)}px -300px)` : ""; }
-  const refl = [`<g class="refl${night ? " moon" : ""}">${rdefs}${col}${shim}</g>`];
+  const spk = Array.from({ length: 9 }, (_, i) => { const d = 10 + i * 22 + r() * 10, x = sx + (r() - 0.5) * (RX * 1.3 + d * 0.5), s = 2.2 + r() * 1.6;
+    return `<path class="spk" style="--d:${(i * 0.11).toFixed(2)}s" transform="translate(${x.toFixed(1)} ${(y0 + d).toFixed(1)})" d="M0 ${-s * 2} L${s * 0.4} ${-s * 0.4} L${s * 2} 0 L${s * 0.4} ${s * 0.4} L0 ${s * 2} L${-s * 0.4} ${s * 0.4} L${-s * 2} 0 L${-s * 0.4} ${-s * 0.4}Z"/>`; }).join("");
+  const refl = [`<g class="refl${night ? " moon" : ""}">${rdefs}${col}${shim}<g class="sparkle">${spk}</g></g>`];
   const shore = `<path class="sand" d="M0 ${H - 120} C${W * 0.25} ${H - 150} ${W * 0.55} ${H - 96} ${W} ${H - 132} V${H} H0Z"/>
     <path class="foam" d="M0 ${H - 120} C${W * 0.25} ${H - 150} ${W * 0.55} ${H - 96} ${W} ${H - 132}" fill="none"/>
     <path class="foam f2" d="M0 ${H - 106} C${W * 0.3} ${H - 128} ${W * 0.6} ${H - 86} ${W} ${H - 116}" fill="none"/>`;
@@ -224,7 +226,10 @@ window.__tab = function (o) {
   const screen = document.getElementById("screen") || document.querySelector("main");
   const R = (el) => el.getBoundingClientRect();
   let hz, sun = null, Hb;
-  if (o.tab === "coach") {
+  if (o.tab === "welcome") {
+    const mk = document.querySelector(".brand-lockup svg"); const b = mk ? R(mk) : { bottom: 140, left: 20, width: 48 };
+    hz = b.bottom + scrollY + 14; sun = { x: b.left + b.width / 2, r: 0 };
+  } else if (o.tab === "coach") {
     const pr = document.querySelector(".coach-top .presence"); const b = pr ? R(pr) : { bottom: 140, left: W / 2 - 36, width: 72 };
     hz = b.bottom + scrollY + 10; sun = { x: b.left + b.width / 2, r: 0 };
   } else {
@@ -235,7 +240,7 @@ window.__tab = function (o) {
   const sug = document.querySelector(".suggest"), msgs = [...document.querySelectorAll(".chat > *")], last = msgs[msgs.length - 1];
   const textEnd = o.tab !== "coach" ? hz : sug && R(sug).height ? R(sug).top + scrollY - 8 : last ? R(last).bottom + scrollY + 8 : hz;
   // ripples never run under a card: through translucent glass they read as strike-through dashes on the text
-  const boxes = [...document.querySelectorAll("#screen .card, #screen section, #screen .pro-strip, .suggest button, .bubble, .composer, #screen > button, #screen > p, #screen > h1, .coach-top")]
+  const boxes = [...document.querySelectorAll("#screen .card, #screen section, #screen .pro-strip, .suggest button, .bubble, .composer, #screen > button, #screen > p, #screen > h1, #screen > div, #screen > svg, #screen > img, .legal, .coach-top")]
     .map((e) => { const b = R(e); return { top: b.top + scrollY, bottom: b.bottom + scrollY, left: b.left, right: b.right }; });
   let seed = 11; const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   const night = o.tod === "night";
@@ -245,9 +250,9 @@ window.__tab = function (o) {
   const cls = [[W * 0.16, hz - 70, 0.9], [W * 0.52, hz - 34, 0.75], [W * 0.9, hz - 96, 0.55]].filter(([cx, , s]) => !avoid(cx, 40 * s) && hz - 96 > 70);
   const head = hz < 170 ? "" : `<path class="hd" d="M0 ${hz - 22} C${W * 0.07} ${hz - 31} ${W * 0.15} ${hz - 35} ${W * 0.24} ${hz - 29} C${W * 0.31} ${hz - 24} ${W * 0.38} ${hz - 6} ${W * 0.5} ${hz} L0 ${hz} Z"/>`;
   const sunEl = sun.r ? (night ? `<circle class="mo" cx="${sun.x}" cy="${sun.y}" r="${sun.r - 2}"/>` : `<circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#bsun)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r * 2.6}" fill="url(#bhalo)"/>`) : "";
-  const RX = o.tab === "coach" ? 16 : 14, L = o.tab === "coach" ? 70 : 300;
+  const RX = o.tab === "coach" ? 16 : o.tab === "welcome" ? 10 : 14, L = o.tab === "coach" ? 70 : o.tab === "welcome" ? 26 : 300;
   const col = `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
-  const rip = []; for (let i = 0; i < Math.round((Hb - textEnd) / 30); i++) { /* ripples only below any text that sits on the water, never behind words */ const y = textEnd + 16 + r() * (Hb - textEnd - 200), w = 14 + r() * 40, x = r() * (W - w); if (Math.abs(x + w / 2 - sun.x) < 50 || boxes.some((b) => y > b.top - 10 && y < b.bottom + 10 && x + w > b.left - 10 && x < b.right + 10)) continue;
+  const rip = []; for (let i = 0; i < Math.round((Hb - textEnd) / 30); i++) { /* ripples only below any text that sits on the water, never behind words */ const y = textEnd + 16 + r() * (Hb - textEnd - 200), w = 14 + r() * 40, x = r() * (W - w); if (Math.abs(x + w / 2 - sun.x) < 50 || boxes.some((b) => y > b.top - 24 && y < b.bottom + 24 && x + w > b.left - 24 && x < b.right + 24)) continue;
     rip.push(`<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} -0.6 ${w.toFixed(0)} 0" stroke="url(#brip)" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="${(0.12 + r() * 0.12).toFixed(2)}"/>`); }
   const svg = `<svg width="${W}" height="${Hb}" viewBox="0 0 ${W} ${Hb}"><defs>
     <linearGradient id="bsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-s1"/><stop offset=".55" class="b-s2"/><stop offset="1" class="b-s3"/></linearGradient>
@@ -263,4 +268,85 @@ window.__tab = function (o) {
     <path class="foam" d="M0 ${Hb - 120} C${W * 0.25} ${Hb - 150} ${W * 0.55} ${Hb - 96} ${W} ${Hb - 132}" fill="none"/>
     <path class="foam f2" d="M0 ${Hb - 106} C${W * 0.3} ${Hb - 128} ${W * 0.6} ${Hb - 86} ${W} ${Hb - 116}" fill="none"/></svg>`;
   document.body.insertAdjacentHTML("afterbegin", `<div id="proto-band" aria-hidden="true" style="height:${Hb}px">${svg}</div>`);
+};
+
+// ---- Food results with more explanation (his ask Dec 16 03:54 UTC). Mock markup on the real result sheet. ----
+window.__food = function (kind) {
+  const panel = document.querySelector("#sheet .panel"); if (!panel) return;
+  const I = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const info = I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'), syr = I('<path d="M18 2l4 4M15 5l4 4M11 9l4 4M3 21l3-3M14 6L6 14v4h4l8-8"/>'), plus = I('<path d="M12 5v14M5 12h14"/>'), chk = I('<path d="M5 12l5 5L20 7"/>'), chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>';
+  const ring = (from, to, goal) => { const a = (from / goal) * 100, b = ((to - from) / goal) * 100;
+    return `<svg class="mini-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" class="tr"/><circle cx="32" cy="32" r="26" pathLength="100" class="was" stroke-dasharray="${a} ${100 - a}" transform="rotate(-90 32 32)"/>
+      <circle cx="32" cy="32" r="26" pathLength="100" class="add" stroke-dasharray="${Math.max(0, b - 2)} ${100 - b + 2}" stroke-dashoffset="${-(a + 1)}" transform="rotate(-90 32 32)"/></svg>`; };
+  if (kind === "barcode") {
+    panel.innerHTML = `<div class="grab"></div><span class="eyebrow fr-eye">From the package label · not AI</span><h1>Fage Greek Yogurt, Plain Nonfat</h1>
+      <div class="seg fr-seg" role="radiogroup"><button aria-pressed="true">Per serving · 170 g</button><button aria-pressed="false">Whole tub · 500 g</button></div>
+      <div class="row center serving"><button class="icon" aria-label="Less">–</button><div><b class="big-num">1</b><div class="muted small">serving</div></div><button class="icon" aria-label="More">+</button></div>
+      <div class="card"><div class="stats"><div><b>17.5 g</b><span>Protein</span></div><div><b>0 g</b><span>Fiber</span></div><div><b>92</b><span>Calories</span></div></div>
+        <div class="fr-score"><div class="fr-score-h"><span>Protein for the calories</span><b>19 g per 100 cal</b></div><div class="fr-meter"><i style="width:95%"></i></div><div class="fr-scale"><span>Low</span><span>Good</span><span>Top pick</span></div></div>
+        <dl class="label-rows"><div><dt>Fat</dt><dd>0.3 g</dd></div><div><dt>Carbs</dt><dd>6.1 g</dd></div><div><dt>Sugar</dt><dd>5.4 g</dd></div><div><dt>Sodium</dt><dd>61 mg</dd></div></dl></div>
+      <div class="card fr-today"><span class="eyebrow">What this does for today</span><div class="fr-today-r">${ring(52, 69.5, 110)}<p><b>52 → 70 of 110 g</b>A cool, easy snack that covers about a sixth of your day.</p></div></div>
+      <p class="hint fr-ok">${chk}<span><b>Light and cool.</b> Low fat and little sugar usually sit easy on a GLP-1 stomach.</span></p>
+      <p class="hint">${plus}<span><b>Make it a meal:</b> add berries and a spoon of chia for about 5 g of fiber.</span></p>
+      <p class="hint fr-swap">${info}<span><b>Swap ideas show up here</b> when a food is low on protein, like a granola bar: “try a protein bar with 12 g or more.”</span></p>
+      <div class="actions"><button class="big">Log it</button></div><p class="small muted center">From the package label, via Open Food Facts. Check the label if it looks off.</p><button data-close>Cancel</button>`;
+  } else {
+    const photo = kind === "photo";
+    const thumb = photo ? `<div class="fr-photo"><svg viewBox="0 0 120 80" aria-hidden="true"><rect width="120" height="80" rx="10" fill="#D9CBB8"/><ellipse cx="60" cy="42" rx="44" ry="30" fill="#F4EFE7"/><ellipse cx="60" cy="42" rx="36" ry="24" fill="#fff"/><path d="M36 38c8-8 22-8 26 0-6 8-20 8-26 0z" fill="#EE9A72"/><ellipse cx="74" cy="34" rx="13" ry="8" fill="#F3EEE2"/><circle cx="72" cy="52" r="6" fill="#5E8A4E"/><circle cx="80" cy="50" r="5" fill="#6E9A5C"/><circle cx="66" cy="55" r="4.5" fill="#55804A"/></svg><span>3 foods found in your photo</span></div>` : "";
+    const row = (n, por, g) => `<button class="fr-item"><span><b>${n}</b><small>${por}</small></span><span class="g">${g}</span>${chev}</button>`;
+    panel.innerHTML = `<div class="grab"></div><span class="eyebrow fr-eye">AI estimate · ${photo ? "from your photo" : "from your words"}</span><h1>Grilled salmon with rice and broccoli</h1><p class="small muted">Saved to today.</p>
+      ${thumb}
+      <div class="card fr-items"><div class="fr-items-h"><span>What Sately counted</span><small>Tap a food to change its size</small></div>
+        ${row("Salmon", "about the size of your palm", "14–17 g")}${row("Rice", "about 1 cup", "4 g")}${row("Broccoli", "about 1 cup", "2–3 g")}</div>
+      <div class="card"><div class="stats"><div><b>19–23 g</b><span>Protein</span></div><div><b>4 g</b><span>Fiber</span></div><div><b>~380</b><span>Calories</span></div></div>
+        <p class="fr-sure"><b>How sure:</b> fairly sure. The salmon portion is the main guess, so check its size.</p></div>
+      <div class="card fr-today"><span class="eyebrow">What this does for today</span><div class="fr-today-r">${ring(52, 73, 110)}<p><b>52 → 73 of 110 g</b>About 37 g to go. One more meal like this, or a snack, gets you there.</p></div></div>
+      <p class="hint">${syr}<span><b>Day 2 after your shot.</b> A smaller plate is fine today. Eat slowly and stop at comfortable.</span></p>
+      <p class="hint">${plus}<span><b>Easy way to add protein:</b> a side of Greek yogurt adds about 15 g.</span></p>
+      <p class="gentle ok">${chk}Usually gentle on a GLP-1 stomach</p>
+      <div class="actions"><button class="big">Done</button><button class="ghost">Pin to usuals</button></div>
+      <p class="center"><button class="link">Numbers look off? Edit</button></p><p class="legal center">AI estimates can be off. Not medical advice.</p>`;
+  }
+};
+
+// ---- Scope-freeze additions (his OK Dec 16 04:03 UTC): report a problem, doctor summary, reminders after a dose step-up ----
+window.__more = function (kind) {
+  const panel = document.querySelector("#sheet .panel"); if (!panel) return;
+  const I = (d) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const sw = (on) => `<span class="mk-sw${on ? " on" : ""}" role="switch" aria-checked="${on}"><i></i></span>`;
+  if (kind === "report") {
+    panel.innerHTML = `<div class="grab"></div><h1>Report a problem</h1><p class="lede">Tell us what went wrong. A person reads every report.</p>
+      <div class="chips mk-chips"><button class="chip" aria-pressed="true">Something broke</button><button class="chip">Numbers look wrong</button><button class="chip">An idea</button></div>
+      <label for="mk-note">What happened?</label><textarea id="mk-note" rows="3">The ring didn't update after I logged lunch.</textarea>
+      <div class="card mk-shot"><div class="mk-thumb"><i></i><b></b><span></span><span></span></div><div class="mk-shot-t"><b>Include a screenshot</b><small>Of the screen you were on. Meal photos are blurred out.</small></div>${sw(true)}</div>
+      <p class="mk-priv">${I('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')}<span>Sends your note, the app version, your iPhone model and the screenshot if it's on. No health data and no meal history.</span></p>
+      <div class="actions"><button class="big">Send report</button></div><button data-close>Cancel</button>`;
+  } else if (kind === "doctor") {
+    panel.classList.add("tall");
+    const pts = [208, 207.2, 206.5, 205.1, 204.4, 203.6, 202.9, 202];
+    const path = pts.map((v, i) => `${i ? "L" : "M"}${(i * 44).toFixed(0)} ${((208.6 - v) * 9).toFixed(0)}`).join(" ");
+    panel.innerHTML = `<div class="grab"></div><h1>Summary for your doctor</h1><p class="lede">Nov 16 – Dec 14 · Maria · Mounjaro, weekly</p>
+      <div class="card mk-sec"><span class="eyebrow">Dose</span>
+        <ol class="mk-dose"><li><i></i><b>2.5 mg</b><small>Nov 16 – Dec 13 · 4 shots, none missed</small></li><li class="on"><i></i><b>5 mg</b><small>From Dec 14 · step-up</small></li></ol>
+        <p class="mk-note">Sites rotated: belly, thigh, arm.</p></div>
+      <div class="card mk-sec"><span class="eyebrow">Side effects</span>
+        <div class="mk-se"><span>Nausea</span><b>5 days</b><small>Mostly days 2–3 after a shot</small></div>
+        <div class="mk-se"><span>Constipation</span><b>2 days</b><small>Week 3</small></div>
+        <div class="mk-se"><span>Low appetite</span><b>6 days</b><small>Eased in week 4</small></div></div>
+      <div class="card mk-sec"><span class="eyebrow">Weight</span><div class="mk-w"><b>208 → 202 lb</b><small>−6 lb in 4 weeks · about 1.5 lb a week</small></div>
+        <svg viewBox="0 0 308 70" class="mk-chart" aria-hidden="true"><path d="${path}" fill="none" stroke="#B4521F" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+      <div class="card mk-sec"><span class="eyebrow">Eating</span><div class="stats"><div><b>104 g</b><span>Protein a day</span></div><div><b>21 of 28</b><span>Goal days</span></div><div><b>58 oz</b><span>Fluids a day</span></div></div></div>
+      <div class="actions mk-two"><button class="big">${I('<path d="M12 3v12M7 8l5-5 5 5M5 15v4h14v-4"/>')}Share PDF</button><button class="ghost">${I('<path d="M7 8V3h10v5M7 17H5v-6h14v6h-2M7 14h10v7H7z"/>')}Print</button></div>
+      <p class="legal center">Made by Sately from what you logged. Not a medical record.</p><button data-close>Close</button>`;
+  } else if (kind === "remind") {
+    panel.innerHTML = `<div class="grab"></div><span class="eyebrow fr-eye">New dose · 5 mg</span><h1>Your reminders follow your new dose</h1>
+      <p class="lede">Same shot day. Sately moved the gentle-food nudges to match how step-up weeks often feel.</p>
+      <div class="card mk-list">
+        <div class="mk-r"><div><b>Shot day</b><small>Sundays, 9 AM</small></div><span class="val">Edit</span></div>
+        <div class="mk-r"><div><b>Night before</b><small>“Shot tomorrow. Pick a site.”</small></div>${sw(true)}</div>
+        <div class="mk-r"><div><b>Days 2 and 3 after</b><small>A gentle-food and fluids nudge at noon</small></div>${sw(true)}</div>
+        <div class="mk-r"><div><b>In 4 weeks</b><small>“Talk to your doctor before any next step-up.”</small></div>${sw(true)}</div></div>
+      <p class="mk-priv">${I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>')}<span>Sately never changes or suggests a dose. It only follows the one you log.</span></p>
+      <div class="actions"><button class="big">Save reminders</button></div><button data-close>Not now</button>`;
+  }
 };
