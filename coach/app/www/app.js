@@ -724,8 +724,12 @@ function openSheet(html, closeLabel = "Close", opts = {}) {
   for (const el of [screen, $("#tabs")]) el.inert = true;
   // A sheet that grows near full height docks to the bottom edge like an iOS large sheet, instead of floating with a strip under it.
   sheetSize?.disconnect();
-  // Two thresholds so docking (which widens the panel and can shorten it) never flips it back and forth.
-  const dock = () => { const h = panel.offsetHeight / window.innerHeight, on = panel.classList.contains("tall"); if (!on && h > 0.78) panel.classList.add("tall"); else if (on && h < 0.66) panel.classList.remove("tall"); };
+  // Decided from the floating height alone (measured with .tall off, in the same frame, so nothing paints between):
+  // the same sheet on the same phone always docks or always floats. The old 66-78% two-threshold band made it depend on
+  // whether the panel had passed 78% while it filled, so the Log shot sheet sometimes floated over sand (QA, Dec 16).
+  // One answer per content height also means docking can never flip it back and forth. Past 66% it docks: a floating
+  // sheet that tall leaves a strip of the scene under it, which read as a gap (his Dec 15 note).
+  const dock = () => { const on = panel.classList.contains("tall"); if (on) panel.classList.remove("tall"); const tall = panel.offsetHeight / window.innerHeight > 0.66; if (tall) panel.classList.add("tall"); };
   if (typeof ResizeObserver === "function") { sheetSize = new ResizeObserver(dock); sheetSize.observe(panel); } else dock();
   s.onclick = (e) => { if (e.target === s || e.target.closest("[data-close]")) closeSheet(); };
   fitSheet();
