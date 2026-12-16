@@ -5,6 +5,7 @@
 import { test, expect, signUpAndSetup, PASSWORD, email } from "./fixtures";
 import { UI } from "./ui";
 import { layoutIssues, a11yIssues, type Issue } from "./audit";
+test.use({ qa: { firstPro: true } }); // the tour photographs the first-meal Pro sheet (08)
 
 test.use({ reducedMotion: "reduce" });
 
@@ -56,12 +57,7 @@ test("screen tour", async ({ app: page }, info) => {
   await expect(UI.remindersOn(page)).toBeVisible();
   await shot("06-setup-reminders");
   await UI.remindersOn(page).click();
-  await expect(UI.continue(page)).toBeVisible();
-  await shot("07-plan");
-  await UI.continue(page).click();
-  await expect(UI.buy(page)).toBeVisible();
-  await shot("08-paywall");
-  await UI.maybeLater(page).click();
+  // Next update item 7: no plan or paywall after setup any more; Pro opens after the first meal (08 below).
   await expect(UI.sheet(page)).toBeHidden();
   await shot("09-today-empty");
 
@@ -77,6 +73,11 @@ test("screen tour", async ({ app: page }, info) => {
   await UI.addWater(page).click();
   await expect(UI.mealsList(page)).toContainText(/chicken/i);
   await page.waitForTimeout(2800); // let the "added" toast go
+  // Pro after the first meal, with his own week (it waits until no sheet or toast is up).
+  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 9000 });
+  await shot("08-pro-first-meal");
+  await page.locator("#sheet #pw-free").click();
+  await expect(UI.sheet(page)).toBeHidden();
   await shot("12-today-with-meal");
 
   await UI.addMeal(page).click();
