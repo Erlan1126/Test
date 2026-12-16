@@ -4,6 +4,7 @@
 (() => {
   const p2 = (n) => String(n).padStart(2, "0");
   const day = (off = 0) => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+  const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); }; // meal times: one ring arc per meal slot
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let id = 100; const nid = () => "d" + ++id;
   const db = {
@@ -12,8 +13,8 @@
     shots: [{ day: day(-3), label: "5 mg · Left belly" }, { day: day(-10), label: "5 mg · Right thigh" }, { day: day(-17), label: "2.5 mg · Left arm" }],
     weights: [[-28, 207.4], [-21, 205.6], [-14, 204.4], [-7, 202.8]].map(([o, lb]) => ({ day: day(o), lb })),
     meals: [
-      { id: nid(), day: day(), name: "Greek yogurt with berries and walnuts", protein_g: 24, fiber_g: 5, calories: 310, tip: "Strong start. Yogurt is gentle on a queasy stomach." },
-      { id: nid(), day: day(), name: "Turkey and avocado wrap", protein_g: 28, fiber_g: 7, calories: 450, tip: "" },
+      { id: nid(), day: day(), name: "Greek yogurt with berries and walnuts", protein_g: 24, fiber_g: 5, calories: 310, tip: "Strong start. Yogurt is gentle on a queasy stomach.", created_at: at(8, 15) },
+      { id: nid(), day: day(), name: "Turkey and avocado wrap", protein_g: 28, fiber_g: 7, calories: 450, tip: "", created_at: at(12, 30) },
     ],
     logs: [
       { id: nid(), day: day(), kind: "water", amount: 8 }, { id: nid(), day: day(), kind: "water", amount: 8 },
