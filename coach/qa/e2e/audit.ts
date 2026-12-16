@@ -30,7 +30,9 @@ export async function layoutIssues(page: Page): Promise<Issue[]> {
     const all = [...root.querySelectorAll<HTMLElement>("*")].filter(visible);
     for (const el of all) {
       const r = el.getBoundingClientRect();
-      if (r.right > vw + 1 && getComputedStyle(el.parentElement || el).overflowX === "visible" && !el.closest(".scroller,[class*=scroll]")) {
+      if (r.right > vw + 1 && getComputedStyle(el.parentElement || el).overflowX === "visible" && !el.closest(".scroller,[class*=scroll]") && !el.closest('[aria-hidden="true"]')) {
+        // Decorative art (aria-hidden: sky, sun, clouds, sea) may run past the edge on purpose; the real sun moves
+        // across the sky through the day, so at ~3 PM its glow ellipse sits 2px past the right edge (Dec 16).
         out.push({ rule: "off-screen", detail: `"${name(el)}" runs ${Math.round(r.right - vw)}px past the right edge` });
       }
     }
