@@ -1457,7 +1457,7 @@ async function today(opts) {
   const shotTitle = week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : weekly ? `Day ${week.dayOfWeek} of your shot week` : `Day ${week.dayOfWeek} since your shot`;
   const doseCard = stopped() ? "" : pill() ? pillCard(t) : `<div class="card">
       <div class="weekhead"><b>${shotTitle}</b>
-        ${t.shot ? `<span class="pill">${ic("check", "sm")}Logged</span>` : `<button class="small" id="shot">Log shot</button>`}</div>
+        ${t.shot ? `<button class="pill pill-btn" id="shot-edit" aria-label="Shot logged. Change or delete it">${ic("check", "sm")}Logged</button>` : `<button class="small" id="shot">Log shot</button>`}</div>
       <div class="week">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.next ? "next" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` aria-label="Shot day"` : d.next ? ` aria-label="Next dose"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
       ${!weekly && !week.due ? `<p class="small muted">Next dose: ${esc(addDays(localDay(), 1) === week.nextDue ? "tomorrow" : dayTitle(week.nextDue))}.</p>` : ""}
       ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(shots).toLowerCase())}.</p>` : ""}
@@ -1579,7 +1579,9 @@ async function today(opts) {
   document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(easyList[+b.dataset.easy])));
   document.querySelectorAll("[data-usual]").forEach((b) => (b.onclick = () => logUsual(mine[+b.dataset.usual])));
   $("#upgrade")?.addEventListener("click", () => showPaywall());
-  $("#shot")?.addEventListener("click", shotSheet);
+  $("#shot")?.addEventListener("click", () => shotSheet());
+  // Codex C3: a wrong shot stays fixable after its Undo is gone. The Logged pill opens that day's shot.
+  $("#shot-edit")?.addEventListener("click", () => { const l = (state.data?.logs || []).filter((x) => x.kind === "shot" && x.label !== "pill").pop(); if (l) shotSheet({ id: l.id, day: state.day, label: l.label }); });
   $("#pill")?.addEventListener("click", takePill);
   document.querySelectorAll(".checkin .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling); }));
   $("#focus-act")?.addEventListener("click", () => ({ shot: shotSheet, meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy:not(.usual)")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
@@ -1992,24 +1994,25 @@ function widgetSheet() {
   panel.querySelector("#w-done").onclick = async () => { await savePrefs({ setup: { ...state.prefs.setup, widget: true } }); closeSheet(); tap(); today(); };
 }
 
-async function shotSheet() {
+async function shotSheet(edit = null) {
   const shots = await myShots();
-  const last = parseShot(shots[0]?.label);
+  const last = parseShot(shots[0]?.label), cur = edit ? parseShot(edit.label) : null;
   // Item 26: the dose is an optional number of milligrams, filled with the last one logged (never a suggestion).
-  const lastMg = parseMg(last.dose);
+  // Editing a logged shot (Codex C3) fills in that shot's own site and dose instead.
+  const lastMg = parseMg(edit ? cur.dose : last.dose);
   const chips = doseStrengths(state.me?.medication), typedOther = lastMg != null && !chips.includes(lastMg), steps = doseSteps(shots);
-  let site = nextSite(shots);
-  const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Pick where it went. Your last spot is marked so you can rotate.</p>
+  let site = edit ? (cur.site || nextSite(shots)) : nextSite(shots);
+  const panel = openSheet(`<h1>${edit ? `Your shot, ${esc(dayTitle(edit.day))}` : "Log your shot"}</h1><p class="muted">${edit ? "Change where it went or the dose, or delete it if it was logged by mistake." : "Pick where it went. Your last spot is marked so you can rotate."}</p>
     <p class="small muted sites-note">Left and right mean your own left and right.</p>
     <div class="sites" role="radiogroup" aria-label="Injection site">${SITES.map((s) => `<button type="button" class="site ${s === last.site ? "last" : ""}" role="radio" aria-checked="false" data-site="${s}">${s}<small>${s === last.site ? "Last shot" : ""}</small></button>`).join("")}</div>
-    <div class="nu-dose-h"><b id="dose-l">Dose</b><span class="small muted">${lastMg ? "Same as last time" : "Optional"}</span></div>
+    <div class="nu-dose-h"><b id="dose-l">Dose</b><span class="small muted">${edit ? "Optional" : lastMg ? "Same as last time" : "Optional"}</span></div>
     ${chips.length ? `<div class="nu-doses" role="radiogroup" aria-label="Pen strength">${chips.map((d) => `<button type="button" role="radio" aria-checked="${d === lastMg}" data-mg="${d}">${d}<small>mg</small></button>`).join("")}</div>
     <p class="other-dose"${typedOther ? " hidden" : ""}><button type="button" class="link small" id="other-dose">Other dose</button></p>` : ""}
     <div class="dose-in"${chips.length && !typedOther ? " hidden" : ""}><label for="dose" class="vh">Dose in mg</label><input id="dose" inputmode="decimal" autocomplete="off" maxlength="6" value="${lastMg ?? ""}" aria-describedby="dosehelp"><span aria-hidden="true">mg</span></div>
     <p class="small muted" id="dosehelp">Log the dose your prescriber gave you. Sately never works out doses or units.</p>
-    ${steps.length ? `<section class="nu-hist"><b>Your doses</b><ol>${steps.map((st, i) => `<li${i === steps.length - 1 ? ' class="on"' : ""}><i></i><span><strong>${st.mg} mg</strong>${i === steps.length - 1 && steps.length > 1 ? "Since" : ""} ${esc(shortDate(st.from))} · ${st.count} ${st.count === 1 ? "shot" : "shots"}</span></li>`).join("")}</ol>
+    ${steps.length && !edit ? `<section class="nu-hist"><b>Your doses</b><ol>${steps.map((st, i) => `<li${i === steps.length - 1 ? ' class="on"' : ""}><i></i><span><strong>${st.mg} mg</strong>${i === steps.length - 1 && steps.length > 1 ? "Since" : ""} ${esc(shortDate(st.from))} · ${st.count} ${st.count === 1 ? "shot" : "shots"}</span></li>`).join("")}</ol>
       <p class="small muted">Step-ups also show in your doctor summary.</p></section>` : ""}
-    <div class="actions"><button class="big" id="save">Log shot</button></div>`, "Cancel");
+    <div class="actions"><button class="big" id="save">${edit ? "Save changes" : "Log shot"}</button>${edit ? `<button class="ghost danger" id="delshot">Delete this shot</button>` : ""}</div>`, "Cancel");
   const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => { const on = g.dataset.site === s; g.setAttribute("aria-checked", String(on)); g.querySelector("small").textContent = on ? "This shot" : (g.classList.contains("last") ? "Last shot" : ""); }); };
   panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { select(); pick(g.dataset.site); }; });
   pick(site);
@@ -2023,6 +2026,7 @@ async function shotSheet() {
       const typed = panel.querySelector("#dose").value, mg = parseMg(typed);
       if (typed.trim() && mg == null) { fail("Type the dose in mg, like 2.5, or leave it empty."); panel.querySelector("#dose").focus(); return; }
       const label = shotLabel(mg ? `${mg} mg` : "", site);
+      if (edit) return await changeShot(edit, label);
       const r = await send("/logs", { day: state.day, kind: "shot", label });
       await rememberShot(state.day, label);
       const day = state.day;
@@ -2031,7 +2035,29 @@ async function shotSheet() {
       scheduleReminders(); today();
     } catch (e) { fail(e.message); }
   });
+  panel.querySelector("#delshot")?.addEventListener("click", guard(async () => {
+    try {
+      await removeItem("/logs", edit.id); await forgetShot(edit.day, edit.label);
+      closeSheet(); tap();
+      toast("Shot deleted", "check", { swap: true, undoneText: "Shot back", undo: async () => { await send("/logs", { day: edit.day, kind: "shot", label: edit.label }); await rememberShot(edit.day, edit.label); await afterShotChange(); } });
+      await afterShotChange();
+    } catch (e) { fail(e.message); }
+  }));
 }
+/** Codex C3: a changed shot is saved as the new one first, then the old one goes, so a failure never loses it. */
+async function changeShot(edit, label) {
+  if (label === edit.label) { closeSheet(); return; }
+  await send("/logs", { day: edit.day, kind: "shot", label });
+  await removeItem("/logs", edit.id).catch(() => {});
+  await forgetShot(edit.day, edit.label); await rememberShot(edit.day, label);
+  closeSheet(); tap(); toast("Shot updated", "check", { swap: true });
+  await afterShotChange();
+}
+async function afterShotChange() {
+  state.me = await api("/me").catch(() => state.me);
+  scheduleReminders(); render();
+}
+
 
 // A meal the AI just read lands in Meals with a short crossfade, once (spec 17 §4).
 const mealRow = (m) => `<div class="meal${state.revealId != null && String(m.id) === String(state.revealId) ? " revealed" : ""}"><div><div class="n">${esc(m.name)}</div>
@@ -2742,6 +2768,8 @@ async function progress() {
       ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
       <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : `<p class="small muted">Log how you feel for 2 shot weeks and Sately shows which days tend to be harder.</p>`}</div>` : ""}
+    ${shots.length && !pill() ? `<div class="card" id="recent-shots"><div class="weekhead"><b>Recent shots</b><span class="small muted">Tap one to fix it</span></div>
+      <ul class="shot-list">${shots.slice(0, 5).map((x, i) => { const p = parseShot(x.label); return `<li><button type="button" class="shot-row" data-shot="${i}"${x.id == null ? " disabled" : ""}><span><b>${esc(shortDate(x.day))}</b><small>${esc([p.dose, p.site].filter(Boolean).join(" · ") || "No site or dose")}</small></span>${ic("chevron-right", "sm")}</button></li>`; }).join("")}</ul></div>` : ""}
     ${steps.length ? `<div class="card" id="dose-steps"><div class="weekhead"><b>Dose steps</b><span class="small muted">From your shot log</span></div>
       <div class="nu-hist plain"><ol>${steps.map((st, i) => `<li${i === steps.length - 1 ? ' class="on"' : ""}><i></i><span><strong>${st.mg} mg</strong>${i === steps.length - 1 ? "Since" : "From"} ${esc(shortDate(st.from))} · ${st.count} ${st.count === 1 ? "shot" : "shots"}</span></li>`).join("")}</ol></div>
       <p class="small muted">What you logged, not advice. Sately never works out doses.</p></div>` : ""}
@@ -2764,6 +2792,8 @@ async function progress() {
   $("#howlv")?.addEventListener("click", howLevels);
   $("#csv").onclick = exportCSV;
   $("#share-week")?.addEventListener("click", () => shareWeek(days, g));
+  // Codex C3: every recent shot can be changed or deleted from here, long after its Undo.
+  screen.querySelectorAll("[data-shot]").forEach((b) => { b.onclick = () => { const x = shots[Number(b.dataset.shot)]; if (x?.id != null) shotSheet({ id: x.id, day: x.day, label: x.label }); }; });
   $("#weigh").onclick = weighIn;
   wirePhotos();
   $("#doc").onclick = () => {
