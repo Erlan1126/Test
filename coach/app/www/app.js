@@ -3,7 +3,7 @@
 import { tagFood,
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
+  BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan,
 } from "./lib.js";
 import { ringSegments } from "./scene.js";
@@ -82,6 +82,7 @@ let toastTimer;
  * It never rises over a sheet that is still leaving: it waits until the sheet has gone, plus 120 ms. With {swap}, a toast
  * that is already up keeps its place and only its text changes (a second quick log doesn't animate in again). */
 let toastWait = null;
+let undoAt = 0;
 function toast(msg, icon, opts = {}) {
   clearTimeout(toastWait);
   const left = sheetGoneAt - Date.now();
@@ -100,7 +101,7 @@ function toast(msg, icon, opts = {}) {
   t.onpointermove = (e) => { if (y0 != null && e.clientY - y0 > 24) { y0 = null; clearTimeout(toastTimer); t.hidden = true; } };
   const u = t.querySelector(".undo");
   if (u) u.onclick = async () => {
-    u.disabled = true;
+    u.disabled = true; undoAt = Date.now();
     // Undo wins: pending choreography stops and the prior total comes back without replaying the count.
     clearTimeout(toastWait); state.still = true;
     try { await opts.undo(); tap("LIGHT"); toast(opts.undoneText || "Removed", "", { ms: 1500 }); } catch (e) { fail(e.message); }
@@ -411,8 +412,8 @@ async function rcSource(source) {
   } catch (e) { console.warn("RevenueCat source", e); }
 }
 
-async function showPaywall(fromSetup, page = 1, why = "") {
-  track("paywall_view", { from: fromSetup ? "setup" : why ? "limit" : "app", page });
+async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } = {}) {
+  track("paywall_view", { from: firstMeal != null ? "first_meal" : fromSetup ? "setup" : why ? "limit" : "app", page });
   const goal = state.me?.proteinGoal || 100;
   if (fromSetup && page === 1) {
     const gw = state.prefs.goalWeight, med = state.me?.medication || "";
@@ -430,14 +431,24 @@ async function showPaywall(fromSetup, page = 1, why = "") {
   // 6.9 Pro plan (his approval Dec 13; spec 18): Free helps you track, Pro helps you plan the week ahead.
   // An X at the top closes it (no bottom "Not now"); from setup, "Continue free" sits under the purchase line.
   const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo/.test(why) ? `<br><button class="link" id="pw-type">Type this meal instead</button>` : ""}</div>` : "";
-  const panel = openSheet(`${whyHtml}<h1>Plan your week with Sately Pro</h1>
+  // Item 7: after the first logged meal, the sheet opens on that win and previews the person's own week with Pro.
+  const wk = firstMeal != null ? proWeek({ lastShotDay: (await myShots().catch(() => []))[0]?.day || null, schedule: state.prefs.schedule, pill: pill(), stopped: stopped() }) : null;
+  const TAG = { shot: "Shot", gentle: "Gentle", note: "Note" };
+  const head = wk ? `<p class="nu-win">${ic("check", "sm")}First meal logged${firstMeal > 0 ? ` · ${firstMeal} g protein` : ""}</p>
+    <h1>Your week with Pro</h1>
+    <section class="nu-week" aria-label="Your week with Pro"><div class="strip" aria-hidden="true">${wk.days.map((d) => `<div class="${d.tag}"><span>${d.letter}</span><i>${TAG[d.tag] || ""}</i></div>`).join("")}</div>
+      <ul>${wk.lines.map((l) => `<li><b>${esc(l.when)}</b>${esc(l.what)}</li>`).join("")}</ul></section>
+    <ul class="pro-list">${["Your full Monday note from your AI coach", "A plan for the days after each shot", "Photo estimates every day, with portion ranges", "Up to 20 AI coach chats a day"]
+      .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>`
+    : `<h1>Plan your week with Sately Pro</h1>
     <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "An AI coach that remembers your preferences", "Photo estimates every day, with portion ranges"]
       .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>
-    <p class="small muted">Includes up to 20 AI coach chats a day.</p>
+    <p class="small muted">Includes up to 20 AI coach chats a day.</p>`;
+  const panel = openSheet(`${whyHtml}${head}
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>`, "Close", { bar: true });
   panel.querySelector("#pw-type")?.addEventListener("click", () => { closeSheet(); setTimeout(() => enterNumbers(), 300); });
   const body = panel.querySelector("#pw-body");
-  const tail = (trial = false) => `${fromSetup ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
+  const tail = (trial = false) => `${fromSetup || wk ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
     <p class="center"><button class="link" id="pw-restore">Restore purchase</button>${canRedeem() ? ` · <button class="link" id="pw-redeem">Redeem a code</button>` : ""}</p>
     <p class="legal">${trial ? "Payment is charged to your Apple ID when the free trial ends. When the free trial ends, the paid subscription starts." : "Payment is charged to your Apple ID when you confirm."} The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions.</p>
     <p class="legal"><a href="${CFG.site}/terms" target="_blank" style="white-space:nowrap">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank" style="white-space:nowrap">Privacy Policy</a></p>
@@ -510,14 +521,35 @@ function money(n, cur) { try { return new Intl.NumberFormat(undefined, { style: 
 function periodWord(iso) { const m = /^P1([WMY])$/.exec(iso || ""); return m ? { W: "week", M: "month", Y: "year" }[m[1]] : ""; }
 function trialDays(intro) { const n = intro?.periodNumberOfUnits || 0, u = String(intro?.periodUnit || "").toUpperCase(); return u.startsWith("DAY") ? n : u.startsWith("WEEK") ? n * 7 : u.startsWith("MONTH") ? n * 30 : 0; }
 
-async function afterPurchase(trial) {
+// Codex C7: Apple can finish before the server hears from RevenueCat. After a purchase, Sately keeps checking
+// for about 8 s and says so ("Confirming"), and never closes the paywall silently while Pro is still off.
+async function afterPurchase(trial, { purchased = false } = {}) {
+  const btn = $("#pw-buy"); if (purchased && btn) { btn.disabled = true; btn.dataset.label ||= btn.textContent; btn.textContent = "Confirming your purchase…"; }
   state.me = await api("/me?refresh=1");
-  closeSheet();
-  if (state.me.access.subscribed) {
-    notify("SUCCESS"); toast("You're all set. Welcome to Pro.", "check");
-    if (trial) trialReminder(trial);
+  for (let i = 0; purchased && !state.me.access.subscribed && i < 4; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    state.me = await api("/me?refresh=1");
   }
-  render();
+  if (state.me.access.subscribed || !purchased) {
+    closeSheet();
+    if (state.me.access.subscribed) { notify("SUCCESS"); toast("You're all set. Welcome to Pro.", "check"); if (trial) trialReminder(trial); }
+    render(); return;
+  }
+  // Paid, but not confirmed yet: stay on the sheet, say what happened, keep checking quietly.
+  if (btn?.isConnected) { btn.disabled = false; btn.textContent = btn.dataset.label || "Try again"; }
+  const note = $("#sheet .panel #pw-wait") || Object.assign(document.createElement("p"), { id: "pw-wait", className: "hint" });
+  note.setAttribute("role", "status");
+  note.innerHTML = `${ic("info")}<span>Apple took your purchase. Sately is still confirming it, which can take a minute. Pro turns on by itself; you won't be charged twice. <button class="link" id="pw-wait-restore">Check again</button></span>`;
+  if (!note.isConnected) $("#sheet .panel #pw-body")?.prepend(note);
+  note.querySelector("#pw-wait-restore")?.addEventListener("click", restore);
+  const check = async () => {
+    if (state.me?.access?.subscribed) return;
+    try { state.me = await api("/me?refresh=1"); } catch { return; }
+    if (!state.me.access.subscribed) return;
+    if ($("#sheet #pw-wait")) closeSheet(true);
+    notify("SUCCESS"); toast("You're all set. Welcome to Pro.", "check"); if (trial) trialReminder(trial); render();
+  };
+  [15000, 45000, 90000].forEach((ms) => setTimeout(check, ms));
 }
 async function buy(pkg, trial) {
   const plan = String(pkg?.packageType || pkg?.identifier || "?").slice(0, 30);
@@ -530,7 +562,7 @@ async function buy(pkg, trial) {
     return;
   }
   track("purchase_done", { plan, trial: Boolean(trial) }); flushEvents();
-  try { await afterPurchase(trial); }
+  try { await afterPurchase(trial, { purchased: true }); }
   catch {
     closeSheet(); notify("SUCCESS");
     toast("Your purchase went through. Pro turns on as soon as Sately can reach its server.", "check");
@@ -737,6 +769,30 @@ function openSheet(html, closeLabel = "Close", opts = {}) {
   setTimeout(() => { if (!s.hidden && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true }); }, 30);
   return panel;
 }
+// Item 7: Pro opens once, after the first logged meal and never right after setup. It waits until the meal's own
+// result sheet has closed, so the win is seen first (closeSheet calls proWhenFree).
+let proDue = null;
+function firstMealWin(protein) {
+  if (!state.prefs?.proAfterMeal || state.me?.access?.subscribed) return;
+  proDue = Math.max(0, Math.round(protein || 0)); savePrefs({ proAfterMeal: false, firstWinShown: true }); // this sheet is the first-meal moment
+  proWhenFree();
+}
+// It also waits out the meal's "Logged · Undo" toast, so Pro never covers the Undo. If that Undo is tapped,
+// the first meal is gone, so the Pro moment waits for the next first meal.
+let proWait = null;
+function proWhenFree() {
+  if (proDue == null || proWait || !$("#sheet").hidden) return;
+  const from = Date.now();
+  const step = () => {
+    const t = $("#toast"), u = !t.hidden && t.querySelector(".undo");
+    if (undoAt >= from) { proWait = null; proDue = null; savePrefs({ proAfterMeal: true }); return; }
+    if (state.me?.access?.subscribed) { proWait = null; proDue = null; return; } // bought Pro meanwhile
+    if (!t.hidden || !$("#sheet").hidden) { proWait = setTimeout(step, 400); return; } // never over a sheet or a toast
+    proWait = null; const g = proDue; proDue = null;
+    showPaywall(false, 1, "", { firstMeal: g });
+  };
+  proWait = setTimeout(step, 700);
+}
 function closeSheet(force) {
   const s = $("#sheet");
   if (s.hidden) return;
@@ -755,7 +811,7 @@ function closeSheet(force) {
   if (sheetReturn?.isConnected) sheetReturn.focus({ preventScroll: true });
   sheetReturn = null;
   lastSheetClose = Date.now();
-  const hide = () => { s.hidden = true; s.innerHTML = ""; s.classList.remove("closing", "leaving"); fitSheet(); };
+  const hide = () => { s.hidden = true; s.innerHTML = ""; s.classList.remove("closing", "leaving"); fitSheet(); proWhenFree(); };
   // Spec 17 §2: the panel leaves in 260 ms on the sheet curve; the toast waits for it (sheetGoneAt).
   const ms = reduceMotion() ? 180 : 260;
   s.classList.add("closing", "leaving"); sheetGoneAt = Date.now() + ms;
@@ -921,8 +977,6 @@ function setup(step = 1, draft = {}) {
       ${toggleRow("protein", "Afternoon protein check", true, "4 PM")}
       ${toggleRow("weigh", "Monday weigh-in", true, "8 AM")}
     </div>
-    <fieldset class="source"><legend class="small muted">Where did you hear about Sately? Optional.</legend>
-      <div class="chips">${SOURCES.map(([v, l]) => `<button type="button" class="chip" data-src="${v}" aria-pressed="${state.prefs.source === v}">${l}</button>`).join("")}</div></fieldset>
     <button class="big" id="allow">Turn on reminders</button>
     <p class="center"><button class="link" id="skip">Not now</button></p>`;
   screen.innerHTML = `${dots}${back}${html}`;
@@ -953,11 +1007,6 @@ function setup(step = 1, draft = {}) {
     }
   };
   $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
-  screen.querySelectorAll("[data-src]").forEach((b) => (b.onclick = async () => {
-    const on = b.getAttribute("aria-pressed") !== "true";
-    screen.querySelectorAll("[data-src]").forEach((x) => x.setAttribute("aria-pressed", String(on && x === b)));
-    select(); await savePrefs({ source: on ? b.dataset.src : null });
-  }));
   $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
   $("#allow")?.addEventListener("click", async () => {
     const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
@@ -967,13 +1016,19 @@ function setup(step = 1, draft = {}) {
   });
 }
 const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>`;
-// Where people heard about Sately (1.0.1, his OK Dec 14): one optional tap, sent only with setup_done, to judge ad and creator channels.
+// Where people heard about Sately (1.0.1, his OK Dec 14), to judge ad and creator channels. Next update item 9:
+// it left setup and is asked once on Today after the first logged meal (one optional tap, with an X).
 const SOURCES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["creator", "A creator"], ["appstore", "App Store"], ["friend", "A friend"], ["other", "Other"]];
+// Next update items 7 and 9: setup ends on Today, with no plan sheet. Pro shows once after the first logged meal
+// (proAfterMeal), then the source question and the widget come back as one card at a time on Today (afterWin).
 function finishSetup() {
-  track("setup_done", state.prefs.source ? { source: state.prefs.source } : undefined);
-  rcSource(state.prefs.source);
+  track("setup_done");
+  savePrefs({ afterWin: true, proAfterMeal: !state.me.access.subscribed });
   state.tab = "today"; render();
-  if (!state.me.access.subscribed) setTimeout(() => showPaywall(true), 450);
+}
+async function pickSource(v) {
+  await savePrefs({ source: v || null, sourceAsked: true });
+  if (v) { track("source_picked", { source: v }); rcSource(v); }
 }
 
 async function loadMe() {
@@ -1057,12 +1112,26 @@ function fitCoachKb() {
   root.classList.toggle("kb-coach", on);
   if (on) root.style.setProperty("--kb", lift + "px"); else root.style.removeProperty("--kb");
 }
+// Every other field: the app keeps its full height under the keyboard (resize "none", so Coach never jumps), so the
+// keyboard height is published as html[data-kb] + --kb-h. Sheets and screens make room for it, and the field you
+// are typing in scrolls into the space above (QA simulator run: the weigh-in Save sat under the keypad).
+function fitKb() {
+  const root = document.documentElement;
+  if (nativeKb > 80) { root.dataset.kb = ""; root.style.setProperty("--kb-h", nativeKb + "px"); }
+  else { delete root.dataset.kb; root.style.removeProperty("--kb-h"); return; }
+  setTimeout(() => {
+    const f = document.activeElement;
+    if (!f || f.id === "cmsg" || !f.matches?.("input, textarea, select")) return;
+    const room = window.innerHeight - nativeKb, r = f.getBoundingClientRect();
+    if (r.bottom > room - 16 || r.top < 0) f.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, 60);
+}
 window.visualViewport?.addEventListener("resize", fitCoachKb); window.visualViewport?.addEventListener("scroll", fitCoachKb);
 if (P.Keyboard) {
   // The dark "< > Done" bar iOS puts over the keyboard for web fields: the black line he saw over the Coach box.
   P.Keyboard.setAccessoryBarVisible?.({ isVisible: false })?.catch?.(() => {});
-  P.Keyboard.addListener?.("keyboardWillShow", (info) => { nativeKb = Math.round(info?.keyboardHeight || 0); fitCoachKb(); });
-  P.Keyboard.addListener?.("keyboardWillHide", () => { nativeKb = 0; fitCoachKb(); });
+  P.Keyboard.addListener?.("keyboardWillShow", (info) => { nativeKb = Math.round(info?.keyboardHeight || 0); fitKb(); fitCoachKb(); });
+  P.Keyboard.addListener?.("keyboardWillHide", () => { nativeKb = 0; fitKb(); fitCoachKb(); });
 }
 document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
 document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); fitCoachKb(); }, 50); });
@@ -1317,8 +1386,7 @@ async function today(opts) {
     { id: "cl-meal", label: "Log your first meal", done: meals.length > 0 || !!hist?.days.some((d) => d.protein_g > 0) },
     pill() ? { id: "cl-pill", label: "Check your pill reminder", sub: "Same time each day keeps it simple", done: !!su.pill || shots.length > 0 }
       : { id: "cl-shot", label: "Set your shot day", sub: "So reminders and your shot week line up", done: shots.length > 0 },
-    ...(CFG.widget ? [{ id: "cl-widget", label: "Add the widget", sub: "Protein left and your next shot, on your Home Screen", done: !!su.widget }] : []),
-  ];
+  ]; // item 9: the widget left day 1; it is offered on Today after the first win (afterWin)
   const nDone = steps.filter((x) => x.done).length, allDone = nDone === steps.length;
   if (isToday && !su.finished && !su.hidden && allDone && !su.seen) savePrefs({ setup: { ...su, finished: true } }); // set up before Sately 5: never shown
   const showList = isToday && !su.finished && !su.hidden && (!allDone || su.seen);
@@ -1422,6 +1490,19 @@ async function today(opts) {
     <p class="sub">Sately adjusts today's foods and goals to it.</p>
     <div class="seg" role="radiogroup" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button role="radio" data-f="${k}" aria-checked="${feeling === k}">${l}</button>`).join("")}</div>
     ${gentle ? `<div class="what">${ic("drop", "sm")}<div><b>Gentle day on. Today Sately:</b><ul><li>puts cool, easy foods first</li><li>moves fluids to the top</li><li>suggests small 15–20 g bites</li></ul></div></div>` : ""}</section>` : "";
+  // Item 9: after the first logged meal, one optional card at a time: where did you hear about Sately, then the widget.
+  // Like every card, it never appears on the quiet re-render after a log (spec 17); one already on screen stays.
+  const won = meals.length > 0 || !!hist?.days.some((d) => d.protein_g > 0);
+  const winKind = !isToday || !state.prefs.afterWin || !won ? "" : !state.prefs.sourceAsked && !state.prefs.source ? "src" : CFG.widget && !su.widget && !state.prefs.widgetAsked ? "widget" : "";
+  const winCard = !winKind || (state.quiet && !$(`#afterwin[data-k="${winKind}"]`)) ? ""
+    : winKind === "src" ? `<section class="nu-card nu-src" id="afterwin" data-k="src" aria-labelledby="src-h"><button class="icon nu-x" id="winx" aria-label="Dismiss">${ic("x", "sm")}</button>
+      <span class="eyebrow">One quick question</span><h3 id="src-h">Where did you hear about Sately?</h3>
+      <div class="chips" role="group" aria-labelledby="src-h">${SOURCES.map(([v, l]) => `<button type="button" class="chip" data-src="${v}">${l}</button>`).join("")}</div>
+      <p class="src">Optional. It helps us find people like you.</p></section>`
+    : `<section class="nu-card nu-src" id="afterwin" data-k="widget" aria-labelledby="wid-h"><button class="icon nu-x" id="winx" aria-label="Dismiss">${ic("x", "sm")}</button>
+      <span class="eyebrow">Your Home Screen</span><h3 id="wid-h">Add the Sately widget</h3>
+      <p class="sub">Protein left and your next shot, without opening the app.</p>
+      <button class="small" id="winwidget">Show me how</button></section>`;
   const greetIn = isToday && state.greetIn ? " in" : "";
   if (isToday) state.greetIn = false;
   screen.innerHTML = `
@@ -1448,6 +1529,7 @@ async function today(opts) {
     </section>
     ${day1 ? `<button class="big nu-cta" id="logmeal">${ic("camera", "sm")}Log a meal</button>${checklist}` : ""}
     ${moodCard}
+    ${winCard}
     ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>You're offline. Everything you log is saved and syncs when you're back.</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${meetCard}<div class="sec-head"><h2>Meals</h2><button class="small" id="ideas">${ic("bulb", "sm")}Ideas</button></div>
@@ -1507,7 +1589,17 @@ async function today(opts) {
   $("#cl-meal")?.addEventListener("click", snapMeal);
   $("#cl-shot")?.addEventListener("click", shotSheet);
   $("#cl-pill")?.addEventListener("click", async () => { await savePrefs({ setup: { ...state.prefs.setup, pill: true } }); tap(); state.tab = "settings"; render(); });
-  $("#cl-widget")?.addEventListener("click", widgetSheet);
+  $("#winwidget")?.addEventListener("click", widgetSheet);
+  screen.querySelectorAll("#afterwin [data-src]").forEach((b) => (b.onclick = async () => {
+    select(); b.setAttribute("aria-pressed", "true");
+    await pickSource(b.dataset.src);
+    toast("Thanks. That helps.", "check"); today({ local: true });
+  }));
+  $("#winx")?.addEventListener("click", async () => {
+    tap();
+    await (winKind === "src" ? pickSource(null) : savePrefs({ widgetAsked: true }));
+    today({ local: true });
+  });
   if (showList && allDone) setTimeout(async () => {
     await savePrefs({ setup: { ...state.prefs.setup, finished: true } });
     const el = $("#checklist"); if (!el) return;
@@ -1840,7 +1932,7 @@ function showMilestoneWhenCalm() {
     if (!calmOnToday() || state.prefs.pendingMilestone !== id0) return; // try again on the next calm visit to Today
     const b = BADGES.find(([x]) => x === id0);
     savePrefs({ pendingMilestone: null });
-    if (!b) return;
+    if (!b || (id0 === "first-meal" && state.prefs.firstWinShown)) return; // the Pro sheet already opened on that win (item 7)
     const [id, name, , icon] = b;
     notify("SUCCESS");
     openSheet(`<div class="center">${anchor(milestoneIcon(id, icon))}<h1>${esc(name)}</h1><p class="muted">${esc(MILESTONE_LINE[id] || "")}</p></div>`, "Done");
@@ -1959,7 +2051,7 @@ async function addMealNow(quick, extra) {
   if (state.data?.day === day) { const meals = [...state.data.meals, temp]; state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; today({ local: true }); }
   try {
     const r = await send("/meals", { day, quick, ...extra });
-    pendingMeals.delete(temp.id);
+    pendingMeals.delete(temp.id); firstMealWin(quick?.protein_g);
     if (state.data?.day === day) { const meals = state.data.meals.map((m) => (m.id === temp.id ? { ...temp, ...(r || {}), id: r?.id ?? temp.id } : m)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
     if (state.day === day) today({ local: true });
     return r;
@@ -2083,8 +2175,13 @@ async function scanFood() {
 async function lookupBarcode(code) {
   const panel = openSheet(working("Looking it up"), "Cancel");
   let food = null, prod = null, offline = false;
+  // Item 28 (his Nestlé hot chocolate miss): a 12-digit UPC-A is also listed as a 13-digit EAN with a leading 0,
+  // and the other way round, so a miss tries the other form before giving up.
+  const forms = [code, /^\d{12}$/.test(code) ? `0${code}` : /^0\d{12}$/.test(code) ? code.slice(1) : null].filter(Boolean);
+  for (const form of forms) {
+  if (food) break;
   try {
-    const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,generic_name,brands,serving_size,serving_quantity,nutriments`;
+    const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(form)}.json?fields=product_name,generic_name,brands,serving_size,serving_quantity,quantity,nutriments`;
     const nativeHttp = !DEMO && Cap?.Plugins?.CapacitorHttp;
     let j;
     if (nativeHttp) {
@@ -2097,36 +2194,80 @@ async function lookupBarcode(code) {
       clearTimeout(t);
     }
     if (j?.status === 1 && j.product) { prod = j.product; food = offFood(prod); }
-  } catch { offline = true; /* offline or slow: show the fallback below */ }
+  } catch { offline = true; break; /* offline or slow: show the fallback below */ }
+  }
+  // Numbers entered from this package's label before.
+  const mine = (state.prefs.labels || {})[code];
+  if ((!food || !food.name || !food.per) && mine) {
+    prod = { product_name: mine.name, serving_size: "", nutriments: { proteins_serving: mine.protein_g, fiber_serving: mine.fiber_g, "energy-kcal_serving": mine.calories } };
+    food = offFood(prod); offline = false;
+  }
   if ($("#sheet").hidden || !panel.isConnected) return; // closed while it looked
   if (!food || !food.name || !food.per) {
-    panel.innerHTML = `<div class="grab"></div>${offline ? `<h1>No connection</h1><p class="muted">Sately couldn't reach the food database. Try again when you're online, or describe it instead.</p>` : `<h1>Not found</h1><p class="muted">That barcode isn't in the food database yet. Describe it and Sately works out the numbers.</p>`}
-      <div class="actions"><button class="big" id="typeit">Describe it instead</button></div><button data-close>Cancel</button>`;
+    panel.innerHTML = `<div class="grab"></div>${offline ? `<h1>No connection</h1><p class="muted">Sately couldn't reach the food database. Try again when you're online, or describe it instead.</p>` : `<h1>Not in the food database yet</h1><p class="muted">Copy one serving from the package label and Sately remembers it for this barcode. Or describe it and Sately works out the numbers.</p>`}
+      <div class="actions">${offline ? "" : `<button class="big" id="labelit">Enter from the label</button>`}<button class="${offline ? "big" : "ghost"}" id="typeit">Describe it instead</button></div><button data-close>Cancel</button>`;
     panel.querySelector("#typeit").onclick = () => { closeSheet(); typeMeal(); };
+    panel.querySelector("#labelit")?.addEventListener("click", () => { closeSheet(); setTimeout(() => enterNumbers({ barcode: code }), 300); });
     return;
   }
   let n = 1;
   const cid = crypto.randomUUID?.() || `b-${Date.now()}`; // one id per sheet: a retry never logs twice
-  const draw = () => {
-    const f = offFood(prod, n), lab = offLabel(prod, n), notes = labelNotes(f, lab);
-    panel.innerHTML = `<div class="grab"></div><h1>${esc(f.name)}</h1><p class="muted">${esc(f.per)}</p>
-      <div class="row center serving"><button class="icon" id="less" aria-label="Less">${ic("minus", "sm")}</button>
-      <div><b class="big-num">${n}</b><div class="muted small">serving${n === 1 ? "" : "s"}</div></div>
-      <button class="icon" id="more" aria-label="More">${ic("plus", "sm")}</button></div>
-      <div class="card"><div class="stats"><div><b>${f.missing.includes("protein_g") ? "–" : `${f.protein_g} g`}</b><span>Protein</span></div><div><b>${f.missing.includes("fiber_g") ? "–" : `${f.fiber_g} g`}</b><span>Fiber</span></div><div><b>${f.missing.includes("calories") ? "–" : f.calories}</b><span>Calories</span></div></div>
+  // Item 27: servings, or weigh/measure it (g, oz, ml, fl oz, cup). The last unit and amount used for this barcode come back.
+  const uinfo = offUnits(prod), mem = (state.prefs.units || {})[code];
+  let unit = mem && uinfo.units.includes(mem.unit) ? mem.unit : "serving";
+  let amt = unit === "serving" ? 1 : +mem.amount || 0;
+  if (unit === "serving" && mem?.unit === "serving" && +mem.amount > 0) n = Math.min(10, Math.max(0.5, +mem.amount));
+  const unitDefault = (u) => { if (u === "serving") return 1; const q = uinfo.unitSize || 100; return Math.round(q / AMOUNT_UNITS[u].to * (u === "g" || u === "ml" ? 1 : 10)) / (u === "g" || u === "ml" ? 1 : 10) || 1; };
+  // The numbers part of the sheet: redrawn alone while typing an amount, so the field and keyboard never move.
+  const numsHtml = (f, lab, notes) => `<div class="card"><div class="stats"><div><b>${f.missing.includes("protein_g") ? "–" : `${f.protein_g} g`}</b><span>Protein</span></div><div><b>${f.missing.includes("fiber_g") ? "–" : `${f.fiber_g} g`}</b><span>Fiber</span></div><div><b>${f.missing.includes("calories") ? "–" : f.calories}</b><span>Calories</span></div></div>
       ${lab && lab.missing.length < 4 ? `<dl class="label-rows">${[["fat_g", "Fat", " g"], ["carbs_g", "Carbs", " g"], ["sugars_g", "Sugar", " g"], ["sodium_mg", "Sodium", " mg"]].map(([k, t, u]) => `<div><dt>${t}</dt><dd>${lab[k] == null ? "–" : `${lab[k]}${u}`}</dd></div>`).join("")}</dl>` : ""}
       ${notes.heavy ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(notes.heavy)}</p>` : ""}</div>
       ${notes.tip ? `<p class="hint">${ic("info")}<span>${esc(notes.tip)}</span></p>` : ""}
-      ${f.missing.length ? `<p class="hint">${ic("info")}<span>The label data is missing ${f.missing.map((k) => ({ protein_g: "protein", fiber_g: "fiber", calories: "calories" })[k]).join(" and ")}. It logs as 0. Check the package, or describe the meal instead.</span></p>` : ""}
+      ${f.missing.length ? `<p class="hint">${ic("info")}<span>The label data is missing ${f.missing.map((k) => ({ protein_g: "protein", fiber_g: "fiber", calories: "calories" })[k]).join(" and ")}. It logs as 0. Check the package, or describe the meal instead.</span></p>` : ""}`;
+  const draw = () => {
+    if (unit !== "serving") n = offServings(prod, amt, unit) || 0;
+    const f = offFood(prod, n || 0.01), lab = offLabel(prod, n || 0.01), notes = labelNotes(f, lab);
+    const units = uinfo.units.length > 1 ? `<div class="seg units" role="radiogroup" aria-label="Amount in">${uinfo.units.map((u) => `<button type="button" role="radio" data-u="${u}" aria-checked="${u === unit}">${AMOUNT_UNITS[u].label}</button>`).join("")}</div>` : "";
+    const amountRow = unit === "serving" ? `<div class="row center serving"><button class="icon" id="less" aria-label="Less">${ic("minus", "sm")}</button>
+      <div><b class="big-num">${n}</b><div class="muted small">serving${n === 1 ? "" : "s"}</div></div>
+      <button class="icon" id="more" aria-label="More">${ic("plus", "sm")}</button></div>`
+      : `<label class="row center amount"><input id="amt" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${amt || ""}" aria-label="Amount in ${AMOUNT_UNITS[unit].label}"><span class="unit">${AMOUNT_UNITS[unit].label}</span></label>`;
+    panel.innerHTML = `<div class="grab"></div><h1>${esc(f.name)}</h1><p class="muted">${esc(f.per)}</p>
+      ${units}${amountRow}
+      <div id="nums">${numsHtml(f, lab, notes)}</div>
       <div class="actions"><button class="big" id="log">Log it</button></div>
       <p class="small muted center">From the package label, via Open Food Facts. Not AI. Check the label if it looks off.</p><button data-close>Cancel</button>`;
-    panel.querySelector("#less").disabled = n <= 0.5;
-    panel.querySelector("#less").onclick = () => { n = Math.max(0.5, n - 0.5); select(); draw(); };
     const fits = (k) => { const x = offFood(prod, k); return x.protein_g <= 300 && x.fiber_g <= 100 && x.calories <= 5000; };
-    panel.querySelector("#more").disabled = n >= 10 || !fits(n + 0.5);
-    panel.querySelector("#more").onclick = () => { if (n < 10 && fits(n + 0.5)) { n += 0.5; select(); draw(); } };
+    panel.querySelectorAll(".units [data-u]").forEach((b) => (b.onclick = () => {
+      if (b.dataset.u === unit) return;
+      unit = b.dataset.u; amt = unit === "serving" ? 1 : unitDefault(unit); if (unit === "serving") n = 1;
+      select(); draw(); panel.querySelector("#amt")?.focus();
+    }));
+    if (unit === "serving") {
+      panel.querySelector("#less").disabled = n <= 0.5;
+      panel.querySelector("#less").onclick = () => { n = Math.max(0.5, n - 0.5); select(); draw(); };
+      panel.querySelector("#more").disabled = n >= 10 || !fits(n + 0.5);
+      panel.querySelector("#more").onclick = () => { if (n < 10 && fits(n + 0.5)) { n += 0.5; select(); draw(); } };
+    } else {
+      const inp = panel.querySelector("#amt");
+      // Numbers update as you type; the field is never rebuilt, so the keyboard and caret stay put.
+      inp.oninput = () => {
+        const v = +inp.value.replace(",", ".");
+        amt = v > 0 ? v : 0; n = amt ? offServings(prod, amt, unit) || 0 : 0;
+        const ok = n > 0 && fits(n), x = offFood(prod, n || 0.01), lb = offLabel(prod, n || 0.01);
+        panel.querySelector("#nums").innerHTML = numsHtml(x, lb, labelNotes(x, lb));
+        panel.querySelector("#log").disabled = !ok;
+      };
+      inp.onkeydown = (e) => { if (e.key === "Enter") inp.blur(); };
+      panel.querySelector("#log").disabled = !(n > 0 && fits(n));
+    }
     panel.querySelector("#log").onclick = guard(async () => {
-      const m = { name: f.name.slice(0, 80), protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories };
+      if (!(n > 0) || !fits(n)) return;
+      const fx = offFood(prod, n);
+      const m = { name: fx.name.slice(0, 80), protein_g: fx.protein_g, fiber_g: fx.fiber_g, calories: fx.calories };
+      const units = { ...(state.prefs.units || {}), [code]: { unit, amount: unit === "serving" ? n : amt } };
+      const keys = Object.keys(units); if (keys.length > 80) delete units[keys[0]];
+      savePrefs({ units });
       // Closes on the tap and shows on Today at once; the save runs behind it (his 1.1.0 review, like usuals).
       logTap(m.protein_g); closeSheet(true); afterLog();
       try {
@@ -2214,7 +2355,8 @@ async function typeMeal(prefill = "") {
 
 // Free logging with no AI (the consent screen promises it): a name and protein, fiber and calories optional.
 function enterNumbers(pre = {}) {
-  const panel = openSheet(`<h1>Enter numbers</h1><p class="small muted">Free, no AI. Find them on the label or the menu. Fiber and calories are optional.</p><form id="nf" novalidate>
+  // Item 28: from a barcode Open Food Facts doesn't know, the numbers are saved under that barcode for next time.
+  const panel = openSheet(`<h1>${pre.barcode ? "Enter from the label" : "Enter numbers"}</h1><p class="small muted">${pre.barcode ? "One serving, from the package. Sately remembers it for this barcode." : "Free, no AI. Find them on the label or the menu. Fiber and calories are optional."}</p><form id="nf" novalidate>
     <label for="nn">Name</label><input id="nn" name="name" maxlength="80" value="${esc(pre.name || "")}" placeholder="Greek yogurt and berries" autocomplete="off">
     <div class="row"><div><label for="np">Protein (g)</label><input id="np" name="protein_g" type="number" inputmode="decimal" min="0" max="300"></div>
     <div><label for="nfb">Fiber (g)</label><input id="nfb" name="fiber_g" type="number" inputmode="decimal" min="0" max="100"></div>
@@ -2244,8 +2386,13 @@ function enterNumbers(pre = {}) {
       return;
     }
     try {
-      const r = await send("/meals", { day: state.day, quick: q, source: "entered" });
-      track("meal_logged", { source: "numbers" });
+      const r = await send("/meals", { day: state.day, quick: q, source: pre.barcode ? "barcode" : "entered" });
+      track("meal_logged", { source: pre.barcode ? "label" : "numbers" }); firstMealWin(q.protein_g);
+      if (pre.barcode) {
+        const labels = { ...(state.prefs.labels || {}), [pre.barcode]: { ...q, at: Date.now() } };
+        const ks = Object.keys(labels); if (ks.length > 80) delete labels[ks[0]];
+        await savePrefs({ labels });
+      }
       await savePrefs({ book: remember(state.prefs.book, q) });
       logTap(q.protein_g); closeSheet(); afterLog();
       saved(r, loggedLine(name, q.protein_g), undoOf("/meals", [r]));
@@ -2264,7 +2411,7 @@ async function sendMeal(body, waitMsg) {
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
     track("meal_logged", { source: body.image ? "photo" : "text" });
-    state.hist = null;
+    state.hist = null; firstMealWin(m.protein_g);
     if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
     logTap(m.protein_g); afterLog();
     const starred = isStarred(state.prefs.book, m.name);

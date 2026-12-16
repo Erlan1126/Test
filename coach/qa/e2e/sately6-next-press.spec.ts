@@ -102,3 +102,27 @@ test("Coach typing on the phone: the native keyboard hides the tab bar, the box 
   await expect(page.locator("html")).not.toHaveClass(/kb-coach/);
   await expect(page.locator("#tabs")).toBeVisible();
 });
+
+// QA simulator run 49919839240: with resize "none" the weigh-in Save sat under the keypad. Every field now gets
+// html[data-kb] + --kb-h from the native keyboard, and the sheet sits above it.
+test("any field with the phone keyboard up: the sheet and its Save sit above the keyboard, and the height is in the DOM", async ({ app: page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await UI.tabProgress(page).click();
+  await page.locator("#weigh").click();
+  const field = page.locator("#sheet input").first();
+  await field.focus();
+  await page.evaluate(() => (window as any).__qa.keyboardShow(336));
+  await expect(page.locator("html")).toHaveAttribute("data-kb", "");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--kb-h").trim())).toBe("336px");
+  await page.waitForTimeout(400);
+  const save = page.locator("#sheet .actions button").first();
+  await save.scrollIntoViewIfNeeded();
+  const room = await page.evaluate(() => window.innerHeight - 336);
+  const b = await save.boundingBox();
+  expect(b && b.y + b.height <= room, `Save bottom ${b && b.y + b.height} above the keyboard top ${room}`).toBe(true);
+  const fb = await field.boundingBox();
+  expect(fb && fb.y + fb.height <= room, "the field stays above the keyboard").toBe(true);
+  await page.evaluate(() => (window as any).__qa.keyboardHide());
+  await expect(page.locator("html")).not.toHaveAttribute("data-kb", "");
+});

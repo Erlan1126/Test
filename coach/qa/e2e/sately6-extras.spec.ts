@@ -41,30 +41,7 @@ test.describe("Coach message keeps its day", () => {
   }
 });
 
-test("setup's 'where did you hear' answer reaches RevenueCat as an attribute and the media source; skipping sends neither", async ({ app: page }) => {
-  const calls = () => page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.plugin === "Purchases" && /setAttributes|setMediaSource|enableAdServices/.test(c.method)));
-  await page.goto("/");
-  await UI.getStarted(page).click();
-  await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(`qa-src-${Date.now()}@example.com`); await UI.passwordField(page).fill("correct horse 42");
-  await UI.createAccount(page).click();
-  await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click();
-  await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click();
-  await UI.confirmProtein(page).click();
-  await page.locator("#screen").getByRole("button", { name: /a friend/i }).click();
-  await UI.remindersOn(page).click();
-  await expect(UI.tabToday(page)).toBeVisible();
-  await expect.poll(async () => (await calls()).map((c: any) => c.method)).toEqual(expect.arrayContaining(["setAttributes", "setMediaSource"]));
-  const c = await calls();
-  expect(c.find((x: any) => x.method === "setAttributes").args).toEqual({ source: "friend" });
-  expect(c.find((x: any) => x.method === "setMediaSource").args).toEqual({ mediaSource: "friend" });
-  // Nothing personal goes with it: only the chip's id.
-  expect(JSON.stringify(c)).not.toMatch(/@|Maria|212/);
-
-  // A second person who skips the question: no attribute, no media source.
-  await page.evaluate(() => { localStorage.clear(); (window as any).__qa.calls.length = 0; });
-  await signUpAndSetup(page);
-  expect((await calls()).filter((x: any) => /setAttributes|setMediaSource/.test(x.method))).toEqual([]);
-});
+// The "where did you hear" answer reaching RevenueCat moved with the question (item 9): e2e/sately6-next-firstwin.spec.ts.
 
 test.describe("Weight chart scale", () => {
   const chart = (page: Page) => page.evaluate(() => {

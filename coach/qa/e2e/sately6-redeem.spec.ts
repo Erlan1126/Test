@@ -1,6 +1,6 @@
 // 1.0.1 (his OK Dec 14, Coding b7a7f88): Redeem a code (Apple's sheet via RevenueCat) and the optional
-// "Where did you hear about Sately?" tap in setup. The shim's Purchases.presentCodeRedemptionSheet is steered by qa.redeem.
-import { test, expect, signUpAndSetup, dismissPaywall, email, PASSWORD, STUB, SERVER } from "./fixtures";
+// "Where did you hear about Sately?" tap (moved to Today after the first meal, see sately6-next-firstwin). The shim's Purchases.presentCodeRedemptionSheet is steered by qa.redeem.
+import { test, expect, signUpAndSetup, dismissPaywall, openPro, email, PASSWORD, STUB, SERVER } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
@@ -22,10 +22,12 @@ async function openAccount(page: Page) {
 const calls = (page: Page) => page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.method === "presentCodeRedemptionSheet").length);
 
 test.describe("Redeem a code", () => {
+  test.describe(() => { test.use({ qa: { firstPro: true } }); // next update item 7: Pro opens after the first meal
   test("from the paywall: Apple's sheet opens, the code works, Pro is welcomed and redeem_done is sent", async ({ app: page }) => {
     const ev = events(page);
     await signUpAndSetup(page);
-    await sheet(page).getByRole("button", { name: /^continue$/i }).click(); // "Your plan is ready" -> the paywall
+    await UI.easyLog(page, /protein shake/i).click();
+    await expect(sheet(page).locator(".nu-week")).toBeVisible({ timeout: 9000 });
     const link = sheet(page).locator("#pw-redeem");
     await expect(link).toBeVisible();
     await expect(link).toHaveText(/redeem a code/i);
@@ -39,6 +41,7 @@ test.describe("Redeem a code", () => {
     await openAccount(page);
     await expect(sheet(page).locator("#redeem")).toHaveCount(0); // subscribed: no Redeem, Manage instead
     await expect(sheet(page)).toContainText(/manage subscription/i);
+  });
   });
 
   test.describe("closed without a code, used later", () => {
@@ -74,7 +77,7 @@ test.describe("Redeem a code", () => {
     test.use({ qa: { redeem: "missing" } });
     test("no Redeem button anywhere when the plugin can't show Apple's sheet", async ({ app: page }) => {
       await signUpAndSetup(page);
-      await sheet(page).getByRole("button", { name: /^continue$/i }).click();
+      await openPro(page);
       await expect(sheet(page).locator("#pw-restore")).toBeVisible();
       await expect(sheet(page).locator("#pw-redeem")).toHaveCount(0);
       await dismissPaywall(page);
@@ -84,50 +87,4 @@ test.describe("Redeem a code", () => {
   });
 });
 
-test.describe("Where did you hear about Sately? (setup, optional)", () => {
-  async function toStep4(page: Page) {
-    await page.goto("/");
-    await UI.getStarted(page).click();
-    await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(email()); await UI.passwordField(page).fill(PASSWORD);
-    await UI.createAccount(page).click();
-    await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click();
-    await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click();
-    await UI.confirmProtein(page).click();
-    await expect(page.locator("fieldset.source")).toBeVisible();
-  }
-  const chip = (page: Page, name: RegExp) => page.locator("fieldset.source").getByRole("button", { name });
-
-  test("one tap picks, a second tap clears, only one at a time; the pick goes only into setup_done", async ({ app: page }) => {
-    const ev = events(page);
-    await toStep4(page);
-    const chips = page.locator("fieldset.source [data-src]");
-    await expect(chips).toHaveCount(8);
-    for (let i = 0; i < 8; i++) await expect(chips.nth(i)).toHaveAttribute("aria-pressed", "false");
-    await chip(page, /^tiktok$/i).click();
-    await expect(chip(page, /^tiktok$/i)).toHaveAttribute("aria-pressed", "true");
-    await chip(page, /a creator/i).click();
-    await expect(chip(page, /a creator/i)).toHaveAttribute("aria-pressed", "true");
-    await expect(chip(page, /^tiktok$/i)).toHaveAttribute("aria-pressed", "false");
-    await chip(page, /a creator/i).click();
-    await expect(chips.locator('[aria-pressed="true"]')).toHaveCount(0);
-    await expect(page.locator('fieldset.source [aria-pressed="true"]')).toHaveCount(0);
-    await chip(page, /a friend/i).click();
-    await UI.remindersOn(page).click();
-    await expect(UI.tabToday(page)).toBeVisible();
-    await setVis(page, "hidden");
-    await expect.poll(() => ev.find((e) => e.name === "setup_done")).toBeTruthy();
-    expect(ev.find((e) => e.name === "setup_done").props).toEqual({ source: "friend" });
-    const withSource = ev.filter((e) => JSON.stringify(e.props || {}).includes("friend"));
-    expect(withSource.map((e) => e.name), "the source is sent only with setup_done").toEqual(["setup_done"]);
-  });
-
-  test("skipping it is fine: setup_done carries no source", async ({ app: page }) => {
-    const ev = events(page);
-    await toStep4(page);
-    await UI.remindersNotNow(page).click();
-    await expect(UI.tabToday(page)).toBeVisible();
-    await setVis(page, "hidden");
-    await expect.poll(() => ev.find((e) => e.name === "setup_done")).toBeTruthy();
-    expect(ev.find((e) => e.name === "setup_done").props).toBeUndefined();
-  });
-});
+// Next update item 9: the source question left setup; e2e/sately6-next-firstwin.spec.ts covers it on Today.

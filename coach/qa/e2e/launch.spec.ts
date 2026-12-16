@@ -1,7 +1,7 @@
 // Sately 1.0 launch audit (Dec 13, /mnt/project-files/sately/audit/launch-readiness-2026-12-13.md):
 // what an App Store reviewer meets first. Consent before any AI call, no false "Unlimited", the Coach says
 // it is AI, and a successful purchase never looks failed.
-import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, openPro } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
@@ -53,7 +53,7 @@ test("the Coach tab says it is an AI, not a person", async ({ app: page }) => {
 
 test("no 'Unlimited' anywhere while the server caps Pro (paywall, You, store listing)", async ({ app: page }) => {
   await signUpAndSetup(page);
-  await expect(UI.continue(page)).toBeVisible(); await UI.continue(page).click();
+  await openPro(page);
   await expect(UI.buy(page)).toBeVisible();
   await expect(sheet(page)).not.toContainText(/unlimited/i);
   await UI.maybeLater(page).click();
@@ -65,7 +65,7 @@ test("no 'Unlimited' anywhere while the server caps Pro (paywall, You, store lis
 
 test("a purchase that went through never says it didn't, even if the server sync fails", async ({ app: page, problems }) => {
   await signUpAndSetup(page);
-  await expect(UI.continue(page)).toBeVisible(); await UI.continue(page).click();
+  await openPro(page);
   await page.route("**/api/me?refresh=1", (r) => r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Something went wrong. Please try again." }) }));
   await UI.buy(page).click();
   await page.waitForTimeout(1500);
