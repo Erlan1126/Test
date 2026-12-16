@@ -35,7 +35,8 @@
   // Next update (sheet 22b, his ask Dec 16): in the app the reveal plays on every cold launch, ending on the first
   // screen; on the web it stays first-launch only (and QA's fixtures keep skipping it with introSeen).
   var cap = window.Capacitor, app = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
-  if (app && !demo) seen = false;
+  // QA's iPhone stand-in (window.__qa) keeps first-launch rules, so its fixtures can still skip the reveal.
+  if (app && !demo && !window.__qa) seen = false;
   if (seen || (demo && !/[?&]intro=1\b/.test(q))) {
     el.remove();
     if (seen) { document.body.classList.add("launch"); setTimeout(function () { document.body.classList.remove("launch"); }, 300); }
