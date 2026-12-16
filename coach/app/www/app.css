@@ -2076,3 +2076,53 @@ html.tab-setup[data-big-type] fieldset.source~#allow+p.center{background:color-m
   100%{scale:1;filter:none}}
 @keyframes pr-spark{0%{opacity:0;scale:.3}30%{opacity:1;scale:1.9}100%{opacity:0;scale:.8}}
 @keyframes pr-flare{0%{opacity:1}35%{opacity:1;filter:url(#rblur) brightness(1.9)}100%{opacity:1}}
+
+/* 51 (Design, Dec 16). A. Launch reveal from sheet 22b, replacing 35's motion: the icon opens into a circle of sky,
+   the circle widens to the whole screen, the sun rises to Today's sun and the horizon settles to Today's, then the
+   scene crossfades into the first screen. About 2.1 s, every cold launch in the app (index.html), tap skips.
+   Plain HTML layers (transform and opacity only, plus one clip-path) so a cold web view keeps up on old iPhones.
+   Reduce Motion keeps 35's still logo, held and dissolved. */
+.intro{animation:intro-fade .3s ease-out 1.78s forwards,intro-end .01s linear 2.11s forwards}
+/* the name sits under the icon while it holds (his ask, Dec 16), then leaves as the icon opens */
+.intro-wm{display:block;position:absolute;left:50%;top:calc(50% + 66px);margin-left:-66px;z-index:2;
+  animation:intro-wm .36s cubic-bezier(.2,.8,.2,1) .16s forwards,intro-leave .16s cubic-bezier(.4,0,1,1) .6s forwards}
+.intro-mark{position:relative;z-index:2;animation:intro-mark .35s cubic-bezier(.2,.8,.2,1) .05s forwards,intro-open .3s cubic-bezier(.4,0,.2,1) .75s forwards}
+.intro-scene{position:absolute;inset:0;overflow:hidden;clip-path:circle(0px at 50% 50%);animation:is-clip .9s cubic-bezier(.45,0,.2,1) .71s forwards}
+.is-sky{position:absolute;inset:0;background:linear-gradient(180deg,#93C2E6 0%,#CBE1EF 58%,#E9EFF0 100%)}
+.is-sea{position:absolute;left:0;right:0;top:53.5%;height:100%;background:linear-gradient(180deg,#B6CDDF 0%,#C8DBE8 30%,#E4EBEF 70%);
+  animation:is-sea .5s cubic-bezier(.4,0,.2,1) 1.33s forwards}
+.is-col{position:absolute;top:0;left:50%;width:40px;height:62vh;margin-left:-20px;filter:blur(9px);
+  background:linear-gradient(180deg,rgba(255,230,184,.75),rgba(255,226,176,.2) 45%,transparent)}
+.is-sun{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;
+  background:radial-gradient(circle at 50% 38%,#FFF1CF,#FFD48A 70%,#F6B35C);box-shadow:0 0 36px 16px rgba(255,190,110,.3),0 0 110px 50px rgba(255,214,150,.18);
+  animation:is-sun .8s cubic-bezier(.4,0,.2,1) 1.03s forwards,intro-fade .18s ease-out 1.75s forwards} /* gone before the crossfade: the screen's own sun takes over */
+.is-cl{position:absolute;height:13px;border-radius:50%;background:rgba(255,255,255,.88);opacity:0;
+  animation:is-in .4s ease-out 1.18s forwards,is-sea .5s cubic-bezier(.4,0,.2,1) 1.33s forwards}
+.is-cl::after{content:"";position:absolute;left:30%;top:-7px;width:45%;height:15px;border-radius:50%;background:inherit}
+.is-cl.c1{left:9%;top:45%;width:92px}.is-cl.c2{right:9%;top:41%;width:66px}
+@media (prefers-color-scheme:dark){
+  .is-sky{background:linear-gradient(180deg,#22466A 0%,#1C2A37 62%,#18171A 100%)}
+  .is-sea{background:linear-gradient(180deg,#1A2533 0%,#151C25 35%,#131417 75%)}
+  .is-col{background:linear-gradient(180deg,rgba(238,226,200,.55),rgba(230,220,200,.14) 45%,transparent)}
+  .is-sun{opacity:.95;box-shadow:0 0 36px 14px rgba(255,160,80,.2),0 0 100px 40px rgba(255,160,80,.08)}
+  .is-cl{background:rgba(150,172,204,.32)}}
+body:has(#intro) main{opacity:1}
+@keyframes intro-open{to{opacity:0;transform:scale(1.4);border-radius:50%}}
+@keyframes is-clip{0%{clip-path:circle(0px at 50% 50%)}35%,45%{clip-path:circle(118px at 50% 50%)}100%{clip-path:circle(75vmax at 50% 50%)}}
+@keyframes is-sun{45%{transform:translateY(-12vh)}100%{transform:translateY(-26.6vh) scale(.82)}}
+@keyframes is-sea{to{transform:translateY(-24vh)}}
+@keyframes is-in{to{opacity:1}}
+@keyframes intro-fade{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.intro{animation:none}.intro-scene{display:none}
+  .intro-mark,.intro-wm{animation:intro-leave .18s linear .35s forwards!important}}
+/* B. Coach while typing: only the box over the keyboard. The tab bar and camera already hide (kb-coach); the solid
+   strip under the bar and the fade above it must go too, or they show as a dark line at the keyboard's edge. The box
+   gets a clear edge that holds against the keyboard's grey in light and dark. */
+html.kb-coach body::after,html.kb-coach .coach-fade{display:none!important}
+html.kb-coach .composer{box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent),0 6px 20px -8px rgba(20,30,50,.28),inset 0 1px 0 rgba(255,255,255,.7)!important}
+@media (prefers-color-scheme:dark){html.kb-coach .composer{box-shadow:0 0 0 .5px rgba(255,255,255,.16),0 6px 20px -8px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.1)!important}}
+/* C. Sign-off: the Sately wordmark at the end of Today and Progress, as on You (his idea, Dec 16). Quiet: small,
+   low contrast, a clear gap above the tab bar's resting place. */
+.tab-foot{display:flex;justify-content:center;margin:var(--s6) 0 var(--s2)}
+.tab-foot .wordmark{height:22px;width:84px;color:var(--ink-3);opacity:.75}
+@media (prefers-color-scheme:dark){.tab-foot .wordmark{color:var(--ink-2);opacity:.6}}

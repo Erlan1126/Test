@@ -20,7 +20,7 @@ const P = DEMO ? window.DEMO_P : native ? {
   Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
   LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: plugin("Health"), Filesystem: plugin("Filesystem"),
   Barcode: plugin("CapacitorBarcodeScanner"), KeepAwake: plugin("KeepAwake"), InAppReview: plugin("InAppReview"),
-  Speech: plugin("SpeechRecognition"), Apple: plugin("SignInWithApple"),
+  Speech: plugin("SpeechRecognition"), Apple: plugin("SignInWithApple"), Keyboard: plugin("Keyboard"),
 } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
@@ -1043,16 +1043,27 @@ function fabShow() {
 // never open first, because many people want to scan or type instead.
 $("#fab-log").addEventListener("contextmenu", (e) => e.preventDefault());
 $("#fab-log").onclick = () => { if ($("#fab-log").classList.contains("in")) { tap(); snapMeal(); } };
-// Coach message box: the composer moves when the keyboard is really up (the visible viewport shrinks), to sit 8 px
-// above it, instead of jumping on focus before the keyboard rises (his 1.1.0 review: "it glitches out").
+// Coach message box: while the keyboard is up the tab bar steps aside and the composer sits 8 px above the keyboard.
+// On the phone the native keyboard events give the real height (his 1.1.0 build: in the app the visible viewport
+// is scrolled, not shrunk, so the old viewport maths saw no keyboard and the tab bar stayed above it). In a browser
+// the visual viewport stands in. Nothing moves on focus alone, before a keyboard rises (his "it glitches out").
+let nativeKb = 0;
 function fitCoachKb() {
   const root = document.documentElement, v = window.visualViewport;
-  const kb = v ? Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)) : 0;
-  const on = kb > 80 && document.activeElement?.id === "cmsg";
+  const covered = nativeKb || (v ? Math.max(0, Math.round(window.innerHeight - v.height)) : 0); // how much a keyboard covers
+  const on = covered > 80 && document.activeElement?.id === "cmsg";
+  // Where the composer must sit, from the bottom of the layout: the native height, or what the visible area leaves.
+  const lift = nativeKb || (v ? Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)) : 0);
   root.classList.toggle("kb-coach", on);
-  if (on) root.style.setProperty("--kb", kb + "px"); else root.style.removeProperty("--kb");
+  if (on) root.style.setProperty("--kb", lift + "px"); else root.style.removeProperty("--kb");
 }
 window.visualViewport?.addEventListener("resize", fitCoachKb); window.visualViewport?.addEventListener("scroll", fitCoachKb);
+if (P.Keyboard) {
+  // The dark "< > Done" bar iOS puts over the keyboard for web fields: the black line he saw over the Coach box.
+  P.Keyboard.setAccessoryBarVisible?.({ isVisible: false })?.catch?.(() => {});
+  P.Keyboard.addListener?.("keyboardWillShow", (info) => { nativeKb = Math.round(info?.keyboardHeight || 0); fitCoachKb(); });
+  P.Keyboard.addListener?.("keyboardWillHide", () => { nativeKb = 0; fitCoachKb(); });
+}
 document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
 document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); fitCoachKb(); }, 50); });
 // Largest accessibility text sizes: tiles stack and tabs go icon-only (spec 10 §6).
@@ -1232,6 +1243,8 @@ const FEELINGS = [["fine", "Fine"], ["nausea", "Queasy"], ["rough", "Rough"]];
 let lastFocus = null;
 // Real sunrise and sunset for the sky (next update): from the time zone, worked out once a day.
 let sunMemo = { day: "", sun: null };
+/** Quiet Sately sign-off at the end of Today and Progress, like You (his idea, Dec 16; Design 51). */
+const TAB_FOOT = `<div class="tab-foot" aria-hidden="true"><svg class="wordmark"><use href="#i-wordmark"/></svg></div>`;
 function todaySun() { const d = localDay(); if (sunMemo.day !== d) sunMemo = { day: d, sun: sunTimes(new Date()) }; return sunMemo.sun; }
 let lastProtein = null, lastPct = null, lastRingDay = null;
 
@@ -1457,7 +1470,7 @@ async function today(opts) {
       <p class="small muted">Tap to rate: once mild, twice moderate, three times severe.</p>
       <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}" aria-label="${esc(cap1(s))}${l ? `, ${["", "mild", "moderate", "severe"][l]}` : ""}">${esc(cap1(s))}${l ? `<span class="lvl">${["", "mild", "moderate", "severe"][l]}</span>` : ""}</button>`; }).join("")}</div>
     </details>
-    <p class="legal center">AI estimates can be off. Not medical advice.</p>`;
+    <p class="legal center">AI estimates can be off. Not medical advice.</p>${TAB_FOOT}`;
   if (isToday && state.uid && !DEMO) store.put(K("lastOpen"), Date.now());
   // Next update item 1: the ring fills in one arc per meal (by time of day), with a small legend under it.
   if (pct > 0) ringSegments(screen.querySelector(".ring svg"), mealSlots(meals), g.protein);
@@ -2596,7 +2609,7 @@ async function progress() {
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
       ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
     <div class="list">${listRow("doc", "file", "Summary for your doctor")}${listRow("csv", "share", "Export data (CSV)")}</div>
-    <p class="small muted center">Both are free. Your data is yours.</p>`;
+    <p class="small muted center">Both are free. Your data is yours.</p>${TAB_FOOT}`;
   countUp(screen);
   $("#range")?.addEventListener("click", rangeSheet);
   $("#plan")?.addEventListener("click", keepPlan);
