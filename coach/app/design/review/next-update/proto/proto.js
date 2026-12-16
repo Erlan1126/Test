@@ -18,7 +18,7 @@ window.__proto = function (o) {
 `));
   if (sky && A("coast")) {
     sky.insertAdjacentHTML("beforeend", svg(
-      `<path class="hd" d="M0 70 C30 58 60 52 96 60 C120 66 140 72 168 74 L168 76 H0Z"/>
+      `<path class="hd" d="M0 66 C28 56 60 50 94 57 C122 63 150 71 196 74 L0 74 Z"/>
        <rect class="sea-r" fill="url(#fsea)" x="0" y="74" width="400" height="44"/>`));
     sky.insertAdjacentHTML("beforeend", `<div class="glint" aria-hidden="true"></div>`);
   }
@@ -186,16 +186,16 @@ window.__sea = function () {
   const art = [...sky.querySelectorAll("svg.art")].pop(), ar = art.getBoundingClientRect();
   const hz = ar.top + scrollY + 74 * (ar.height / 118); // horizon on the page
   const RX = night ? 13 : 24, RY = night ? 300 : 420, kx = 400 / ar.width;
-  const sh = []; for (let d = 2 + r() * 3, k = 0; d < RY * 0.86; d += 5 + r() * 11 + d * 0.035, k++) {
-    const w = (RX * 1.5 - d * 0.045) * (0.35 + r() * 0.85); if (w < 5) continue;
-    const x0 = sx + (r() - 0.5) * (6 + d * 0.05) - w / 2, amp = 0.5 + r() * 0.7;
-    sh.push({ d, x0, w, amp, sw: 1 + r() * 0.9, op: (0.28 + r() * 0.42) * Math.pow(1 - d / RY, 1.3) });
-  }
+  // Only 3 faint highlights, staggered left and right, with different lengths and gaps: the soft glow carries the reflection.
+  const sh = [[16 + r() * 8, -1], [46 + r() * 14, 1], [96 + r() * 24, -0.6]].map(([d, side], i) => {
+    const w = [16, 11, 20][i] * (0.8 + r() * 0.4);
+    return { d, x0: sx + side * (3 + r() * 5) - w / 2, w, amp: 0.4 + r() * 0.4, sw: 1.1 + r() * 0.5, op: (night ? 0.22 : 0.3) * (1 - i * 0.22) };
+  });
   // The column widens toward the viewer, like a real glitter path, and is blurred once (static picture, no animation).
   const topW = RX * 1.3, botW = RX * 4.2, L = RY;
   const y0 = hz - top;
   const col = `<path d="M${sx - topW / 2} ${y0} L${sx + topW / 2} ${y0} L${sx + botW / 2} ${y0 + L} L${sx - botW / 2} ${y0 + L} Z" fill="url(#rcol)" filter="url(#rblur)"/>`;
-  const shim = sh.map((h) => { const y = y0 + h.d, x = h.x0, x2 = h.x0 + h.w * (1 + h.d / L), m = (x + x2) / 2;
+  const shim = sh.map((h) => { const y = y0 + h.d, x = h.x0, x2 = h.x0 + h.w, m = (x + x2) / 2;
     return `<path d="M${x.toFixed(1)} ${y.toFixed(1)} C${((x + m) / 2).toFixed(1)} ${(y - h.amp).toFixed(1)} ${((m + x2) / 2).toFixed(1)} ${(y + h.amp).toFixed(1)} ${x2.toFixed(1)} ${y.toFixed(1)}" stroke="url(#rsh)" stroke-width="${h.sw.toFixed(1)}" stroke-linecap="round" fill="none" opacity="${h.op.toFixed(2)}" filter="url(#rsoft)"/>`; }).join("");
   const rdefs = `<defs><linearGradient id="rcol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rc0"/><stop offset=".35" class="rc1"/><stop offset="1" class="rc2"/></linearGradient>
     <linearGradient id="rsh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="rs0"/><stop offset=".5" class="rs1"/><stop offset="1" class="rs0"/></linearGradient>

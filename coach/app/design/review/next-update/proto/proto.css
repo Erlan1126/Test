@@ -183,3 +183,4 @@ html.art-mix #proto-sea{background:linear-gradient(180deg,color-mix(in srgb,var(
 .refl .rc0{stop-opacity:.75}.refl .rc1{stop-opacity:.32}.refl.moon .rc0{stop-opacity:.6}.refl.moon .rc1{stop-opacity:.22}
 #proto-sea .rp0{stop-color:#fff;stop-opacity:0}#proto-sea .rp1{stop-color:#fff;stop-opacity:1}
 @media (prefers-color-scheme:dark){#proto-sea .rp0,#proto-sea .rp1{stop-color:#C9D6EE}}
+@media (prefers-color-scheme:dark){.refl path[stroke]{opacity:calc(var(--o,1)*.8)}}
