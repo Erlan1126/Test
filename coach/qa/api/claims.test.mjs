@@ -108,3 +108,25 @@ test('trials: only the plan that has one, for the length it has', () => {
   if (!TRIAL_DAYS) bad.push(...sentences.filter(([, s]) => /free trial/i.test(s)).map(([w, s]) => `${w}: "${s}" promises a trial, no plan has one`));
   assert.deepEqual(bad, []);
 });
+
+// Banned health claims (Growth copy rules, Dec 12; L56 escape Dec 16: the native widget said
+// "Keep it off / Protein protects your muscle" because this check never read Swift files).
+// Scans visible strings in the web app, the listing AND the native widget/app Swift sources.
+import { readdirSync, statSync } from 'node:fs';
+const swiftFiles = [];
+(function walkDir(d) {
+  for (const n of readdirSync(root + d)) {
+    const p = `${d}/${n}`;
+    if (statSync(root + p).isDirectory()) { if (!/Pods|build|DerivedData/.test(n)) walkDir(p); }
+    else if (n.endsWith('.swift')) swiftFiles.push(p);
+  }
+})('coach/app/ios/App');
+const swiftStrings = swiftFiles.flatMap((p) =>
+  [...read(p).matchAll(/"((?:[^"\\\n]|\\.){6,})"/g)].map((m) => [p, m[1]]));
+const BANNED = [/protects? (?:your )?muscle/i, /\bkeep (?:it|the weight) off\b/i, /\bunlimited\b/i, /\bcures?\b/i];
+
+test('no banned health claims in the app, listing or native widget', () => {
+  assert.ok(swiftFiles.some((p) => /SatelyWidget/.test(p)), 'widget Swift sources were found');
+  const bad = [...sentences, ...swiftStrings].filter(([, s]) => BANNED.some((re) => re.test(s)));
+  assert.deepEqual(bad, [], 'banned claim (say "helps keep muscle", "stay steady")');
+});
