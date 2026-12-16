@@ -1,5 +1,13 @@
 # Sately releases (TestFlight)
 
+## Sately 1.1.0 interim TestFlight build (Dec 16 2026)
+Lessons applied: L48, L53, L54, L56
+- A new look on every tab: a sky and sea scene that changes with the real sunrise and sunset, glass cards, and a serif for big text.
+- Log shot: tap your pen strength (or type another dose in mg), and see your dose steps. Progress shows them too. Sately never works out doses.
+- Today: the appetite check has its own card and says what a gentle day changes; a calmer first day; the ring fills in one arc per meal.
+- Every tap shows at once (mood, water, easy protein, usuals, symptoms, strength, weigh-in).
+- Widget wording: "Stay steady" and "Protein helps keep muscle".
+
 ## Sately 1.0.1 final (Dec 15 2026)
 Lessons applied: L48, L50, L52, L53, L54
 - Every sheet fits small iPhones and Larger Text: no squeezed or broken words, tall sheets sit at the bottom, and sheets move up above the keyboard.
