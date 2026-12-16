@@ -1,0 +1,144 @@
+// PREVIEW ONLY (Dec 16): DOM mocks for the next-update screenshots. Loaded by render.js after Today has drawn.
+window.__proto = function (o) {
+  const root = document.documentElement;
+  if (o.art) root.classList.add("art-" + o.art);
+  if (o.font) root.classList.add("font-" + o.font);
+  const sky = document.querySelector(".sky");
+  const fade = (id, cls) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="${cls}"/><stop offset="1" class="${cls}" style="stop-opacity:0"/></linearGradient>`;
+  const svg = (inner) => `<svg class="art" viewBox="0 0 400 118" preserveAspectRatio="none" aria-hidden="true"><defs>${fade("fh1", "s-h1")}${fade("fh2", "s-h2")}${fade("fsea", "s-sea")}</defs>${inner}</svg>`;
+  if (sky && o.art === "hills") sky.insertAdjacentHTML("beforeend", svg(
+    `<path fill="url(#fh1)" d="M0 66 C50 58 96 52 150 56 C210 60 250 44 300 42 C340 40 370 48 400 52 V118 H0Z"/>
+     <path fill="url(#fh2)" d="M0 84 C70 74 140 76 210 82 C270 87 330 74 400 78 V118 H0Z"/>`));
+  if (sky && o.art === "clouds") sky.insertAdjacentHTML("beforeend", svg(
+    `<g class="cl"><ellipse cx="64" cy="40" rx="46" ry="11"/><ellipse cx="92" cy="33" rx="28" ry="12"/><ellipse cx="48" cy="34" rx="20" ry="9"/></g>
+     <g class="cl"><ellipse cx="236" cy="62" rx="58" ry="10"/><ellipse cx="262" cy="54" rx="30" ry="12"/><ellipse cx="214" cy="56" rx="22" ry="9"/></g>
+     <g class="cl"><ellipse cx="352" cy="24" rx="34" ry="7"/><ellipse cx="368" cy="19" rx="18" ry="8"/></g>
+`));
+  if (sky && o.art === "coast") {
+    sky.insertAdjacentHTML("beforeend", svg(
+      `<path class="hd" d="M0 70 C30 58 60 52 96 60 C120 66 140 72 168 74 L168 76 H0Z"/>
+       <rect fill="url(#fsea)" x="0" y="74" width="400" height="44"/>`));
+    sky.insertAdjacentHTML("beforeend", `<div class="glint" aria-hidden="true"></div>`);
+  }
+  if (!o.today) return;
+  const t = o.today;
+  root.classList.add("proto-today");
+  const $ = (s) => document.querySelector(s);
+  const ring = $(".hero-ring"), checkin = $(".checkin");
+  // 4. Mood check leaves the ring card and says what it changes
+  if (checkin) checkin.remove();
+  const feel = t.feel || "";
+  const what = feel === "queasy" ? `<div class="what"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/></svg>
+      <div><b style="font-size:inherit;margin:0">Gentle day on. Today Sately:</b><ul><li>puts cool, easy foods first</li><li>moves fluids to the top</li><li>suggests small 15–20 g bites</li></ul></div></div>` : "";
+  const segs = ["Fine", "Queasy", "Rough"].map((x) => `<button aria-pressed="${x.toLowerCase() === feel}">${x}</button>`).join("");
+  const moodCard = `<section class="proto-check"><b>How is your appetite today?</b><p class="sub">Sately adjusts today's foods and goals to it.</p><div class="seg">${segs}</div>${what}</section>`;
+  // the "Gentle day" pill means nothing on its own: drop it
+  document.querySelectorAll(".sky .pill").forEach((p) => p.remove());
+  if (t.day1) {
+    // 3. Calmer day 1: ring, one clear Log a meal, Get set up, appetite; everything else lower
+    ring.insertAdjacentHTML("afterend", `<button class="big proto-cta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Log a meal</button>`);
+    const cta = $(".proto-cta"), setup = $("#checklist"), meet = $(".meet");
+    if (setup) cta.after(setup);
+    (setup || cta).insertAdjacentHTML("afterend", moodCard);
+    if (meet) $(".proto-check").after(meet);
+    for (const s of [".card.note", ".card.shotplan", "#meals", ".sec-head", ".quota", ".card.focus", ".card.easy.usual"]) document.querySelectorAll(s).forEach((e) => e.remove());
+  } else {
+    ring.insertAdjacentHTML("afterend", moodCard);
+  }
+  // 5. Plain-words explanation lower down
+  const anchor = $(".duo") || $(".card.easy");
+  if (t.explain && anchor) anchor.insertAdjacentHTML("beforebegin", `<section class="proto-card"><span class="eyebrow">Why today looks like this</span>
+    <h3>52 g of 110 g. A good pace for 1 PM.</h3>
+    <p>Most people on these medicines eat less, so enough protein helps keep muscle while the weight comes off.</p>
+    <div class="why"><i>1</i><span>Aim for about 30 g a meal<small>Your body uses it best spread out, not all at dinner.</small></span>
+    <i>2</i><span>Fluids before fiber today<small>Day 4 of your shot week is when you've felt off before.</small></span>
+    <i>3</i><span>Strength twice a week<small>You did 2 of 2. It helps you keep muscle while the weight comes off.</small></span></div></section>`);
+  // 6. Apple Health activity
+  if (t.activity && anchor) anchor.insertAdjacentHTML("beforebegin", `<section class="proto-card proto-act"><span class="eyebrow">Activity</span>
+    <h3>A steady day</h3><p>A 10-minute walk after meals is an easy way to add steps.</p>
+    <div class="nums"><div><b>6,240</b><small>steps, about 2.8 mi</small></div><div><b>32 min</b><small>outdoor walk</small></div></div>
+    <div class="bars">${[30, 52, 41, 66, 48, 72, 58].map((h, i) => `<span class="${i === 6 ? "on" : ""}" style="height:${h}%"></span>`).join("")}</div>
+    <p class="src"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9z"/></svg>From Apple Health. Sately only reads steps and workouts.</p></section>`);
+};
+
+// ---- Second batch (Dec 16, his approved 14-item list): dose, level curve, meal idea, Pro after first meal, shorter setup ----
+window.__proto2 = function (o) {
+  const $ = (q) => document.querySelector(q);
+  const chk = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+  const x = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+  // 9. Dose amount + history in Log shot
+  if (o.shot) {
+    const panel = $("#sheet .panel");
+    const dose = panel.querySelector("#dose"), help = panel.querySelector("#dosehelp"), lab = panel.querySelector('label[for="dose"]');
+    const doses = ["2.5", "5", "7.5", "10", "12.5", "15"];
+    lab.outerHTML = `<div class="proto-dose-h"><label>Dose</label><span class="small muted">Same as last time</span></div>`;
+    dose.outerHTML = `<div class="proto-doses" role="radiogroup" aria-label="Dose">${doses.map((d) => `<button type="button" role="radio" aria-checked="${d === "5"}">${d}<small>mg</small></button>`).join("")}</div>`;
+    help.outerHTML = `<p class="small muted">Pick the dose your prescriber gave you. Sately never works out doses.</p>
+      <section class="proto-hist"><b>Your doses</b>
+        <ol><li><i></i><span><strong>2.5 mg</strong>Nov 27 · 1 shot</span></li>
+        <li class="on"><i></i><span><strong>5 mg</strong>Since Dec 4 · 2 shots</span></li></ol>
+        <p class="small muted">Step-ups also show in your doctor summary.</p></section>`;
+  }
+  // 10. Medicine-level curve on Today
+  if (o.curve) {
+    const shots = [[-17, 2.5], [-10, 5], [-3, 5]], ke = Math.LN2 / 5, ka = 1.6;
+    const lv = (t) => shots.reduce((a, [d, m]) => { const u = t - d; return u < 0 ? a : a + m * (Math.exp(-ke * u) - Math.exp(-ka * u)); }, 0);
+    const pts = []; for (let t = -21; t <= 7; t += 0.25) pts.push([t, lv(t)]);
+    const max = Math.max(...pts.map((p) => p[1])) * 1.08, W = 320, H = 96;
+    const X = (t) => 6 + ((t + 21) / 28) * (W - 12), Y = (v) => 6 + (1 - v / max) * (H - 24);
+    const path = (a, b) => pts.filter((p) => p[0] >= a && p[0] <= b).map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(" ");
+    const card = `<section class="proto-card proto-level"><span class="eyebrow">Your medicine level</span>
+      <h3>Day 4 after your 5 mg shot</h3>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Estimated medicine level, last 3 weeks and the week ahead">
+        <path class="area" d="${path(-21, 0)} L${X(0)} ${H - 18} L${X(-21)} ${H - 18} Z"/>
+        <path class="line" d="${path(-21, 0)}"/><path class="line" d="${path(0, 7)}" stroke-dasharray="3 5" opacity=".5"/>
+        ${shots.map(([d]) => `<circle cx="${X(d)}" cy="${H - 10}" r="3" style="fill:var(--ink-2)"/>`).join("")}
+        <circle cx="${X(4)}" cy="${H - 10}" r="3" style="fill:none;stroke:var(--ink-2);stroke-width:1.5"/>
+        <line class="goal-line" x1="${X(0)}" x2="${X(0)}" y1="4" y2="${H - 16}"/><text x="${X(0)}" y="${H - 1}" text-anchor="middle" class="lbl">Today</text></svg>
+      <div class="nums"><div><b>Fri</b><small>next shot</small></div><div><b>2.5 → 5 mg</b><small>your step-up, Dec 4</small></div></div>
+      <p class="src">An estimate from your logged shots and Mounjaro's published half-life (about 5 days). Not a blood test.</p></section>`;
+    const dose = [...document.querySelectorAll(".card")].find((c) => c.querySelector(".week"));
+    (dose || $(".hero-ring")).insertAdjacentHTML("afterend", card);
+  }
+  // 11. A meal idea for this appetite and this day of the shot week
+  if (o.idea) {
+    const card = `<section class="proto-card proto-idea"><span class="eyebrow">A meal for today</span>
+      <h3>Cottage cheese with peaches</h3>
+      <p>Cool and soft, for day 4 of your shot week, when you've felt off before.</p>
+      <div class="nums"><div><b>24 g</b><small>protein</small></div><div><b>210</b><small>calories</small></div></div>
+      <div class="acts"><button class="small primary">Log it</button><button class="small">Another idea</button></div>
+      <p class="src">Picked from your appetite check and your shot week. Skips foods you said no to.</p></section>`;
+    const after = $(".proto-check") || $(".hero-ring");
+    after.insertAdjacentHTML("afterend", card);
+  }
+  // 13. Shorter setup: "where did you hear" leaves setup...
+  if (o.setupShort) {
+    $("fieldset.source")?.remove();
+  }
+  // ...and comes back once, as one optional tap on Today after the first win
+  if (o.source) {
+    const opts = ["TikTok", "Instagram", "Facebook", "YouTube", "A creator", "App Store", "A friend", "Other"];
+    ($(".proto-check") || $(".hero-ring")).insertAdjacentHTML("afterend", `<section class="proto-card proto-src"><button class="round proto-x" aria-label="Dismiss">${x}</button>
+      <span class="eyebrow">One quick question</span><h3>Where did you hear about Sately?</h3>
+      <div class="chips">${opts.map((t) => `<button type="button" class="chip">${t}</button>`).join("")}</div>
+      <p class="src">Optional. It helps us find people like you.</p></section>`);
+  }
+  // 12. Pro after the first logged meal, with a preview of your own week
+  if (o.pro) {
+    const panel = $("#sheet .panel");
+    const days = [["F", "Shot", "shot"], ["S", "Gentle", "g"], ["S", "Gentle", "g"], ["M", "Note", "n"], ["T", "", ""], ["W", "", ""], ["T", "", ""]];
+    panel.innerHTML = `<div class="grab"></div><div class="sheet-bar"><button type="button" class="round" data-close aria-label="Close">${x}</button></div>
+      <p class="proto-win">${chk}First meal logged · 32 g protein</p>
+      <h1>Your week with Pro</h1>
+      <section class="proto-week"><div class="strip">${days.map(([l, t, c]) => `<div class="${c}"><span>${l}</span><i>${t}</i></div>`).join("")}</div>
+        <ul><li><b>Fri, shot day</b>A protein-first breakfast before your shot</li>
+        <li><b>Sat and Sun</b>Gentle days: cool, easy foods in 15–20 g bites</li>
+        <li><b>Mon</b>Your first Monday note from your AI coach</li></ul></section>
+      <ul class="pro-list">${["Your full Monday note from your AI coach", "A plan for the days after each shot", "Photo estimates every day, with portion ranges", "Up to 20 AI coach chats a day"].map((t) => `<li>${chk}<span>${t}</span></li>`).join("")}</ul>
+      <div class="plans" role="radiogroup"><button class="plan-opt on" role="radio" aria-checked="true">${chk}<b>Yearly</b><span>$49.99<i> / year</i></span><small>$4.17 a month</small><em>Save 58%</em></button>
+        <button class="plan-opt" role="radio" aria-checked="false"><b>Monthly</b><span>$9.99<i> / month</i></span><small>Billed monthly</small></button></div>
+      <p class="pro-free">${chk}Tracking, export and safety stay free.</p>
+      <div class="pw-cta"><button class="big">Start 7 days free</button><p class="pw-renew">Then $49.99 a year. Renews automatically.</p></div>
+      <button class="ghost">Continue free</button>`;
+  }
+};

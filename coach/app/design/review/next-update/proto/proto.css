@@ -1,0 +1,112 @@
+/* PREVIEW ONLY (Dec 16): Design prototypes for the next big update. Not linked from index.html, never shipped.
+   Injected by render.js. Classes on <html>: art-hills | art-clouds | art-coast, font-b | font-c, proto-today. */
+@font-face{font-family:"Fraunces";src:url("fraunces.woff2") format("woff2");font-weight:300 800;font-display:block}
+:root{--shade:#3B4250}
+@media (prefers-color-scheme:dark){:root{--shade:#000}}
+
+/* ---------- 1. Sky art: a layer at the foot of the sky band, the sun sets behind it ---------- */
+.sky .art{position:absolute;left:0;right:0;bottom:-2px;width:100%;height:118px;z-index:1;pointer-events:none;display:block}
+.sky .sun{z-index:0!important}
+.sky>.dayrow,.sky>.greet,.sky>.titlerow,.sky>.line{position:relative;z-index:2}
+html[class*=art-] .sky:not([data-tod=past]){padding-bottom:112px}
+/* hills: three soft ridges, the nearest melts into the page */
+.art .s-h1{stop-color:color-mix(in srgb,var(--sk1),var(--shade) 18%)}
+.art .s-h2{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 10%)}
+.art .s-sea{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
+/* the sun clears the ridge by day, sinks behind it at dawn and evening */
+html.art-hills .sky[data-tod=day],html.art-coast .sky[data-tod=day]{--sb:calc(60px + (64 - var(--sun-y,28)) * .25px)!important}
+html.art-hills .sky[data-tod=night],html.art-coast .sky[data-tod=night]{--sb:66px!important}
+html.art-hills .sky[data-tod=dawn],html.art-hills .sky[data-tod=evening]{--sb:46px!important}
+html.art-coast .sky[data-tod=dawn],html.art-coast .sky[data-tod=evening]{--sb:30px!important}
+/* clouds: warm at dawn and evening, white at midday, faint at night */
+.art .cl{fill:#fff;opacity:.62}
+.sky[data-tod=dawn] .art .cl,.sky[data-tod=evening] .art .cl{fill:color-mix(in srgb,#fff,var(--sk1) 35%);opacity:.75}
+.sky[data-tod=night] .art .cl{fill:color-mix(in srgb,var(--sk2),#fff 22%);opacity:.35}
+@media (prefers-color-scheme:dark){.art .s-h1{stop-color:color-mix(in srgb,var(--sk1),#000 38%)}.art .s-h2{stop-color:color-mix(in srgb,var(--sk2),#000 30%)}
+  .art .cl{fill:color-mix(in srgb,var(--sk1),#fff 30%);opacity:.32}
+  .sky[data-tod=dawn] .art .cl,.sky[data-tod=evening] .art .cl{fill:color-mix(in srgb,var(--sk1),#fff 25%);opacity:.5}}
+.art .haze{fill:var(--sk3);opacity:.9}
+/* coast: a far headland, a calm sea, and the sun's path on the water */
+.art .hd{fill:color-mix(in srgb,var(--sk1),var(--shade) 20%)}
+.sky .glint{position:absolute;z-index:1;bottom:6px;left:var(--sl,80%);width:40px;height:34px;transform:translateX(-50%);pointer-events:none;
+  background:repeating-linear-gradient(180deg,rgba(255,236,200,.9) 0 2px,transparent 2px 7px);
+  -webkit-mask:radial-gradient(50% 100% at 50% 0,#000 30%,transparent 100%);mask:radial-gradient(50% 100% at 50% 0,#000 30%,transparent 100%);opacity:.75}
+.sky[data-tod=night] .glint{background:repeating-linear-gradient(180deg,rgba(245,231,206,.7) 0 2px,transparent 2px 8px);opacity:.6}
+
+/* ---------- 2. Brand serif (Fraunces, the "sately." wordmark face) ---------- */
+html.font-b .sky .greet,html.font-b h1,html.font-b h2,html.font-b .ring .mid b,html.font-b .big-num,html.font-b .weekhead b,html.font-b .card>b:first-child,
+html.font-b .note-head,html.font-b .coach-top b,html.font-b .coach-top h1,html.font-b .stat b,html.font-b .proto-card h3,html.font-b .proto-check b{
+  font-family:"Fraunces",Georgia,serif!important;font-optical-sizing:auto;font-variation-settings:"SOFT" 50,"WONK" 0;letter-spacing:-.005em}
+html.font-b .sky .greet,html.font-b h1{font-weight:560}
+html.font-b .ring .mid b{font-weight:520;letter-spacing:-.02em}
+html.font-b .weekhead b,html.font-b .card>b:first-child,html.font-b h2{font-weight:600}
+html.font-c body,html.font-c button,html.font-c input,html.font-c *{font-family:"Fraunces",Georgia,serif!important;font-variation-settings:"SOFT" 50}
+
+/* ---------- 3-6. Calmer Today, mood check, explanation, activity ---------- */
+.proto-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:0 0 var(--s3)}
+.proto-check{background:var(--surface);border-radius:var(--r-lg);padding:var(--s4);margin:0 0 var(--s3)}
+.proto-check b{display:block;font-size:var(--t-body);font-weight:600;margin-bottom:2px}
+.proto-check .sub{font-size:var(--t-footnote);color:var(--ink-2);margin:0 0 var(--s3)}
+.proto-check .seg{margin:0}
+.proto-check .what{display:flex;gap:10px;align-items:flex-start;margin:var(--s3) 0 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--surface-2);font-size:var(--t-footnote);line-height:1.4;color:var(--ink)}
+.proto-check .what svg{flex:none;margin-top:1px;color:var(--ink-2)}
+.proto-check .what ul{margin:4px 0 0;padding:0;list-style:none}
+.proto-check .what li{color:var(--ink-2)}
+.proto-check .what li:before{content:"·";margin:0 6px 0 2px}
+.proto-card{background:var(--surface);border-radius:var(--r-lg);padding:var(--s4);margin:0 0 var(--s3)}
+.proto-card .eyebrow{display:block;font-size:var(--t-caption1,12px);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-2);margin-bottom:6px}
+.proto-card h3{font-size:var(--t-headline,17px);font-weight:600;margin:0 0 6px;line-height:1.3}
+.proto-card p{margin:0;color:var(--ink-2);font-size:var(--t-subhead);line-height:1.45}
+.proto-card .why{display:grid;grid-template-columns:28px 1fr;gap:10px 12px;margin-top:var(--s3)}
+.proto-card .why i{width:28px;height:28px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:600;color:var(--ink)}
+.proto-card .why span{font-size:var(--t-subhead);line-height:1.4;color:var(--ink)}
+.proto-card .why small{display:block;color:var(--ink-2);font-size:var(--t-footnote)}
+.proto-act .nums,.proto-level .nums,.proto-idea .nums{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3);margin-top:var(--s3)}
+.proto-act .nums div,.proto-level .nums div,.proto-idea .nums div{border-top:.5px solid var(--sep);padding-top:var(--s2)}
+.proto-act .nums b,.proto-level .nums b,.proto-idea .nums b{display:block;font:600 var(--t-title2,22px)/1.1 var(--font-display);font-variant-numeric:tabular-nums}
+.proto-act .nums small,.proto-level .nums small,.proto-idea .nums small{color:var(--ink-2);font-size:var(--t-footnote)}
+.proto-act .bars{display:flex;align-items:flex-end;gap:5px;height:36px;margin-top:var(--s3)}
+.proto-act .bars span{flex:1;border-radius:3px;background:var(--fill-2)}
+.proto-act .bars span.on{background:var(--accent)}
+.proto-card .src{display:block;white-space:normal;overflow:visible;text-overflow:clip;max-width:100%;overflow-wrap:anywhere;font-size:var(--t-footnote);color:var(--ink-2);margin-top:var(--s3)}
+
+/* ---- batch 2 ---- */
+.proto-dose-h{display:flex;justify-content:space-between;align-items:baseline;margin-top:var(--s4)}
+.proto-dose-h label{margin:0}
+.proto-doses{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0 6px}
+.proto-doses button{min-height:52px;padding:0;border-radius:14px;background:var(--fill);color:var(--ink);font-weight:600;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.proto-doses button small{font-size:11px;font-weight:500;color:var(--ink-2)}
+.proto-doses button[aria-checked=true]{background:var(--ink);color:var(--surface)}
+.proto-doses button[aria-checked=true] small{color:inherit;opacity:.8}
+.proto-hist{margin:var(--s4) 0 var(--s2);padding:14px 16px;border-radius:16px;background:var(--surface-2,var(--fill))}
+.proto-hist>b{font-size:15px}
+.proto-hist ol{list-style:none;margin:10px 0 6px;padding:0;position:relative}
+.proto-hist ol:before{content:"";position:absolute;left:5px;top:10px;bottom:10px;width:2px;background:var(--line,rgba(0,0,0,.12))}
+.proto-hist li{display:flex;gap:12px;align-items:flex-start;padding:4px 0}
+.proto-hist li i{width:12px;height:12px;border-radius:50%;background:var(--surface);box-shadow:inset 0 0 0 2px var(--ink-3);margin-top:4px;flex:none;position:relative}
+.proto-hist li.on i{background:var(--accent);box-shadow:none}
+.proto-hist li span{font-size:13px;color:var(--ink-2);display:flex;flex-direction:column}
+.proto-hist li strong{font-size:15px;color:var(--ink);font-weight:600}
+.proto-level .chart{width:100%;height:auto;margin:6px 0 2px}
+.proto-idea .acts{display:flex;gap:8px;margin-top:12px}
+.proto-idea .acts button{flex:1;min-height:44px;border-radius:var(--r-full)}
+.proto-idea .acts .primary{background:var(--ink);color:var(--surface)}
+.proto-idea .src,.proto-level .src,.proto-src .src{margin-top:10px}
+.proto-src{position:relative}
+.proto-src .chips{margin-top:10px}
+.proto-x{position:absolute;top:8px;right:8px;width:36px;height:36px;padding:0;box-sizing:border-box;display:grid;place-items:center}
+.proto-win{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--accent);margin:0 0 4px}
+.proto-week{margin:var(--s3) 0 var(--s4);padding:14px;border-radius:16px;background:var(--surface-2,var(--fill))}
+.proto-week .strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
+.proto-week .strip div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-radius:12px;background:var(--surface)}
+.proto-week .strip span{font-size:13px;font-weight:600}
+.proto-week .strip i{font-style:normal;font-size:10px;color:var(--ink-2);min-height:12px}
+.proto-week .strip .shot{background:var(--ink);color:var(--surface)}.proto-week .strip .shot i{color:inherit;opacity:.8}
+.proto-week .strip .g{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.proto-week ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.proto-week li{font-size:13px;color:var(--ink-2);display:flex;flex-direction:column}
+.proto-week li b{font-size:15px;color:var(--ink);font-weight:600}
+html.font-b .proto-week li b,html.font-b .proto-hist>b{font-family:Fraunces,serif;font-weight:560}
+.proto-card .src svg{vertical-align:-2px;margin-right:6px}
+.proto-level .nums b,.proto-idea .nums b{font-size:20px}
+.proto-src .chip{text-transform:none}
