@@ -2184,3 +2184,10 @@ button.pill-btn{border:0;font:inherit;cursor:pointer;min-height:32px}
 .sheet .seg.units-set button,.seg.wunit button{flex:1 1 auto;min-height:44px;border-radius:12px;border:0;background:var(--fill);font:inherit;font-weight:600;color:inherit}
 .sheet .seg.units-set button[aria-checked=true],.seg.wunit button[aria-checked=true]{background:var(--ink);color:var(--bg)}
 .seg.wunit{display:flex;gap:6px;max-width:200px;margin:var(--s2) 0 var(--s3)}
+
+/* Items 32 + 33 (Coding): the optional carbs/fat/sugar fold inside a sheet form; Design may restyle. */
+.sheet details.more.extras{margin:var(--s3) 0 0;padding:0 var(--s3);background:var(--surface-2,var(--surface))}
+.sheet details.more.extras summary{min-height:44px;gap:var(--s2)}
+.sheet details.more.extras summary .muted{margin-left:auto;font-weight:400}
+.sheet details.more.extras .row{margin-top:0}
+.sheet input[type=time]{width:100%}

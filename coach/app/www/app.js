@@ -2345,8 +2345,10 @@ function productSheet(panel, prod, code, source) {
     }
     panel.querySelector("#log").onclick = guard(async () => {
       if (!(n > 0) || !fits(n)) return;
-      const fx = offFood(prod, n);
+      const fx = offFood(prod, n), lx = offLabel(prod, n);
       const m = { name: fx.name.slice(0, 80), protein_g: fx.protein_g, fiber_g: fx.fiber_g, calories: fx.calories };
+      const lim = { carbs_g: 500, fat_g: 300, sugar_g: 300 };
+      for (const [k, lk] of [["carbs_g", "carbs_g"], ["fat_g", "fat_g"], ["sugar_g", "sugars_g"]]) if (lx?.[lk] != null && +lx[lk] >= 0 && +lx[lk] <= lim[k]) m[k] = Math.round(+lx[lk] * 10) / 10;
       const units = { ...(state.prefs.units || {}), [code]: { unit, amount: unit === "serving" ? n : amt } };
       const keys = Object.keys(units); if (keys.length > 80) delete units[keys[0]];
       savePrefs({ units });
@@ -2436,6 +2438,24 @@ async function typeMeal(prefill = "") {
 }
 
 // Free logging with no AI (the consent screen promises it): a name and protein, fiber and calories optional.
+// Items 32 + 33: carbs, fat and sugar are optional and folded away, so the plain protein form stays calm.
+const EXTRAS = [["carbs_g", "Carbs", 500], ["fat_g", "Fat", 300], ["sugar_g", "Sugar", 300]];
+const extrasHtml = (p, v = {}) => { const open = EXTRAS.some(([k]) => v[k] != null);
+  return `<details class="more extras"${open ? " open" : ""}><summary>Carbs, fat and sugar <span class="muted small">Optional</span></summary><div class="row">${EXTRAS.map(([k, t, max]) =>
+    `<div><label for="${p}${k}">${t} (g)</label><input id="${p}${k}" name="${k}" type="number" inputmode="decimal" step="any" min="0" max="${max}" value="${v[k] == null ? "" : Math.round(v[k] * 10) / 10}"></div>`).join("")}</div></details>`; };
+/** The extras from a form: a number, null for a cleared field, or an error on its field. */
+function readExtras(form, f) {
+  const out = {};
+  for (const [k, t, max] of EXTRAS) {
+    const raw = String(f[k] ?? "").trim().replace(",", ".");
+    if (raw === "") { out[k] = null; continue; }
+    const v = +raw;
+    if (!Number.isFinite(v) || v < 0 || v > max) { const el = form.querySelector(`[name="${k}"]`); el.closest("details").open = true; fieldErr(el, v < 0 ? "Can't be below 0." : `Up to ${max} g.`); return null; }
+    out[k] = Math.round(v * 10) / 10;
+  }
+  return out;
+}
+const clockOf = (at) => { const d = new Date(at); return Number.isNaN(+d) ? "" : `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function enterNumbers(pre = {}) {
   // Item 28: from a barcode Open Food Facts doesn't know, the numbers are saved under that barcode for next time.
   const panel = openSheet(`<h1>${pre.barcode ? "Enter from the label" : "Enter numbers"}</h1><p class="small muted">${pre.barcode ? "One serving, from the package. Sately remembers it for this barcode." : "Free, no AI. Find them on the label or the menu. Fiber and calories are optional."}</p><form id="nf" novalidate>
@@ -2443,6 +2463,7 @@ function enterNumbers(pre = {}) {
     <div class="row"><div><label for="np">Protein (g)</label><input id="np" name="protein_g" type="number" inputmode="decimal" min="0" max="300"></div>
     <div><label for="nfb">Fiber (g)</label><input id="nfb" name="fiber_g" type="number" inputmode="decimal" min="0" max="100"></div>
     <div><label for="nc">Calories</label><input id="nc" name="calories" type="number" inputmode="numeric" min="0" max="5000"></div></div>
+    ${extrasHtml("n")}
     <p class="err" id="err" role="alert"></p><div class="actions"><button class="big">Save</button></div></form>`, "Close", { bar: true });
   const err = panel.querySelector("#err");
   // Changing protein after the big-meal question resets it.
@@ -2459,6 +2480,8 @@ function enterNumbers(pre = {}) {
     if (q.protein_g < 0 || q.protein_g > 300) return fieldErr(el("#np"), q.protein_g < 0 ? "Can't be below 0." : "Up to 300 g.");
     if (!Number.isFinite(q.fiber_g) || q.fiber_g < 0 || q.fiber_g > 100) return fieldErr(el("#nfb"), "Up to 100 g.");
     if (!Number.isFinite(q.calories) || q.calories < 0 || q.calories > 5000) return fieldErr(el("#nc"), "Up to 5000.");
+    const ex = readExtras(e.target, f); if (!ex) return;
+    for (const [k] of EXTRAS) if (ex[k] != null) q[k] = ex[k];
     // One entry above 80 g asks once (spec 16 §4): no blocking, no lecture.
     if (bigMeal(q.protein_g) && err.dataset.big !== String(q.protein_g)) {
       err.dataset.big = String(q.protein_g);
@@ -2568,6 +2591,8 @@ function editMeal(m) {
     <div class="row"><div><label for="mp">Protein (g)</label><input id="mp" name="protein_g" type="number" inputmode="decimal" value="${Math.round(m.protein_g)}"></div>
     <div><label for="mf">Fiber (g)</label><input id="mf" name="fiber_g" type="number" inputmode="decimal" value="${Math.round(m.fiber_g)}"></div>
     <div><label for="mc">Calories</label><input id="mc" name="calories" type="number" inputmode="numeric" value="${m.calories}"></div></div>
+    ${m.created_at ? `<label for="mt">Time you ate it</label><input id="mt" name="at" type="time" value="${clockOf(m.created_at)}">` : ""}
+    ${extrasHtml("m", m)}
     <p class="err" id="err" role="alert"></p><div class="actions"><button class="big">Save</button></div></form>`}
     <div class="actions"><button class="ghost" id="star">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button><button class="danger" id="del">${ic("trash", "sm")}Delete meal</button></div>`, "Cancel");
   panel.querySelector("#star").onclick = async (ev) => { const b = ev.currentTarget; await savePrefs({ book: remember(state.prefs.book, m, { bump: false }) }); toggleUsual(m.name, b); };
@@ -2576,6 +2601,10 @@ function editMeal(m) {
     const f = Object.fromEntries(new FormData(e.target).entries());
     try {
       const body = { name: f.name, protein_g: +f.protein_g, fiber_g: +f.fiber_g, calories: Math.round(+f.calories) };
+      const ex = readExtras(e.target, f); if (!ex) return;
+      for (const [k] of EXTRAS) if (ex[k] !== (m[k] ?? null)) body[k] = ex[k];
+      // Item 32: only the time of day moves; the meal stays on its day.
+      if (m.created_at && f.at && f.at !== clockOf(m.created_at)) body.at = new Date(`${state.day}T${f.at}:00`).toISOString();
       await api(`/meals/${m.id}`, { method: "PUT", body });
       const fav = isStarred(state.prefs.book, m.name) || isStarred(state.prefs.book, body.name);
       await savePrefs({ book: starMeal(remember(state.prefs.book, body), body.name, fav) });
