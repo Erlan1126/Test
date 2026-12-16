@@ -293,11 +293,17 @@ async function sync() {
   try { await syncing; } finally { syncing = null; }
 }
 /** Today's server data plus anything still on the phone. */
+// Taps still saving (Dec 16 QA): any repaint from the server keeps them until their save lands or fails.
+const pendingLogs = new Map(); // temp id -> optimistic log not yet saved
+const goneLogs = new Set(); // ids whose delete is still running
+const pendingGone = new Set(); // optimistic entries removed while their save was still running
 function withLocal(data) {
   const mine = state.outbox.filter((i) => i.body.day === data.day);
-  if (!mine.length) return data;
+  const adds = [...pendingLogs.values()].filter((l) => l.day === data.day && !pendingGone.has(l.id));
+  const kept = goneLogs.size ? data.logs.filter((l) => !goneLogs.has(String(l.id))) : data.logs;
+  if (!mine.length && !adds.length && kept === data.logs) return data;
   const meals = [...data.meals, ...mine.filter((i) => i.path === "/meals").map((i) => ({ id: i.id, ...i.body.quick, tip: "" }))];
-  const logs = [...data.logs, ...mine.filter((i) => i.path === "/logs").map((i) => ({ id: i.id, ...i.body }))];
+  const logs = [...kept, ...mine.filter((i) => i.path === "/logs").map((i) => ({ id: i.id, ...i.body })), ...adds];
   return { ...data, meals, logs, totals: dayTotals(meals, logs) };
 }
 /** The last 8 weeks of days, cached for a few minutes: streaks, strength, the shot-day pattern, badges. */
@@ -1827,18 +1833,20 @@ async function addLog(body, msg) {
 }
 // Optimistic logs (Dec 16, his "it lags" note): the screen changes on the tap from what's on the phone,
 // the save runs in the background, and a failure puts things back with the usual error.
-const pendingGone = new Set(); // entries removed while their save was still running
 function setDayLogs(logs) { if (state.data) state.data = { ...state.data, logs, totals: dayTotals(state.data.meals, logs) }; }
 async function addLogNow(body, onSaved) {
   const day = state.day, temp = { id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, day, source: "manual", ...body };
+  pendingLogs.set(temp.id, temp);
   if (state.data?.day === day) { setDayLogs([...state.data.logs, temp]); tap(); today({ local: true }); }
   try {
     const r = await send("/logs", { day, ...body });
-    if (pendingGone.delete(temp.id)) { if (r?.id != null) await removeItem("/logs", r.id).catch(() => {}); return; }
+    pendingLogs.delete(temp.id);
+    if (pendingGone.delete(temp.id)) { if (r?.id != null) { const rid = String(r.id); goneLogs.add(rid); await removeItem("/logs", r.id).catch(() => {}); goneLogs.delete(rid); } return; }
     if (state.data?.day === day) setDayLogs(state.data.logs.map((l) => (l.id === temp.id ? { ...temp, ...(r || {}), id: r?.id ?? temp.id } : l)));
     onSaved?.(r);
     if (state.day === day) today({ local: true });
   } catch (e) {
+    pendingLogs.delete(temp.id); pendingGone.delete(temp.id);
     if (state.data?.day === day) setDayLogs(state.data.logs.filter((l) => l.id !== temp.id));
     if (!e.quiet) fail(e.message);
     if (state.day === day) today({ local: true });
@@ -1848,9 +1856,12 @@ async function removeLogs(list) {
   const day = state.day, gone = new Set(list.map((l) => String(l.id)));
   const before = state.data?.day === day ? state.data.logs : null;
   if (before) { setDayLogs(before.filter((l) => !gone.has(String(l.id)))); today({ local: true }); }
+  const real = list.map((l) => String(l.id)).filter((id) => !id.startsWith("pending-"));
+  real.forEach((id) => goneLogs.add(id));
   try {
     await Promise.all(list.map((l) => (String(l.id).startsWith("pending-") ? pendingGone.add(String(l.id)) : removeItem("/logs", l.id).catch((e) => { if (e.status !== 404) throw e; }))));
-  } catch (e) { fail(e.message); today(); }
+    real.forEach((id) => goneLogs.delete(id));
+  } catch (e) { real.forEach((id) => goneLogs.delete(id)); fail(e.message); today(); }
 }
 async function rateSymptom(name) {
   const logs = state.data.logs.filter((l) => l.kind === "symptom" && l.label === name);
