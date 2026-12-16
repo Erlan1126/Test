@@ -34,12 +34,28 @@ new MutationObserver(() => {
 
 // ---------- press feedback: iOS WebKit doesn't fire :active reliably, so buttons get .is-pressed (spec 09) ----------
 document.addEventListener("touchstart", () => {}, { passive: true });
+// Timing (his 1.1.0 review + Auditor cross-review): controls that never scroll (tab bar, + button, sheet footers,
+// composer) show the press at once; inside scrolling content it waits 60 ms so a scroll never flashes a row,
+// and moving more than 8 pt cancels it. A tap lifted before 60 ms still shows the press for about 100 ms.
 {
-  let pressed = null;
-  const release = () => { pressed?.classList.remove("is-pressed"); pressed = null; };
-  document.addEventListener("pointerdown", (e) => { release(); const b = e.target.closest?.("button, .btn"); if (b && !b.disabled) { pressed = b; b.classList.add("is-pressed"); } }, { passive: true });
-  for (const ev of ["pointerup", "pointercancel"]) document.addEventListener(ev, release, { passive: true });
-  document.addEventListener("pointerleave", release, { passive: true, capture: true });
+  const FIXED = "#tabs, #fab-log, .sheet-bar, .actions, .composer, [data-close]";
+  let cand = null, pressed = null, timer = 0, sx = 0, sy = 0;
+  const show = (b) => { pressed = b; b.classList.add("is-pressed"); };
+  const release = () => { clearTimeout(timer); timer = 0; pressed?.classList.remove("is-pressed"); pressed = null; cand = null; };
+  document.addEventListener("pointerdown", (e) => {
+    release();
+    const b = e.target.closest?.("button, .btn");
+    if (!b || b.disabled) return;
+    cand = b; sx = e.clientX; sy = e.clientY;
+    if (b.closest(FIXED)) show(b); else timer = setTimeout(() => { timer = 0; if (cand === b) show(b); }, 60);
+  }, { passive: true });
+  document.addEventListener("pointermove", (e) => { if (cand && (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8)) release(); }, { passive: true });
+  document.addEventListener("pointerup", () => {
+    if (timer && cand) { const b = cand; clearTimeout(timer); timer = 0; show(b); cand = null; setTimeout(() => { if (pressed === b) release(); }, 100); return; }
+    release();
+  }, { passive: true });
+  document.addEventListener("pointercancel", release, { passive: true });
+  document.addEventListener("pointerleave", (e) => { if (e.target === cand) release(); }, { passive: true, capture: true });
 }
 
 // ---------- storage, haptics, toast ----------
@@ -52,7 +68,10 @@ const store = {
 };
 // Haptics follow DESIGN.md: light for a log, selection for a choice, success for a goal or milestone.
 const tap = (style = "LIGHT") => { try { P.Haptics?.impact({ style }); } catch {} };
-const select = async () => { try { await P.Haptics?.selectionStart(); await P.Haptics?.selectionChanged(); await P.Haptics?.selectionEnd(); } catch {} };
+// One tick per choice (his 1.1.0 review: the old start/changed/end chain of 3 awaits felt late and doubled).
+// Capacitor's selectionChanged does nothing until selectionStart made a generator, so one is started once and kept.
+let selReady = null;
+const select = () => { try { selReady ??= Promise.resolve(P.Haptics?.selectionStart()).catch(() => {}); selReady.then(() => P.Haptics?.selectionChanged()).catch(() => {}); } catch {} };
 const notify = (type = "SUCCESS") => { try { P.Haptics?.notification({ type }); } catch {} };
 /** A line icon from the sprite inlined in index.html (Lucide, see www/icons.svg). */
 const ic = (name, cls = "") => `<svg class="i${cls ? ` ${cls}` : ""}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -1019,7 +1038,7 @@ function fabShow() {
 // The + button always opens the Log meal menu (photo, barcode, words, numbers). His 1.1.0 review: the camera must
 // never open first, because many people want to scan or type instead.
 $("#fab-log").addEventListener("contextmenu", (e) => e.preventDefault());
-$("#fab-log").onclick = () => { if ($("#fab-log").classList.contains("in")) snapMeal(); };
+$("#fab-log").onclick = () => { if ($("#fab-log").classList.contains("in")) { tap(); snapMeal(); } };
 // Coach message box: the composer moves when the keyboard is really up (the visible viewport shrinks), to sit 8 px
 // above it, instead of jumping on focus before the keyboard rises (his 1.1.0 review: "it glitches out").
 function fitCoachKb() {
@@ -1048,7 +1067,7 @@ function render() {
   if (state.tab === "today" && state.data?.day === state.day) { today({ local: true }).then(() => { if (state.tab === "today") today(); }); return; }
   ({ today, coach, progress, settings })[state.tab]();
 }
-document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; state.quiet = false; clearTimeout(toastWait); select(); render(); }));
+document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; state.quiet = false; clearTimeout(toastWait); render(); }));
 
 // ---------- Coach (Sately 6.6, spec 16 §2) ----------
 // The conversation lives on this phone, per account (never shared between accounts on one phone). The server gets
@@ -1060,7 +1079,7 @@ async function saveChat() { state.chat = state.chat.slice(-60); if (state.uid) a
 let coachBusy = false, coachFocus = false, undoTimer = 0, coachSize = null;
 function openCoach(opts = {}) {
   coachFocus = !!opts.focus;
-  state.tab = "coach"; select(); render();
+  state.tab = "coach"; render();
 }
 const SUGGEST = [["utensils", "Ideas for 30 g protein"], ["message", "Log a meal by telling me"], ["heart", "Gentle food ideas"], ["chart", "How was my week?"]];
 function bubble(m, i) {
@@ -1082,55 +1101,66 @@ async function coach() {
   const compact = chatCompact(msgs);
   let day = "";
   const rows = msgs.map((m, i) => { const d = chatTime(m.at || Date.now()).replace(/ \d.*$/, ""); const stamp = d !== day ? `<span class="chat-day">${esc(chatTime(m.at || Date.now()))}</span>` : ""; day = d; return stamp + bubble(m, i); }).join("");
-  screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}</div>`
-    : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p><p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
-      <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
-    + `<div class="chat" aria-live="polite">${rows}${coachBusy ? `<div class="bubble ai typing" role="status" aria-label="AI coach is responding"><i></i><i></i><i></i></div>` : ""}</div>
-    <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
-    <form class="composer" id="cmp"><textarea id="cmsg" rows="1" maxlength="600" aria-label="Ask your AI coach" placeholder="Ask your AI coach"></textarea>
-      <button type="button" class="icon" id="mic" aria-label="Dictate">${ic("mic")}</button>
-      <button type="submit" class="icon send" id="csend" aria-label="Send" hidden>${ic("arrow-up")}</button></form>`;
-  const box = $("#cmsg"), micB = $("#mic"), sendB = $("#csend");
-  coachSize?.disconnect();
-  if (typeof ResizeObserver === "function") {
-    const cmp = $("#cmp"), root = document.documentElement;
-    coachSize = new ResizeObserver(() => {
-      const atEnd = window.innerHeight + window.scrollY >= root.scrollHeight - 48;
-      root.style.setProperty("--composer-h", cmp.offsetHeight + "px");
-      if (atEnd && window.scrollY > 0) window.scrollTo(0, root.scrollHeight);
-    });
-    coachSize.observe(cmp);
+  const chatHtml = rows + (coachBusy ? `<div class="bubble ai typing" role="status" aria-label="AI coach is responding"><i></i><i></i><i></i></div>` : "");
+  const live = $("#cmp"), top = screen.querySelector(".coach-top");
+  if (live && screen.contains(live) && top && top.classList.contains("compact") === compact) {
+    // In place (his 1.1.0 review, Auditor HIGH): a reply, a busy change or an Undo expiring only redraws the chat.
+    // The composer, its text, its focus and the keyboard are never rebuilt, so nothing jumps.
+    top.querySelector(".presence")?.classList.toggle("thinking", compact && coachBusy);
+    screen.querySelector(".chat").innerHTML = chatHtml;
+    $("#csend").disabled = coachBusy;
+  } else {
+    screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}</div>`
+      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p><p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
+        <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
+      + `<div class="chat" aria-live="polite">${chatHtml}</div>
+      <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
+      <form class="composer" id="cmp"><textarea id="cmsg" rows="1" maxlength="600" aria-label="Ask your AI coach" placeholder="Ask your AI coach"></textarea>
+        <button type="button" class="icon" id="mic" aria-label="Dictate">${ic("mic")}</button>
+        <button type="submit" class="icon send" id="csend" aria-label="Send" hidden>${ic("arrow-up")}</button></form>`;
+    const box = $("#cmsg"), micB = $("#mic"), sendB = $("#csend");
+    coachSize?.disconnect();
+    if (typeof ResizeObserver === "function") {
+      const cmp = $("#cmp"), root = document.documentElement;
+      coachSize = new ResizeObserver(() => {
+        const atEnd = window.innerHeight + window.scrollY >= root.scrollHeight - 48;
+        root.style.setProperty("--composer-h", cmp.offsetHeight + "px");
+        if (atEnd && window.scrollY > 0) window.scrollTo(0, root.scrollHeight);
+      });
+      coachSize.observe(cmp);
+    }
+    const sync = () => { const has = box.value.trim().length > 0; sendB.hidden = !has; micB.hidden = has; sendB.disabled = coachBusy; box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 5 * 22 + 16) + "px"; };
+    box.value = state.chatDraft || ""; sync();
+    box.oninput = () => { state.chatDraft = box.value; sync(); };
+    box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#cmp").requestSubmit(); } };
+    $("#cmp").onsubmit = (e) => { e.preventDefault(); const t = box.value.trim(); if (t && !coachBusy) askCoach(t); };
+    micB.onclick = () => dictate(box, sync);
+    screen.querySelectorAll("[data-suggest]").forEach((b) => (b.onclick = () => {
+      const i = +b.dataset.suggest;
+      if (i === 1) { box.placeholder = "Tell me what you ate"; box.focus(); return; }
+      askCoach(SUGGEST[i][1]);
+    }));
   }
-  const sync = () => { const has = box.value.trim().length > 0; sendB.hidden = !has; micB.hidden = has; sendB.disabled = coachBusy; box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 5 * 22 + 16) + "px"; };
-  box.value = state.chatDraft || ""; sync();
-  box.oninput = () => { state.chatDraft = box.value; sync(); };
-  box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#cmp").requestSubmit(); } };
-  $("#cmp").onsubmit = (e) => { e.preventDefault(); const t = box.value.trim(); if (t && !coachBusy) askCoach(t); };
-  micB.onclick = () => dictate(box, sync);
-  screen.querySelectorAll("[data-suggest]").forEach((b) => (b.onclick = () => {
-    const i = +b.dataset.suggest;
-    if (i === 1) { box.placeholder = "Tell me what you ate"; box.focus(); return; }
-    askCoach(SUGGEST[i][1]);
-  }));
-  screen.querySelectorAll("[data-retry]").forEach((b) => (b.onclick = () => retryCoach(+b.dataset.retry)));
-  screen.querySelector("[data-pro]")?.addEventListener("click", () => showPaywall());
-  screen.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = guard(async () => {
+  const chat = screen.querySelector(".chat");
+  chat.querySelectorAll("[data-retry]").forEach((b) => (b.onclick = () => retryCoach(+b.dataset.retry)));
+  chat.querySelector("[data-pro]")?.addEventListener("click", () => showPaywall());
+  chat.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = guard(async () => {
     const m = state.chat[+b.dataset.undo];
     if (!m?.meal || m.meal.undone) return;
     await removeItem("/meals", m.meal.id); m.meal.undone = true; await saveChat(); tap(); coach();
   })));
-  screen.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.edit]; if (m?.meal) editMeal({ tip: "", ...m.meal }); }));
+  chat.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.edit]; if (m?.meal) editMeal({ tip: "", ...m.meal }); }));
   // An Undo shows for 5 s like everywhere else, then only Edit stays.
   clearTimeout(undoTimer);
   const nextGone = msgs.filter((m) => m.meal && !m.meal.undone && Date.now() - m.at < 5000).map((m) => 5000 - (Date.now() - m.at));
   if (nextGone.length) undoTimer = setTimeout(() => { if (state.tab === "coach") coach(); }, Math.max(50, Math.min(...nextGone) + 30));
   requestAnimationFrame(() => { if (compact || coachBusy) window.scrollTo(0, document.body.scrollHeight); });
-  if (coachFocus) { coachFocus = false; box.focus(); }
+  if (coachFocus) { coachFocus = false; $("#cmsg")?.focus(); }
 }
 async function askCoach(text, retryOf) {
   await loadChat();
   if (!(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
-  if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; }
+  if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; const b = $("#cmsg"); if (b) { b.value = ""; b.dispatchEvent(new Event("input")); } }
   const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
   state.chat = state.chat.filter((m) => !(m.role === "note" && m.for === userMsg.cid));
@@ -2059,6 +2089,7 @@ async function lookupBarcode(code) {
     return;
   }
   let n = 1;
+  const cid = crypto.randomUUID?.() || `b-${Date.now()}`; // one id per sheet: a retry never logs twice
   const draw = () => {
     const f = offFood(prod, n), lab = offLabel(prod, n), notes = labelNotes(f, lab);
     panel.innerHTML = `<div class="grab"></div><h1>${esc(f.name)}</h1><p class="muted">${esc(f.per)}</p>
@@ -2079,10 +2110,12 @@ async function lookupBarcode(code) {
     panel.querySelector("#more").onclick = () => { if (n < 10 && fits(n + 0.5)) { n += 0.5; select(); draw(); } };
     panel.querySelector("#log").onclick = guard(async () => {
       const m = { name: f.name.slice(0, 80), protein_g: f.protein_g, fiber_g: f.fiber_g, calories: f.calories };
+      // Closes on the tap and shows on Today at once; the save runs behind it (his 1.1.0 review, like usuals).
+      logTap(m.protein_g); closeSheet(true); afterLog();
       try {
-        const r = await send("/meals", { day: state.day, quick: m, source: "barcode" });
+        const r = await addMealNow(m, { source: "barcode", client_id: cid });
         await savePrefs({ book: remember(state.prefs.book, m) });
-        closeSheet(); tap(); saved(r, `${m.name}, ${m.protein_g} g protein`); today();
+        saved(r, `${m.name}, ${m.protein_g} g protein`, undoOf("/meals", [r]));
       } catch (e) { if (!e.quiet) fail(e.message); }
     });
   };

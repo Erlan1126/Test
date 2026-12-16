@@ -39,7 +39,7 @@ test("the + button opens the Log meal menu first, never the camera", async ({ ap
 });
 
 // Turned on when Design 25d5f06 (scene.js ignores is-pressed) is merged; it fails on dd7529a (4 redraws).
-test.fixme("pressing the tab bar does not redraw the sea", async ({ app: page }) => {
+test("pressing the tab bar does not redraw the sea", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await page.waitForTimeout(800);
   await page.evaluate(() => {

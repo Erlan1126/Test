@@ -113,7 +113,7 @@ a{color:var(--ink);text-decoration:none}
 /* ---------- 3. Buttons ---------- */
 button,.btn{font:600 var(--t-body)/1.2 var(--font);letter-spacing:-.01em;border:0;border-radius:var(--r-full);min-height:52px;padding:14px var(--s6);
   background:var(--primary);color:var(--on-primary);touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer;width:100%;display:flex;align-items:center;justify-content:center;gap:var(--s2);
-  text-align:center;text-decoration:none;transition:transform var(--d-press) var(--ease),opacity var(--d-press) var(--ease),background-color var(--d-fast) var(--ease)}
+  text-align:center;text-decoration:none;transition:transform var(--d-press) var(--ease),opacity var(--d-press) var(--ease)}
 /* press: visible within one frame, released slower (Sately 6 spec 09 §2). .is-pressed is set by app.js on pointerdown
    because iOS WebKit does not reliably apply :active (WebKit bugs 138816, 281755). */
 button:active,button.is-pressed,.btn.is-pressed{transform:scale(var(--press-scale,.97));background-color:var(--press-bg,var(--primary-press));transition-duration:var(--d-press)}
