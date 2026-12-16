@@ -10,7 +10,7 @@ test.use({ reducedMotion: "reduce" });
 
 test("screen tour", async ({ app: page }, info) => {
   test.setTimeout(150_000);
-  await page.clock.setFixedTime(new Date("2026-12-14T15:00:00-05:00"));
+  await page.clock.setFixedTime(new Date("2026-12-14T13:00:00-05:00"));
   const report: Record<string, Issue[]> = {};
   const shot = async (label: string) => {
     await page.waitForTimeout(350); // let sheets finish sliding in
