@@ -382,3 +382,12 @@ html.sea-on nav#tabs,html.tab-art nav#tabs,html.sea-on .fab-log,html.tab-art .fa
 .mk-r .val{color:#B4521F;font-weight:600}
 @media (prefers-color-scheme:dark){.mk-r .val{color:#F2A65A}.mk-dose li.on i{background:#F2A65A}.mk-chart path{stroke:#F2A65A}}
 .mk-chips .chip{text-transform:none!important}
+/* QA round: nothing legible-but-broken under the glass bar. The scroll-edge fade now covers the whole bar
+   in the sea tone and fades out 28px above it (1.0.1 fade only reached half the bar, hidden by the opaque bar). */
+html.tab-art body:has(nav#tabs:not([hidden]))::after,html.sea-on body:has(nav#tabs:not([hidden]))::after{
+ height:calc(var(--bar-bottom) + var(--tabbar) + 30px)!important;
+ background:linear-gradient(to top,color-mix(in srgb,var(--sk1) 80%,var(--bg)) 0%,color-mix(in srgb,var(--sk1) 80%,var(--bg)) calc(100% - 30px),transparent 100%)!important}
+@media (prefers-color-scheme:dark){html.tab-art body:has(nav#tabs:not([hidden]))::after,html.sea-on body:has(nav#tabs:not([hidden]))::after{
+ background:linear-gradient(to top,color-mix(in srgb,var(--sk2) 50%,var(--bg)) 0%,color-mix(in srgb,var(--sk2) 50%,var(--bg)) calc(100% - 30px),transparent 100%)!important}}
+/* QA round: Pro footer is solid again (with the 1.0 hairline) so no half-cut timeline row shows above it. */
+html.sea-on .panel .pw-cta,html.tab-art .panel .pw-cta{background:var(--surface)!important;box-shadow:0 -1px 0 color-mix(in srgb,var(--ink) 10%,transparent)!important}

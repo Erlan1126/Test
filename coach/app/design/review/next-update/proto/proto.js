@@ -298,9 +298,9 @@ window.__food = function (kind) {
       ${thumb}
       <div class="card fr-items"><div class="fr-items-h"><span>What Sately counted</span><small>Tap a food to change its size</small></div>
         ${row("Salmon", "about the size of your palm", "14–17 g")}${row("Rice", "about 1 cup", "4 g")}${row("Broccoli", "about 1 cup", "2–3 g")}</div>
-      <div class="card"><div class="stats"><div><b>19–23 g</b><span>Protein</span></div><div><b>4 g</b><span>Fiber</span></div><div><b>~380</b><span>Calories</span></div></div>
+      <div class="card"><div class="stats"><div><b>20–24 g</b><span>Protein</span></div><div><b>4 g</b><span>Fiber</span></div><div><b>~380</b><span>Calories</span></div></div>
         <p class="fr-sure"><b>How sure:</b> fairly sure. The salmon portion is the main guess, so check its size.</p></div>
-      <div class="card fr-today"><span class="eyebrow">What this does for today</span><div class="fr-today-r">${ring(52, 73, 110)}<p><b>52 → 73 of 110 g</b>About 37 g to go. One more meal like this, or a snack, gets you there.</p></div></div>
+      <div class="card fr-today"><span class="eyebrow">What this does for today</span><div class="fr-today-r">${ring(52, 74, 110)}<p><b>52 → 74 of 110 g</b>About 36 g to go. One more meal like this, or a snack, gets you there.</p></div></div>
       <p class="hint">${syr}<span><b>Day 2 after your shot.</b> A smaller plate is fine today. Eat slowly and stop at comfortable.</span></p>
       <p class="hint">${plus}<span><b>Easy way to add protein:</b> a side of Greek yogurt adds about 15 g.</span></p>
       <p class="gentle ok">${chk}Usually gentle on a GLP-1 stomach</p>
