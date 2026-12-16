@@ -19,7 +19,7 @@ window.__proto = function (o) {
   if (sky && A("coast")) {
     sky.insertAdjacentHTML("beforeend", svg(
       `<path class="hd" d="M0 70 C30 58 60 52 96 60 C120 66 140 72 168 74 L168 76 H0Z"/>
-       <rect fill="url(#fsea)" x="0" y="74" width="400" height="44"/>`));
+       <rect class="sea-r" fill="url(#fsea)" x="0" y="74" width="400" height="44"/>`));
     sky.insertAdjacentHTML("beforeend", `<div class="glint" aria-hidden="true"></div>`);
   }
   // Card looks (his note Dec 16 02:26 UTC: the ring card feels plain)
@@ -168,18 +168,46 @@ window.__sea = function () {
   if (!sky) return;
   document.documentElement.classList.add("sea-on");
   document.getElementById("proto-sea")?.remove();
-  const top = sky.getBoundingClientRect().bottom + scrollY - 2;
+  const artEl = [...sky.querySelectorAll("svg.art")].pop(), arr = artEl ? artEl.getBoundingClientRect() : null;
+  const top = document.documentElement.classList.contains("art-mix") && arr ? arr.top + scrollY + 74 * (arr.height / 118) : sky.getBoundingClientRect().bottom + scrollY - 2;
   const H = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - top;
   const W = innerWidth, sx = sun ? sun.getBoundingClientRect().left + sun.offsetWidth / 2 : W * 0.6;
   let seed = 7; const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  const lines = []; for (let i = 0; i < Math.round(H / 14); i++) {
-    const y = 10 + r() * (H - 200), w = 18 + r() * 110 * (0.5 + y / H), x = r() * W, op = (0.10 + r() * 0.22) * (1 - y / H * 0.6);
-    lines.push(`<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${(1 + (y / H) * 1.5).toFixed(1)}" rx="1" class="rip" opacity="${op.toFixed(2)}"/>`);
+  // Ripples: short, slightly wavy strokes that fade out at both ends (no hard ends, no long straight lines).
+  const lines = []; for (let i = 0; i < Math.round(H / 26); i++) {
+    const y = 14 + r() * (H - 220), w = 14 + r() * 46 * (0.6 + y / H), x = r() * (W - w), a = 0.4 + r() * 0.6, op = (0.12 + r() * 0.18) * (1 - (y / H) * 0.5);
+    lines.push(`<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} ${(-a).toFixed(1)} ${w.toFixed(0)} 0" stroke="url(#rip)" stroke-width="${(1 + (y / H)).toFixed(1)}" stroke-linecap="round" fill="none" opacity="${op.toFixed(2)}"/>`);
   }
-  const refl = []; for (let y = 4, k = 0; y < Math.min(620, H - 200); y += 7 + r() * 9 + k * 0.5, k++) {
-    const w = (44 - k * 0.7) * (0.55 + r() * 0.6); if (w < 6) break;
-    refl.push(`<rect x="${(sx - w / 2 + (r() - 0.5) * 10).toFixed(0)}" y="${y.toFixed(0)}" width="${w.toFixed(0)}" height="${(1.4 + r() * 1.4).toFixed(1)}" rx="1" class="gl" opacity="${((0.35 + r() * 0.4) * (1 - y / 620)).toFixed(2)}"/>`);
+  lines.unshift(`<defs><linearGradient id="rip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="rp0"/><stop offset=".5" class="rp1"/><stop offset="1" class="rp0"/></linearGradient></defs>`);
+  // Reflection (redone after his note): one soft column of light under the sun or moon (radial gradient, no hard edges),
+  // plus a few uneven, slightly wavy shimmer lines that fade at both ends. Drawn in two pieces that meet exactly at the
+  // edge of the sky art, so the column is continuous: the part in the coast band, and the part on the page below.
+  const night = sky.dataset.tod === "night";
+  const art = [...sky.querySelectorAll("svg.art")].pop(), ar = art.getBoundingClientRect();
+  const hz = ar.top + scrollY + 74 * (ar.height / 118); // horizon on the page
+  const RX = night ? 13 : 24, RY = night ? 300 : 420, kx = 400 / ar.width;
+  const sh = []; for (let d = 2 + r() * 3, k = 0; d < RY * 0.86; d += 5 + r() * 11 + d * 0.035, k++) {
+    const w = (RX * 1.5 - d * 0.045) * (0.35 + r() * 0.85); if (w < 5) continue;
+    const x0 = sx + (r() - 0.5) * (6 + d * 0.05) - w / 2, amp = 0.5 + r() * 0.7;
+    sh.push({ d, x0, w, amp, sw: 1 + r() * 0.9, op: (0.28 + r() * 0.42) * Math.pow(1 - d / RY, 1.3) });
   }
+  // The column widens toward the viewer, like a real glitter path, and is blurred once (static picture, no animation).
+  const topW = RX * 1.3, botW = RX * 4.2, L = RY;
+  const y0 = hz - top;
+  const col = `<path d="M${sx - topW / 2} ${y0} L${sx + topW / 2} ${y0} L${sx + botW / 2} ${y0 + L} L${sx - botW / 2} ${y0 + L} Z" fill="url(#rcol)" filter="url(#rblur)"/>`;
+  const shim = sh.map((h) => { const y = y0 + h.d, x = h.x0, x2 = h.x0 + h.w * (1 + h.d / L), m = (x + x2) / 2;
+    return `<path d="M${x.toFixed(1)} ${y.toFixed(1)} C${((x + m) / 2).toFixed(1)} ${(y - h.amp).toFixed(1)} ${((m + x2) / 2).toFixed(1)} ${(y + h.amp).toFixed(1)} ${x2.toFixed(1)} ${y.toFixed(1)}" stroke="url(#rsh)" stroke-width="${h.sw.toFixed(1)}" stroke-linecap="round" fill="none" opacity="${h.op.toFixed(2)}" filter="url(#rsoft)"/>`; }).join("");
+  const rdefs = `<defs><linearGradient id="rcol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="rc0"/><stop offset=".35" class="rc1"/><stop offset="1" class="rc2"/></linearGradient>
+    <linearGradient id="rsh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="rs0"/><stop offset=".5" class="rs1"/><stop offset="1" class="rs0"/></linearGradient>
+    <filter id="rblur" x="-1" y="-.1" width="3" height="1.2"><feGaussianBlur stdDeviation="${night ? 9 : 13}"/></filter>
+    <filter id="rsoft" x="-.2" y="-4" width="1.4" height="9"><feGaussianBlur stdDeviation=".6"/></filter></defs>`;
+  const svx = sx * kx; sky.querySelectorAll("svg.art g.cl").forEach((g) => { const b = g.getBBox(), c = b.x + b.width / 2;
+    const gap = b.width / 2 + 36; if (Math.abs(c - svx) < gap) {
+      let t = c < svx ? svx - gap : svx + gap; if (t + b.width / 2 > 400 || t - b.width / 2 < 0) t = c < svx ? svx + gap : svx - gap;
+      if (t + b.width / 2 <= 400 && t - b.width / 2 >= 0) g.setAttribute("transform", `translate(${(t - c).toFixed(0)} 0)`); else g.remove(); } });
+  sky.querySelector(".glint")?.remove();
+  if (sun) { const sb = sun.getBoundingClientRect().bottom + scrollY - hz; sun.style.clipPath = sb > 0 ? `inset(-300px -300px ${sb.toFixed(0)}px -300px)` : ""; }
+  const refl = [`<g class="refl${night ? " moon" : ""}">${rdefs}${col}${shim}</g>`];
   const shore = `<path class="sand" d="M0 ${H - 120} C${W * 0.25} ${H - 150} ${W * 0.55} ${H - 96} ${W} ${H - 132} V${H} H0Z"/>
     <path class="foam" d="M0 ${H - 120} C${W * 0.25} ${H - 150} ${W * 0.55} ${H - 96} ${W} ${H - 132}" fill="none"/>
     <path class="foam f2" d="M0 ${H - 106} C${W * 0.3} ${H - 128} ${W * 0.6} ${H - 86} ${W} ${H - 116}" fill="none"/>`;

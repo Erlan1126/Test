@@ -158,3 +158,28 @@ html.sea-on.card-glass .hero-ring{background:color-mix(in srgb,var(--surface) 72
 html.sea-on .legal{color:var(--ink)}
 html.ring-plain.card-sun .ring{margin-bottom:0}
 html.sea-on #screen>:last-child{margin-bottom:150px}
+
+/* ---- reflection v2 + clearer glass (his note 02:42 UTC) ---- */
+.refl .rc0{stop-color:#FFE9C2;stop-opacity:.62}.refl .rc1{stop-color:#FFE2B0;stop-opacity:.22}.refl .rc2{stop-color:#FFE2B0;stop-opacity:0}
+.refl .rs0{stop-color:#FFF3DC;stop-opacity:0}.refl .rs1{stop-color:#FFF6E6;stop-opacity:1}
+.sky[data-tod=dawn] .refl .rc0,.sky[data-tod=evening] .refl .rc0{stop-color:#FFD49A}
+.refl.moon .rc0{stop-color:#EEF2FA;stop-opacity:.5}.refl.moon .rc1{stop-color:#E6ECF7;stop-opacity:.16}.refl.moon .rc2{stop-color:#E6ECF7}
+.refl.moon .rs0{stop-color:#F2F5FB}.refl.moon .rs1{stop-color:#F7F9FD}
+#proto-sea{background:linear-gradient(180deg,color-mix(in srgb,var(--sk3) 70%,var(--sk1)) 0,color-mix(in srgb,var(--sk1) 75%,var(--sk3)) 40%,color-mix(in srgb,var(--sk1) 85%,var(--bg)) 85%,color-mix(in srgb,var(--sk1) 80%,var(--bg)) 100%)}
+@media (prefers-color-scheme:dark){#proto-sea{background:linear-gradient(180deg,color-mix(in srgb,var(--sk3) 85%,#000) 0,color-mix(in srgb,var(--sk2) 70%,#05070c) 45%,color-mix(in srgb,var(--sk2) 50%,var(--bg)) 100%)}}
+html.sea-on.card-glass .hero-ring,html.sea-on.card-glass .card,html.sea-on.card-glass .proto-card,html.sea-on.card-glass .proto-check,html.sea-on.card-glass .tile,html.sea-on.card-glass details.more,html.sea-on.card-glass .meet{
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 40%),color-mix(in srgb,var(--surface) 62%,transparent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.45),0 8px 24px rgba(40,60,90,.10)!important}
+html.sea-on.card-glass .hero-ring{background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) 52%,transparent)!important;-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6)}
+@media (prefers-color-scheme:dark){
+ html.sea-on.card-glass .hero-ring,html.sea-on.card-glass .card,html.sea-on.card-glass .proto-card,html.sea-on.card-glass .proto-check,html.sea-on.card-glass .tile,html.sea-on.card-glass details.more,html.sea-on.card-glass .meet{
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),color-mix(in srgb,var(--surface) 52%,transparent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.10),0 8px 24px rgba(0,0,0,.30)!important}
+ html.sea-on.card-glass .hero-ring{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) 45%,transparent)!important}}
+html.sea-on.card-glass .seg{background:color-mix(in srgb,var(--fill) 100%,transparent)}
+html.art-mix .art .sea-r{display:none}
+html.art-mix #proto-sea{background:linear-gradient(180deg,color-mix(in srgb,var(--sk2),var(--shade) 9%) 0,color-mix(in srgb,var(--sk1) 70%,var(--sk2)) 45%,color-mix(in srgb,var(--sk1) 80%,var(--bg)) 85%,color-mix(in srgb,var(--sk1) 75%,var(--bg)) 100%)}
+@media (prefers-color-scheme:dark){html.art-mix #proto-sea{background:linear-gradient(180deg,color-mix(in srgb,var(--sk2),var(--shade) 9%) 0,color-mix(in srgb,var(--sk2) 70%,#05070c) 45%,color-mix(in srgb,var(--sk2) 50%,var(--bg)) 100%)}}
+.refl .rc0{stop-opacity:.75}.refl .rc1{stop-opacity:.32}.refl.moon .rc0{stop-opacity:.6}.refl.moon .rc1{stop-opacity:.22}
+#proto-sea .rp0{stop-color:#fff;stop-opacity:0}#proto-sea .rp1{stop-color:#fff;stop-opacity:1}
+@media (prefers-color-scheme:dark){#proto-sea .rp0,#proto-sea .rp1{stop-color:#C9D6EE}}
