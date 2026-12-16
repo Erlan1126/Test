@@ -158,11 +158,14 @@ jobs:
     needs: [gate, iphone]
     # Not when the run itself was cancelled (a newer push, or by hand): then this check is "skipped", which
     # require-qa-gate.sh ignores, instead of a false failure. A job that fails or times out still fails it.
-    if: ${{ !cancelled() }}
+    # Never on a screenshot approval run: that run skips the gate tests, so a "pass" here would let
+    # Codemagic build the commit being approved (it did, Dec 16: build 2612160813 from b9d0d7f). The
+    # approval run's bot commit gets its own full gate run, and that one decides.
+    if: ${{ !cancelled() && !inputs.update_screenshots }}
     runs-on: ubuntu-latest
     steps:
       - name: Web checks and iPhone check both passed
         run: |
           echo "web checks: ${{ needs.gate.result }} · iPhone check: ${{ needs.iphone.result }}"
           [ "${{ needs.gate.result }}" = success ] || exit 1
-          [ "${{ needs.iphone.result }}" = success ] || { [ "${{ inputs.update_screenshots }}" = true ] && [ "${{ needs.iphone.result }}" = skipped ]; } || exit 1
+          [ "${{ needs.iphone.result }}" = success ] || exit 1
