@@ -1016,25 +1016,22 @@ function fabShow() {
   const f = $("#fab-log"), on = !kbUp && !!state.me && !$("#tabs").hidden;
   f.classList.toggle("in", on); f.tabIndex = on ? 0 : -1; f.setAttribute("aria-hidden", String(!on));
 }
-// Photo-first (spec 14 §3): when 2 of the last 3 meals were photos, the accessory opens the camera; cancel opens the
-// Log meal sheet, and a long press always opens the sheet. First-time users always get the sheet.
-const noteSource = (src) => savePrefs({ mealSrc: [...(state.prefs.mealSrc || []), src].slice(-3) }).catch(() => {});
-const photoFirst = () => native && (state.prefs.mealSrc || []).filter((x) => x === "photo").length >= 2;
-let fabHeld = false, fabTimer = 0;
-$("#fab-log").addEventListener("pointerdown", () => { fabHeld = false; clearTimeout(fabTimer); fabTimer = setTimeout(() => { fabHeld = true; tap(); snapMeal(); }, 500); });
-["pointerup", "pointercancel", "pointerleave"].forEach((ev) => $("#fab-log").addEventListener(ev, () => clearTimeout(fabTimer)));
+// The + button always opens the Log meal menu (photo, barcode, words, numbers). His 1.1.0 review: the camera must
+// never open first, because many people want to scan or type instead.
 $("#fab-log").addEventListener("contextmenu", (e) => e.preventDefault());
-$("#fab-log").onclick = async () => {
-  if (!$("#fab-log").classList.contains("in")) return;
-  if (fabHeld) { fabHeld = false; return; }
-  if (!photoFirst()) return snapMeal();
-  if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals"));
-  if (!(await aiConsent())) return;
-  const b64 = await pickImage("camera");
-  if (b64) await sendMeal({ image: b64 }, "Reading your photo"); else snapMeal();
-};
-document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); document.documentElement.classList.toggle("kb-coach", e.target.id === "cmsg"); } });
-document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); if (!document.activeElement?.matches?.("#cmsg")) document.documentElement.classList.remove("kb-coach"); }, 50); });
+$("#fab-log").onclick = () => { if ($("#fab-log").classList.contains("in")) snapMeal(); };
+// Coach message box: the composer moves when the keyboard is really up (the visible viewport shrinks), to sit 8 px
+// above it, instead of jumping on focus before the keyboard rises (his 1.1.0 review: "it glitches out").
+function fitCoachKb() {
+  const root = document.documentElement, v = window.visualViewport;
+  const kb = v ? Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)) : 0;
+  const on = kb > 80 && document.activeElement?.id === "cmsg";
+  root.classList.toggle("kb-coach", on);
+  if (on) root.style.setProperty("--kb", kb + "px"); else root.style.removeProperty("--kb");
+}
+window.visualViewport?.addEventListener("resize", fitCoachKb); window.visualViewport?.addEventListener("scroll", fitCoachKb);
+document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
+document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); fitCoachKb(); }, 50); });
 // Largest accessibility text sizes: tiles stack and tabs go icon-only (spec 10 §6).
 const bigType = () => document.documentElement.toggleAttribute("data-big-type", parseFloat(getComputedStyle(document.documentElement).fontSize) >= 23);
 bigType(); addEventListener("resize", bigType);
@@ -1046,6 +1043,9 @@ function render() {
   fabShow();
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
   state.gen++; // every render drops late answers of the screen it replaces (a slow /day must not paint over Coach)
+  // A tab tap never leaves the last tab on screen while the server answers (his 1.1.0 review: up to 3 s, Coach
+  // chat still showing on Today). Today paints at once from what the phone has, then refreshes behind it.
+  if (state.tab === "today" && state.data?.day === state.day) { today({ local: true }).then(() => { if (state.tab === "today") today(); }); return; }
   ({ today, coach, progress, settings })[state.tab]();
 }
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; state.quiet = false; clearTimeout(toastWait); select(); render(); }));
@@ -1142,7 +1142,7 @@ async function askCoach(text, retryOf) {
     const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
     const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid } });
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
-    if (r.meal) { track("meal_logged", { source: "coach" }); noteSource("coach"); state.hist = null; notify(); } else tap();
+    if (r.meal) { track("meal_logged", { source: "coach" }); state.hist = null; notify(); } else tap();
   } catch (e) {
     const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
       : e.code === "ai_daily_cap" ? { kind: "limit", title: "That's a lot of AI for one day", text: e.message }
@@ -1548,7 +1548,7 @@ function qtySheet(f, src) {
   go.onclick = guard(async () => {
     const p = portionOf(f, mult);
     // Closes and shows on Today at once; the save runs behind it (his "it lags" note, Dec 16).
-    noteSource(src); logTap(p.protein_g); closeSheet(true); afterLog();
+    logTap(p.protein_g); closeSheet(true); afterLog();
     try {
       const r = await addMealNow(p, { source: src === "usual" ? "usual" : "quick", client_id: cid });
       if (src === "usual") await savePrefs({ book: remember(state.prefs.book, f) });
@@ -2082,7 +2082,7 @@ async function lookupBarcode(code) {
       try {
         const r = await send("/meals", { day: state.day, quick: m, source: "barcode" });
         await savePrefs({ book: remember(state.prefs.book, m) });
-        noteSource("barcode"); closeSheet(); tap(); saved(r, `${m.name}, ${m.protein_g} g protein`); today();
+        closeSheet(); tap(); saved(r, `${m.name}, ${m.protein_g} g protein`); today();
       } catch (e) { if (!e.quiet) fail(e.message); }
     });
   };
@@ -2195,7 +2195,7 @@ function enterNumbers(pre = {}) {
     }
     try {
       const r = await send("/meals", { day: state.day, quick: q, source: "entered" });
-      track("meal_logged", { source: "numbers" }); noteSource("numbers");
+      track("meal_logged", { source: "numbers" });
       await savePrefs({ book: remember(state.prefs.book, q) });
       logTap(q.protein_g); closeSheet(); afterLog();
       saved(r, loggedLine(name, q.protein_g), undoOf("/meals", [r]));
@@ -2213,7 +2213,7 @@ async function sendMeal(body, waitMsg) {
   const gone = () => !panel.isConnected || $("#sheet").hidden || $("#sheet").classList.contains("leaving");
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
-    track("meal_logged", { source: body.image ? "photo" : "text" }); noteSource(body.image ? "photo" : "text");
+    track("meal_logged", { source: body.image ? "photo" : "text" });
     state.hist = null;
     if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
     logTap(m.protein_g); afterLog();
@@ -2482,10 +2482,13 @@ function consistencyGrid(days, goal) {
 
 async function progress() {
   const gen = ++state.gen;
-  screen.innerHTML = `<h1>Progress</h1><div class="skel" style="height:260px"></div><div class="skel" style="height:200px"></div><div class="skel" style="height:160px"></div>`;
+  // The last copy paints at once and the fresh one redraws behind it, so a tap on Progress never waits on the server.
+  const fresh = state.hist && Date.now() - state.histAt < 180000, quick = !fresh && state.histLast;
+  if (!fresh && !quick) screen.innerHTML = `<h1>Progress</h1><div class="skel" style="height:260px"></div><div class="skel" style="height:200px"></div><div class="skel" style="height:160px"></div>`;
+  if (quick) history(true).then(() => { if (gen === state.gen && state.tab === "progress") progress(); }).catch(() => {});
   let h;
   const noteP = loadNote();
-  try { h = await history(); if (gen !== state.gen || !state.me) return; } catch (e) {
+  try { h = quick ? state.histLast : await history(); if (gen !== state.gen || !state.me) return; } catch (e) {
     if (gen !== state.gen || !state.me) return;
     screen.innerHTML = `<h1>Progress</h1><div class="card"><div class="empty">${ic("cloud-off")}${esc(e.message)}</div><button class="ghost" id="retry">Try again</button></div>`;
     $("#retry").onclick = progress; return;
@@ -2765,7 +2768,8 @@ function wireNote(n) {
     el.style.transition = "opacity var(--d-base) var(--ease)"; el.style.opacity = "0"; setTimeout(() => el.remove(), 260);
   };
   $("#note-keep")?.addEventListener("click", async (ev) => {
-    select(); await savePrefs({ noteKeep: n.week_start }); ev.currentTarget.remove(); toast("Kept on Today until Sunday.", "check");
+    const btn = ev.currentTarget; // currentTarget is null once the await below returns
+    select(); await savePrefs({ noteKeep: n.week_start }); btn.remove(); toast("Kept on Today until Sunday.", "check");
   });
 }
 

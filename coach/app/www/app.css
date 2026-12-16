@@ -931,7 +931,7 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 .chat-pad{height:calc(var(--tabbar) + var(--bar-bottom) - 6px + 96px)}
 /* Keyboard open on Coach: the tab bar steps aside and the composer docks 8 px above the keyboard (spec 16 §2). */
 html.kb-coach #tabs,html.kb-coach #fab-log{display:none}
-html.kb-coach .composer{bottom:8px}
+html.kb-coach .composer{bottom:calc(var(--kb,0px) + 8px)}
 .log-foot{font-size:13px;margin:var(--s3) var(--s1) 0}
 .discard{margin:0 0 var(--s3)}
 .discard .actions{display:flex;flex-direction:column;gap:var(--s2)}
