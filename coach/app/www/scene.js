@@ -189,7 +189,13 @@ function start() {
   const screen = document.getElementById("screen"); if (!screen) return;
   new MutationObserver(redrawScene).observe(screen, { childList: true });
   // Any height change redraws (one per frame at most), so the shoreline always sits at the real bottom of the page.
-  const ro = new ResizeObserver(() => { if (pageH() !== lastH) redrawScene(); }); ro.observe(screen); ro.observe(document.body);
+  // While the keyboard is up (a text box has focus) the art stays put: the keyboard shrinks the page, and redrawing
+  // then made the Coach scene jump when you tapped the message box (his 1.1.0 review). It catches up on blur.
+  const typing = () => !!document.activeElement?.matches?.("input, textarea, select");
+  let held = false;
+  const onSize = () => { if (typing()) { held = true; return; } if (pageH() !== lastH) redrawScene(); };
+  const ro = new ResizeObserver(onSize); ro.observe(screen); ro.observe(document.body);
+  document.addEventListener("focusout", () => setTimeout(() => { if (held && !typing()) { held = false; onSize(); } }, 350));
   // The tab bar only matters when it shows/hides or the selected tab changes. Finger-down/up toggles .is-pressed on its
   // buttons; redrawing the whole scene for that made every tab tap rebuild the sea (lag + a flash on switch).
   const nav = document.getElementById("tabs");
@@ -197,7 +203,7 @@ function start() {
     const navKey = () => `${nav.hidden}|${nav.querySelector("button.on")?.dataset.tab || ""}`;
     key = navKey();
     new MutationObserver(() => { const k = navKey(); if (k !== key) { key = k; redrawScene(); } }).observe(nav, { attributes: true, subtree: true, attributeFilter: ["class", "hidden"] }); }
-  addEventListener("resize", redrawScene);
+  addEventListener("resize", () => { if (typing()) held = true; else redrawScene(); });
   document.fonts?.ready.then(redrawScene);
   redrawScene();
 }
