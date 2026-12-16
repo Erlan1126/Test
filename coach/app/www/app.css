@@ -2042,3 +2042,30 @@ html.sea-on :is(.suggest button,button.card,.list>button,.tile,.plan-opt,.easy .
   box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 999px var(--glow)!important}
 @media (prefers-color-scheme:dark){html.sea-on :is(.suggest button,button.card,.list>button,.tile,.plan-opt,.easy .scroller button,.y-card button).is-pressed{
   box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 999px var(--glow)!important}}
+
+/* 50 (Design, Dec 16, sheets 16 + 19 in the app). Every setup step stands in the scene (scene.js now knows the
+   reminders step, which has no form). Its actions sat on a solid cream / near-black box over the sand: the same
+   slab he called out on Coach. On the scene they sit in the page (the step fits at normal text sizes); big text
+   keeps them pinned, on glass instead of a solid colour. */
+html.tab-setup:not([data-big-type]) fieldset.source~#allow,html.tab-setup:not([data-big-type]) fieldset.source~#allow+p.center{
+  position:static;box-shadow:none;height:auto}
+html.tab-setup:not([data-big-type]) fieldset.source~#allow+p.center{background:none}
+html.tab-setup:not([data-big-type]) fieldset.source~#allow{margin-top:var(--s2)}
+html.tab-setup:not([data-big-type]) fieldset.source~#allow+p.center{display:block;padding:var(--s2) 0 var(--safe-bottom)}
+html.tab-setup[data-big-type] fieldset.source~#allow{box-shadow:0 0 0 10px color-mix(in srgb,var(--surface) 72%,transparent)}
+html.tab-setup[data-big-type] fieldset.source~#allow+p.center{background:color-mix(in srgb,var(--surface) 72%,transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+/* Living scene on old iPhones: SVG parts can't move on the GPU, so each animated frame repaints the whole sky or sea
+   (60 repaints a second, measured). These moves are tiny and slow (clouds 20 px over 48-62 s, light .82-1 over 7 s),
+   so every one steps on the same quarter-second grid instead: durations and delays are whole quarter seconds and
+   steps = 4 per second, so they all change in the same frames. Same look, at most 8 repaints a second.
+   Reduce Motion still turns all of it off. */
+@media (prefers-reduced-motion:no-preference){
+  html.sea-on .sky svg.art g.cl{animation-timing-function:steps(192)}
+  html.sea-on .sky svg.art g.cl:nth-of-type(2){animation-timing-function:steps(248)}
+  html.sea-on .sky svg.art g.cl:nth-of-type(3){animation-timing-function:steps(220)}
+  #scene-sea .refl path[filter="url(#rblur)"]{animation-timing-function:steps(28)}
+  #scene-sea .refl path[stroke]{animation-timing-function:steps(22);animation-delay:calc(var(--i,0) * -1.75s)}
+  #scene-sea>svg>path[stroke="url(#rip)"]{animation-timing-function:steps(36)}
+  #scene-sea>svg>path[stroke="url(#rip)"]:nth-of-type(3n){animation-timing-function:steps(44)}
+  #scene-sea>svg>path[stroke="url(#rip)"]:nth-of-type(3n+1){animation-timing-function:steps(52)}}
