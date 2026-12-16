@@ -14,6 +14,13 @@ test("screen tour", async ({ app: page }, info) => {
   const report: Record<string, Issue[]> = {};
   const shot = async (label: string) => {
     await page.waitForTimeout(350); // let sheets finish sliding in
+    // The scene art is drawn for the page height (scene.js sets html[data-scene-h] after each draw).
+    // Wait until it matches the page, so the sand and shoreline are where they will stay (flake fix, L48).
+    await page.waitForFunction(() => {
+      const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, innerHeight);
+      const d = document.documentElement.dataset.sceneH;
+      return d === undefined || Number(d) === h;
+    }, null, { timeout: 5000 });
     const issues = [...(await layoutIssues(page)), ...(await a11yIssues(page))];
     if (issues.length) report[label] = issues;
     await expect.soft(page, `screenshot ${label}`).toHaveScreenshot(`${label}.png`, {
