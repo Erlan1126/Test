@@ -26,3 +26,20 @@ test.describe("Quick controls on a slow network", () => {
     });
   }
 });
+
+test("water +8 oz and -8 oz show at once while the save takes 5 s, and the total survives a reload", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.route("**/api/**", async (r) => { if (r.request().method() !== "GET") await new Promise((s) => setTimeout(s, 5000)); return r.continue(); });
+  const label = page.locator('.goal[data-k="water"] .lead').first();
+  await page.locator("#water-more").scrollIntoViewIfNeeded();
+  await page.locator("#water-more").click({ noWaitAfter: true });
+  await expect(label).toContainText("8 /", { timeout: 1000 });
+  await page.locator("#water-more").click({ noWaitAfter: true });
+  await expect(label).toContainText("16 /", { timeout: 1000 });
+  await page.locator("#water-less").click({ noWaitAfter: true });
+  await expect(label).toContainText("8 /", { timeout: 1000 });
+  await page.unroute("**/api/**");
+  await page.waitForTimeout(12_000);
+  await page.reload(); await dismissPaywall(page).catch(() => {});
+  await expect(page.locator('.goal[data-k="water"] .lead').first()).toContainText("8 /", { timeout: 10_000 });
+});
