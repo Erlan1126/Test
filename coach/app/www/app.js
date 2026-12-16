@@ -1380,7 +1380,7 @@ async function today(opts) {
   $("#meetx")?.addEventListener("click", () => { savePrefs({ metCoach: Date.now() }); $(".meet")?.remove(); });
   $("#strength").onclick = () => toggleStrength(logs);
   $("#weigh").onclick = weighIn;
-  $("#water-more").onclick = async () => { try { const r = await send("/logs", { day: state.day, kind: "water", amount: 8 }); tap(); repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added"), "/logs"); today(); } catch (e) { if (!e.quiet) fail(e.message); } };
+  $("#water-more").onclick = () => addLogNow({ kind: "water", amount: 8 }, (r) => repeatSaved(r, "water", 8, (oz) => (oz > 8 ? `${oz} oz added` : "Water added"), "/logs"));
   maybeSurvey(isToday);
   $("#water-less").onclick = () => removeLogs(logs.filter((l) => l.kind === "water").slice(-1));
   document.querySelectorAll("[data-easy]").forEach((b) => (b.onclick = () => easyProtein(easyList[+b.dataset.easy])));
@@ -1825,8 +1825,32 @@ const mealRow = (m) => `<div class="meal${state.revealId != null && String(m.id)
 async function addLog(body, msg) {
   try { const r = await send("/logs", { day: state.day, ...body }); tap(); saved(r, msg); today(); } catch (e) { if (!e.quiet) fail(e.message); }
 }
+// Optimistic logs (Dec 16, his "it lags" note): the screen changes on the tap from what's on the phone,
+// the save runs in the background, and a failure puts things back with the usual error.
+const pendingGone = new Set(); // entries removed while their save was still running
+function setDayLogs(logs) { if (state.data) state.data = { ...state.data, logs, totals: dayTotals(state.data.meals, logs) }; }
+async function addLogNow(body, onSaved) {
+  const day = state.day, temp = { id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, day, source: "manual", ...body };
+  if (state.data?.day === day) { setDayLogs([...state.data.logs, temp]); tap(); today({ local: true }); }
+  try {
+    const r = await send("/logs", { day, ...body });
+    if (pendingGone.delete(temp.id)) { if (r?.id != null) await removeItem("/logs", r.id).catch(() => {}); return; }
+    if (state.data?.day === day) setDayLogs(state.data.logs.map((l) => (l.id === temp.id ? { ...temp, ...(r || {}), id: r?.id ?? temp.id } : l)));
+    onSaved?.(r);
+    if (state.day === day) today({ local: true });
+  } catch (e) {
+    if (state.data?.day === day) setDayLogs(state.data.logs.filter((l) => l.id !== temp.id));
+    if (!e.quiet) fail(e.message);
+    if (state.day === day) today({ local: true });
+  }
+}
 async function removeLogs(list) {
-  try { for (const l of list) await removeItem("/logs", l.id); today(); } catch (e) { fail(e.message); }
+  const day = state.day, gone = new Set(list.map((l) => String(l.id)));
+  const before = state.data?.day === day ? state.data.logs : null;
+  if (before) { setDayLogs(before.filter((l) => !gone.has(String(l.id)))); today({ local: true }); }
+  try {
+    await Promise.all(list.map((l) => (String(l.id).startsWith("pending-") ? pendingGone.add(String(l.id)) : removeItem("/logs", l.id).catch((e) => { if (e.status !== 404) throw e; }))));
+  } catch (e) { fail(e.message); today(); }
 }
 async function rateSymptom(name) {
   const logs = state.data.logs.filter((l) => l.kind === "symptom" && l.label === name);
