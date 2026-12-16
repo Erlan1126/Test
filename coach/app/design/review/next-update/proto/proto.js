@@ -213,3 +213,45 @@ window.__sea = function () {
     <path class="foam f2" d="M0 ${H - 106} C${W * 0.3} ${H - 128} ${W * 0.6} ${H - 86} ${W} ${H - 116}" fill="none"/>`;
   document.body.insertAdjacentHTML("afterbegin", `<div id="proto-sea" aria-hidden="true" style="top:${top}px;height:${H}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${lines.join("")}${refl.join("")}${shore}</svg></div>`);
 };
+
+// ---- Other tabs (his question Dec 16 03:07 UTC): the same scene, but a short calm band; Today keeps the full scene. ----
+// o = { tab: "coach"|"progress"|"you"|"sheet", sk: [sk1, sk2, sk3], tod }
+window.__tab = function (o) {
+  const root = document.documentElement, W = innerWidth;
+  root.classList.add("art-mix", "font-b", "ink-d", "card-glass", "sea-on", "tab-art", "tab-" + o.tab);
+  if (o.sk) o.sk.forEach((v, i) => root.style.setProperty("--sk" + (i + 1), v));
+  document.getElementById("proto-band")?.remove();
+  const screen = document.getElementById("screen") || document.querySelector("main");
+  const R = (el) => el.getBoundingClientRect();
+  let hz, sun = null, Hb;
+  if (o.tab === "coach") {
+    const pr = document.querySelector(".coach-top .presence"); const b = pr ? R(pr) : { bottom: 140, left: W / 2 - 36, width: 72 };
+    hz = b.bottom + scrollY + 10; sun = { x: b.left + b.width / 2, r: 0 }; Hb = hz + 260;
+  } else {
+    const h = screen.querySelector("h1"); const hb = h ? R(h) : { bottom: 170 };
+    hz = hb.bottom + scrollY + 16; sun = { x: W * 0.8, y: hz - 58, r: 15 }; Hb = hz + 300;
+  }
+  let seed = 11; const r = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const night = o.tod === "night";
+  const cloud = (cx, cy, s) => `<g class="cl"><ellipse cx="${cx}" cy="${cy}" rx="${40 * s}" ry="${9 * s}"/><ellipse cx="${cx + 22 * s}" cy="${cy - 6 * s}" rx="${24 * s}" ry="${10 * s}"/><ellipse cx="${cx - 16 * s}" cy="${cy - 5 * s}" rx="${17 * s}" ry="${8 * s}"/></g>`;
+  // clouds sit in the open sky, never across the sun or the orb
+  const avoid = (cx, w) => Math.abs(cx - sun.x) < w + 40;
+  const cls = [[W * 0.16, hz - 70, 0.9], [W * 0.52, hz - 34, 0.75], [W * 0.9, hz - 96, 0.55]].filter(([cx, , s]) => !avoid(cx, 40 * s) && hz - 96 > 70);
+  const head = hz < 170 ? "" : `<path class="hd" d="M0 ${hz - 22} C${W * 0.07} ${hz - 31} ${W * 0.15} ${hz - 35} ${W * 0.24} ${hz - 29} C${W * 0.31} ${hz - 24} ${W * 0.38} ${hz - 6} ${W * 0.5} ${hz} L0 ${hz} Z"/>`;
+  const sunEl = sun.r ? (night ? `<circle class="mo" cx="${sun.x}" cy="${sun.y}" r="${sun.r - 2}"/>` : `<circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#bsun)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r * 2.6}" fill="url(#bhalo)"/>`) : "";
+  const RX = o.tab === "coach" ? 16 : 12, L = o.tab === "coach" ? 56 : 110;
+  const col = `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
+  const rip = []; for (let i = 0; i < 0; i++) { // no ripples on these tabs: they read as stray dashes behind text const y = hz + 16 + r() * 200, w = 16 + r() * 34, x = r() * (W - w); if (Math.abs(x + w / 2 - sun.x) < 50) continue;
+    rip.push(`<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} -0.6 ${w.toFixed(0)} 0" stroke="url(#brip)" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="${(0.12 + r() * 0.12).toFixed(2)}"/>`); }
+  const svg = `<svg width="${W}" height="${Hb}" viewBox="0 0 ${W} ${Hb}"><defs>
+    <linearGradient id="bsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-s1"/><stop offset=".55" class="b-s2"/><stop offset="1" class="b-s3"/></linearGradient>
+    <linearGradient id="bsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-e0"/><stop offset=".45" class="b-e1"/><stop offset="1" class="b-e2"/></linearGradient>
+    <radialGradient id="bsun"><stop offset="0" stop-color="#FFF1CF"/><stop offset=".7" stop-color="#FFD48A"/><stop offset="1" stop-color="#F6B35C"/></radialGradient>
+    <radialGradient id="bhalo"><stop offset="0" stop-color="#FFE6B8" stop-opacity=".45"/><stop offset="1" stop-color="#FFE6B8" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bcol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? "#EEF2FA" : "#FFE6B8"}" stop-opacity="${o.tab === "coach" ? .45 : .6}"/><stop offset=".45" stop-color="${night ? "#E6ECF7" : "#FFE2B0"}" stop-opacity=".18"/><stop offset="1" stop-color="${night ? "#E6ECF7" : "#FFE2B0"}" stop-opacity="0"/></linearGradient>
+    <linearGradient id="brip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="rp0"/><stop offset=".5" class="rp1"/><stop offset="1" class="rp0"/></linearGradient>
+    <filter id="bblur" x="-2" y="-.2" width="5" height="1.4"><feGaussianBlur stdDeviation="9"/></filter></defs>
+    <rect width="${W}" height="${hz}" fill="url(#bsky)"/>${cls.map((c) => cloud(...c)).join("")}${sunEl}${head}
+    <rect y="${hz}" width="${W}" height="${Hb - hz}" fill="url(#bsea)"/>${rip.join("")}<g class="refl">${col}</g></svg>`;
+  document.body.insertAdjacentHTML("afterbegin", `<div id="proto-band" aria-hidden="true" style="height:${Hb}px">${svg}</div>`);
+};

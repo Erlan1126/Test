@@ -184,3 +184,45 @@ html.art-mix #proto-sea{background:linear-gradient(180deg,color-mix(in srgb,var(
 #proto-sea .rp0{stop-color:#fff;stop-opacity:0}#proto-sea .rp1{stop-color:#fff;stop-opacity:1}
 @media (prefers-color-scheme:dark){#proto-sea .rp0,#proto-sea .rp1{stop-color:#C9D6EE}}
 @media (prefers-color-scheme:dark){.refl path[stroke]{opacity:calc(var(--o,1)*.8)}}
+
+/* ---- other tabs: a short, calm band of the same scene (his question Dec 16 03:07 UTC) ---- */
+html.tab-art body{background:var(--bg)!important}
+#proto-band{position:absolute;left:0;right:0;top:0;z-index:0;pointer-events:none;overflow:hidden}
+#proto-band svg{display:block}
+#proto-band .b-s1{stop-color:var(--sk1)}#proto-band .b-s2{stop-color:var(--sk2)}#proto-band .b-s3{stop-color:var(--sk3)}
+#proto-band .b-e0{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}#proto-band .b-e1{stop-color:color-mix(in srgb,var(--sk1) 60%,var(--bg))}#proto-band .b-e2{stop-color:var(--bg)}
+#proto-band .cl{fill:#fff;opacity:.5}
+#proto-band .hd{fill:color-mix(in srgb,var(--sk1),var(--shade) 20%)}
+#proto-band .mo{fill:#F3EBDD}
+#proto-band .rc0m{stop-color:#EEF2FA;stop-opacity:.45}
+@media (prefers-color-scheme:dark){#proto-band .cl{fill:color-mix(in srgb,var(--sk1),#fff 30%);opacity:.3}#proto-band .b-e0{stop-color:color-mix(in srgb,var(--sk2),#000 9%)}#proto-band .b-e1{stop-color:color-mix(in srgb,var(--sk2) 55%,var(--bg))}}
+html.tab-progress #screen,html.tab-you #screen{padding-top:calc(var(--safe-top,0px) + 64px)!important}
+html.tab-art #screen>:last-child{margin-bottom:0}
+/* glass on every card of these tabs; blur stays on ONE surface per screen (older iPhones) */
+html.tab-art .suggest button,html.tab-art .y-card,html.tab-art .pro-strip,html.tab-art .you-hero,html.tab-art .bubble.ai,html.tab-art .composer{
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 40%),color-mix(in srgb,var(--surface) 66%,transparent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.45),0 8px 24px rgba(40,60,90,.10)!important}
+html.tab-progress #screen>.card:first-of-type,html.tab-you .you-hero,html.tab-coach .composer{
+  background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) 55%,transparent)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6)}
+@media (prefers-color-scheme:dark){
+ html.tab-art .suggest button,html.tab-art .y-card,html.tab-art .pro-strip,html.tab-art .you-hero,html.tab-art .bubble.ai,html.tab-art .composer{
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),color-mix(in srgb,var(--surface) 55%,transparent)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.10),0 8px 24px rgba(0,0,0,.30)!important}
+ html.tab-progress #screen>.card:first-of-type,html.tab-you .you-hero,html.tab-coach .composer{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) 45%,transparent)!important}}
+/* the coach orb is the sun of this scene */
+html.tab-coach .coach-top .presence{position:relative;z-index:1}
+/* serif for big text on these tabs */
+html.font-b .you-hero .who b,html.font-b .you-hero .stats b,html.font-b .card .stats b,html.font-b .pro-strip b,html.font-b .y-card .y-head b,html.font-b .panel h1,html.font-b .weekhead b{
+  font-family:"Fraunces",Georgia,serif!important;font-variation-settings:"SOFT" 50,"WONK" 0}
+html.font-b .you-hero .who b,html.font-b .panel h1{font-weight:560}
+html.font-b .card .stats b,html.font-b .you-hero .stats b{font-weight:520}
+/* sheets: glass panel over the scene (the one blurred surface while a sheet is up) */
+html.tab-art .panel,html.sea-on .panel{background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 30%),color-mix(in srgb,var(--surface) 80%,transparent)!important;
+  -webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-filter:blur(26px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 -10px 40px rgba(40,60,90,.14)!important}
+@media (prefers-color-scheme:dark){html.tab-art .panel,html.sea-on .panel{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 30%),color-mix(in srgb,var(--surface) 78%,transparent)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 -10px 40px rgba(0,0,0,.4)!important}}
+/* one sun per screen: the scene's sun replaces the You card's corner sun */
+html.tab-art .you-hero::after{display:none}
+/* sheets: mostly solid so nothing behind reads as a smudge; the sticky top bar matches the panel exactly */
+html.tab-art .panel,html.sea-on .panel{background:color-mix(in srgb,var(--surface) 93%,transparent)!important}
+html.tab-art .sheet-bar,html.sea-on .sheet-bar{background:transparent!important}
