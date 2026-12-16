@@ -17,6 +17,9 @@ const LIMITS = {
   proChats: num(route, /CHAT_PRO_PER_DAY\s*\|\|\s*(\d+)/, 'Pro chats a day (coach route)'),
   freeChats: num(route, /CHAT_FREE_PER_DAY\s*\|\|\s*(\d+)/, 'free chats a day (coach route)'),
   freeChecks: num(read('coach/server/db/schema.sql'), /free_checks_left integer not null default (\d+)/, 'free AI checks (schema)'),
+  // Free week (Dec 16): "N free ... check(s) a day" must match the per-day allowance, "first N days" the week length.
+  freePerDay: num(read('coach/server/lib/subscription.ts'), /FREE_CHECKS_PER_DAY = (\d+)/, 'free checks a day (subscription.ts)'),
+  freeWeekDays: num(read('coach/server/lib/subscription.ts'), /FREE_WEEK_DAYS = (\d+)/, 'free week days (subscription.ts)'),
 };
 const listing = JSON.parse(read('coach/store/listing.json'));
 const PRICE = {
@@ -65,8 +68,15 @@ test('chats a day match the server caps', () => {
 test('free AI checks match the free allowance', () => {
   const bad = [];
   for (const [where, s] of sentences)
-    for (const m of s.matchAll(/(\d+) free (?:AI |photo |meal |typed )*(?:checks?|estimates?)/gi))
-      if (Number(m[1]) !== LIMITS.freeChecks) bad.push(`${where}: "${s}" says ${m[1]}, the allowance is ${LIMITS.freeChecks}`);
+    for (const m of s.matchAll(/(\d+) free (?:AI |photo |meal |typed )*(?:checks?|estimates?)( (?:a|per) day)?/gi)) {
+      const want = m[2] ? LIMITS.freePerDay : LIMITS.freeChecks;
+      if (Number(m[1]) !== want) bad.push(`${where}: "${s}" says ${m[1]}, the allowance is ${want}${m[2] ? ' a day' : ''}`);
+      if (m[2]) {
+        const w = s.match(/first (\d+) days|first (week)/i);
+        if (!w) bad.push(`${where}: "${s}" gives free checks a day without saying it's only the first week`);
+        else if (w[1] && Number(w[1]) !== LIMITS.freeWeekDays) bad.push(`${where}: "${s}" says first ${w[1]} days, the free week is ${LIMITS.freeWeekDays}`);
+      }
+    }
   assert.deepEqual(bad, []);
 });
 
