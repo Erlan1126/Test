@@ -3,7 +3,7 @@
 import { tagFood,
   esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
+  BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan,
 } from "./lib.js";
 
@@ -127,6 +127,15 @@ function dayTitle(day) {
 /** Big text: "Today", else "Sat 12", so the day column never breaks mid-word (QA 42-sheet gate). */
 const dayShort = (day) => dayLabel(day) === "Today" ? "Today" : new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** The goal-hit moment (next update): the sun warms and the water sparkles once, 2.4 s (Design styles .goal-hit).
+ *  Not with reduced motion; the haptic and the drawn check still say it. */
+let goalTimer = 0;
+function goalMoment() {
+  const root = document.getElementById("screen") || document.body;
+  if (reduceMotion()) return;
+  clearTimeout(goalTimer); root.classList.remove("goal-hit"); void root.offsetWidth; root.classList.add("goal-hit");
+  goalTimer = setTimeout(() => root.classList.remove("goal-hit"), 2400);
+}
 /** Numbers count up to their value once, so a new total feels earned. */
 // The protein number on screen while it counts, so a second quick log retargets from there (spec 17 §3).
 let shownProtein = NaN;
@@ -280,6 +289,7 @@ async function send(path, body0) {
   }
 }
 async function removeItem(path, id) {
+  if (String(id).startsWith("pending-")) throw new Error("Still saving. Try again in a moment.");
   state.hist = null;
   if (String(id).startsWith("local-")) { state.outbox = state.outbox.filter((i) => i.id !== id); return saveOutbox(); }
   return api(`${path}/${id}`, { method: "DELETE" });
@@ -313,14 +323,16 @@ async function sync() {
 /** Today's server data plus anything still on the phone. */
 // Taps still saving (Dec 16 QA): any repaint from the server keeps them until their save lands or fails.
 const pendingLogs = new Map(); // temp id -> optimistic log not yet saved
+const pendingMeals = new Map(); // temp id -> optimistic meal (easy protein, usuals) not yet saved
 const goneLogs = new Set(); // ids whose delete is still running
 const pendingGone = new Set(); // optimistic entries removed while their save was still running
 function withLocal(data) {
   const mine = state.outbox.filter((i) => i.body.day === data.day);
   const adds = [...pendingLogs.values()].filter((l) => l.day === data.day && !pendingGone.has(l.id));
+  const addMeals = [...pendingMeals.values()].filter((m) => m.day === data.day);
   const kept = goneLogs.size ? data.logs.filter((l) => !goneLogs.has(String(l.id))) : data.logs;
-  if (!mine.length && !adds.length && kept === data.logs) return data;
-  const meals = [...data.meals, ...mine.filter((i) => i.path === "/meals").map((i) => ({ id: i.id, ...i.body.quick, tip: "" }))];
+  if (!mine.length && !adds.length && !addMeals.length && kept === data.logs) return data;
+  const meals = [...data.meals, ...mine.filter((i) => i.path === "/meals").map((i) => ({ id: i.id, ...i.body.quick, tip: "" })), ...addMeals];
   const logs = [...kept, ...mine.filter((i) => i.path === "/logs").map((i) => ({ id: i.id, ...i.body })), ...adds];
   return { ...data, meals, logs, totals: dayTotals(meals, logs) };
 }
@@ -597,8 +609,10 @@ async function healthPull(force) {
     ]);
     const r = healthImports({ samples: w?.samples || [], workouts: wk?.workouts || [], weightDays: myWeights().map((x) => x.day),
       strengthDays: h.days.filter((d) => d.strength).map((d) => d.day), seen: state.prefs.healthSeen || [] });
-    for (const x of r.weights) await send("/logs", { day: x.day, kind: "weight", amount: x.lb });
-    for (const x of r.strength) await send("/logs", { day: x.day, kind: "strength", amount: x.minutes, label: "Apple Health" });
+    // Four at a time instead of one by one (a month of Health data is up to ~60 saves).
+    const jobs = [...r.weights.map((x) => () => send("/logs", { day: x.day, kind: "weight", amount: x.lb })),
+      ...r.strength.map((x) => () => send("/logs", { day: x.day, kind: "strength", amount: x.minutes, label: "Apple Health" }))];
+    for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map((j) => j()));
     const n = r.weights.length + r.strength.length;
     if (n) {
       await savePrefs({ healthSeen: [...r.weights.map((x) => `w:${x.day}`), ...r.strength.map((x) => `s:${x.day}`), ...(state.prefs.healthSeen || [])].slice(0, 200) });
@@ -1172,6 +1186,9 @@ async function dictate(box, sync) {
 // ---------- Today ----------
 const FEELINGS = [["fine", "Fine"], ["nausea", "Queasy"], ["rough", "Rough"]];
 let lastFocus = null;
+// Real sunrise and sunset for the sky (next update): from the time zone, worked out once a day.
+let sunMemo = { day: "", sun: null };
+function todaySun() { const d = localDay(); if (sunMemo.day !== d) sunMemo = { day: d, sun: sunTimes(new Date()) }; return sunMemo.sun; }
 let lastProtein = null, lastPct = null, lastRingDay = null;
 
 async function today(opts) {
@@ -1332,7 +1349,7 @@ async function today(opts) {
   if (isToday && state.welcomeDay !== localDay()) { state.welcomeDay = localDay(); state.welcomeFrom = lastOpen; state.greetIn = !lastOpen || localDay(new Date(lastOpen)) !== localDay(); }
   const sky = skyBand({ isToday, name: state.me?.name, lastOpen: state.welcomeFrom || 0, gentle, pill: pill() && !stopped(), medication: state.me?.medication,
     weekDay: !pill() && !stopped() ? week.dayOfWeek : 0, pillDay: pill() && shots.length ? pillDays + 1 : 0, protein: t.protein_g, goal: g.protein,
-    anyLogged: meals.length > 0 || shots.length > 0 || !!hist?.days.some((d) => d.protein_g > 0) });
+    anyLogged: meals.length > 0 || shots.length > 0 || !!hist?.days.some((d) => d.protein_g > 0), sun: todaySun() });
   // First run (spec 16 §3): once, the first time Today shows after setup, one card introduces the coach.
   // No card appears during a confirmation: after a log the re-render stays quiet until the next visit (spec 17).
   const meetCard = isToday && !state.prefs.metCoach && (!state.quiet || state.quietMeet) ? `<section class="card meet" aria-label="Meet your AI coach"><div class="presence sm" aria-hidden="true"></div>
@@ -1390,7 +1407,7 @@ async function today(opts) {
   if (isToday && state.uid && !DEMO) store.put(K("lastOpen"), Date.now());
   const ring = screen.querySelector(".ring .val");
   if (ring && fromOff !== off) requestAnimationFrame(() => requestAnimationFrame(() => { ring.style.strokeDashoffset = off; }));
-  if (reached) notify("SUCCESS");
+  if (reached) { notify("SUCCESS"); goalMoment(); }
   const changed = lastRingDay === state.day && lastProtein !== null && lastProtein !== Math.round(t.protein_g);
   if (changed) say(`${Math.round(t.protein_g)} of ${g.protein} grams of protein${pct >= 1 ? ". Protein goal reached." : ""}`);
   // Entrance (spec 17 §1): cold launch and the first Today of each day only. The header stays; three blocks rise.
@@ -1507,12 +1524,12 @@ function qtySheet(f, src) {
   // guard() locks the button while saving; the sheet's one client id stops a double log on retry.
   go.onclick = guard(async () => {
     const p = portionOf(f, mult);
+    // Closes and shows on Today at once; the save runs behind it (his "it lags" note, Dec 16).
+    noteSource(src); logTap(p.protein_g); closeSheet(true); afterLog();
     try {
-      const r = await send("/meals", { day: state.day, quick: p, source: src === "usual" ? "usual" : "quick", client_id: cid });
+      const r = await addMealNow(p, { source: src === "usual" ? "usual" : "quick", client_id: cid });
       if (src === "usual") await savePrefs({ book: remember(state.prefs.book, f) });
-      noteSource(src); logTap(p.protein_g); closeSheet(true); afterLog();
       saved(r, loggedLine(f.name, p.protein_g), undoOf("/meals", [r]));
-      today();
     } catch (e) { if (!e.quiet) fail(e.message); }
   });
 }
@@ -1566,8 +1583,7 @@ async function toggleStrengthNow(logs) {
 }
 /** Saves a strength session; a bare "marked" tap from before is replaced by the real one. */
 async function saveStrength(body, replace = []) {
-  const r = await send("/logs", { day: state.day, kind: "strength", ...body });
-  for (const l of replace) await removeItem("/logs", l.id).catch(() => {});
+  const [r] = await Promise.all([send("/logs", { day: state.day, kind: "strength", ...body }), ...replace.map((l) => removeItem("/logs", l.id).catch(() => {}))]);
   return r;
 }
 function strengthSheet(marked) {
@@ -1707,9 +1723,9 @@ function weighIn() {
     const lb = +panel.querySelector("#lb").value, waist = +panel.querySelector("#waist").value;
     if (!(lb >= 70 && lb <= 700)) return fail("Enter pounds between 70 and 700.");
     try {
-      const r = await send("/logs", { day: forDay, kind: "weight", amount: Math.round(lb * 10) / 10 });
+      const [r] = await Promise.all([send("/logs", { day: forDay, kind: "weight", amount: Math.round(lb * 10) / 10 }),
+        waist >= 15 && waist <= 90 ? send("/logs", { day: forDay, kind: "waist", amount: Math.round(waist * 10) / 10 }) : null]);
       healthSaveWeight(lb);
-      if (waist >= 15 && waist <= 90) await send("/logs", { day: forDay, kind: "waist", amount: Math.round(waist * 10) / 10 });
       await loadMe().catch(() => {});
       closeSheet(); tap();
       const now = weightStats(myWeights(), state.prefs.goalWeight);
@@ -1851,6 +1867,24 @@ async function addLog(body, msg) {
 }
 // Optimistic logs (Dec 16, his "it lags" note): the screen changes on the tap from what's on the phone,
 // the save runs in the background, and a failure puts things back with the usual error.
+/** An easy protein or usual: on Today at once, saved in the background, taken back with an error if the save fails. */
+async function addMealNow(quick, extra) {
+  const day = state.day, temp = { id: `pending-m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, day, ...quick, tip: "", source: extra.source };
+  pendingMeals.set(temp.id, temp);
+  if (state.data?.day === day) { const meals = [...state.data.meals, temp]; state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; today({ local: true }); }
+  try {
+    const r = await send("/meals", { day, quick, ...extra });
+    pendingMeals.delete(temp.id);
+    if (state.data?.day === day) { const meals = state.data.meals.map((m) => (m.id === temp.id ? { ...temp, ...(r || {}), id: r?.id ?? temp.id } : m)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
+    if (state.day === day) today({ local: true });
+    return r;
+  } catch (e) {
+    pendingMeals.delete(temp.id);
+    if (state.data?.day === day) { const meals = state.data.meals.filter((m) => m.id !== temp.id); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
+    if (state.day === day) today({ local: true });
+    throw e;
+  }
+}
 function setDayLogs(logs) { if (state.data) state.data = { ...state.data, logs, totals: dayTotals(state.data.meals, logs) }; }
 async function addLogNow(body, onSaved) {
   const day = state.day, temp = { id: `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, day, source: "manual", ...body };
@@ -1884,11 +1918,8 @@ async function removeLogs(list) {
 async function rateSymptom(name) {
   const logs = state.data.logs.filter((l) => l.kind === "symptom" && l.label === name);
   const next = nextLevel(state.data.totals.symptoms[name] || 0);
-  try {
-    for (const l of logs) await removeItem("/logs", l.id);
-    if (next) await send("/logs", { day: state.day, kind: "symptom", label: name, amount: next });
-    tap(); today();
-  } catch (e) { fail(e.message); }
+  // Paint first, save behind (same as water and the mood check).
+  await Promise.all([logs.length ? removeLogs(logs) : null, next ? addLogNow({ kind: "symptom", label: name, amount: next }) : (tap(), null)]);
 }
 
 // Apple 5.1.2(i): say who gets the food data and ask first. Asked once per account; changeable in Me.

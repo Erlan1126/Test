@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { q } from "@/lib/db.ts";
+import { newUserWeekChecks } from "@/lib/subscription.ts";
 import { hashPassword } from "@/lib/crypto.ts";
 import { startSession, HttpError } from "@/lib/auth.ts";
 import { handle, preflight, body } from "@/lib/http.ts";
@@ -19,6 +20,6 @@ export const POST = handle(async (req) => {
   const { email, password, name } = await body(req, Body);
   const taken = await q("select 1 from users where email = $1", [email]);
   if (taken.length) throw new HttpError(409, "That email already has an account. Log in instead.");
-  const [u] = await q<{ id: string }>("insert into users (email, password_hash, name) values ($1, $2, $3) returning id", [email, hashPassword(password), name]);
+  const [u] = await q<{ id: string }>("insert into users (email, password_hash, name, week_checks_used) values ($1, $2, $3, $4) returning id", [email, hashPassword(password), name, newUserWeekChecks()]);
   return { token: await startSession(u.id), userId: u.id };
 });

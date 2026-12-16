@@ -7,7 +7,9 @@ const band = (p: Page) => p.locator("#screen .sky");
 const greet = (p: Page) => band(p).locator(".greet");
 const at = (hhmm: string, day = "2026-12-14") => new Date(`${day}T${hhmm}:00-05:00`);
 
-for (const [time, tod, hello] of [["08:00", "dawn", "Good morning"], ["14:00", "day", "Good afternoon"], ["18:30", "evening", "Good evening"], ["23:30", "night", "Good evening"]] as const) {
+// The sky follows the real sun for the time zone (next update): New York on Dec 14 has sunrise about 7:12 and
+// sunset about 16:29, so 17:00 is the evening sky and 18:30 is already night. The greeting still follows the clock.
+for (const [time, tod, hello] of [["08:00", "dawn", "Good morning"], ["14:00", "day", "Good afternoon"], ["17:00", "evening", "Good evening"], ["18:30", "night", "Good evening"], ["23:30", "night", "Good evening"]] as const) {
   test(`welcome band at ${time}: "${hello}, Maria" on a ${tod} sky`, async ({ app: page }) => {
     await page.clock.install({ time: at(time) });
     await signUpAndSetup(page, { name: "Maria Lopez" }); await dismissPaywall(page);

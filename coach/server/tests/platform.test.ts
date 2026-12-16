@@ -147,3 +147,13 @@ test("free week: 1 a day, carries over inside the week, ends after day 7", () =>
   assert.equal(freeChecksLeft(u(0, 3), at(1)), 3, "flag off: today's 3 checks for life");
   process.env.FREE_WEEK_CHECKS = prev ?? "";
 });
+
+import { newUserWeekChecks } from "../lib/subscription.ts";
+test("free week: only accounts made while the flag is on join the week plan", () => {
+  const prev = process.env.FREE_WEEK_CHECKS;
+  process.env.FREE_WEEK_CHECKS = "";
+  assert.equal(newUserWeekChecks(), null, "flag off: lifetime checks, so turning it on later can't take them away");
+  process.env.FREE_WEEK_CHECKS = "1";
+  assert.equal(newUserWeekChecks(), 0);
+  process.env.FREE_WEEK_CHECKS = prev ?? "";
+});
