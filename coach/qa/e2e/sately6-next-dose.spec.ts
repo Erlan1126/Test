@@ -5,8 +5,14 @@ import { UI } from "./ui";
 test("dose in mg: refuses words, saves the number, Progress shows the step", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await UI.logShot(page).click();
-  const sheet = UI.sheet(page), dose = sheet.getByLabel(/^dose/i);
+  const sheet = UI.sheet(page), dose = sheet.locator("#dose");
   await expect(sheet).toContainText(/never works out doses/i);
+  // Zepbound: the label's pen strengths are chips; tapping one fills the dose, tapping again clears it.
+  await sheet.getByRole("radio", { name: /^5\s*mg$/ }).click();
+  await expect(dose).toHaveValue("5");
+  await sheet.getByRole("radio", { name: /^5\s*mg$/ }).click();
+  await expect(dose).toHaveValue("");
+  await sheet.getByRole("button", { name: /other dose/i }).click();
   await dose.fill("20 units");
   await UI.saveShot(page).click();
   await expect(page.locator("body")).toContainText(/type the dose in mg/i);
@@ -24,7 +30,7 @@ test("dose in mg: refuses words, saves the number, Progress shows the step", asy
 test("no dose typed: shot still logs and no dose steps card", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await UI.logShot(page).click();
-  await UI.sheet(page).getByLabel(/^dose/i).fill("");
+  await expect(UI.sheet(page).getByRole("radio", { name: /mg$/ }).first()).toHaveAttribute("aria-checked", "false");
   await UI.saveShot(page).click();
   await expect(UI.sheet(page)).toBeHidden();
   await UI.tabProgress(page).click();

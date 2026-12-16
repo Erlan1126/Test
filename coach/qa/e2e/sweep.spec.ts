@@ -103,7 +103,7 @@ test("tapping Log shot twice on a slow connection logs one shot", async ({ app: 
   const token = await tokenOf(page);
   await page.route("**/api/logs", async (r) => { await new Promise((x) => setTimeout(x, 1500)); await r.continue().catch(() => {}); });
   await UI.logShot(page).click();
-  await UI.sheet(page).getByLabel(/^dose/i).fill("5 mg");
+  await UI.sheet(page).getByRole("radio", { name: /^5\s*mg$/ }).click(); // Zepbound dose chips (next update item 26)
   await UI.saveShot(page).dblclick();
   await page.waitForTimeout(3500);
   expect((await serverDay(token)).logs.filter((l) => l.kind === "shot")).toHaveLength(1);

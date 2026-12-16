@@ -240,6 +240,14 @@ export function doseNumber(label = "") {
   return m ? Number(m[1]) : null;
 }
 
+/** Pen strengths on the FDA labels, in mg, for the dose chips; [] for medicines without a fixed set (compounded, other). */
+export function doseStrengths(med = "") {
+  if (/mounjaro|zepbound/i.test(med) && !/compounded/i.test(med)) return [2.5, 5, 7.5, 10, 12.5, 15];
+  if (/^ozempic$/i.test(med.trim())) return [0.25, 0.5, 1, 2];
+  if (/^wegovy$/i.test(med.trim())) return [0.25, 0.5, 1, 1.7, 2.4];
+  return [];
+}
+
 /** A typed dose as milligrams: "5", "2.5 mg", ",5" -> 5, 2.5, 0.5; null when empty, not a number, or out of 0-60 mg. */
 export function parseMg(text = "") {
   const t = String(text).trim().replace(",", ".").replace(/\s*mg$/i, "");

@@ -1,7 +1,7 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
 import { tagFood,
-  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
+  esc, localDay, addDays, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelNotes, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan,
@@ -1835,17 +1835,27 @@ async function shotSheet() {
   const last = parseShot(shots[0]?.label);
   // Item 26: the dose is an optional number of milligrams, filled with the last one logged (never a suggestion).
   const lastMg = parseMg(last.dose);
+  const chips = doseStrengths(state.me?.medication), typedOther = lastMg != null && !chips.includes(lastMg), steps = doseSteps(shots);
   let site = nextSite(shots);
   const panel = openSheet(`<h1>Log your shot</h1><p class="muted">Pick where it went. Your last spot is marked so you can rotate.</p>
     <p class="small muted sites-note">Left and right mean your own left and right.</p>
     <div class="sites" role="radiogroup" aria-label="Injection site">${SITES.map((s) => `<button type="button" class="site ${s === last.site ? "last" : ""}" role="radio" aria-checked="false" data-site="${s}">${s}<small>${s === last.site ? "Last shot" : ""}</small></button>`).join("")}</div>
-    <label for="dose">Dose in mg <span class="muted">(optional)</span></label>
-    <div class="dose-in"><input id="dose" inputmode="decimal" autocomplete="off" maxlength="6" value="${lastMg ?? ""}" aria-describedby="dosehelp"><span aria-hidden="true">mg</span></div>
+    <div class="nu-dose-h"><b id="dose-l">Dose</b><span class="small muted">${lastMg ? "Same as last time" : "Optional"}</span></div>
+    ${chips.length ? `<div class="nu-doses" role="radiogroup" aria-labelledby="dose-l">${chips.map((d) => `<button type="button" role="radio" aria-checked="${d === lastMg}" data-mg="${d}">${d}<small>mg</small></button>`).join("")}</div>
+    <p class="other-dose"${typedOther ? " hidden" : ""}><button type="button" class="link small" id="other-dose">Other dose</button></p>` : ""}
+    <div class="dose-in"${chips.length && !typedOther ? " hidden" : ""}><label for="dose" class="vh">Dose in mg</label><input id="dose" inputmode="decimal" autocomplete="off" maxlength="6" value="${lastMg ?? ""}" aria-describedby="dosehelp"><span aria-hidden="true">mg</span></div>
     <p class="small muted" id="dosehelp">Log the dose your prescriber gave you. Sately never works out doses or units.</p>
+    ${steps.length ? `<section class="nu-hist"><b>Your doses</b><ol>${steps.map((st, i) => `<li${i === steps.length - 1 ? ' class="on"' : ""}><i></i><span><strong>${st.mg} mg</strong>${i === steps.length - 1 && steps.length > 1 ? "Since" : ""} ${esc(shortDate(st.from))} · ${st.count} ${st.count === 1 ? "shot" : "shots"}</span></li>`).join("")}</ol>
+      <p class="small muted">Step-ups also show in your doctor summary.</p></section>` : ""}
     <div class="actions"><button class="big" id="save">Log shot</button></div>`, "Cancel");
   const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => { const on = g.dataset.site === s; g.setAttribute("aria-checked", String(on)); g.querySelector("small").textContent = on ? "This shot" : (g.classList.contains("last") ? "Last shot" : ""); }); };
   panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { select(); pick(g.dataset.site); }; });
   pick(site);
+  // Dose chips write into the mg field; tapping the picked chip again clears it (the dose stays optional).
+  const doseIn = panel.querySelector("#dose"), markChips = () => panel.querySelectorAll(".nu-doses button").forEach((b) => b.setAttribute("aria-checked", String(parseMg(doseIn.value) === Number(b.dataset.mg))));
+  panel.querySelectorAll(".nu-doses button").forEach((b) => { b.onclick = () => { select(); doseIn.value = b.getAttribute("aria-checked") === "true" ? "" : b.dataset.mg; markChips(); }; });
+  doseIn.addEventListener("input", markChips);
+  panel.querySelector("#other-dose")?.addEventListener("click", () => { panel.querySelector(".dose-in").hidden = false; panel.querySelector(".other-dose").hidden = true; doseIn.focus(); });
   panel.querySelector("#save").onclick = guard(async () => {
     try {
       const typed = panel.querySelector("#dose").value, mg = parseMg(typed);
@@ -2510,7 +2520,7 @@ async function progress() {
       <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : `<p class="small muted">Log how you feel for 2 shot weeks and Sately shows which days tend to be harder.</p>`}</div>` : ""}
     ${steps.length ? `<div class="card" id="dose-steps"><div class="weekhead"><b>Dose steps</b><span class="small muted">From your shot log</span></div>
-      <ol class="dose-steps">${steps.map((st, i) => `<li${i === steps.length - 1 ? ' class="now"' : ""}><b>${st.mg} mg</b><span>${i === steps.length - 1 ? "Since" : "From"} ${esc(shortDate(st.from))} · ${st.count} ${st.count === 1 ? "shot" : "shots"}</span></li>`).join("")}</ol>
+      <div class="nu-hist plain"><ol>${steps.map((st, i) => `<li${i === steps.length - 1 ? ' class="on"' : ""}><i></i><span><strong>${st.mg} mg</strong>${i === steps.length - 1 ? "Since" : "From"} ${esc(shortDate(st.from))} · ${st.count} ${st.count === 1 ? "shot" : "shots"}</span></li>`).join("")}</ol></div>
       <p class="small muted">What you logged, not advice. Sately never works out doses.</p></div>` : ""}
     ${note?.headline ? `<div class="card note${isPro() ? "" : " locked"}" id="note-p"${isPro() ? "" : ' role="button" tabindex="0" data-see-pro="note"'}><div class="weekhead"><b>This week's note</b><span class="small muted">${esc(shortDate(note.week_start))}</span></div>
       <h3 class="note-head">${esc(note.headline)}</h3>${isPro() ? "" : `<p class="note-lock"><span>Read your weekly review and plan ahead.</span>${ic("chevron-right")}</p>`}<dl class="note-rows"${isPro() ? "" : " hidden"}><dt>Win</dt><dd>${esc(note.win || "")}</dd><dt>Watch</dt><dd>${esc(note.watch || "")}</dd><dt>This week</dt><dd>${esc(note.focus || "")}</dd></dl></div>` : ""}

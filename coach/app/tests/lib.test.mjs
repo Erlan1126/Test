@@ -258,3 +258,10 @@ test("doseSteps groups logged doses into steps, oldest first", () => {
   ]);
   assert.deepEqual(doseSteps([{ day: "2026-11-03", label: "20 units" }]), []);
 });
+import { doseStrengths } from "../www/lib.js";
+test("dose chips come from the label's pen strengths, none for compounded or pills", () => {
+  assert.deepEqual(doseStrengths("Zepbound"), [2.5, 5, 7.5, 10, 12.5, 15]);
+  assert.deepEqual(doseStrengths("Ozempic"), [0.25, 0.5, 1, 2]);
+  assert.deepEqual(doseStrengths("Wegovy pill"), []);
+  assert.deepEqual(doseStrengths("Compounded semaglutide"), []);
+});
