@@ -35,7 +35,11 @@ const strings = [];
   else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) walk(v, `${path}.${k}`);
 })(listing, 'listing.json');
 const appJs = read('coach/app/www/app.js').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
-const SOURCES = [...strings, ['app.js', appJs], ['index.html', read('coach/app/www/index.html')]];
+// Native text people see too (Dec 16 escape: the widget said "Keep it off" while www had moved on).
+import { readdirSync } from 'node:fs';
+const widgetDir = 'coach/app/ios/App/SatelyWidget/';
+const swift = readdirSync(root + widgetDir).filter((f) => f.endsWith('.swift')).map((f) => [`widget/${f}`, read(widgetDir + f)]);
+const SOURCES = [...strings, ['app.js', appJs], ['index.html', read('coach/app/www/index.html')], ...swift];
 const sentences = SOURCES.flatMap(([where, text]) =>
   text.split(/(?<=[.!?])\s+|\n|<\/?(?:p|div|li|span|b|i)\b[^>]*>/).map((s) => [where, s.trim()]).filter(([, s]) => s));
 
@@ -112,7 +116,7 @@ test('trials: only the plan that has one, for the length it has', () => {
 // Banned health claims (Growth copy rules, Dec 12; L56 escape Dec 16: the native widget said
 // "Keep it off / Protein protects your muscle" because this check never read Swift files).
 // Scans visible strings in the web app, the listing AND the native widget/app Swift sources.
-import { readdirSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 const swiftFiles = [];
 (function walkDir(d) {
   for (const n of readdirSync(root + d)) {
@@ -129,4 +133,11 @@ test('no banned health claims in the app, listing or native widget', () => {
   assert.ok(swiftFiles.some((p) => /SatelyWidget/.test(p)), 'widget Swift sources were found');
   const bad = [...sentences, ...swiftStrings].filter(([, s]) => BANNED.some((re) => re.test(s)));
   assert.deepEqual(bad, [], 'banned claim (say "helps keep muscle", "stay steady")');
+});
+
+// Retired muscle and "keep it off" wording (1.0.1 copy rules): never back in the app, the widget or the listing.
+test('no retired copy anywhere people read', () => {
+  const RETIRED = [/keep it off/i, /keep-it-off/i, /protects? your muscle/i];
+  const bad = SOURCES.flatMap(([where, text]) => RETIRED.filter((re) => re.test(text)).map((re) => `${where}: ${re}`));
+  assert.deepEqual(bad, []);
 });
