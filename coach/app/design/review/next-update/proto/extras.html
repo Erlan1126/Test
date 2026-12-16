@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Fraunces";src:url("fonts/fraunces.woff2") format("woff2"),url("fraunces.woff2") format("woff2");font-weight:300 800;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"Inter","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.serif{font-family:"Fraunces",Georgia,serif}
+/* ---------- widget ---------- */
+.wall{padding:28px;display:grid;grid-template-columns:170px 364px;gap:22px 22px;align-items:start}
+.wall.light{background:linear-gradient(160deg,#d9d4cf,#c9c3be)}
+.wall.dark{background:linear-gradient(160deg,#2a2826,#1c1b1a)}
+.lab{grid-column:1/-1;font:600 12px/1 -apple-system,Inter,sans-serif;letter-spacing:.02em;margin-bottom:-12px}
+.light .lab{color:#5a524c}.dark .lab{color:#b9b0a8}
+.w{position:relative;height:170px;border-radius:22px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.12),0 8px 24px rgba(0,0,0,.10)}
+.w.s{width:170px}.w.m{width:364px}
+.w svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.w .in{position:absolute;inset:0;padding:16px}
+.light .w{color:#1F1A17}.dark .w{color:#F4EEE8}
+.ring{position:relative;width:64px;height:64px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .n{position:absolute;inset:0;display:grid;place-items:center;font:600 21px/1 "Fraunces",Georgia,serif}
+.big{white-space:nowrap;font:600 30px/1 "Fraunces",Georgia,serif;letter-spacing:-.01em}
+.unit{font:500 13px/1.2 -apple-system,Inter,sans-serif;opacity:.78}
+.sub{font:500 12px/1.25 -apple-system,Inter,sans-serif;opacity:.80}
+.k{font:600 12px/1.2 -apple-system,Inter,sans-serif}
+.s .top{display:flex;gap:10px;align-items:center}
+.s .bot{position:absolute;left:16px;bottom:14px;right:12px}
+.m .in{display:flex;gap:18px;align-items:center}
+.m .ringwrap{display:flex;flex-direction:column;align-items:center;gap:6px;width:120px}
+.m .ring{width:96px;height:96px}.m .ring .n{font-size:30px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.m .ring .of{font:500 10px/1 -apple-system,Inter,sans-serif;opacity:.75;margin-top:2px}
+.m .side{flex:1;min-width:0}
+.m .side .t{font:600 22px/1.1 "Fraunces",Georgia,serif;margin:3px 0 4px}
+.m .side .hr{height:1px;margin:8px 0;opacity:.25;background:currentColor}
+/* glass veil behind text so the sky never fights it */
+.veil{position:absolute;inset:auto 0 0 0;height:62%;}
+/* ---------- reveal + store ---------- */
+.frame{position:relative;width:393px;height:852px;overflow:hidden}
+.frame svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.frame img.shot{position:absolute;inset:0;width:100%;height:100%}
+.mark{position:absolute;left:50%;top:50%;width:132px;height:132px;transform:translate(-50%,-50%);border-radius:30px;overflow:hidden}
+.mark svg{width:100%;height:100%}
+.store{position:relative;width:440px;height:956px;overflow:hidden}
+.store svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.store h1{position:absolute;left:30px;right:30px;top:70px;font:600 37px/1.08 "Fraunces",Georgia,serif;letter-spacing:-.015em;color:var(--h)}
+.store p{position:absolute;left:30px;right:30px;top:166px;font:500 17px/1.35 -apple-system,Inter,sans-serif;color:var(--p)}
+.store .dev{position:absolute;left:50%;top:262px;width:348px;height:754px;transform:translateX(-50%);border-radius:52px;padding:9px;background:#1b1918;box-shadow:0 30px 60px rgba(20,30,50,.28),0 0 0 1px rgba(255,255,255,.25) inset}
+.store .dev img{width:100%;height:100%;border-radius:44px;object-fit:cover;object-position:top;display:block}
+.store .isl{position:absolute;left:50%;top:20px;width:96px;height:28px;border-radius:14px;background:#000;transform:translateX(-50%)}
+</style></head>
+<body>
+<div id="root"></div>
+<symbol-holder hidden></symbol-holder>
+<script>
+const q=new URLSearchParams(location.search);
+const scheme=q.get('scheme')||'light';
+const C=scheme==='dark'
+ ?{s0:'#203f62',s1:'#1f3c58',s2:'#1e3246',hz:'#2b4a68',e0:'#1b3855',e1:'#192632',e2:'#151f29',sun0:'#FFE2B0',sun1:'#F2A65A',hill:'#2a3d52',cloud:'#3a4f66',ink:'#F4EEE8',veil:'rgba(18,24,32,.0)',track:'rgba(255,255,255,.16)'}
+ :{s0:'#8fbfe5',s1:'#a6cce9',s2:'#c4dcee',hz:'#d9e6ef',e0:'#81a8c8',e1:'#a9c4d9',e2:'#bdd2e0',sun0:'#FFF1CF',sun1:'#FFC877',hill:'#86a7c4',cloud:'#ffffff',ink:'#1F1A17',veil:'rgba(255,255,255,0)',track:'rgba(255,255,255,.55)'};
+let uid=0;
+/* the one Sately scene: sky, sun, horizon, sea with a soft light column */
+function scene(w,h,{hz=.62,sunX=.5,sunY=null,sunR=null,clouds=true,hill=true,col=true}={}){
+  const id='g'+(uid++),H=h*hz,R=sunR||Math.max(10,Math.min(w,h)*.085),SY=sunY==null?H-R*1.35:sunY*h,SX=sunX*w;
+  return `<svg class="bg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+  <defs>
+   <linearGradient id="${id}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.s0}"/><stop offset=".6" stop-color="${C.s1}"/><stop offset="1" stop-color="${C.hz}"/></linearGradient>
+   <linearGradient id="${id}e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.e0}"/><stop offset=".25" stop-color="${C.e1}"/><stop offset="1" stop-color="${C.e2}"/></linearGradient>
+   <radialGradient id="${id}u" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="${C.sun0}"/><stop offset="1" stop-color="${C.sun1}"/></radialGradient>
+   <radialGradient id="${id}h" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${C.sun0}" stop-opacity=".55"/><stop offset="1" stop-color="${C.sun0}" stop-opacity="0"/></radialGradient>
+   <linearGradient id="${id}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.sun0}" stop-opacity=".55"/><stop offset="1" stop-color="${C.sun0}" stop-opacity="0"/></linearGradient>
+   <filter id="${id}b" x="-50%" y="-10%" width="200%" height="120%"><feGaussianBlur stdDeviation="${Math.max(2,w*.012)}"/></filter>
+  </defs>
+  <rect width="${w}" height="${H}" fill="url(#${id}s)"/>
+  <circle cx="${SX}" cy="${SY}" r="${R*3}" fill="url(#${id}h)"/>
+  <circle cx="${SX}" cy="${SY}" r="${R}" fill="url(#${id}u)"/>
+  ${clouds?`<g fill="${C.cloud}" opacity="${scheme==='dark'?.75:.85}"><ellipse cx="${w*.16}" cy="${H*.72}" rx="${w*.12}" ry="${H*.035}"/><ellipse cx="${w*.21}" cy="${H*.69}" rx="${w*.07}" ry="${H*.04}"/><ellipse cx="${w*.84}" cy="${H*.62}" rx="${w*.09}" ry="${H*.022}"/></g>`:''}
+  ${hill?`<path d="M0 ${H} L0 ${H-h*.025} Q ${w*.18} ${H-h*.05} ${w*.42} ${H-h*.006} L ${w*.45} ${H}Z" fill="${C.hill}"/>`:''}
+  <rect y="${H}" width="${w}" height="${h-H}" fill="url(#${id}e)"/>
+  ${col?`<rect x="${SX-R*.9}" y="${H}" width="${R*1.8}" height="${(h-H)*.8}" fill="url(#${id}c)" filter="url(#${id}b)"/>`:''}
+  </svg>`;
+}
+function ring(p,size,stroke,label,of){
+  const r=(100-stroke)/2,c=2*Math.PI*r,id='r'+(uid++);
+  return `<div class="ring"><svg viewBox="0 0 100 100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E9A15B"/><stop offset="1" stop-color="${scheme==='dark'?'#F07F3A':'#B4521F'}"/></linearGradient></defs>
+  <circle cx="50" cy="50" r="${r}" fill="none" stroke="${C.track}" stroke-width="${stroke}"/>
+  ${p>0?`<circle cx="50" cy="50" r="${r}" fill="none" stroke="url(#${id})" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${c*Math.min(p,1)} ${c}"/>`:''}</svg>
+  <div class="n">${label}${of?`<span class="of">${of}</span>`:''}</div></div>`;
+}
+/* widget states: same 8 as the 1.0 widget, new look */
+const S=[
+ ['Mid shot week (day 5)',52,110,'58 g','to go','Shot · Thu','Next shot','Thursday','Day 5 of your shot week'],
+ ['Shot day, not logged yet',18,110,'92 g','to go','Shot today','Next shot','Today','Not logged yet'],
+ ['Goal reached, gentle day',116,110,'Goal','reached','Shot · Thu','Next shot','Thursday','Day 5 of your shot week','Gentle day'],
+ ['Pill, taken',64,95,'31 g','to go','Pill · taken',"Today's pill",'Taken',''],
+ ['Pill, due',64,95,'31 g','to go','Pill · due',"Today's pill",'Due',''],
+ ['Stopped (no dose)',74,100,'26 g','to go','',"Steady days",'Stay steady','Protein helps keep muscle'],
+ ['Long values (160 g goal, Wednesday)',8,160,'152 g','to go','Shot · Wed','Next shot','Wednesday','Day 5 of your shot week'],
+ ['Not set up or older than a day',0,0,'','','','','','']];
+function widgets(){
+  let h=`<div class="wall ${scheme}">`;
+  for(const [lab,v,g,big,unit,foot,k,t,sub,extra] of S){
+    h+=`<div class="lab">${lab}</div>`;
+    if(!g){
+      h+=`<div class="w s">${scene(170,170,{hz:.7,sunX:.5,sunY:.36,sunR:15,clouds:false})}<div class="in" style="display:grid;place-items:end center;padding-bottom:18px"><div class="k" style="text-align:center">Open Sately<br>to start</div></div></div>`;
+      h+=`<div class="w m">${scene(364,170,{hz:.7,sunX:.5,sunY:.34,sunR:17})}<div class="in" style="justify-content:center;align-items:flex-end;padding-bottom:22px"><div class="k">Open Sately to start</div></div></div>`;
+      continue;
+    }
+    const goal=v>=g, p=v/g;
+    h+=`<div class="w s">${scene(170,170,{hz:.62,sunX:.84,sunY:.53,sunR:10,clouds:false,hill:false})}<div class="in">
+      <div class="top">${ring(p,64,13,goal?'':'')}
+      <div>${goal?`<div class="big" style="font-size:22px;line-height:1.05">Goal<br>reached</div>`:`<div class="big"${big.length>4?' style="font-size:25px"':''}>${big}</div><div class="unit">${unit}</div>`}</div></div>
+      <div class="bot">${foot?`<div class="k">${foot}</div>`:''}<div class="sub">${v} of ${g} g</div></div></div></div>`;
+    h+=`<div class="w m">${scene(364,170,{hz:.7,sunX:.9,sunY:.2,sunR:12,clouds:false,hill:false})}<div class="in">
+      <div class="ringwrap">${ring(p,96,10,v,`of ${g} g`)}<div class="k">${goal?'Goal reached':`${g-v} g to go`}</div></div>
+      <div class="side"><div class="sub">${k}</div><div class="t">${t}</div>${sub?`<div class="sub">${sub}</div>`:''}${extra?`<div class="sub" style="margin-top:4px;font-weight:600">${extra}</div>`:''}</div></div></div>`;
+  }
+  return h+'</div>';
+}
+/* launch reveal: logo sun rises into the scene, then Today settles in */
+function reveal(f){
+  const warm=scheme==='dark'?'#151210':'#F6EBDD';
+  const W=393,Hh=852, sunX=.49, sunYf=.235;
+  const markSvg=`<svg viewBox="0 0 1024 1024"><use href="icons.svg#i-mark"/></svg>`;
+  if(f==0) return `<div class="frame" style="background:${warm}"><div class="mark">${markSvg}</div></div>`;
+  if(f==1){ // scene opens as a circle from the mark; mark lifts and thins
+    return `<div class="frame" style="background:${warm}"><div style="position:absolute;inset:0;clip-path:circle(118px at 50% 50%);border-radius:50%">${scene(W,Hh,{hz:.535,sunX:.5,sunY:.5,sunR:26,clouds:false,hill:false,col:false})}</div></div>`;}
+  if(f==2){ // full sky, sun travelling up to its place
+    return `<div class="frame">${scene(W,Hh,{hz:.6,sunX:.5,sunY:.38,sunR:28,clouds:true,hill:true,col:true})}</div>`;}
+  if(f==3){ // sun at Today's place, horizon settles to Today's
+    return `<div class="frame">${scene(W,Hh,{hz:.295,sunX:sunX,sunY:sunYf,sunR:22,clouds:true,hill:true,col:true})}</div>`;}
+  if(f==4){ return `<div class="frame">${scene(W,Hh,{hz:.295,sunX:sunX,sunY:sunYf,sunR:22})}<img class="shot" style="opacity:.55" src="_p/today-after-${scheme}.png"></div>`;}
+  return `<div class="frame"><img class="shot" src="_p/today-after-${scheme}.png"></div>`;
+}
+const ST=[
+ ['Protein made simple on GLP-1','A calm daily ring that fits a smaller appetite.','today-after'],
+ ['Snap a meal, see the protein','Each food estimated, with honest ranges you can adjust.','photo-after'],
+ ['An AI coach that knows your week','Ask what to eat, or just tell it what you had.','chat-after'],
+ ['Reminders that follow your dose','Shot day, the night before, and each step-up.','sheet-remind-after'],
+ ['Progress you can see','Weight, protein streaks and goal days, in one place.','progress-after'],
+ ['A clear summary for your doctor','Doses, side effects and weight on one page.','sheet-doctor-after']];
+function store(n){
+  const [h1,p,img]=ST[n];
+  return `<div class="store" style="${scheme==='dark'?'--h:#F4EEE8;--p:#D9D1C7':'--h:#1F1A17;--p:#3A332E'}">${scene(440,956,{hz:.275,sunX:.5,sunY:.25,sunR:18,hill:false,clouds:false,col:false})}
+   <h1>${h1}</h1><p>${p}</p><div class="dev"><img src="_p/${img}-${scheme}.png"><div class="isl"></div></div></div>`;
+}
+const v=q.get('view');
+document.getElementById('root').innerHTML= v==='widget'?widgets(): v==='reveal'?reveal(+q.get('f')): store(+q.get('n'));
+document.fonts.ready.then(()=>document.body.dataset.ready=1);
+</script></body></html>
