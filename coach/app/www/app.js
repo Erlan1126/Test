@@ -3247,7 +3247,11 @@ function settings() {
   state.gen++;
   const me = state.me, a = me.access, pr = state.prefs;
   const c = state.coach;
-  const dayOn = pr.since ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(pr.since + "T12:00:00")) / 864e5) + 1) : 1;
+  // Item 35: the same start as Progress: the earliest of the first day on this phone, the first weigh-in and the first
+  // logged day, so You never says "Day 1" while Progress shows weeks of history (Auditor walk-through 9).
+  const firstLogged = (state.hist?.days || []).find((d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength)?.day;
+  const start = [pr.since, myWeights()[0]?.day, firstLogged].filter(Boolean).sort()[0];
+  const dayOn = start ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(start + "T12:00:00")) / 864e5) + 1) : 1;
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
