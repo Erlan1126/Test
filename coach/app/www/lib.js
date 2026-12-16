@@ -1,4 +1,5 @@
 // Pure helpers shared by the screens. No DOM or plugins here, so node can test them.
+import { TZ_COORDS } from "./tzcoords.js";
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /** The phone's local date as YYYY-MM-DD (not UTC: a late dinner still counts for today). */
@@ -655,21 +656,59 @@ export function widgetSnapshot({ day, protein = 0, goal = 0, pill = false, stopp
   };
 }
 
+/** Sunrise and sunset for a day, in minutes after local midnight, from the phone's time zone only (no location).
+ *  The zone's main city stands in for the user (TZ_COORDS); an unknown zone uses its UTC offset for longitude.
+ *  NOAA's simplified solar equations: within a few minutes of the real times for the city.
+ *  Returns { rise, set } or { rise: null, set: null } on a day with no sunrise or no sunset (polar). */
+export function sunTimes(date = new Date(), tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ""; } })()) {
+  const offMin = -date.getTimezoneOffset();
+  const [lat, lon] = TZ_COORDS[tz] || [35, offMin / 4];
+  const rad = Math.PI / 180;
+  const start = new Date(date.getFullYear(), 0, 1);
+  const doy = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - start) / 864e5) + 1;
+  const g = (2 * Math.PI / 365) * (doy - 1);
+  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const cosH = (Math.cos(90.833 * rad) - Math.sin(lat * rad) * Math.sin(decl)) / (Math.cos(lat * rad) * Math.cos(decl));
+  if (cosH > 1 || cosH < -1) return { rise: null, set: null, lat, lon };
+  const ha = Math.acos(cosH) / rad;
+  const noon = 720 - 4 * lon - eqt + offMin;
+  const wrap = (m) => Math.round(((m % 1440) + 1440) % 1440);
+  return { rise: wrap(noon - 4 * ha), set: wrap(noon + 4 * ha), lat, lon };
+}
+/** The sky's phase from the real sun: dawn from 45 min before sunrise to 3 h after, evening from 2 h before sunset to
+ *  45 min after, night outside, day between. Without times (polar) it falls back to the clock (5, 11, 17, 21). */
+export function skyPhase(min, { rise, set } = {}) {
+  if (rise == null || set == null || set <= rise) {
+    const hr = min / 60;
+    return hr >= 5 && hr < 11 ? "dawn" : hr >= 11 && hr < 17 ? "day" : hr >= 17 && hr < 21 ? "evening" : "night";
+  }
+  if (min < rise - 45 || min >= set + 45) return "night";
+  if (min < Math.min(rise + 180, (rise + set) / 2)) return "dawn";
+  if (min >= Math.max(set - 120, (rise + set) / 2)) return "evening";
+  return "day";
+}
+
 /** The Today welcome band (spec 12, line per spec 14): time of day, sun spot, greeting and one line. Pure, so it can be tested.
  *  Never shows weight. `lastOpen` is ms since epoch of the previous open (0 = never). */
-export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen = 0, gentle = false, pill = false, medication = "", weekDay = 0, pillDay = 0, protein = 0, goal = 0, anyLogged = false } = {}) {
+export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen = 0, gentle = false, pill = false, medication = "", weekDay = 0, pillDay = 0, protein = 0, goal = 0, anyLogged = false, sun = null } = {}) {
   if (!isToday) return { tod: "past", sunX: 50, sunY: 64, greet: "", line: "" };
-  const hr = now.getHours();
-  const tod = hr >= 5 && hr < 11 ? "dawn" : hr >= 11 && hr < 17 ? "day" : hr >= 17 && hr < 21 ? "evening" : "night";
+  const hr = now.getHours(), min = hr * 60 + now.getMinutes();
+  // The greeting follows the clock; the sky follows the real sun when `sun` ({ rise, set } from sunTimes) is given.
+  const clockTod = hr >= 5 && hr < 11 ? "dawn" : hr >= 11 && hr < 17 ? "day" : hr >= 17 && hr < 21 ? "evening" : "night";
+  const real = sun && sun.rise != null && sun.set != null && sun.set > sun.rise;
+  const tod = sun ? skyPhase(min, sun) : clockTod;
   let sunX = 80, sunY = 28;
   if (tod !== "night") {
-    const t = Math.min(1, Math.max(0, (hr + now.getMinutes() / 60 - 5) / 16));
+    // Across the sky from 45 min before sunrise to 45 min after sunset (5 AM to 9 PM by the clock without times).
+    const from = real ? sun.rise - 45 : 300, to = real ? sun.set + 45 : 1260;
+    const t = Math.min(1, Math.max(0, (min - from) / (to - from)));
     sunX = Math.round(12 + 76 * t);
     sunY = Math.round(64 - 58 * Math.sin(Math.PI * t));
   }
   const first = String(name || "").trim().split(/\s+/)[0].slice(0, 20);
   const back = lastOpen > 0 && now.getTime() - lastOpen >= 20 * 3600e3;
-  const hello = back ? "Welcome back" : tod === "dawn" ? "Good morning" : tod === "day" ? "Good afternoon" : "Good evening";
+  const hello = back ? "Welcome back" : clockTod === "dawn" ? "Good morning" : clockTod === "day" ? "Good afternoon" : "Good evening";
   const greet = first ? `${hello}, ${first}` : hello;
   // Spec 14: the line always leads with protein left (the reason people open the app), then one bit of context.
   const left = Math.max(0, Math.ceil((goal || 0) - (protein || 0)));
