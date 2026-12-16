@@ -29,7 +29,7 @@ window.__proto = function (o) {
     root.classList.add("card-sun"); if (o.segments === false) root.classList.add("ring-plain");
     const svgEl = document.querySelector(".ring svg");
     if (svgEl) {
-      const meals = o.segments === false ? [52] : [24, 28], goal = 110, gap = o.segments === false ? 0 : 1.4; let at = 0;
+      const meals = o.segments === false ? [52] : [24, 28], goal = 110, gap = o.segments === false ? 0 : 4.2; let at = 0;
       const segs = meals.map((g) => { const len = (g / goal) * 100 - gap; const c = `<circle class="seg-val" cx="92" cy="92" r="80" pathLength="100" stroke="url(#sunring)" stroke-dasharray="${len.toFixed(2)} ${(100 - len).toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}"/>`; at += (g / goal) * 100; return c; }).join("");
       svgEl.querySelector(".val").style.display = "none";
       svgEl.insertAdjacentHTML("afterbegin", `<defs><linearGradient id="sunring" gradientUnits="userSpaceOnUse" x1="92" y1="12" x2="92" y2="172"><stop offset="0" class="sr1"/><stop offset="1" class="sr2"/></linearGradient></defs>`);
