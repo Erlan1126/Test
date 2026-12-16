@@ -47,7 +47,7 @@ test("tab switches are instant: nothing animates", async ({ app: page }) => {
   await page.waitForTimeout(900); // let the first-render entrance finish
   for (const t of [UI.tabProgress, UI.tabMe, UI.tabToday]) {
     await t(page).click();
-    const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && !(a.effect as any)?.target?.closest?.("#tabs, #toast, .presence, .sun, .sky")).length);
+    const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === "running" && !(a.effect as any)?.target?.closest?.("#tabs, #toast, .presence, .sun, .sky, #scene-sea, #scene-band")).length); // the living scene (next update) loops on every tab by design
     expect(running, "animations started by a tab switch").toBe(0);
   }
 });
