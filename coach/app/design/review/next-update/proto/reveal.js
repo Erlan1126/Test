@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const fs=require('fs');const OUT='rv';fs.mkdirSync(OUT,{recursive:true});
-const TS=[0.3,0.62,0.95,1.3,1.58,2.0];
+const TS=[0.55,0.9,1.28,1.63,1.91,2.4];
 (async()=>{const b=await chromium.launch();
 for(const scheme of ['light','dark']){
  const c=await b.newContext({viewport:{width:393,height:852},deviceScaleFactor:3,colorScheme:scheme,timezoneId:'America/New_York',reducedMotion:'no-preference'});
@@ -28,7 +28,7 @@ for(const scheme of ['light','dark']){
  await p.evaluate(()=>document.getAnimations().forEach(a=>a.pause()));
  await W(1500); // let Today render under it
  for(const t of TS){await p.evaluate(t=>document.getAnimations().forEach(a=>{a.pause();a.currentTime=t*1000;}),t);await W(150);
-  if(t>=2.0) await p.evaluate(()=>{window.__letGo=true;document.getElementById('intro')?.remove();});
+  if(t>=2.4) await p.evaluate(()=>{window.__letGo=true;document.getElementById('intro')?.remove();});
   await p.screenshot({path:`${OUT}/rv-${t}-${scheme}.png`});}
  await c.close();}
 await b.close();console.log('done');})();
