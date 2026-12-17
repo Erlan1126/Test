@@ -2,8 +2,13 @@
 
 For each recording: frames at 60 fps are reduced to a 9 x 20 grey grid. The band at 12-22 % of the
 screen height (above the logo, below the status bar) is the background. Once the launch screen is up
-(band matches the expected background), every later frame within 8 s (CI simulators are slow to show the web view) must stay that colour:
-dark mode mean < 60 (splash #12100E is about 17), light mode mean > 200 (#F7F4EF is about 244).
+(band matches the launch screen: dark mean < 60, splash #12100E is about 17; light mean > 200,
+#F7F4EF is about 244), no later frame within 8 s (CI simulators are slow to show the web view) may
+flash the other mode's colour: dark must stay < 120, light must stay > 140.
+The limits are wider after the launch screen because the launch reveal (Design 51) opens a circle
+of sky and Welcome sits on the scene, so the band is sky by design: measured 57-65 in dark and
+184-194 in light (run 49949506133). A white or grey flash in dark reads 200+, a dark flash in light
+reads under 70, so both are still caught.
 Writes a contact sheet per recording (3 fps, first 10 s) for a person to look at.
 """
 import json, os, subprocess, sys
@@ -26,13 +31,14 @@ for name in sorted(f[:-4] for f in os.listdir(OUT) if f.endswith(".mp4")):
         band.append(sum(px) / len(px))
     dark = not name.startswith("light")
     ok_bg = (lambda v: v < 60) if dark else (lambda v: v > 200)
+    no_flash = (lambda v: v < 120) if dark else (lambda v: v > 140)
     start = next((i for i in range(n) if ok_bg(band[i]) and all(ok_bg(b) for b in band[i:i + 6])), None)
     bad = []
     if start is None:
         bad.append("launch screen background never appeared")
     else:
         for i in range(start, min(n, start + 480)):
-            if not ok_bg(band[i]):
+            if not no_flash(band[i]):
                 bad.append(f"frame {i} ({(i - start) / 60:.2f}s after launch screen) band={band[i]:.0f}")
     res[name] = {"frames": n, "launchFrame": start, "bandMin": round(min(band)), "bandMax": round(max(band[start:] if start is not None else band)), "bad": bad[:10]}
     if bad:
