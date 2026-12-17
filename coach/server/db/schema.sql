@@ -75,6 +75,13 @@ alter table logs add column if not exists client_id text;
 create unique index if not exists meals_user_client_idx on meals (user_id, client_id) where client_id is not null;
 create unique index if not exists logs_user_client_idx on logs (user_id, client_id) where client_id is not null;
 
+-- Next update (items 32 + 33): carbs, fat and sugar a person may type or a label gives (null = not given, not 0),
+-- and the time they ate when it differs from when they logged it.
+alter table meals add column if not exists carbs_g numeric(6,1);
+alter table meals add column if not exists fat_g numeric(6,1);
+alter table meals add column if not exists sugar_g numeric(6,1);
+alter table meals add column if not exists eaten_at timestamptz;
+
 -- Platform: limits on logins, signups and AI calls (fixed time windows). Rows older than a day are removed as they go.
 create table if not exists rate_limits (
   key text not null,
@@ -201,4 +208,13 @@ create table if not exists waitlist (
   source text not null default 'other',
   created_at timestamptz not null default now(),
   emailed_at timestamptz
+);
+
+-- Food lookup cache (lib/fdc.ts): USDA FoodData Central answers by barcode or search words, so repeat scans
+-- don't spend the API's 1,000-an-hour allowance. data null = not found (kept 1 day); found kept 30 days.
+-- Public product data only, nothing about users, so not in backups.
+create table if not exists food_cache (
+  key text primary key,
+  data jsonb,
+  created_at timestamptz not null default now()
 );

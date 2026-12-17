@@ -493,7 +493,7 @@ export function healthImports({ samples = [], workouts = [], weightDays = [], st
 }
 
 // "Usuals": meals the person logs again and again, kept on the phone. Favorites first, then most recent.
-const bookKey = (name = "") => String(name).trim().toLowerCase().replace(/\s+/g, " ");
+export const bookKey = (name = "") => String(name).trim().toLowerCase().replace(/\s+/g, " ");
 export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60 } = {}) {
   const k = bookKey(m?.name);
   if (!k || EASY_PROTEIN.some((f) => bookKey(f.name) === k)) return book;
@@ -837,7 +837,7 @@ export const BIG_MEAL_PROTEIN = 80;
 export const bigMeal = (protein) => Number(protein) > BIG_MEAL_PROTEIN;
 /** Where a meal came from, shown in small grey under it. AI sources say so. */
 export function sourceLabel(src) {
-  return ({ photo: "Photo · AI", library: "Library · AI", text: "Described · AI", coach: "Coach · AI", barcode: "Barcode", entered: "Entered", quick: "Quick add", usual: "Usual" })[src] || "";
+  return ({ photo: "Photo · AI", library: "Library · AI", text: "Described · AI", coach: "Coach · AI", barcode: "Barcode", search: "Food search", label: "Label", entered: "Entered", quick: "Quick add", usual: "Usual" })[src] || "";
 }
 /** First open of the Coach tab vs a conversation: what the header shows. Pure for tests. */
 export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.length > 0;
@@ -896,3 +896,22 @@ export function shotWeekPlan({ dayOfWeek = 0, likes = [], avoid = [] } = {}) {
   const ideas = [...rotated.filter((f) => hits(f, like)), ...rotated.filter((f) => !hits(f, like))].slice(0, 3);
   return { day: dayOfWeek, label: `Day ${dayOfWeek} of your shot week`, ideas, protein_g: ideas.reduce((s, f) => s + f.protein_g, 0) };
 }
+
+// Item 30 (kg and ml in Settings): the server keeps pounds and fluid ounces; the screens show the person's units.
+export const KG_PER_LB = 0.45359237, ML_PER_OZ = 29.5735;
+/** Default units from the phone's region: pounds and ounces in the US, Liberia and Myanmar, else kg and ml. */
+export function measureFor(locale) {
+  const r = (String(locale || "").split(/[-_]/)[1] || "").toUpperCase();
+  const imperial = !r || ["US", "LR", "MM"].includes(r);
+  return { w: imperial ? "lb" : "kg", v: imperial ? "oz" : "ml" };
+}
+/** Pounds -> the shown number (0.1). Differences convert the same way. */
+export const toW = (lb, u) => (lb == null || lb === "" || !isFinite(Number(lb)) ? lb : Math.round(Number(lb) * (u === "kg" ? KG_PER_LB : 1) * 10) / 10);
+/** A typed weight in the shown unit -> pounds (0.1). */
+export const fromW = (v, u) => Math.round((Number(v) / (u === "kg" ? KG_PER_LB : 1)) * 10) / 10;
+/** Fluid ounces -> the shown number (ml to the nearest 10). */
+export const toV = (oz, u) => (u === "ml" ? Math.round((Number(oz) * ML_PER_OZ) / 10) * 10 : Math.round(Number(oz)));
+/** A typed amount in the shown unit -> fluid ounces (whole). */
+export const fromV = (v, u) => Math.round(u === "ml" ? Number(v) / ML_PER_OZ : Number(v));
+/** Glass sizes for the water + button, in ounces (item 34). */
+export const GLASSES = [8, 12, 16, 20];

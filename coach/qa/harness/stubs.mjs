@@ -66,6 +66,21 @@ function fakeClaude(body) {
     content: [{ type: "text", text: JSON.stringify(out) }], usage: { input_tokens: 10, output_tokens: 10 } };
 }
 
+// USDA FoodData Central Branded search (the server points FDC_BASE_URL here, with a dummy FDC_API_KEY):
+// a barcode query matches gtinUpc ignoring leading zeros, words match the description and brand.
+const FDC_FOODS = [
+  { fdcId: 111, description: "RICH MILK CHOCOLATE HOT COCOA MIX", brandName: "NESTLE", gtinUpc: "050000123456", servingSize: 20, servingSizeUnit: "g", householdServingFullText: "1 envelope",
+    foodNutrients: [{ nutrientNumber: "203", value: 5 }, { nutrientNumber: "291", value: 5 }, { nutrientNumber: "208", value: 400 }, { nutrientNumber: "204", value: 10 }, { nutrientNumber: "205", value: 75 }, { nutrientNumber: "269", value: 60 }, { nutrientNumber: "307", value: 750 }] },
+  { fdcId: 222, description: "CORE POWER ELITE CHOCOLATE", brandName: "FAIRLIFE", gtinUpc: "811620021234", servingSize: 414, servingSizeUnit: "ml", householdServingFullText: "1 bottle",
+    foodNutrients: [{ nutrientNumber: "203", value: 10.14 }, { nutrientNumber: "291", value: 0.24 }, { nutrientNumber: "208", value: 55.6 }, { nutrientNumber: "204", value: 1.2 }, { nutrientNumber: "205", value: 3 }, { nutrientNumber: "269", value: 1 }, { nutrientNumber: "307", value: 60 }] },
+];
+function fdcSearch(query) {
+  const q = String(query || "").trim().toLowerCase();
+  if (/^\d+$/.test(q)) return FDC_FOODS.filter((f) => f.gtinUpc.replace(/^0+/, "") === q.replace(/^0+/, ""));
+  const words = q.split(/\s+/).filter(Boolean);
+  return FDC_FOODS.filter((f) => words.every((w) => `${f.description} ${f.brandName}`.toLowerCase().includes(w)));
+}
+
 const mail = [];
 export function startStubs() {
   const stub = http.createServer(async (req, res) => {
@@ -94,6 +109,7 @@ export function startStubs() {
     if (url.pathname === "/emails" && req.method === "POST") { const m = await readBody(req); mail.push({ ...m, auth: req.headers.authorization || "" }); return send(res, 200, { id: `qa_mail_${mail.length}` }); }
     if (url.pathname === "/__mail/inbox") return send(res, 200, mail);
     if (url.pathname === "/__mail/reset") { mail.length = 0; return send(res, 200, { ok: true }); }
+    if (url.pathname === "/fdc/v1/foods/search") return send(res, 200, { foods: fdcSearch(url.searchParams.get("query")) });
     if (url.pathname === "/health") return send(res, 200, { ok: true });
     send(res, 404, { error: "stub: unknown route " + url.pathname });
   });

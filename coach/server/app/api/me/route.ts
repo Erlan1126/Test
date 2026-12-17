@@ -27,8 +27,15 @@ export const GET = handle(async (req) => {
   const shots = await q<{ id: string; day: string; label: string }>(
     "select id, to_char(day, 'YYYY-MM-DD') as day, label from logs where user_id = $1 and kind = 'shot' order by day desc, created_at desc limit 60", [u.id]);
   const extra = await q<{ goal_weight: number | null; med_status: string }>("select goal_weight::float as goal_weight, med_status from users where id = $1", [u.id]);
-  const weights = await q<{ day: string; lb: number }>(
-    "select distinct on (day) to_char(day, 'YYYY-MM-DD') as day, amount::float as lb from logs where user_id = $1 and kind = 'weight' order by day desc, created_at desc limit 400", [u.id]);
+  // One weigh-in per day: the latest weight, the latest waist (inches) if any, and every row's id so a day can be
+  // fixed or deleted whole (Codex C6). Older apps read only day and lb.
+  const weights = await q<{ day: string; lb: number; waist_in: number | null; ids: string[] }>(
+    `select to_char(w.day, 'YYYY-MM-DD') as day, w.lb, x.waist_in, w.ids || coalesce(x.ids, '{}') as ids
+       from (select day, (array_agg(amount::float order by created_at desc))[1] as lb, array_agg(id::text) as ids
+               from logs where user_id = $1 and kind = 'weight' group by day) w
+       left join (select day, (array_agg(amount::float order by created_at desc))[1] as waist_in, array_agg(id::text) as ids
+               from logs where user_id = $1 and kind = 'waist' group by day) x on x.day = w.day
+      order by w.day desc limit 400`, [u.id]);
   return { id: u.id, email: u.email, name: u.name, medication: u.medication, proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal, waterGoal: u.waterGoal,
     goalWeight: extra[0]?.goal_weight ?? null, medStatus: extra[0]?.med_status ?? "on", access: a, shots, weights, aiOk: await aiOk(u.id), aiConsent: await consentState(u.id) };
 });

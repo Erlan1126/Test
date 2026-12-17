@@ -19,6 +19,7 @@ export const serverEnv = {
   DATABASE_URL,
   ANTHROPIC_API_KEY: "qa-not-a-real-key",
   ANTHROPIC_BASE_URL: `http://127.0.0.1:${PORTS.stub}`,
+  FDC_API_KEY: "qa-fdc", FDC_BASE_URL: `http://127.0.0.1:${PORTS.stub}/fdc/v1`, // USDA FoodData Central stand-in
   REVENUECAT_SECRET_KEY: "qa-not-a-real-key",
   REVENUECAT_API_URL: `http://127.0.0.1:${PORTS.stub}`,
   PRO_PLAN: "1", // 6.9 ships with the Free vs Pro plan on
