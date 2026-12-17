@@ -191,3 +191,23 @@ test("label photo: printed numbers only, impossible ones dropped", () => {
   assert.deepEqual(r.missing, ["fiber_g", "sodium_mg"]);
   assert.equal(cleanLabel({ is_label: "yes" as unknown as boolean }).is_label, false);
 });
+
+// Observability (Dec 17): Sentry gets no content or identity; PostHog gets only our named steps.
+import { scrubEvent } from "../lib/sentry-scrub.ts";
+import { toBatch } from "../lib/posthog.ts";
+test("Sentry events lose bodies, cookies, auth, query strings and the user", () => {
+  const e = scrubEvent({ request: { data: { text: "2 eggs" }, cookies: { a: "b" }, query_string: "day=1", url: "https://x/api/meals?day=1",
+    headers: { authorization: "Bearer t", "user-agent": "Sately", cookie: "c" } }, user: { id: "u1" }, extra: { body: "x" },
+    breadcrumbs: [{ message: "fetch", data: { body: "secret" } }] });
+  assert.deepEqual(e.request, { url: "https://x/api/meals", headers: { "user-agent": "Sately" } });
+  assert.equal(e.user, undefined); assert.equal(e.extra, undefined); assert.equal(e.breadcrumbs![0].data, undefined);
+});
+test("PostHog batch: account id after signup linked to anon id, no person profile before, geoip off", () => {
+  const t = new Date("2026-12-17T00:00:00Z");
+  const [a] = toBatch([{ name: "paywall_view", props: { from: "setup" } }], { userId: null, anonId: "abc12345", build: "1.1" }, t);
+  const ap = a.properties as Record<string, unknown>;
+  assert.equal(a.distinct_id, "anon:abc12345"); assert.equal(ap.$process_person_profile, false); assert.equal(ap.$geoip_disable, true);
+  const [b] = toBatch([{ name: "purchase_done", props: { plan: "yearly" } }], { userId: "u1", anonId: "abc12345", build: "" }, t);
+  const bp = b.properties as Record<string, unknown>;
+  assert.equal(b.distinct_id, "u1"); assert.equal(bp.$anon_distinct_id, "anon:abc12345"); assert.equal(bp.plan, "yearly");
+});

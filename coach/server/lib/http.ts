@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 // CORS + JSON helpers. The iPhone app (Capacitor) calls this API from capacitor://localhost.
 import { HttpError } from "./auth.ts";
 
@@ -26,6 +27,10 @@ export function handle(fn: (req: Request, ctx: { params: Promise<Record<string, 
       if (data instanceof Response) { for (const [k, v] of Object.entries(headers)) data.headers.set(k, v); return data; }
       return Response.json(data ?? { ok: true }, { headers });
     } catch (e) {
+      // Sentry (a no-op unless SENTRY_DSN is set): every crash, plus our own 502-504s (AI or lookup down), by route.
+      const route = new URL(req.url).pathname.replace(/[0-9a-f-]{36}/gi, "[id]");
+      if (!(e instanceof HttpError) || (e.status >= 502 && e.code !== "food_lookup_off"))
+        Sentry.captureException(e, { level: e instanceof HttpError ? "warning" : "error", tags: { route, code: e instanceof HttpError ? e.code ?? String(e.status) : "500" } });
       if (e instanceof HttpError) return Response.json(e.code ? { error: e.message, code: e.code } : { error: e.message }, { status: e.status, headers });
       console.error(e);
       return Response.json({ error: "Something went wrong. Please try again." }, { status: 500, headers });
