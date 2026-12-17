@@ -124,7 +124,9 @@ export function startStubs() {
       // Same shape as the real config, but every address is local. The real file is read so new keys carry over.
       const real = await readFile(join(WWW, "config.js"), "utf8");
       const local = real.replace(/https:\/\/[a-z0-9.-]+\.vercel\.app\/api/g, `http://localhost:${PORTS.server}/api`)
-        .replace(/https:\/\/[a-z0-9.-]+\.vercel\.app/g, `http://localhost:${PORTS.server}`);
+        .replace(/https:\/\/[a-z0-9.-]+\.vercel\.app/g, `http://localhost:${PORTS.server}`)
+        // crash reports never leave a test phone
+        .replace(/sentryDsn:\s*"[^"]*"/, 'sentryDsn: ""');
       res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
       return res.end(local);
     }

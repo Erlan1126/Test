@@ -2292,3 +2292,25 @@ html[data-night] .you-hero::after{background:linear-gradient(155deg,#B4A9C4 0%,#
 /* iPhone finding 13: in dark mode "Delete meal" was red text on a dark red fill and read poorly. Dark mode
    keeps the red text but puts it on the neutral fill, a lighter red for contrast. */
 @media (prefers-color-scheme:dark){button.danger{background:var(--fill);color:#FF8A84}}
+
+/* 56 (Design, Dec 17, iPhone findings 10-12 + review of Coding's status strip). Charts read at a glance in dark mode.
+   A. Protein heat map: three clear steps (nothing / some / goal) and a key under the weekdays. */
+.grid28 .some{background:color-mix(in srgb,var(--accent) 42%,transparent)}
+.grid28 .hit{background:var(--accent)}
+.grid28-key{display:flex;justify-content:center;gap:var(--s4);margin-top:var(--s3);font-size:var(--t-caption2);color:var(--ink-2)}
+.grid28-key span{display:inline-flex;align-items:center;gap:6px}
+.grid28-key i{width:10px;height:10px;border-radius:3px;background:var(--fill)}
+.grid28-key i.some{background:color-mix(in srgb,var(--accent) 42%,transparent)}
+.grid28-key i.hit{background:var(--accent)}
+/* B. Protein, last 14 days: short of goal is a lighter step of the same colour (not grey on a dark card); the goal line says what it is. */
+.bars div{background:color-mix(in srgb,var(--accent) 40%,transparent)}
+.bars div.hit{background:var(--accent)}
+.bars .goal-line{border-top-color:var(--ink-2)}
+/* The goal value sits in a 40 px gutter right of the bars, centred on the dashed line, so no bar and no dash ever crosses it. */
+.card:has(>.bars) .bars,.card:has(>.bars) .bars-x{margin-right:40px}
+.bars .goal-line::after{content:attr(data-label);position:absolute;left:100%;top:-8px;width:40px;padding-left:6px;box-sizing:border-box;
+  font-size:11px;line-height:16px;font-weight:600;color:var(--ink-2);text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* C. Status strip blur (Coding, finding 5): fine as chrome like the tab bar, but invisible must also mean not composited:
+   hide it when the page is at the top so older iPhones don't pay for a blur nobody sees. */
+body::before{visibility:hidden;transition:opacity var(--d-base,200ms) var(--ease-out,ease-out),visibility 0s linear var(--d-base,200ms)}
+html.scrolled body::before{visibility:visible;transition:opacity var(--d-base,200ms) var(--ease-out,ease-out),visibility 0s}

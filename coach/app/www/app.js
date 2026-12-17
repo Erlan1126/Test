@@ -253,7 +253,8 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ---------- product analytics: named steps only, sent to our own server (api/events), no third parties ----------
+// ---------- product analytics: named steps only, sent to our own server (api/events). With "Share usage stats" on
+// (You, AI and privacy; default on) the server passes them on to PostHog; off, they stay on our server only. ----------
 // No health values, meal names or text ever go in an event. anon_id is a random id made on this phone.
 const evq = [];
 let anonId = null;
@@ -273,7 +274,7 @@ async function flushEvents() {
     await fetch(CFG.api + "/events", {
       method: "POST", keepalive: true,
       headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
-      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), events }),
+      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), share: state.prefs?.shareStats !== false, events }),
     });
   } catch { /* analytics never gets in the way */ }
 }
@@ -1168,12 +1169,35 @@ let scrolledOn = false;
 addEventListener("scroll", () => { const on = window.scrollY > 6; if (on !== scrolledOn) { scrolledOn = on; document.documentElement.classList.toggle("scrolled", on); } }, { passive: true });
 
 // ---------- tabs ----------
+/** Crash reports (Platform, Dec 17), only in the iPhone app and only while "Share usage stats" is on. Errors only:
+ *  no replay, no tracing, no user, no breadcrumbs, no request bodies, no query strings, no app state. */
+let sentryOn = false;
+const noQuery = (u) => String(u || "").split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, "/:id");
+function crashReports(on) {
+  const S = window.Sentry;
+  if (!S || DEMO || !Cap?.isNativePlatform?.() || !CFG.sentryDsn) return;
+  if (on && !sentryOn) {
+    sentryOn = true;
+    S.init({
+      dsn: CFG.sentryDsn, release: `sately@${CFG.version || "dev"}+${CFG.build || "0"}`, environment: "app",
+      sendDefaultPii: false, tracesSampleRate: 0, maxBreadcrumbs: 30,
+      integrations: (all) => all.filter((i) => !["Breadcrumbs", "BrowserSession"].includes(i.name)),
+      beforeSend: (e) => {
+        delete e.request; delete e.user; delete e.extra;
+        if (e.contexts) e.contexts = { os: e.contexts.os, device: e.contexts.device, app: e.contexts.app };
+        for (const ex of e.exception?.values || []) for (const f of ex.stacktrace?.frames || []) f.filename = noQuery(f.filename);
+        return e;
+      },
+    });
+  } else if (!on && sentryOn) { sentryOn = false; S.close(); }
+}
 /** Night everywhere, not just on Today (his note, Dec 16 8 PM: Today showed the moon while the Coach and
  *  Progress tabs still showed the sun). Same phase as the Today sky, from the real sunset when known. */
 function markNight() { const n = skyBand({ sun: todaySun() }).tod === "night"; document.documentElement.toggleAttribute("data-night", n); }
 function render() {
   $("#tabs").hidden = false;
   markNight();
+  if (state.prefs) crashReports(state.prefs.shareStats !== false);
   if (state.uid && state.prefs && !state.prefs.firstOpen) savePrefs({ firstOpen: Date.now() });
   fabShow();
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
@@ -2771,7 +2795,7 @@ function sendFeedback(screenName) {
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       await api("/feedback", { body: { kind: "feedback", text: text.value.trim(), screen: screenName || state.tab, build: appBuild(), ...(shot ? { image: shot } : {}) } });
-      closeSheet(); notify("SUCCESS"); toast("Thanks. Your feedback was sent.", "check");
+      track("feedback_sent"); closeSheet(); notify("SUCCESS"); toast("Thanks. Your feedback was sent.", "check");
     } catch (e) { panel.querySelector("#fb-err").textContent = e.message; btn.disabled = false; btn.textContent = "Send"; }
   };
 }
@@ -2847,7 +2871,7 @@ function levelChart(shots, medication) {
     <path class="line" d="${path(todayI, n)}" stroke-dasharray="3 5" opacity=".5"/>
     ${shotXs.map((x) => `<circle cx="${x}" cy="${h - 10}" r="3" style="fill:var(--ink-2)"/>`).join("")}
     <line class="goal-line" x1="${X(todayI)}" x2="${X(todayI)}" y1="4" y2="${h - 16}"/>
-    <text x="${X(todayI)}" y="${h - 1}" text-anchor="middle" class="lbl">Today</text></svg>`;
+    <text x="${X(todayI) + 6}" y="${h - 1}" text-anchor="start" class="lbl">Today</text></svg>`;
 }
 
 /** 28 protein-goal cells, Monday-aligned rows, ending with this week. */
@@ -2860,7 +2884,7 @@ function consistencyGrid(days, goal) {
     const cls = p >= goal ? "hit" : p > 0 ? "some" : "";
     return `<div class="${cls}${day === now ? " today" : ""}" role="img" aria-label="${shortDate(day)}: ${p >= goal ? "goal reached" : p > 0 ? `${Math.round(p)} g` : "nothing logged"}"></div>`;
   }).join("");
-  return `<div class="grid28" role="group" aria-label="Protein goal, last 4 weeks">${cells}</div><div class="grid28-x" aria-hidden="true">${"MTWTFSS".split("").map((l) => `<span>${l}</span>`).join("")}</div>`;
+  return `<div class="grid28" role="group" aria-label="Protein goal, last 4 weeks">${cells}</div><div class="grid28-x" aria-hidden="true">${"MTWTFSS".split("").map((l) => `<span>${l}</span>`).join("")}</div><div class="grid28-key" aria-hidden="true"><span><i></i>Nothing logged</span><span><i class="some"></i>Some protein</span><span><i class="hit"></i>Goal reached</span></div>`;
 }
 
 async function progress() {
@@ -2943,7 +2967,7 @@ async function progress() {
       <ul>${week.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
     ${days.some((d) => d.day >= addDays(localDay(), -6) && d.protein_g >= g.protein) ? `<div class="actions"><button class="ghost" id="share-week">${ic("share", "sm")}Share my week</button></div>` : ""}
     ${fewDays ? "" : `<div class="card"><div class="weekhead"><b>Protein, last ${last14.length} days</b><span class="small muted">Goal on ${hit} of ${last14.length} days</span></div>
-      <div class="bars" role="img" aria-label="Protein goal reached on ${hit} of the last ${last14.length} days">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%"></div>`).join("")}<span class="goal-line" style="bottom:${Math.round((g.protein / max) * 100)}%"></span></div>
+      <div class="bars" role="img" aria-label="Protein goal reached on ${hit} of the last ${last14.length} days">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%"></div>`).join("")}<span class="goal-line" data-label="${Math.round(g.protein)} g" aria-hidden="true" style="bottom:${Math.round((g.protein / max) * 100)}%"></span></div>
       <div class="bars-x" aria-hidden="true">${last14.map((d) => `<span class="${d.day === localDay() ? "now" : ""}">${+d.day.slice(8)}</span>`).join("")}</div></div>
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
       ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
@@ -3481,11 +3505,13 @@ function healthSheet() {
 function aiSheet() {
   const panel = openSheet(`<h1>AI and privacy</h1><div class="card">
       <label class="toggle"><span>Use AI for meal checks and Coach</span><input type="checkbox" id="aiok" ${state.prefs.aiOk ? "checked" : ""}><i></i></label>
+      <label class="toggle"><span>Share usage stats<small>Which screens are used and crash reports, to fix and improve Sately. Never your meals, weight or health data.</small></span><input type="checkbox" id="share" ${state.prefs.shareStats !== false ? "checked" : ""}><i></i></label>
       </div>${aiWhatList()}
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
       <button id="clearchat">${ic("message")}<span class="grow1">Clear AI coach conversation</span></button></div>`, "Close", { bar: true });
   panel.querySelector("#aiok").onchange = async (e) => { select(); await savePrefs({ aiOk: e.target.checked }); const sent = await syncConsent(e.target.checked); toast(e.target.checked ? "AI is on." : sent ? "AI is off. Nothing is sent to the AI." : "AI is off on this phone. Sately will tell the server when you're back online."); };
+  panel.querySelector("#share").onchange = async (e) => { select(); await savePrefs({ shareStats: e.target.checked }); crashReports(e.target.checked); toast(e.target.checked ? "Thanks. Usage stats are on." : "Usage stats are off."); };
   panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(); closeSheet(true); toast("Coach conversation cleared", "check"); });
 }
 function accountSheet() {
