@@ -1,5 +1,20 @@
 # Sately releases (TestFlight)
 
+## Sately 1.1.0 next-update build (Dec 17 2026)
+Lessons applied: L49, L56, L57, L58, L59, L60, L61
+- Amounts only: you say how much you ate (grams, ounces, servings, cups) and Sately fills in protein, carbs, fat and sugar from the food database, the label or the AI. No typing macros.
+- Scan a label: take a photo of the Nutrition Facts and Sately copies the printed numbers.
+- Search foods by name, and barcodes that Open Food Facts doesn't know are looked up in the USDA food database.
+- Units: pounds or kilograms, ounces or milliliters, and your own glass size. Waist can be logged with a weigh-in, and weigh-ins can be edited.
+- Meals show the time you ate, and you can change it.
+- At night the moon shows on every tab, not just Today.
+- Coach: the keyboard looks like a normal chat, Undo on a logged meal stays on the newest reply and really removes the meal, and a New chat button brings back the start screen.
+- Pro is offered after your first meal, not before.
+- From the real-iPhone pass: tabs open at the top, text is no longer selectable like a web page, a soft strip under the status bar when you scroll, clearer Progress charts, the first-meal badge, and the version number in You.
+- Launch: the logo reveal opens into the app with the app name under the logo.
+- Crash reports and a "Share usage stats" switch in You > AI and privacy (never meals, weight or health data).
+- Needs the server update of the same batch (food search, label scan, meal amounts and times).
+
 ## Sately 1.1.0 interim TestFlight build (Dec 16 2026)
 Lessons applied: L48, L53, L54, L56
 - A new look on every tab: a sky and sea scene that changes with the real sunrise and sunset, glass cards, and a serif for big text.

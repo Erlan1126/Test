@@ -58,6 +58,14 @@ workflows:
     # Sately 1.1.0 interim built from c001b6a as 2612160829 (QA PASS). b9d0d7f also built as 2612160813 (same app code, older screenshot baselines) after an approval run marked its gate green. Trigger removed in the next commit.
     # Sately 1.1.0 review fixes: trigger a78035f pulled before any upload (gate red on a time-of-day sheet docking bug, fixed next). Re-added once QA passes.
     # Sately 1.1.0 built from 13e4f9b (QA PASS 2b2bcd7) as 2612162129, uploaded to TestFlight Dec 16 21:34 UTC. Trigger removed in the next commit.
+    # Sately 1.1.0 next-update build: the whole Dec 16-17 batch (QA PASS c9f6a2e, gate 49961871699; Design OK; his "go" 03:04 UTC Dec 17). One build; trigger removed in the next commit:
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
     # Builds are planned releases only (L49): the trigger goes in the release commit and comes out right after.
     # Next planned build: Sately 1.0.1 rebuild (tab-switch race b82e175 + big-text date 62d0c7d, QA PASS 533c5e9, Design OK).
     integrations:
