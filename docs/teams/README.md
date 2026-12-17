@@ -6,47 +6,52 @@ Last updated: Dec 13 2026 (weekly retro, [retros/2026-12-13.md](retros/2026-12-1
 
 ## Org chart (set Dec 16 2026)
 
-The Big Terminal is the brain of Erlan & Co. One HQ team sits above three divisions, and every product in a division gets its own crew. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
+The Big Terminal is the brain of Erlan & Co. It runs the eight steps and controls two teams, and every product gets its own crew. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
 
 ```
                       Alejandro (owner, final say)
                                  |
-                          Big Terminal HQ
+                     Big Terminal HQ (the brain)
    Chief of staff | Strategy and Ideas | Operations | Audit and Quality | Finance | Knowledge
                                  |
         down: rulebook, playbooks, gates, budget and usage caps, his notes
         up:   numbers, lessons, issues, anything that needs his OK
                                  |
-      +--------------------------+--------------------------+
-      |                          |                          |
- Apps division             Media division            Games division (paused)
- Sately (main goal)        Walter & Bruce (2/day)    Skyrise
- Orvessa AI (queued)       Gary (cut Dec 14)         Lumen Rush
-                                                     Buildaroo
+               +-----------------+-----------------+
+               |                                   |
+          Erlan Media                         Erlan Labs
+        (the media team)                   (the builder team)
+   Walter & Bruce (training ground)    Sately (main goal)
+   App launch socials                  Orvessa AI (queued)
+   Gary (cut Dec 14)                   Skyrise, Lumen Rush, Buildaroo (paused)
 ```
+
+"Erlan Media" and "Erlan Labs" are working names until Alejandro picks.
 
 ### Big Terminal HQ
 
-HQ is a new home for functions that mostly run already. It builds no product. It sets the standard, holds the money and the memory, and connects the divisions.
+HQ is a new home for functions that mostly run already. It builds no product. It sets the standard, holds the money and the memory, and connects the two teams.
 
 | HQ role | What it does | Run by | Status |
 | --- | --- | --- | --- |
-| Chief of staff | Talks with Alejandro, turns each ask into a job for the right division, routes his notes to that team's lessons file, reports at milestones | Coordinator (project chat) | Running |
+| Chief of staff | Talks with Alejandro, turns each ask into a job for the right team, routes his notes to that team's lessons file, reports at milestones | Coordinator (project chat) | Running |
 | Strategy and Ideas | Weekly scan of trends, app stores and real pain points; scores ideas on demand, cost and mission fit; brings him the top 3 with sources; runs the demand test on a picked idea | Idea team | Proposed, starts on his word |
 | Operations | Daily ops check (9:14 AM ET, read-only), schedules, weekly usage budget | Thread "Run a daily check that nothing has stalled" | Running |
 | Audit and Quality | Sunday audit and pre-release audit, the release-gate standard, Codex second review, real-iPhone pass after every TestFlight build | Auditor ([ai-audit](../playbooks/ai-audit/SKILL.md)), QA, Codex | Running |
 | Finance | Spend ledger, monthly cap ($100 until Jan 12 2027), Sately ad budget ($1,000 a month from Jan 12, at most $30 of ads per paying user), AI spend caps ($25 a day, $180 a month) | Growth and Platform ledgers today | Running inside the teams; one HQ ledger is proposed |
 | Knowledge | Company rulebook ([KNOWLEDGE.md](KNOWLEDGE.md)), playbooks, weekly promotion of lessons Held >= 3, one lesson a week turned into an automated check | Sunday retro | Running |
 
-### Divisions
+### The two teams
 
-| Division | Products | Crew | Status |
-| --- | --- | --- | --- |
-| Apps | Sately | Coding, Design, QA, Platform & AI, Growth | At the release gate; launch Jan 12 2027 |
-| Apps | Orvessa AI | Forms after Sately launches (reuses the Sately stack) | Queued next |
-| Media | Walter & Bruce | Research, Script, Visuals, Production, QA, Growth | Fully automatic, 2 episodes a day |
-| Media | Gary | None | Cut Dec 14 2026; channel left up |
-| Games (Big Bruce Studios) | Skyrise, Lumen Rush, Buildaroo | None while paused | Paused Dec 10 2026 |
+| Team | Goal | Products | Crew | Status |
+| --- | --- | --- | --- | --- |
+| Erlan Media | Lift a channel from the ground up and earn as many views, likes and as much interaction as possible. What it learns becomes the playbook for every app launch's socials | Walter & Bruce (training ground) | Research, Script, Visuals, Production, QA, Growth | Fully automatic, 2 episodes a day |
+| Erlan Media | | Gary | None | Cut Dec 14 2026; channel left up, lessons kept |
+| Erlan Labs | Turn picked ideas into apps and games that are premium, tested and ready for the store | Sately | Coding, Design, QA, Platform & AI, Growth | At the release gate; launch Jan 12 2027 |
+| Erlan Labs | | Orvessa AI | Forms after Sately launches (reuses the Sately stack) | Queued next |
+| Erlan Labs | | Skyrise, Lumen Rush, Buildaroo (Big Bruce Studios) | None while paused | Paused Dec 10 2026 |
+
+**Experience flow (his words, Dec 16).** Small projects are practice: a channel, a game or an experiment runs, it teaches lessons, the brain keeps the ones that hold as rules, and every other team starts from those rules.
 
 **Links.** Down from HQ: the rulebook and playbooks, gates G0 to G4, budget and usage caps, Alejandro's notes. Up to HQ: each team's number, new lesson rows, issues, and anything that needs his OK. Every idea and product moves through the same eight steps: idea team, his pick, demand test, build crew, release gate, launch and grow, run and measure, Sunday audit and retro.
 
