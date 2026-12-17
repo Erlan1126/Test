@@ -4,6 +4,52 @@ Every venture's AI team, run by the [AI team standard](../playbooks/ai-team-stan
 
 Last updated: Dec 13 2026 (weekly retro, [retros/2026-12-13.md](retros/2026-12-13.md)).
 
+## Org chart (set Dec 16 2026)
+
+The Big Terminal is the brain of Erlan & Co. One HQ team sits above three divisions, and every product in a division gets its own crew. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
+
+```
+                      Alejandro (owner, final say)
+                                 |
+                          Big Terminal HQ
+   Chief of staff | Strategy and Ideas | Operations | Audit and Quality | Finance | Knowledge
+                                 |
+        down: rulebook, playbooks, gates, budget and usage caps, his notes
+        up:   numbers, lessons, issues, anything that needs his OK
+                                 |
+      +--------------------------+--------------------------+
+      |                          |                          |
+ Apps division             Media division            Games division (paused)
+ Sately (main goal)        Walter & Bruce (2/day)    Skyrise
+ Orvessa AI (queued)       Gary (cut Dec 14)         Lumen Rush
+                                                     Buildaroo
+```
+
+### Big Terminal HQ
+
+HQ is a new home for functions that mostly run already. It builds no product. It sets the standard, holds the money and the memory, and connects the divisions.
+
+| HQ role | What it does | Run by | Status |
+| --- | --- | --- | --- |
+| Chief of staff | Talks with Alejandro, turns each ask into a job for the right division, routes his notes to that team's lessons file, reports at milestones | Coordinator (project chat) | Running |
+| Strategy and Ideas | Weekly scan of trends, app stores and real pain points; scores ideas on demand, cost and mission fit; brings him the top 3 with sources; runs the demand test on a picked idea | Idea team | Proposed, starts on his word |
+| Operations | Daily ops check (9:14 AM ET, read-only), schedules, weekly usage budget | Thread "Run a daily check that nothing has stalled" | Running |
+| Audit and Quality | Sunday audit and pre-release audit, the release-gate standard, Codex second review, real-iPhone pass after every TestFlight build | Auditor ([ai-audit](../playbooks/ai-audit/SKILL.md)), QA, Codex | Running |
+| Finance | Spend ledger, monthly cap ($100 until Jan 12 2027), Sately ad budget ($1,000 a month from Jan 12, at most $30 of ads per paying user), AI spend caps ($25 a day, $180 a month) | Growth and Platform ledgers today | Running inside the teams; one HQ ledger is proposed |
+| Knowledge | Company rulebook ([KNOWLEDGE.md](KNOWLEDGE.md)), playbooks, weekly promotion of lessons Held >= 3, one lesson a week turned into an automated check | Sunday retro | Running |
+
+### Divisions
+
+| Division | Products | Crew | Status |
+| --- | --- | --- | --- |
+| Apps | Sately | Coding, Design, QA, Platform & AI, Growth | At the release gate; launch Jan 12 2027 |
+| Apps | Orvessa AI | Forms after Sately launches (reuses the Sately stack) | Queued next |
+| Media | Walter & Bruce | Research, Script, Visuals, Production, QA, Growth | Fully automatic, 2 episodes a day |
+| Media | Gary | None | Cut Dec 14 2026; channel left up |
+| Games (Big Bruce Studios) | Skyrise, Lumen Rush, Buildaroo | None while paused | Paused Dec 10 2026 |
+
+**Links.** Down from HQ: the rulebook and playbooks, gates G0 to G4, budget and usage caps, Alejandro's notes. Up to HQ: each team's number, new lesson rows, issues, and anything that needs his OK. Every idea and product moves through the same eight steps: idea team, his pick, demand test, build crew, release gate, launch and grow, run and measure, Sunday audit and retro.
+
 ## Active
 
 ### Sately (Erlan & Co., main goal until about Jan 10 2027)
@@ -40,7 +86,7 @@ Last updated: Dec 13 2026 (weekly retro, [retros/2026-12-13.md](retros/2026-12-1
 | QA | Escapes: problems found after upload | Dec 12: 7 finals (EP118-124 ending cross-fade; EP119/120/123 transitions) |
 | Growth | Follows per 1,000 views | not measured as of Dec 13 (vidIQ credits 0 until Jan 10; needs `stats-pull.js` on the Mac) |
 
-### Gary (experiment through Jan 31 2027)
+### Gary (cut Dec 14 2026; kept here for its lessons)
 
 - **Lead:** the Gary episode thread (playbook: the `gary-episode` account skill).
 - **Roles:** Build makes and posts; Review = a fresh pass on the script and final before posting.
