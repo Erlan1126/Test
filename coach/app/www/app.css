@@ -2322,3 +2322,8 @@ html.scrolled body::before{visibility:visible;transition:opacity var(--d-base,20
    panel and footer are the same surface, and rows fade out over 28 px above the footer instead of being cut. */
 html.sea-on .panel:has(.pw-cta),html.tab-art .panel:has(.pw-cta){background:var(--surface)!important}
 html.sea-on .panel .pw-cta::before,html.tab-art .panel .pw-cta::before{height:28px}
+
+/* 58 (Coding, Dec 17). New chat: a quiet round button at the right of the compact Coach header (his ask: "reset the AI chat"). */
+.coach-top.compact{position:relative}
+.coach-top.compact .newchat{position:absolute;right:0;top:50%;transform:translateY(-50%);width:44px;height:44px;min-width:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink-2)}
+.coach-top.compact .newchat .i{width:19px;height:19px}

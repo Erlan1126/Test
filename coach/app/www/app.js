@@ -1261,7 +1261,7 @@ async function coach() {
     screen.querySelector(".chat").innerHTML = chatHtml;
     $("#csend").disabled = coachBusy;
   } else {
-    screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}</div>`
+    screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}<button type="button" class="icon newchat" id="newchat" aria-label="New chat">${ic("pencil")}</button></div>`
       : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p><p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
         <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
       + `<div class="chat" aria-live="polite">${chatHtml}</div>
@@ -1286,6 +1286,16 @@ async function coach() {
     box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#cmp").requestSubmit(); } };
     $("#cmp").onsubmit = (e) => { e.preventDefault(); const t = box.value.trim(); if (t && !coachBusy) askCoach(t); };
     micB.onclick = () => dictate(box, sync);
+    // New chat (his ask, Dec 16): back to the start screen. The chat lives on the phone only; what the coach remembers
+    // about you (Pro, You > AI coach memory) is separate and stays. Undo brings the conversation back.
+    const fresh = $("#newchat");
+    if (fresh) fresh.onclick = guard(async () => {
+      if (coachBusy) return;
+      const old = state.chat, draft = state.chatDraft;
+      state.chat = []; state.chatDraft = ""; await saveChat();
+      if (state.tab === "coach") { await coach(); window.scrollTo(0, 0); }
+      toast("New chat started", "check", { undoneText: "Chat back", undo: async () => { state.chat = old; state.chatDraft = draft; await saveChat(); if (state.tab === "coach") await coach(); } });
+    });
     screen.querySelectorAll("[data-suggest]").forEach((b) => (b.onclick = () => {
       const i = +b.dataset.suggest;
       if (i === 1) { box.placeholder = "Tell me what you ate"; box.focus(); return; }
