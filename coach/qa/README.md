@@ -44,6 +44,13 @@ lands. It is the first pass, not his. The report goes to `/mnt/project-files/FIN
 purchases and no settings changes, undo any test data it adds, keep screenshots lean. HIGH findings
 are fixed (or he decides) before the build is called ready.
 
+## Release notes: the "Lessons applied:" line
+
+Every RELEASES.md entry starts with `Lessons applied:` and names the L ids from
+docs/sately/LESSONS.md that shaped the release, plus any company K rules from
+docs/teams/KNOWLEDGE.md (for example `Lessons applied: L56, L61, K24`). The gate checks the L ids;
+Knowledge counts the K ids every Wednesday.
+
 ## For the Coding team
 
 `e2e/ui.ts` is the map of every control the journeys use, found by its visible or spoken name. If a
