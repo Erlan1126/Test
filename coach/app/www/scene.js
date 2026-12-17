@@ -118,7 +118,7 @@ function drawBand(tab, tod) {
   const cloud = (cx, cy, s) => `<g class="cl"><ellipse cx="${cx}" cy="${cy}" rx="${40 * s}" ry="${9 * s}"/><ellipse cx="${cx + 22 * s}" cy="${cy - 6 * s}" rx="${24 * s}" ry="${10 * s}"/><ellipse cx="${cx - 16 * s}" cy="${cy - 5 * s}" rx="${17 * s}" ry="${8 * s}"/></g>`;
   const cls = [[W * 0.16, hz - 70, 0.9], [W * 0.52, hz - 34, 0.75], [W * 0.9, hz - 96, 0.55]].filter(([cx, , s]) => Math.abs(cx - sun.x) >= 40 * s + 40 && hz - 96 > 70);
   const head = hz < 170 ? "" : `<path class="hd" d="M0 ${hz - 22} C${W * 0.07} ${hz - 31} ${W * 0.15} ${hz - 35} ${W * 0.24} ${hz - 29} C${W * 0.31} ${hz - 24} ${W * 0.38} ${hz - 6} ${W * 0.5} ${hz} L0 ${hz} Z"/>`;
-  const sunEl = sun.r ? (night ? `<circle class="mo" cx="${sun.x}" cy="${sun.y}" r="${sun.r - 2}"/>` : `<g class="bsun"><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#bsun)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r * 2.6}" fill="url(#bhalo)"/></g>`) : "";
+  const sunEl = sun.r ? (night ? `<mask id="bmoon"><rect width="${W}" height="${hz}" fill="#fff"/><circle cx="${sun.x + (sun.r - 2) * 0.5}" cy="${sun.y - (sun.r - 2) * 0.38}" r="${(sun.r - 2) * 0.82}" fill="#000"/></mask><circle class="mo" cx="${sun.x}" cy="${sun.y}" r="${sun.r - 2}" mask="url(#bmoon)"/>` : `<g class="bsun"><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#bsun)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r * 2.6}" fill="url(#bhalo)"/></g>`) : "";
   const RX = tab === "coach" ? 16 : tab === "welcome" ? 10 : 14, L = tab === "coach" ? 70 : tab === "welcome" ? 26 : 300;
   const col = `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
   const rip = [];

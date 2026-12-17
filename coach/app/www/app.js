@@ -1163,9 +1163,17 @@ document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { f
 const bigType = () => document.documentElement.toggleAttribute("data-big-type", parseFloat(getComputedStyle(document.documentElement).fontSize) >= 23);
 bigType(); addEventListener("resize", bigType);
 
+// iPhone pass Dec 16 (finding 5): the status-bar strip frosts over once the page scrolls (app.css body::before).
+let scrolledOn = false;
+addEventListener("scroll", () => { const on = window.scrollY > 6; if (on !== scrolledOn) { scrolledOn = on; document.documentElement.classList.toggle("scrolled", on); } }, { passive: true });
+
 // ---------- tabs ----------
+/** Night everywhere, not just on Today (his note, Dec 16 8 PM: Today showed the moon while the Coach and
+ *  Progress tabs still showed the sun). Same phase as the Today sky, from the real sunset when known. */
+function markNight() { const n = skyBand({ sun: todaySun() }).tod === "night"; document.documentElement.toggleAttribute("data-night", n); }
 function render() {
   $("#tabs").hidden = false;
+  markNight();
   if (state.uid && state.prefs && !state.prefs.firstOpen) savePrefs({ firstOpen: Date.now() });
   fabShow();
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
@@ -1175,7 +1183,15 @@ function render() {
   if (state.tab === "today" && state.data?.day === state.day) { today({ local: true }).then(() => { if (state.tab === "today") today(); }); return; }
   ({ today, coach, progress, settings })[state.tab]();
 }
-document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { if (state.tab === b.dataset.tab) return; state.tab = b.dataset.tab; state.quiet = false; clearTimeout(toastWait); render(); }));
+// iPhone pass Dec 16: every tab opens at its top (Progress opened at the bottom after a long Coach chat, because all
+// tabs share one page scroll), Coach then scrolls itself to its newest message. Today always opens on today, even
+// after looking back at yesterday; tapping the tab you're already on scrolls it back to the top, as iOS does.
+document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => {
+  const t = b.dataset.tab, same = state.tab === t, back = t === "today" && state.day !== localDay();
+  if (same && !back) { window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" }); return; }
+  if (back) state.day = localDay();
+  state.tab = t; state.quiet = false; clearTimeout(toastWait); window.scrollTo(0, 0); render();
+}));
 
 // ---------- Coach (Sately 6.6, spec 16 §2) ----------
 // The conversation lives on this phone, per account (never shared between accounts on one phone). The server gets
@@ -1184,9 +1200,9 @@ const nbsp = (t) => esc(t).replace(/(\d+(?:\.\d+)?) (g|oz|lb|cal|min)\b/g, '<spa
 const chatTime = (at) => { const d = new Date(at); const day = localDay(d) === localDay() ? "Today" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); return `${day} ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`; };
 async function loadChat() { if (!state.chat) state.chat = (await store.json(K("chat"), [])) || []; return state.chat; }
 async function saveChat() { state.chat = state.chat.slice(-60); if (state.uid) await store.put(K("chat"), state.chat); }
-let coachBusy = false, coachFocus = false, undoTimer = 0, coachSize = null;
+let coachBusy = false, coachFocus = false, coachMealAsk = false, undoTimer = 0, coachSize = null;
 function openCoach(opts = {}) {
-  coachFocus = !!opts.focus;
+  coachFocus = !!opts.focus; coachMealAsk = !!opts.meal;
   state.tab = "coach"; render();
 }
 const SUGGEST = [["utensils", "Ideas for 30 g protein"], ["message", "Log a meal by telling me"], ["heart", "Gentle food ideas"], ["chart", "How was my week?"]];
@@ -1197,7 +1213,10 @@ function bubble(m, i) {
     return `<div class="bubble ai note"><b>${esc(m.title)}</b>${esc(m.text)}${retry}</div>`;
   }
   const meal = m.meal;
-  const live = meal && !meal.undone && Date.now() - (m.at || 0) < 5000;
+  // iPhone pass Dec 16: a 5-second Undo vanished while he read the reply, so the tap removed nothing. Undo now
+  // stays on the newest coach reply until the next message is sent (or for 10 minutes), then only Edit stays.
+  const newest = (state.chat || []).reduce((last, x, j) => (x.role === "coach" ? j : last), -1) === i;
+  const live = meal && !meal.undone && newest && Date.now() - (m.at || 0) < 600000;
   const logged = !meal ? "" : meal.undone ? `<div class="logged">${ic("x")}<span>Removed</span></div>`
     : `<div class="logged">${ic("check-circle")}<span>Logged: <b>about <span class="nb">${Math.round(meal.protein_g)} g</span></b></span><button class="undo" data-edit="${i}">Edit</button>${live ? `<button class="undo" data-undo="${i}">Undo</button>` : ""}</div>`;
   return `<div class="bubble ai">${nbsp(m.text)}${logged}</div>`;
@@ -1255,14 +1274,15 @@ async function coach() {
   chat.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = guard(async () => {
     const m = state.chat[+b.dataset.undo];
     if (!m?.meal || m.meal.undone) return;
-    await removeItem("/meals", m.meal.id); m.meal.undone = true; await saveChat(); tap(); coach();
+    await removeItem("/meals", m.meal.id); m.meal.undone = true; await saveChat(); tap();
+    if (state.data?.meals) { const meals = state.data.meals.filter((x) => String(x.id) !== String(m.meal.id)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
+    toast("Meal removed", "check"); coach();
   })));
   chat.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.edit]; if (m?.meal) editMeal({ tip: "", ...m.meal }); }));
-  // An Undo shows for 5 s like everywhere else, then only Edit stays.
   clearTimeout(undoTimer);
-  const nextGone = msgs.filter((m) => m.meal && !m.meal.undone && Date.now() - m.at < 5000).map((m) => 5000 - (Date.now() - m.at));
-  if (nextGone.length) undoTimer = setTimeout(() => { if (state.tab === "coach") coach(); }, Math.max(50, Math.min(...nextGone) + 30));
   requestAnimationFrame(() => { if (compact || coachBusy) window.scrollTo(0, document.body.scrollHeight); });
+  // iPhone pass Dec 16 (finding 8): from "Describe a meal" the box asks for the meal, not a general question.
+  if (coachMealAsk) { coachMealAsk = false; const b = $("#cmsg"); if (b) { b.placeholder = "What did you eat, and how much?"; b.setAttribute("aria-label", "What did you eat, and how much?"); } }
   if (coachFocus) { coachFocus = false; $("#cmsg")?.focus(); }
 }
 async function askCoach(text, retryOf) {
@@ -1406,7 +1426,9 @@ async function today(opts) {
   if (isToday && !DEMO) pushWidget(widgetSnapshot({ day: state.day, protein: t.protein_g, goal: g.protein, pill: pill(), stopped: stopped(), lastDoseDay: shots[0]?.day, nextDoseDay: week.nextDue, doseLoggedToday: !!t.shot, gentle }));
   const pillDays = pill() && shots.length ? Math.max(0, Math.round((new Date(`${state.day}T12:00:00`) - new Date(`${shots[shots.length - 1].day}T12:00:00`)) / 864e5)) : 0;
   const askNow = isToday && !stopped() && !feeling && checkinDue({ pill: pill(), dayOfWeek: week.dayOfWeek, pillDays, gentleBefore: !!state.prefs.gentleBefore });
-  const feelLabel = askNow && !pill() ? `Day ${week.dayOfWeek - 1} after your shot. How is your appetite?` : "How is your appetite today?";
+  // iPhone pass Dec 16 (finding 6): the header already says "Day 2 of your shot week"; a second count here
+  // ("Day 1 after your shot") read as a different number, so the question carries no count.
+  const feelLabel = "How is your appetite today?";
   const drops = Math.max(4, Math.min(12, Math.round(g.water / glassOz())));
   const full = Math.min(drops, Math.floor(t.water_oz / glassOz()));
   const lastSite = parseShot(shots[0]?.label).site;
@@ -2227,7 +2249,7 @@ async function snapMeal() {
   panel.querySelector("#lab").onclick = () => { closeSheet(); setTimeout(() => scanLabel(), 300); };
   panel.querySelector("#find").onclick = () => { closeSheet(); setTimeout(foodSearch, 300); };
   // "Describe a meal" opens Coach with the composer focused (log by talking).
-  panel.querySelector("#desc").onclick = () => { closeSheet(); openCoach({ focus: true }); };
+  panel.querySelector("#desc").onclick = () => { closeSheet(); openCoach({ focus: true, meal: true }); };
 }
 
 // Item 29: typed food search (USDA FoodData Central branded foods, through the server). Free: no AI, no check
@@ -2878,7 +2900,9 @@ async function progress() {
   const hit = last14.filter((d) => d.protein_g >= g.protein).length;
   const hits28 = days.slice(-28).filter((d) => d.protein_g >= g.protein).length;
   const keep = keeping(ws), range = keepRange(ws), ms = keep ? maintainStatus(myWeights(), range) : null;
-  const earned = state.prefs.earned || {};
+  // iPhone finding 14: badges earned before dates were kept showed "Earned" alone; the first meal falls back to the first logged day.
+  const firstMeal = days.find((d) => d.protein_g > 0)?.day;
+  const earned = { ...(firstMeal ? { "first-meal": firstMeal } : {}), ...(state.prefs.earned || {}) };
   const miles = BADGES.slice().sort((x, y) => Number(got.has(y[0])) - Number(got.has(x[0])));
   screen.innerHTML = `<h1>Progress</h1>
     <div class="card">
@@ -3350,7 +3374,7 @@ function settings() {
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";
   screen.innerHTML = `<h1>You</h1>
     <section class="you-hero"><div class="who"><b>${esc(me.name || "You")}</b><span>${esc(medLine(me, pr))}</span></div>
-      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>on your plan</small></div></div>
+      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>with Sately</small></div></div>
       <button class="edit" id="plan">Edit plan</button></section>
     <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>
@@ -3358,7 +3382,7 @@ function settings() {
     <div class="pro-strip"><div class="grow1"><b>${esc(pro[0])}</b><span>${esc(pro[1])}</span></div><button id="sub">${a.subscribed && CFG.rcKey ? "Manage" : "See Pro"}</button></div>
     <p class="y-label">Settings</p>
     <section class="y-card y-list">${ln("rem", "bell", "Reminders", remOn ? `${remOn} on` : "Off")}${ln("units", "scale", "Units", `${WU()}, ${VU()}`)}${ln("hk", "heart", "Apple Health", pr.health ? "Connected" : "Off")}${ln("ai", "shield", "AI and privacy")}${ln("acct", "person", "Account")}${ln("help", "message", "Help and feedback")}</section>
-    <div class="you-foot"><svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg>${CFG.version ? `<span>Version ${esc(CFG.version)}</span>` : ""}
+    <div class="you-foot"><svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg>${CFG.version || CFG.build ? `<span>${esc([CFG.version ? `Version ${CFG.version}` : "", CFG.build ? `(build ${CFG.build})` : ""].filter(Boolean).join(" "))}</span>` : ""}
       <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.</p></div>`;
   $("#plan").onclick = planSheet;
   $("#prefs").onclick = coachMemory;

@@ -44,7 +44,9 @@ test("Coach tab: greets by first name, sends, shows typing, answers with the rea
   await expect(chat(page)).toContainText("What should I have for dinner?");
 });
 
-test("telling the coach a meal logs it: Logged line, Undo for 5 s then only Edit, and Today counts it", async ({ app: page }) => {
+// iPhone finding 1 (Dec 16): a 5 s Undo was gone before he could read the line. Undo now stays on the newest
+// coach reply (up to 10 min); an older reply keeps only Edit.
+test("telling the coach a meal logs it: Logged line, Undo stays on the newest reply only, and Today counts it", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await openCoachTab(page);
   await send(page, "I had a turkey sandwich");
@@ -52,8 +54,8 @@ test("telling the coach a meal logs it: Logged line, Undo for 5 s then only Edit
   await expect(logged).toContainText(/Logged: about 25 g/, { timeout: 15_000 });
   await expect(logged.getByRole("button", { name: "Undo" })).toBeVisible();
   await expect(logged.getByRole("button", { name: "Edit" })).toBeVisible();
-  await expect(logged.getByRole("button", { name: "Undo" })).toHaveCount(0, { timeout: 7_000 });
-  await expect(logged.getByRole("button", { name: "Edit" })).toBeVisible();
+  await page.waitForTimeout(6_000); // past the old 5 s window
+  await expect(logged.getByRole("button", { name: "Undo" })).toBeVisible();
   await page.locator('[data-tab="today"]').click();
   await expect(page.locator("#screen")).toContainText(/turkey sandwich/i);
   // A second meal, undone in time, leaves Today alone.
@@ -61,6 +63,8 @@ test("telling the coach a meal logs it: Logged line, Undo for 5 s then only Edit
   await send(page, "I just ate a protein bar");
   const second = chat(page).locator(".logged").last();
   await expect(second.getByRole("button", { name: "Undo" })).toBeVisible({ timeout: 15_000 });
+  await expect(chat(page).locator(".logged").first().getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await expect(chat(page).locator(".logged").first().getByRole("button", { name: "Edit" })).toBeVisible();
   await second.getByRole("button", { name: "Undo" }).click();
   await expect(chat(page).locator(".logged").last()).toContainText(/Removed/);
   await page.locator('[data-tab="today"]').click();

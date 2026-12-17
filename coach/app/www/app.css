@@ -2221,3 +2221,74 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* Coding: a tall sheet leaves a strip of the screen behind it; soften that page so no half-cut greeting or card text reads above the sheet's edge */
 .sheet::before{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 @media (prefers-reduced-transparency:reduce){.sheet::before{-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* 54 (Design, Dec 17, Coding's v2 screens: nobody types nutrition numbers). The amount and portion rows match the rest of the sheet.
+   A. "Portion" is a field label like Name and Time (it was body size). */
+.sheet p.field-label{font-size:var(--t-footnote);font-weight:500;color:var(--ink-2);margin:var(--s4) 0 6px}
+/* B. Portion steps: fractions stay compact, "As logged" gets the room it needs; all on one line at 375. */
+.sheet .seg.portion button{flex:1 1 auto;padding:6px 2px;font-variant-numeric:tabular-nums}
+.sheet .seg.portion button[data-k="1"]{flex:1.7 1 auto}
+/* C. Edit meal: "How much you had" sits under its label, left-aligned like every other field (it floated centred). */
+.sheet .amount.edit-amount{justify-content:flex-start;margin-top:0}
+.sheet .amount.edit-amount input{text-align:left}
+/* D. From your label / barcode: a gap between the unit switch and the big amount (they nearly touched). */
+.sheet .seg+.amount,.sheet .seg+label.amount{margin-top:var(--s3)}
+
+/* 55 (Design, Dec 17, his note via Coding: the batch's new pieces "feel cheap" next to the glass cards).
+   One material for all of them: groups sit on the sheet like the Log a meal list (surface, hairline rows, card glass over the sea);
+   choices are the app's segmented control (track + raised thumb), never full-width grey and black bars. */
+/* A. Units sheet and the setup lb/kg switch: real segmented controls, one row each. */
+.sheet .seg.units-set,.seg.wunit{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;flex-wrap:nowrap;gap:0;padding:2px;border-radius:12px;background:var(--fill);margin:6px 0 var(--s3)}
+.seg.wunit{max-width:180px}
+.sheet .seg.units-set button,.seg.wunit button{width:auto;min-height:40px;border-radius:10px;background:none;color:var(--ink);font-weight:500;font-size:var(--t-subhead);padding:6px 4px;white-space:nowrap}
+.sheet .seg.units-set button[aria-checked=true],.seg.wunit button[aria-checked=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+@media (prefers-color-scheme:dark){.sheet .seg.units-set button[aria-checked=true],.seg.wunit button[aria-checked=true]{background:#636366}}
+.sheet .seg.units-set button[aria-checked=true],.seg.wunit button[aria-checked=true]{--press-bg:var(--surface)}
+@media (prefers-color-scheme:dark){.sheet .seg.units-set button[aria-checked=true],.seg.wunit button[aria-checked=true]{--press-bg:#636366}}
+html.sea-on .seg.wunit{background:color-mix(in srgb,var(--fill) 100%,transparent)}
+/* B. Food search results: a grouped list like Log a meal, with hairlines and a chevron column. */
+.food-list{list-style:none;margin:var(--s3) 0;padding:0;background:var(--surface);border-radius:var(--r-lg);overflow:hidden}
+.food-list li+li{border-top:.5px solid var(--sep)}
+.food-list .food-row{padding:10px var(--s4);min-height:60px;--press-bg:var(--surface-press);--press-scale:.98}
+.food-list .food-row b{font-weight:600}
+.food-list .food-row .chev,.food-list .food-row>svg{color:var(--ink-3);flex:none}
+/* C. Week with Pro: the outer box is card glass like the plan cards under it; day chips are quiet glass, the shot day stays solid. */
+.nu-week{background:var(--surface);box-shadow:0 0 0 .5px var(--sep)}
+.nu-week .strip div{background:color-mix(in srgb,var(--fill) 70%,transparent)}
+/* D. Weigh-ins rows: same row height and hairline as the other lists on Progress. */
+.shot-list li+li{border-top-color:var(--sep)}
+/* Coding, iPhone pass Dec 16 (findings 3 and 5). 3: the app is not a page of text: a long press or drag selects
+   nothing and shows no Copy / Proofread bar, except in fields and in Coach messages (people copy those). */
+html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable],.bubble{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* 5: once the page scrolls, the strip under the clock gets the same frosted material as the tab bar, so titles,
+   dates and chat bubbles never sit on the status bar. Hidden at the top, where the sky or title owns that space. */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:var(--safe-top);z-index:12;pointer-events:none;opacity:0;
+  background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
+  box-shadow:0 .5px 0 var(--material-edge);transition:opacity var(--d-base,200ms) var(--ease-out,ease-out)}
+html.scrolled body::before{opacity:1}
+@media (prefers-reduced-transparency:reduce){body::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* Finding 9: the setup question's fieldset rule (.source, margins s5/s4) also hit the meal row's "Photo · AI" label
+   and opened a gap under it; and the tip was cut at two lines. The label sits tight and the tip shows whole. */
+.meal .source{margin:2px 0 0;border:0;padding:0}
+.meal .tip{display:block;-webkit-line-clamp:unset;overflow:visible}
+/* ---------- Night on every tab (his note, Dec 16 8 PM): html[data-night] is set from the Today sky's phase.
+   The Today tab icon becomes a moon, and the coach's sun (tab icon, presence, You card) becomes the same
+   pale crescent as the Today header, without the warm glow. ---------- */
+.night-only{display:none}
+html[data-night] .night-only{display:inline-block}
+html[data-night] .day-only{display:none}
+html[data-night] .presence{background:linear-gradient(155deg,#B4A9C4 0%,#8C7F9E 100%);box-shadow:none;animation:none;
+  -webkit-mask:radial-gradient(circle at 72% 32%,transparent 40%,#000 42%);mask:radial-gradient(circle at 72% 32%,transparent 40%,#000 42%)}
+html[data-night] .presence.thinking{animation:breathe-moon 1.6s ease-in-out infinite}
+@keyframes breathe-moon{50%{transform:scale(1.04);opacity:.85}}
+html[data-night] .you-hero::after{background:linear-gradient(155deg,#B4A9C4 0%,#8C7F9E 100%);box-shadow:none;opacity:.55;
+  -webkit-mask:radial-gradient(circle at 30% 70%,transparent 40%,#000 42%);mask:radial-gradient(circle at 30% 70%,transparent 40%,#000 42%)}
+@media (prefers-color-scheme:dark){
+  html[data-night] .presence{background:linear-gradient(155deg,#FBF1DE,#E9D9BC)}
+  html[data-night] .you-hero::after{background:linear-gradient(155deg,#FBF1DE,#E9D9BC);opacity:.35}}
+#i-moonmark .mm0{stop-color:#B4A9C4}#i-moonmark .mm1{stop-color:#8C7F9E}
+@media (prefers-color-scheme:dark){#i-moonmark .mm0{stop-color:#FBF1DE}#i-moonmark .mm1{stop-color:#E2D0AE}}
+/* iPhone finding 13: in dark mode "Delete meal" was red text on a dark red fill and read poorly. Dark mode
+   keeps the red text but puts it on the neutral fill, a lighter red for contrast. */
+@media (prefers-color-scheme:dark){button.danger{background:var(--fill);color:#FF8A84}}
