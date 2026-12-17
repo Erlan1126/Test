@@ -2328,3 +2328,8 @@ html.sea-on .panel .pw-cta::before,html.tab-art .panel .pw-cta::before{height:28
 .coach-top.compact{position:relative}
 .coach-top.compact .newchat{position:absolute;right:0;top:calc(var(--s3) - 7px);margin:0;padding:0;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink-2)}
 .coach-top.compact .newchat .i{width:19px;height:19px}
+
+/* 59 (Design, Dec 17). New chat on Coach: the same light glass circle as the day arrows on Today (white 48 % in light,
+   12 % in dark) instead of the warm grey fill, which read as a flat grey dot on the sky. Icon in full ink. Size and place unchanged. */
+html.sea-on .coach-top.compact .newchat{background-color:rgba(255,255,255,.48);color:var(--ink)}
+@media (prefers-color-scheme:dark){html.sea-on .coach-top.compact .newchat{background-color:rgba(255,255,255,.12)}}
