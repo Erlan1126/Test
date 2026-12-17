@@ -253,7 +253,8 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ---------- product analytics: named steps only, sent to our own server (api/events), no third parties ----------
+// ---------- product analytics: named steps only, sent to our own server (api/events). With "Share usage stats" on
+// (You, AI and privacy; default on) the server passes them on to PostHog; off, they stay on our server only. ----------
 // No health values, meal names or text ever go in an event. anon_id is a random id made on this phone.
 const evq = [];
 let anonId = null;
@@ -273,7 +274,7 @@ async function flushEvents() {
     await fetch(CFG.api + "/events", {
       method: "POST", keepalive: true,
       headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
-      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), events }),
+      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), share: state.prefs?.shareStats !== false, events }),
     });
   } catch { /* analytics never gets in the way */ }
 }
@@ -1168,12 +1169,35 @@ let scrolledOn = false;
 addEventListener("scroll", () => { const on = window.scrollY > 6; if (on !== scrolledOn) { scrolledOn = on; document.documentElement.classList.toggle("scrolled", on); } }, { passive: true });
 
 // ---------- tabs ----------
+/** Crash reports (Platform, Dec 17), only in the iPhone app and only while "Share usage stats" is on. Errors only:
+ *  no replay, no tracing, no user, no breadcrumbs, no request bodies, no query strings, no app state. */
+let sentryOn = false;
+const noQuery = (u) => String(u || "").split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, "/:id");
+function crashReports(on) {
+  const S = window.Sentry;
+  if (!S || DEMO || !Cap?.isNativePlatform?.() || !CFG.sentryDsn) return;
+  if (on && !sentryOn) {
+    sentryOn = true;
+    S.init({
+      dsn: CFG.sentryDsn, release: `sately@${CFG.version || "dev"}+${CFG.build || "0"}`, environment: "app",
+      sendDefaultPii: false, tracesSampleRate: 0, maxBreadcrumbs: 30,
+      integrations: (all) => all.filter((i) => !["Breadcrumbs", "BrowserSession"].includes(i.name)),
+      beforeSend: (e) => {
+        delete e.request; delete e.user; delete e.extra;
+        if (e.contexts) e.contexts = { os: e.contexts.os, device: e.contexts.device, app: e.contexts.app };
+        for (const ex of e.exception?.values || []) for (const f of ex.stacktrace?.frames || []) f.filename = noQuery(f.filename);
+        return e;
+      },
+    });
+  } else if (!on && sentryOn) { sentryOn = false; S.close(); }
+}
 /** Night everywhere, not just on Today (his note, Dec 16 8 PM: Today showed the moon while the Coach and
  *  Progress tabs still showed the sun). Same phase as the Today sky, from the real sunset when known. */
 function markNight() { const n = skyBand({ sun: todaySun() }).tod === "night"; document.documentElement.toggleAttribute("data-night", n); }
 function render() {
   $("#tabs").hidden = false;
   markNight();
+  if (state.prefs) crashReports(state.prefs.shareStats !== false);
   if (state.uid && state.prefs && !state.prefs.firstOpen) savePrefs({ firstOpen: Date.now() });
   fabShow();
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
@@ -2771,7 +2795,7 @@ function sendFeedback(screenName) {
     btn.disabled = true; btn.textContent = "Sending…";
     try {
       await api("/feedback", { body: { kind: "feedback", text: text.value.trim(), screen: screenName || state.tab, build: appBuild(), ...(shot ? { image: shot } : {}) } });
-      closeSheet(); notify("SUCCESS"); toast("Thanks. Your feedback was sent.", "check");
+      track("feedback_sent"); closeSheet(); notify("SUCCESS"); toast("Thanks. Your feedback was sent.", "check");
     } catch (e) { panel.querySelector("#fb-err").textContent = e.message; btn.disabled = false; btn.textContent = "Send"; }
   };
 }
@@ -3481,11 +3505,13 @@ function healthSheet() {
 function aiSheet() {
   const panel = openSheet(`<h1>AI and privacy</h1><div class="card">
       <label class="toggle"><span>Use AI for meal checks and Coach</span><input type="checkbox" id="aiok" ${state.prefs.aiOk ? "checked" : ""}><i></i></label>
+      <label class="toggle"><span>Share usage stats<small>Which screens are used and crash reports, to fix and improve Sately. Never your meals, weight or health data.</small></span><input type="checkbox" id="share" ${state.prefs.shareStats !== false ? "checked" : ""}><i></i></label>
       </div>${aiWhatList()}
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
       <button id="clearchat">${ic("message")}<span class="grow1">Clear AI coach conversation</span></button></div>`, "Close", { bar: true });
   panel.querySelector("#aiok").onchange = async (e) => { select(); await savePrefs({ aiOk: e.target.checked }); const sent = await syncConsent(e.target.checked); toast(e.target.checked ? "AI is on." : sent ? "AI is off. Nothing is sent to the AI." : "AI is off on this phone. Sately will tell the server when you're back online."); };
+  panel.querySelector("#share").onchange = async (e) => { select(); await savePrefs({ shareStats: e.target.checked }); crashReports(e.target.checked); toast(e.target.checked ? "Thanks. Usage stats are on." : "Usage stats are off."); };
   panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(); closeSheet(true); toast("Coach conversation cleared", "check"); });
 }
 function accountSheet() {
