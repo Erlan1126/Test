@@ -18,7 +18,9 @@ const Body = z.object({
   kind: z.enum(["meal", "label"]).default("meal"),
   // One-tap foods with known label values: no AI, and no free check used.
   client_id: z.string().optional(),
-  quick: z.object({ name: z.string().trim().min(1).max(80), protein_g: z.number().min(0).max(300), fiber_g: z.number().min(0).max(100), calories: z.number().int().min(0).max(5000) }).optional(),
+  quick: z.object({ name: z.string().trim().min(1).max(80), protein_g: z.number().min(0).max(300), fiber_g: z.number().min(0).max(100), calories: z.number().int().min(0).max(5000),
+    // Optional extras (item 33). Left out = not given; older apps never send them.
+    carbs_g: z.number().min(0).max(500).nullable().optional(), fat_g: z.number().min(0).max(300).nullable().optional(), sugar_g: z.number().min(0).max(300).nullable().optional() }).optional(),
   // Where a no-AI meal came from, shown in small grey on the meal (spec 16): one-tap food, a usual, barcode or typed numbers.
   source: z.enum(["quick", "usual", "barcode", "entered", "label", "search"]).default("quick"),
 }).refine((b) => b.image || b.text || b.quick, "Add a photo or describe the meal.");
@@ -32,9 +34,9 @@ export const POST = handle(async (req) => {
     const k = b.quick;
     // Same client_id again (a retry whose first answer was lost): return the meal already saved.
     const [row] = await q<{ id: string }>(
-      `insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source, client_id) values ($1,$2,$3,$4,$5,$6,'',$8,$7)
+      `insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source, client_id, carbs_g, fat_g, sugar_g) values ($1,$2,$3,$4,$5,$6,'',$8,$7,$9,$10,$11)
        on conflict (user_id, client_id) where client_id is not null do update set client_id = excluded.client_id returning id`,
-      [u.id, b.day, k.name, k.protein_g, k.fiber_g, k.calories, clientId(b.client_id), b.source]);
+      [u.id, b.day, k.name, k.protein_g, k.fiber_g, k.calories, clientId(b.client_id), b.source, k.carbs_g ?? null, k.fat_g ?? null, k.sugar_g ?? null]);
     return { id: row.id, ...k, tip: "", source: b.source };
   }
   await requireAiConsent(u.id);

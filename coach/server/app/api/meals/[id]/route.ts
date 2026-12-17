@@ -6,6 +6,10 @@ import { handle, preflight, body, isId } from "@/lib/http.ts";
 const Edit = z.object({
   name: z.string().trim().min(1).max(80),
   protein_g: z.number().min(0).max(300), fiber_g: z.number().min(0).max(100), calories: z.number().int().min(0).max(5000),
+  // Items 32 + 33, optional so the apps already in people's hands keep working. Left out = unchanged; null = clear.
+  carbs_g: z.number().min(0).max(500).nullable().optional(), fat_g: z.number().min(0).max(300).nullable().optional(), sugar_g: z.number().min(0).max(300).nullable().optional(),
+  // When they ate it, as an ISO time. It must stay within two days of the meal's date: the time moves, not the day.
+  at: z.string().datetime({ offset: true }).optional(),
 });
 
 export const OPTIONS = preflight;
@@ -15,7 +19,13 @@ export const PUT = handle(async (req, ctx) => {
   const { id } = await ctx.params;
   if (!isId(id)) throw new HttpError(404, "Meal not found.");
   const b = await body(req, Edit);
-  const rows = await q("update meals set name=$3, protein_g=$4, fiber_g=$5, calories=$6 where id = $1 and user_id = $2 returning id", [id, u.id, b.name, b.protein_g, b.fiber_g, b.calories]);
+  const sets = ["name=$3", "protein_g=$4", "fiber_g=$5", "calories=$6"];
+  const args: unknown[] = [id, u.id, b.name, b.protein_g, b.fiber_g, b.calories];
+  const add = (col: string, v: unknown) => { args.push(v); sets.push(`${col}=$${args.length}`); };
+  for (const k of ["carbs_g", "fat_g", "sugar_g"] as const) if (b[k] !== undefined) add(k, b[k]);
+  let near = "";
+  if (b.at) { add("eaten_at", b.at); near = ` and abs(extract(epoch from ($${args.length}::timestamptz - day::timestamp))) < 172800`; }
+  const rows = await q(`update meals set ${sets.join(", ")} where id = $1 and user_id = $2${near} returning id`, args);
   if (!rows.length) throw new HttpError(404, "Meal not found.");
 });
 export const DELETE = handle(async (_req, ctx) => {
