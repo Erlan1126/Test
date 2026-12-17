@@ -2221,3 +2221,15 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* Coding: a tall sheet leaves a strip of the screen behind it; soften that page so no half-cut greeting or card text reads above the sheet's edge */
 .sheet::before{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 @media (prefers-reduced-transparency:reduce){.sheet::before{-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* 54 (Design, Dec 17, Coding's v2 screens: nobody types nutrition numbers). The amount and portion rows match the rest of the sheet.
+   A. "Portion" is a field label like Name and Time (it was body size). */
+.sheet p.field-label{font-size:var(--t-footnote);font-weight:500;color:var(--ink-2);margin:var(--s4) 0 6px}
+/* B. Portion steps: fractions stay compact, "As logged" gets the room it needs; all on one line at 375. */
+.sheet .seg.portion button{flex:1 1 auto;padding:6px 2px;font-variant-numeric:tabular-nums}
+.sheet .seg.portion button[data-k="1"]{flex:1.7 1 auto}
+/* C. Edit meal: "How much you had" sits under its label, left-aligned like every other field (it floated centred). */
+.sheet .amount.edit-amount{justify-content:flex-start;margin-top:0}
+.sheet .amount.edit-amount input{text-align:left}
+/* D. From your label / barcode: a gap between the unit switch and the big amount (they nearly touched). */
+.sheet .seg+.amount,.sheet .seg+label.amount{margin-top:var(--s3)}
