@@ -2218,3 +2218,6 @@ input:not([type=search]):focus,select:focus,textarea:focus,
 .sheet input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
 /* D. Number fields: no stepper arrows (iOS never draws them; desktop previews did). */
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+/* Coding: a tall sheet leaves a strip of the screen behind it; soften that page so no half-cut greeting or card text reads above the sheet's edge */
+.sheet::before{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@media (prefers-reduced-transparency:reduce){.sheet::before{-webkit-backdrop-filter:none;backdrop-filter:none}}
