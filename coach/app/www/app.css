@@ -2323,7 +2323,8 @@ html.scrolled body::before{visibility:visible;transition:opacity var(--d-base,20
 html.sea-on .panel:has(.pw-cta),html.tab-art .panel:has(.pw-cta){background:var(--surface)!important}
 html.sea-on .panel .pw-cta::before,html.tab-art .panel .pw-cta::before{height:28px}
 
-/* 58 (Coding, Dec 17). New chat: a quiet round button at the right of the compact Coach header (his ask: "reset the AI chat"). */
+/* 58 (Coding, Dec 17). New chat: a quiet round button at the right of the compact Coach header (his ask: "reset the AI chat").
+   The 44 px button is centred on the 30 px header row (sun, title, AI tag): top = row top - 7 px. */
 .coach-top.compact{position:relative}
-.coach-top.compact .newchat{position:absolute;right:0;top:50%;transform:translateY(-50%);width:44px;height:44px;min-width:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink-2)}
+.coach-top.compact .newchat{position:absolute;right:0;top:calc(var(--s3) - 7px);margin:0;padding:0;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;display:grid;place-items:center;color:var(--ink-2)}
 .coach-top.compact .newchat .i{width:19px;height:19px}
