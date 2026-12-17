@@ -4,6 +4,78 @@ Every venture's AI team, run by the [AI team standard](../playbooks/ai-team-stan
 
 Last updated: Dec 13 2026 (weekly retro, [retros/2026-12-13.md](retros/2026-12-13.md)).
 
+## Org chart (set Dec 16 2026)
+
+The Big Terminal is the brain of Erlan & Co. It runs the eight steps and controls two teams, and every product gets its own crew. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
+
+```
+                      Alejandro (owner, final say)
+                                 |
+                     Big Terminal HQ (the brain)
+   Chief of staff | Strategy and Ideas | Operations | Audit and Quality | Finance | Knowledge
+                                 |
+        down: rulebook, playbooks, gates, budget and usage caps, his notes
+        up:   numbers, lessons, issues, anything that needs his OK
+                                 |
+               +-----------------+-----------------+
+               |                                   |
+          Media Channel                         Software Channel
+      (channels and socials)               (apps and games)
+   Walter & Bruce (training ground)    Sately (main goal)
+   App launch socials                  Orvessa AI (queued)
+   Gary (cut Dec 14)                   Skyrise, Lumen Rush, Buildaroo (paused)
+```
+
+Names picked by Alejandro on Dec 16 2026: Media Channel and Software Channel.
+
+### Big Terminal HQ
+
+HQ is a new home for functions that mostly run already. It builds no product. It sets the standard, holds the money and the memory, and connects the two teams.
+
+| HQ role | What it does | Run by | Status |
+| --- | --- | --- | --- |
+| Chief of staff | Talks with Alejandro, turns each ask into a job for the right team, routes his notes to that team's lessons file, reports at milestones | Coordinator (project chat) | Running |
+| Strategy and Ideas | Weekly scan of trends, app stores and real pain points; scores ideas on demand, cost and mission fit; brings him the top 3 with sources; runs the demand test on a picked idea | Idea team | Proposed, starts on his word |
+| Operations | Daily ops check (9:14 AM ET, read-only), schedules, weekly usage budget | Thread "Run a daily check that nothing has stalled" | Running |
+| Audit and Quality | Sunday audit and pre-release audit, the release-gate standard, Codex second review, real-iPhone pass after every TestFlight build | Auditor ([ai-audit](../playbooks/ai-audit/SKILL.md)), QA, Codex | Running |
+| Finance | Spend ledger, monthly cap ($100 until Jan 12 2027), Sately ad budget ($1,000 a month from Jan 12, at most $30 of ads per paying user), AI spend caps ($25 a day, $180 a month) | Growth and Platform ledgers today | Running inside the teams; one HQ ledger is proposed |
+| Knowledge | Company rulebook ([KNOWLEDGE.md](KNOWLEDGE.md)), playbooks, weekly promotion of lessons Held >= 3, one lesson a week turned into an automated check | Sunday retro | Running |
+
+### The two channels
+
+| Team | Goal | Products | Crew | Status |
+| --- | --- | --- | --- | --- |
+| Media Channel | Lift a channel from the ground up and earn as many views, likes and as much interaction as possible. What it learns becomes the playbook for every app launch's socials | Walter & Bruce (training ground) | Research, Script, Visuals, Production, QA, Growth | Fully automatic, 2 episodes a day |
+| Media Channel | | Gary | None | Cut Dec 14 2026; channel left up, lessons kept |
+| Software Channel | Turn picked ideas into apps and games that are premium, tested and ready for the store | Sately | Coding, Design, QA, Platform & AI, Growth | At the release gate; launch Jan 12 2027 |
+| Software Channel | | Orvessa AI | Forms after Sately launches (reuses the Sately stack) | Queued next |
+| Software Channel | | Skyrise, Lumen Rush, Buildaroo (Big Bruce Studios) | None while paused | Paused Dec 10 2026 |
+
+**Experience flow (his words, Dec 16).** Small projects are practice: a channel, a game or an experiment runs, it teaches lessons, the brain keeps the ones that hold as rules, and every other team starts from those rules.
+
+**Five ways the channels feed the brain (his OK, Dec 16).**
+
+| Upgrade | What it means | Status |
+|---|---|---|
+| Lanes inside each channel | Each channel is split into lanes by subject (Media: history stories; Software: health, work tools). Each lane keeps its own playbook, and what works in one lane gets tried in the others. | Agreed |
+| Listening team per channel | Reads comments, reviews and messages every week and turns what people ask for into ideas for Strategy and Ideas. | Proposed, not running yet |
+| Media tests Software ideas | Before anything is built, the media audience checks demand with a poll, a short video or a waitlist link. | Agreed |
+| One experiment library | Every test result is stored by lane (openings, titles, pricing, onboarding), so a new lane starts with proven moves. | Agreed |
+| Rival watch per lane | Each week: what the top competitors changed and what worked for them. | Proposed, not running yet |
+
+**The one number per channel (Dec 16).** Media Channel: shares and follows per 1,000 views. Software Channel: paying users and trial-to-paid. If a channel's number does not move in a week, the team changes something that week.
+
+**Next channels (roadmap he agreed, Dec 16).**
+
+| Channel | What | When | Gate |
+|---|---|---|---|
+| Services Channel | Done-for-you work for businesses (Orvessa fits here) | About Feb 2027 | After the Sately launch |
+| Learning Channel | Teaching what the company has proven | About Apr to May 2027 | Sately paying users plus a Media growth result worth teaching |
+| Product Channel | Physical products | Long run | The channels above pay for it |
+
+
+**Links.** Down from HQ: the rulebook and playbooks, gates G0 to G4, budget and usage caps, Alejandro's notes. Up to HQ: each team's number, new lesson rows, issues, and anything that needs his OK. Every idea and product moves through the same eight steps: idea team, his pick, demand test, build crew, release gate, launch and grow, run and measure, Sunday audit and retro.
+
 ## Active
 
 ### Sately (Erlan & Co., main goal until about Jan 10 2027)
@@ -40,7 +112,7 @@ Last updated: Dec 13 2026 (weekly retro, [retros/2026-12-13.md](retros/2026-12-1
 | QA | Escapes: problems found after upload | Dec 12: 7 finals (EP118-124 ending cross-fade; EP119/120/123 transitions) |
 | Growth | Follows per 1,000 views | not measured as of Dec 13 (vidIQ credits 0 until Jan 10; needs `stats-pull.js` on the Mac) |
 
-### Gary (experiment through Jan 31 2027)
+### Gary (cut Dec 14 2026; kept here for its lessons)
 
 - **Lead:** the Gary episode thread (playbook: the `gary-episode` account skill).
 - **Roles:** Build makes and posts; Review = a fresh pass on the script and final before posting.
