@@ -105,8 +105,10 @@ function drawBand(tab, tod) {
     hz = hb.bottom + scrollY + 16;
     // the sun sits beside the heading's last line, at least 44 px clear of every line it shares a height with
     let lines = []; if (h) { const rg = document.createRange(); rg.selectNodeContents(h); lines = [...rg.getClientRects()]; }
-    const sy = hb.bottom - 22, x = Math.min(W - 30, Math.max(W * 0.84, ...lines.filter((l) => l.bottom > sy - 18 && l.top < sy + 18).map((l) => l.right + 44)));
-    sun = { x, y: sy + scrollY, r: 15 };
+    const sy = hb.bottom - 22, want = Math.max(W * 0.84, ...lines.filter((l) => l.bottom > sy - 18 && l.top < sy + 18).map((l) => l.right + 44));
+    // QA Dec 17: on narrow phones there is no room beside the last line, so the sun rises above the heading instead,
+    // at the right edge and 12 pt clear of the title's top (never clamped onto the text).
+    sun = want <= W - 30 ? { x: want, y: sy + scrollY, r: 15 } : { x: W - 34, y: (hb.top ?? hb.bottom - 40) - 15 - 12 + scrollY, r: 15 };
   }
   const Hb = pageH();
   const sug = document.querySelector(".suggest"), msgs = [...document.querySelectorAll(".chat > *")], last = msgs[msgs.length - 1];

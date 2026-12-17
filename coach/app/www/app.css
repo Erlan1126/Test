@@ -2314,3 +2314,9 @@ html[data-night] .you-hero::after{background:linear-gradient(155deg,#B4A9C4 0%,#
    hide it when the page is at the top so older iPhones don't pay for a blur nobody sees. */
 body::before{visibility:hidden;transition:opacity var(--d-base,200ms) var(--ease-out,ease-out),visibility 0s linear var(--d-base,200ms)}
 html.scrolled body::before{visibility:visible;transition:opacity var(--d-base,200ms) var(--ease-out,ease-out),visibility 0s}
+
+/* 57 (Design, Dec 17, QA 3x check on SE). The Pro footer met a slightly greyer glass sheet, so its edge read as a hard
+   line over a half-cut row. The paywall sheet is the one sheet that is solid (like the App Store's own price sheets):
+   panel and footer are the same surface, and rows fade out over 28 px above the footer instead of being cut. */
+html.sea-on .panel:has(.pw-cta),html.tab-art .panel:has(.pw-cta){background:var(--surface)!important}
+html.sea-on .panel .pw-cta::before,html.tab-art .panel .pw-cta::before{height:28px}
