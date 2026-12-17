@@ -2847,7 +2847,7 @@ function levelChart(shots, medication) {
     <path class="line" d="${path(todayI, n)}" stroke-dasharray="3 5" opacity=".5"/>
     ${shotXs.map((x) => `<circle cx="${x}" cy="${h - 10}" r="3" style="fill:var(--ink-2)"/>`).join("")}
     <line class="goal-line" x1="${X(todayI)}" x2="${X(todayI)}" y1="4" y2="${h - 16}"/>
-    <text x="${X(todayI)}" y="${h - 1}" text-anchor="middle" class="lbl">Today</text></svg>`;
+    <text x="${X(todayI) + 6}" y="${h - 1}" text-anchor="start" class="lbl">Today</text></svg>`;
 }
 
 /** 28 protein-goal cells, Monday-aligned rows, ending with this week. */
@@ -2860,7 +2860,7 @@ function consistencyGrid(days, goal) {
     const cls = p >= goal ? "hit" : p > 0 ? "some" : "";
     return `<div class="${cls}${day === now ? " today" : ""}" role="img" aria-label="${shortDate(day)}: ${p >= goal ? "goal reached" : p > 0 ? `${Math.round(p)} g` : "nothing logged"}"></div>`;
   }).join("");
-  return `<div class="grid28" role="group" aria-label="Protein goal, last 4 weeks">${cells}</div><div class="grid28-x" aria-hidden="true">${"MTWTFSS".split("").map((l) => `<span>${l}</span>`).join("")}</div>`;
+  return `<div class="grid28" role="group" aria-label="Protein goal, last 4 weeks">${cells}</div><div class="grid28-x" aria-hidden="true">${"MTWTFSS".split("").map((l) => `<span>${l}</span>`).join("")}</div><div class="grid28-key" aria-hidden="true"><span><i></i>Nothing logged</span><span><i class="some"></i>Some protein</span><span><i class="hit"></i>Goal reached</span></div>`;
 }
 
 async function progress() {
@@ -2943,7 +2943,7 @@ async function progress() {
       <ul>${week.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
     ${days.some((d) => d.day >= addDays(localDay(), -6) && d.protein_g >= g.protein) ? `<div class="actions"><button class="ghost" id="share-week">${ic("share", "sm")}Share my week</button></div>` : ""}
     ${fewDays ? "" : `<div class="card"><div class="weekhead"><b>Protein, last ${last14.length} days</b><span class="small muted">Goal on ${hit} of ${last14.length} days</span></div>
-      <div class="bars" role="img" aria-label="Protein goal reached on ${hit} of the last ${last14.length} days">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%"></div>`).join("")}<span class="goal-line" style="bottom:${Math.round((g.protein / max) * 100)}%"></span></div>
+      <div class="bars" role="img" aria-label="Protein goal reached on ${hit} of the last ${last14.length} days">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%"></div>`).join("")}<span class="goal-line" data-label="${Math.round(g.protein)} g" aria-hidden="true" style="bottom:${Math.round((g.protein / max) * 100)}%"></span></div>
       <div class="bars-x" aria-hidden="true">${last14.map((d) => `<span class="${d.day === localDay() ? "now" : ""}">${+d.day.slice(8)}</span>`).join("")}</div></div>
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
       ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
