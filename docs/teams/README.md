@@ -19,14 +19,14 @@ The Big Terminal is the brain of Erlan & Co. It runs the eight steps and control
                                  |
                +-----------------+-----------------+
                |                                   |
-          Media Channel                         Product Channel
+          Media Channel                         Software Channel
       (channels and socials)               (apps and games)
    Walter & Bruce (training ground)    Sately (main goal)
    App launch socials                  Orvessa AI (queued)
    Gary (cut Dec 14)                   Skyrise, Lumen Rush, Buildaroo (paused)
 ```
 
-Names picked by Alejandro on Dec 16 2026: Media Channel and Product Channel.
+Names picked by Alejandro on Dec 16 2026: Media Channel and Software Channel.
 
 ### Big Terminal HQ
 
@@ -47,9 +47,9 @@ HQ is a new home for functions that mostly run already. It builds no product. It
 | --- | --- | --- | --- | --- |
 | Media Channel | Lift a channel from the ground up and earn as many views, likes and as much interaction as possible. What it learns becomes the playbook for every app launch's socials | Walter & Bruce (training ground) | Research, Script, Visuals, Production, QA, Growth | Fully automatic, 2 episodes a day |
 | Media Channel | | Gary | None | Cut Dec 14 2026; channel left up, lessons kept |
-| Product Channel | Turn picked ideas into apps and games that are premium, tested and ready for the store | Sately | Coding, Design, QA, Platform & AI, Growth | At the release gate; launch Jan 12 2027 |
-| Product Channel | | Orvessa AI | Forms after Sately launches (reuses the Sately stack) | Queued next |
-| Product Channel | | Skyrise, Lumen Rush, Buildaroo (Big Bruce Studios) | None while paused | Paused Dec 10 2026 |
+| Software Channel | Turn picked ideas into apps and games that are premium, tested and ready for the store | Sately | Coding, Design, QA, Platform & AI, Growth | At the release gate; launch Jan 12 2027 |
+| Software Channel | | Orvessa AI | Forms after Sately launches (reuses the Sately stack) | Queued next |
+| Software Channel | | Skyrise, Lumen Rush, Buildaroo (Big Bruce Studios) | None while paused | Paused Dec 10 2026 |
 
 **Experience flow (his words, Dec 16).** Small projects are practice: a channel, a game or an experiment runs, it teaches lessons, the brain keeps the ones that hold as rules, and every other team starts from those rules.
 
