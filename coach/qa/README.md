@@ -35,6 +35,15 @@ starts the full gate on that commit. QA reviews the changed images before the ne
 The approved screenshots are always made on GitHub's runner. A local run draws fonts slightly
 differently, so locally only the layout and accessibility lines of a screens failure count.
 
+## After every TestFlight build: real-phone pass (his rule, Dec 17)
+
+Before Alejandro is told a build is ready, the build gets a pass on a real iPhone. The coordinator
+starts a Remote Control session on his Mac (approved folder `/Users/erlanrios/WalterBruceUploader`)
+that drives iPhone Mirroring with computer use, so QA tells the coordinator as soon as the build
+lands. It is the first pass, not his. The report goes to `/mnt/project-files/FINDINGS.md`. Rules: no
+purchases and no settings changes, undo any test data it adds, keep screenshots lean. HIGH findings
+are fixed (or he decides) before the build is called ready.
+
 ## For the Coding team
 
 `e2e/ui.ts` is the map of every control the journeys use, found by its visible or spoken name. If a
