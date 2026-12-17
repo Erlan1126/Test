@@ -53,6 +53,27 @@ HQ is a new home for functions that mostly run already. It builds no product. It
 
 **Experience flow (his words, Dec 16).** Small projects are practice: a channel, a game or an experiment runs, it teaches lessons, the brain keeps the ones that hold as rules, and every other team starts from those rules.
 
+**Five ways the channels feed the brain (his OK, Dec 16).**
+
+| Upgrade | What it means | Status |
+|---|---|---|
+| Lanes inside each channel | Each channel is split into lanes by subject (Media: history stories; Software: health, work tools). Each lane keeps its own playbook, and what works in one lane gets tried in the others. | Agreed |
+| Listening team per channel | Reads comments, reviews and messages every week and turns what people ask for into ideas for Strategy and Ideas. | Proposed, not running yet |
+| Media tests Software ideas | Before anything is built, the media audience checks demand with a poll, a short video or a waitlist link. | Agreed |
+| One experiment library | Every test result is stored by lane (openings, titles, pricing, onboarding), so a new lane starts with proven moves. | Agreed |
+| Rival watch per lane | Each week: what the top competitors changed and what worked for them. | Proposed, not running yet |
+
+**The one number per channel (Dec 16).** Media Channel: shares and follows per 1,000 views. Software Channel: paying users and trial-to-paid. If a channel's number does not move in a week, the team changes something that week.
+
+**Next channels (roadmap he agreed, Dec 16).**
+
+| Channel | What | When | Gate |
+|---|---|---|---|
+| Services Channel | Done-for-you work for businesses (Orvessa fits here) | About Feb 2027 | After the Sately launch |
+| Learning Channel | Teaching what the company has proven | About Apr to May 2027 | Sately paying users plus a Media growth result worth teaching |
+| Product Channel | Physical products | Long run | The channels above pay for it |
+
+
 **Links.** Down from HQ: the rulebook and playbooks, gates G0 to G4, budget and usage caps, Alejandro's notes. Up to HQ: each team's number, new lesson rows, issues, and anything that needs his OK. Every idea and product moves through the same eight steps: idea team, his pick, demand test, build crew, release gate, launch and grow, run and measure, Sunday audit and retro.
 
 ## Active
