@@ -20,7 +20,7 @@ const animatedProps = (p: Page) => p.evaluate(() => {
   }
   return [...out];
 });
-const OK_PROPS = new Set(["transform", "opacity", "translate", "scale", "rotate"]);
+const OK_PROPS = new Set(["transform", "opacity", "translate", "scale", "rotate", "visibility"]); // visibility: a 0 s on/off step after a fade (status strip), no layout or paint cost
 // Sample animated properties every 30 ms while `run` happens.
 async function propsDuring(page: Page, run: () => Promise<unknown>) {
   const seen = new Set<string>(); let on = true;

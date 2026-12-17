@@ -2240,7 +2240,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 /* A. Units sheet and the setup lb/kg switch: real segmented controls, one row each. */
 .sheet .seg.units-set,.seg.wunit{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;flex-wrap:nowrap;gap:0;padding:2px;border-radius:12px;background:var(--fill);margin:6px 0 var(--s3)}
 .seg.wunit{max-width:180px}
-.sheet .seg.units-set button,.seg.wunit button{width:auto;min-height:40px;border-radius:10px;background:none;color:var(--ink);font-weight:500;font-size:var(--t-subhead);padding:6px 4px;white-space:nowrap}
+.sheet .seg.units-set button,.seg.wunit button{width:auto;min-height:44px;border-radius:10px;background:none;color:var(--ink);font-weight:500;font-size:var(--t-subhead);padding:6px 4px;white-space:nowrap}
 .sheet .seg.units-set button[aria-checked=true],.seg.wunit button[aria-checked=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
 @media (prefers-color-scheme:dark){.sheet .seg.units-set button[aria-checked=true],.seg.wunit button[aria-checked=true]{background:#636366}}
 .sheet .seg.units-set button[aria-checked=true],.seg.wunit button[aria-checked=true]{--press-bg:var(--surface)}
