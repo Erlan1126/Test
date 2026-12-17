@@ -1431,7 +1431,8 @@ async function today(opts) {
     protein: t.protein_g, goal: g.protein, perMeal: proteinPerMeal(g.protein), mealsCount: meals.length, strengthWeek: strength, weekday: new Date().getDay(), hour: new Date().getHours(),
     skip: ["strength", ...(showList && !allDone ? [...(!steps[0].done ? ["first"] : []), ...(steps[1].id === "cl-shot" && !steps[1].done ? ["shot"] : [])] : [])] });
   const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Log strength"] };
-  const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}</p>${focus.act ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
+  const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}</p>${focus.act && focus.act !== "easy" ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
+  const easyUnderFocus = focus?.act === "easy"; // item 31: Easy protein is shown once, right under the focus that names it
   const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
   // Monday note (spec 11 §1): right after the focus card, while unseen or kept. Never replaces the focus card.
   const n = state.note, showNote = noteShows(n, isToday), noteFull = isPro(); // spec 18: a Pro user always sees the full note
@@ -1564,10 +1565,11 @@ async function today(opts) {
     <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}Your first meal goes here. Snap a photo, scan a barcode or tap an easy protein.</div>`}</div>
     ${!a.subscribed ? (({ text, pro }) => `<p class="quota">${text}${pro ? ` · <button class="link small" id="upgrade">See Pro</button>` : ""}</p>`)(quotaLine(a)) : ""}
     ${focusCard}
+    ${easyUnderFocus ? easy : ""}
     ${noteCard}
     ${swCard}
     ${day1 ? "" : checklist}
-    ${easy}
+    ${easyUnderFocus ? "" : easy}
     ${usualCard}
     ${goalsCard}
     ${doseCard}
