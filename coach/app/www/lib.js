@@ -493,7 +493,7 @@ export function healthImports({ samples = [], workouts = [], weightDays = [], st
 }
 
 // "Usuals": meals the person logs again and again, kept on the phone. Favorites first, then most recent.
-const bookKey = (name = "") => String(name).trim().toLowerCase().replace(/\s+/g, " ");
+export const bookKey = (name = "") => String(name).trim().toLowerCase().replace(/\s+/g, " ");
 export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60 } = {}) {
   const k = bookKey(m?.name);
   if (!k || EASY_PROTEIN.some((f) => bookKey(f.name) === k)) return book;
