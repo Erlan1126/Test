@@ -797,12 +797,15 @@ function firstMealWin(protein) {
 let proWait = null;
 function proWhenFree() {
   if (proDue == null || proWait || !$("#sheet").hidden) return;
-  const from = Date.now();
+  const from = Date.now(); let freeSince = 0;
   const step = () => {
     const t = $("#toast"), u = !t.hidden && t.querySelector(".undo");
     if (undoAt >= from) { proWait = null; proDue = null; savePrefs({ proAfterMeal: true }); return; }
     if (state.me?.access?.subscribed) { proWait = null; proDue = null; return; } // bought Pro meanwhile
-    if (!t.hidden || !$("#sheet").hidden) { proWait = setTimeout(step, 400); return; } // never over a sheet or a toast
+    if (!t.hidden || !$("#sheet").hidden) { freeSince = 0; proWait = setTimeout(step, 400); return; } // never over a sheet or a toast
+    // Free for a full second first: a sheet just closed may be about to show its own toast (CI sweep, Dec 17).
+    if (!freeSince) freeSince = Date.now();
+    if (Date.now() - freeSince < 1000) { proWait = setTimeout(step, 400); return; }
     proWait = null; const g = proDue; proDue = null;
     showPaywall(false, 1, "", { firstMeal: g });
   };
