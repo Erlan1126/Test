@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main className="wrap">
       <h1>{BRAND} privacy policy</h1>
-      <p className="muted">Last updated December 14, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 17, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>What we keep</h2>
       <ul>
         <li>Your email, a scrambled (hashed) password and the name you enter.</li>
@@ -15,7 +15,9 @@ export default function Privacy() {
       <h2>Meal checks and meal ideas</h2>
       <p>To check a meal or suggest what to eat, the photo or words you choose are sent to our AI provider (Anthropic) with what the answer needs: your goals, today's meals and side effects, your food preferences, your first name, your medicine's name and where you are in your shot week. Photos are thrown away after the meal is read. We never store your photos. Anthropic does not use this data to train its models.</p>
       <h2>How the app is used</h2>
-      <p>To make the app better we count steps like opening the app, finishing setup, seeing the subscription screen and logging a meal. These counts go only to our own server, tied to a random ID made on your phone (and to your account once you sign in). They never include what you ate, your weight, your medicine or anything you type, and we use no outside analytics or advertising company.</p>
+      <p>To make the app better we count steps like opening the app, finishing setup, seeing the subscription screen, logging a meal and buying a plan. These counts are tied to a random ID made on your phone (and to your account ID once you sign in). They never include what you ate, your weight, your medicine, your photos or anything you type. Our server keeps them, and passes the same counts to PostHog, our product analytics provider, so we can see where people get stuck. PostHog receives no IP address or location from us, and we do not use it for advertising. You can turn off "Share usage stats" in Settings, and then the counts stay on our server only.</p>
+      <p>When something breaks, the app and our server send an error report to Sentry, our crash reporting provider: what failed, where in the code, the app version and the phone model. Reports never include your meals, photos, coach messages, health numbers, email or name.</p>
+      <p>When you scan a barcode or search for a food that Open Food Facts doesn't know, the barcode or the words you typed are looked up in the U.S. Department of Agriculture's FoodData Central database. Nothing about you is sent with them.</p>
       <p>For each AI request we also keep its size, cost, speed and whether it worked, so we can keep the service fast and affordable. Not the photo or the words.</p>
       <p>These usage counts and AI request records are deleted after 13 months, or right away when you delete your account.</p>
       <h2>Barcode lookups</h2>
@@ -37,7 +39,7 @@ export default function Privacy() {
       <h2>Your data, your copy</h2>
       <p>You can export your last three months as a spreadsheet, or share a summary with your doctor, from the Progress tab at no cost.</p>
       <h2>What we never do</h2>
-      <p>We do not sell your data, show ads, or share your health logs with anyone. We use no tracking or advertising SDKs in the app.</p>
+      <p>We do not sell your data, show ads, or share your health logs with anyone. We use no advertising or cross-app tracking in the app, and we never use your data to track you across other companies' apps or websites.</p>
       <h2>Subscriptions</h2>
       <p>Apple handles payment. RevenueCat tells us whether your subscription is active, using a random user ID. We never see your card.</p>
       <h2>Password reset emails</h2>
