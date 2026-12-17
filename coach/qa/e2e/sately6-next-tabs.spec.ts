@@ -34,7 +34,7 @@ test("the + button opens the Log meal menu first, never the camera", async ({ ap
   await page.locator("#fab-log").click();
   await expect(page.locator("#sheet")).toBeVisible({ timeout: 800 });
   expect(Date.now() - t0).toBeLessThan(800);
-  for (const label of ["Take a photo", "Choose from library", "Describe a meal", "Scan a barcode", "Enter numbers"])
+  for (const label of ["Take a photo", "Choose from library", "Describe a meal", "Scan a barcode", "Search foods", "Scan a label"])
     await expect(page.locator("#sheet").getByText(label, { exact: true })).toBeVisible();
 });
 

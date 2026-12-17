@@ -161,7 +161,7 @@ for (const [width, scheme, big] of RUNS) {
     await open("Today > Log meal", () => UI.addMeal(page).click());
     await open("Today > AI consent", async () => { await UI.addMeal(page).click(); await UI.takePhoto(page).click(); await expect(sh.locator("#aiyes")).toBeVisible(); });
     await open("Today > Photo meal result", async () => { await UI.addMeal(page).click(); await UI.takePhoto(page).click(); if (await sh.locator("#aiyes").isVisible().catch(() => false)) await sh.locator("#aiyes").click(); await expect(sh).toContainText(/salmon/i, { timeout: 15000 }); });
-    await open("Today > Enter numbers", async () => { await UI.addMeal(page).click(); await sh.locator("#num").click(); await expect(sh.locator("#nf")).toBeVisible(); });
+    await open("Today > Search foods", async () => { await UI.addMeal(page).click(); await sh.locator("#find").click(); await expect(sh.locator("#fq")).toBeVisible(); });
     await barcode("0000000000024");
     await open("Today > Barcode result", async () => { await UI.addMeal(page).click(); await UI.scanBarcode(page).click(); await expect(sh).toContainText(/peanut/i, { timeout: 8000 }); });
     await barcode("0000000000099");

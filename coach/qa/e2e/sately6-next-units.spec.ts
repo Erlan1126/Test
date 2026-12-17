@@ -1,6 +1,7 @@
 // Next update items 27 and 28 (his notes Dec 16: "it just lets me put servings", like MyFitnessPal, and his Nestlé
 // hot chocolate wasn't found). The barcode sheet takes servings or a weighed or measured amount, remembered per
-// barcode; a miss tries the other UPC/EAN form and offers "Enter from the label", saved under that barcode.
+// barcode; a miss tries the other UPC/EAN form and offers a nutrition label photo (read as printed, never typed:
+// his Dec 17 rule), saved under that barcode.
 import { test, expect, signUpAndSetup } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
@@ -51,7 +52,7 @@ test("a drink can be measured in ml, fl oz or cups, and 1 cup of a 325 ml shake 
   await expect.poll(async () => parseFloat((await protein(page).textContent()) || "0")).toBeCloseTo((perServing * 240) / 325, 0);
 });
 
-test("a barcode the database doesn't know: the other code form is tried, then Enter from the label saves it for next time", async ({ app: page }) => {
+test("a barcode the database doesn't know: the other code form is tried, then a label photo saves it for next time", async ({ app: page }) => {
   await signUpAndSetup(page);
   const asked: string[] = [];
   page.on("request", (r) => { const m = /openfoodfacts\.org\/api\/v2\/product\/(\d+)/.exec(r.url()); if (m) asked.push(m[1]); });
@@ -61,12 +62,11 @@ test("a barcode the database doesn't know: the other code form is tried, then En
   expect(asked, "the 12-digit UPC and its 13-digit EAN form").toEqual(["123456789012", "0123456789012"]);
   await expect(s.locator("#typeit"), "describing it is still offered").toBeVisible();
   await s.locator("#labelit").click();
+  await UI.allowAi(page).click();
   const f = sheet(page);
-  await expect(f.getByRole("heading", { name: /enter from the label/i })).toBeVisible();
-  await f.locator("#nn").fill("Hot cocoa mix");
-  await f.locator("#np").fill("2");
-  await f.locator("#nc").fill("90");
-  await f.getByRole("button", { name: /^save$/i }).click();
+  await expect(f.getByRole("heading", { name: /from your label/i })).toBeVisible({ timeout: 10000 });
+  await f.locator("#pname").fill("Hot cocoa mix");
+  await f.locator("#log").click();
   await expect(page.locator("#sheet")).toBeHidden();
   await scan(page, "123456789012");
   await expect(sheet(page)).toContainText(/hot cocoa mix/i, { timeout: 8000 });

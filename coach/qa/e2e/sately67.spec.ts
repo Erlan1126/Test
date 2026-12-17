@@ -113,23 +113,6 @@ test("the toast is one row, 'Protein shake · +45 g' with Undo, and Undo restore
   await expect(page.locator("#meals")).not.toContainText(/protein shake/i);
 });
 
-test("Enter numbers: a wrong value keeps what you typed, marks the field and says why next to it", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
-  await UI.addMeal(page).click();
-  await sheet(page).locator("#num").click();
-  await sheet(page).locator("#nn").fill("Steak");
-  await sheet(page).locator("#np").fill("400");
-  await sheet(page).getByRole("button", { name: /^save$/i }).click();
-  await expect(sheet(page).locator(".field-err")).toHaveText(/Up to 300 g\./);
-  await expect(sheet(page).locator("#np")).toHaveValue("400");
-  await expect(sheet(page).locator("#np")).toHaveAttribute("aria-invalid", "true");
-  const described = await sheet(page).locator("#np").getAttribute("aria-describedby");
-  expect(described && (await sheet(page).locator(`#${described}`).count())).toBeTruthy(); // VoiceOver reads the reason
-  await sheet(page).locator("#np").fill("40");
-  await expect(sheet(page).locator(".field-err")).toHaveCount(0);
-  await expect(sheet(page).locator("#np")).not.toHaveAttribute("aria-invalid", "true");
-});
-
 test.describe("Reduce Motion", () => {
   test.use({ reducedMotion: "reduce" });
   test("feedback stays, movement goes: the ring jumps to the new total and the toast still shows", async ({ app: page }) => {

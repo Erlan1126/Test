@@ -46,7 +46,7 @@ test("typed food search: results show, one opens the amount sheet, and it logs a
   await expect(page.locator("#screen .meal").first()).toContainText(/food search/i);
 });
 
-test("food search without the server's key: says so and offers the barcode and the label, never a dead end", async ({ app: page, problems }) => {
+test("food search without the server's key: says so and offers the barcode and a label photo, never a dead end", async ({ app: page, problems }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await page.route("**/api/food/search?**", (r) => r.fulfill({ status: 503, json: { error: "Food search isn't available right now.", code: "food_lookup_off" } }));
   await openSearch(page);
@@ -54,8 +54,8 @@ test("food search without the server's key: says so and offers the barcode and t
   await s.locator("#fq").fill("hot cocoa");
   await expect(s).toContainText(/isn't available right now/i);
   await expect(s.locator("#f-bar")).toBeVisible();
-  await s.locator("#f-num").click();
-  await expect(sheet(page).getByRole("heading", { name: /enter/i })).toBeVisible();
+  await s.locator("#f-lab").click();
+  await expect(sheet(page).getByRole("heading", { name: /before sately reads your food/i })).toBeVisible();
   problems.serverErrors.length = 0; problems.errors.splice(0); // the 503 was ours
 });
 
@@ -64,5 +64,5 @@ test("words that match nothing say so, with the label as the way on", async ({ a
   await openSearch(page);
   await sheet(page).locator("#fq").fill("qa nothing matches this");
   await expect(sheet(page)).toContainText(/nothing found/i);
-  await expect(sheet(page).locator("#f-num")).toBeVisible();
+  await expect(sheet(page).locator("#f-lab")).toBeVisible();
 });

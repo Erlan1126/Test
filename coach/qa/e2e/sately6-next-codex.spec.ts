@@ -57,7 +57,7 @@ test("C6: metric shows waist in centimeters and stores inches", async ({ app: pa
   await expect(page.locator(`#weigh-ins [data-wday="${dayStr(1)}"]`)).toContainText("100 kg · waist 100 cm");
 });
 
-test("C5: a photo meal fixed by hand drops the AI's first range", async ({ app: page }) => {
+test("C5: a photo meal's amount changed by hand drops the AI's first range", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await page.locator("#fab-log").click();
   await sheet(page).getByRole("button", { name: /take a photo/i }).click();
@@ -66,10 +66,10 @@ test("C5: a photo meal fixed by hand drops the AI's first range", async ({ app: 
   await sheet(page).getByRole("button", { name: /^done$/i }).click();
   await expect(page.locator("#meals")).toContainText(/32 to 45 g protein/);
   await page.locator("#meals [data-meal]").first().click();
-  await sheet(page).locator("#mp").fill("50");
+  await sheet(page).locator('.portion [data-k="1.5"]').click();
   await sheet(page).getByRole("button", { name: /^save$/i }).click();
   await expect(sheet(page)).toBeHidden();
-  await expect(page.locator("#meals")).toContainText(/50 g protein/);
+  await expect(page.locator("#meals")).toContainText(/57 g protein/);
   await expect(page.locator("#meals")).not.toContainText(/32 to 45/);
 });
 

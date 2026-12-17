@@ -91,13 +91,13 @@ test.describe("logging food", () => {
     await UI.typeMeal(page).click();
     await expect(UI.mealText(page)).toBeVisible();
     await UI.closeSheet(page).click();
-    // Edit the numbers and see them after a relaunch.
+    // Change the amount (numbers are never typed: his Dec 17 rule) and see it after a relaunch.
     await UI.editMeal(page, /two eggs/).click();
-    await page.getByLabel(/protein (g|\(g\))/i).fill("40");
+    await UI.sheet(page).locator('.portion [data-k="1.25"]').click();
     await UI.sheet(page).getByRole("button", { name: /^save$/i }).click();
     await expect(UI.sheet(page)).toBeHidden(); // the PUT finishes before the sheet closes; reloading earlier aborts it
     await page.reload();
-    await expect(UI.mealsList(page)).toContainText("40 g protein");
+    await expect(UI.mealsList(page)).toContainText("39 g protein"); // 31 g × 1¼
     // Delete it.
     await UI.editMeal(page, /two eggs/).click();
     await UI.deleteMeal(page).click();

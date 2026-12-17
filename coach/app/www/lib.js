@@ -584,6 +584,17 @@ export function offServings(p, amount, unit = "serving") {
   return f.per === "100 g" ? qty / 100 : qty / info.unitSize;
 }
 
+// A nutrition label read from a photo (server kind "label", numbers copied as printed, null when unreadable),
+// shaped like an Open Food Facts product so the same amount sheet logs it by servings, grams or ml.
+export function labelProduct(r) {
+  const nut = {};
+  const map = { protein_g: "proteins", fiber_g: "fiber", calories: "energy-kcal", fat_g: "fat", carbs_g: "carbohydrates", sugars_g: "sugars" };
+  for (const [k, o] of Object.entries(map)) if (r?.[k] != null && Number.isFinite(+r[k])) nut[`${o}_serving`] = +r[k];
+  if (r?.sodium_mg != null && Number.isFinite(+r.sodium_mg)) nut.sodium_serving = +r.sodium_mg / 1000;
+  const sq = +r?.serving_grams > 0 ? +r.serving_grams : undefined;
+  return { product_name: String(r?.name || "").slice(0, 80), serving_size: String(r?.serving_size || "").slice(0, 60), serving_quantity: sq, nutriments: nut, source: "label" };
+}
+
 // The rest of the label (fat, carbs, sugar, sodium), on the same serving basis offFood picked.
 export function offLabel(p, servings = 1) {
   if (!p) return null;

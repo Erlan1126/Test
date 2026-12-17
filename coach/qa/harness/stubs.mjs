@@ -43,6 +43,9 @@ function fakeClaude(body) {
     out = ate ? { reply: `Nice. I logged ${ate[4].replace(/[.!]+$/, "")}, about 25 g protein.`, action: "log", meal: { name: ate[4].replace(/[.!]+$/, "").slice(0, 60), protein_g: 25, fiber_g: 3, calories: 320 } }
       : /\blog\b/i.test(msg) ? { reply: "Happy to. About how big was it?", action: "ask", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } }
       : { reply: `You have about ${left} g protein to go today. Greek yogurt or a protein shake would close a good part of it.`, action: "none", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } };
+  } else if (schema.includes('"is_label"')) {
+    // A nutrition label photo: the per-serving numbers as printed (a hot cocoa mix, one envelope of 20 g).
+    out = { is_label: true, name: "", serving_size: "1 envelope (20g)", serving_grams: 20, calories: 80, protein_g: 1, fiber_g: 1, fat_g: 2, carbs_g: 15, sugars_g: 12, sodium_mg: 150 };
   } else if (schema.includes('"headline"')) {
     out = { headline: "Protein held steady on 5 of 7 days", win: "You logged meals every day, even on shot days.",
       watch: "Water dipped below goal after your shot.", focus: "Keep a water bottle next to you on shot day." };

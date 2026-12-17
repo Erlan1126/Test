@@ -170,12 +170,12 @@ test.describe("dictation denied", () => {
 // ---------- Logging honesty and sheets (spec 16 §3-§6) ----------
 const sheet = (p: Page) => p.locator("#sheet");
 
-test("Log a meal: every AI way carries the AI tag; barcode and Enter numbers don't", async ({ app: page }) => {
+test("Log a meal: every AI way carries the AI tag (label reading too); barcode and food search don't", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await page.locator("#fab-log").click();
-  await expect(sheet(page).locator("#num")).toBeVisible();
-  for (const id of ["#cam", "#lib", "#desc"]) await expect(sheet(page).locator(`${id} .ai-tag`), `${id} shows AI`).toHaveCount(1);
-  for (const id of ["#bar", "#num"]) await expect(sheet(page).locator(`${id} .ai-tag`), `${id} shows no AI`).toHaveCount(0);
+  await expect(sheet(page).locator("#lab")).toBeVisible();
+  for (const id of ["#cam", "#lib", "#desc", "#lab"]) await expect(sheet(page).locator(`${id} .ai-tag`), `${id} shows AI`).toHaveCount(1);
+  for (const id of ["#bar", "#find"]) await expect(sheet(page).locator(`${id} .ai-tag`), `${id} shows no AI`).toHaveCount(0);
   await expect(sheet(page)).toContainText(/AI gives an estimate/i);
 });
 
@@ -191,32 +191,6 @@ test("easy protein opens a portion step: 1½ logs 45 g, and Today shows it", asy
   await expect(sheet(page)).toBeHidden();
   await expect(page.locator("#meals")).toContainText(/protein shake/i);
   await expect(page.locator("#meals")).toContainText(/45 g protein/i);
-});
-
-test("Enter numbers above 80 g asks once (Log 95 g), Change goes back to protein, and a normal number doesn't ask", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
-  await page.locator("#fab-log").click();
-  await sheet(page).locator("#num").click();
-  await sheet(page).locator("#nn").fill("Steak dinner");
-  await sheet(page).locator("#np").fill("95");
-  await sheet(page).getByRole("button", { name: /^save$/i }).click();
-  await expect(sheet(page).locator("#err")).toContainText(/That's a lot for one meal\. Log 95 g\?/);
-  await sheet(page).getByRole("button", { name: "Change" }).click();
-  await expect(sheet(page).locator("#np")).toBeFocused();
-  await sheet(page).locator("#np").fill("42");
-  await expect(sheet(page).locator("#err")).toHaveText("");
-  await sheet(page).getByRole("button", { name: /^save$/i }).click();
-  await expect(sheet(page)).toBeHidden();
-  await expect(page.locator("#meals")).toContainText(/42 g protein/i);
-  // Second time with a big number: confirm logs it.
-  await page.locator("#fab-log").click();
-  await sheet(page).locator("#num").click();
-  await sheet(page).locator("#nn").fill("Big brunch");
-  await sheet(page).locator("#np").fill("95");
-  await sheet(page).getByRole("button", { name: /^save$/i }).click();
-  await sheet(page).getByRole("button", { name: "Log 95 g" }).click();
-  await expect(sheet(page)).toBeHidden();
-  await expect(page.locator("#meals")).toContainText(/95 g protein/i);
 });
 
 test("unsaved edits ask before closing: Keep editing keeps them, Discard drops them, Save never asks", async ({ app: page }) => {
