@@ -19,14 +19,14 @@ The Big Terminal is the brain of Erlan & Co. It runs the eight steps and control
                                  |
                +-----------------+-----------------+
                |                                   |
-          Media Team                         Product Team
+          Media Channel                         Product Channel
       (channels and socials)               (apps and games)
    Walter & Bruce (training ground)    Sately (main goal)
    App launch socials                  Orvessa AI (queued)
    Gary (cut Dec 14)                   Skyrise, Lumen Rush, Buildaroo (paused)
 ```
 
-Names picked by Alejandro on Dec 16 2026: Media Team and Product Team.
+Names picked by Alejandro on Dec 16 2026: Media Channel and Product Channel.
 
 ### Big Terminal HQ
 
@@ -41,15 +41,15 @@ HQ is a new home for functions that mostly run already. It builds no product. It
 | Finance | Spend ledger, monthly cap ($100 until Jan 12 2027), Sately ad budget ($1,000 a month from Jan 12, at most $30 of ads per paying user), AI spend caps ($25 a day, $180 a month) | Growth and Platform ledgers today | Running inside the teams; one HQ ledger is proposed |
 | Knowledge | Company rulebook ([KNOWLEDGE.md](KNOWLEDGE.md)), playbooks, weekly promotion of lessons Held >= 3, one lesson a week turned into an automated check | Sunday retro | Running |
 
-### The two teams
+### The two channels
 
 | Team | Goal | Products | Crew | Status |
 | --- | --- | --- | --- | --- |
-| Media Team | Lift a channel from the ground up and earn as many views, likes and as much interaction as possible. What it learns becomes the playbook for every app launch's socials | Walter & Bruce (training ground) | Research, Script, Visuals, Production, QA, Growth | Fully automatic, 2 episodes a day |
-| Media Team | | Gary | None | Cut Dec 14 2026; channel left up, lessons kept |
-| Product Team | Turn picked ideas into apps and games that are premium, tested and ready for the store | Sately | Coding, Design, QA, Platform & AI, Growth | At the release gate; launch Jan 12 2027 |
-| Product Team | | Orvessa AI | Forms after Sately launches (reuses the Sately stack) | Queued next |
-| Product Team | | Skyrise, Lumen Rush, Buildaroo (Big Bruce Studios) | None while paused | Paused Dec 10 2026 |
+| Media Channel | Lift a channel from the ground up and earn as many views, likes and as much interaction as possible. What it learns becomes the playbook for every app launch's socials | Walter & Bruce (training ground) | Research, Script, Visuals, Production, QA, Growth | Fully automatic, 2 episodes a day |
+| Media Channel | | Gary | None | Cut Dec 14 2026; channel left up, lessons kept |
+| Product Channel | Turn picked ideas into apps and games that are premium, tested and ready for the store | Sately | Coding, Design, QA, Platform & AI, Growth | At the release gate; launch Jan 12 2027 |
+| Product Channel | | Orvessa AI | Forms after Sately launches (reuses the Sately stack) | Queued next |
+| Product Channel | | Skyrise, Lumen Rush, Buildaroo (Big Bruce Studios) | None while paused | Paused Dec 10 2026 |
 
 **Experience flow (his words, Dec 16).** Small projects are practice: a channel, a game or an experiment runs, it teaches lessons, the brain keeps the ones that hold as rules, and every other team starts from those rules.
 
