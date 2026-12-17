@@ -2257,3 +2257,38 @@ html.sea-on .seg.wunit{background:color-mix(in srgb,var(--fill) 100%,transparent
 .nu-week .strip div{background:color-mix(in srgb,var(--fill) 70%,transparent)}
 /* D. Weigh-ins rows: same row height and hairline as the other lists on Progress. */
 .shot-list li+li{border-top-color:var(--sep)}
+/* Coding, iPhone pass Dec 16 (findings 3 and 5). 3: the app is not a page of text: a long press or drag selects
+   nothing and shows no Copy / Proofread bar, except in fields and in Coach messages (people copy those). */
+html{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable],.bubble{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* 5: once the page scrolls, the strip under the clock gets the same frosted material as the tab bar, so titles,
+   dates and chat bubbles never sit on the status bar. Hidden at the top, where the sky or title owns that space. */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:var(--safe-top);z-index:12;pointer-events:none;opacity:0;
+  background:var(--material);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);
+  box-shadow:0 .5px 0 var(--material-edge);transition:opacity var(--d-base,200ms) var(--ease-out,ease-out)}
+html.scrolled body::before{opacity:1}
+@media (prefers-reduced-transparency:reduce){body::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* Finding 9: the setup question's fieldset rule (.source, margins s5/s4) also hit the meal row's "Photo · AI" label
+   and opened a gap under it; and the tip was cut at two lines. The label sits tight and the tip shows whole. */
+.meal .source{margin:2px 0 0;border:0;padding:0}
+.meal .tip{display:block;-webkit-line-clamp:unset;overflow:visible}
+/* ---------- Night on every tab (his note, Dec 16 8 PM): html[data-night] is set from the Today sky's phase.
+   The Today tab icon becomes a moon, and the coach's sun (tab icon, presence, You card) becomes the same
+   pale crescent as the Today header, without the warm glow. ---------- */
+.night-only{display:none}
+html[data-night] .night-only{display:inline-block}
+html[data-night] .day-only{display:none}
+html[data-night] .presence{background:linear-gradient(155deg,#B4A9C4 0%,#8C7F9E 100%);box-shadow:none;animation:none;
+  -webkit-mask:radial-gradient(circle at 72% 32%,transparent 40%,#000 42%);mask:radial-gradient(circle at 72% 32%,transparent 40%,#000 42%)}
+html[data-night] .presence.thinking{animation:breathe-moon 1.6s ease-in-out infinite}
+@keyframes breathe-moon{50%{transform:scale(1.04);opacity:.85}}
+html[data-night] .you-hero::after{background:linear-gradient(155deg,#B4A9C4 0%,#8C7F9E 100%);box-shadow:none;opacity:.55;
+  -webkit-mask:radial-gradient(circle at 30% 70%,transparent 40%,#000 42%);mask:radial-gradient(circle at 30% 70%,transparent 40%,#000 42%)}
+@media (prefers-color-scheme:dark){
+  html[data-night] .presence{background:linear-gradient(155deg,#FBF1DE,#E9D9BC)}
+  html[data-night] .you-hero::after{background:linear-gradient(155deg,#FBF1DE,#E9D9BC);opacity:.35}}
+#i-moonmark .mm0{stop-color:#B4A9C4}#i-moonmark .mm1{stop-color:#8C7F9E}
+@media (prefers-color-scheme:dark){#i-moonmark .mm0{stop-color:#FBF1DE}#i-moonmark .mm1{stop-color:#E2D0AE}}
+/* iPhone finding 13: in dark mode "Delete meal" was red text on a dark red fill and read poorly. Dark mode
+   keeps the red text but puts it on the neutral fill, a lighter red for contrast. */
+@media (prefers-color-scheme:dark){button.danger{background:var(--fill);color:#FF8A84}}

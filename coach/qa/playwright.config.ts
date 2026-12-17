@@ -37,6 +37,11 @@ export default defineConfig({
     { name: "sweep", testMatch: /sweep/, use: phone("se", "light") },
     // App Store screenshots, 6.9" (1320 x 2868), on demand (QA_STORE_SHOTS=1). Writes coach/store/screenshots.
     ...(process.env.QA_STORE_SHOTS ? [{ name: "store-shots", testMatch: /store-shots/, use: { ...phone("max", "light"), deviceScaleFactor: 3 } }] : []),
+    // Pictures for his OK (L60), on demand (QA_PICTURES=1, on a Mac): real WebKit and the Apple system fonts,
+    // so glass, blur and SF type look like the iPhone. Linux Chromium draws them flatter ("feels cheap", Dec 16).
+    ...(process.env.QA_PICTURES ? (["light", "dark"] as const).map((c) => ({
+      name: `pictures-${c}`, testMatch: /pictures/, use: { ...phone("std", c), browserName: "webkit" as const, deviceScaleFactor: 3 },
+    })) : []),
     ...(["se", "std", "max"] as const).flatMap((s) => (["light", "dark"] as const).map((c) => ({
       name: `screens-${s}-${c}`, testMatch: /screens/, use: phone(s, c),
     }))),

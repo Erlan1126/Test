@@ -161,9 +161,9 @@ test("usuals: remember, star, order, cap", () => {
 import { offFood } from "../www/lib.js";
 test("Open Food Facts product to numbers", () => {
   const yog = { product_name: "Greek Yogurt", brands: "Fage, Total", serving_size: "170 g", serving_quantity: 170, nutriments: { proteins_100g: 10.3, fiber_100g: 0, "energy-kcal_100g": 54 } };
-  assert.deepEqual(offFood(yog), { name: "Fage Greek Yogurt", per: "1 serving (170 g)", missing: [], protein_g: 17.5, fiber_g: 0, calories: 92 });
+  assert.deepEqual(offFood(yog), { name: "Fage Greek Yogurt", per: "1 serving · 170 g", missing: [], protein_g: 17.5, fiber_g: 0, calories: 92 });
   const bar = { product_name: "Protein bar", serving_size: "1 bar (60 g)", nutriments: { proteins_serving: 20, fiber_serving: 9, "energy-kcal_serving": 200 } };
-  assert.deepEqual(offFood(bar, 2), { name: "Protein bar", per: "1 serving (1 bar (60 g))", missing: [], protein_g: 40, fiber_g: 18, calories: 400 });
+  assert.deepEqual(offFood(bar, 2), { name: "Protein bar", per: "1 serving · 1 bar, 60 g", missing: [], protein_g: 40, fiber_g: 18, calories: 400 });
   // Codex audit 12: serving kcal plus protein only per 100 g must still give protein.
   const mix = { product_name: "Jerky", serving_quantity: 50, nutriments: { "energy-kcal_serving": 120, proteins_100g: 20 } };
   const m = offFood(mix);
@@ -239,4 +239,15 @@ test("inline icon sprite in index.html matches icons.svg", async () => {
   const ids = new Set([...svg.matchAll(/id="i-([a-z-]+)"/g)].map((m) => m[1]));
   for (const m of app.matchAll(/(?:ic|anchor|listRow\("\w+",)\s*\(?"([a-z-]+)"/g)) assert.ok(ids.has(m[1]), `icon ${m[1]} is not in icons.svg`);
   for (const m of html.matchAll(/href="#i-([a-z-]+)"/g)) assert.ok(ids.has(m[1]), `icon ${m[1]} is not in icons.svg`);
+});
+
+test("serving sizes never show brackets inside brackets", async () => {
+  const { servingText, offFood } = await import("../www/lib.js");
+  assert.equal(servingText("1 bottle (414 ml)"), "1 bottle, 414 ml");
+  assert.equal(servingText("1 envelope (20g)"), "1 envelope, 20 g");
+  assert.equal(servingText("11 fl oz (325 ml)"), "11 fl oz, 325 ml");
+  assert.equal(servingText("30g"), "30 g");
+  const f = offFood({ product_name: "Shake", serving_size: "1 bottle (414 ml)", nutriments: { proteins_serving: 30 } });
+  assert.equal(f.per, "1 serving · 1 bottle, 414 ml");
+  assert.ok(!/\(.*\(/.test(f.per));
 });

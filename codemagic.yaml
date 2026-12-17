@@ -87,6 +87,9 @@ workflows:
           agvtool new-version -all $N
           # The app sends this with feedback, so we know which build a note is about.
           echo "window.APP_CONFIG.build = \"$N\";" >> App/public/config.js
+          # iPhone finding 15: the You tab shows "Version 1.1.0 (build N)" to match TestFlight reports to builds.
+          V=$(grep -m1 "MARKETING_VERSION" App.xcodeproj/project.pbxproj | sed -E 's/.*= *([^;]+);.*/\1/')
+          echo "window.APP_CONFIG.version = \"$V\";" >> App/public/config.js
       - name: Build the app
         script: |
           xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App" || {

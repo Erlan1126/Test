@@ -530,6 +530,11 @@ export function offName(p) {
   const out = [b2, prod].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
   return (out ? out[0].toUpperCase() + out.slice(1) : "").slice(0, 80) || "Scanned food";
 }
+/** A label's serving size without brackets inside brackets (QA + Design, Dec 17): "1 bottle (414 ml)" reads
+ *  "1 bottle, 414 ml" and "1 envelope (20g)" reads "1 envelope, 20 g". */
+export function servingText(t) {
+  return String(t || "").replace(/\s*\(([^()]*)\)/g, ", $1").replace(/(\d)\s*(g|mg|ml|oz|kg|l)\b/gi, "$1 $2").replace(/\s+/g, " ").replace(/^,\s*|,\s*$/g, "").trim();
+}
 // Open Food Facts product → numbers for one serving (or 100 g when the label has no serving size).
 export function offFood(p, servings = 1) {
   if (!p) return null;
@@ -543,7 +548,7 @@ export function offFood(p, servings = 1) {
   if (!hasServing && !has100) return { name, per: null };
   // Per serving when the label gives one, else per 100 g. Each nutrient picks its own source.
   const bySrv = hasServing || (sq && has100);
-  const per = bySrv ? (p.serving_size ? `1 serving (${p.serving_size})` : sq ? `1 serving (${sq} g)` : "1 serving") : "100 g";
+  const per = bySrv ? (p.serving_size ? `1 serving · ${servingText(p.serving_size)}` : sq ? `1 serving · ${sq} g` : "1 serving") : "100 g";
   const s = Math.max(0.01, Math.min(50, +servings || 1));
   const out = { name, per, missing: [] };
   for (const [field, k] of Object.entries(keys)) {
