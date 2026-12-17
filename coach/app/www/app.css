@@ -2187,6 +2187,7 @@ button.pill-btn{border:0;font:inherit;cursor:pointer;min-height:32px}
 
 /* Items 32 + 33 (Coding): the optional carbs/fat/sugar fold inside a sheet form; Design may restyle. */
 .sheet details.more.extras{margin:var(--s3) 0 0;padding:0 var(--s3);background:var(--surface-2,var(--surface))}
+.sheet details.more.extras[open]{padding-bottom:var(--s3)}
 .sheet details.more.extras summary{min-height:44px;gap:var(--s2)}
 .sheet details.more.extras summary .muted{margin-left:auto;font-weight:400}
 .sheet details.more.extras .row{margin-top:0}
