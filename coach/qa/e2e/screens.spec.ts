@@ -1,0 +1,100 @@
+// A tour of every main screen on each phone size, light and dark. On each screen: the "looks finished"
+// checks, accessibility, and a screenshot compared with the approved one (e2e/__screens__).
+// Approve new looks on purpose: `npx playwright test --project='screens-*' --update-snapshots`, then
+// review the changed images in the pull request.
+import { test, expect, signUpAndSetup, PASSWORD, email } from "./fixtures";
+import { UI } from "./ui";
+import { layoutIssues, a11yIssues, type Issue } from "./audit";
+test.use({ qa: { firstPro: true } }); // the tour photographs the first-meal Pro sheet (08)
+
+test.use({ reducedMotion: "reduce" });
+
+test("screen tour", async ({ app: page }, info) => {
+  test.setTimeout(150_000);
+  await page.clock.setFixedTime(new Date("2026-12-14T13:00:00-05:00"));
+  // The server stamps meals with the real time, and the ring names each meal by its time (Breakfast/Lunch/Snack/
+  // Dinner), so the label changed with the hour the gate ran (Dec 16: "Breakfast" vs "Snack"). Pin meal times to the
+  // tour's clock.
+  await page.route("**/api/day?*", async (r) => {
+    const res = await r.fetch(); const body = await res.json().catch(() => null);
+    if (body && Array.isArray(body.meals)) body.meals = body.meals.map((m: any, i: number) => ({ ...m, created_at: new Date(Date.parse("2026-12-14T12:30:00-05:00") + i * 60000).toISOString() }));
+    await r.fulfill({ response: res, json: body ?? undefined });
+  });
+  const report: Record<string, Issue[]> = {};
+  const shot = async (label: string) => {
+    await page.waitForTimeout(350); // let sheets finish sliding in
+    // And wait until every finite animation is done (the living scene loops forever, so skip those). An approval
+    // run once saved the plan sheet mid-slide, without its dimmed backdrop (Dec 16, 07-plan std-light).
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || (a.effect?.getTiming().iterations ?? 1) === Infinity), null, { timeout: 5000 }).catch(() => {});
+    // The scene art is drawn for the page height (scene.js sets html[data-scene-h] after each draw).
+    // Wait until it matches the page, so the sand and shoreline are where they will stay (flake fix, L48).
+    await page.waitForFunction(() => {
+      const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, innerHeight);
+      const d = document.documentElement.dataset.sceneH;
+      return d === undefined || Number(d) === h;
+    }, null, { timeout: 5000 });
+    const issues = [...(await layoutIssues(page)), ...(await a11yIssues(page))];
+    if (issues.length) report[label] = issues;
+    await expect.soft(page, `screenshot ${label}`).toHaveScreenshot(`${label}.png`, {
+      fullPage: true, mask: [page.getByText(/@example\.com/)],
+    });
+  };
+
+  await page.goto("/");
+  await expect(UI.getStarted(page)).toBeVisible();
+  await shot("01-welcome");
+  await UI.getStarted(page).click();
+  await shot("02-sign-up");
+  await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(email("screen")); await UI.passwordField(page).fill(PASSWORD);
+  await UI.createAccount(page).click();
+  await expect(UI.medicineSelect(page)).toBeVisible();
+  await shot("03-setup-medicine");
+  await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click();
+  await shot("04-setup-weight");
+  await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click();
+  await shot("05-setup-protein");
+  await UI.confirmProtein(page).click();
+  await expect(UI.remindersOn(page)).toBeVisible();
+  await shot("06-setup-reminders");
+  await UI.remindersOn(page).click();
+  // Next update item 7: no plan or paywall after setup any more; Pro opens after the first meal (08 below).
+  await expect(UI.sheet(page)).toBeHidden();
+  await shot("09-today-empty");
+
+  await UI.typeMeal(page).click();
+  await expect(UI.allowAi(page)).toBeVisible();
+  await shot("10-ai-consent");
+  await UI.allowAi(page).click();
+  await UI.mealText(page).fill("grilled chicken salad with chickpeas");
+  await UI.checkIt(page).click();
+  await expect(UI.sheet(page)).toContainText(/protein/i);
+  await shot("11-meal-result");
+  await UI.closeSheet(page).click();
+  await UI.addWater(page).click();
+  await expect(UI.mealsList(page)).toContainText(/chicken/i);
+  await page.waitForTimeout(2800); // let the "added" toast go
+  // Pro after the first meal, with his own week (it waits until no sheet or toast is up).
+  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 9000 });
+  await shot("08-pro-first-meal");
+  await page.locator("#sheet #pw-free").click();
+  await expect(UI.sheet(page)).toBeHidden();
+  await shot("12-today-with-meal");
+
+  await UI.addMeal(page).click();
+  await shot("13-add-meal");
+  await UI.closeSheet(page).click();
+  await UI.logShot(page).click();
+  await shot("14-log-shot");
+  await UI.closeSheet(page).click();
+
+  await UI.tabProgress(page).click();
+  await page.waitForLoadState("networkidle");
+  await shot("15-progress");
+  await UI.tabMe(page).click();
+  await shot("16-me");
+
+  await info.attach("screen-issues.json", { body: JSON.stringify(report, null, 2), contentType: "application/json" });
+  for (const [label, issues] of Object.entries(report)) {
+    expect.soft(issues.map((i) => `${i.rule}: ${i.detail}`), `${label} has problems`).toEqual([]);
+  }
+});

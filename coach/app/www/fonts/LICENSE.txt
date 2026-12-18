@@ -1,0 +1,1 @@
+Fraunces (fraunces.woff2) by Undercase Type, licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). Used for display text only (app.css section 47).

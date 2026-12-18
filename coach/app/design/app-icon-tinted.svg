@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><!-- Sately "Golden hour clear", tinted (greyscale) appearance --><defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="484" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#5A5A5A"/></linearGradient>
+<linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E6E6E6"/><stop offset="1" stop-color="#BDBDBD"/></linearGradient>
+<linearGradient id="bw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EDEDED"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<circle cx="512" cy="476" r="190" fill="url(#sun)"/>
+<rect y="484" width="1024" height="540" fill="#000000"/>
+<path d="M 200 494 H 824 A 312 312 0 0 1 200 494 Z" fill="url(#bw)"/>
+<rect x="200" y="504" width="624" height="6" fill="#9A9A9A" opacity=".4"/>
+<rect x="184" y="464" width="656" height="40" rx="20" fill="#FFFFFF"/>
+</svg>

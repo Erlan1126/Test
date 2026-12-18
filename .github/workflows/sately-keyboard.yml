@@ -1,0 +1,58 @@
+name: Sately keyboard check
+# 1.0.1 audit U8: the real app in the iOS Simulator with the real on-screen keyboard. Taps Save with the keyboard
+# open on Weigh in, Enter numbers and Edit plan; fails if the keyboard covers Save. Local server only.
+# Run by QA on a release candidate (dispatch) and on changes to the check itself.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-f6lwmj]
+    paths:
+      - coach/qa/iphone/keyboard.sh
+      - coach/qa/iphone/keyboard.py
+      - .github/workflows/sately-keyboard.yml
+permissions:
+  contents: read
+jobs:
+  keyboard:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TZ: America/New_York
+      QA_DATABASE_URL: postgres://postgres@127.0.0.1:5432/sately_qa
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Local Postgres (throwaway)
+        run: |
+          brew install postgresql@16 >/dev/null
+          PG=$(brew --prefix postgresql@16)/bin
+          $PG/initdb -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
+          $PG/pg_ctl -D "$RUNNER_TEMP/pg" -o "-p 5432 -k $RUNNER_TEMP" -l "$RUNNER_TEMP/pg.log" start
+          sleep 2; $PG/createdb -h 127.0.0.1 -U postgres sately_qa
+      - name: Install
+        run: |
+          (cd coach/server && npm ci --no-audit --no-fund)
+          (cd coach/qa && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund)
+          # idb_companion from facebook/idb's own release (brew refuses the untrusted facebook/fb tap).
+          URL=$(curl -sfL -H "authorization: Bearer ${{ github.token }}" https://api.github.com/repos/facebook/idb/releases/latest | python3 -c "import json,sys; print([a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('.tar.gz') and 'companion' in a['name']][0])")
+          echo "idb_companion from $URL"
+          mkdir -p "$RUNNER_TEMP/idbc" && curl -sfL "$URL" | tar -xz -C "$RUNNER_TEMP/idbc"
+          BIN=$(dirname "$(find "$RUNNER_TEMP/idbc" -name idb_companion -type f | head -1)")
+          chmod +x "$BIN/idb_companion"; echo "$BIN" >> "$GITHUB_PATH"; "$BIN/idb_companion" --version || true
+          python3 -m pip install --break-system-packages --quiet fb-idb pillow websocket-client
+          brew install ios-webkit-debug-proxy >/dev/null
+      - name: Start the stand-ins and the local server
+        working-directory: coach/qa
+        run: |
+          nohup node harness/stubs.mjs > "$RUNNER_TEMP/stubs.log" 2>&1 &
+          nohup node harness/server.mjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 120); do curl -sf -o /dev/null http://127.0.0.1:3100/privacy && break; sleep 3; done
+          curl -sf -o /dev/null http://127.0.0.1:3100/privacy || { tail -50 "$RUNNER_TEMP/server.log"; exit 1; }
+      - name: Build the app, sign in, check Save above the keyboard
+        timeout-minutes: 40
+        run: bash coach/qa/iphone/keyboard.sh
+      - name: Logs
+        if: failure()
+        run: tail -40 "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/stubs.log" || true

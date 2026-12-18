@@ -1,0 +1,118 @@
+// Who may use the AI: App Store subscribers (incl. the free-trial week, which the App Store runs),
+// plus a few free checks for brand-new users so they see it work before the paywall.
+// Subscriptions are read from RevenueCat, which handles App Store receipts for us.
+import { q } from "./db.ts";
+import type { CurrentUser } from "./auth.ts";
+
+export const ENTITLEMENT = "pro";
+const RECHECK_MS = 10 * 60 * 1000;
+export const RC_TIMEOUT_MS = 5000;
+
+export const subscriptionsEnabled = () => Boolean(process.env.REVENUECAT_SECRET_KEY);
+
+/** Pure: is a RevenueCat entitlement active right now? */
+export function entitlementActive(subscriber: unknown, now = Date.now()): boolean {
+  const ent = (subscriber as { subscriber?: { entitlements?: Record<string, { expires_date: string | null }> } })?.subscriber?.entitlements?.[ENTITLEMENT];
+  if (!ent) return false;
+  return ent.expires_date === null || Date.parse(ent.expires_date) > now;
+}
+
+async function fetchActive(userId: string): Promise<boolean> {
+  // REVENUECAT_API_URL is only set by the QA gate (coach/qa), which points it at a local stand-in.
+  const base = process.env.REVENUECAT_API_URL || "https://api.revenuecat.com";
+  const res = await fetch(`${base}/v1/subscribers/${encodeURIComponent(userId)}`, {
+    headers: { Authorization: `Bearer ${process.env.REVENUECAT_SECRET_KEY}` },
+    // A slow RevenueCat must not stall every AI request: after 5 s isSubscribed() falls back to the cached status.
+    signal: AbortSignal.timeout(RC_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`RevenueCat ${res.status}`);
+  return entitlementActive(await res.json());
+}
+
+/** Refreshes the cached status when it is stale (or when force is set, e.g. right after a purchase). */
+export async function isSubscribed(u: CurrentUser, force = false): Promise<boolean> {
+  if (u.reviewAccess) return true; // the App Review account (lib/review.ts)
+  if (!subscriptionsEnabled()) {
+    // Local dev and the QA gate run without RevenueCat. Production never unlocks everyone because a key is missing.
+    if (process.env.VERCEL_ENV === "production") { console.error("REVENUECAT_SECRET_KEY missing in production: treating as not subscribed"); return false; }
+    return true;
+  }
+  const fresh = u.subscriptionCheckedAt && Date.now() - u.subscriptionCheckedAt.getTime() < RECHECK_MS;
+  if (fresh && !force) return u.subscriptionStatus === "active";
+  let active = u.subscriptionStatus === "active";
+  try { active = await fetchActive(u.id); } catch (e) { console.error(e); return active; }
+  await q("update users set subscription_status = $2, subscription_checked_at = now() where id = $1", [u.id, active ? "active" : "none"]);
+  return active;
+}
+
+export type Access = {
+  subscribed: boolean; freeChecksLeft: number; allowed: boolean;
+  /** "week": 1 free AI check a day for the first FREE_WEEK_DAYS days. "lifetime": the old 3 checks for life. */
+  freePlan: "week" | "lifetime"; freeWeekEnds: string | null;
+};
+
+// Free week (his "go", Dec 16). 1 check a day for the first 7 days after signup; a day not used carries
+// over inside the week, so someone who skips Monday can do two on Tuesday. Nothing carries past day 7.
+export const FREE_CHECKS_PER_DAY = 1;
+export const FREE_WEEK_DAYS = 7;
+export const freeWeekOn = () => process.env.FREE_WEEK_CHECKS === "1";
+/** week_checks_used for a new account: 0 (free week) only while the flag is on, else NULL (lifetime checks). */
+export const newUserWeekChecks = () => (freeWeekOn() ? 0 : null);
+const DAY_MS = 86_400_000;
+
+/** Free-week checks earned so far (pure, for tests): day 1 gives 1, day 7 gives 7, after day 7 none are left. */
+export function weekAllowance(createdAt: Date, now = new Date()): number {
+  const days = Math.floor((now.getTime() - createdAt.getTime()) / DAY_MS);
+  if (days < 0) return FREE_CHECKS_PER_DAY;
+  if (days >= FREE_WEEK_DAYS) return 0;
+  return (days + 1) * FREE_CHECKS_PER_DAY;
+}
+const onWeek = (u: CurrentUser) => freeWeekOn() && u.weekChecksUsed !== null;
+export function freeChecksLeft(u: CurrentUser, now = new Date()): number {
+  if (!onWeek(u)) return u.freeChecksLeft;
+  return Math.max(0, weekAllowance(u.createdAt, now) - (u.weekChecksUsed ?? 0));
+}
+
+export async function access(u: CurrentUser, force = false): Promise<Access> {
+  const subscribed = await isSubscribed(u, force);
+  const left = freeChecksLeft(u);
+  const week = onWeek(u);
+  return {
+    subscribed, freeChecksLeft: left, allowed: subscribed || left > 0,
+    freePlan: week ? "week" : "lifetime",
+    freeWeekEnds: week ? new Date(u.createdAt.getTime() + FREE_WEEK_DAYS * DAY_MS).toISOString() : null,
+  };
+}
+
+/**
+ * Reserve one free check before calling the AI. Atomic in Postgres, so requests sent at the same moment
+ * can't spend more checks than are left. Returns false when none are left.
+ */
+export async function reserveFreeCheck(u: CurrentUser): Promise<boolean> {
+  if (onWeek(u)) {
+    const rows = await q(
+      `update users set week_checks_used = week_checks_used + 1
+        where id = $1 and week_checks_used is not null
+          and now() < created_at + make_interval(days => $2)
+          and week_checks_used < (floor(extract(epoch from now() - created_at) / 86400)::int + 1) * $3
+        returning week_checks_used`, [u.id, FREE_WEEK_DAYS, FREE_CHECKS_PER_DAY]);
+    return rows.length > 0;
+  }
+  const rows = await q("update users set free_checks_left = free_checks_left - 1 where id = $1 and free_checks_left > 0 returning free_checks_left", [u.id]);
+  return rows.length > 0;
+}
+/** Give a reserved check back when the AI call failed or the photo wasn't food. */
+export async function refundFreeCheck(u: CurrentUser) {
+  if (onWeek(u)) await q("update users set week_checks_used = greatest(week_checks_used - 1, 0) where id = $1 and week_checks_used is not null", [u.id]);
+  else await q("update users set free_checks_left = free_checks_left + 1 where id = $1", [u.id]);
+}
+
+/**
+ * Free vs Pro plan (approved Dec 13, ships with app 6.9). Off until env PRO_PLAN=1, so older apps keep today's
+ * behaviour: everyone gets the whole Monday note and full coach memory.
+ */
+export const proPlanOn = () => process.env.PRO_PLAN === "1";
+/** True when the plan doesn't limit this person: the plan is off, or they have Pro. */
+export async function hasProFeatures(u: CurrentUser): Promise<boolean> {
+  return !proPlanOn() || (await isSubscribed(u));
+}

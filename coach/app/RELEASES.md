@@ -1,0 +1,139 @@
+# Sately releases (TestFlight)
+
+## Sately 1.1.0 next-update build (Dec 17 2026)
+Lessons applied: L49, L56, L57, L58, L59, L60, L61
+- Amounts only: you say how much you ate (grams, ounces, servings, cups) and Sately fills in protein, carbs, fat and sugar from the food database, the label or the AI. No typing macros.
+- Scan a label: take a photo of the Nutrition Facts and Sately copies the printed numbers.
+- Search foods by name, and barcodes that Open Food Facts doesn't know are looked up in the USDA food database.
+- Units: pounds or kilograms, ounces or milliliters, and your own glass size. Waist can be logged with a weigh-in, and weigh-ins can be edited.
+- Meals show the time you ate, and you can change it.
+- At night the moon shows on every tab, not just Today.
+- Coach: the keyboard looks like a normal chat, Undo on a logged meal stays on the newest reply and really removes the meal, and a New chat button brings back the start screen.
+- Pro is offered after your first meal, not before.
+- From the real-iPhone pass: tabs open at the top, text is no longer selectable like a web page, a soft strip under the status bar when you scroll, clearer Progress charts, the first-meal badge, and the version number in You.
+- Launch: the logo reveal opens into the app with the app name under the logo.
+- Crash reports and a "Share usage stats" switch in You > AI and privacy (never meals, weight or health data).
+- Needs the server update of the same batch (food search, label scan, meal amounts and times).
+
+## Sately 1.1.0 interim TestFlight build (Dec 16 2026)
+Lessons applied: L48, L53, L54, L56
+- A new look on every tab: a sky and sea scene that changes with the real sunrise and sunset, glass cards, and a serif for big text.
+- Log shot: tap your pen strength (or type another dose in mg), and see your dose steps. Progress shows them too. Sately never works out doses.
+- Today: the appetite check has its own card and says what a gentle day changes; a calmer first day; the ring fills in one arc per meal.
+- Every tap shows at once (mood, water, easy protein, usuals, symptoms, strength, weigh-in).
+- Widget wording: "Stay steady" and "Protein helps keep muscle".
+
+## Sately 1.0.1 final (Dec 15 2026)
+Lessons applied: L48, L50, L52, L53, L54
+- Every sheet fits small iPhones and Larger Text: no squeezed or broken words, tall sheets sit at the bottom, and sheets move up above the keyboard.
+- The AI permission screen lists exactly what can be sent to the AI and what never is.
+- Barcode results show fat, carbs, sugar and salt from the package label, with a calm note when a food is heavy.
+- Redeem a code from Pro, and an optional "Where did you hear about Sately?" question in setup.
+- Coach messages written before midnight count for the day you wrote them, even if they send later.
+- The weight chart is scaled to your weigh-ins, so real progress shows as a slope.
+- Share my week carries an App Store line and a link.
+- Gentler, accurate wording about protein and muscle; the "Keep it off" card is now "Holding steady".
+- Many small fixes from a full-app review: buttons, lists, the coach composer and the Meet card.
+
+## Sately 1.0.1 rebuild (Dec 14 2026)
+Lessons applied: L48
+- Switching tabs quickly on a slow connection no longer shows Today under the Coach tab.
+- With Larger Text on a small iPhone, the Today date can wrap to two lines, so the day arrows always stay on screen.
+
+## Sately 1.0.1 (Dec 14 2026)
+Lessons applied: L41, L42, L43, L47
+- Today at night: a bigger, softer moon with a glow, no longer cut off at the top, and stars that keep clear of it.
+- The tab bar sits lower, like other iPhone apps, with no empty gap under it.
+- The protein ring reads more clearly: a bolder number, a calmer goal line under it, and a slimmer ring.
+- Meal tips are shorter (two lines at most), and the mood buttons are easier to tap.
+
+## Sately 6.11 (Dec 14 2026)
+Lessons applied: L40
+- The logo reveal now always shows in full on first launch, even when the phone takes a moment to draw the first screen.
+
+## Sately 6.10 (Dec 13 2026)
+Lessons applied: L40
+- The first time you open Sately, a short logo reveal plays: the sun rises behind the bowl and "sately." fades in, then the welcome screen. Tap to skip it. It never plays again.
+- Every later launch simply fades into the app.
+- The launch screen and app background use the same warm colours in light and dark mode.
+
+## Sately 6.9 (Dec 13 2026)
+Lessons applied: L38, L39
+- Sately Pro plans your week: the full Monday note, a meal plan for the days after your shot, and a coach that remembers your food preferences. Tracking, export and safety stay free.
+- New paywall: yearly picked by default with a 7-day free trial for eligible new subscribers, monthly with no trial, the price you pay right by the buy button, and a reminder the day before the trial ends.
+- Free shows a short preview of Pro features with one quiet "Pro" label; tap the card to see what Pro adds.
+- Forgot password: get a 6-digit code by email and set a new password right in the app.
+- Foods you avoid stay free to add (allergy safety); removing one can be undone for a few seconds.
+- Food names like Greek yogurt keep their capital letters.
+- New app icon, "Golden hour clear": a bigger sun and a cleaner sky that read well at small sizes.
+
+## Sately 6.8 (Dec 13 2026)
+Lessons applied: L33, L34, L35, L36, L37
+- Before your first coach chat, Sately asks once to allow AI, and you can turn AI off any time in You. With AI off, nothing is sent to the AI.
+- The coach is labeled "AI coach" everywhere, with a line that it is AI, not a person or a medical professional.
+- Continue with Apple to sign in or create an account. If you forget your password, Continue with Apple using the same email.
+- Paywall wording is exact: up to 20 chats a day, trial "for eligible new subscribers", and the trial reminder only shows when Sately can remind you.
+- If a purchase goes through but Sately can't reach its server, it says so and turns Pro on as soon as it can, so you never pay twice.
+- Rough-day advice now ends with: Can't keep fluids down? Call your doctor.
+- Shot sites are six clear buttons ("your own left and right"), with your last spot marked so you can rotate.
+- Photo estimates show the protein range (like 32–45 g) and "Estimate", and Smaller or Bigger updates fiber and calories too.
+- Daily pill reminders stop once you log today's pill.
+- Today's header: the date line with day arrows, your greeting, and a soft horizon with the sun or moon.
+
+## Sately 6.7 (Dec 13 2026)
+Lessons applied: L31, L32
+- Logging a meal feels finished: the sheet closes first, then one short toast ("Protein shake · +45 g") with Undo, and the ring counts up from the number on screen.
+- Reaching your protein goal shows the true total (like 117 of 110 g) and a small check that draws once, with a firmer tap you can feel.
+- Typing a number that is out of range gives a gentle shake and says why ("Up to 300 g."), and clears as you fix it.
+- Reading a photo or getting meal ideas shows a calm placeholder in the shape of the answer, then the answer fades in.
+- Sheets close without a bounce, switching tabs never animates, and everything respects Reduce Motion. VoiceOver reads your new total.
+- The welcome screen now mentions the Coach: ask what to eat, or tell it what you had.
+
+## Sately 6.6 (Dec 13 2026)
+Lessons applied: L28, L30
+- New Coach tab: ask what to eat, or tell it what you had and it logs the meal for you. Talk or type. Pro gets up to 20 chats a day, free accounts 3.
+- Questions about doses, shot timing or urgent symptoms get a fixed, safe answer that points you to your care team, never AI advice.
+- Easy protein and usuals ask how much first (½, 1, 1½ or 2 portions), and a very big meal asks once before saving.
+- Every meal shows where it came from (Photo · AI, Described · AI, Coach · AI, Barcode, Entered, Quick add, Usual).
+- The You tab is rebuilt: account, plan, help and food preferences open as sheets. Your coach uses your food preferences.
+- Sheets use the iOS 27 style: an X to close and a check to save, and a "Discard changes?" ask if you leave mid-edit.
+- Clearer meal source text and a bigger Edit button for food preferences (accessibility).
+
+## Sately 6.5 (Dec 13 2026)
+Lessons applied: L17, L20, L21, L22, L23, L24, L25, L26, L27
+- Today puts protein left first: it now sits in the welcome band ("62 g protein to go"), with your meals right under the ring.
+- A failed AI meal check is never a dead end. Try again, edit your words, or enter the numbers yourself, and your photo or words are kept.
+- Enter numbers is always free: name, protein, fiber and calories. It's in Log meal, on the AI consent screen and under typed meals.
+- Log meal opens the camera straight away once you mostly log by photo. Long-press it for every option.
+- Progress shows a simple start card until you've logged 3 days, so there are no rows of zeros.
+- The welcome screen shows the new "sately." wordmark beside the icon.
+
+## Sately 6.4 (Dec 13 2026)
+Lessons applied: L17, L20, L21, L22, L23
+- New icon, "Golden hour": a porcelain bowl in front of a sunrise. Light, dark and tinted versions.
+- Today opens with a welcome band: a greeting for the time of day (or "Welcome back" after a day away), with the sky and sun following the clock.
+- One line under it: your shot week day or pill day and yesterday's protein. It never shows your weight.
+- Warm minimal look: warm off-white surfaces, sunrise amber for progress, no more green. The widget and share card match.
+- Friendlier empty states with a next step (meals, weight, coach memory), and a clearer offline note.
+
+## Sately 6.3 (Dec 12 2026)
+- Home Screen widget, small and medium: protein left today on a ring, and your next shot day (or today's pill).
+- Shows no medicine name, no name and no email, so it is safe on a locked phone. Clears when you sign out.
+- Today: a third setup step, "Add the widget", shows how to add it.
+
+## Sately 6.2 (Dec 12 2026)
+- Log meal now sits in the tab bar on every tab, as a round camera button. It never covers anything and never hides while you scroll.
+- VoiceOver reads it as "Log a meal".
+
+## Sately 6.1 (Dec 12 2026)
+- Check-in: quick taps between Fine, Queasy and Rough always end on the last one you picked, with nothing left behind.
+- Today: the per-meal protein hint sits on its own line inside the ring.
+
+## Sately 6 (Dec 12 2026)
+- Honest logging: undo on every quick log, strength counts only with details, remove one session at a time.
+- Guided strength session: 5 moves with easy versions, rest timer, screen stays awake.
+- Today: Monday coach note, shot-week plan line, per-meal protein in the ring label, floating Log meal button.
+- Photo meals: protein range with a confidence word and one optional size question.
+- You: What your coach knows (likes, foods to avoid, a note). Rate Sately.
+- Progress: this week's note, Share my week card (weight change only if you turn it on).
+- Fixes: zoom-out on small text sizes, midnight rollover, offline saves that the server refuses.

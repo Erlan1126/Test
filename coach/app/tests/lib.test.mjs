@@ -1,0 +1,294 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { esc, addDays, dayLabel, nextLevel, doctorSummary, ring, localDay } from "../www/lib.js";
+
+test("escapes html", () => assert.equal(esc(`<img src=x onerror="a">&'`), "&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;"));
+test("adds days across months and years", () => {
+  assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  assert.equal(addDays("2027-03-01", -1), "2027-02-28");
+});
+test("day labels", () => {
+  assert.equal(dayLabel("2026-12-11", "2026-12-11"), "Today");
+  assert.equal(dayLabel("2026-12-10", "2026-12-11"), "Yesterday");
+  assert.match(dayLabel("2026-12-01", "2026-12-11"), /Dec 1/);
+  assert.match(localDay(), /^\d{4}-\d{2}-\d{2}$/);
+});
+test("symptom tap cycles 0-3", () => assert.deepEqual([0, 1, 2, 3].map(nextLevel), [1, 2, 3, 0]));
+test("ring caps at full", () => assert.ok(ring(500, 100, "#000", "g").includes("251.3 251.3")));
+test("doctor summary", () => {
+  const d = (day, p, extra = {}) => ({ day, protein_g: p, fiber_g: 10, water_oz: 40, shot: false, shots: [], symptoms: {}, ...extra });
+  const s = doctorSummary([d("2026-12-09", 0, { water_oz: 0, fiber_g: 0 }), d("2026-12-10", 80, { shot: true, shots: ["5 mg"], symptoms: { nausea: 2 } }), d("2026-12-11", 100, { symptoms: { nausea: 1 } })], { protein: 90, fiber: 25, water: 64 }, "Zepbound");
+  assert.match(s, /2 days with entries/);
+  assert.match(s, /Protein 90 g\/day .*over the 2 days with food logged/);
+  assert.match(s, /2026-12-10 \(5 mg\)/);
+  assert.match(s, /nausea on 2 days \(worst: moderate\)/);
+  // A strength-only day is still a logged day (Codex audit 13).
+  assert.match(doctorSummary([d("2026-12-09", 0, { water_oz: 0, fiber_g: 0, strength: 1 })], { protein: 90, fiber: 25, water: 64 }, ""), /Strength training on 1 day/);
+  assert.equal(doctorSummary([d("2026-12-09", 0, { water_oz: 0, fiber_g: 0 })], { protein: 90, fiber: 25, water: 64 }, ""), "No days logged in this period yet.");
+});
+
+import { parseShot, shotLabel, nextSite, shotWeek, statusLine, weekSummary } from "../www/lib.js";
+test("shot labels round-trip", () => {
+  assert.deepEqual(parseShot("5 mg · Right belly"), { dose: "5 mg", site: "Right belly" });
+  assert.deepEqual(parseShot("5 mg"), { dose: "5 mg", site: "" });
+  assert.deepEqual(parseShot("Left arm"), { dose: "", site: "Left arm" });
+  assert.equal(shotLabel("5 mg", "Left thigh"), "5 mg · Left thigh");
+  assert.equal(shotLabel("", "Left thigh"), "Left thigh");
+});
+test("site rotation", () => {
+  assert.equal(nextSite([]), "Left belly");
+  assert.equal(nextSite([{ label: "5 mg · Left belly" }]), "Right belly");
+  assert.equal(nextSite([{ label: "5 mg" }, { label: "Right arm" }]), "Left belly");
+});
+test("shot week", () => {
+  const w = shotWeek("2026-12-08", "2026-12-11");
+  assert.equal(w.dayOfWeek, 4); assert.equal(w.due, false);
+  assert.equal(w.days[0].shot, true); assert.equal(w.days[3].today, true); assert.equal(w.days[0].letter, "T");
+  const late = shotWeek("2026-12-01", "2026-12-11");
+  assert.equal(late.due, true); assert.equal(late.days[0].today, true); assert.equal(late.since, 10);
+  assert.equal(shotWeek(null, "2026-12-11").since, null);
+});
+test("status line is plain and picks the first match", () => {
+  assert.equal(statusLine({ proteinLeft: 0, mealsCount: 3 }), "Goal reached. Nice work today.");
+  assert.match(statusLine({ queasy: true, proteinLeft: 40, mealsCount: 1 }), /cool, high-protein bites/);
+  assert.equal(statusLine({ week: { due: true }, proteinLeft: 40 }), "Shot day. Log it when it's done.");
+  assert.equal(statusLine({ isToday: false, dayName: "Tuesday" }), "Here's how Tuesday went.");
+  assert.equal(statusLine({ proteinLeft: 58, perMeal: 30, mealsCount: 1, hour: 15 }), "58 g to go. Aim for about 30 g at your next meal.");
+  assert.equal(statusLine({ proteinLeft: 100, perMeal: 25, mealsCount: 0, hour: 8 }), "Start with protein at breakfast, about 25 g.");
+});
+test("week summary only from real data, no greeting", () => {
+  const d = (p, extra = {}) => ({ protein_g: p, fiber_g: 20, water_oz: 64, shot: false, symptoms: {}, ...extra });
+  assert.equal(weekSummary([d(0, { water_oz: 0, fiber_g: 0 })], { protein: 100, fiber: 25, water: 64 }), null);
+  const l = weekSummary([d(100), d(110), d(50, { symptoms: { nausea: 1 } }), d(100, { strength: 1 }), d(100), d(105), d(90)], { protein: 100, fiber: 25, water: 64 });
+  assert.equal(l.lines[0], "Protein goal on 5 of 7 days"); assert.match(l.lines.join(" "), /1 strength session/); assert.match(l.lines.join(" "), /Side effects on 1 day\./);
+  assert.equal(l.greeting, undefined);
+});
+
+import { normSchedule, nextDueDay, scheduleLabel } from "../www/lib.js";
+test("dose schedules: every N days and chosen weekdays", () => {
+  assert.deepEqual(normSchedule(undefined), { every: 7 });
+  assert.deepEqual(normSchedule({ every: 0 }), { every: 7 });
+  assert.deepEqual(normSchedule({ weekdays: [4, 1, 1, 9] }), { weekdays: [1, 4] });
+  assert.equal(nextDueDay("2026-12-08", { every: 10 }), "2026-12-18");
+  assert.equal(nextDueDay(null, { every: 10 }, "2026-12-11"), "2026-12-11");
+  // 2026-12-07 is a Monday: Mon/Thu schedule -> Thursday the 10th, then Monday the 14th.
+  assert.equal(nextDueDay("2026-12-07", { weekdays: [1, 4] }), "2026-12-10");
+  assert.equal(nextDueDay("2026-12-10", { weekdays: [1, 4] }), "2026-12-14");
+  assert.equal(scheduleLabel({ weekdays: [1, 4] }), "Mon and Thu");
+  assert.equal(scheduleLabel({}), "Weekly");
+  assert.equal(scheduleLabel({ every: 10 }), "Every 10 days");
+  const twice = shotWeek("2026-12-07", "2026-12-09", { weekdays: [1, 4] });
+  assert.equal(twice.due, false); assert.equal(twice.nextDue, "2026-12-10");
+  assert.equal(twice.days.find((d) => d.next).day, "2026-12-10");
+  assert.equal(shotWeek("2026-12-07", "2026-12-10", { weekdays: [1, 4] }).due, true);
+  const ten = shotWeek("2026-12-01", "2026-12-09", { every: 10 });
+  assert.equal(ten.due, false); assert.equal(ten.dayOfWeek, 9); assert.equal(ten.days[0].day, "2026-12-09");
+  assert.equal(shotWeek("2026-12-01", "2026-12-11", { every: 10 }).due, true);
+});
+
+import { focusFor, checkinDue, gentleFirst, EASY_PROTEIN } from "../www/lib.js";
+test("Today's focus: first matching rule, checklist skips", () => {
+  assert.equal(focusFor({ shotDue: true, gentle: true }).key, "shot");
+  assert.equal(focusFor({ shotDue: true, shotLogged: true, gentle: true }).act, "easy");
+  assert.match(focusFor({ pillWaitMin: 24, goal: 110 }).text, /^24 min/);
+  assert.equal(focusFor({ pillWaitMin: 18, gentle: true, goal: 110 }).key, "pill"); // Codex #1: the wait wins over gentle food advice
+  assert.match(focusFor({ roughDay: true, roughDays: [2, 3], goal: 110 }).text, /^Days 2 and 3 after/);
+  assert.equal(focusFor({ goal: 110, protein: 22, mealsCount: 1, hour: 15 }).text, "You're at 22 of 110 g. A shake or yogurt gets you 20 to 30 g fast.");
+  assert.equal(focusFor({ goal: 110, mealsCount: 0, perMeal: 30 }).key, "first");
+  assert.equal(focusFor({ goal: 110, mealsCount: 0, skip: ["first"], weekday: 2 }).key, "left");
+  assert.equal(focusFor({ goal: 110, protein: 60, mealsCount: 2, strengthWeek: 0, weekday: 4 }).act, "strength");
+  assert.equal(focusFor({ goal: 110, protein: 60, mealsCount: 2, strengthWeek: 1, weekday: 4, perMeal: 30 }).text, "50 g to go. Aim for about 30 g at your next meal.");
+  assert.equal(focusFor({ goal: 110, protein: 120, mealsCount: 3, strengthWeek: 2 }).key, "done");
+  assert.equal(focusFor({ isToday: false }), null);
+  assert.equal(checkinDue({ dayOfWeek: 1 }), false); assert.equal(checkinDue({ dayOfWeek: 3 }), true); assert.equal(checkinDue({ dayOfWeek: 5 }), false);
+  assert.equal(checkinDue({ pill: true, pillDays: 20 }), false); assert.equal(checkinDue({ pill: true, pillDays: 20, gentleBefore: true }), true);
+  assert.deepEqual(gentleFirst(EASY_PROTEIN).slice(0, 5).map((f) => f.name), ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "Bone broth, 1 cup", "2 boiled eggs"]);
+});
+
+test("doctor summary averages fiber over every food day, real zeros included (Codex #5)", async () => {
+  const { doctorSummary } = await import("../www/lib.js");
+  const days = [
+    { day: "2026-12-01", protein_g: 50, fiber_g: 10 },
+    { day: "2026-12-02", protein_g: 50, fiber_g: 0 },
+    { day: "2026-12-03" },
+  ];
+  const s = doctorSummary(days, { protein: 100, fiber: 25, water: 64 }, "");
+  assert.match(s, /Protein 50 g\/day/);
+  assert.match(s, /fiber 5 g\/day/);
+  assert.match(s, /over the 2 days with food logged/);
+});
+
+test("widget snapshot: shot, pill, stopped, rounding", async () => {
+  const { widgetSnapshot } = await import("../www/lib.js");
+  const s = widgetSnapshot({ day: "2026-12-12", protein: 52.4, goal: 110, lastDoseDay: "2026-12-08", nextDoseDay: "2026-12-15", gentle: true, now: 1 });
+  assert.deepEqual(s, { v: 1, day: "2026-12-12", proteinG: 52, proteinGoalG: 110, doseKind: "shot", lastDoseDay: "2026-12-08", nextDoseDay: "2026-12-15", doseLoggedToday: false, gentle: true, updatedAt: 1 });
+  const p = widgetSnapshot({ day: "2026-12-12", protein: 10, goal: 90, pill: true, lastDoseDay: "2026-12-12", nextDoseDay: "2026-12-13", doseLoggedToday: true });
+  assert.equal(p.doseKind, "pill"); assert.equal(p.nextDoseDay, null); assert.equal(p.doseLoggedToday, true);
+  const x = widgetSnapshot({ day: "2026-12-12", protein: -3, goal: 90, stopped: true, lastDoseDay: "2026-12-01", doseLoggedToday: true });
+  assert.equal(x.doseKind, "none"); assert.equal(x.proteinG, 0); assert.equal(x.lastDoseDay, null); assert.equal(x.doseLoggedToday, false);
+  assert.ok(!JSON.stringify(p).match(/zepbound|ozempic|wegovy|mounjaro|rybelsus/i));
+});
+
+test("skyBand: welcome band greeting, sun and line (spec 12)", async () => {
+  const { skyBand } = await import("../www/lib.js");
+  const at = (h, m = 0) => new Date(2026, 11, 13, h, m);
+  assert.equal(skyBand({ now: at(6), name: " Maria  Lopez" }).greet, "Good morning, Maria");
+  assert.equal(skyBand({ now: at(12) }).tod, "day");
+  assert.equal(skyBand({ now: at(18) }).greet, "Good evening");
+  const n = skyBand({ now: at(23) });
+  assert.deepEqual([n.tod, n.sunX, n.sunY], ["night", 80, 28]);
+  const noon = skyBand({ now: at(13) });
+  assert.ok(noon.sunY < 10 && noon.sunX === 50);
+  assert.equal(skyBand({ now: at(9), name: "A", lastOpen: at(9).getTime() - 21 * 3600e3 }).greet, "Welcome back, A");
+  assert.equal(skyBand({ now: at(9), weekDay: 4, protein: 48, goal: 110, anyLogged: true }).line, '<b>62 g</b> protein to go<span class="ctx">Day 4 of your shot week</span>');
+  assert.equal(skyBand({ now: at(9), pill: true, medication: "Foundayo", pillDay: 3, protein: 120, goal: 110, anyLogged: true }).line, '<span class="goal-line"><svg class="goal-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>Protein goal reached.</span>');
+  assert.equal(skyBand({ now: at(9), protein: 80.4, goal: 110, anyLogged: true }).line, "<b>30 g</b> protein to go");
+  assert.equal(skyBand({ now: at(9), goal: 110 }).line, '<b>110 g</b> protein to go<span class="ctx">Your first week</span>');
+  assert.equal(skyBand({ now: at(9), gentle: true, weekDay: 2, protein: 10, goal: 110 }).line, "<b>100 g</b> protein to go");
+  assert.equal(skyBand({ now: at(9), name: "x".repeat(30) }).greet.length, "Good morning, ".length + 20);
+  assert.deepEqual(skyBand({ isToday: false }), { tod: "past", sunX: 50, sunY: 64, greet: "", line: "" });
+  assert.ok(!/lb|kg/.test(JSON.stringify(skyBand({ now: at(9), weekDay: 1 }))));
+});
+
+test("6.6 honest logging: portions, big-meal check, sources, chat history", async () => {
+  const L = await import("../www/lib.js");
+  const y = L.EASY_PROTEIN.find((f) => f.name === "Greek yogurt cup");
+  assert.equal(y.serving, "1 cup (150 g)");
+  assert.deepEqual(L.portionOf(y, 1), { name: "Greek yogurt cup", protein_g: 16, fiber_g: 0, calories: 120 });
+  assert.deepEqual(L.portionOf(y, 1.5), { name: "1½ × Greek yogurt cup", protein_g: 24, fiber_g: 0, calories: 180 });
+  assert.equal(L.portionOf(y, 0.5).protein_g, 8);
+  assert.equal(L.portionOf(y, 7).protein_g, 16, "unknown multiple falls back to one portion");
+  assert.ok(L.EASY_PROTEIN.every((f) => f.serving), "every easy food has a serving line");
+  assert.ok(L.bigMeal(95) && !L.bigMeal(80));
+  assert.equal(L.sourceLabel("coach"), "Coach · AI");
+  assert.equal(L.sourceLabel("entered"), "Entered");
+  assert.equal(L.sourceLabel("nope"), "");
+  assert.ok(!L.chatCompact([]) && L.chatCompact([{ role: "user", text: "hi" }]));
+  const h = L.chatHistory([{ role: "user", text: "a" }, { role: "note", text: "offline" }, { role: "coach", text: "b" }, { role: "user", text: "" }]);
+  assert.deepEqual(h, [{ role: "user", text: "a" }, { role: "coach", text: "b" }]);
+});
+
+test("Open Food Facts names are tidied", async () => {
+  const { offName } = await import("../www/lib.js");
+  assert.equal(offName({ brands: "FAIRLIFE", product_name: "fairlife Core Power Elite" }), "Fairlife Core Power Elite");
+  assert.equal(offName({ brands: "Chobani, Danone", product_name: "Greek Yogurt  Plain" }), "Chobani Greek Yogurt Plain");
+  assert.equal(offName({ brands: "", product_name: "KIRKLAND SIGNATURE protein bar" }), "Kirkland Signature protein bar");
+  assert.equal(offName({ brands: "BBQ Co", product_name: "XL wings" }), "BBQ Co XL wings");
+  assert.equal(offName({}), "Scanned food");
+});
+
+test("You tags lowercase the food's first letter unless the first word is all capitals", async () => {
+  const { tagFood } = await import("../www/lib.js");
+  assert.equal(tagFood("Salmon"), "salmon");
+  assert.equal(tagFood("Spicy food"), "spicy food");
+  assert.equal(tagFood("BBQ ribs"), "BBQ ribs");
+  assert.equal(tagFood("eggs"), "eggs");
+  assert.equal(tagFood("Greek yogurt"), "Greek yogurt");
+  assert.equal(tagFood("Caesar salad"), "Caesar salad");
+  assert.equal(tagFood("greek yogurt"), "greek yogurt");
+  assert.equal(tagFood(""), "");
+});
+
+test("6.7 motion: toast line, goal crossing, count start (spec 17)", async () => {
+  const { loggedLine, reachesGoal, countFrom } = await import("../www/lib.js");
+  assert.equal(loggedLine("Protein shake", 45), "Protein shake · +45 g");
+  assert.equal(loggedLine("1½ × Protein shake", 45.4), "Protein shake · +45 g");
+  assert.equal(loggedLine("½ × Greek yogurt", 9), "Greek yogurt · +9 g");
+  assert.equal(loggedLine("", 10), "Meal · +10 g");
+  assert.equal(reachesGoal(90, 25, 110), true);
+  assert.equal(reachesGoal(110, 25, 110), false, "already met: no second success");
+  assert.equal(reachesGoal(50, 25, 110), false);
+  assert.equal(reachesGoal(50, 25, 0), false);
+  assert.equal(countFrom(72, 60, 95), 72, "retargets from the number on screen");
+  assert.equal(countFrom(NaN, 60, 95), 60);
+  assert.equal(countFrom(NaN, undefined, 95), 95);
+});
+
+test("6.8: photo size chips scale fiber and calories with protein", async () => {
+  const L = await import("../www/lib.js");
+  const base = { protein_g: 40, fiber_g: 6, calories: 520 };
+  assert.deepEqual(L.rescaleMeal(base, 30), { protein_g: 30, fiber_g: 5, calories: 390 });
+  assert.deepEqual(L.rescaleMeal(base, 40), base);
+  assert.deepEqual(L.rescaleMeal({ protein_g: 0, fiber_g: 3, calories: 100 }, 5), { protein_g: 5, fiber_g: 3, calories: 100 });
+});
+
+test("6.8: pill reminders skip a logged day and a passed hour", async () => {
+  const L = await import("../www/lib.js");
+  assert.deepEqual(L.pillReminderDays("2026-12-13", false, 7, 8, 3), ["2026-12-13", "2026-12-14", "2026-12-15"]);
+  assert.deepEqual(L.pillReminderDays("2026-12-13", true, 7, 8, 3), ["2026-12-14", "2026-12-15"]);
+  assert.deepEqual(L.pillReminderDays("2026-12-31", false, 9, 8, 2), ["2027-01-01"]);
+});
+
+test("shotWeekPlan: days 2-4 only, skips avoided foods, likes first, varies by day", async () => {
+  const L = await import("../www/lib.js");
+  assert.equal(L.shotWeekPlan({ dayOfWeek: 1 }), null);
+  assert.equal(L.shotWeekPlan({ dayOfWeek: 5 }), null);
+  const p = L.shotWeekPlan({ dayOfWeek: 2, avoid: ["Yogurt", "eggs"], likes: ["salmon"] });
+  assert.equal(p.ideas.length, 3);
+  assert.ok(p.ideas.every((f) => !/yogurt|egg/i.test(f.name)));
+  assert.match(p.ideas[0].name, /^Baked salmon/);
+  assert.equal(p.protein_g, p.ideas.reduce((s, f) => s + f.protein_g, 0));
+  const d3 = L.shotWeekPlan({ dayOfWeek: 3 });
+  assert.notDeepEqual(d3.ideas.map((f) => f.name), L.shotWeekPlan({ dayOfWeek: 2 }).ideas.map((f) => f.name));
+});
+
+import { parseMg, doseSteps } from "../www/lib.js";
+test("parseMg reads typed milligrams and refuses the rest", () => {
+  assert.equal(parseMg("5"), 5);
+  assert.equal(parseMg("2.5 mg"), 2.5);
+  assert.equal(parseMg(",5"), 0.5);
+  assert.equal(parseMg(""), null);
+  assert.equal(parseMg("20 units"), null);
+  assert.equal(parseMg("0"), null);
+  assert.equal(parseMg("75"), null);
+});
+test("doseSteps groups logged doses into steps, oldest first", () => {
+  const shots = [
+    { day: "2026-12-01", label: "7.5 mg · Left arm" },
+    { day: "2026-11-24", label: "5 mg · Right thigh" },
+    { day: "2026-11-17", label: "5 mg" },
+    { day: "2026-11-10", label: "Left belly" },
+    { day: "2026-11-03", label: "2.5 mg · Right belly" },
+    { day: "2026-11-05", label: "pill" },
+  ];
+  assert.deepEqual(doseSteps(shots), [
+    { mg: 2.5, from: "2026-11-03", last: "2026-11-03", count: 1 },
+    { mg: 5, from: "2026-11-17", last: "2026-11-24", count: 2 },
+    { mg: 7.5, from: "2026-12-01", last: "2026-12-01", count: 1 },
+  ]);
+  assert.deepEqual(doseSteps([{ day: "2026-11-03", label: "20 units" }]), []);
+});
+import { doseStrengths } from "../www/lib.js";
+test("dose chips come from the label's pen strengths, none for compounded or pills", () => {
+  assert.deepEqual(doseStrengths("Zepbound"), [2.5, 5, 7.5, 10, 12.5, 15]);
+  assert.deepEqual(doseStrengths("Ozempic"), [0.25, 0.5, 1, 2]);
+  assert.deepEqual(doseStrengths("Wegovy pill"), []);
+  assert.deepEqual(doseStrengths("Compounded semaglutide"), []);
+});
+// Real-iPhone pass of 1.1.0 (Dec 17): USDA names and drinks listed in grams.
+import { offName, offUnits, offServings, isDrinkName } from "../www/lib.js";
+test("USDA hyphen gaps close: Ultra- Filtered reads Ultra-Filtered", () => {
+  assert.equal(offName({ brands: "Fairlife", product_name: "Fairlife Milk, Ultra- Filtered" }), "Fairlife Milk, Ultra-Filtered");
+  assert.equal(offName({ brands: "Fairlife", product_name: "Fairlife Lactose- Free 2% Milk - 52 Fl Oz" }), "Fairlife Lactose-Free 2% Milk - 52 Fl Oz");
+});
+test("a drink listed in grams is measured in ml, fl oz and cups; foods made with one are not", () => {
+  const milk = { product_name: "Fairlife Milk, Ultra- Filtered", serving_size: "240 g", serving_quantity: 240, nutriments: { proteins_serving: 13, "energy-kcal_serving": 100, proteins_100g: 5.42 } };
+  const u = offUnits(milk);
+  assert.deepEqual(u.units, ["serving", "ml", "floz", "cup"]); assert.equal(u.approx, true);
+  assert.equal(offServings(milk, 240, "ml"), 1); assert.equal(offServings(milk, 120, "ml"), 0.5); assert.equal(offServings(milk, 1, "cup"), 1);
+  const juice = { product_name: "Apple Juice", serving_size: "8 fl oz, 240 ml", serving_quantity: 240, nutriments: { proteins_serving: 0, "energy-kcal_serving": 110 } };
+  assert.equal(offUnits(juice).approx, false, "a label in ml is exact");
+  for (const n of ["Rich Milk Chocolate Hot Cocoa Mix", "Milk Chocolate Bar", "Green Tea Bags", "Whey Protein Powder Shake Mix", "Fairlife Yogurt, Ultra-Filtered, Peach", "Water Crackers", "Ground Coffee"])
+    assert.equal(isDrinkName(n), false, n);
+  for (const n of ["Fairlife Whole Ultra-Filtered Milk", "Chocolate Milk", "Protein Shake", "Orange Juice", "Coconut Water"]) assert.equal(isDrinkName(n), true, n);
+  const cocoa = { product_name: "Hot Cocoa Mix", serving_size: "1 envelope, 20 g", serving_quantity: 20, nutriments: { proteins_serving: 1, "energy-kcal_serving": 80 } };
+  assert.deepEqual(offUnits(cocoa).units, ["serving", "g", "oz"]);
+});
+import { offFood } from "../www/lib.js";
+test("the serving is said once: \"1 serving, 240 g\" on the package reads \"1 serving · 240 g\"", () => {
+  const n = { proteins_serving: 13, "energy-kcal_serving": 100 };
+  assert.equal(offFood({ product_name: "Milk", serving_size: "1 serving, 240 g", serving_quantity: 240, nutriments: n }).per, "1 serving · 240 g");
+  assert.equal(offFood({ product_name: "Milk", serving_size: "1 serving", serving_quantity: 240, nutriments: n }).per, "1 serving");
+  assert.equal(offFood({ product_name: "Milk", serving_size: "240 g", serving_quantity: 240, nutriments: n }).per, "1 serving · 240 g");
+  assert.equal(offFood({ product_name: "Shake", serving_size: "1 bottle, 414 ml", serving_quantity: 414, nutriments: n }).per, "1 serving · 1 bottle, 414 ml");
+});

@@ -1,0 +1,7 @@
+You are a senior iOS product designer (Apple, Oura, Things 3 level). This is a UI craft check of one small change in Sately, a calm GLP-1 meal coach iPhone app (warm minimal: cream/ink, one sunrise amber, no emoji, nothing childish).
+
+Change: the Today header. BEFORE (before-*.png): date eyebrow, large "Today" with a sun mark and day arrows, then "Good afternoon, Maria", then a data line. The owner said the gap between "Today" and the greeting looked bad, and asked for the greeting to come first. AFTER (after-*.png): date eyebrow with the day arrows beside it, the greeting as the large line (28 pt), then a quiet "Today" label with a small sun mark (17 pt), then the data line. On past days there is no greeting and the day title stays large. Screens are 375, 393 and 440 pt wide, light and dark.
+
+Also in this folder (../sites-*.png): a new shot site picker replacing a body figure (six labelled choices, "your own left and right").
+
+Give: MUST fix (exact values), SHOULD, Keep. Judge spacing, hierarchy, alignment with the sun orb and arrows, dark mode, and whether anything looks template-like or childish. Be concrete and brief.

@@ -1,0 +1,59 @@
+{
+  "0041196910759": {
+    "status": 1,
+    "product": {
+      "product_name": "Protein Shake Chocolate",
+      "brands": "QA Foods",
+      "serving_size": "11 fl oz (325 ml)",
+      "serving_quantity": 325,
+      "nutriments": {
+        "proteins_serving": 30,
+        "fiber_serving": 3,
+        "energy-kcal_serving": 160
+      }
+    }
+  },
+  "0000000000017": {
+    "status": 1,
+    "product": {
+      "product_name": "Mystery Bar",
+      "brands": "QA Foods",
+      "serving_quantity": 50,
+      "nutriments": {
+        "energy-kcal_100g": 400,
+        "fiber_100g": 6
+      }
+    }
+  },
+  "0000000000024": {
+    "status": 1,
+    "product": {
+      "product_name": "Creamy Peanut Butter",
+      "brands": "QA Foods",
+      "serving_size": "2 tbsp (32 g)",
+      "serving_quantity": 32,
+      "nutriments": {
+        "proteins_100g": 22,
+        "fiber_100g": 6,
+        "energy-kcal_100g": 590,
+        "fat_100g": 50,
+        "carbohydrates_100g": 22,
+        "sugars_100g": 9,
+        "sodium_100g": 0.45
+      }
+    }
+  },
+  "0000000000031": {
+    "status": 1,
+    "product": {
+      "product_name": "Plain Rice Cakes",
+      "brands": "QA Foods",
+      "serving_size": "1 cake (9 g)",
+      "serving_quantity": 9,
+      "nutriments": {
+        "proteins_serving": 1,
+        "fiber_serving": 0
+      }
+    }
+  }
+}

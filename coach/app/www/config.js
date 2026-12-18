@@ -1,0 +1,13 @@
+// Filled in at release time. api: the deployed server's /api address. rcKey: RevenueCat's
+// public Apple API key (safe to ship in the app). Empty rcKey = no paywall (testing builds).
+window.APP_CONFIG = {
+  brand: "Sately",
+  // Crash reports (Platform, Dec 17): Sentry project sately-app. A DSN is a public client key.
+  sentryDsn: "https://e11c192f32cc2c522a8dbd7ba1f3d624@o4512614306807808.ingest.us.sentry.io/4512614316572672",
+  api: "https://sately.vercel.app/api",
+  rcKey: "appl_ynHDTeonFUBdZBKlFFxNuZvutSR",
+  site: "https://sately.vercel.app",
+  price: "$9.99/month",
+  // The iPhone build has the Home Screen widget (spec 08), so Today's setup list offers it.
+  widget: true,
+};

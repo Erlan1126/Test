@@ -1,0 +1,33 @@
+name: Sately native launch
+# Builds the real app for the iOS Simulator and records cold launches (dark, light, second launch,
+# Reduce Motion). Fails on a flash of the other mode's colour after the launch screen (white or grey in dark, dark in light).
+# Contact sheets are uploaded as the "native-launch" artifact. Run by QA on a release candidate.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-2de2bd, claude/project-thread-f6lwmj]
+    paths:
+      - coach/app/ios/App/App/**
+      - coach/app/www/index.html
+      - coach/qa/iphone/native-launch.sh
+      - coach/qa/iphone/launch-frames.py
+      - .github/workflows/sately-native-launch.yml
+permissions:
+  contents: read
+jobs:
+  launch:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: which ffmpeg || brew install ffmpeg
+      - name: Build, launch, record, check frames
+        run: bash coach/qa/iphone/native-launch.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-launch
+          path: native-launch/
