@@ -265,3 +265,22 @@ test("dose chips come from the label's pen strengths, none for compounded or pil
   assert.deepEqual(doseStrengths("Wegovy pill"), []);
   assert.deepEqual(doseStrengths("Compounded semaglutide"), []);
 });
+// Real-iPhone pass of 1.1.0 (Dec 17): USDA names and drinks listed in grams.
+import { offName, offUnits, offServings, isDrinkName } from "../www/lib.js";
+test("USDA hyphen gaps close: Ultra- Filtered reads Ultra-Filtered", () => {
+  assert.equal(offName({ brands: "Fairlife", product_name: "Fairlife Milk, Ultra- Filtered" }), "Fairlife Milk, Ultra-Filtered");
+  assert.equal(offName({ brands: "Fairlife", product_name: "Fairlife Lactose- Free 2% Milk - 52 Fl Oz" }), "Fairlife Lactose-Free 2% Milk - 52 Fl Oz");
+});
+test("a drink listed in grams is measured in ml, fl oz and cups; foods made with one are not", () => {
+  const milk = { product_name: "Fairlife Milk, Ultra- Filtered", serving_size: "240 g", serving_quantity: 240, nutriments: { proteins_serving: 13, "energy-kcal_serving": 100, proteins_100g: 5.42 } };
+  const u = offUnits(milk);
+  assert.deepEqual(u.units, ["serving", "ml", "floz", "cup"]); assert.equal(u.approx, true);
+  assert.equal(offServings(milk, 240, "ml"), 1); assert.equal(offServings(milk, 120, "ml"), 0.5); assert.equal(offServings(milk, 1, "cup"), 1);
+  const juice = { product_name: "Apple Juice", serving_size: "8 fl oz, 240 ml", serving_quantity: 240, nutriments: { proteins_serving: 0, "energy-kcal_serving": 110 } };
+  assert.equal(offUnits(juice).approx, false, "a label in ml is exact");
+  for (const n of ["Rich Milk Chocolate Hot Cocoa Mix", "Milk Chocolate Bar", "Green Tea Bags", "Whey Protein Powder Shake Mix", "Fairlife Yogurt, Ultra-Filtered, Peach", "Water Crackers", "Ground Coffee"])
+    assert.equal(isDrinkName(n), false, n);
+  for (const n of ["Fairlife Whole Ultra-Filtered Milk", "Chocolate Milk", "Protein Shake", "Orange Juice", "Coconut Water"]) assert.equal(isDrinkName(n), true, n);
+  const cocoa = { product_name: "Hot Cocoa Mix", serving_size: "1 envelope, 20 g", serving_quantity: 20, nutriments: { proteins_serving: 1, "energy-kcal_serving": 80 } };
+  assert.deepEqual(offUnits(cocoa).units, ["serving", "g", "oz"]);
+});

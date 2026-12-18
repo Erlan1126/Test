@@ -43,7 +43,8 @@ export function fdcToOff(f: FdcFood): OffProduct {
     if (sq) nutriments[`${key}_serving`] = r1((per100 * sq) / 100);
   }
   const house = (f.householdServingFullText || "").trim();
-  const title = (s?: string) => (s || "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+  // FDC writes "ULTRA- FILTERED", "LACTOSE- FREE": close the gap after a hyphen stuck to the word before it.
+  const title = (s?: string) => (s || "").toLowerCase().replace(/(\w)- +(?=\w)/g, "$1-").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
   return {
     code: String(f.gtinUpc || ""),
     product_name: title(f.description),

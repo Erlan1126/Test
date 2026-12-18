@@ -522,7 +522,8 @@ export const isStarred = (book = {}, name) => !!book[bookKey(name)]?.fav;
 // "FAIRLIFE" + "fairlife Core Power" → "Fairlife Core Power". Short all-caps words (BBQ, XL) stay as they are.
 const tidyCase = (t) => t.replace(/\b([A-Z][A-Z'’&]{3,})\b/g, (w) => w[0] + w.slice(1).toLowerCase());
 export function offName(p) {
-  const clean = (t) => tidyCase(String(t || "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim());
+  // USDA writes "Ultra- Filtered", "Lactose- Free": a hyphen stuck to the word before it loses the space after it ("Milk - 52 Ounce" stays).
+  const clean = (t) => tidyCase(String(t || "").replace(/[_]+/g, " ").replace(/\s+/g, " ").replace(/(\w)- (?=\w)/g, "$1-").trim());
   const brand = clean(String(p.brands || "").split(",")[0]);
   let prod = clean(p.product_name || p.generic_name);
   if (brand && prod.toLowerCase().startsWith(brand.toLowerCase())) prod = prod.slice(brand.length).trim();
@@ -567,16 +568,24 @@ export function offFood(p, servings = 1) {
 export const AMOUNT_UNITS = { serving: { label: "Servings", short: "serving" }, g: { label: "g", to: 1 }, oz: { label: "oz", to: 28.3495 },
   ml: { label: "ml", to: 1 }, floz: { label: "fl oz", to: 29.5735 }, cup: { label: "cup", to: 240 } };
 /** Which units a product can be logged in, and how much one serving is in grams or millilitres (null if unknown). */
+// Real-iPhone pass Dec 17: USDA lists Fairlife milk as "1 serving, 240 g", so a drink was offered g and oz only.
+// A product named as a drink, and not as something made with one (milk chocolate, cocoa mix, tea bags), is measured by volume.
+const DRINK = /\b(milk|shake|juice|water|drink|beverage|smoothie|soda|cola|tea|coffee|latte|lemonade|kombucha|broth|kefir|creamer)\b/i;
+const NOT_DRINK = /\b(milk chocolate|powder(ed)?|mix|bars?|chips?|cookies?|candy|cereal|granola|yogurt|cheese|butter|ice cream|bags?|ground|beans?|pods?|k-?cups?|concentrate|bread|cakes?|pudding|crackers?|biscuits?|wafers?|caramels?|truffles?|dried|evaporated|condensed)\b/i;
+export const isDrinkName = (name) => DRINK.test(String(name || "")) && !NOT_DRINK.test(String(name || ""));
 export function offUnits(p) {
   if (!p) return { units: ["serving"], unitSize: null, liquid: false };
   const f = offFood(p);
   if (!f?.per) return { units: ["serving"], unitSize: null, liquid: false };
   const txt = `${p.serving_size || ""} ${p.quantity || ""}`;
-  const liquid = /\d\s*(ml|cl|l|fl\.?\s*oz)\b/i.test(txt);
+  const byVolume = /\d\s*(ml|cl|l|fl\.?\s*oz)\b/i.test(txt);
+  // approx: the label gives grams, so 1 ml counts as 1 g (milk is about 1.03 g per ml).
+  const approx = !byVolume && isDrinkName(`${p.product_name || ""} ${p.generic_name || ""}`);
+  const liquid = byVolume || approx;
   const sq = +p.serving_quantity > 0 ? +p.serving_quantity : null;
   const per100 = f.per === "100 g";
-  if (!per100 && !sq) return { units: ["serving"], unitSize: null, liquid };
-  return { units: liquid ? ["serving", "ml", "floz", "cup"] : ["serving", "g", "oz"], unitSize: per100 ? null : sq, liquid };
+  if (!per100 && !sq) return { units: ["serving"], unitSize: null, liquid, approx: false };
+  return { units: liquid ? ["serving", "ml", "floz", "cup"] : ["serving", "g", "oz"], unitSize: per100 ? null : sq, liquid, approx };
 }
 /** Servings on offFood's basis for an amount in a unit; null when it can't be worked out. */
 export function offServings(p, amount, unit = "serving") {

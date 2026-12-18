@@ -179,6 +179,10 @@ test("FDC branded food becomes an Open Food Facts product", () => {
   const q = fdcToOff({ servingSize: 1, servingSizeUnit: "ONZ", foodNutrients: [{ nutrientNumber: "203", value: 10 }] });
   assert.equal(q.serving_quantity, null); assert.equal(q.nutriments["proteins_serving"], undefined);
 });
+test("FDC names: a hyphen stuck to a word loses the gap after it (real-iPhone pass Dec 17)", () => {
+  assert.equal(fdcToOff({ description: "FAIRLIFE MILK, ULTRA- FILTERED" }).product_name, "Fairlife Milk, Ultra-Filtered");
+  assert.equal(fdcToOff({ description: "LACTOSE- FREE 2% MILK - 52 FL OZ" }).product_name, "Lactose-Free 2% Milk - 52 Fl Oz");
+});
 test("barcode forms: as scanned first, then 12/13/14 digits", () => {
   assert.deepEqual(gtinForms("70038322238"), ["70038322238", "070038322238", "0070038322238", "00070038322238"]);
   assert.deepEqual(gtinForms("0070038322238"), ["0070038322238", "070038322238", "00070038322238"]);

@@ -1672,7 +1672,11 @@ async function today(opts) {
   // Codex C3: a wrong shot stays fixable after its Undo is gone. The Logged pill opens that day's shot.
   $("#shot-edit")?.addEventListener("click", () => { const l = (state.data?.logs || []).filter((x) => x.kind === "shot" && x.label !== "pill").pop(); if (l) shotSheet({ id: l.id, day: state.day, label: l.label }); });
   $("#pill")?.addEventListener("click", takePill);
-  document.querySelectorAll(".checkin .seg button").forEach((b) => (b.onclick = () => { if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling); }));
+  document.querySelectorAll(".checkin .seg button").forEach((b) => (b.onclick = () => {
+    // Real-iPhone pass Dec 17: tapping the picked answer again takes it back (only an answer given here; a symptom logged another way stays).
+    if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling);
+    else if (ck?.day === state.day && ck.f === feeling) setFeeling(null, feeling);
+  }));
   $("#focus-act")?.addEventListener("click", () => ({ shot: () => shotSheet(), meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy:not(.usual)")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
   { const ft = screen.querySelector('.focus-text[style*="opacity"]'); if (ft) requestAnimationFrame(() => requestAnimationFrame(() => { ft.style.opacity = ""; })); }
   lastFocus = focus?.text || null;
@@ -2045,13 +2049,13 @@ function showMilestoneWhenCalm() {
 // The feeling control: Queasy and Low appetite log a mild symptom; Good clears both.
 // Fine / Queasy / Rough. Rough logs "no appetite" and "fatigue" at level 1. Queasy or Rough = gentle mode for the day.
 // A tap that lands while one is still saving is kept (last tap wins) and runs right after.
-let feelNext = null;
+let feelNext = null; // { f } while a tap waits; f null = take the answer back
 async function setFeeling(f, was) {
-  if (feelBusy) { feelNext = f; document.querySelectorAll(".checkin .seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.f === f))); return; }
+  if (feelBusy) { feelNext = { f }; document.querySelectorAll(".checkin .seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.f === f))); return; }
   feelBusy = true;
   try {
     await setFeelingNow(f, was);
-    while (feelNext) { const n = feelNext; feelNext = null; if (n !== state.prefs.checkin?.f) await setFeelingNow(n); }
+    while (feelNext) { const n = feelNext.f; feelNext = null; if (n !== (state.prefs.checkin?.f ?? null)) await setFeelingNow(n); }
   } finally { feelBusy = false; feelNext = null; }
 }
 /** The check-in replaces only the entries it made itself; symptoms logged another way (or earlier, worse) stay for the doctor report. */
@@ -2061,7 +2065,12 @@ async function setFeelingNow(f, was) {
   select();
   // Show it now (his Dec 16 note: the tap took "like a minute"): the choice and gentle mode come from the phone,
   // then the old entries are removed and the new ones saved in the background, all at once.
-  await savePrefs({ checkin: { day, f, ids: prev }, ...(f !== "fine" ? { gentleBefore: true } : {}) });
+  await savePrefs({ checkin: { day, f, ids: prev }, ...(f && f !== "fine" ? { gentleBefore: true } : {}) });
+  // Taking the answer back: its own entries leave the screen now, or the day would still read as queasy until the server answers.
+  if (!f && prev.length && state.data?.day === day) {
+    const logs = state.data.logs.filter((l) => !prev.includes(String(l.id)));
+    state.data = { ...state.data, logs, totals: dayTotals(state.data.meals, logs) };
+  }
   today({ local: true });
   try {
     // Remove by the saved ids, not via state.data.logs: a quick second tap can land before Today
@@ -2412,7 +2421,7 @@ function productSheet(panel, prod, code, source) {
     const head = fromLabel ? `<h1>From your label</h1><label for="pname">Name</label><input id="pname" maxlength="80" autocomplete="off" placeholder="Like Hot cocoa mix" value="${esc(label)}"><p class="muted">${esc(f.per)}</p>`
       : `<h1>${esc(f.name)}</h1><p class="muted">${esc(f.per)}</p>`;
     panel.innerHTML = `<div class="grab"></div>${head}
-      ${units}${amountRow}
+      ${units}${amountRow}${uinfo.approx && unit !== "serving" ? `<p class="small muted center" id="vol-note">The label gives grams, so 1 ml counts as 1 g.</p>` : ""}
       <div id="nums">${numsHtml(f, lab, notes)}</div>
       <div class="actions"><button class="big" id="log">Log it</button></div>
       <p class="small muted center">${fromLabel ? "Copied from your label photo as printed, not estimated. Check it matches the package." : `From the package label, via ${usda ? "USDA FoodData Central" : "Open Food Facts"}. Not AI. Check the label if it looks off.`}</p><button data-close>Cancel</button>`;
