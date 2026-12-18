@@ -69,3 +69,18 @@ test("food search: USDA's \"Ultra- Filtered\" reads \"Ultra-Filtered\", and milk
   await s.locator("#log").click();
   await expect.poll(async () => (await day(page)).meals.map((m: { source: string; protein_g: number }) => [m.source, Math.round(m.protein_g)])).toEqual([["search", 26]]);
 });
+
+// 2. At night Today and Coach both showed a moon (r03). Coach keeps a round orb (Design 60, #i-moonorb).
+test("night: the Today and Coach tab icons are different, and each tab shows exactly one icon", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  const shown = (tab: string) => page.evaluate((t) => [...document.querySelectorAll(`nav [data-tab="${t}"] svg`)]
+    .filter((s) => getComputedStyle(s).display !== "none").map((s) => s.querySelector("use")!.getAttribute("href")), tab);
+  for (const night of [true, false]) {
+    await page.evaluate((n) => document.documentElement.toggleAttribute("data-night", n), night);
+    const today = await shown("today"), coach = await shown("coach");
+    expect(today.length, "one Today icon").toBe(1); expect(coach.length, "one Coach icon").toBe(1);
+    expect(today[0]).not.toBe(coach[0]);
+    if (night) { expect(today[0]).toBe("#i-moon"); expect(coach[0]).toBe("#i-moonorb"); }
+    expect(await page.evaluate((h) => !!document.querySelector(h!), coach[0]), "the symbol exists").toBe(true);
+  }
+});
