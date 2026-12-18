@@ -35,6 +35,14 @@ starts the full gate on that commit. QA reviews the changed images before the ne
 The approved screenshots are always made on GitHub's runner. A local run draws fonts slightly
 differently, so locally only the layout and accessibility lines of a screens failure count.
 
+## Before any build: is the batch big enough? (his rule, Dec 18)
+
+Every TestFlight build costs money, so a build goes out only as a big, researched, fully tested batch:
+
+- Fixes and small polish wait on the branch with the gate green. They never get a build of their own.
+- Before his go, he gets one written list of everything in the batch and is asked what else belongs in it.
+- QA sends PASS for a build only when that list is his pick, the full gate is green on the exact commit, and the real-phone items from the last pass are covered.
+
 ## After every TestFlight build: real-phone pass (his rule, Dec 17)
 
 Before Alejandro is told a build is ready, the build gets a pass on a real iPhone. The coordinator
