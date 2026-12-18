@@ -56,6 +56,8 @@ test("food search: USDA's \"Ultra- Filtered\" reads \"Ultra-Filtered\", and milk
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Fairlife Milk, Ultra-Filtered");
   await expect(row).not.toContainText("- Filtered");
+  // QA Dec 18: the package's own "1 serving, 240 g" made the row say the serving twice.
+  await expect(row.locator("small")).toHaveText("Fairlife · 13 g protein · 1 serving · 240 g");
   await row.click();
   await expect(s.getByRole("heading")).toHaveText("Fairlife Milk, Ultra-Filtered");
   await expect(s.locator(".units [data-u]")).toHaveText(["Servings", "ml", "fl oz", "cup"]);

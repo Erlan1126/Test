@@ -77,7 +77,7 @@ const FDC_FOODS = [
   { fdcId: 222, description: "CORE POWER ELITE CHOCOLATE", brandName: "FAIRLIFE", gtinUpc: "811620021234", servingSize: 414, servingSizeUnit: "ml", householdServingFullText: "1 bottle",
     foodNutrients: [{ nutrientNumber: "203", value: 10.14 }, { nutrientNumber: "291", value: 0.24 }, { nutrientNumber: "208", value: 55.6 }, { nutrientNumber: "204", value: 1.2 }, { nutrientNumber: "205", value: 3 }, { nutrientNumber: "269", value: 1 }, { nutrientNumber: "307", value: 60 }] },
   // As USDA really lists it (real-iPhone pass Dec 17): a drink with its serving in grams and a gap after the hyphen.
-  { fdcId: 333, description: "MILK, ULTRA- FILTERED", brandName: "FAIRLIFE", gtinUpc: "811620020001", servingSize: 240, servingSizeUnit: "g", householdServingFullText: "",
+  { fdcId: 333, description: "MILK, ULTRA- FILTERED", brandName: "FAIRLIFE", gtinUpc: "811620020001", servingSize: 240, servingSizeUnit: "g", householdServingFullText: "1 serving",
     foodNutrients: [{ nutrientNumber: "203", value: 5.42 }, { nutrientNumber: "291", value: 0 }, { nutrientNumber: "208", value: 41.7 }, { nutrientNumber: "204", value: 1.04 }, { nutrientNumber: "205", value: 2.5 }, { nutrientNumber: "269", value: 2.5 }, { nutrientNumber: "307", value: 50 }] },
 ];
 function fdcSearch(query) {

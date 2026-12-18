@@ -284,3 +284,11 @@ test("a drink listed in grams is measured in ml, fl oz and cups; foods made with
   const cocoa = { product_name: "Hot Cocoa Mix", serving_size: "1 envelope, 20 g", serving_quantity: 20, nutriments: { proteins_serving: 1, "energy-kcal_serving": 80 } };
   assert.deepEqual(offUnits(cocoa).units, ["serving", "g", "oz"]);
 });
+import { offFood } from "../www/lib.js";
+test("the serving is said once: \"1 serving, 240 g\" on the package reads \"1 serving · 240 g\"", () => {
+  const n = { proteins_serving: 13, "energy-kcal_serving": 100 };
+  assert.equal(offFood({ product_name: "Milk", serving_size: "1 serving, 240 g", serving_quantity: 240, nutriments: n }).per, "1 serving · 240 g");
+  assert.equal(offFood({ product_name: "Milk", serving_size: "1 serving", serving_quantity: 240, nutriments: n }).per, "1 serving");
+  assert.equal(offFood({ product_name: "Milk", serving_size: "240 g", serving_quantity: 240, nutriments: n }).per, "1 serving · 240 g");
+  assert.equal(offFood({ product_name: "Shake", serving_size: "1 bottle, 414 ml", serving_quantity: 414, nutriments: n }).per, "1 serving · 1 bottle, 414 ml");
+});

@@ -549,7 +549,9 @@ export function offFood(p, servings = 1) {
   if (!hasServing && !has100) return { name, per: null };
   // Per serving when the label gives one, else per 100 g. Each nutrient picks its own source.
   const bySrv = hasServing || (sq && has100);
-  const per = bySrv ? (p.serving_size ? `1 serving · ${servingText(p.serving_size)}` : sq ? `1 serving · ${sq} g` : "1 serving") : "100 g";
+  // A package whose own serving text is "1 serving, 240 g" must not read "1 serving · 1 serving, 240 g".
+  const own = p.serving_size ? servingText(p.serving_size).replace(/^(1|one)\s+serving\b[\s,·:(]*/i, "").replace(/\)$/, "") : "";
+  const per = bySrv ? (own ? `1 serving · ${own}` : sq && !p.serving_size ? `1 serving · ${sq} g` : "1 serving") : "100 g";
   const s = Math.max(0.01, Math.min(50, +servings || 1));
   const out = { name, per, missing: [] };
   for (const [field, k] of Object.entries(keys)) {
