@@ -2333,3 +2333,13 @@ html.sea-on .panel .pw-cta::before,html.tab-art .panel .pw-cta::before{height:28
    12 % in dark) instead of the warm grey fill, which read as a flat grey dot on the sky. Icon in full ink. Size and place unchanged. */
 html.sea-on .coach-top.compact .newchat{background-color:rgba(255,255,255,.48);color:var(--ink)}
 @media (prefers-color-scheme:dark){html.sea-on .coach-top.compact .newchat{background-color:rgba(255,255,255,.12)}}
+
+/* 60 (Design, Dec 18). Real-iPhone findings on 1.1.0 (2612170332).
+   A. At night Today and Coach both showed a crescent. Coach now keeps a filled round orb at night (#i-moonorb in index.html,
+      a full cream disc), the night twin of its warm day orb; the line crescent stays Today's.
+   B. With the keyboard up a tall sheet rose to 12 px from the top, so its title sat behind the clock. It now stops 8 px
+      under the status bar. */
+html[data-kb] .sheet>.panel{max-height:calc(100% - var(--safe-top) - 16px - var(--safe-bottom) * .5)}
+html.kb-sheet .sheet>.panel{max-height:calc(var(--vvh,100vh) - var(--safe-top) - 8px)}
+#i-moonorb .mm0{stop-color:#B4A9C4}#i-moonorb .mm1{stop-color:#8C7F9E}
+@media (prefers-color-scheme:dark){#i-moonorb .mm0{stop-color:#FBF1DE}#i-moonorb .mm1{stop-color:#E2D0AE}}
