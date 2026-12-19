@@ -31,7 +31,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo of a meal so Sately can estimate its protein, fiber and calories, or a progress photo that stays on this phone.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Sately reads your weight and strength workouts from Apple Health so your trend and muscle check-ins fill in on their own.</string>
+	<string>Sately reads your weight, steps and workouts from Apple Health so your trend, activity and muscle check-ins fill in on their own.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Sately saves the weight you log to Apple Health so it stays in one place.</string>
 	<key>NSMicrophoneUsageDescription</key>

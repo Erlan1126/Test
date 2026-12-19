@@ -1,7 +1,7 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
 import { tagFood,
-  esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
+  esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, activityDay, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey,
@@ -655,7 +655,8 @@ async function healthConnect() {
   try {
     const av = await P.Health.isAvailable();
     if (!av?.available) { toast("Apple Health isn't available on this device."); return false; }
-    await P.Health.requestAuthorization({ read: ["weight", "workouts"], write: ["weight"] });
+    await P.Health.requestAuthorization({ read: ["weight", "workouts", "steps"], write: ["weight"] });
+    await savePrefs({ healthSteps: true }); state.act = {};
     await savePrefs({ health: true });
     const n = await healthPull(true);
     toast(n ? `Apple Health connected. Brought in ${n} new entr${n === 1 ? "y" : "ies"}.` : "Apple Health connected.");
@@ -666,6 +667,51 @@ async function healthSaveWeight(lb) {
   if (!healthOn()) return;
   try { await P.Health.saveSample({ dataType: "weight", value: Math.round((lb / 2.20462) * 100) / 100 }); } catch {}
 }
+// Item 6 (his ask: steps and workouts from Apple Health): Today's Activity card. Read on the phone and shown on
+// the phone: steps and workouts are not sent to the server and not given to the AI. People who connected Health
+// before this update are asked once, from the card, to allow steps.
+const actKey = (day) => `${state.uid || ""}|${day}`;
+async function allowSteps() {
+  try {
+    await P.Health.requestAuthorization({ read: ["weight", "workouts", "steps"], write: ["weight"] });
+    await savePrefs({ healthSteps: true }); state.act = {}; tap();
+    paintActivity(state.day);
+  } catch (e) { fail(e?.message || "Couldn't reach Apple Health."); }
+}
+function activityHtml(day) {
+  if (!healthOn()) return "";
+  if (!state.prefs.healthSteps) return `<div class="card act-card" id="act-ask"><p class="eyebrow">Activity</p><p class="act-head">See your steps and workouts here</p>
+    <p class="small muted">Sately reads them from Apple Health and keeps them on this phone.</p><div class="actions"><button class="ghost" id="act-allow">${ic("heart", "sm")}Allow steps in Apple Health</button></div></div>`;
+  const a = state.act?.[actKey(day)]?.data;
+  if (!a) return `<div class="card act-card" id="act-card" aria-busy="true"><p class="eyebrow">Activity</p><div class="skel" style="height:64px"></div></div>`;
+  const max = Math.max(1, ...a.week.map((d) => d.steps));
+  return `<div class="card act-card" id="act-card"><p class="eyebrow">Activity</p><p class="act-head">${esc(a.headline)}</p>
+    ${a.any ? `<div class="act-stats"><div><b>${a.steps.toLocaleString("en-US")}</b><span>steps</span></div><div><b>${a.minutes ? `${a.minutes} min` : "None"}</b><span>${a.minutes ? esc(a.label) : "workouts"}</span></div></div>
+    <div class="act-bars" role="img" aria-label="Steps on the last 7 days: ${a.week.map((d) => d.steps.toLocaleString("en-US")).join(", ")}">${a.week.map((d, i) => `<i${i === 6 ? ' class="on"' : ""} style="height:${Math.max(6, Math.round((d.steps / max) * 100))}%"></i>`).join("")}</div>`
+      : `<p class="small muted">Nothing from Apple Health for the last 7 days. If you carry your iPhone or wear a watch, check Health, Sharing, Apps, Sately.</p>`}
+    <p class="act-foot">${ic("heart", "sm")}<span>From Apple Health. Kept on this phone.</span></p></div>`;
+}
+/** Fills the Activity card for `day`: from memory at once, then from Apple Health when that is older than 5 minutes. */
+async function paintActivity(day) {
+  const slot = $("#activity"); if (!slot) return;
+  slot.innerHTML = activityHtml(day);
+  $("#act-allow")?.addEventListener("click", guard(allowSteps));
+  if (!healthOn() || !state.prefs.healthSteps) return;
+  const key = actKey(day), have = (state.act ||= {})[key];
+  if (have && Date.now() - have.at < 300000) return;
+  try {
+    const [y, m, d] = day.split("-").map(Number);
+    const start = new Date(y, m - 1, d - 6).toISOString(), end = new Date(y, m - 1, d + 1).toISOString();
+    const [st, wk] = await Promise.all([
+      P.Health.queryAggregated({ dataType: "steps", startDate: start, endDate: end, bucket: "day", aggregation: "sum" }).catch(() => ({ samples: [] })),
+      P.Health.queryWorkouts({ startDate: new Date(y, m - 1, d).toISOString(), endDate: end, limit: 50 }).catch(() => ({ workouts: [] })),
+    ]);
+    state.act[key] = { at: Date.now(), data: activityDay({ buckets: st?.samples || [], workouts: wk?.workouts || [], day, isToday: day === localDay() }) };
+  } catch { state.act[key] = { at: Date.now(), data: activityDay({ day, isToday: day === localDay() }) }; }
+  const now = $("#activity");
+  if (now && state.tab === "today" && state.day === day) now.innerHTML = activityHtml(day);
+}
+
 /** New weights and strength workouts from Apple Health, at most once an hour. Returns how many came in. */
 async function healthPull(force) {
   if (!healthOn() || !state.me) return 0;
@@ -1636,6 +1682,7 @@ async function today(opts) {
     ${goalsCard}
     ${doseCard}
     ${keepCard}
+    <div id="activity">${activityHtml(state.day)}</div>
     <div class="duo">
       <button class="tile ${t.strength ? "done" : strMarked ? "marked" : ""}" id="strength">${ic(t.strength ? "check-circle" : "dumbbell")}<b>${t.strength ? "Strength done" : strMarked ? "Marked" : "Strength"}</b>${t.strength ? `<span class="sub">${esc(strLogs.filter((l) => l.label).map(strengthText).join(", "))}</span>` : strMarked ? `<span class="sub">Add details to count it</span>` : ""}<span>${Math.min(strength, 2)} of 2 this week</span><div class="mini"><i style="width:${Math.min(100, strength * 50)}%"></i></div></button>
       <button class="tile" id="weigh">${ws ? `<b class="big-num">${W(ws.latest)}<small>${WU()}</small></b><b>Weigh in</b><span>${ws.count > 1 && ws.lost ? `${ws.lost > 0 ? "−" : "+"}${Math.abs(W(ws.lost))} ${WU()} since start` : "Weekly is enough"}</span>` : `${ic("scale")}<b>Add your weight</b><span>Weekly is enough</span>`}</button>
@@ -1646,6 +1693,7 @@ async function today(opts) {
     </details>
     <p class="legal center">AI estimates can be off. Not medical advice.</p>${TAB_FOOT}`;
   if (isToday && state.uid && !DEMO) store.put(K("lastOpen"), Date.now());
+  paintActivity(state.day);
   // Next update item 1: the ring fills in one arc per meal (by time of day), with a small legend under it.
   if (pct > 0) ringSegments(screen.querySelector(".ring svg"), mealSlots(meals), g.protein);
   const ring = screen.querySelector(".ring .val");
@@ -3644,7 +3692,7 @@ function stepUpSheet(up) {
 function healthSheet() {
   const panel = openSheet(`<h1>Apple Health</h1><div class="card">
       <label class="toggle"><span>Sync with Apple Health</span><input type="checkbox" id="health" ${state.prefs.health ? "checked" : ""}><i></i></label>
-      <p class="small muted">Weights you log go to Apple Health. Weights and strength workouts from other apps fill in here. Health data stays between you and Sately, and is never used for ads or marketing.</p></div>`, "Close", { bar: true });
+      <p class="small muted">Weights you log go to Apple Health. Weights and strength workouts from other apps fill in here, and Today shows your steps and workouts. Steps stay on this phone. Health data stays between you and Sately, and is never used for ads or marketing.</p></div>`, "Close", { bar: true });
   panel.querySelector("#health").onchange = async (e) => {
     select();
     if (e.target.checked) { if (!(await healthConnect())) e.target.checked = false; }

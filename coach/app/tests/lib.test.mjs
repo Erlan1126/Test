@@ -369,3 +369,22 @@ test("doctorReport: dose steps, side-effect patterns, weight trend and eating, f
   assert.equal(quiet.dose.shots, 0); assert.equal(quiet.eating.foodDays, 0);
   assert.equal(doctorReport({ days: [] }), null);
 });
+
+test("activityDay: today's steps, workout minutes in plain words, 7 bars and a neutral headline", async () => {
+  const { activityDay, workoutWord } = await import("../www/lib.js");
+  const at = (day, h = 0) => { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d, h).toISOString(); };
+  const buckets = [["2026-12-13", 4000], ["2026-12-14", 5000], ["2026-12-15", 6000], ["2026-12-16", 5000], ["2026-12-19", 5200], ["2026-12-01", 99999]].map(([d, value]) => ({ startDate: at(d), value }));
+  const workouts = [{ workoutType: "walking", duration: 1500, startDate: at("2026-12-19", 8) }, { workoutType: "walking", duration: 600, startDate: at("2026-12-19", 18) }, { workoutType: "running", duration: 3000, startDate: at("2026-12-18", 8) }];
+  const a = activityDay({ buckets, workouts, day: "2026-12-19" });
+  assert.equal(a.steps, 5200); assert.equal(a.minutes, 35); assert.equal(a.label, "walk");
+  assert.deepEqual(a.week.map((d) => d.steps), [4000, 5000, 6000, 5000, 0, 0, 5200]);
+  assert.equal(a.headline, "A steady day"); assert.equal(a.any, true);
+  assert.equal(activityDay({ buckets: [...buckets, { startDate: at("2026-12-19"), value: 4000 }], day: "2026-12-19" }).headline, "An active day");
+  assert.equal(activityDay({ buckets: buckets.slice(0, 4), day: "2026-12-19" }).headline, "No steps yet today");
+  assert.equal(activityDay({ buckets: buckets.slice(0, 4), day: "2026-12-19", isToday: false }).headline, "No steps that day");
+  assert.equal(activityDay({ buckets: [{ startDate: at("2026-12-19"), value: 300 }], day: "2026-12-19" }).headline, "Today so far");
+  const mixed = activityDay({ workouts: [{ workoutType: "yoga", duration: 1200, startDate: at("2026-12-19", 7) }, { workoutType: "traditionalStrengthTraining", duration: 1800, startDate: at("2026-12-19", 9) }], day: "2026-12-19" });
+  assert.equal(mixed.label, "2 workouts"); assert.equal(mixed.minutes, 50); assert.equal(mixed.any, true);
+  assert.equal(activityDay({ day: "2026-12-19" }).any, false);
+  assert.equal(workoutWord("tableTennis"), "table tennis"); assert.equal(workoutWord("functionalStrengthTraining"), "strength training");
+});

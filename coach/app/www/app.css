@@ -2355,3 +2355,16 @@ html.kb-sheet .sheet>.panel{max-height:calc(var(--vvh,100vh) - var(--safe-top) -
 .doc-row small{display:block;color:var(--ink-2);font-size:var(--t-footnote)}
 .doc-row>span:last-child{flex:none;font-weight:600;font-variant-numeric:tabular-nums}
 .doc-big{margin:2px 0;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* 62 (Coding, Dec 19). Today's Activity card from Apple Health (item 6, sheet 04): a headline, two figures and
+   seven small bars for the week, today's in the accent. Design to restyle. */
+.act-card{padding:16px}
+.act-head{margin:2px 0 10px;font-size:var(--t-headline,17px);font-weight:600}
+.act-stats{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:0 0 12px}
+.act-stats>div{border-top:1px solid var(--line,rgba(0,0,0,.1));padding-top:10px}
+.act-stats b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.act-stats span{color:var(--ink-2);font-size:var(--t-footnote)}
+.act-bars{display:flex;align-items:flex-end;gap:6px;height:36px;margin:0 0 12px}
+.act-bars i{flex:1;min-height:3px;border-radius:4px;background:var(--fill,rgba(0,0,0,.08))}
+.act-bars i.on{background:var(--accent)}
+.act-foot{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink-2);font-size:var(--t-footnote)}

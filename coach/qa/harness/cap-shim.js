@@ -98,6 +98,12 @@
       async checkAuthorization() { return {}; },
       async readSamples(a) { log("Health", "readSamples", a); return { samples: qa.healthSamples || [] }; },
       async queryWorkouts(a) { log("Health", "queryWorkouts", a); return { workouts: qa.healthWorkouts || [] }; },
+      // qa.healthSteps: day totals, oldest first, the last one is today (like HealthKit's local-day buckets).
+      async queryAggregated(a) {
+        log("Health", "queryAggregated", a);
+        const list = qa.healthSteps || [], t = new Date();
+        return { samples: list.map((value, i) => { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - (list.length - 1 - i)); return { startDate: d.toISOString(), endDate: new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).toISOString(), value }; }) };
+      },
       async saveSample(a) { log("Health", "saveSample", a); return {}; },
     },
     LocalNotifications: {

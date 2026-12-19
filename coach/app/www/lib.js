@@ -590,6 +590,32 @@ export function healthImports({ samples = [], workouts = [], weightDays = [], st
   return { weights, strength };
 }
 
+const WORKOUT_WORDS = { walking: "walk", running: "run", cycling: "ride", hiking: "hike", swimming: "swim", traditionalStrengthTraining: "strength training", functionalStrengthTraining: "strength training", strengthTraining: "strength training", highIntensityIntervalTraining: "interval training", yoga: "yoga", other: "workout" };
+/** "traditionalStrengthTraining" -> "strength training", "walking" -> "walk", "tableTennis" -> "table tennis". */
+export const workoutWord = (type = "") => WORKOUT_WORDS[type] || String(type || "workout").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+
+/**
+ * Today's Activity card (item 6, sheet 04) from Apple Health, for the day shown: steps, the minutes and kind of
+ * that day's workouts, the last 7 days of steps for the small bars, and a neutral headline that compares the day
+ * with the person's own recent days. No goal and no health claim. `buckets` are day totals
+ * [{ startDate, value }], `workouts` are [{ workoutType, duration (seconds), startDate }].
+ */
+export function activityDay({ buckets = [], workouts = [], day = localDay(), isToday = true } = {}) {
+  const byDay = {};
+  for (const b of buckets) { const v = Math.round(Number(b?.value) || 0); if (v > 0 && b.startDate) { const d = localDay(new Date(b.startDate)); byDay[d] = (byDay[d] || 0) + v; } }
+  const week = Array.from({ length: 7 }, (_, i) => { const d = addDays(day, i - 6); return { day: d, steps: byDay[d] || 0 }; });
+  const steps = week[6].steps;
+  const mine = workouts.filter((w) => w?.startDate && localDay(new Date(w.startDate)) === day && w.duration > 0).map((w) => ({ type: w.workoutType || "other", minutes: Math.max(1, Math.round(w.duration / 60)) }));
+  const minutes = mine.reduce((t, w) => t + w.minutes, 0);
+  const top = mine.slice().sort((a, b) => b.minutes - a.minutes)[0];
+  const label = !mine.length ? "" : mine.every((w) => workoutWord(w.type) === workoutWord(top.type)) ? workoutWord(top.type) : `${mine.length} workouts`;
+  const prior = week.slice(0, 6).filter((d) => d.steps > 0), avg = prior.length ? prior.reduce((t, d) => t + d.steps, 0) / prior.length : 0;
+  const headline = !steps && !minutes ? (isToday ? "No steps yet today" : "No steps that day")
+    : prior.length < 3 ? (isToday ? "Today so far" : "That day")
+    : steps >= avg * 1.25 ? "An active day" : steps >= avg * 0.6 ? "A steady day" : isToday ? "Today so far" : "A quieter day";
+  return { steps, minutes, label, week, headline, any: week.some((d) => d.steps > 0) || minutes > 0 };
+}
+
 // "Usuals": meals the person logs again and again, kept on the phone. Favorites first, then most recent.
 export const bookKey = (name = "") => String(name).trim().toLowerCase().replace(/\s+/g, " ");
 export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60 } = {}) {

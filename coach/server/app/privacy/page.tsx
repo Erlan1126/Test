@@ -35,7 +35,7 @@ export default function Privacy() {
       <h2>Progress photos</h2>
       <p>Progress photos stay on your phone. They are never uploaded.</p>
       <h2>Apple Health</h2>
-      <p>Apple Health is off unless you turn it on in the app. If you do, Sately saves the weights you log to Apple Health, and reads your weight and strength workouts from it to fill in days you didn't log. Those entries are stored with your other logs. Data from Apple Health is never used for advertising or marketing, never sold, and never shared with anyone. You can turn it off in the app or in the Health app at any time.</p>
+      <p>Apple Health is off unless you turn it on in the app. If you do, Sately saves the weights you log to Apple Health, and reads your weight and strength workouts from it to fill in days you didn't log. Those entries are stored with your other logs. Sately also reads your steps and the day's workouts to show them on Today. Steps, and workouts other than strength, stay on your phone and are not sent to our servers or to the AI. Data from Apple Health is never used for advertising or marketing, never sold, and never shared with anyone. You can turn it off in the app or in the Health app at any time.</p>
       <h2>Your data, your copy</h2>
       <p>You can export your last three months as a spreadsheet, or share a summary with your doctor, from the Progress tab at no cost.</p>
       <h2>What we never do</h2>
