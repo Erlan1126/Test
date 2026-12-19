@@ -2445,3 +2445,6 @@ html.kb-coach .chat-pad{height:calc(var(--composer-h,58px) + var(--kb,0px) + 20p
    suggestion: the intro line and the lower suggestions step aside (the AI note stays), and return with the keyboard down. */
 html.kb-coach .coach-top:not(.compact)>p:not(.ai-note),html.kb-coach .suggest button:nth-child(n+3){display:none}
 @media (max-height:700px){html.kb-coach .suggest button:nth-child(n+2){display:none}}
+/* (66) G. Once there is text in the box (keyboard up) the suggestions step aside whole: a tall message never
+   leaves a cut-off card edge above the box. They return when the box is empty again. */
+html.kb-coach #screen:has(#cmsg:not(:placeholder-shown)) .suggest{display:none}
