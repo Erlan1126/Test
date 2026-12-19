@@ -1,5 +1,9 @@
 // scene.js — Design (Dec 16, next update; approved by him 04:45 UTC). One scene for the whole app: sky, sun or moon,
-// a calm sea with a soft light column, ripples and a sand shore at the foot of the page. Styles: app.css section 47.
+// a calm sea with a soft light column and ripples. Styles: app.css section 47 and 65.
+// Dec 19 (his note in the simulator: "the only thing that should move are the squares"): the scene is pinned to the
+// screen. Every layer is position:fixed and one screen tall; the page scrolls over it. Coordinates read from the page
+// (rect + scrollY) are where things sit when the page is at the top, which is where the pinned scene shows them.
+// The sand shore lived at the end of the scroll, so it is gone: a pinned scene has no end of the page.
 // Self-contained: it only adds classes on <html> and its own layers (#scene-sea on Today, #scene-band on other screens),
 // and it never edits app state. It redraws itself when #screen is re-rendered or changes height, so app.js needs no
 // call; drawScene()/redrawScene() are exported for an explicit redraw (for example right after a tab switch).
@@ -46,14 +50,12 @@ function drawSea(sky) {
   document.getElementById("scene-sea")?.remove();
   const art = [...sky.querySelectorAll("svg.art")].pop(); if (!art) return;
   const ar = R(art), hz = ar.top + scrollY + 74 * (ar.height / 118), top = hz;
-  const H = pageH() - top, W = innerWidth, sx = sun ? R(sun).left + sun.offsetWidth / 2 : W * 0.6;
+  const H = Math.max(innerHeight - top, 240), W = innerWidth, sx = sun ? R(sun).left + sun.offsetWidth / 2 : W * 0.6;
   const r = rng(7), night = sky.dataset.tod === "night";
   // ripples: short, slightly wavy strokes that fade at both ends
   const lines = [`<defs><linearGradient id="rip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="rp0"/><stop offset=".5" class="rp1"/><stop offset="1" class="rp0"/></linearGradient></defs>`];
-  const fe = document.querySelector("#screen .tab-foot"), fb = fe && R(fe); // no ripple beside the sign-off wordmark
   for (let i = 0; i < Math.round(H / 26); i++) {
-    const y = 14 + r() * (H - 220), w = 14 + r() * 46 * (0.6 + y / H), x = r() * (W - w), a = 0.4 + r() * 0.6, op = (0.12 + r() * 0.18) * (1 - (y / H) * 0.5);
-    if (fb && y + top > fb.top + scrollY - 36 && y + top < fb.bottom + scrollY + 36) continue;
+    const y = 14 + r() * (H - 150), w = 14 + r() * 46 * (0.6 + y / H), x = r() * (W - w), a = 0.4 + r() * 0.6, op = (0.12 + r() * 0.18) * (1 - (y / H) * 0.5);
     lines.push(`<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} ${(-a).toFixed(1)} ${w.toFixed(0)} 0" stroke="url(#rip)" stroke-width="${(1 + y / H).toFixed(1)}" stroke-linecap="round" fill="none" opacity="${op.toFixed(2)}"/>`);
   }
   // reflection: one soft column that widens toward the viewer, plus 3 staggered faint highlights
@@ -80,10 +82,22 @@ function drawSea(sky) {
   // goal-hit sparkles (hidden until :root:has(.goal-hit))
   const spk = Array.from({ length: 9 }, (_, i) => { const d = 10 + i * 22 + r() * 10, x = sx + (r() - 0.5) * (RX * 1.3 + d * 0.5), s = 2.2 + r() * 1.6;
     return `<path class="spk" style="--d:${(i * 0.11).toFixed(2)}s" transform="translate(${x.toFixed(1)} ${(y0 + d).toFixed(1)})" d="M0 ${-s * 2} L${s * 0.4} ${-s * 0.4} L${s * 2} 0 L${s * 0.4} ${s * 0.4} L0 ${s * 2} L${-s * 0.4} ${s * 0.4} L${-s * 2} 0 L${-s * 0.4} ${-s * 0.4}Z"/>`; }).join("");
-  const shore = `<path class="sand" d="M0 ${H - 120} C${W * 0.25} ${H - 150} ${W * 0.55} ${H - 96} ${W} ${H - 132} V${H} H0Z"/>
-    <path class="foam" d="M0 ${H - 120} C${W * 0.25} ${H - 150} ${W * 0.55} ${H - 96} ${W} ${H - 132}" fill="none"/>
-    <path class="foam f2" d="M0 ${H - 106} C${W * 0.3} ${H - 128} ${W * 0.6} ${H - 86} ${W} ${H - 116}" fill="none"/>`;
-  document.body.insertAdjacentHTML("afterbegin", `<div id="scene-sea" aria-hidden="true" style="top:${top}px;height:${H}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${lines.join("")}<g class="refl${night ? " moon" : ""}">${rdefs}${col}${shim}<g class="sparkle">${spk}</g></g>${shore}</svg></div>`);
+  document.body.insertAdjacentHTML("afterbegin", `<div id="scene-sea" aria-hidden="true" style="top:${top}px;height:${H}px;--hz:${top.toFixed(0)}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${lines.join("")}<g class="refl${night ? " moon" : ""}">${rdefs}${col}${shim}<g class="sparkle">${spk}</g></g></svg></div>`);
+  pinSky(sky);
+}
+
+// Today's sky (gradient, clouds, headland, sun and its glow) is drawn by app.css on the .sky header, which scrolls.
+// A copy of that header without its text is pinned behind the page and the header's own art is hidden (app.css 65),
+// so the words scroll and the sky stays. The copy keeps the class and the sun variables, so it is styled identically.
+function pinSky(sky) {
+  document.getElementById("scene-sky")?.remove();
+  const b = R(sky), fx = sky.cloneNode(true);
+  [...fx.children].forEach((c) => { if (!c.matches("svg.art, .sun, .glint, .scape")) c.remove(); });
+  fx.id = "scene-sky"; fx.setAttribute("aria-hidden", "true"); fx.removeAttribute("data-pin"); fx.removeAttribute("aria-label");
+  fx.style.top = `${(b.top + scrollY).toFixed(1)}px`; fx.style.left = `${b.left.toFixed(1)}px`;
+  fx.style.width = `${b.width.toFixed(1)}px`; fx.style.height = `${b.height.toFixed(1)}px`;
+  document.getElementById("scene-sea")?.insertAdjacentElement("afterend", fx);
+  sky.dataset.pin = "1";
 }
 
 /* ---------- Coach, Progress, You, Welcome, Setup: the same scene behind the whole page ---------- */
@@ -110,7 +124,7 @@ function drawBand(tab, tod) {
     // at the right edge and 12 pt clear of the title's top (never clamped onto the text).
     sun = want <= W - 30 ? { x: want, y: sy + scrollY, r: 15 } : { x: W - 34, y: (hb.top ?? hb.bottom - 40) - 15 - 12 + scrollY, r: 15 };
   }
-  const Hb = pageH();
+  const Hb = innerHeight;
   const sug = document.querySelector(".suggest"), msgs = [...document.querySelectorAll(".chat > *")], last = msgs[msgs.length - 1];
   const textEnd = tab !== "coach" ? hz : sug && R(sug).height ? R(sug).top + scrollY - 8 : last ? R(last).bottom + scrollY + 8 : hz;
   // ripples never run under a card or text: through glass they read as strike-through
@@ -125,7 +139,7 @@ function drawBand(tab, tod) {
   const col = `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
   const rip = [];
   for (let i = 0; i < Math.round((Hb - textEnd) / 30); i++) {
-    const y = textEnd + 16 + r() * (Hb - textEnd - 200), w = 14 + r() * 40, x = r() * (W - w);
+    const y = textEnd + 16 + r() * (Hb - textEnd - 150), w = 14 + r() * 40, x = r() * (W - w);
     if (Math.abs(x + w / 2 - sun.x) < 50 || boxes.some((b) => y > b.top - 24 && y < b.bottom + 24 && x + w > b.left - 24 && x < b.right + 24)) continue;
     rip.push(`<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} -0.6 ${w.toFixed(0)} 0" stroke="url(#brip)" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="${(0.12 + r() * 0.12).toFixed(2)}"/>`);
   }
@@ -137,18 +151,16 @@ function drawBand(tab, tod) {
     <linearGradient id="bcol" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? "#EEF2FA" : "#FFE6B8"}" stop-opacity="${tab === "coach" ? 0.45 : 0.6}"/><stop offset=".45" stop-color="${night ? "#E6ECF7" : "#FFE2B0"}" stop-opacity=".18"/><stop offset="1" stop-color="${night ? "#E6ECF7" : "#FFE2B0"}" stop-opacity="0"/></linearGradient>
     <linearGradient id="brip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="rp0"/><stop offset=".5" class="rp1"/><stop offset="1" class="rp0"/></linearGradient>
     <filter id="bblur" x="-2" y="-.2" width="5" height="1.4"><feGaussianBlur stdDeviation="9"/></filter></defs>
-    <rect width="${W}" height="${hz}" fill="url(#bsky)"/>${cls.map((c) => cloud(...c)).join("")}${sunEl}${head}
-    <rect y="${hz}" width="${W}" height="${Hb - hz}" fill="url(#bsea)"/>${rip.join("")}<g class="refl">${col}</g>
-    <path class="sand" d="M0 ${Hb - 120} C${W * 0.25} ${Hb - 150} ${W * 0.55} ${Hb - 96} ${W} ${Hb - 132} V${Hb} H0Z"/>
-    <path class="foam" d="M0 ${Hb - 120} C${W * 0.25} ${Hb - 150} ${W * 0.55} ${Hb - 96} ${W} ${Hb - 132}" fill="none"/>
-    <path class="foam f2" d="M0 ${Hb - 106} C${W * 0.3} ${Hb - 128} ${W * 0.6} ${Hb - 86} ${W} ${Hb - 116}" fill="none"/></svg>`;
+    <rect class="b-top" width="${W}" height="${hz + 1}"/>
+    <g class="sk"><rect width="${W}" height="${hz}" fill="url(#bsky)"/>${cls.map((c) => cloud(...c)).join("")}${sunEl}${head}</g>
+    <rect y="${hz}" width="${W}" height="${Hb - hz}" fill="url(#bsea)"/>${rip.join("")}<g class="refl">${col}</g></svg>`;
   document.body.insertAdjacentHTML("afterbegin", `<div id="scene-band" aria-hidden="true" style="height:${Hb}px">${svg}</div>`);
 }
 
 // Classes the next draw puts back stay on: taking them off for a moment lets the style reads below see the
 // page without the scene, which starts card colour transitions on every redraw.
 function clearLayers(keep = []) {
-  document.getElementById("scene-sea")?.remove(); document.getElementById("scene-band")?.remove();
+  document.getElementById("scene-sea")?.remove(); document.getElementById("scene-band")?.remove(); document.getElementById("scene-sky")?.remove();
   root.classList.remove(...["sea-on", "tab-art", "tab-coach", "tab-progress", "tab-settings", "tab-you", "tab-welcome", "tab-setup"].filter((c) => !keep.includes(c)));
   if (!keep.includes("tab-art")) ["--sk1", "--sk2", "--sk3"].forEach((p) => root.style.removeProperty(p));
 }
@@ -212,6 +224,10 @@ function start() {
     key = navKey();
     new MutationObserver(() => { const k = navKey(); if (k !== key) { key = k; redrawScene(); } }).observe(nav, { attributes: true, subtree: true, attributeFilter: ["class", "hidden"] }); }
   addEventListener("resize", () => { if (typing()) held = true; else redrawScene(); });
+  // Once the page has moved, the sky (sun, clouds, headland) and the sun's light dissolve into open water, so cards
+  // never slide over a sun or a horizon line (through glass they read as stains and strike-through). The water and
+  // its ripples never move. One class flip (app.css 65), no per-frame work.
+  addEventListener("scroll", () => root.classList.toggle("scrolled", scrollY > 24), { passive: true });
   document.fonts?.ready.then(redrawScene);
   redrawScene();
 }

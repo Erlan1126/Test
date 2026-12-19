@@ -2393,3 +2393,44 @@ html.kb-sheet .sheet>.panel{max-height:calc(var(--vvh,100vh) - var(--safe-top) -
 .doc-big small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--ink-2)}
 /* 64 (Coding, Dec 19). Symptom chips now say their state to VoiceOver (aria-pressed); keep their press colour. */
 html.sea-on #symptoms .chip[aria-pressed=true]{--press-bg:var(--fill)}
+
+/* 65 (Design, Dec 19). The scene is pinned to the screen (his note in the simulator: "the waves ... should just stay
+   on the background. The only thing that should move are the squares"). scene.js draws every layer one screen tall;
+   here they become position:fixed. Today's own sky header keeps its words and gives its art to a pinned copy
+   (#scene-sky). The sand shore sat at the end of the scroll and is gone, and so is the room left under the page for it. */
+#scene-sea,#scene-band{position:fixed}
+#scene-band{height:100%}
+#scene-sky{position:fixed!important;margin:0!important;padding:0!important;box-sizing:border-box;z-index:0;pointer-events:none}
+#screen .sky[data-pin]{background:none!important}
+#screen .sky[data-pin]::before,#screen .sky[data-pin]::after{display:none!important}
+#screen .sky[data-pin] svg.art,#screen .sky[data-pin] .sun,#screen .sky[data-pin] .glint{visibility:hidden!important}
+html.sea-on #screen>:last-child,html.tab-art #screen>:last-child{margin-bottom:28px}
+/* Scrolled: the sky dissolves into open water (scene.js sets html.scrolled past 24 px). Under the sky sits water of the
+   sea's first colour, so only opacity changes. The ripples and the water itself never move or change. */
+#scene-sea::before{content:"";position:absolute;left:0;right:0;top:calc(-1 * var(--hz,0px));height:calc(var(--hz,0px) + 1px);background:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
+#scene-band .b-top{fill:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
+#scene-sky,#scene-band .sk,#scene-band .refl,#scene-sea .refl{transition:opacity .28s linear}
+html.scrolled #scene-sky,html.scrolled #scene-band .sk,html.scrolled #scene-band .refl,html.scrolled #scene-sea .refl{opacity:0}
+@media (prefers-reduced-motion:reduce){#scene-sky,#scene-band .sk,#scene-band .refl,#scene-sea .refl{transition:none}}
+
+/* 66 (Design, Dec 19). Coach message box and the text cursor (his note in the simulator: "that square what I write
+   looks weird, looks old ... even the blue line to text doesn't look alright").
+   A. The square: section 53's focus ring and solid fill landed on the text area inside the glass pill, so typing drew
+      a white box with a dark outline inside the box. The pill is the field; the text area inside it is bare.
+   B. While typing, the pill's glass firms up (more of the card colour, same top light) so the words read over the
+      water and against the keyboard, with one soft shadow. No inner outline, no second box.
+   C. The cursor and the text selection use the app's warm accent in every field, not the system blue. */
+input,textarea,select,[contenteditable]{caret-color:var(--accent)}
+::selection{background:color-mix(in srgb,var(--accent) 24%,transparent)}
+.composer textarea,.composer textarea:focus,.composer textarea:focus-visible{background:transparent!important;background-color:transparent!important;
+  box-shadow:none!important;outline:none!important;border-radius:0;-webkit-appearance:none;appearance:none}
+html.tab-coach .composer:focus-within{background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 55%),color-mix(in srgb,var(--surface) 82%,transparent)!important}
+html.kb-coach .composer,html.tab-coach .composer:focus-within{box-shadow:0 0 0 .5px color-mix(in srgb,var(--ink) 9%,transparent),0 12px 28px -12px rgba(20,35,60,.38),inset 0 1px 0 rgba(255,255,255,.85)!important}
+@media (prefers-color-scheme:dark){
+  html.tab-coach .composer:focus-within{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,0) 55%),color-mix(in srgb,var(--surface) 72%,transparent)!important}
+  html.kb-coach .composer,html.tab-coach .composer:focus-within{box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 12px 28px -12px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12)!important}}
+/* D. The box jumped from 52 to 82 px tall on the first letter: the Send button is the form's last button, so the
+      generic "form > button:last-child" top margin (24 px) and the 50 px button height applied to it. */
+.composer .send,.composer #mic{margin:0!important;height:40px;min-height:40px}
+/* (65) The Coach message box is the last thing in #screen and is fixed to the screen: no page-end margin on it. */
+html.sea-on #screen>.composer,html.tab-art #screen>.composer{margin-bottom:0}

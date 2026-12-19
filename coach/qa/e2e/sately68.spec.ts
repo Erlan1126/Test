@@ -125,13 +125,13 @@ test.describe("Forgot password", () => {
     await expect(sheet(page).locator("#r-err")).toHaveText(/didn.t work/i);
     await sheet(page).getByLabel(/^code/i).fill(code);
     await sheet(page).getByRole("button", { name: /set password and log in/i }).click();
-    await expect(page.locator(".sky")).toBeVisible();
+    await expect(page.locator("#screen .sky")).toBeVisible();
     await expect(page.locator("body")).toContainText(/password changed/i);
     await UI.tabMe(page).click(); await UI.logOut(page).click();
     await login(page, address, PASSWORD);
     await expect(UI.formError(page)).toBeVisible();
     await login(page, address, "brand new horse 9");
-    await expect(page.locator(".sky")).toBeVisible();
+    await expect(page.locator("#screen .sky")).toBeVisible();
   });
 
   test("the code screen checks the code and password length before sending", async ({ app: page }) => {
