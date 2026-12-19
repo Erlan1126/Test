@@ -69,7 +69,7 @@ test("screen tour", async ({ app: page }, info) => {
   await UI.checkIt(page).click();
   await expect(UI.sheet(page)).toContainText(/protein/i);
   await shot("11-meal-result");
-  await UI.closeSheet(page).click();
+  await UI.logIt(page).click(); // a described meal is a preview until Log it (batch 2, item 7)
   await UI.addWater(page).click();
   await expect(UI.mealsList(page)).toContainText(/chicken/i);
   await page.waitForTimeout(2800); // let the "added" toast go
