@@ -3145,8 +3145,8 @@ async function progress() {
       ${rep.effects.length ? rep.effects.map((e) => `<div class="doc-row"><span><b>${esc(cap(e.name))}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}</span><span>${plural(e.days, "day")}</span></div>`).join("") : `<p>None logged.</p>`}
       <p class="small muted">Days without a check-in are not counted as symptom-free.</p></section>`;
     const wtSec = wt ? `<section class="card doc-sec" id="doc-wt"><p class="eyebrow" role="heading" aria-level="2">Weight</p>
-      ${wt.count > 1 ? `<p class="doc-big">${W(wt.start)} → ${W(wt.latest)} ${WU()}</p><p class="small muted">${wt.change < 0 ? "−" : wt.change > 0 ? "+" : ""}${Math.abs(W(wt.change))} ${WU()} in ${plural(Math.max(1, wk), "week")}${wt.perWeek ? ` · about ${Math.abs(W(wt.perWeek))} ${WU()} a week` : ""} · ${plural(wt.count, "weigh-in")}</p>
-        ${lineChart(wt.points.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: W(w.lb) })), { h: 96 })}` : `<p class="doc-big">${W(wt.latest)} ${WU()}</p><p class="small muted">One weigh-in, ${esc(shortDate(wt.last))}.</p>`}</section>` : "";
+      ${wt.count > 1 ? `<p class="doc-big">${W(wt.start)} <i>→</i> ${W(wt.latest)} <small>${WU()}</small></p><p class="small muted">${wt.change < 0 ? "−" : wt.change > 0 ? "+" : ""}${Math.abs(W(wt.change))} ${WU()} in ${plural(Math.max(1, wk), "week")}${wt.perWeek ? ` · about ${Math.abs(W(wt.perWeek))} ${WU()} a week` : ""} · ${plural(wt.count, "weigh-in")}</p>
+        ${lineChart(wt.points.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: W(w.lb) })), { h: 96 })}` : `<p class="doc-big">${W(wt.latest)} <small>${WU()}</small></p><p class="small muted">One weigh-in, ${esc(shortDate(wt.last))}.</p>`}</section>` : "";
     const ea = rep.eating;
     const eatSec = ea.foodDays || ea.waterDays ? `<section class="card doc-sec" id="doc-eat"><p class="eyebrow" role="heading" aria-level="2">Eating</p>
       ${ea.foodDays ? `<div class="doc-row"><span><b>Protein</b><small>Goal ${Math.round(ea.proteinGoal)} g · reached on ${ea.goalDays} of ${plural(ea.foodDays, "logged day")}</small></span><span>${ea.protein} g a day</span></div>
