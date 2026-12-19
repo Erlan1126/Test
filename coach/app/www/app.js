@@ -685,7 +685,7 @@ function activityHtml(day) {
   const a = state.act?.[actKey(day)]?.data;
   if (!a) return `<div class="card act-card" id="act-card" aria-busy="true"><p class="eyebrow">Activity</p><div class="skel" style="height:64px"></div></div>`;
   const max = Math.max(1, ...a.week.map((d) => d.steps));
-  return `<div class="card act-card" id="act-card"><p class="eyebrow">Activity</p><p class="act-head">${esc(a.headline)}</p>
+  return `<div class="card act-card" id="act-card"><p class="eyebrow" role="heading" aria-level="2">Activity</p><p class="act-head">${esc(a.headline)}</p>
     ${a.any ? `<div class="act-stats"><div><b>${a.steps.toLocaleString("en-US")}</b><span>steps</span></div><div><b>${a.minutes ? `${a.minutes} min` : "None"}</b><span>${a.minutes ? esc(a.label) : "workouts"}</span></div></div>
     <div class="act-bars" role="img" aria-label="Steps on the last 7 days: ${a.week.map((d) => d.steps.toLocaleString("en-US")).join(", ")}">${a.week.map((d, i) => `<i${i === 6 ? ' class="on"' : ""} style="height:${Math.max(6, Math.round((d.steps / max) * 100))}%"></i>`).join("")}</div>`
       : `<p class="small muted">Nothing from Apple Health for the last 7 days. If you carry your iPhone or wear a watch, check Health, Sharing, Apps, Sately.</p>`}
@@ -1249,7 +1249,7 @@ function render() {
   if (state.prefs) crashReports(state.prefs.shareStats !== false);
   if (state.uid && state.prefs && !state.prefs.firstOpen) savePrefs({ firstOpen: Date.now() });
   fabShow();
-  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === state.tab));
+  document.querySelectorAll("#tabs button").forEach((b) => { const on = b.dataset.tab === state.tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   state.gen++; // every render drops late answers of the screen it replaces (a slow /day must not paint over Coach)
   // A tab tap never leaves the last tab on screen while the server answers (his 1.1.0 review: up to 3 s, Coach
   // chat still showing on Today). Today paints at once from what the phone has, then refreshes behind it.
@@ -1545,7 +1545,7 @@ async function today(opts) {
   // Monday note (spec 11 §1): right after the focus card, while unseen or kept. Never replaces the focus card.
   const n = state.note, showNote = noteShows(n, isToday), noteFull = isPro(); // spec 18: a Pro user always sees the full note
   const noteCard = showNote ? `<section class="card note${noteFull ? "" : " locked"}" id="note"${n.seen ? "" : " data-unseen"}${noteFull ? "" : ' role="button" tabindex="0" data-see-pro="note"'} aria-labelledby="note-h"><span class="eyebrow">Monday note</span>
-      <h3 class="note-head" id="note-h">${esc(n.headline)}</h3>
+      <h3 class="note-head" id="note-h" aria-level="2">${esc(n.headline)}</h3>
       ${noteFull ? "" : `<p class="note-lock"><span>Read your weekly review and plan ahead.</span>${ic("chevron-right")}</p>`}
       <dl class="note-rows"${noteFull ? "" : " hidden"}><dt>Win</dt><dd>${esc(n.win || "")}</dd><dt>Watch</dt><dd>${esc(n.watch || "")}</dd><dt>This week</dt><dd>${focus && sameIdea(focus.text, n.focus) ? "" : esc(n.focus || "")}</dd></dl>
       <div class="note-actions"><button class="small" id="note-ok">Got it</button>${state.prefs.noteKeep === n.week_start ? "" : `<button class="link" id="note-keep">Keep on Today</button>`}</div></section>` : "";
@@ -1554,11 +1554,11 @@ async function today(opts) {
   if (swDay >= 2 && swDay <= 4 && isPro() && !state.coach) { await loadCoach(); if (gen !== state.gen) return; }
   const sw = swDay ? shotWeekPlan({ dayOfWeek: swDay, likes: state.coach?.likes, avoid: state.coach?.avoid }) : null;
   const swCard = !sw ? "" : isPro() ? `<section class="card shotplan" aria-labelledby="sw-h"><span class="eyebrow">Shot week</span>
-      <h3 id="sw-h">${esc(sw.label)}</h3><p class="small">Small, simple meals, about ${sw.protein_g} g protein in all. Eat slowly and stop when you're full.</p>
+      <h3 id="sw-h" aria-level="2">${esc(sw.label)}</h3><p class="small">Small, simple meals, about ${sw.protein_g} g protein in all. Eat slowly and stop when you're full.</p>
       <ul class="sw-ideas">${sw.ideas.map((f) => `<li><span>${esc(f.name)}</span><b>${f.protein_g} g</b></li>`).join("")}</ul>
       <button class="small" id="sw-ask">More meal ideas</button></section>`
     : `<section class="card shotplan locked" role="button" tabindex="0" data-see-pro="shotplan" aria-labelledby="sw-h"><span class="eyebrow">Shot week</span>
-      <h3 id="sw-h">${esc(sw.label)}</h3><p class="small"><span>See meal ideas for today.</span>${ic("chevron-right")}</p></section>`;
+      <h3 id="sw-h" aria-level="2">${esc(sw.label)}</h3><p class="small"><span>See meal ideas for today.</span>${ic("chevron-right")}</p></section>`;
   // Shot-aware plan line (spec 11 §2): one shot or gentle message on screen at a time.
   // Today's check-in wins over the server's symptom-based phase: "Fine" after a queasy morning means no gentle line.
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
@@ -1633,11 +1633,11 @@ async function today(opts) {
   const winKind = !isToday || !state.prefs.afterWin || !won ? "" : !state.prefs.sourceAsked && !state.prefs.source ? "src" : CFG.widget && !su.widget && !state.prefs.widgetAsked ? "widget" : "";
   const winCard = !winKind || (state.quiet && !$(`#afterwin[data-k="${winKind}"]`)) ? ""
     : winKind === "src" ? `<section class="nu-card nu-src" id="afterwin" data-k="src" aria-labelledby="src-h"><button class="icon nu-x" id="winx" aria-label="Dismiss">${ic("x", "sm")}</button>
-      <span class="eyebrow">One quick question</span><h3 id="src-h">Where did you hear about Sately?</h3>
+      <span class="eyebrow">One quick question</span><h3 id="src-h" aria-level="2">Where did you hear about Sately?</h3>
       <div class="chips" role="group" aria-labelledby="src-h">${SOURCES.map(([v, l]) => `<button type="button" class="chip" data-src="${v}">${l}</button>`).join("")}</div>
       <p class="src">Optional. It helps us find people like you.</p></section>`
     : `<section class="nu-card nu-src" id="afterwin" data-k="widget" aria-labelledby="wid-h"><button class="icon nu-x" id="winx" aria-label="Dismiss">${ic("x", "sm")}</button>
-      <span class="eyebrow">Your Home Screen</span><h3 id="wid-h">Add the Sately widget</h3>
+      <span class="eyebrow">Your Home Screen</span><h3 id="wid-h" aria-level="2">Add the Sately widget</h3>
       <p class="sub">Protein left and your next shot, without opening the app.</p>
       <button class="small" id="winwidget">Show me how</button></section>`;
   const greetIn = isToday && state.greetIn ? " in" : "";
@@ -1689,7 +1689,7 @@ async function today(opts) {
     </div>
     <details class="more"${Object.keys(t.symptoms).some((k) => k !== "nausea" && k !== "no appetite") ? " open" : ""}><summary>Side effects</summary>
       <p class="small muted">Tap to rate: once mild, twice moderate, three times severe.</p>
-      <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}" aria-label="${esc(cap1(s))}${l ? `, ${["", "mild", "moderate", "severe"][l]}` : ""}">${esc(cap1(s))}${l ? `<span class="lvl">${["", "mild", "moderate", "severe"][l]}</span>` : ""}</button>`; }).join("")}</div>
+      <div class="chips" id="symptoms">${SYMPTOMS.map((s) => { const l = t.symptoms[s] || 0; return `<button class="chip l${l}" data-s="${s}" aria-pressed="${l > 0}" aria-label="${esc(cap1(s))}${l ? `, ${["", "mild", "moderate", "severe"][l]}` : ""}">${esc(cap1(s))}${l ? `<span class="lvl">${["", "mild", "moderate", "severe"][l]}</span>` : ""}</button>`; }).join("")}</div>
     </details>
     <p class="legal center">AI estimates can be off. Not medical advice.</p>${TAB_FOOT}`;
   if (isToday && state.uid && !DEMO) store.put(K("lastOpen"), Date.now());
@@ -2785,7 +2785,7 @@ function previewMeal(panel, m, body) {
 // Edit meal: the name, the time and how much was eaten. The numbers can't be typed (his Dec 17 rule): they scale
 // with the amount. A packaged food remembers the amount and unit it was logged in (g, oz, ml, servings...);
 // anything else (photo, words, usual) changes by portion, from half to double what was logged.
-const PORTION_STEPS = [[0.5, "½×"], [0.75, "¾×"], [1, "As logged"], [1.25, "1¼×"], [1.5, "1½×"], [2, "2×"]];
+const PORTION_STEPS = [[0.5, "½×", "Half portion"], [0.75, "¾×", "Three quarters"], [1, "As logged"], [1.25, "1¼×", "One and a quarter"], [1.5, "1½×", "One and a half"], [2, "2×", "Double"]];
 const SCALED = [["protein_g", 300, 10], ["fiber_g", 100, 10], ["calories", 5000, 1], ["carbs_g", 500, 10], ["fat_g", 300, 10], ["sugar_g", 300, 10]];
 function scaledMeal(m, k) {
   const out = {};
@@ -2802,7 +2802,7 @@ function editMeal(m) {
   let k = 1;
   const amountHtml = known
     ? `<label for="ma">How much you had</label><label class="row amount edit-amount"><input id="ma" name="amount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${+was.amount}"><span class="unit">${was.unit === "serving" ? (+was.amount === 1 ? "serving" : "servings") : AMOUNT_UNITS[was.unit].label}</span></label>`
-    : `<p class="field-label" id="mp-l">Portion</p><div class="seg portion" role="radiogroup" aria-labelledby="mp-l">${PORTION_STEPS.map(([v, t]) => `<button type="button" role="radio" data-k="${v}" aria-checked="${v === 1}">${t}</button>`).join("")}</div>`;
+    : `<p class="field-label" id="mp-l">Portion</p><div class="seg portion" role="radiogroup" aria-labelledby="mp-l">${PORTION_STEPS.map(([v, t, say]) => `<button type="button" role="radio" data-k="${v}"${say ? ` aria-label="${say}"` : ""} aria-checked="${v === 1}">${t}</button>`).join("")}</div>`;
   const panel = openSheet(`<h1>Edit meal</h1>${local ? `<p class="small muted">Saved on this phone. It syncs when you're back online.</p>` : `<form id="em" novalidate>
     <label for="mn">Name</label><input id="mn" name="name" value="${esc(m.name)}" maxlength="80">
     ${m.created_at ? `<label for="mt">Time you ate it</label><input id="mt" name="at" type="time" value="${clockOf(m.created_at)}">` : ""}
@@ -3137,18 +3137,18 @@ async function progress() {
     const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
     const who = [`${shortDate(rep.from)} – ${shortDate(rep.to)}`, state.me.name, [state.me.medication, pill() || !state.me.medication ? "" : scheduleLabel(state.prefs.schedule).toLowerCase()].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
     const wt = rep.weight, wk = wt ? Math.round((new Date(`${wt.last}T12:00:00`) - new Date(`${wt.first}T12:00:00`)) / 6048e5) : 0;
-    const doseSec = pill() ? (d28.some((d) => d.shot) ? `<section class="card doc-sec" id="doc-dose"><p class="eyebrow">Dose</p><p>Pill logged on ${plural(d28.filter((d) => d.shot).length, "day")} of ${d28.length}.</p></section>` : "")
-      : rep.dose.shots || rep.dose.steps.length ? `<section class="card doc-sec" id="doc-dose"><p class="eyebrow">Dose</p>
+    const doseSec = pill() ? (d28.some((d) => d.shot) ? `<section class="card doc-sec" id="doc-dose"><p class="eyebrow" role="heading" aria-level="2">Dose</p><p>Pill logged on ${plural(d28.filter((d) => d.shot).length, "day")} of ${d28.length}.</p></section>` : "")
+      : rep.dose.shots || rep.dose.steps.length ? `<section class="card doc-sec" id="doc-dose"><p class="eyebrow" role="heading" aria-level="2">Dose</p>
         ${rep.dose.steps.length ? `<div class="nu-hist plain"><ol>${rep.dose.steps.map((st, i, all) => `<li${i === all.length - 1 ? ' class="on"' : ""}><i></i><span><strong>${st.mg} mg</strong>${esc(st.count > 1 ? `${shortDate(st.from)} – ${shortDate(st.last)}` : `From ${shortDate(st.from)}`)} · ${plural(st.count, "shot")}${st.stepUp ? " · step-up" : st.stepDown ? " · step-down" : ""}</span></li>`).join("")}</ol></div>` : ""}
         <p class="small muted">${plural(rep.dose.shots, "dose")} logged in these 4 weeks${rep.dose.gaps ? `, with ${plural(rep.dose.gaps, "gap")} longer than ${rep.dose.every + 3} days` : ""}.${rep.dose.sites.length ? ` Sites used: ${esc(rep.dose.sites.join(", ").toLowerCase())}.` : ""}</p></section>` : "";
-    const fxSec = `<section class="card doc-sec" id="doc-fx"><p class="eyebrow">Side effects</p>
+    const fxSec = `<section class="card doc-sec" id="doc-fx"><p class="eyebrow" role="heading" aria-level="2">Side effects</p>
       ${rep.effects.length ? rep.effects.map((e) => `<div class="doc-row"><span><b>${esc(cap(e.name))}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}</span><span>${plural(e.days, "day")}</span></div>`).join("") : `<p>None logged.</p>`}
       <p class="small muted">Days without a check-in are not counted as symptom-free.</p></section>`;
-    const wtSec = wt ? `<section class="card doc-sec" id="doc-wt"><p class="eyebrow">Weight</p>
+    const wtSec = wt ? `<section class="card doc-sec" id="doc-wt"><p class="eyebrow" role="heading" aria-level="2">Weight</p>
       ${wt.count > 1 ? `<p class="doc-big">${W(wt.start)} → ${W(wt.latest)} ${WU()}</p><p class="small muted">${wt.change < 0 ? "−" : wt.change > 0 ? "+" : ""}${Math.abs(W(wt.change))} ${WU()} in ${plural(Math.max(1, wk), "week")}${wt.perWeek ? ` · about ${Math.abs(W(wt.perWeek))} ${WU()} a week` : ""} · ${plural(wt.count, "weigh-in")}</p>
         ${lineChart(wt.points.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: W(w.lb) })), { h: 96 })}` : `<p class="doc-big">${W(wt.latest)} ${WU()}</p><p class="small muted">One weigh-in, ${esc(shortDate(wt.last))}.</p>`}</section>` : "";
     const ea = rep.eating;
-    const eatSec = ea.foodDays || ea.waterDays ? `<section class="card doc-sec" id="doc-eat"><p class="eyebrow">Eating</p>
+    const eatSec = ea.foodDays || ea.waterDays ? `<section class="card doc-sec" id="doc-eat"><p class="eyebrow" role="heading" aria-level="2">Eating</p>
       ${ea.foodDays ? `<div class="doc-row"><span><b>Protein</b><small>Goal ${Math.round(ea.proteinGoal)} g · reached on ${ea.goalDays} of ${plural(ea.foodDays, "logged day")}</small></span><span>${ea.protein} g a day</span></div>
       <div class="doc-row"><span><b>Fiber</b><small>Goal ${Math.round(ea.fiberGoal)} g</small></span><span>${ea.fiber} g a day</span></div>` : ""}
       ${ea.waterDays ? `<div class="doc-row"><span><b>Water</b><small>Goal ${V(ea.waterGoal)} ${VU()} · ${plural(ea.waterDays, "logged day")}</small></span><span>${V(ea.water)} ${VU()} a day</span></div>` : ""}
@@ -3653,7 +3653,7 @@ function remindersSheet() {
       ${toggleRow("dose", pill() ? "Daily pill reminder" : "Dose day reminder", pr.reminders.dose, pill() ? "Every day, 8 AM" : "On dose day, 9 AM")}
       ${toggleRow("protein", "Afternoon protein check", pr.reminders.protein, "4 PM")}
       ${toggleRow("weigh", "Monday weigh-in", pr.reminders.weigh, "8 AM")}</div>
-    ${pill() ? "" : `<p class="eyebrow">Around your shot</p><div class="card">
+    ${pill() ? "" : `<p class="eyebrow" role="heading" aria-level="2">Around your shot</p><div class="card">
       ${toggleRow("eve", "Night before", pr.reminders.eve, "7 PM the day before a dose is due")}
       ${toggleRow("after", "After a dose step-up", pr.reminders.after, "Gentle-food nudges on days 2 and 3, for 4 weeks")}
       ${toggleRow("month", "4 weeks on a new dose", pr.reminders.month, "A nudge to check in with your doctor")}</div>

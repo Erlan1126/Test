@@ -2368,3 +2368,5 @@ html.kb-sheet .sheet>.panel{max-height:calc(var(--vvh,100vh) - var(--safe-top) -
 .act-bars i{flex:1;min-height:3px;border-radius:4px;background:var(--fill,rgba(0,0,0,.08))}
 .act-bars i.on{background:var(--accent)}
 .act-foot{display:flex;align-items:center;gap:6px;margin:0;color:var(--ink-2);font-size:var(--t-footnote)}
+/* 64 (Coding, Dec 19). Symptom chips now say their state to VoiceOver (aria-pressed); keep their press colour. */
+html.sea-on #symptoms .chip[aria-pressed=true]{--press-bg:var(--fill)}
