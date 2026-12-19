@@ -51,3 +51,21 @@ test("Coach, keyboard up: nothing sits under the message box, and with text type
   const caret = await page.evaluate(() => getComputedStyle(document.querySelector("#cmsg")!).caretColor);
   expect(caret).not.toBe("auto");
 });
+
+// His note (Dec 19): on You the "See Pro" button sat in the centre of its card and looked glitched.
+test("You: the See Pro button sits at the right edge of its card, level with the text", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.locator('#tabs [data-tab="settings"]').click();
+  const btn = page.locator(".pro-strip #sub");
+  await expect(btn).toHaveText("See Pro");
+  // The local test build (no store key) shows two short lines here; that is where he saw it.
+  await page.evaluate(() => { const t = document.querySelector(".pro-strip .grow1")!; t.querySelector("b")!.textContent = "Test build"; t.querySelector("span")!.textContent = "Everything is on."; });
+  const g = await page.evaluate(() => {
+    const strip = document.querySelector(".pro-strip")!, b = strip.querySelector("#sub")!, t = strip.querySelector(".grow1")!;
+    const s = strip.getBoundingClientRect(), r = b.getBoundingClientRect(), tr = t.getBoundingClientRect(), cs = getComputedStyle(strip);
+    return { gapRight: s.right - r.right, padRight: parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth), textRight: tr.right, btnLeft: r.left, midDiff: Math.abs((r.top + r.bottom) / 2 - (tr.top + tr.bottom) / 2) };
+  });
+  expect(Math.abs(g.gapRight - g.padRight)).toBeLessThan(1.5);
+  expect(g.textRight).toBeLessThanOrEqual(g.btnLeft);
+  expect(g.midDiff).toBeLessThan(2);
+});
