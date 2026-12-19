@@ -66,8 +66,72 @@ export function doctorSummary(days, goals, medication, extra = {}) {
   const st = days.reduce((n, d) => n + (d.strength ? 1 : 0), 0);
   if (st) lines.push(`Strength training on ${st} day${st === 1 ? "" : "s"}.`);
   if (extra.pattern) lines.push(`Pattern (last 8 weeks): ${extra.pattern}`);
+  for (const l of extra.more || []) lines.push(l);
   lines.push("Nutrition numbers are estimates: from AI photo or text checks, package labels, or typed in by the user.");
   return lines.join("\n");
+}
+
+/**
+ * The doctor summary's sections (item 22, sheet 20), built only from what was logged in `days` (oldest first,
+ * usually 28): dose steps and sites, side-effect days with a plain pattern note, the weight trend and eating
+ * averages. Every note is a count or a date range, never advice, and a day without a check-in is not counted as
+ * symptom-free.
+ *  - shots: [{ day, label }] (any order, pills left out). weights: [{ day, lb }].
+ */
+export function doctorReport({ days = [], shots = [], weights = [], goals = {}, schedule } = {}) {
+  if (!days.length) return null;
+  const from = days[0].day, to = days[days.length - 1].day, inside = (d) => d >= from && d <= to;
+  const real = shots.filter((x) => x && x.label !== "pill" && /^\d{4}-\d{2}-\d{2}$/.test(x.day || "")).sort((a, b) => a.day.localeCompare(b.day));
+  // Dose: every step that touches the period, the shots inside it, long gaps, and the sites used.
+  const every = normSchedule(schedule).every || 7;
+  const steps = doseSteps(real).map((st, i, all) => ({ ...st, stepUp: i > 0 && st.mg > all[i - 1].mg, stepDown: i > 0 && st.mg < all[i - 1].mg })).filter((st) => st.last >= from && st.from <= to);
+  const inShots = real.filter((x) => inside(x.day));
+  let gaps = 0; for (let i = 1; i < inShots.length; i++) if (dayNum(inShots[i].day) - dayNum(inShots[i - 1].day) > every + 3) gaps++;
+  const sites = [...new Set(inShots.map((x) => parseShot(x.label).site).filter(Boolean))];
+  // Side effects: days with each, the worst level, and one pattern note.
+  const sym = {};
+  for (const d of days) for (const [k, v] of Object.entries(d.symptoms || {})) (sym[k] ||= []).push({ day: d.day, v: Number(v) || 0 });
+  const afterShot = (day) => { let last = null; for (const x of real) { if (x.day <= day) last = x.day; else break; } return last ? dayNum(day) - dayNum(last) + 1 : null; };
+  const weekOf = (day) => Math.min(Math.ceil(days.length / 7), Math.floor((dayNum(day) - dayNum(from)) / 7) + 1);
+  const lastWeekFrom = addDays(to, -6);
+  const effects = Object.entries(sym).map(([name, list]) => {
+    const n = list.length; let note = "";
+    const idx = list.map((e) => afterShot(e.day)).filter((k) => k != null && k <= every);
+    if (n >= 3 && idx.length === n) {
+      // The two neighbouring days after a shot that hold the most of them.
+      let best = null; for (let k = 1; k < every; k++) { const c = idx.filter((x) => x === k || x === k + 1).length; if (!best || c > best.c) best = { k, c }; }
+      if (best && best.c / n >= 0.6) note = `Mostly days ${best.k}–${best.k + 1} after a shot`;
+    }
+    const weeks = [...new Set(list.map((e) => weekOf(e.day)))];
+    if (!note && weeks.length === 1 && days.length > 7) note = `Week ${weeks[0]} of ${Math.ceil(days.length / 7)}`;
+    if (!note && n >= 2 && !list.some((e) => e.day >= lastWeekFrom)) note = "None logged in the last 7 days";
+    return { name, days: n, worst: Math.max(...list.map((e) => e.v)), note };
+  }).sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
+  // Weight: the weigh-ins inside the period.
+  const wl = weights.filter((w) => w.lb > 0 && inside(w.day)).sort((a, b) => a.day.localeCompare(b.day));
+  let weight = null;
+  if (wl.length) {
+    const a = wl[0], b = wl[wl.length - 1], span = dayNum(b.day) - dayNum(a.day), change = +(b.lb - a.lb).toFixed(1);
+    weight = { start: a.lb, latest: b.lb, first: a.day, last: b.day, count: wl.length, change, perWeek: span >= 7 ? +(change / (span / 7)).toFixed(1) : null, points: wl.map((w) => ({ day: w.day, lb: w.lb })) };
+  }
+  // Eating: averages over the days that have food (or water) logged.
+  const food = days.filter((d) => d.protein_g > 0 || d.fiber_g > 0 || d.meals > 0), water = days.filter((d) => d.water_oz > 0);
+  const mean = (list, k) => (list.length ? Math.round(list.reduce((t, d) => t + (d[k] || 0), 0) / list.length) : null);
+  const eating = { foodDays: food.length, protein: mean(food, "protein_g"), fiber: mean(food, "fiber_g"), proteinGoal: goals.protein ?? null, fiberGoal: goals.fiber ?? null,
+    goalDays: goals.protein ? food.filter((d) => d.protein_g >= goals.protein).length : null, waterDays: water.length, water: mean(water, "water_oz"), waterGoal: goals.water ?? null,
+    strengthDays: days.filter((d) => d.strength).length };
+  return { from, to, dose: { steps, shots: inShots.length, gaps, sites, every }, effects, checkinDays: days.filter((d) => Object.keys(d.symptoms || {}).length).length, weight, eating };
+}
+/** The report's dose and side-effect lines for the plain-text and PDF summary. */
+export function doctorReportLines(r) {
+  if (!r) return [];
+  const out = [];
+  if (r.dose.steps.length) out.push(`Dose steps: ${r.dose.steps.map((st) => `${st.mg} mg from ${st.from} (${st.count} shot${st.count === 1 ? "" : "s"}${st.stepUp ? ", step-up" : st.stepDown ? ", step-down" : ""})`).join("; ")}.`);
+  if (r.dose.shots) out.push(`${r.dose.shots} dose${r.dose.shots === 1 ? "" : "s"} logged in this period${r.dose.gaps ? `, with ${r.dose.gaps} gap${r.dose.gaps === 1 ? "" : "s"} longer than ${r.dose.every + 3} days` : ""}.${r.dose.sites.length ? ` Sites used: ${r.dose.sites.join(", ").toLowerCase()}.` : ""}`);
+  const noted = r.effects.filter((e) => e.note);
+  if (noted.length) out.push(`Side-effect patterns: ${noted.map((e) => `${e.name}: ${e.note.toLowerCase()}`).join("; ")}.`);
+  if (r.weight && r.weight.perWeek != null && r.weight.change) out.push(`Weight trend in this period: ${r.weight.change < 0 ? "down" : "up"} about ${Math.abs(r.weight.perWeek)} lb a week over ${r.weight.count} weigh-ins.`);
+  return out;
 }
 
 // ---------- the shot week ----------

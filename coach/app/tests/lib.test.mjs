@@ -330,3 +330,42 @@ test("shotNudges: night before, gentle days 2 and 3 for 4 weeks after a step-up,
   assert.deepEqual(shotNudges({ shots: [{ day: "2026-11-15", label: "pill" }], reminders: all, today: "2026-11-15" }), []);
   assert.deepEqual(shotNudges({ shots: [], reminders: all }), []);
 });
+
+// Item 22: the doctor summary in sections.
+test("doctorReport: dose steps, side-effect patterns, weight trend and eating, from logged data only", async () => {
+  const { doctorReport, doctorReportLines, shotLabel } = await import("../www/lib.js");
+  const days = Array.from({ length: 28 }, (_, i) => ({ day: addDays("2026-11-17", i), protein_g: 0, fiber_g: 0, water_oz: 0, symptoms: {} }));
+  const at = (day) => days.find((d) => d.day === day);
+  const shots = ["2026-11-17", "2026-11-24", "2026-12-01", "2026-12-08"].map((day, i) => ({ day, label: shotLabel(`${i < 3 ? 2.5 : 5} mg`, ["Left belly", "Right thigh", "Left arm", "Left belly"][i]) }));
+  for (const s of shots) at(s.day).shot = true;
+  // Nausea on days 2 and 3 after each of the first three shots, once on day 5.
+  for (const d of ["2026-11-18", "2026-11-19", "2026-11-25", "2026-11-26", "2026-12-02", "2026-12-05"]) at(d).symptoms.nausea = 2;
+  at("2026-12-02").symptoms.nausea = 3;
+  // Constipation only in week 3; fatigue early, none in the last 7 days.
+  at("2026-12-03").symptoms.constipation = 1; at("2026-12-04").symptoms.constipation = 1;
+  at("2026-11-20").symptoms.fatigue = 1; at("2026-11-30").symptoms.fatigue = 1;
+  for (const d of days.slice(0, 10)) { d.protein_g = 100; d.fiber_g = 20; d.meals = 2; d.water_oz = 60; }
+  days[0].protein_g = 120; days[3].strength = true;
+  const weights = [{ day: "2026-11-17", lb: 208 }, { day: "2026-12-01", lb: 205 }, { day: "2026-12-14", lb: 202 }, { day: "2026-10-01", lb: 215 }];
+  const r = doctorReport({ days, shots, weights, goals: { protein: 110, fiber: 25, water: 64 }, schedule: { every: 7 } });
+  assert.deepEqual(r.dose.steps.map((s) => [s.mg, s.from, s.count, s.stepUp]), [[2.5, "2026-11-17", 3, false], [5, "2026-12-08", 1, true]]);
+  assert.equal(r.dose.shots, 4); assert.equal(r.dose.gaps, 0);
+  assert.deepEqual(r.dose.sites, ["Left belly", "Right thigh", "Left arm"]);
+  assert.deepEqual(r.effects.map((e) => [e.name, e.days, e.worst, e.note]), [
+    ["nausea", 6, 3, "Mostly days 2–3 after a shot"], ["constipation", 2, 1, "Week 3 of 4"], ["fatigue", 2, 1, "None logged in the last 7 days"]]);
+  assert.deepEqual([r.weight.start, r.weight.latest, r.weight.change, r.weight.perWeek, r.weight.count], [208, 202, -6, -1.6, 3], "only weigh-ins inside the period");
+  assert.deepEqual([r.eating.foodDays, r.eating.protein, r.eating.goalDays, r.eating.water, r.eating.strengthDays], [10, 102, 1, 60, 1]);
+  const lines = doctorReportLines(r).join("\n");
+  assert.match(lines, /Dose steps: 2\.5 mg from 2026-11-17 \(3 shots\); 5 mg from 2026-12-08 \(1 shot, step-up\)\./);
+  assert.match(lines, /4 doses logged in this period\. Sites used: left belly, right thigh, left arm\./);
+  assert.match(lines, /nausea: mostly days 2–3 after a shot/);
+  assert.match(lines, /down about 1\.6 lb a week over 3 weigh-ins/);
+  assert.doesNotMatch(lines, /should|recommend|increase your|lower your/i, "no advice");
+  // A missed week shows as a gap; one symptom day gets no pattern note; nothing logged gives empty sections.
+  const gap = doctorReport({ days, shots: [shots[0], shots[3]], weights: [], goals: {}, schedule: { every: 7 } });
+  assert.equal(gap.dose.gaps, 1); assert.equal(gap.weight, null);
+  const quiet = doctorReport({ days: days.map((d) => ({ day: d.day, symptoms: d.day === "2026-12-10" ? { heartburn: 1 } : {} })), shots: [], weights: [] });
+  assert.deepEqual(quiet.effects, [{ name: "heartburn", days: 1, worst: 1, note: "Week 4 of 4" }]);
+  assert.equal(quiet.dose.shots, 0); assert.equal(quiet.eating.foodDays, 0);
+  assert.equal(doctorReport({ days: [] }), null);
+});

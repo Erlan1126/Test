@@ -33,6 +33,7 @@ test("the first shot on a higher dose offers reminders that follow it; Save sche
   await expect(s).toContainText(/new dose · 5 mg/i);
   await expect(s).toContainText(/never changes or suggests a dose/i);
   await expect(s.locator("[data-su]")).toHaveCount(3);
+  if (process.env.QA_SHOT_DIR) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.QA_SHOT_DIR}/batch2-stepup.png` }); }
   // Switch one off: only the others are saved.
   await s.locator('[data-su="month"]').uncheck({ force: true });
   await s.getByRole("button", { name: /save reminders/i }).click();

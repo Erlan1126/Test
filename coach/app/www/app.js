@@ -1,7 +1,7 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
 import { tagFood,
-  esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
+  esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey,
@@ -3078,8 +3078,37 @@ async function progress() {
   $("#weigh").onclick = weighIn;
   wirePhotos();
   $("#doc").onclick = () => {
-    const text = doctorSummary(days.slice(-28), g, state.me.medication, { weight: ws, pattern: pattern.text });
-    const panel = openSheet(`<h1>Summary for your doctor</h1><p class="muted">Last 4 weeks.</p><textarea rows="10" readonly aria-label="Summary text">${esc(text)}</textarea>
+    // Item 22 (sheet 20): the summary is read in sections (dose, side effects, weight, eating); the same facts
+    // go out as text and PDF. Only what was logged, with counts and dates. No advice.
+    const d28 = days.slice(-28);
+    const rep = doctorReport({ days: d28, shots: pill() ? [] : shots, weights: myWeights(), goals: g, schedule: state.prefs.schedule });
+    const text = doctorSummary(d28, g, state.me.medication, { weight: ws, pattern: pattern.text, more: doctorReportLines(rep) });
+    if (!rep) return toast("Nothing logged yet.");
+    const has = (rep.dose.shots || rep.effects.length || rep.weight || rep.eating.foodDays || rep.eating.waterDays);
+    const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const who = [`${shortDate(rep.from)} – ${shortDate(rep.to)}`, state.me.name, [state.me.medication, pill() || !state.me.medication ? "" : scheduleLabel(state.prefs.schedule).toLowerCase()].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+    const wt = rep.weight, wk = wt ? Math.round((new Date(`${wt.last}T12:00:00`) - new Date(`${wt.first}T12:00:00`)) / 6048e5) : 0;
+    const doseSec = pill() ? (d28.some((d) => d.shot) ? `<section class="card doc-sec" id="doc-dose"><p class="eyebrow">Dose</p><p>Pill logged on ${plural(d28.filter((d) => d.shot).length, "day")} of ${d28.length}.</p></section>` : "")
+      : rep.dose.shots || rep.dose.steps.length ? `<section class="card doc-sec" id="doc-dose"><p class="eyebrow">Dose</p>
+        ${rep.dose.steps.length ? `<div class="nu-hist plain"><ol>${rep.dose.steps.map((st, i, all) => `<li${i === all.length - 1 ? ' class="on"' : ""}><i></i><span><strong>${st.mg} mg</strong>${esc(st.count > 1 ? `${shortDate(st.from)} – ${shortDate(st.last)}` : `From ${shortDate(st.from)}`)} · ${plural(st.count, "shot")}${st.stepUp ? " · step-up" : st.stepDown ? " · step-down" : ""}</span></li>`).join("")}</ol></div>` : ""}
+        <p class="small muted">${plural(rep.dose.shots, "dose")} logged in these 4 weeks${rep.dose.gaps ? `, with ${plural(rep.dose.gaps, "gap")} longer than ${rep.dose.every + 3} days` : ""}.${rep.dose.sites.length ? ` Sites used: ${esc(rep.dose.sites.join(", ").toLowerCase())}.` : ""}</p></section>` : "";
+    const fxSec = `<section class="card doc-sec" id="doc-fx"><p class="eyebrow">Side effects</p>
+      ${rep.effects.length ? rep.effects.map((e) => `<div class="doc-row"><span><b>${esc(cap(e.name))}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}</span><span>${plural(e.days, "day")}</span></div>`).join("") : `<p>None logged.</p>`}
+      <p class="small muted">Days without a check-in are not counted as symptom-free.</p></section>`;
+    const wtSec = wt ? `<section class="card doc-sec" id="doc-wt"><p class="eyebrow">Weight</p>
+      ${wt.count > 1 ? `<p class="doc-big">${W(wt.start)} → ${W(wt.latest)} ${WU()}</p><p class="small muted">${wt.change < 0 ? "−" : wt.change > 0 ? "+" : ""}${Math.abs(W(wt.change))} ${WU()} in ${plural(Math.max(1, wk), "week")}${wt.perWeek ? ` · about ${Math.abs(W(wt.perWeek))} ${WU()} a week` : ""} · ${plural(wt.count, "weigh-in")}</p>
+        ${lineChart(wt.points.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: W(w.lb) })), { h: 96 })}` : `<p class="doc-big">${W(wt.latest)} ${WU()}</p><p class="small muted">One weigh-in, ${esc(shortDate(wt.last))}.</p>`}</section>` : "";
+    const ea = rep.eating;
+    const eatSec = ea.foodDays || ea.waterDays ? `<section class="card doc-sec" id="doc-eat"><p class="eyebrow">Eating</p>
+      ${ea.foodDays ? `<div class="doc-row"><span><b>Protein</b><small>Goal ${Math.round(ea.proteinGoal)} g · reached on ${ea.goalDays} of ${plural(ea.foodDays, "logged day")}</small></span><span>${ea.protein} g a day</span></div>
+      <div class="doc-row"><span><b>Fiber</b><small>Goal ${Math.round(ea.fiberGoal)} g</small></span><span>${ea.fiber} g a day</span></div>` : ""}
+      ${ea.waterDays ? `<div class="doc-row"><span><b>Water</b><small>Goal ${V(ea.waterGoal)} ${VU()} · ${plural(ea.waterDays, "logged day")}</small></span><span>${V(ea.water)} ${VU()} a day</span></div>` : ""}
+      ${ea.strengthDays ? `<div class="doc-row"><span><b>Strength training</b></span><span>${plural(ea.strengthDays, "day")}</span></div>` : ""}
+      <p class="small muted">Nutrition numbers are estimates.</p></section>` : "";
+    const panel = openSheet(`<h1>Summary for your doctor</h1><p class="muted" id="doc-who">${esc(who)}</p>
+      ${has ? `${doseSec}${fxSec}${wtSec}${eatSec}<p class="small muted center">Made from what you logged in Sately. Not a medical record.</p>` : `<div class="empty">${ic("file")}Nothing logged in the last 4 weeks yet. Log meals, shots or how you feel and they show up here.</div>`}
+      <textarea rows="6" readonly hidden id="doc-text" aria-label="Summary text">${esc(text)}</textarea>
       <div class="actions"><button class="big" id="pdf">${ic("share", "sm")}Share as PDF</button><button class="ghost" id="copy">Copy text</button></div>`);
     panel.querySelector("#pdf").onclick = async () => {
       const day = localDay();
