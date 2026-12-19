@@ -28,6 +28,10 @@ export const GET = handle(async () => {
   // Retention: usage counts and AI call records are kept 13 months (privacy policy), then deleted.
   await q("delete from events where created_at < now() - interval '13 months'");
   await q("delete from ai_calls where created_at < now() - interval '13 months'");
+  // Estimates that were shown but never logged are only needed for a day (retry of a lost answer), and
+  // public food lookups for 30 days (lib/fdc.ts reads nothing older).
+  await q("delete from meal_previews where created_at < now() - interval '1 day'");
+  await q("delete from food_cache where created_at < now() - interval '30 days'");
 
   const { blobs } = await list({ prefix: "backups/" });
   const old = blobs.map((x) => x.pathname).sort().reverse().slice(KEEP);
