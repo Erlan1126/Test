@@ -25,7 +25,7 @@ test("the doctor summary shows dose steps, side-effect patterns, the weight tren
   await UI.tabProgress(page).click();
   await page.locator("#doc").click();
   const s = sheet(page);
-  await expect(s.getByRole("heading")).toHaveText(/summary for your doctor/i);
+  await expect(s.getByRole("heading", { level: 1 })).toHaveText(/summary for your doctor/i);
   await expect(s.locator("#doc-who")).toContainText(/Maria · Zepbound, weekly/);
   // Dose: both steps, the step-up marked, shots counted, sites listed.
   const dose = s.locator("#doc-dose");
@@ -58,7 +58,7 @@ test("a new account's doctor summary says nothing is logged yet, with no empty s
   await UI.tabProgress(page).click();
   await page.locator("#doc").click();
   const s = sheet(page);
-  await expect(s.getByRole("heading")).toHaveText(/summary for your doctor/i);
+  await expect(s.getByRole("heading", { level: 1 })).toHaveText(/summary for your doctor/i);
   await expect(s.locator("#doc-dose")).toHaveCount(0);
   await expect(s.getByRole("button", { name: /share as pdf/i })).toBeVisible();
 });
