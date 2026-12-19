@@ -1209,6 +1209,35 @@ if (P.Keyboard) {
 }
 document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
 document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); fitCoachKb(); }, 50); });
+// Putting the keyboard away (his simulator note, Dec 19: "once I pull the keyboard up, I'm not able to put it down.
+// No way whatsoever. The only way is closing the app"). The app hides iOS's "Done" bar and Coach's Return key sends,
+// so nothing was left to dismiss it. Now, on every screen: a tap outside the field, or a drag or scroll that starts
+// outside it, puts the keyboard away. Taps on buttons, links and other fields do their own job and leave it up.
+const isField = (el) => !!el?.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), textarea, select");
+function kbDown() {
+  const f = document.activeElement;
+  if (isField(f)) f.blur();
+  try { P.Keyboard?.hide?.()?.catch?.(() => {}); } catch {}
+}
+let kbDrag = null;
+document.addEventListener("touchstart", (e) => {
+  const t = e.touches?.[0];
+  kbDrag = t && isField(document.activeElement) && !e.target.closest?.("input, textarea, select") ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+document.addEventListener("touchmove", (e) => {
+  const t = e.touches?.[0];
+  if (kbDrag && t && Math.hypot(t.clientX - kbDrag.x, t.clientY - kbDrag.y) > 24) { kbDrag = null; kbDown(); }
+}, { passive: true });
+// A desktop browser blurs the field on mouse-down by itself; the phone does not. Remember what was focused when the
+// press began, so both end the same way (field blurred, native keyboard told to hide).
+let kbHad = false;
+document.addEventListener("pointerdown", () => { kbHad = isField(document.activeElement); }, true);
+document.addEventListener("click", (e) => {
+  const had = kbHad || isField(document.activeElement); kbHad = false;
+  if (!had) return;
+  if (e.target.closest?.("input, textarea, select, label, button, a, summary, [role=button], [role=radio], [role=tab], .composer")) return;
+  kbDown();
+});
 // Largest accessibility text sizes: tiles stack and tabs go icon-only (spec 10 §6).
 const bigType = () => document.documentElement.toggleAttribute("data-big-type", parseFloat(getComputedStyle(document.documentElement).fontSize) >= 23);
 bigType(); addEventListener("resize", bigType);
@@ -1315,7 +1344,7 @@ async function coach() {
         <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
       + `<div class="chat" aria-live="polite">${chatHtml}</div>
       <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
-      <form class="composer" id="cmp"><textarea id="cmsg" rows="1" maxlength="600" aria-label="Ask your AI coach" placeholder="Ask your AI coach"></textarea>
+      <form class="composer" id="cmp"><textarea id="cmsg" rows="1" maxlength="600" enterkeyhint="send" aria-label="Ask your AI coach" placeholder="Ask your AI coach"></textarea>
         <button type="button" class="icon" id="mic" aria-label="Dictate">${ic("mic")}</button>
         <button type="submit" class="icon send" id="csend" aria-label="Send" hidden>${ic("arrow-up")}</button></form>`;
     const box = $("#cmsg"), micB = $("#mic"), sendB = $("#csend");

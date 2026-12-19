@@ -122,7 +122,7 @@
     Share: { async share(a) { log("Share", "share", a); return {}; }, async canShare() { return { value: true }; } },
     // Native keyboard events (@capacitor/keyboard): tests raise it with __qa.keyboardShow(height) / __qa.keyboardHide().
     Keyboard: (() => { const on = {}; qa.keyboardShow = (h) => (on.keyboardWillShow || []).forEach((f) => f({ keyboardHeight: h })); qa.keyboardHide = () => (on.keyboardWillHide || []).forEach((f) => f());
-      return { async setAccessoryBarVisible(a) { log("Keyboard", "setAccessoryBarVisible", a); }, async addListener(n, f) { (on[n] ||= []).push(f); return { remove() {} }; } }; })(),
+      return { async setAccessoryBarVisible(a) { log("Keyboard", "setAccessoryBarVisible", a); }, async hide() { log("Keyboard", "hide"); qa.keyboardHide(); }, async addListener(n, f) { (on[n] ||= []).push(f); return { remove() {} }; } }; })(),
     Haptics: { async impact(a) { log("Haptics", "impact", a); }, async notification(a) { log("Haptics", "notification", a); }, async vibrate() {}, async selectionStart() {}, async selectionChanged() { log("Haptics", "selectionChanged", {}); }, async selectionEnd() {} },
     CapacitorHttp: {
       async get(a) {
