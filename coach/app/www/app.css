@@ -2393,6 +2393,9 @@ html.kb-sheet .sheet>.panel{max-height:calc(var(--vvh,100vh) - var(--safe-top) -
 .doc-big small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--ink-2)}
 /* 64 (Coding, Dec 19). Symptom chips now say their state to VoiceOver (aria-pressed); keep their press colour. */
 html.sea-on #symptoms .chip[aria-pressed=true]{--press-bg:var(--fill)}
+/* His note (Dec 19): on You the "See Pro" button sat in the middle of its card. The text block never took the free
+   room, so with a short line the button followed the words. The text grows; the button stays at the right edge. */
+.pro-strip .grow1{flex:1 1 auto;min-width:0}
 
 /* 65 (Design, Dec 19). The scene is pinned to the screen (his note in the simulator: "the waves ... should just stay
    on the background. The only thing that should move are the squares"). scene.js draws every layer one screen tall;
