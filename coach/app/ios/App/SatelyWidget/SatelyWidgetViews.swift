@@ -73,7 +73,18 @@ struct SatelyScene: View {
                .init(color: SatelyStyle.hex(0xD9E6EF), location: 1)]
         return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
     }
+    /// Behind the medium tile's text the waterline is a soft haze, not a line: a hard horizon through a
+    /// sentence reads as a strike-through.
+    private var softSea: LinearGradient {
+        let stops: [Gradient.Stop] = dark
+            ? [.init(color: SatelyStyle.hex(0x2B4A68), location: 0), .init(color: SatelyStyle.hex(0x1B3855), location: 0.3),
+               .init(color: SatelyStyle.hex(0x192632), location: 0.6), .init(color: SatelyStyle.hex(0x151F29), location: 1)]
+            : [.init(color: SatelyStyle.hex(0xD9E6EF), location: 0), .init(color: SatelyStyle.hex(0xA9C4D9), location: 0.45),
+               .init(color: SatelyStyle.hex(0xBDD2E0), location: 1)]
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+    }
     private var sea: LinearGradient {
+        if layout == .medium { return softSea }
         let stops: [Gradient.Stop] = dark
             ? [.init(color: SatelyStyle.hex(0x1B3855), location: 0), .init(color: SatelyStyle.hex(0x192632), location: 0.25),
                .init(color: SatelyStyle.hex(0x151F29), location: 1)]
@@ -94,7 +105,7 @@ struct SatelyScene: View {
     }
     /// The sun's light on the water: brightest at the horizon, soft at both sides, gone before the bottom edge.
     private func reflection(width: CGFloat, height: CGFloat) -> some View {
-        LinearGradient(colors: [sun0.opacity(0.5), sun0.opacity(0)], startPoint: .top, endPoint: .bottom)
+        LinearGradient(colors: [sun0.opacity(dark ? 0.26 : 0.5), sun0.opacity(0)], startPoint: .top, endPoint: .bottom)
             .mask(LinearGradient(colors: [.clear, .white, .clear], startPoint: .leading, endPoint: .trailing))
             .frame(width: width, height: height)
     }
@@ -130,7 +141,7 @@ struct SatelyScene: View {
                 if layout == .emptyMedium { clouds(w: w, hz: hz) }
                 if isEmpty { hill(w: w, h: h, hz: hz) }
                 sea.frame(width: w, height: h - hz).position(x: w / 2, y: hz + (h - hz) / 2)
-                reflection(width: sunR * 3.2, height: (h - hz) * 0.8)
+                reflection(width: sunR * (dark ? 4.4 : 3.2), height: (h - hz) * 0.8)
                     .position(x: sun.x, y: hz + (h - hz) * 0.4)
             }
             .frame(width: w, height: h)
@@ -207,16 +218,16 @@ struct SmallWidgetView: View {
 
     private var headline: some View {
         HStack(alignment: .center, spacing: 9) {
-            ProteinRing(progress: m.progress, size: 54, lineWidth: 7)
+            ProteinRing(progress: m.progress, size: 50, lineWidth: 7)
             if m.reached {
-                Text("Goal\nreached").font(SatelyStyle.serif(20))
+                Text("Goal\nreached").font(SatelyStyle.serif(18))
                     .foregroundStyle(SatelyStyle.ink(scheme))
-                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("\(m.left) g").font(SatelyStyle.serif(28))
+                    Text("\(m.left) g").font(SatelyStyle.serif(24))
                         .foregroundStyle(SatelyStyle.ink(scheme))
-                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .lineLimit(1).minimumScaleFactor(0.75)
                     Text("to go").font(SatelyStyle.label(13)).foregroundStyle(SatelyStyle.ink2(scheme))
                 }
             }
