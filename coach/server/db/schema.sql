@@ -218,3 +218,14 @@ create table if not exists food_cache (
   data jsonb,
   created_at timestamptz not null default now()
 );
+
+-- Estimates shown before a described meal is logged (POST /api/meals with preview: true). Kept so a retry whose
+-- first answer was lost gets the same estimate back with no second AI call and no second free check.
+-- Short-lived (a day): each new preview clears that person's old rows. Gone with the account. Not in backups.
+create table if not exists meal_previews (
+  user_id uuid not null references users(id) on delete cascade,
+  client_id text not null,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, client_id)
+);

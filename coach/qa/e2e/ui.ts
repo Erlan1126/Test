@@ -69,9 +69,11 @@ export const UI = {
   allowAi: (p: Page) => sheet(p).getByRole("button", { name: /allow ai/i }),
   mealText: (p: Page) => sheet(p).getByRole("textbox"),
   checkIt: (p: Page) => sheet(p).getByRole("button", { name: /check it/i }),
+  // A described meal shows its estimate first (preview); Log it saves it, Don't log leaves nothing behind.
+  logIt: (p: Page) => sheet(p).getByRole("button", { name: /^log it$/i }),
   logIt: (p: Page) => sheet(p).getByRole("button", { name: /^log it$/i }),
   typeInstead: (p: Page) => sheet(p).getByRole("button", { name: /type it instead|describe it/i }),
-  closeSheet: (p: Page) => sheet(p).getByRole("button", { name: /^(close|nice!|ok|done|maybe later|not now|cancel)$/i }).last(),
+  closeSheet: (p: Page) => sheet(p).getByRole("button", { name: /^(close|nice!|ok|done|maybe later|not now|cancel|don't log)$/i }).last(),
   maybeLater: (p: Page) => sheet(p).getByRole("button", { name: /maybe later|not now|continue free/i }).or(sheet(p).locator(".sheet-bar [data-close]")).first(), // 6.9: X at the top; "Continue free" from setup
   continue: (p: Page) => sheet(p).getByRole("button", { name: /^continue$/i }),
   planYearly: (p: Page) => sheet(p).getByRole("radio", { name: /yearly/i }),

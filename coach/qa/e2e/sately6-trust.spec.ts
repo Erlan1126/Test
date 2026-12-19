@@ -85,14 +85,17 @@ test("C3: the first answer is lost, Try again: one meal, one free check, the sam
   await sheet(page).getByRole("button", { name: /check it/i }).click();
   await expect(sheet(page).getByRole("button", { name: /try again/i })).toBeVisible();
   await sheet(page).getByRole("button", { name: /try again/i }).click();
-  await expect(sheet(page).getByRole("button", { name: /^done$/i })).toBeVisible({ timeout: 15_000 });
+  // The described meal comes back as an estimate (a preview). The lost one and this one are the same estimate.
+  await expect(sheet(page).getByRole("button", { name: /^log it$/i })).toBeVisible({ timeout: 15_000 });
   expect(ids.length).toBe(2);
   expect(ids[0]).toBeTruthy(); expect(ids[1]).toBe(ids[0]);
+  expect((await api(page, "/me")).access.freeChecksLeft, "the retry spent no second free check").toBe(2);
+  await sheet(page).getByRole("button", { name: /^log it$/i }).click();
+  await expect(UI.mealsList(page)).toContainText(/two eggs and toast/i);
   const t = await token(page);
   const day = await (await fetch(`${SERVER}/api/day?day=${await page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })}`, { headers: { authorization: `Bearer ${t}` } })).json();
   expect(day.meals.length, "one meal saved").toBe(1);
   expect((await api(page, "/me")).access.freeChecksLeft, "one free check spent").toBe(2);
-  await sheet(page).getByRole("button", { name: /^done$/i }).click();
   await expect(UI.freeChecksNote(page)).toContainText("2");
   problems.errors.splice(0); problems.serverErrors.length = 0; // the lost answer was ours
 });
@@ -101,7 +104,7 @@ test("C3: the first answer is lost, Try again: one meal, one free check, the sam
 const today = (page: Page) => page.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
 const serverMeals = async (page: Page) => (await api(page, `/day?day=${await today(page)}`)).meals;
 
-test("C7: closing the sheet while a meal is checked says it was saved, and Undo removes it", async ({ app: page }) => {
+test("C7: closing the sheet while a described meal is checked brings the estimate back; Log it saves it, with Undo", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   let release!: () => void; const held = new Promise<void>((r) => (release = r));
   await page.route("**/api/meals", async (r) => { if (r.request().method() === "POST") { const res = await r.fetch(); await held; return r.fulfill({ response: res }); } return r.continue(); });
@@ -114,6 +117,10 @@ test("C7: closing the sheet while a meal is checked says it was saved, and Undo 
   await expect(sheet(page).getByRole("button", { name: /^cancel$/i })).toHaveCount(0);
   await close.click();
   release();
+  // The check was already taken, so the estimate is shown instead of being thrown away. Nothing is saved yet.
+  await expect(sheet(page).getByRole("button", { name: /^log it$/i })).toBeVisible();
+  expect((await serverMeals(page)).length, "nothing saved before Log it").toBe(0);
+  await sheet(page).getByRole("button", { name: /^log it$/i }).click();
   await expect(UI.toast(page)).toContainText(/two eggs and toast|logged/i);
   await expect(UI.toast(page).getByRole("button", { name: /undo/i })).toBeVisible();
   await expect.poll(async () => (await serverMeals(page)).length).toBe(1);

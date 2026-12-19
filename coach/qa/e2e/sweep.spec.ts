@@ -58,7 +58,7 @@ test("HTML in a name, a meal name and feedback is shown as text, never run", asy
   await UI.mealText(page).fill(`chicken ${evil}`);
   await UI.checkIt(page).click();
   await expect(UI.sheet(page)).toContainText(/protein/i);
-  await UI.closeSheet(page).click();
+  await UI.logIt(page).click();
   await expect(UI.mealsList(page)).toContainText("onerror");
   await UI.tabMe(page).click();
   await UI.sendFeedback(page).click();
@@ -75,7 +75,7 @@ test("very long name, meal name and big numbers don't break the layout", async (
   await UI.typeMeal(page).click();
   const consent = UI.allowAi(page); if (await consent.isVisible().catch(() => false)) await consent.click();
   await UI.mealText(page).fill("A very large plate of grilled chicken thighs with roasted sweet potatoes, broccoli, quinoa and tahini");
-  await UI.checkIt(page).click(); await expect(UI.sheet(page)).toContainText(/protein/i); await UI.closeSheet(page).click();
+  await UI.checkIt(page).click(); await expect(UI.sheet(page)).toContainText(/protein/i); await UI.logIt(page).click();
   for (let i = 0; i < 12; i++) await UI.addWater(page).click();
   const found: Record<string, string[]> = {};
   for (const [label, go] of [["today", UI.tabToday], ["progress", UI.tabProgress], ["you", UI.tabMe]] as const) {
@@ -92,7 +92,7 @@ test("a meal name with no spaces (like chicken/rice/beans/broccoli) wraps instea
   await UI.mealText(page).fill("chicken/rice/blackbeans/broccoli/avocado/salsa/cheese");
   await UI.checkIt(page).click(); await expect(UI.sheet(page)).toContainText(/protein/i);
   const inSheet = (await layoutIssues(page)).filter((i) => i.rule === "overflow-x" || i.rule === "off-screen").map((i) => `${i.rule}: ${i.detail}`);
-  await UI.closeSheet(page).click();
+  await UI.logIt(page).click(); await expect(UI.mealsList(page)).toContainText(/chicken/i);
   const onToday = (await layoutIssues(page)).filter((i) => i.rule === "overflow-x" || i.rule === "off-screen").map((i) => `${i.rule}: ${i.detail}`);
   expect({ inSheet, onToday }).toEqual({ inSheet: [], onToday: [] });
 });
@@ -117,6 +117,10 @@ test("typing a meal and tapping Check it twice on a slow connection logs one mea
   await UI.mealText(page).fill("two eggs and toast");
   await page.route("**/api/meals", async (r) => { await new Promise((x) => setTimeout(x, 1500)); await r.continue().catch(() => {}); });
   await UI.checkIt(page).dblclick();
+  await page.waitForTimeout(4000);
+  // The estimate is a preview: one check is used, and the meal is saved once, by Log it (tapped twice too).
+  expect((await serverDay(token)).meals, "nothing saved before Log it").toHaveLength(0);
+  await UI.logIt(page).dblclick().catch(() => {});
   await page.waitForTimeout(4000);
   expect((await serverDay(token)).meals, "one meal").toHaveLength(1);
   const me = await (await fetch(`${SERVER}/api/me`, { headers: { authorization: `Bearer ${token}` } })).json();

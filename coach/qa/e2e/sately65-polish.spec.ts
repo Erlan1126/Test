@@ -36,7 +36,7 @@ test("a failed meal check keeps your words: Try again resends them, Edit words b
   // Try again: same words, and this time it works.
   fail = false;
   await sheet(page).getByRole("button", { name: /try again/i }).click();
-  await expect(sheet(page).getByRole("button", { name: /^done$/i })).toBeVisible({ timeout: 15_000 });
+  await expect(sheet(page).getByRole("button", { name: /^log it$/i })).toBeVisible({ timeout: 15_000 });
   expect(bodies.length).toBe(3);
   expect(new Set(bodies.map((b) => JSON.parse(b).text))).toEqual(new Set(["grilled salmon and rice"]));
   problems.serverErrors.length = 0; problems.errors.splice(0); // the 503s were ours

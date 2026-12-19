@@ -2291,15 +2291,16 @@ async function snapMeal() {
   panel.querySelector("#bar").onclick = () => { closeSheet(); scanFood(); };
   panel.querySelector("#lab").onclick = () => { closeSheet(); setTimeout(() => scanLabel(), 300); };
   panel.querySelector("#find").onclick = () => { closeSheet(); setTimeout(foodSearch, 300); };
-  // "Describe a meal" opens Coach with the composer focused (log by talking).
-  panel.querySelector("#desc").onclick = () => { closeSheet(); openCoach({ focus: true, meal: true }); };
+  // "Describe a meal" opens its own box and shows the estimate before anything is logged (real-iPhone pass
+  // Dec 17, finding 8: it used to open plain Coach chat and log with no preview). Coach still logs by talking.
+  panel.querySelector("#desc").onclick = () => { closeSheet(); setTimeout(() => typeMeal(), 300); };
 }
 
 // Item 29: typed food search (USDA FoodData Central branded foods, through the server). Free: no AI, no check
 // used. A result opens the same sheet as a scanned barcode (amounts in g, oz, ml, cup or servings).
 async function foodSearch() {
   const panel = openSheet(`<h1>Search foods</h1>
-    <label class="search-in">${ic("search", "sm")}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="80" placeholder="Brand and food, like Fairlife shake" aria-label="Search foods"></label>
+    <label class="search-in">${ic("search", "sm")}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="80" placeholder="Brand and food, or a barcode number" aria-label="Search foods"></label>
     <div id="fres" aria-live="polite"></div>
     <p class="small muted center">Packaged foods from USDA FoodData Central. Not AI. For a home-cooked meal, describe it instead.</p>`, "Cancel");
   const inp = panel.querySelector("#fq"), out = panel.querySelector("#fres");
@@ -2310,6 +2311,13 @@ async function foodSearch() {
   const run = async () => {
     const words = inp.value.trim(), me = ++seq;
     if (words.length < 2) { out.innerHTML = ""; return; }
+    // A typed barcode (the numbers under the bars) is looked up as a scan would be.
+    const code = barcodeDigits(words);
+    if (code) {
+      out.innerHTML = `<ul class="food-list"><li><button type="button" class="food-row" id="f-code"><span><b>Look up barcode ${esc(code)}</b><small>The same as scanning it</small></span>${ic("chevron-right", "sm")}</button></li></ul>`;
+      out.querySelector("#f-code").onclick = () => { select(); inp.blur(); closeSheet(); setTimeout(() => lookupBarcode(code), 300); };
+      return;
+    }
     out.innerHTML = `<p class="small muted center">Searching</p>`;
     try {
       const r = await api(`/food/search?q=${encodeURIComponent(words)}`);
@@ -2333,16 +2341,31 @@ async function foodSearch() {
 async function scanFood() {
   let code;
   try {
-    if (!P.Barcode) return toast("Barcode scanning needs the latest Sately.");
+    if (!P.Barcode) return typeBarcode("Scanning needs the latest Sately. You can type the barcode instead.");
     const r = await P.Barcode.scanBarcode({ hint: 17, scanInstructions: "Point at the barcode", scanButton: false, scanText: " ", cameraDirection: 1, scanOrientation: 3 });
     code = String(r?.ScanResult || "").replace(/\D/g, "");
   } catch (e) {
     const msg = e?.message || "";
-    if (/cancel/i.test(msg)) return;
-    if (/permission|denied|authori/i.test(msg)) return toast("Sately can't use your camera. Turn it on in Settings → Sately.");
-    return toast(`Couldn't scan: ${msg || "unknown error"}`);
+    // A barcode the camera can't read (worn, curved, glare) ends in Cancel: offer the numbers under the bars.
+    if (/cancel/i.test(msg)) return typeBarcode();
+    if (/permission|denied|authori/i.test(msg)) return typeBarcode("Sately can't use your camera. Turn it on in Settings → Sately, or type the barcode.");
+    return typeBarcode("The scanner couldn't start. You can type the barcode instead.");
   }
-  if (code) lookupBarcode(code);
+  if (code) lookupBarcode(code); else typeBarcode();
+}
+/** The digits of a typed barcode when they make one (EAN-8, UPC-A, EAN-13 or GTIN-14 lengths), else "". */
+const barcodeDigits = (v) => { const d = String(v || "").replace(/[\s-]/g, ""); return /^\d{8}$|^\d{12,14}$/.test(d) ? d : ""; };
+/** Type a barcode by hand: the numbers printed under the bars. Free, like a scan. */
+function typeBarcode(why = "") {
+  const panel = openSheet(`<h1>Type the barcode</h1>${why ? `<p class="small muted">${esc(why)}</p>` : ""}
+    <form id="bc-form" novalidate><label for="bc">The numbers under the bars</label><input id="bc" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="012345678905" aria-describedby="bc-help">
+    <p class="small muted" id="bc-help">Usually 12 or 13 digits. Include the small ones at each end.</p>
+    <div class="actions"><button class="big" type="submit" id="bc-go">Look it up</button>${P.Barcode ? `<button class="ghost" type="button" id="bc-scan">${ic("barcode", "sm")}Scan again</button>` : ""}</div></form>`, "Cancel");
+  const inp = panel.querySelector("#bc"), go = panel.querySelector("#bc-go");
+  const sync = () => { go.disabled = !barcodeDigits(inp.value); };
+  inp.addEventListener("input", sync); sync(); setTimeout(() => inp.focus(), 50);
+  panel.querySelector("#bc-form").onsubmit = (e) => { e.preventDefault(); const code = barcodeDigits(inp.value); if (code) { inp.blur(); closeSheet(); setTimeout(() => lookupBarcode(code), 300); } };
+  panel.querySelector("#bc-scan")?.addEventListener("click", () => { closeSheet(); setTimeout(scanFood, 300); });
 }
 
 async function lookupBarcode(code) {
@@ -2538,13 +2561,14 @@ function shrink(dataUrl, max = 1024) {
 async function typeMeal(prefill = "") {
   if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals"));
   if (!(await aiConsent())) return;
-  const panel = openSheet(`<h1>Describe your meal</h1><label for="desc">What did you eat?</label><textarea id="desc" rows="3" maxlength="500" placeholder="2 scrambled eggs, toast and half an avocado">${esc(prefill)}</textarea>
+  const panel = openSheet(`<h1>Describe your meal</h1><label for="desc">What did you eat, and how much?</label><textarea id="desc" rows="3" maxlength="500" placeholder="2 scrambled eggs, 1 slice of toast and half an avocado" aria-describedby="desc-help">${esc(prefill)}</textarea>
+    <p class="small muted" id="desc-help">Amounts make the estimate closer. You see it before it's logged.</p>
     <div class="actions"><button class="big" id="send">Check it</button></div>
     <p class="center"><button class="link" id="tnum">Packaged food? Search it instead, free</button></p>`, "Cancel");
   const box = panel.querySelector("#desc"), go = panel.querySelector("#send");
   const sync = () => { go.disabled = !box.value.trim(); };
   box.addEventListener("input", sync); sync(); box.focus();
-  go.onclick = () => { const text = box.value.trim(); if (text) { closeSheet(); sendMeal({ text }, "Checking your meal"); } };
+  go.onclick = () => { const text = box.value.trim(); if (text) { closeSheet(); sendMeal({ text, preview: true }, "Checking your meal"); } };
   panel.querySelector("#tnum").onclick = () => { closeSheet(); setTimeout(foodSearch, 300); };
 }
 
@@ -2591,6 +2615,9 @@ async function sendMeal(body, waitMsg) {
   const gone = () => !panel.isConnected || $("#sheet").hidden || $("#sheet").classList.contains("leaving");
   try {
     const m = await api("/meals", { body: { day: state.day, ...body } });
+    // A described meal comes back as an estimate first: nothing is saved until Log it. (A server from before
+    // this answers with the saved meal, which carries an id, and the sheet below says so.)
+    if (m.preview && m.id == null) { api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today()); return previewMeal(gone() ? openSheet("", "Don't log") : panel, m, body); } // closed while it checked: the estimate was paid for, so it is shown
     track("meal_logged", { source: body.image ? "photo" : "text" });
     state.hist = null; firstMealWin(m.protein_g);
     if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
@@ -2659,6 +2686,46 @@ async function sendMeal(body, waitMsg) {
     panel.querySelector("#editw")?.addEventListener("click", () => { closeSheet(); typeMeal(body.text); });
     panel.querySelector("#fnum").onclick = () => { closeSheet(); setTimeout(foodSearch, 300); };
   }
+}
+
+/** The estimate for a described meal, shown before it is logged: Log it saves it, Change my words goes back
+ *  to the box with the words kept. The size chips move the numbers before saving. */
+function previewMeal(panel, m, body) {
+  const base = { protein_g: m.protein_g, fiber_g: m.fiber_g, calories: m.calories };
+  let lo = Math.round(m.protein_low), hi = Math.round(m.protein_high);
+  const ranged = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo;
+  const lo0 = lo, hi0 = hi, cur = { ...base };
+  panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted" id="pv-state">AI estimate. Not logged yet.</p>
+    ${ranged ? `${CONFIDENCE[m.confidence] ? `<div class="range-row"><span class="pill neutral">${CONFIDENCE[m.confidence]}</span></div>` : ""}
+      ${m.question ? `<div class="clarify"><p id="m-q">${esc(m.question)}</p><div class="chips" role="group" aria-labelledby="m-q">${[["less", "Smaller"], ["same", "About that"], ["more", "Bigger"]].map(([v, l]) => `<button type="button" class="chip" data-size="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>` : ""}` : ""}
+    <div class="card"><div class="stats"><div>${ranged ? `<b><span class="range" id="m-range">${lo}–${hi}</span> g</b>` : `<b><span id="pv-p">${Math.round(m.protein_g)}</span> g</b>`}<span>Protein</span></div><div><b id="pv-f">${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b id="pv-c">${m.calories}</b><span>Calories</span></div></div>
+    ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
+    ${m.tip ? `<p class="hint">${ic("info")}<span>${esc(m.tip)}</span></p>` : ""}
+    <div class="actions"><button class="big" id="pv-log">Log it</button><button class="ghost" id="pv-edit">${ic("type", "sm")}Change my words</button></div><button data-close>Don't log</button>`;
+  if (ranged) panel.querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => {
+    const mid = Math.round((lo0 + hi0) / 2);
+    [lo, hi] = { less: [lo0, mid], same: [Math.round((lo0 + mid) / 2), Math.round((mid + hi0) / 2)], more: [mid, hi0] }[b.dataset.size];
+    Object.assign(cur, rescaleMeal(base, Math.round((lo + hi) / 2)));
+    panel.querySelectorAll("[data-size]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    tap();
+    const r = panel.querySelector("#m-range"); r.classList.remove("swap"); void r.offsetWidth; r.textContent = `${lo}–${hi}`; r.classList.add("swap");
+    panel.querySelector("#pv-f").textContent = `${cur.fiber_g} g`; panel.querySelector("#pv-c").textContent = String(cur.calories);
+  }));
+  panel.querySelector("#pv-edit").onclick = () => { closeSheet(); setTimeout(() => typeMeal(body.text), 300); };
+  panel.querySelector("#pv-log").onclick = guard(async () => {
+    const quick = { name: m.name, protein_g: Math.round(cur.protein_g), fiber_g: Math.round(cur.fiber_g), calories: Math.round(cur.calories), ...(m.tip ? { tip: String(m.tip).slice(0, 400) } : {}) };
+    closeSheet();
+    try {
+      const r = await addMealNow(quick, { source: "text", client_id: body.client_id });
+      track("meal_logged", { source: "text" });
+      state.hist = null;
+      if (ranged && r?.id != null && !r.local) await saveRange(r.id, [lo, hi]);
+      await savePrefs({ book: remember(state.prefs.book, { ...m, ...quick }) });
+      logTap(quick.protein_g); afterLog();
+      saved(r, loggedLine(m.name, quick.protein_g), undoOf("/meals", [r]));
+      today();
+    } catch (e) { if (!e.quiet) fail(e.offline ? "You're offline, so that meal wasn't logged. Try again when you're back online." : `That meal wasn't logged. ${e.message}`); }
+  });
 }
 
 // Edit meal: the name, the time and how much was eaten. The numbers can't be typed (his Dec 17 rule): they scale

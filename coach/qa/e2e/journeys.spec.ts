@@ -79,7 +79,10 @@ test.describe("logging food", () => {
     await UI.mealText(page).fill("two eggs and toast");
     await UI.checkIt(page).click();
     await expect(UI.sheet(page)).toContainText("31");
-    await UI.closeSheet(page).click();
+    // The estimate is a preview: nothing is on Today until Log it.
+    await expect(UI.sheet(page)).toContainText(/not logged yet/i);
+    await expect(UI.mealsList(page)).not.toContainText(/two eggs and toast/i);
+    await UI.logIt(page).click();
     await expect(UI.mealsList(page)).toContainText(/two eggs and toast/i);
     await expect(page.locator("#screen .sky .line"), "protein left in the band (6.5: the ring is the only protein display)").toContainText(/79 g protein to go/i);
     // What went to the AI: only the meal words, never the email or name.
