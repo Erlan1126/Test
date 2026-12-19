@@ -292,3 +292,41 @@ test("the serving is said once: \"1 serving, 240 g\" on the package reads \"1 se
   assert.equal(offFood({ product_name: "Milk", serving_size: "240 g", serving_quantity: 240, nutriments: n }).per, "1 serving · 240 g");
   assert.equal(offFood({ product_name: "Shake", serving_size: "1 bottle, 414 ml", serving_quantity: 414, nutriments: n }).per, "1 serving · 1 bottle, 414 ml");
 });
+
+// Item 23: shot reminders that follow a dose step-up.
+test("doseStepUp: only a higher dose than the step before counts", async () => {
+  const { doseStepUp, shotLabel } = await import("../www/lib.js");
+  const sh = (day, mg) => ({ day, label: shotLabel(mg ? `${mg} mg` : "", "belly-left") });
+  assert.equal(doseStepUp([sh("2026-11-01", 2.5), sh("2026-11-08", 2.5)]), null, "one step is not a step-up");
+  assert.equal(doseStepUp([sh("2026-11-01", 5), sh("2026-11-08", 2.5)]), null, "a lower dose is not a step-up");
+  assert.equal(doseStepUp([sh("2026-11-01", 0), sh("2026-11-08", 0)]), null, "no milligrams, no steps");
+  const up = doseStepUp([sh("2026-11-15", 5), sh("2026-11-08", 2.5), sh("2026-11-01", 2.5)]);
+  assert.deepEqual({ mg: up.mg, prev: up.prev, from: up.from, count: up.count, key: up.key }, { mg: 5, prev: 2.5, from: "2026-11-15", count: 1, key: "5@2026-11-15" });
+});
+
+test("shotNudges: night before, gentle days 2 and 3 for 4 weeks after a step-up, and the 4-week check-in", async () => {
+  const { shotNudges, shotLabel } = await import("../www/lib.js");
+  const sh = (day, mg) => ({ day, label: shotLabel(`${mg} mg`, "belly-left") });
+  const all = { eve: true, after: true, month: true };
+  const stepped = [sh("2026-11-15", 5), sh("2026-11-08", 2.5), sh("2026-11-01", 2.5)];
+  const n = shotNudges({ shots: stepped, schedule: { every: 7 }, reminders: all, today: "2026-11-15", hourNow: 10 });
+  assert.deepEqual(n.map((x) => [x.id, x.day, x.hour]), [[6, "2026-11-21", 19], [7, "2026-11-16", 12], [8, "2026-11-17", 12], [9, "2026-12-13", 9]]);
+  assert.match(n[1].body, /5 mg/); assert.equal(n[3].title, "4 weeks on 5 mg");
+  assert.ok(n.every((x) => !/should|increase|raise your dose/i.test(x.title + x.body)), "never suggests a dose");
+  // Moments already past are left out (day 2 at 1 PM is gone, day 3 is still ahead).
+  assert.deepEqual(shotNudges({ shots: stepped, schedule: { every: 7 }, reminders: all, today: "2026-11-16", hourNow: 13 }).map((x) => x.id), [6, 8, 9]);
+  // Each switch works alone, and off means nothing.
+  assert.deepEqual(shotNudges({ shots: stepped, schedule: { every: 7 }, reminders: { eve: true }, today: "2026-11-15", hourNow: 10 }).map((x) => x.id), [6]);
+  assert.deepEqual(shotNudges({ shots: stepped, schedule: { every: 7 }, reminders: {}, today: "2026-11-15", hourNow: 10 }), []);
+  // No step-up: only the night before. A lower dose is not a step-up either.
+  const flat = [sh("2026-11-15", 2.5), sh("2026-11-08", 2.5)];
+  assert.deepEqual(shotNudges({ shots: flat, schedule: { every: 7 }, reminders: all, today: "2026-11-15", hourNow: 10 }).map((x) => x.id), [6]);
+  // Past 4 weeks on the stepped-up dose the gentle nudges stop (the 5th shot at 5 mg, day 28).
+  const later = [sh("2026-12-13", 5), sh("2026-12-06", 5), sh("2026-11-29", 5), sh("2026-11-22", 5), ...stepped];
+  assert.deepEqual(shotNudges({ shots: later, schedule: { every: 7 }, reminders: all, today: "2026-12-13", hourNow: 8 }).map((x) => x.id), [6, 9]);
+  // The 4th shot on the new dose (day 21) still gets them.
+  assert.deepEqual(shotNudges({ shots: later.slice(1), schedule: { every: 7 }, reminders: all, today: "2026-12-06", hourNow: 8 }).map((x) => x.id), [6, 7, 8, 9]);
+  // Pills and no shots: nothing.
+  assert.deepEqual(shotNudges({ shots: [{ day: "2026-11-15", label: "pill" }], reminders: all, today: "2026-11-15" }), []);
+  assert.deepEqual(shotNudges({ shots: [], reminders: all }), []);
+});

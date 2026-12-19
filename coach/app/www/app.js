@@ -1,7 +1,7 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
 import { tagFood,
-  esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
+  esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey,
@@ -372,7 +372,7 @@ async function history(force) {
 }
 
 // ---------- the user's settings beyond the basics ----------
-const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null, schedule: { every: 7 }, setup: { seen: false, finished: false, hidden: false, widget: false }, checkin: null };
+const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true, eve: false, after: false, month: false }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null, schedule: { every: 7 }, setup: { seen: false, finished: false, hidden: false, widget: false }, checkin: null };
 async function loadPrefs() {
   state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
   // The server is the source of truth once it knows these fields.
@@ -624,7 +624,7 @@ async function notifyAllowed(ask) {
 async function scheduleReminders() {
   if (!state.me || !(await notifyAllowed(false))) return;
   const r = state.prefs.reminders, list = [];
-  try { await LN().cancel({ notifications: [1, 2, 3, 11, 12, 13, 14, 15, 16, 17].map((id) => ({ id })) }); } catch {}
+  try { await LN().cancel({ notifications: [1, 2, 3, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17].map((id) => ({ id })) }); } catch {}
   if (r.dose && !stopped()) {
     // One reminder per day for the next week, and none for a day whose pill is already logged (no streak talk on medicine).
     if (pill()) pillReminderDays(localDay(), await pillLoggedToday(), new Date().getHours()).forEach((d, i) => list.push({ id: 11 + i, title: "Pill time", body: "Time for today's pill. Log it when you've taken it.", schedule: { at: new Date(`${d}T08:00:00`), allowWhileIdle: true } }));
@@ -636,6 +636,9 @@ async function scheduleReminders() {
       }
     }
   }
+  // Item 23: the night before a shot, and the gentle days and 4-week check-in after a dose step-up.
+  if (!pill() && !stopped()) for (const n of shotNudges({ shots: await myShots(), schedule: state.prefs.schedule, reminders: r }))
+    list.push({ id: n.id, title: n.title, body: n.body, schedule: { on: { ...ymd(n.day), hour: n.hour, minute: 0 }, allowWhileIdle: true } });
   if (r.protein) list.push({ id: 2, title: "Protein check", body: "How is your protein today? A shake or a yogurt is an easy win.", schedule: { on: { hour: 16, minute: 0 }, allowWhileIdle: true } });
   if (r.weigh) list.push({ id: 3, title: "Weekly weigh-in", body: "Weigh in before breakfast. The trend matters more than any single day.", schedule: { on: { weekday: 2, hour: 8, minute: 0 }, allowWhileIdle: true } });
   if (list.length) try { await LN().schedule({ notifications: list }); } catch (e) { console.warn("reminders", e); }
@@ -2144,6 +2147,9 @@ async function shotSheet(edit = null) {
       closeSheet(); tap(); saved(r, "Shot logged", async () => { await forgetShot(day, label); await undoOf("/logs", r)(); state.me = await api("/me").catch(() => state.me); scheduleReminders(); });
       state.me = await api("/me").catch(() => state.me);
       scheduleReminders(); today();
+      // Item 23: the first shot on a higher dose offers reminders that follow it, once for that step.
+      const up = doseStepUp(await myShots());
+      if (up && up.count === 1 && up.last === day && state.prefs.stepSeen !== up.key) setTimeout(() => { if ($("#sheet").hidden) stepUpSheet(up); }, 350);
     } catch (e) { fail(e.message); }
   });
   panel.querySelector("#delshot")?.addEventListener("click", guard(async () => {
@@ -3569,13 +3575,42 @@ function remindersSheet() {
   const panel = openSheet(`<h1>Reminders</h1><div class="card">
       ${toggleRow("dose", pill() ? "Daily pill reminder" : "Dose day reminder", pr.reminders.dose, pill() ? "Every day, 8 AM" : "On dose day, 9 AM")}
       ${toggleRow("protein", "Afternoon protein check", pr.reminders.protein, "4 PM")}
-      ${toggleRow("weigh", "Monday weigh-in", pr.reminders.weigh, "8 AM")}</div>`, "Close", { bar: true });
+      ${toggleRow("weigh", "Monday weigh-in", pr.reminders.weigh, "8 AM")}</div>
+    ${pill() ? "" : `<p class="eyebrow">Around your shot</p><div class="card">
+      ${toggleRow("eve", "Night before", pr.reminders.eve, "7 PM the day before a dose is due")}
+      ${toggleRow("after", "After a dose step-up", pr.reminders.after, "Gentle-food nudges on days 2 and 3, for 4 weeks")}
+      ${toggleRow("month", "4 weeks on a new dose", pr.reminders.month, "A nudge to check in with your doctor")}</div>
+      <p class="hint">${ic("info")}<span>Sately never changes or suggests a dose. It only follows the one you log.</span></p>`}`, "Close", { bar: true });
   panel.querySelectorAll("[data-rem]").forEach((c) => (c.onchange = async () => {
     select();
     await savePrefs({ reminders: { ...state.prefs.reminders, [c.dataset.rem]: c.checked } });
     if (c.checked && !(await notifyAllowed(true))) toast("Turn on notifications for Sately in iPhone Settings.");
     scheduleReminders(); if (state.tab === "settings") settings();
   }));
+}
+/** Item 23 (sheet 20): after the first shot on a higher dose, reminders that follow it. Save turns on the ones
+ *  left switched on; Not now changes nothing. Shown once for each step-up. */
+function stepUpSheet(up) {
+  const r = state.prefs.reminders || {}, mg = `${up.mg} mg`;
+  const row = (key, label, sub) => `<label class="toggle"><span>${label}<small>${sub}</small></span><input type="checkbox" data-su="${key}" checked><i></i></label>`;
+  const panel = openSheet(`<p class="eyebrow">New dose · ${esc(mg)}</p><h1>Your reminders follow your new dose</h1>
+    <p class="muted">Same shot day. These nudges match how the first weeks on a higher dose often feel.</p>
+    <div class="card">
+      <div class="toggle static"><span>Shot day<small>${esc(scheduleLabel(state.prefs.schedule))}, 9 AM${r.dose ? "" : " · reminder off"}</small></span></div>
+      ${row("eve", "Night before", "“Shot tomorrow. Pick a site.”")}
+      ${row("after", "Days 2 and 3 after", "A gentle-food and fluids nudge at noon, for 4 weeks")}
+      ${row("month", "In 4 weeks", "“Talk to your doctor before any next step-up.”")}</div>
+    <p class="hint">${ic("info")}<span>Sately never changes or suggests a dose. It only follows the one you log.</span></p>
+    <div class="actions"><button class="big" id="su-save">Save reminders</button></div>`, "Not now");
+  savePrefs({ stepSeen: up.key });
+  panel.querySelector("#su-save").onclick = guard(async () => {
+    const pick = {}; panel.querySelectorAll("[data-su]").forEach((c) => { pick[c.dataset.su] = c.checked; });
+    await savePrefs({ reminders: { ...state.prefs.reminders, ...pick } });
+    const ok = await notifyAllowed(true);
+    closeSheet(); await scheduleReminders();
+    if (ok) toast("Reminders saved", "check"); else toast("Turn on notifications for Sately in iPhone Settings.");
+    if (state.tab === "settings") settings();
+  });
 }
 function healthSheet() {
   const panel = openSheet(`<h1>Apple Health</h1><div class="card">

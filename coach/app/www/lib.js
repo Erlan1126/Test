@@ -300,6 +300,40 @@ export function doseSteps(shots = []) {
   return steps;
 }
 
+/**
+ * The newest dose step when it is a step-up: more milligrams than the step before it. null when there is no
+ * earlier step, the dose went down, or shots carry no milligrams. Only reads what was logged.
+ */
+export function doseStepUp(shots = []) {
+  const st = doseSteps(shots), cur = st[st.length - 1], prev = st[st.length - 2];
+  return cur && prev && cur.mg > prev.mg ? { ...cur, prev: prev.mg, key: `${cur.mg}@${cur.from}` } : null;
+}
+
+/**
+ * Shot reminders beyond the dose-day one (item 23, sheet 20: "Your reminders follow your new dose"). Each is a
+ * local notification { id, day, hour, title, body }, only for moments still ahead of `today`/`hourNow`:
+ *  - eve (id 6): 7 PM the night before the next dose is due.
+ *  - after (ids 7, 8): noon on days 2 and 3 after a shot, for the first 4 weeks on a stepped-up dose, when the
+ *    stomach effects are most common (FDA labels for semaglutide and tirzepatide: mostly during dose escalation).
+ *  - month (id 9): 9 AM four weeks after the first shot on the stepped-up dose.
+ * Sately never changes or suggests a dose: every date here comes from shots the person logged.
+ */
+export function shotNudges({ shots = [], schedule, reminders = {}, today = localDay(), hourNow = new Date().getHours() } = {}) {
+  const real = shots.filter((s) => s && s.label !== "pill" && /^\d{4}-\d{2}-\d{2}$/.test(s.day || "")).sort((a, b) => b.day.localeCompare(a.day));
+  const last = real[0], out = [];
+  if (!last) return out;
+  const ahead = (day, hour) => day > today || (day === today && hourNow < hour);
+  const add = (id, day, hour, title, body) => { if (ahead(day, hour)) out.push({ id, day, hour, title, body }); };
+  if (reminders.eve) { const due = nextDueDay(last.day, schedule, today); add(6, addDays(due, -1), 19, "Shot tomorrow", "Pick a site and keep gentle foods handy."); }
+  const up = doseStepUp(real), mg = up ? `${up.mg} mg` : "";
+  if (up && reminders.after && last.day >= up.from && last.day <= addDays(up.from, 27)) {
+    add(7, addDays(last.day, 1), 12, "Go gentle today", `Day 2 after your shot on ${mg}. Small meals and extra fluids often help.`);
+    add(8, addDays(last.day, 2), 12, "Go gentle today", `Day 3 after your shot on ${mg}. Protein first, in small bites.`);
+  }
+  if (up && reminders.month) add(9, addDays(up.from, 28), 9, `4 weeks on ${mg}`, "Talk to your doctor before any next step-up.");
+  return out;
+}
+
 const dayNum = (day) => { const [y, m, d] = day.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
 
 /**
