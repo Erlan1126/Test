@@ -79,6 +79,14 @@ test("screen tour", async ({ app: page }, info) => {
   await page.locator("#sheet #pw-free").click();
   await expect(UI.sheet(page)).toBeHidden();
   await shot("12-today-with-meal");
+  // The scene is fixed to the screen (Dec 19), so a full-page picture shows it only in the first screen.
+  // This one is what the person sees mid-scroll: cards over the still sea, the status strip, the tab bar.
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await expect(page.locator("html")).toHaveClass(/scrolled/);
+  await page.waitForTimeout(600); // the sky fade
+  await expect.soft(page, "screenshot 12b-today-scrolled").toHaveScreenshot("12b-today-scrolled.png", { mask: [page.getByText(/@example\.com/)] });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator("html")).not.toHaveClass(/scrolled/);
 
   await UI.addMeal(page).click();
   await shot("13-add-meal");
