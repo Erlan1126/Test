@@ -30,3 +30,23 @@ jobs:
           git diff --cached --quiet && { echo "No picture changes"; exit 0; }
           git commit -m "Widget review pictures (rendered on a Mac runner from ${GITHUB_SHA::7})"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+  # SatelyWidget.swift (the widget's entry and its background) is only compiled by Xcode, never by the picture
+  # render above. Compile the app and the widget for the simulator here, unsigned, so a Swift error shows up on a
+  # free runner and not in a paid release build.
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compile the app and the widget for the iPhone simulator (no signing)
+        working-directory: coach/app
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap sync ios
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/xcb.log" | grep -E "error:|warning: .*Sately|BUILD (SUCCEEDED|FAILED)" | head -80
+          grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/xcb.log"

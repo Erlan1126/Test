@@ -1,0 +1,59 @@
+// LOCAL ONLY (Design: raw screens for the App Store frames). Never commit here.
+import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { UI } from "./ui";
+const DIR = process.env.QA_SHOT_DIR!;
+const TODAY = "2026-12-14";
+const dayOffset = (n: number) => { const d = new Date(`${TODAY}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
+  test.use({ colorScheme: scheme, deviceScaleFactor: 3, reducedMotion: "reduce" });
+  test("raw", async ({ app: page }) => {
+    test.setTimeout(240_000);
+    await page.clock.setFixedTime(new Date(`${TODAY}T${scheme === "dark" ? "20:40" : "13:10"}:00-05:00`));
+    const shot = async (n: string) => { await page.waitForTimeout(700); await page.screenshot({ path: `${DIR}/${n}-${scheme}.png`, animations: "disabled", caret: "hide" }); };
+    await page.addInitScript(() => { document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = ":root{--safe-top:59px!important;--safe-bottom:34px!important}"; document.head.appendChild(st); }); });
+    await page.goto("/");
+    const tokenP = page.waitForResponse((r) => r.url().includes("/api/auth/signup")).then((r) => r.json()).then((j) => j.token as string);
+    await signUpAndSetup(page, { name: "Maria", weight: "212", goal: "170" });
+    const token = await tokenP; await dismissPaywall(page);
+    const api = (p: string, b: unknown) => fetch(`${SERVER}${p}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => { if (!r.ok) throw new Error(`${p} ${r.status}`); });
+    const SITES = ["Left belly", "Right belly", "Left thigh", "Right thigh", "Left arm", "Right arm"];
+    for (let w = 6; w >= 1; w--) await api("/api/logs", { kind: "shot", day: dayOffset(w * 7), label: `2.5 mg · ${SITES[(6 - w) % 6]}` });
+    const weights = [212, 210.6, 209.8, 208.2, 207.4, 206.0, 205.2, 204.6, 203.4, 202.8, 201.6, 200.8, 199.6];
+    for (let i = 0; i < weights.length; i++) await api("/api/logs", { kind: "weight", day: dayOffset(42 - i * 3.5 | 0), amount: weights[i] });
+    for (const n of [41, 40, 34, 33, 27, 26, 19]) await api("/api/logs", { kind: "symptom", day: dayOffset(n), label: "nausea", amount: 2 });
+    for (const n of [12, 11]) await api("/api/logs", { kind: "symptom", day: dayOffset(n), label: "constipation", amount: 1 });
+    for (let d = 1; d <= 27; d++) {
+      await api("/api/meals", { day: dayOffset(d), quick: { name: "Greek yogurt with berries", protein_g: 24, fiber_g: 4, calories: 230 } });
+      if (d % 5) await api("/api/meals", { day: dayOffset(d), quick: { name: "Chicken and rice bowl", protein_g: 58, fiber_g: 6, calories: 610 } });
+      if (d % 3) await api("/api/meals", { day: dayOffset(d), quick: { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160 } });
+      await api("/api/logs", { kind: "water", day: dayOffset(d), amount: 48 + (d % 3) * 8 });
+    }
+    await api("/api/meals", { day: TODAY, quick: { name: "Two eggs and toast", protein_g: 18, fiber_g: 3, calories: 320 } });
+    await api("/api/meals", { day: TODAY, quick: { name: "Turkey and avocado wrap", protein_g: 31, fiber_g: 7, calories: 480 } });
+    await api("/api/logs", { kind: "water", day: TODAY, amount: 40 });
+    await api("/api/logs", { kind: "weight", day: TODAY, amount: 199.2 });
+    await page.reload(); await expect(UI.mealsList(page)).toContainText(/wrap/i);
+    await page.locator("#meetx").click().catch(() => {});
+    await page.evaluate(() => { (document.querySelector("#winx") as HTMLElement)?.click(); });
+    await page.waitForTimeout(2800); await page.evaluate(() => scrollTo(0, 0)); await shot("1-today");
+    // photo meal
+    await UI.addMeal(page).click(); await UI.takePhoto(page).click(); await UI.allowAi(page).click();
+    await expect(UI.sheet(page)).toContainText(/salmon/i, { timeout: 15000 }); await page.waitForTimeout(6000); await shot("2-photo");
+    await UI.closeSheet(page).click().catch(() => {}); await page.waitForTimeout(800);
+    // coach
+    await page.locator("#tabs").getByRole("button", { name: /^(ai )?coach$/i }).click(); await expect(page.locator("#cmsg")).toBeVisible();
+    const say = async (t: string) => { await page.locator("#cmsg").fill(t); await page.locator("#csend").click(); if (await page.locator("#sheet #aiyes").waitFor({ state: "visible", timeout: 800 }).then(() => true, () => false)) await page.locator("#sheet #aiyes").click(); await page.waitForTimeout(1500); };
+    const answers = [{ reply: "You have about 23 g protein to go. Cottage cheese with berries covers most of it, about 20 g, and it's cool and easy on the stomach tonight.", meal: null },
+      { reply: "Good to know. On days 2 and 3 after your shot, smaller plates usually sit better. Want three gentle ideas for tomorrow?", meal: null }];
+    await page.route("**/api/coach", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answers.shift()) }));
+    await say("What should I have for dinner?"); await say("I get full fast after my shot");
+    await page.locator("#cmsg").blur(); await page.evaluate(() => scrollTo(0, 0)); await shot("3-coach");
+    await page.unroute("**/api/coach"); await UI.tabToday(page).click();
+    // step-up
+    await UI.logShot(page).click(); await UI.sheet(page).locator(`.nu-doses button[data-mg="5"]`).click(); await UI.sheet(page).locator("#save").click();
+    await expect(UI.sheet(page).getByRole("heading")).toHaveText(/your reminders follow your new dose/i); await shot("4-stepup");
+    await UI.sheet(page).getByRole("button", { name: /save reminders/i }).click(); await page.waitForTimeout(4500);
+    await UI.tabProgress(page).click(); await page.waitForLoadState("networkidle"); await shot("5-progress");
+    await page.locator("#doc").click(); await expect(UI.sheet(page).getByRole("heading")).toHaveText(/summary for your doctor/i); await shot("6-doctor");
+  });
+});

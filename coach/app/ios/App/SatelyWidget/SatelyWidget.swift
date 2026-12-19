@@ -62,6 +62,13 @@ struct SatelyWidgetEntryView: View {
     @Environment(\.colorScheme) private var scheme
     var entry: SatelyEntry
 
+    /// The scene behind the numbers (Design sheet 21). The system drops it in the tinted and clear styles.
+    private var sceneLayout: SatelyScene.Layout {
+        let medium = family == .systemMedium
+        if !entry.model.ready { return medium ? .emptyMedium : .emptySmall }
+        return medium ? .medium : .small
+    }
+
     var body: some View {
         Group {
             if family == .systemMedium {
@@ -70,7 +77,7 @@ struct SatelyWidgetEntryView: View {
                 SmallWidgetView(m: entry.model)
             }
         }
-        .containerBackground(for: .widget) { SatelyStyle.surface(scheme) }
+        .containerBackground(for: .widget) { SatelyScene(layout: sceneLayout) }
     }
 }
 

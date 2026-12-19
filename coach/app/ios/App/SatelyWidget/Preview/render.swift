@@ -64,7 +64,7 @@ struct Render {
             }
             .padding(16)
             .frame(width: medium ? side * 2.17 : side, height: side)
-            .background(SatelyStyle.surface(dark ? .dark : .light))
+            .background(SatelyScene(layout: model.ready ? (medium ? .medium : .small) : (medium ? .emptyMedium : .emptySmall)))
             .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .environment(\.colorScheme, dark ? .dark : .light)
         }
@@ -87,7 +87,7 @@ struct Render {
             }
         }
         .padding(24)
-        .background(dark ? Color(white: 0.0) : Color(red: 0.93, green: 0.93, blue: 0.95))
+        .background(dark ? Color(red: 0.11, green: 0.105, blue: 0.10) : Color(red: 0.82, green: 0.80, blue: 0.78))
         .environment(\.colorScheme, dark ? .dark : .light)
     }
 
