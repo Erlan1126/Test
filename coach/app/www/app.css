@@ -2434,3 +2434,14 @@ html.kb-coach .composer,html.tab-coach .composer:focus-within{box-shadow:0 0 0 .
 .composer .send,.composer #mic{margin:0!important;height:40px;min-height:40px}
 /* (65) The Coach message box is the last thing in #screen and is fixed to the screen: no page-end margin on it. */
 html.sea-on #screen>.composer,html.tab-art #screen>.composer{margin-bottom:0}
+/* (63) Doctor summary at the largest text sizes: the value on the right is fixed-width, so at 53 px it squeezed the
+   label to 36 px. The row stacks: label and note, then the value under them. */
+html[data-big-type] .doc-row{flex-direction:column;gap:2px}
+html[data-big-type] .doc-row>span:last-child{flex:initial}
+/* (66) E. Empty Coach screen with the keyboard up: the message box covered the last suggestions. The page gets room
+   under them equal to the keyboard and the box, so every suggestion can be scrolled clear of it. */
+html.kb-coach .chat-pad{height:calc(var(--composer-h,58px) + var(--kb,0px) + 20px)}
+/* (66) F. While typing on the empty Coach screen the greeting gets shorter, so the message box never sits on a
+   suggestion: the intro line and the lower suggestions step aside (the AI note stays), and return with the keyboard down. */
+html.kb-coach .coach-top:not(.compact)>p:not(.ai-note),html.kb-coach .suggest button:nth-child(n+3){display:none}
+@media (max-height:700px){html.kb-coach .suggest button:nth-child(n+2){display:none}}

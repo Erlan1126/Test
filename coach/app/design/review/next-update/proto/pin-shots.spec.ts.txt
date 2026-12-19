@@ -1,0 +1,52 @@
+// LOCAL ONLY (Design: pinned scene + Coach composer pictures). Never commit here.
+import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+const DIR = process.env.QA_SHOT_DIR!, DV = process.env.DV || "after", BEF = process.env.BEFORE_DIR || "";
+const TODAY = "2026-12-14";
+for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
+  test.use({ colorScheme: scheme, deviceScaleFactor: 3, reducedMotion: "reduce" });
+  test("pin", async ({ app: page }) => {
+    test.setTimeout(240_000);
+    await page.clock.setFixedTime(new Date(`${TODAY}T${scheme === "dark" ? "20:40" : "13:10"}:00-05:00`));
+    if (DV === "before") {
+      await page.route("**/app.css*", (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(`${BEF}/app-before.css`, "utf8") }));
+      await page.route("**/scene.js*", (r) => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(`${BEF}/scene-before.js`, "utf8") }));
+    }
+    const shot = async (n: string) => { await page.waitForTimeout(600); await page.screenshot({ path: `${DIR}/${n}-${scheme}-${DV}.png`, animations: "disabled", caret: "initial" }); };
+    await page.addInitScript(() => { document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = ":root{--safe-top:59px!important;--safe-bottom:34px!important}"; document.head.appendChild(st); }); });
+    await page.goto("/");
+    const tokenP = page.waitForResponse((r) => r.url().includes("/api/auth/signup")).then((r) => r.json()).then((j) => j.token as string);
+    await signUpAndSetup(page, { name: "Maria", weight: "212", goal: "170" });
+    const token = await tokenP; await dismissPaywall(page);
+    const api = (p: string, b: unknown) => fetch(`${SERVER}${p}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => { if (!r.ok) throw new Error(`${p} ${r.status}`); });
+    await api("/api/meals", { day: TODAY, quick: { name: "Two eggs and toast", protein_g: 18, fiber_g: 3, calories: 320 } });
+    await api("/api/meals", { day: TODAY, quick: { name: "Turkey and avocado wrap", protein_g: 31, fiber_g: 7, calories: 480 } });
+    await api("/api/logs", { kind: "weight", day: TODAY, amount: 199.2 });
+    await page.reload(); await expect(UI.mealsList(page)).toContainText(/wrap/i);
+    await page.locator("#meetx").click().catch(() => {});
+    await page.evaluate(() => { (document.querySelector("#winx") as HTMLElement)?.click(); });
+    await page.waitForTimeout(2500);
+    const at = async (y: number | "end") => { await page.evaluate((y) => scrollTo(0, y === "end" ? 1e6 : y), y); await page.waitForTimeout(300); };
+    await at(0); await shot("today-0"); await at(260); await shot("today-260"); await at("end"); await shot("today-end");
+    await UI.tabProgress(page).click(); await page.waitForLoadState("networkidle"); await page.waitForTimeout(800);
+    await at(0); await shot("progress-0"); await at(420); await shot("progress-420");
+    await page.locator("#tabs").getByRole("button", { name: /^you$/i }).click(); await page.waitForTimeout(900); await at("end"); await shot("you-end");
+    await page.locator("#tabs").getByRole("button", { name: /^(ai )?coach$/i }).click(); await expect(page.locator("#cmsg")).toBeVisible();
+    await at(0); await shot("coach-0");
+    const kb = async (on: boolean) => page.evaluate((on) => { const h = document.documentElement; h.classList.toggle("kb-coach", on);
+      document.getElementById("fakekb")?.remove(); document.getElementById("fakekbs")?.remove(); if (on) { const k = document.createElement("div"); k.id = "fakekb"; const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        k.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:336px;z-index:5;background:${dark ? "#2b2b2d" : "#d1d4da"}`; document.body.appendChild(k);
+        const st = document.createElement("style"); st.id = "fakekbs"; st.textContent = ":root{--kb:336px!important}"; document.head.appendChild(st); } }, on);
+    await page.locator("#cmsg").focus(); await page.waitForTimeout(400); await kb(true); await shot("coach-kb-empty");
+    await page.locator("#cmsg").fill("I get full fast after my shot"); await kb(true); console.log("SIZES", JSON.stringify(await page.evaluate(() => { const c = document.getElementById("cmp")!, t = document.getElementById("cmsg")!; return { c: c.getBoundingClientRect().height, t: t.getBoundingClientRect().height, st: t.style.height, kids: [...c.children].map((k) => [k.id, (k as HTMLElement).hidden, k.getBoundingClientRect().height]) }; }))); await shot("coach-kb-typed");
+    await page.locator("#cmsg").fill("I get full fast after my shot. What are three small dinners with 30 g of protein that sit well on day two, and can I prep them on Sunday?"); await kb(true); await shot("coach-kb-long");
+    await kb(false);
+    const answers = Array.from({ length: 5 }, (_, i) => ({ reply: ["You have about 61 g protein to go. Cottage cheese with berries covers most of it, about 20 g, and it's cool and easy on the stomach tonight.", "Good to know. On days 2 and 3 after your shot, smaller plates usually sit better. Want three gentle ideas for tomorrow?", "Three small dinners: salmon with rice, turkey chili, and a tofu scramble. Each lands near 30 g and reheats well.", "Yes. Cook the chili and the rice on Sunday; the salmon is best fresh.", "Sip water between bites, not with them. It leaves room for the protein."][i], meal: null }));
+    await page.route("**/api/coach", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answers.shift()) }));
+    const say = async (t: string) => { await page.locator("#cmsg").fill(t); await page.locator("#csend").click(); if (await page.locator("#sheet #aiyes").waitFor({ state: "visible", timeout: 800 }).then(() => true, () => false)) await page.locator("#sheet #aiyes").click(); await page.waitForTimeout(1300); };
+    for (const t of ["What should I have for dinner?", "I get full fast after my shot", "Yes please, three ideas", "Can I prep them on Sunday?", "Any tip for drinking water?"]) await say(t);
+    await page.locator("#cmsg").blur(); await page.waitForTimeout(600); await shot("coach-long-end");
+    await at(0); await shot("coach-long-0");
+  });
+});
