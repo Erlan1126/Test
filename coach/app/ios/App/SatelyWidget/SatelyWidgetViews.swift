@@ -105,7 +105,12 @@ struct SatelyScene: View {
     }
     /// The sun's light on the water: brightest at the horizon, soft at both sides, gone before the bottom edge.
     private func reflection(width: CGFloat, height: CGFloat) -> some View {
-        LinearGradient(colors: [sun0.opacity(dark ? 0.26 : 0.5), sun0.opacity(0)], startPoint: .top, endPoint: .bottom)
+        let peak = sun0.opacity(dark ? 0.26 : 0.5)
+        // The medium tile has no hard waterline, so its light fades in as well as out.
+        let stops: [Gradient.Stop] = layout == .medium
+            ? [.init(color: sun0.opacity(0), location: 0), .init(color: peak, location: 0.35), .init(color: sun0.opacity(0), location: 1)]
+            : [.init(color: peak, location: 0), .init(color: sun0.opacity(0), location: 1)]
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
             .mask(LinearGradient(colors: [.clear, .white, .clear], startPoint: .leading, endPoint: .trailing))
             .frame(width: width, height: height)
     }
