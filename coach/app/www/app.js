@@ -163,6 +163,13 @@ function dayTitle(day) {
   const back = (new Date(`${localDay()}T12:00:00`) - new Date(`${day}T12:00:00`)) / 864e5;
   return back < 7 ? new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" }) : shortDate(day);
 }
+/** What a screen reader says for the day heading: "Today, Thursday, December 17", or the full date once
+ *  for any other day (the weekday title used to be said twice: "Thursday, Thursday, December 17"). */
+function daySpoken(day) {
+  const full = new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const l = dayLabel(day);
+  return l === "Today" || l === "Yesterday" ? `${l}, ${full}` : full;
+}
 /** Big text: "Today", else "Sat 12", so the day column never breaks mid-word (QA 42-sheet gate). */
 const dayShort = (day) => dayLabel(day) === "Today" ? "Today" : new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
 const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1720,7 +1727,7 @@ async function today(opts) {
         </div>
       </div>
       ${sky.greet ? `<p class="greet${greetIn}">${esc(sky.greet)}</p>` : ""}
-      <div class="titlerow"><svg class="brandmark sunmark" aria-hidden="true"><use href="#i-sunmark"/></svg><h1 aria-label="${esc(`${dayTitle(state.day)}, ${new Date(`${state.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`)}">${esc(dayTitle(state.day))}</h1></div>
+      <div class="titlerow"><svg class="brandmark sunmark" aria-hidden="true"><use href="#i-sunmark"/></svg><h1 aria-label="${esc(daySpoken(state.day))}">${esc(dayTitle(state.day))}</h1></div>
       ${sky.line ? `<p class="line">${reached ? sky.line.replace('class="goal-line"', 'class="goal-line just"') : sky.line}</p>` : ""}
       ${isToday ? `<svg class="scape" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true"><path class="far" d="M0 12 C70 7 140 6 210 10 C280 14 340 6 400 9 L400 30 L0 30Z"/><path class="near" d="M0 20 C80 17 160 17 240 21 C300 23 350 19 400 17 L400 30 L0 30Z"/></svg>` : ""}
     </section>
@@ -2140,7 +2147,7 @@ const milestoneIcon = (id, icon) => (id === "first-shot" && pill() ? "pill" : ic
 async function celebrate(hist, t, mealsToday) {
   const days = hist.days.map((d) => (d.day === localDay() ? { ...d, protein_g: Math.max(d.protein_g, t.protein_g), strength: Math.max(d.strength || 0, t.strength), shot: d.shot || t.shot } : d));
   const goalDays = mergeGoalDays(state.prefs.goalDays, days, hist.goals.protein);
-  if (goalDays.length !== (state.prefs.goalDays || []).length) await savePrefs({ goalDays });
+  if (goalDays.join() !== (state.prefs.goalDays || []).join()) await savePrefs({ goalDays });
   const got = earnedBadges({ days, goals: hist.goals, weights: myWeights().length, meals: mealsToday });
   const seen = new Set(state.prefs.badges || []);
   const fresh = got.filter((b) => !seen.has(b));
@@ -2755,7 +2762,7 @@ async function sendMeal(body, waitMsg) {
     const lo = Math.round(m.protein_low), hi = Math.round(m.protein_high);
     const ranged = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo && m.id != null;
     if (ranged) await saveRange(m.id, [lo, hi]);
-    const rangeHtml = ranged ? `${CONFIDENCE[m.confidence] ? `<div class="range-row"><span class="pill neutral">${CONFIDENCE[m.confidence]}</span></div>` : ""}
+    const rangeHtml = ranged ? `${confidenceWord(m, body.image) ? `<div class="range-row"><span class="pill neutral">${confidenceWord(m, body.image)}</span></div>` : ""}
       ${m.question ? `<div class="clarify"><p id="m-q">${esc(m.question)}</p><div class="chips" role="group" aria-labelledby="m-q">${[["less", "Smaller"], ["same", "About that"], ["more", "Bigger"]].map(([v, l]) => `<button type="button" class="chip" data-size="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>` : ""}` : "";
     panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}.</p><p class="small muted">${body.image ? "AI estimates food and portions." : "AI estimate."}</p>
       ${rangeHtml}
@@ -2818,7 +2825,7 @@ function previewMeal(panel, m, body) {
   const ranged = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo;
   const lo0 = lo, hi0 = hi, cur = { ...base };
   panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted" id="pv-state">AI estimate. Not logged yet.</p>
-    ${ranged ? `${CONFIDENCE[m.confidence] ? `<div class="range-row"><span class="pill neutral">${CONFIDENCE[m.confidence]}</span></div>` : ""}
+    ${ranged ? `${confidenceWord(m, false) ? `<div class="range-row"><span class="pill neutral">${confidenceWord(m, false)}</span></div>` : ""}
       ${m.question ? `<div class="clarify"><p id="m-q">${esc(m.question)}</p><div class="chips" role="group" aria-labelledby="m-q">${[["less", "Smaller"], ["same", "About that"], ["more", "Bigger"]].map(([v, l]) => `<button type="button" class="chip" data-size="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>` : ""}` : ""}
     <div class="card"><div class="stats"><div>${ranged ? `<b><span class="range" id="m-range">${lo}–${hi}</span> g</b>` : `<b><span id="pv-p">${Math.round(m.protein_g)}</span> g</b>`}<span>Protein</span></div><div><b id="pv-f">${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b id="pv-c">${m.calories}</b><span>Calories</span></div></div>
     ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
@@ -3360,6 +3367,9 @@ async function exportCSV() {
 // ---------- You ----------
 // ---------- Sately 6b (spec 11): Monday note, coach memory, photo ranges, weekly share card, rating ----------
 const CONFIDENCE = { low: "Estimate", medium: "Good guess", high: "Clear view, estimated portion" };
+// A described meal has no picture, so it never says "view" (real-iPhone pass, build 2612200044).
+const CONFIDENCE_WORDS = { ...CONFIDENCE, high: "Clear description, estimated portion" };
+const confidenceWord = (m, photo) => (photo ? CONFIDENCE : CONFIDENCE_WORDS)[m.confidence];
 let keptAwake = false;
 function awake(on) {
   if (on === keptAwake || !P.KeepAwake) return;

@@ -234,10 +234,16 @@ export function proWeek({ lastShotDay = null, schedule, today = localDay(), pill
   return { days, lines };
 }
 
-/** Every day the protein goal was hit, kept on the phone so growth never shrinks. */
+/**
+ * Every day the protein goal was hit. Days older than the loaded history are kept from the phone;
+ * days inside it are counted again from the meals and the goal as they are now, so this number
+ * always agrees with the streak and the "of 28 days" beside it (real-iPhone pass, build 2612200044:
+ * "2 Goal days" next to "0 of 28 days" after the goal went up).
+ */
 export function mergeGoalDays(prev, days, goal) {
-  const set = new Set(prev || []);
-  for (const d of days || []) if (goal > 0 && d.protein_g >= goal) set.add(d.day);
+  const list = days || [], first = list.length ? list.reduce((m, d) => (d.day < m ? d.day : m), list[0].day) : null;
+  const set = new Set((prev || []).filter((d) => first === null || d < first));
+  for (const d of list) if (goal > 0 && d.protein_g >= goal) set.add(d.day);
   return [...set].sort().slice(-1000);
 }
 
@@ -994,7 +1000,9 @@ export function sourceLabel(src) {
 export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.length > 0;
 /** The last turns the server gets as context: user and coach text only, newest last, no notes or states. */
 export function chatHistory(msgs, n = 12) {
-  return (msgs || []).filter((m) => (m.role === "user" || m.role === "coach") && m.text).slice(-n).map((m) => ({ role: m.role, text: String(m.text).slice(0, 1200) }));
+  // A coach answer that logged a meal carries it (unless it was undone), so the AI sees its own logs as logs.
+  return (msgs || []).filter((m) => (m.role === "user" || m.role === "coach") && m.text).slice(-n).map((m) => ({ role: m.role, text: String(m.text).slice(0, 1200),
+    ...(m.role === "coach" && m.meal && !m.meal.undone ? { meal: { name: String(m.meal.name || "Meal").slice(0, 120), protein_g: Math.max(0, Number(m.meal.protein_g) || 0), fiber_g: Math.max(0, Number(m.meal.fiber_g) || 0), calories: Math.max(0, Number(m.meal.calories) || 0) } } : {}) }));
 }
 
 /** A food name as it reads after "Likes" or "Skips" on the You tags: "Salmon" -> "salmon", "Spicy food" ->

@@ -40,7 +40,10 @@ function fakeClaude(body) {
     const left = /so (\d+) g protein to go/.exec(sys)?.[1] ?? "?";
     if (/qa-ai-error/i.test(msg)) return { __fail: true };
     const ate = /\b(i (just )?(ate|had|drank))\s+(.+)/i.exec(msg);
-    out = ate ? { reply: `Nice. I logged ${ate[4].replace(/[.!]+$/, "")}, about 25 g protein.`, action: "log", meal: { name: ate[4].replace(/[.!]+$/, "").slice(0, 60), protein_g: 25, fiber_g: 3, calories: 320 } }
+    // The real-iPhone failure (Dec 19): words that say "logged" and "goal reached" with nothing to back them.
+    out = /qa-false-log/i.test(msg) ? { reply: "Got it. I logged your Greek yogurt, about 23 g protein. You've reached your 100 g protein goal!", action: "none", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } }
+      : /qa-false-goal/i.test(msg) ? { reply: "Nice. I logged your Greek yogurt, about 23 g protein. You've reached your protein goal for today!", action: "log", meal: { name: "Greek yogurt", protein_g: 23, fiber_g: 0, calories: 150 } }
+      : ate ? { reply: `Nice. I logged ${ate[4].replace(/[.!]+$/, "")}, about 25 g protein.`, action: "log", meal: { name: ate[4].replace(/[.!]+$/, "").slice(0, 60), protein_g: 25, fiber_g: 3, calories: 320 } }
       : /\blog\b/i.test(msg) ? { reply: "Happy to. About how big was it?", action: "ask", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } }
       : { reply: `You have about ${left} g protein to go today. Greek yogurt or a protein shake would close a good part of it.`, action: "none", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } };
   } else if (schema.includes('"is_label"')) {
@@ -63,7 +66,9 @@ function fakeClaude(body) {
       : hasImage ? { is_food: true, name: "Grilled salmon, quinoa and broccoli", protein_g: 38, fiber_g: 8, calories: 540, tip: "Great protein. Small bites, and stop when you feel full.", gentle: true, gentle_note: "",
           protein_low: 32, protein_high: 45, confidence: "low", question: "Was the salmon about the size of your palm?" }
       : { is_food: true, name: note ? note.slice(0, 60).replace(/^./, (c) => c.toUpperCase()) : "Meal", protein_g: heavy ? 22 : 31, fiber_g: heavy ? 2 : 6, calories: heavy ? 820 : 430,
-          tip: "Add a side of greens for fiber.", gentle: !heavy, gentle_note: heavy ? "Fried and large, which can bring on nausea. Try a grilled version." : "" };
+          tip: "Add a side of greens for fiber.", gentle: !heavy, gentle_note: heavy ? "Fried and large, which can bring on nausea. Try a grilled version." : "",
+          // "qa-clear": a described meal the model is sure about (range + high confidence), for the wording test.
+          ...(/qa-clear/.test(note) ? { protein_low: 26, protein_high: 36, confidence: "high" } : {}) };
   }
   return { id: `msg_qa_${aiRequests.length}`, type: "message", role: "assistant", model: body.model, stop_reason: "end_turn", stop_sequence: null,
     content: [{ type: "text", text: JSON.stringify(out) }], usage: { input_tokens: 10, output_tokens: 10 } };

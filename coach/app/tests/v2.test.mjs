@@ -194,6 +194,8 @@ test("goal days are kept and never shrink", async () => {
   g = mergeGoalDays(g, [{ day: "2026-12-03", protein_g: 100 }], 100);
   assert.equal(g.length, 2);
   assert.equal(mergeGoalDays(g, [], 100).length, 2);
+  // Real-iPhone pass: a day inside the loaded history that no longer meets the goal (goal raised, meal removed) stops counting.
+  assert.deepEqual(mergeGoalDays(["2026-11-01", "2026-12-01", "2026-12-03"], [{ day: "2026-12-01", protein_g: 110 }, { day: "2026-12-02", protein_g: 40 }, { day: "2026-12-03", protein_g: 100 }], 120), ["2026-11-01"]);
 });
 
 test("no emoji, mascot or glyph icons in the app's code", async () => {
