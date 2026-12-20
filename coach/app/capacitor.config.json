@@ -8,6 +8,26 @@
   "plugins": {
     "Keyboard": {
       "resize": "none"
+    },
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
     }
+  },
+  "android": {
+    "includePlugins": [
+      "@capacitor-community/in-app-review",
+      "@capacitor-community/keep-awake",
+      "@capacitor-community/speech-recognition",
+      "@capacitor/app",
+      "@capacitor/barcode-scanner",
+      "@capacitor/camera",
+      "@capacitor/filesystem",
+      "@capacitor/haptics",
+      "@capacitor/keyboard",
+      "@capacitor/local-notifications",
+      "@capacitor/preferences",
+      "@capacitor/share",
+      "@revenuecat/purchases-capacitor"
+    ]
   }
 }

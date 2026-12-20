@@ -129,7 +129,9 @@ export function startStubs() {
       const local = real.replace(/https:\/\/[a-z0-9.-]+\.vercel\.app\/api/g, `http://localhost:${PORTS.server}/api`)
         .replace(/https:\/\/[a-z0-9.-]+\.vercel\.app/g, `http://localhost:${PORTS.server}`)
         // crash reports never leave a test phone
-        .replace(/sentryDsn:\s*"[^"]*"/, 'sentryDsn: ""');
+        .replace(/sentryDsn:\s*"[^"]*"/, 'sentryDsn: ""')
+        // the stand-in store has an Android key, so the Google Play paywall can be tested before the real key exists
+        .replace(/rcKeyAndroid:\s*"[^"]*"/, 'rcKeyAndroid: "goog_qa_stub"');
       res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
       return res.end(local);
     }

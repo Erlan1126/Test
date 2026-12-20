@@ -14,13 +14,31 @@ const Cap = window.Capacitor;
 const DEMO = !Cap?.isNativePlatform?.() && (/-git-/.test(location.hostname) || /[?&]demo\b/.test(location.search));
 if (DEMO) await import("./demo.js");
 const native = DEMO || Boolean(Cap?.isNativePlatform?.());
+// Android / Google Play (his yes Dec 19 2026): one set of screens, two stores. Every word or link that names a store,
+// a payment account, the phone or the health app comes from OS, so neither phone ever reads like the other one.
+// Health Connect stays off on Android until Google approves the Play health declaration (CFG.androidHealth).
+const ANDROID = !DEMO && Cap?.getPlatform?.() === "android";
+const OS = ANDROID ? {
+  store: "Google Play", acct: "Google account", payer: "Google Play", health: "Health Connect", healthApp: "Health Connect", phone: "phone",
+  settings: "your phone's Settings", cancel: "in Google Play, your profile, Payments and subscriptions",
+  subs: "https://play.google.com/store/account/subscriptions?package=com.erlenco.sately",
+  review: "market://details?id=com.erlenco.sately", healthHint: "check Health Connect, App permissions, Sately",
+} : {
+  store: "App Store", acct: "Apple ID", payer: "Apple", health: "Apple Health", healthApp: "Health", phone: "iPhone",
+  settings: "iPhone Settings", cancel: "in Settings, your name, Subscriptions",
+  subs: "itms-apps://apps.apple.com/account/subscriptions",
+  review: CFG.appId ? `itms-apps://itunes.apple.com/app/id${CFG.appId}?action=write-review` : "", healthHint: "check Health, Sharing, Apps, Sately",
+};
+const HEALTH_OK = !ANDROID || Boolean(CFG.androidHealth);
+// RevenueCat gives each store its own public key. Without the Google one, the Android app runs with Pro switched off.
+if (ANDROID) CFG.rcKey = CFG.rcKeyAndroid || "";
 // Native plugins by name. registerPlugin works without a bundler, so the plugin's own JS isn't needed.
 const plugin = (name) => (Cap?.registerPlugin ? Cap.registerPlugin(name) : Cap?.Plugins?.[name]);
 const P = DEMO ? window.DEMO_P : native ? {
   Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
-  LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: plugin("Health"), Filesystem: plugin("Filesystem"),
+  LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: HEALTH_OK ? plugin("Health") : undefined, Filesystem: plugin("Filesystem"),
   Barcode: plugin("CapacitorBarcodeScanner"), KeepAwake: plugin("KeepAwake"), InAppReview: plugin("InAppReview"),
-  Speech: plugin("SpeechRecognition"), Apple: plugin("SignInWithApple"), Keyboard: plugin("Keyboard"),
+  Speech: plugin("SpeechRecognition"), Apple: ANDROID ? undefined : plugin("SignInWithApple"), Keyboard: plugin("Keyboard"),
 } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
@@ -479,7 +497,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
   const body = panel.querySelector("#pw-body");
   const tail = (trial = false) => `${fromSetup || wk ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
     <p class="center"><button class="link" id="pw-restore">Restore purchase</button>${canRedeem() ? ` · <button class="link" id="pw-redeem">Redeem a code</button>` : ""}</p>
-    <p class="legal">${trial ? "Payment is charged to your Apple ID when the free trial ends. When the free trial ends, the paid subscription starts." : "Payment is charged to your Apple ID when you confirm."} The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, in Settings, your name, Subscriptions.</p>
+    <p class="legal">${trial ? `Payment is charged to your ${OS.acct} when the free trial ends. When the free trial ends, the paid subscription starts.` : `Payment is charged to your ${OS.acct} when you confirm.`} The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, ${OS.cancel}.</p>
     <p class="legal"><a href="${CFG.site}/terms" target="_blank" style="white-space:nowrap">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank" style="white-space:nowrap">Privacy Policy</a></p>
     <p class="legal">Sately's coach is AI, not a medical professional.</p>`;
   const wireTail = () => {
@@ -487,7 +505,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     body.querySelector("#pw-restore")?.addEventListener("click", restore);
     body.querySelector("#pw-redeem")?.addEventListener("click", redeem);
   };
-  if (!native || !CFG.rcKey) { body.innerHTML = `<div class="empty">${ic("info")}Subscriptions open when the app is in the App Store.</div>${tail()}`; wireTail(); return; }
+  if (!native || !CFG.rcKey) { body.innerHTML = `<div class="empty">${ic("info")}Subscriptions open when the app is ${ANDROID ? "on Google Play" : "in the App Store"}.</div>${tail()}`; wireTail(); return; }
   try {
     const off = await P.Purchases.getOfferings();
     const cur = off.current || {};
@@ -568,7 +586,7 @@ async function afterPurchase(trial, { purchased = false } = {}) {
   if (btn?.isConnected) { btn.disabled = false; btn.textContent = btn.dataset.label || "Try again"; }
   const note = $("#sheet .panel #pw-wait") || Object.assign(document.createElement("p"), { id: "pw-wait", className: "hint" });
   note.setAttribute("role", "status");
-  note.innerHTML = `${ic("info")}<span>Apple took your purchase. Sately is still confirming it, which can take a minute. Pro turns on by itself; you won't be charged twice. <button class="link" id="pw-wait-restore">Check again</button></span>`;
+  note.innerHTML = `${ic("info")}<span>${OS.payer} took your purchase. Sately is still confirming it, which can take a minute. Pro turns on by itself; you won't be charged twice. <button class="link" id="pw-wait-restore">Check again</button></span>`;
   if (!note.isConnected) $("#sheet .panel #pw-body")?.prepend(note);
   note.querySelector("#pw-wait-restore")?.addEventListener("click", restore);
   const check = async () => {
@@ -600,12 +618,12 @@ async function buy(pkg, trial) {
   }
 }
 async function restore() {
-  try { await P.Purchases.restorePurchases(); track("restore_done"); await afterPurchase(false); if (!state.me.access.subscribed) toast("No subscription found for this Apple ID."); }
+  try { await P.Purchases.restorePurchases(); track("restore_done"); await afterPurchase(false); if (!state.me.access.subscribed) toast(`No subscription found for this ${OS.acct}.`); }
   catch (e) { fail(e.message || "Couldn't restore."); }
 }
 // 1.0.1 (his OK Dec 14): creator and promo codes open Apple's own redeem sheet (RevenueCat). Apple says nothing back when a
 // code is used, so Sately checks the subscription a few times afterwards and when the person comes back to the app.
-const canRedeem = () => native && CFG.rcKey && typeof P.Purchases?.presentCodeRedemptionSheet === "function";
+const canRedeem = () => native && !ANDROID && CFG.rcKey && typeof P.Purchases?.presentCodeRedemptionSheet === "function";
 let redeemWatch = 0;
 async function redeemCheck() {
   if (!redeemWatch || !state.me) return;
@@ -664,17 +682,17 @@ async function trialReminder(days) {
 // ---------- Apple Health: optional, off until turned on in Me. Health data is never used for ads or marketing. ----------
 const healthOn = () => Boolean(state.prefs.health && P.Health && !DEMO);
 async function healthConnect() {
-  if (!P.Health || DEMO) { toast("Apple Health works in the iPhone app."); return false; }
+  if (!P.Health || DEMO) { toast(ANDROID ? "Health Connect comes to Sately in a later update." : "Apple Health works in the iPhone app."); return false; }
   try {
     const av = await P.Health.isAvailable();
-    if (!av?.available) { toast("Apple Health isn't available on this device."); return false; }
+    if (!av?.available) { toast(`${OS.health} isn't available on this device.`); return false; }
     await P.Health.requestAuthorization({ read: ["weight", "workouts", "steps"], write: ["weight"] });
     await savePrefs({ healthSteps: true }); state.act = {};
     await savePrefs({ health: true });
     const n = await healthPull(true);
-    toast(n ? `Apple Health connected. Brought in ${n} new entr${n === 1 ? "y" : "ies"}.` : "Apple Health connected.");
+    toast(n ? `${OS.health} connected. Brought in ${n} new entr${n === 1 ? "y" : "ies"}.` : `${OS.health} connected.`);
     return true;
-  } catch (e) { toast(e?.message || "Couldn't connect Apple Health."); return false; }
+  } catch (e) { toast(e?.message || `Couldn't connect ${OS.health}.`); return false; }
 }
 async function healthSaveWeight(lb) {
   if (!healthOn()) return;
@@ -689,20 +707,20 @@ async function allowSteps() {
     await P.Health.requestAuthorization({ read: ["weight", "workouts", "steps"], write: ["weight"] });
     await savePrefs({ healthSteps: true }); state.act = {}; tap();
     paintActivity(state.day);
-  } catch (e) { fail(e?.message || "Couldn't reach Apple Health."); }
+  } catch (e) { fail(e?.message || `Couldn't reach ${OS.health}.`); }
 }
 function activityHtml(day) {
   if (!healthOn()) return "";
   if (!state.prefs.healthSteps) return `<div class="card act-card" id="act-ask"><p class="eyebrow">Activity</p><p class="act-head">See your steps and workouts here</p>
-    <p class="small muted">Sately reads them from Apple Health and keeps them on this phone.</p><div class="actions"><button class="ghost" id="act-allow">${ic("heart", "sm")}Allow steps in Apple Health</button></div></div>`;
+    <p class="small muted">Sately reads them from ${OS.health} and keeps them on this phone.</p><div class="actions"><button class="ghost" id="act-allow">${ic("heart", "sm")}Allow steps in ${OS.health}</button></div></div>`;
   const a = state.act?.[actKey(day)]?.data;
   if (!a) return `<div class="card act-card" id="act-card" aria-busy="true"><p class="eyebrow">Activity</p><div class="skel" style="height:64px"></div></div>`;
   const max = Math.max(1, ...a.week.map((d) => d.steps));
   return `<div class="card act-card" id="act-card"><p class="eyebrow" role="heading" aria-level="2">Activity</p><p class="act-head">${esc(a.headline)}</p>
     ${a.any ? `<div class="act-stats"><div><b>${a.steps.toLocaleString("en-US")}</b><span>steps</span></div><div><b>${a.minutes ? `${a.minutes} min` : "None"}</b><span>${a.minutes ? esc(a.label) : "workouts"}</span></div></div>
     <div class="act-bars" role="img" aria-label="Steps on the last 7 days: ${a.week.map((d) => d.steps.toLocaleString("en-US")).join(", ")}">${a.week.map((d, i) => `<i${i === 6 ? ' class="on"' : ""} style="height:${Math.max(6, Math.round((d.steps / max) * 100))}%"></i>`).join("")}</div>`
-      : `<p class="small muted">Nothing from Apple Health for the last 7 days. If you carry your iPhone or wear a watch, check Health, Sharing, Apps, Sately.</p>`}
-    <p class="act-foot">${ic("heart", "sm")}<span>From Apple Health. Kept on this phone.</span></p></div>`;
+      : `<p class="small muted">Nothing from ${OS.health} for the last 7 days. If you carry your ${OS.phone} or wear a watch, ${OS.healthHint}.</p>`}
+    <p class="act-foot">${ic("heart", "sm")}<span>From ${OS.health}. Kept on this phone.</span></p></div>`;
 }
 /** Fills the Activity card for `day`: from memory at once, then from Apple Health when that is older than 5 minutes. */
 async function paintActivity(day) {
@@ -741,7 +759,7 @@ async function healthPull(force) {
       strengthDays: h.days.filter((d) => d.strength).map((d) => d.day), seen: state.prefs.healthSeen || [] });
     // Four at a time instead of one by one (a month of Health data is up to ~60 saves).
     const jobs = [...r.weights.map((x) => () => send("/logs", { day: x.day, kind: "weight", amount: x.lb })),
-      ...r.strength.map((x) => () => send("/logs", { day: x.day, kind: "strength", amount: x.minutes, label: "Apple Health" }))];
+      ...r.strength.map((x) => () => send("/logs", { day: x.day, kind: "strength", amount: x.minutes, label: OS.health }))];
     for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map((j) => j()));
     const n = r.weights.length + r.strength.length;
     if (n) {
@@ -899,6 +917,14 @@ function closeSheet(force) {
   clearTimeout(sheetTimer); sheetTimer = setTimeout(hide, ms);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
+// Android's back button or back swipe: close what is on top, then return to Today, then leave the app. Without this
+// Capacitor treats it as a web "back", which has nowhere to go in a one-page app and shuts the app from any screen.
+function androidBack() {
+  if (!$("#sheet").hidden) return closeSheet();
+  if (state.me && !$("#tabs").hidden && state.tab !== "today") return document.querySelector('#tabs [data-tab="today"]').click();
+  plugin("App")?.minimizeApp?.()?.catch?.(() => {});
+}
+if (ANDROID) plugin("App")?.addListener?.("backButton", androidBack);
 
 // ---------- sign in ----------
 // The app mark: the Golden hour bowl from the app icon (#i-mark, inlined in index.html).
@@ -1101,7 +1127,7 @@ function setup(step = 1, draft = {}) {
 const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>`;
 // Where people heard about Sately (1.0.1, his OK Dec 14), to judge ad and creator channels. Next update item 9:
 // it left setup and is asked once on Today after the first logged meal (one optional tap, with an X).
-const SOURCES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["creator", "A creator"], ["appstore", "App Store"], ["friend", "A friend"], ["other", "Other"]];
+const SOURCES = [["tiktok", "TikTok"], ["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["creator", "A creator"], ["appstore", ANDROID ? "Google Play" : "App Store"], ["friend", "A friend"], ["other", "Other"]];
 // Next update items 7 and 9: setup ends on Today, with no plan sheet. Pro shows once after the first logged meal
 // (proAfterMeal), then the source question and the widget come back as one card at a time on Today (afterWin).
 function finishSetup() {
@@ -1157,7 +1183,7 @@ async function rememberShot(day, label) {
 // Only when something changed, so a re-render doesn't reload the widget for nothing. Never blocks Today.
 let widgetLast = "";
 function pushWidget(snap) {
-  if (!Cap?.isNativePlatform?.()) return;
+  if (!Cap?.isNativePlatform?.() || ANDROID) return; // the Home Screen widget is iPhone-only for now
   const key = JSON.stringify({ ...snap, updatedAt: 0 });
   if (key === widgetLast) return;
   widgetLast = key;
@@ -1169,7 +1195,7 @@ async function signOut(silent) {
   state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS }; state.chat = null; state.chatDraft = ""; state.tab = "today";
   await store.del("token"); await store.del("uid");
   try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] }); } catch {}
-  widgetLast = ""; if (Cap?.isNativePlatform?.()) plugin("SatelyWidget")?.clear().catch(() => {});
+  widgetLast = ""; if (Cap?.isNativePlatform?.() && !ANDROID) plugin("SatelyWidget")?.clear().catch(() => {});
   if (rcReady) P.Purchases.logOut().catch(() => {});
   welcome();
 }
@@ -1672,7 +1698,7 @@ async function today(opts) {
   // Item 9: after the first logged meal, one optional card at a time: where did you hear about Sately, then the widget.
   // Like every card, it never appears on the quiet re-render after a log (spec 17); one already on screen stays.
   const won = meals.length > 0 || !!hist?.days.some((d) => d.protein_g > 0);
-  const winKind = !isToday || !state.prefs.afterWin || !won ? "" : !state.prefs.sourceAsked && !state.prefs.source ? "src" : CFG.widget && !su.widget && !state.prefs.widgetAsked ? "widget" : "";
+  const winKind = !isToday || !state.prefs.afterWin || !won ? "" : !state.prefs.sourceAsked && !state.prefs.source ? "src" : CFG.widget && !ANDROID && !su.widget && !state.prefs.widgetAsked ? "widget" : "";
   const winCard = !winKind || (state.quiet && !$(`#afterwin[data-k="${winKind}"]`)) ? ""
     : winKind === "src" ? `<section class="nu-card nu-src" id="afterwin" data-k="src" aria-labelledby="src-h"><button class="icon nu-x" id="winx" aria-label="Dismiss">${ic("x", "sm")}</button>
       <span class="eyebrow">One quick question</span><h3 id="src-h" aria-level="2">Where did you hear about Sately?</h3>
@@ -1968,13 +1994,13 @@ function strengthSheet(marked) {
   if (state.day === localDay()) healthStrengthToday().then((h) => {
     const slot = panel.querySelector("#s-health");
     if (!h || !slot || !panel.isConnected) return;
-    slot.innerHTML = `<div class="from-health">${ic("dumbbell")}<div><strong>Strength workout, ${h.minutes} min</strong><span class="small muted">From Apple Health</span></div><button class="small" id="s-use">Use this</button></div>`;
+    slot.innerHTML = `<div class="from-health">${ic("dumbbell")}<div><strong>Strength workout, ${h.minutes} min</strong><span class="small muted">From ${OS.health}</span></div><button class="small" id="s-use">Use this</button></div>`;
     slot.querySelector("#s-use").onclick = guard(async () => {
       try {
         // One id per Health day, so the same workout can never be counted twice.
-        const r = await saveStrength({ day: h.day, amount: h.minutes, label: "Apple Health", source: "health", client_id: `health-s-${h.day}` }, marked);
+        const r = await saveStrength({ day: h.day, amount: h.minutes, label: OS.health, source: "health", client_id: `health-s-${h.day}` }, marked);
         await savePrefs({ healthSeen: [`s:${h.day}`, ...(state.prefs.healthSeen || [])].slice(0, 200) });
-        done(r, `${h.minutes} min from Apple Health saved`);
+        done(r, `${h.minutes} min from ${OS.health} saved`);
       } catch (e) { fail(e.message); }
     });
   });
@@ -3534,7 +3560,7 @@ function drawWeekCard(w, withWeight) {
   });
   w.dots.forEach((on, i) => { x.fillStyle = on ? "#F2A65A" : W(0.2); x.beginPath(); x.arc(L + 28 + i * 124, 1640, 28, 0, Math.PI * 2); x.fill(); });
   // Story shares drop any text, so the words on the image are what people can follow (Growth, 1.0.1).
-  x.fillStyle = W(0.5); x.font = `400 36px ${F}`; x.fillText("Sately · GLP-1 AI meal coach on the App Store", L, 1800, R - L);
+  x.fillStyle = W(0.5); x.font = `400 36px ${F}`; x.fillText(`Sately · GLP-1 AI meal coach on ${ANDROID ? "Google Play" : "the App Store"}`, L, 1800, R - L);
   return c.toDataURL("image/png");
 }
 function shareWeek(days, g) {
@@ -3576,7 +3602,7 @@ function maybeAskReview() {
   }, 2000);
 }
 function rateApp() {
-  if (CFG.appId) location.href = `itms-apps://itunes.apple.com/app/id${CFG.appId}?action=write-review`;
+  if (OS.review) location.href = OS.review;
   else Promise.resolve().then(() => P.InAppReview?.requestReview()).catch(() => {});
 }
 
@@ -3616,16 +3642,16 @@ function settings() {
       ${ln("notes", "file", "Monday notes", noteDay)}</section>
     <div class="pro-strip"><div class="grow1"><b>${esc(pro[0])}</b><span>${esc(pro[1])}</span></div><button id="sub">${a.subscribed && CFG.rcKey ? "Manage" : "See Pro"}</button></div>
     <p class="y-label">Settings</p>
-    <section class="y-card y-list">${ln("rem", "bell", "Reminders", remOn ? `${remOn} on` : "Off")}${ln("units", "scale", "Units", `${WU()}, ${VU()}`)}${ln("hk", "heart", "Apple Health", pr.health ? "Connected" : "Off")}${ln("ai", "shield", "AI and privacy")}${ln("acct", "person", "Account")}${ln("help", "message", "Help and feedback")}</section>
+    <section class="y-card y-list">${ln("rem", "bell", "Reminders", remOn ? `${remOn} on` : "Off")}${ln("units", "scale", "Units", `${WU()}, ${VU()}`)}${HEALTH_OK ? ln("hk", "heart", OS.health, pr.health ? "Connected" : "Off") : ""}${ln("ai", "shield", "AI and privacy")}${ln("acct", "person", "Account")}${ln("help", "message", "Help and feedback")}</section>
     <div class="you-foot"><svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg>${CFG.version || CFG.build ? `<span>${esc([CFG.version ? `Version ${CFG.version}` : "", CFG.build ? `(build ${CFG.build})` : ""].filter(Boolean).join(" "))}</span>` : ""}
       <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.</p></div>`;
   $("#plan").onclick = planSheet;
   $("#prefs").onclick = coachMemory;
   $("#notes").onclick = notesSheet;
-  $("#sub").onclick = () => (a.subscribed && CFG.rcKey ? (location.href = "itms-apps://apps.apple.com/account/subscriptions") : showPaywall());
+  $("#sub").onclick = () => (a.subscribed && CFG.rcKey ? (location.href = OS.subs) : showPaywall());
   $("#rem").onclick = remindersSheet;
   $("#units").onclick = unitsSheet;
-  $("#hk").onclick = healthSheet;
+  if ($("#hk")) $("#hk").onclick = healthSheet;
   $("#ai").onclick = aiSheet;
   $("#acct").onclick = accountSheet;
   $("#help").onclick = helpSheet;
@@ -3703,7 +3729,7 @@ function remindersSheet() {
   panel.querySelectorAll("[data-rem]").forEach((c) => (c.onchange = async () => {
     select();
     await savePrefs({ reminders: { ...state.prefs.reminders, [c.dataset.rem]: c.checked } });
-    if (c.checked && !(await notifyAllowed(true))) toast("Turn on notifications for Sately in iPhone Settings.");
+    if (c.checked && !(await notifyAllowed(true))) toast(`Turn on notifications for Sately in ${OS.settings}.`);
     scheduleReminders(); if (state.tab === "settings") settings();
   }));
 }
@@ -3727,18 +3753,18 @@ function stepUpSheet(up) {
     await savePrefs({ reminders: { ...state.prefs.reminders, ...pick } });
     const ok = await notifyAllowed(true);
     closeSheet(); await scheduleReminders();
-    if (ok) toast("Reminders saved", "check"); else toast("Turn on notifications for Sately in iPhone Settings.");
+    if (ok) toast("Reminders saved", "check"); else toast(`Turn on notifications for Sately in ${OS.settings}.`);
     if (state.tab === "settings") settings();
   });
 }
 function healthSheet() {
-  const panel = openSheet(`<h1>Apple Health</h1><div class="card">
-      <label class="toggle"><span>Sync with Apple Health</span><input type="checkbox" id="health" ${state.prefs.health ? "checked" : ""}><i></i></label>
-      <p class="small muted">Weights you log go to Apple Health. Weights and strength workouts from other apps fill in here, and Today shows your steps and workouts. Steps stay on this phone. Health data stays between you and Sately, and is never used for ads or marketing.</p></div>`, "Close", { bar: true });
+  const panel = openSheet(`<h1>${OS.health}</h1><div class="card">
+      <label class="toggle"><span>Sync with ${OS.health}</span><input type="checkbox" id="health" ${state.prefs.health ? "checked" : ""}><i></i></label>
+      <p class="small muted">Weights you log go to ${OS.health}. Weights and strength workouts from other apps fill in here, and Today shows your steps and workouts. Steps stay on this phone. Health data stays between you and Sately, and is never used for ads or marketing.</p></div>`, "Close", { bar: true });
   panel.querySelector("#health").onchange = async (e) => {
     select();
     if (e.target.checked) { if (!(await healthConnect())) e.target.checked = false; }
-    else { await savePrefs({ health: false }); toast("Apple Health sync is off. You can also change access in the Health app."); }
+    else { await savePrefs({ health: false }); toast(`${OS.health} sync is off. You can also change access in the ${OS.healthApp} app.`); }
     if (state.tab === "settings") settings();
   };
 }
@@ -3759,7 +3785,7 @@ function accountSheet() {
   const panel = openSheet(`<h1>Account</h1><p class="muted">${esc(me.email)}</p>
     <div class="list">${native && CFG.rcKey && !a.subscribed ? `<button id="restore">${ic("refresh")}<span class="grow1">Restore purchase</span></button>` : ""}
       ${canRedeem() && !a.subscribed ? `<button id="redeem">${ic("sparkle")}<span class="grow1">Redeem a code</span></button>` : ""}
-      ${CFG.rcKey && a.subscribed ? `<a href="itms-apps://apps.apple.com/account/subscriptions">${ic("sparkle")}<span class="grow1">Manage subscription</span>${ic("external", "chev")}</a>` : ""}
+      ${CFG.rcKey && a.subscribed ? `<a href="${OS.subs}">${ic("sparkle")}<span class="grow1">Manage subscription</span>${ic("external", "chev")}</a>` : ""}
       <button id="out">${ic("person")}<span class="grow1">Log out</span></button>
       <button id="delete" class="bad">${ic("x")}<span class="grow1">Delete account</span></button></div>`, "Close", { bar: true });
   panel.querySelector("#restore")?.addEventListener("click", restore);
@@ -3767,7 +3793,7 @@ function accountSheet() {
   panel.querySelector("#out").onclick = () => { closeSheet(true); signOut(false); };
   panel.querySelector("#delete").onclick = () => {
     const p2 = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
-      ${a.subscribed ? `<p class="small"><b>Your App Store subscription is separate.</b> Cancel it in Settings, your name, Subscriptions, so you aren't charged again.</p>` : ""}
+      ${a.subscribed ? `<p class="small"><b>Your ${OS.store} subscription is separate.</b> Cancel it ${OS.cancel}, so you aren't charged again.</p>` : ""}
       <div class="actions"><button class="danger" id="confirm">Delete everything</button></div>`, "Close", { bar: true });
     p2.querySelector("#confirm").onclick = guard(async () => {
       try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of ACCOUNT_KEYS) await store.del(K(k)); state.outbox = []; closeSheet(true); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }

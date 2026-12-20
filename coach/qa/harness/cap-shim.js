@@ -13,6 +13,7 @@
     notifications: "granted",
     health: true,
     redeem: "ok",             // 1.0.1 Apple code sheet: "ok" (code worked) | "close" (closed, no code) | "fail" | "missing" (old plugin)
+    platform: "ios",          // "ios" | "android": the Google Play build runs the same screens with Android wording and rules
   }, window.__qaInit || {}));
   const log = (plugin, method, args) => { qa.calls.push({ plugin, method, args: JSON.parse(JSON.stringify(args ?? null)) }); };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -160,12 +161,17 @@
       async clear() { log("SatelyWidget", "clear", {}); qa.widget = null; return {}; },
     },
   };
+  // @capacitor/app: Android's back button. Tests press it with window.__qa.back().
+  Plugins.App = {
+    addListener(name, fn) { log("App", "addListener", { name }); if (name === "backButton") qa.back = () => fn({ canGoBack: false }); return Promise.resolve({ remove() {} }); },
+    async minimizeApp() { log("App", "minimizeApp", {}); return {}; },
+  };
   Plugins.CapacitorBarcodeScanner && (Plugins.Barcode = Plugins.CapacitorBarcodeScanner);
   if (qa.redeem === "missing") delete Plugins.Purchases.presentCodeRedemptionSheet; // an older RevenueCat plugin without the code sheet
 
   window.Capacitor = {
     isNativePlatform: () => true,
-    getPlatform: () => "ios",
+    getPlatform: () => qa.platform,
     isPluginAvailable: (n) => n in Plugins,
     registerPlugin: (n) => Plugins[n] || new Proxy({}, { get: (_, m) => async () => { log(n, String(m)); throw new Error(`QA shim: plugin ${n} not implemented`); } }),
     Plugins,
