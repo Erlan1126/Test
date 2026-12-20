@@ -14,7 +14,10 @@ import { handle, preflight, body, clientId } from "@/lib/http.ts";
 const Body = z.object({
   day: Day,
   message: z.string().trim().min(1, "Type a message.").max(600),
-  history: z.array(z.object({ role: z.enum(["user", "coach"]), text: z.string().max(1200) })).max(20).default([]),
+  history: z.array(z.object({ role: z.enum(["user", "coach"]), text: z.string().max(1200),
+    // A coach answer that logged a meal says so, so the model sees its own past logs as logs.
+    meal: z.object({ name: z.string().max(120), protein_g: z.number().min(0).max(1000), fiber_g: z.number().min(0).max(1000).default(0), calories: z.number().min(0).max(20000).default(0) }).nullish(),
+  })).max(20).default([]),
   // Same id on a retry (the first answer was lost): a meal logged by that message isn't saved twice.
   client_id: z.string().optional(),
 });

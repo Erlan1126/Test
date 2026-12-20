@@ -6,6 +6,7 @@ window.APP_CONFIG = {
   sentryDsn: "https://e11c192f32cc2c522a8dbd7ba1f3d624@o4512614306807808.ingest.us.sentry.io/4512614316572672",
   api: "https://sately.vercel.app/api",
   rcKey: "appl_ynHDTeonFUBdZBKlFFxNuZvutSR",
+  rcKeyAndroid: "", // RevenueCat's public Google key (goog_...), once the Play app exists in RevenueCat
   site: "https://sately.vercel.app",
   price: "$9.99/month",
   // The iPhone build has the Home Screen widget (spec 08), so Today's setup list offers it.

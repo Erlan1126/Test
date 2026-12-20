@@ -19,9 +19,12 @@ const purpose = (key) => (new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</stri
 const allListingText = [listing.subtitle, listing.description, listing.promotionalText, listing.keywords, listing.subscriptionReviewNote, listing.yearly?.reviewNote, listing.yearly?.description].join("\n");
 
 test("paywall in the app: price, period, renewal terms, trial wording, Restore, Terms and Privacy (3.1.2)", () => {
-  for (const must of [/renews automatically/i, /Renews every \$\{per\}/, /24 hours/, /Restore purchase/, /\/terms"[^>]*>Terms of Use/, /\/privacy"[^>]*>Privacy Policy/, /charged to your Apple ID/i, /When the free trial ends/i, /cancel at least 24 hours before/i, /Settings, your name, Subscriptions/]) {
+  for (const must of [/renews automatically/i, /Renews every \$\{per\}/, /24 hours/, /Restore purchase/, /\/terms"[^>]*>Terms of Use/, /\/privacy"[^>]*>Privacy Policy/, /charged to your \$\{OS\.acct\}/i, /When the free trial ends/i, /cancel at least 24 hours before/i, /Settings, your name, Subscriptions/]) {
     assert.match(app, must, `paywall is missing ${must}`);
   }
+  // The account word comes from OS since the Android version: "Apple ID" on iPhone, "Google account" on Android.
+  assert.match(app, /store: "App Store", acct: "Apple ID", payer: "Apple"/, "on iPhone the paywall says the payment is charged to your Apple ID");
+  assert.match(app, /store: "Google Play", acct: "Google account", payer: "Google Play"/, "on Android it names the Google account");
 });
 
 test("AI: the app asks before sending anything to the AI and names who gets it (5.1.2(i))", () => {

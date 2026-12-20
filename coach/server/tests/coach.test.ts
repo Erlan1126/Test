@@ -221,3 +221,29 @@ test("Password reset: 6-digit codes, hashed per account, email never sent withou
   assert.ok(req!.body.from.includes("hello@erlanandco.com"));
   if (prev === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = prev;
 });
+
+// Real-iPhone pass Dec 19 2026 (L65): Coach said a yogurt was logged and the goal reached; nothing was saved, he was at 23 g.
+import { claimsLog, dropFalseGoals } from "../lib/ai.ts";
+test("coach words that say a meal was saved are recognised; talk about the person's own logging is not", () => {
+  for (const t of ["Got it. I logged your Greek yogurt, about 23 g protein.", "I've added that for you.", "I have saved it.", "That's logged.", "It\u2019s been added to today.",
+    "The yogurt wasn't saved before, so I'm logging it now.", "Done. Logged: Greek yogurt.", "Nice, logged about 23 g.", "I just recorded that."]) assert.ok(claimsLog(t), t);
+  for (const t of ["You logged 3 meals today, nice work.", "Tell me what you had and I'll log it.", "Want me to log it? About how big was it?", "You have about 77 g protein to go today.",
+    "I can log that once you tell me the size.", "Meals you log by photo count too."]) assert.ok(!claimsLog(t), t);
+});
+test("a goal is only called reached when today's numbers reach it", () => {
+  const goal = { protein_g: 100, fiber_g: 25 };
+  const low = { protein_g: 23, fiber_g: 0 };
+  const lie = "Nice. I logged your Greek yogurt, about 23 g protein. You've reached your 100 g protein goal! Fiber is at about 8 g.";
+  const fixed = dropFalseGoals(lie, low, goal);
+  assert.equal(fixed.dropped, 1);
+  assert.ok(!/reached/.test(fixed.reply) && /I logged your Greek yogurt/.test(fixed.reply) && /Fiber is at about 8 g/.test(fixed.reply));
+  for (const t of ["You hit your protein goal today.", "That puts you at your goal.", "Protein goal met for today!", "You're over your protein goal now."]) {
+    assert.equal(dropFalseGoals(t, low, goal).dropped, 1, t);
+    assert.equal(dropFalseGoals(t, { protein_g: 104, fiber_g: 3 }, goal).dropped, 0, t); // true, so it stays
+  }
+  assert.equal(dropFalseGoals("You've hit your fiber goal.", { protein_g: 104, fiber_g: 3 }, goal).dropped, 1);
+  assert.equal(dropFalseGoals("You've hit your fiber goal.", { protein_g: 10, fiber_g: 26 }, goal).dropped, 0);
+  // Honest talk about a goal that isn't reached yet is left alone.
+  for (const t of ["You haven't reached your protein goal yet.", "A shake would get you to your goal.", "You have about 77 g to go to hit your goal.", "Add a shake to reach your goal.",
+    "You're getting closer to your protein goal.", "That still leaves 77 g before your goal is met.", "Your goal is 100 g protein a day."]) assert.equal(dropFalseGoals(t, low, goal).dropped, 0, t);
+});

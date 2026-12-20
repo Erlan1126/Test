@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sately</string>
+    <string name="title_activity_main">Sately</string>
+    <string name="package_name">com.erlenco.sately</string>
+    <string name="custom_url_scheme">com.erlenco.sately</string>
+</resources>

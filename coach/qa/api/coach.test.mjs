@@ -242,3 +242,48 @@ test("1.0.1 (Codex C7): the per-day AI cap answers 429 code ai_daily_cap; the ch
   assert.equal(r.status, 429, JSON.stringify(r.data)); assert.equal(r.data.code, "ai_daily_cap");
   assert.match(r.data.error, /AI coach a lot today/);
 });
+
+// RELEASE-BLOCKING (real-iPhone pass Dec 19 2026, L65). In his own chat Coach said a yogurt was logged and his 100 g
+// goal reached. Nothing was saved and he was at 23 g. What Coach says must match what the server did.
+test("L65: Coach never says a meal is logged when nothing was saved", async () => {
+  const u = await user();
+  const before = (await aiCalls()).length;
+  const r = await chat(u, "qa-false-log: one cup of plain Greek yogurt");
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.meal, null);
+  assert.notEqual(r.data.action, "log");
+  assert.doesNotMatch(r.data.reply, /\b(logged|added|saved|recorded)\b(?! that yet)/i, r.data.reply);
+  assert.doesNotMatch(r.data.reply, /reached|goal/i, r.data.reply);
+  assert.match(r.data.reply, /haven't logged that yet/i);
+  assert.equal((await aiCalls()).length - before, 2, "the AI is asked once more before the honest line is used");
+  const day = (await call(`/day?day=${DAY}`, { token: u.token })).data;
+  assert.equal(day.meals.length, 0);
+});
+
+test("L65: Coach never says the goal is reached when today's total is below it; the real total is given", async () => {
+  const u = await user();
+  const me = (await call("/me", { token: u.token })).data;
+  const r = await chat(u, "qa-false-goal: I had one cup of plain Greek yogurt");
+  assert.equal(r.data.action, "log");
+  assert.ok(r.data.meal?.id);
+  assert.doesNotMatch(r.data.reply, /reached/i, r.data.reply);
+  assert.match(r.data.reply, /I logged your Greek yogurt/);
+  const day = (await call(`/day?day=${DAY}`, { token: u.token })).data;
+  assert.equal(Math.round(day.totals.protein_g), 23);
+  const goal = Math.round(day.goals?.protein ?? me.goals?.protein ?? me.user?.proteinGoal ?? 0);
+  assert.match(r.data.reply, /That puts today at about 23 of \d+ g protein\./, r.data.reply);
+  if (goal) assert.ok(r.data.reply.includes(`about 23 of ${goal} g protein`), `${r.data.reply} vs goal ${goal}`);
+});
+
+test("L65: a past answer that logged a meal is sent back to the AI as a log, with its numbers", async () => {
+  const u = await user();
+  await chat(u, "what next?", { history: [
+    { role: "user", text: "I had a protein shake" },
+    { role: "coach", text: "Nice. I logged a protein shake, about 25 g protein.", meal: { name: "Protein shake", protein_g: 25, fiber_g: 3, calories: 320 } },
+    { role: "user", text: "thanks" }, { role: "coach", text: "Any time." },
+  ] });
+  const sent = (await aiCalls()).at(-1).body.messages.filter((m) => m.role === "assistant").map((m) => JSON.parse(m.content));
+  assert.deepEqual(sent.map((m) => m.action), ["log", "none"]);
+  assert.equal(sent[0].meal.name, "Protein shake");
+  assert.equal(sent[0].meal.protein_g, 25);
+});
