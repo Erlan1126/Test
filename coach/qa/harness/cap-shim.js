@@ -41,7 +41,9 @@
   const Plugins = {
     Preferences: {
       async get({ key }) { return { value: localStorage.getItem(PK(key)) }; },
-      async set({ key, value }) { localStorage.setItem(PK(key), value); },
+      // qa.prefSetDelays = [ms, ms, ...]: each write of the settings key waits that long, so tests can make a slow
+      // phone write land after a faster later one.
+      async set({ key, value }) { const d = /^prefs:/.test(key) && Array.isArray(qa.prefSetDelays) ? qa.prefSetDelays.shift() : 0; if (d) await new Promise((r) => setTimeout(r, d)); localStorage.setItem(PK(key), value); },
       async remove({ key }) { localStorage.removeItem(PK(key)); },
       async keys() { return { keys: Object.keys(localStorage).filter((k) => k.startsWith("CapacitorStorage.")).map((k) => k.slice(17)) }; },
       async clear() { for (const k of Object.keys(localStorage)) if (k.startsWith("CapacitorStorage.")) localStorage.removeItem(k); },

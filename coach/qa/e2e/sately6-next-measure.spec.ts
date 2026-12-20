@@ -66,3 +66,23 @@ test("kg in Settings: a goal weight typed in kg is saved in pounds and checked i
   await s.getByRole("button", { name: /^save$/i }).click();
   await expect.poll(async () => (await me(page)).goalWeight).toBeCloseTo(154.3, 1);
 });
+
+// Gate, Dec 19: this flow once ended on "lb, ml" after kg then ml were tapped. A settings change is kept in memory at
+// once and written to the phone a moment later; a slow write or a background reload could put an older value back.
+test("You > Units: quick taps survive a slow phone write and a relaunch", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await UI.tabMe(page).click();
+  await page.locator("#units").click();
+  const s = UI.sheet(page);
+  await page.evaluate(() => { (window as any).__qa.prefSetDelays = [400, 30, 30]; });
+  await s.locator('[data-key="w"] [data-v="kg"]').click();
+  await s.locator('[data-key="v"] [data-v="ml"]').click();
+  await s.locator('[data-key="glass"] [data-v="16"]').click();
+  await expect(page.locator("#units .val")).toHaveText("kg, ml");
+  await page.waitForTimeout(700); // every write has landed
+  await page.reload();
+  await UI.tabMe(page).click();
+  await expect(page.locator("#units .val")).toHaveText("kg, ml");
+  await page.locator("#units").click();
+  await expect(UI.sheet(page).locator('[data-key="glass"] [data-v="16"]')).toHaveAttribute("aria-checked", "true");
+});

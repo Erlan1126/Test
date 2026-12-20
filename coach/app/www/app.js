@@ -373,14 +373,27 @@ async function history(force) {
 
 // ---------- the user's settings beyond the basics ----------
 const DEFAULT_PREFS = { goalWeight: null, medStatus: "on", reminders: { dose: true, protein: true, weigh: true, eve: false, after: false, month: false }, badges: [], pillAt: null, health: false, healthAt: 0, healthSeen: [], keepRange: null, book: {}, photos: [], goalDays: [], earned: {}, milestoneDay: null, aiOk: false, surveyFrom: null, surveyDone: false, pendingMilestone: null, schedule: { every: 7 }, setup: { seen: false, finished: false, hidden: false, widget: false }, checkin: null };
+// A change made on screen while the account reloads in the background must not be lost: savePrefs updates memory at
+// once and writes to the phone a moment later, so a reload that read the phone in between used to put the old value
+// back (seen as "lb, ml" after tapping kg then ml). Writes go in order, and a reload waits for them and reads again
+// if anything changed while it was reading.
+let prefsWrite = Promise.resolve(), prefsVer = 0;
 async function loadPrefs() {
-  state.prefs = { ...DEFAULT_PREFS, ...(await store.json(K("prefs"), {})) };
+  let stored, v;
+  do { await prefsWrite.catch(() => {}); v = prefsVer; stored = await store.json(K("prefs"), {}); } while (v !== prefsVer);
+  state.prefs = { ...DEFAULT_PREFS, ...stored };
   // The server is the source of truth once it knows these fields.
   if (state.me?.goalWeight != null) state.prefs.goalWeight = state.me.goalWeight;
   if (state.me?.medStatus) state.prefs.medStatus = state.me.medStatus;
   if (!state.prefs.since && state.uid) await savePrefs({ since: localDay() }); // first day on this phone; Progress starts here or at the first logged day
 }
-async function savePrefs(patch) { state.prefs = { ...state.prefs, ...patch }; if (state.uid) await store.put(K("prefs"), state.prefs); }
+async function savePrefs(patch) {
+  state.prefs = { ...state.prefs, ...patch }; prefsVer++;
+  if (!state.uid) return;
+  const key = K("prefs"), snap = state.prefs;
+  const w = prefsWrite.catch(() => {}).then(() => store.put(key, snap));
+  prefsWrite = w; await w;
+}
 const pill = () => isPill(state.me?.medication);
 const stopped = () => state.prefs.medStatus === "stopped";
 // Item 30: the person's units (Settings), defaulting to the phone's region. W/V convert stored lb/oz for the screen.
