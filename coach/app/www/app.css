@@ -2451,3 +2451,12 @@ html.kb-coach .coach-top:not(.compact)>p:not(.ai-note),html.kb-coach .suggest bu
 /* (66) G. Once there is text in the box (keyboard up) the suggestions step aside whole: a tall message never
    leaves a cut-off card edge above the box. They return when the box is empty again. */
 html.kb-coach #screen:has(#cmsg:not(:placeholder-shown)) .suggest{display:none}
+/* 67 (Design, Dec 20). Status strip = see-through glass. On the phone the strip behind the clock read as a flat white
+   band over the sky once Today scrolled (--material is 80% solid, with a hairline under it). It is now a light frost:
+   the cards stay visible moving under the clock, blurred enough that the clock stays readable, and the lower edge
+   melts away over 16 px, so there is no band and no line. */
+body::before{height:calc(var(--safe-top) + 16px);background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.10));
+  -webkit-backdrop-filter:saturate(140%) blur(18px);backdrop-filter:saturate(140%) blur(18px);box-shadow:none;
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 16px),transparent)}
+@media (prefers-color-scheme:dark){body::before{background:linear-gradient(180deg,rgba(10,13,24,.34),rgba(10,13,24,.12))}}
+@media (prefers-reduced-transparency:reduce){body::before{height:var(--safe-top);background:var(--bg);-webkit-mask-image:none;mask-image:none}}
