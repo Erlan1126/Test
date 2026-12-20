@@ -59,6 +59,13 @@ docs/sately/LESSONS.md that shaped the release, plus any company K rules from
 docs/teams/KNOWLEDGE.md (for example `Lessons applied: L56, L61, K24`). The gate checks the L ids;
 Knowledge counts the K ids every Wednesday.
 
+## Android (Google Play) builds: what a release needs
+
+- The Android journeys (`e2e/sately6-android.spec.ts`, the harness running as Android) are part of the "journeys" project, so the release gate already runs them.
+- A Play build also needs "Sately Android emulator check" green on the exact commit: the debug app starts on a real Android 15 system, draws Welcome, opens the first step, shows no iPhone words and raises no errors (`coach/qa/android/emulator-check.mjs`). Both Play lanes in `codemagic.yaml` call `scripts/require-qa-gate.sh` twice, once for each check.
+- If the build commit has no emulator run, start one by hand: Actions, "Sately Android compile", Run workflow on the branch.
+- The same rules as iPhone apply: big batch only, his go, then a real-device pass before he is told it is ready.
+
 ## For the Coding team
 
 `e2e/ui.ts` is the map of every control the journeys use, found by its visible or spoken name. If a

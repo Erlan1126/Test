@@ -13,6 +13,10 @@ on:
       - "coach/app/www/**"
       - "coach/qa/android/**"
       - ".github/workflows/sately-android-compile.yml"
+      # A build commit often changes only these two, and the Play lanes need this check on the exact commit.
+      - "coach/app/RELEASES.md"
+      - "codemagic.yaml"
+  workflow_dispatch:
   pull_request:
     paths:
       - "coach/app/android/**"
@@ -70,6 +74,7 @@ jobs:
   # The debug app on a real Android system (emulator, free runner): it must start, draw the Welcome screen,
   # know it is on Android, open the first setup step, show no iPhone words and raise no errors.
   emulator:
+    name: Sately Android emulator check
     needs: compile
     runs-on: ubuntu-latest
     timeout-minutes: 30

@@ -125,6 +125,8 @@ workflows:
     scripts:
       - name: QA release gate must have passed on this commit (coach/qa)
         script: bash scripts/require-qa-gate.sh
+      - name: The Android emulator check must have passed on this commit (free runner)
+        script: bash scripts/require-qa-gate.sh "Sately Android emulator check"
       - name: Install, test and copy the screens into the Android project
         script: |
           npm ci
