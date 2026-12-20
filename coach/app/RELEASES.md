@@ -1,6 +1,6 @@
 # Sately releases (TestFlight)
 
-## Sately 1.1.0 second batch build (Dec 19 2026)
+## Sately 1.1.0 second batch build (Dec 19 2026), build 2612200044
 Lessons applied: L61, L62, L63, L64
 - Describe a meal: its own box in the Log menu. You get an estimate marked "Not logged yet" and choose to log it.
 - Type a barcode by hand when the camera can't read it or isn't allowed.
