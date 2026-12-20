@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Sately page colour (app.css --bg), light. Dark is in values-night. -->
+    <!-- Sately page colour (the bg colour in app.css), light. Dark is in values-night. -->
     <color name="launch_bg">#F7F4EF</color>
 </resources>
