@@ -138,7 +138,9 @@ workflows:
           export SATELY_KEYSTORE_PATH="$CM_KEYSTORE_PATH" SATELY_KEYSTORE_PASSWORD="$CM_KEYSTORE_PASSWORD" SATELY_KEY_ALIAS="$CM_KEY_ALIAS" SATELY_KEY_PASSWORD="$CM_KEY_PASSWORD"
           test -n "$SATELY_KEYSTORE_PATH" || { echo "No upload key: add it in Codemagic as sately_upload"; exit 1; }
           C=android/app/src/main/assets/public/config.js
-          grep -q 'rcKeyAndroid: "goog_' "$C" || { echo "The RevenueCat Google key is not set in www/config.js (rcKeyAndroid): this build would have no Pro. Stopping."; exit 1; }
+          # Play wants one uploaded bundle before subscriptions can be made, and RevenueCat's Google key comes after
+          # those, so the first hand-uploaded bundle may have no Pro. Every bundle sent to testers must have it.
+          grep -q 'rcKeyAndroid: "goog_' "$C" || { echo "The RevenueCat Google key is not set in www/config.js (rcKeyAndroid): this build has no Pro."; [ "${REQUIRE_PRO:-}" = "1" ] && exit 1 || true; }
           # Same two lines as the iPhone build: feedback and the You tab name the build.
           echo "window.APP_CONFIG.build = \"$SATELY_VERSION_CODE\";" >> "$C"
           echo "window.APP_CONFIG.version = \"$SATELY_VERSION_NAME\";" >> "$C"
@@ -158,6 +160,8 @@ workflows:
         - sately_upload
       node: 22
       java: 21
+      vars:
+        REQUIRE_PRO: "1"
     publishing:
       google_play:
         credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
