@@ -229,6 +229,9 @@ function start() {
   // its ripples never move. One class flip (app.css 65), no per-frame work.
   addEventListener("scroll", () => root.classList.toggle("scrolled", scrollY > 24), { passive: true });
   document.fonts?.ready.then(redrawScene);
+  // Light/dark switched while the app is open: the remembered sky colours belong to the old mode. Forget them and redraw.
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+    memo.sk = null; [1, 2, 3].forEach((i) => root.style.removeProperty("--sk" + i)); redrawScene(); });
   redrawScene();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();

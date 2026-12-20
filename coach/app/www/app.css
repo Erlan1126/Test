@@ -2458,5 +2458,8 @@ html.kb-coach #screen:has(#cmsg:not(:placeholder-shown)) .suggest{display:none}
 body::before{height:calc(var(--safe-top) + 16px);background:linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.10));
   -webkit-backdrop-filter:saturate(140%) blur(18px);backdrop-filter:saturate(140%) blur(18px);box-shadow:none;
   -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(180deg,#000 calc(100% - 16px),transparent)}
-@media (prefers-color-scheme:dark){body::before{background:linear-gradient(180deg,rgba(10,13,24,.34),rgba(10,13,24,.12))}}
+/* Dark: a white button under the white clock glowed through (simulator, You > Edit plan). The frost is deeper at the
+   clock line and the glass dims what passes under it; the lower edge still melts. */
+@media (prefers-color-scheme:dark){body::before{background:linear-gradient(180deg,rgba(10,13,24,.56),rgba(10,13,24,.30) 70%,rgba(10,13,24,.14));
+  -webkit-backdrop-filter:saturate(140%) brightness(.62) blur(18px);backdrop-filter:saturate(140%) brightness(.62) blur(18px)}}
 @media (prefers-reduced-transparency:reduce){body::before{height:var(--safe-top);background:var(--bg);-webkit-mask-image:none;mask-image:none}}
