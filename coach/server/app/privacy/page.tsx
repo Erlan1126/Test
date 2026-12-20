@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main className="wrap">
       <h1>{BRAND} privacy policy</h1>
-      <p className="muted">Last updated December 17, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 19, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>What we keep</h2>
       <ul>
         <li>Your email, a scrambled (hashed) password and the name you enter.</li>
