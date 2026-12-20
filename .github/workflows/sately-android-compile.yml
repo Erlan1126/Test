@@ -10,6 +10,8 @@ on:
       - "coach/app/package.json"
       - "coach/app/package-lock.json"
       - "coach/app/capacitor.config.json"
+      - "coach/app/www/**"
+      - "coach/qa/android/**"
       - ".github/workflows/sately-android-compile.yml"
   pull_request:
     paths:
@@ -17,6 +19,8 @@ on:
       - "coach/app/package.json"
       - "coach/app/package-lock.json"
       - "coach/app/capacitor.config.json"
+      - "coach/app/www/**"
+      - "coach/qa/android/**"
       - ".github/workflows/sately-android-compile.yml"
   workflow_dispatch:
 permissions:
@@ -62,4 +66,42 @@ jobs:
         with:
           name: sately-android-debug
           path: coach/app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+  # The debug app on a real Android system (emulator, free runner): it must start, draw the Welcome screen,
+  # know it is on Android, open the first setup step, show no iPhone words and raise no errors.
+  emulator:
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: sately-android-debug
+          path: apk
+      - name: Let the runner use hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start an Android 15 phone and run the check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb install -r apk/app-debug.apk
+            node coach/qa/android/emulator-check.mjs android-check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sately-android-check
+          path: android-check
           retention-days: 7

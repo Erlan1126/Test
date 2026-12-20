@@ -106,6 +106,63 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: false
+  # Sately for Android (Google Play). No trigger: a paid build only runs as a planned batch with his go (L49, L63).
+  # Before the first run, in Codemagic app settings: upload the Android upload key under Code signing identities
+  # with the reference name "sately_upload", and add the group "google_play" with
+  # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (the Play service account JSON, secret). Neither lives in the repo.
+  # Google takes the very first app bundle only by hand in the Play Console, so "sately-android-bundle" makes the
+  # signed bundle as a download for that one time; after it, "sately-android" uploads to internal testing as a draft.
+  sately-android-bundle: &sately_android
+    name: Sately Android app bundle (signed, download only; for the first upload by hand)
+    max_build_duration: 45
+    instance_type: linux_x2
+    working_directory: coach/app
+    environment:
+      android_signing:
+        - sately_upload
+      node: 22
+      java: 21
+    scripts:
+      - name: QA release gate must have passed on this commit (coach/qa)
+        script: bash scripts/require-qa-gate.sh
+      - name: Install, test and copy the screens into the Android project
+        script: |
+          npm ci
+          npm test
+          npx cap sync android
+      - name: Build the signed app bundle (version code counts up by the minute)
+        script: |
+          # Play refuses a repeated or lower version code and caps it at 2,100,000,000: minutes since Jan 1 2026 UTC.
+          export SATELY_VERSION_CODE=$(( ($(date -u +%s) - 1767225600) / 60 ))
+          export SATELY_VERSION_NAME=$(grep -m1 "MARKETING_VERSION" ios/App/App.xcodeproj/project.pbxproj | sed -E 's/.*= *([^;]+);.*/\1/')
+          export SATELY_KEYSTORE_PATH="$CM_KEYSTORE_PATH" SATELY_KEYSTORE_PASSWORD="$CM_KEYSTORE_PASSWORD" SATELY_KEY_ALIAS="$CM_KEY_ALIAS" SATELY_KEY_PASSWORD="$CM_KEY_PASSWORD"
+          test -n "$SATELY_KEYSTORE_PATH" || { echo "No upload key: add it in Codemagic as sately_upload"; exit 1; }
+          C=android/app/src/main/assets/public/config.js
+          grep -q 'rcKeyAndroid: "goog_' "$C" || { echo "The RevenueCat Google key is not set in www/config.js (rcKeyAndroid): this build would have no Pro. Stopping."; exit 1; }
+          # Same two lines as the iPhone build: feedback and the You tab name the build.
+          echo "window.APP_CONFIG.build = \"$SATELY_VERSION_CODE\";" >> "$C"
+          echo "window.APP_CONFIG.version = \"$SATELY_VERSION_NAME\";" >> "$C"
+          echo "window.APP_CONFIG.widget = false;" >> "$C"
+          cd android && chmod +x gradlew && ./gradlew --no-daemon bundleRelease
+          echo "Built $SATELY_VERSION_NAME ($SATELY_VERSION_CODE)"
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+      - coach/app/android/app/build/outputs/bundle/release/*.aab
+  sately-android:
+    <<: *sately_android
+    name: Sately Android app → Google Play internal testing (draft)
+    environment:
+      groups:
+        - google_play # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (Codemagic app settings, secret)
+      android_signing:
+        - sately_upload
+      node: 22
+      java: 21
+    publishing:
+      google_play:
+        credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true
   sately-widget-check:
     name: Sately widget check (compile app + widget for the simulator, review pictures; no upload)
     max_build_duration: 40
