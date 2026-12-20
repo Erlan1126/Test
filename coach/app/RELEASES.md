@@ -1,5 +1,20 @@
 # Sately releases (TestFlight)
 
+## Sately 1.1.0 second batch build (Dec 19 2026)
+Lessons applied: L61, L62, L63, L64
+- Describe a meal: its own box in the Log menu. You get an estimate marked "Not logged yet" and choose to log it.
+- Type a barcode by hand when the camera can't read it or isn't allowed.
+- Shot reminders follow your dose: the evening before, the day after and a monthly check, and a one-time note when you step up a dose.
+- Summary for your doctor, in sections: dose steps, side effects, weight and protein.
+- Apple Health activity on Today: steps and workouts for the day, read on the phone only and never sent to the server.
+- VoiceOver: the open tab is announced, card titles are headings, portions and symptom chips are spoken clearly.
+- The Home Screen widget is redrawn in the new look.
+- Coach: the keyboard can always be put away (tap outside, drag or scroll), the message box is one glass pill with a warm cursor, and the suggestions no longer sit under it. At night Coach has its own icon.
+- The sky and sea stay still while you scroll; only the cards move.
+- From the real-iPhone pass: an appetite answer can be taken back, cleaner food names, drinks measured in ml, fl oz or cups.
+- You: the See Pro button stays at the right edge of its card.
+- Needs the server update of the same batch (meal estimate before logging, nightly cleanup).
+
 ## Sately 1.1.0 next-update build (Dec 17 2026)
 Lessons applied: L49, L56, L57, L58, L59, L60, L61
 - Amounts only: you say how much you ate (grams, ounces, servings, cups) and Sately fills in protein, carbs, fat and sugar from the food database, the label or the AI. No typing macros.
