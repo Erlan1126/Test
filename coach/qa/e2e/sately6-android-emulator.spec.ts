@@ -55,7 +55,7 @@ test.describe("Android emulator findings", () => {
     expect(look.blurred).toBe(0);
     expect(look.colorFn).toBe(0);
     expect(look.gradients).toBe(0);
-    // re-check 4: Progress (its top weight card had kept a sheen) and every glass fill near-solid
+    // re-check 4/5: Progress (its top weight card had kept a sheen) and every glass fill solid
     await page.locator('#tabs [data-tab="progress"]').click();
     await expect(page.locator("#scene-band")).toBeVisible();
     await page.waitForTimeout(300);
@@ -64,7 +64,7 @@ test.describe("Android emulator findings", () => {
       const alpha = (v: string) => { const m = /rgba?\(([^)]+)\)/.exec(v); const p = m ? m[1].split(",") : []; return p.length === 4 ? +p[3] : 1; };
       return {
         gradients: els.filter((e) => getComputedStyle(e).backgroundImage.includes("gradient")).map((e) => e.className),
-        seeThrough: els.filter((e) => { const a = alpha(getComputedStyle(e).backgroundColor); return a >= 0.4 && a < 0.9; }).map((e) => e.className),
+        seeThrough: els.filter((e) => { const a = alpha(getComputedStyle(e).backgroundColor); return a >= 0.4 && a < 1; }).map((e) => e.className),
       };
     });
     expect(prog.gradients).toEqual([]);
@@ -128,5 +128,27 @@ test.describe("Android emulator findings", () => {
     await back(page);
     await UI.next(page).click();
     await expect(page.locator("#proteinGoal"), "an edited goal survives Back when the goal weight is unchanged").toHaveValue("130");
+  });
+
+  test("the protein goal headline follows the number typed, and says it is your own number (re-check 5)", async ({ app: page }) => {
+    await page.goto("/");
+    await UI.getStarted(page).click();
+    await UI.nameField(page).fill("Robin");
+    await UI.emailField(page).fill(`qa-pg-${Date.now().toString(36)}@example.com`);
+    await UI.passwordField(page).fill("correct horse 42");
+    await UI.createAccount(page).click();
+    await UI.medicineSelect(page).selectOption("Zepbound");
+    await UI.next(page).click();
+    await UI.weightNow(page).fill("212");
+    await page.locator("#goalWeight").fill("170");
+    await UI.next(page).click();
+    const num = page.locator(".card.result .num");
+    const sug = (await page.locator("#proteinGoal").inputValue());
+    await expect(num).toContainText(sug);
+    await page.locator("#proteinGoal").fill("140");
+    await expect(num).toContainText("140");
+    await expect(page.locator(".card.result")).toContainText(/your own number/i);
+    await page.locator("#proteinGoal").fill(sug);
+    await expect(page.locator(".card.result")).toContainText(/1\.4 g per kg/);
   });
 });

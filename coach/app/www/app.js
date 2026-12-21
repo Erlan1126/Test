@@ -57,8 +57,8 @@ const screen = $("#screen");
 // as the same colour in plain rgba(), and gradients are dropped (app.css 70e). Same look, no color() paint path.
 if (ANDROID) {
   const toRgba = (v) => { const m = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/.exec(v); if (!m) return "";
-    const c = (x) => Math.round(Math.min(1, Math.max(0, +x)) * 255); // glass fills (alpha .4 and up) become near-solid: the copies still showed at .62 (re-check 4); tints stay as they are
-    const a = m[4] == null ? 1 : +m[4]; return `rgba(${c(m[1])}, ${c(m[2])}, ${c(m[3])}, ${a >= 0.4 ? Math.max(a, 0.92) : a})`; };
+    const c = (x) => Math.round(Math.min(1, Math.max(0, +x)) * 255); // glass fills (alpha .4 and up) become solid: copies showed at .62 (re-check 4) and a seam at .92 (re-check 5); tints stay
+    const a = m[4] == null ? 1 : +m[4]; return `rgba(${c(m[1])}, ${c(m[2])}, ${c(m[3])}, ${a >= 0.4 ? 1 : a})`; };
   const flatten = (root) => { for (const el of root.querySelectorAll("*")) {
     if (el instanceof SVGElement) continue;
     el.style.removeProperty("background-color");
@@ -1176,6 +1176,17 @@ function setup(step = 1, draft = {}) {
   $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
   document.querySelectorAll("[data-wu]").forEach((b) => (b.onclick = async () => { select(); await savePrefs({ measure: { ...(state.prefs.measure || {}), w: b.dataset.wu } }); setup(2, d); }));
   $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
+  // The big number follows what is typed (Android pass, Dec 21); the "1.4 g per kg" line only fits the suggestion.
+  const pgIn = $("#proteinGoal"), num = screen.querySelector(".card.result .num"), why = num?.nextElementSibling;
+  if (pgIn && num) {
+    const sugText = why?.textContent || "";
+    const show = () => { const n = Math.round(+pgIn.value);
+      if (!(n >= 20 && n <= 300)) return;
+      num.innerHTML = `${n}<small>g a day</small>`;
+      if (why) why.textContent = n === sugIn ? sugText : `Your own number, about ${proteinPerMeal(n)} g a meal.`; };
+    const sugIn = proteinFor(d.goalWeight) || d.proteinGoal || 100;
+    pgIn.addEventListener("input", show); show();
+  }
   $("#allow")?.addEventListener("click", async () => {
     const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
     await savePrefs({ reminders: r });
