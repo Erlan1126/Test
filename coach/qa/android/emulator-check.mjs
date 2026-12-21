@@ -103,7 +103,7 @@ if (API) {
   await js(`(()=>{for(const e of document.querySelectorAll('input')){if(!e.offsetParent)continue;const v=e.type==='email'?'android-${n}@example.test':e.type==='password'?'Qa-only-${n}!':'Robin';e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
   const reach = await js(`fetch(${JSON.stringify(API.replace(/\/api$/, "/privacy"))}).then(r=>"HTTP "+r.status).catch(e=>"blocked: "+e.message)`);
   console.log(`the app reaching the test server: ${reach}`);
-  if (!/^HTTP 200/.test(reach)) fail(`the app cannot reach the local test server (${reach})`);
+  if (!/^reached/.test(reach)) fail(`the app cannot reach the local test server (${reach})`);
   await click("button", "/create account/i");
   await sleep(3000);
   const err = await js(`document.querySelector('#err')?.textContent||''`);
