@@ -147,6 +147,9 @@ if (API) {
   await until("setup step 2 did not open", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='2'`, 20000);
   await sleep(800);
   stage = "Back on step 2";
+  // If a field took focus, Android's first Back only puts the keyboard away (system behaviour), so close it first.
+  if (/mInputShown=true/.test(adb("shell", "dumpsys", "input_method"))) { adb("shell", "input", "keyevent", "4"); await sleep(1200); }
+  if ((await step()) !== 2) fail(`putting the keyboard away on setup step 2 changed the step to ${await step()}`);
   adb("shell", "input", "keyevent", "4"); // the phone's Back
   await sleep(2000);
   if (pid() !== p || !/com\.erlenco\.sately/.test(top())) fail(`the phone's Back on setup step 2 left the app (top: ${top()})`);
