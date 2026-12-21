@@ -54,7 +54,12 @@ ws.onmessage = (e) => {
   if (m.method === "Fetch.requestPaused") route(m.params);
   if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails?.exception?.description || m.params.exceptionDetails?.text || "error");
 };
-const send = (method, params = {}) => new Promise((res) => { const n = ++id; waiting.set(n, res); ws.send(JSON.stringify({ id: n, method, params })); });
+let stage = "start"; // the last step reached, for a hang report
+const send = (method, params = {}) => new Promise((res) => {
+  const n = ++id; waiting.set(n, res); ws.send(JSON.stringify({ id: n, method, params }));
+  // A page that stops answering (a dialog, a stuck request) fails the check with where it stopped.
+  setTimeout(() => { if (waiting.has(n)) fail(`the app's page stopped answering at "${stage}" (${method})`); }, 45000).unref();
+});
 const js = async (expression) => {
   const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
   if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "evaluate failed");
@@ -117,6 +122,7 @@ if (API) {
   const fill = (sel, v) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true})); return true;})()`);
   const step = () => js(`Number(document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')||0)`);
   const top = () => { const d = adb("shell", "dumpsys", "activity", "activities"); return ((d.match(/(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*/) || [""])[0]); };
+  stage = "sign-up";
   await click("button", "/get started/i");
   await until("the sign-up form did not open", `!!document.querySelector('input[type=email]')`, 20000);
   const n = Date.now();
@@ -130,6 +136,7 @@ if (API) {
   await click("button.big");
   await until("setup step 2 did not open", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='2'`, 20000);
   await sleep(800);
+  stage = "Back on step 2";
   adb("shell", "input", "keyevent", "4"); // the phone's Back
   await sleep(2000);
   if (pid() !== p || !/com\.erlenco\.sately/.test(top())) fail(`the phone's Back on setup step 2 left the app (top: ${top()})`);
@@ -142,9 +149,11 @@ if (API) {
   await until("setup step 3 did not open", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='3'`, 20000);
   await click("button.big");
   await until("setup step 4 (reminders) did not open", `!!document.querySelector('#allow')`, 20000);
+  stage = "turn on reminders";
   await click("#allow");
   await sleep(4000);
   if (pid() !== p || !/com\.erlenco\.sately/.test(top()) || /settings/i.test(top())) fail(`turning on reminders left Sately (top: ${top()})`);
+  stage = "waiting for Today";
   await until("Today did not open after setup", `!document.querySelector('#tabs').hidden`, 30000);
   await sleep(2000);
   shot("4-today");
@@ -171,12 +180,14 @@ if (API) {
   };
   const closeSheets = async () => { for (let i = 0; i < 3; i++) { if (await js(`document.querySelector('#sheet').hidden`)) return; await click("#sheet [data-close]"); await sleep(700); } };
 
+  stage = "Describe a meal";
   await click("#fab-log"); await sleep(900); await click("#sheet #desc"); await sleep(1200);
   if (await js(`!!document.querySelector('#aiyes')`)) { await click("#aiyes"); await sleep(1500); }
   await until("Describe a meal did not open", `!!document.querySelector('#sheet textarea#desc')`, 20000);
   await typeIn("Describe a meal", "#sheet textarea#desc", [["the Check it button", "#sheet #send"], ["the box", "#sheet textarea#desc"]], "5-describe-keyboard");
   await closeSheets();
 
+  stage = "Type the barcode";
   await click("#fab-log"); await sleep(900); await click("#sheet #bar"); await sleep(1500);
   if (!(await js(`!!document.querySelector('#sheet #bc')`))) { await closeSheets(); await js(`typeof typeBarcode==='function'`); }
   if (await js(`!!document.querySelector('#sheet #bc')`)) {
@@ -184,6 +195,7 @@ if (API) {
   } else console.log("note: Scan a barcode opened the camera, not Type the barcode, so Look it up was not checked here");
   await closeSheets();
 
+  stage = "Coach";
   await click('#tabs [data-tab="coach"]'); await sleep(2000);
   await until("the Coach box is not there", `!!document.querySelector('#cmsg')`, 20000);
   await typeIn("Coach", "#cmsg", [["the Coach box", "#cmsg"], ["the text above it", "#screen .chat > :last-child, #screen h1"]], "7-coach-keyboard");
