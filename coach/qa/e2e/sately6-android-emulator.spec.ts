@@ -54,5 +54,19 @@ test.describe("Android emulator findings", () => {
     expect(look.blurred).toBe(0);
     expect(look.colorFn).toBe(0);
     expect(look.gradients).toBe(0);
+    // re-check 4: Progress (its top weight card had kept a sheen) and every glass fill near-solid
+    await page.locator('#tabs [data-tab="progress"]').click();
+    await expect(page.locator("#scene-band")).toBeVisible();
+    await page.waitForTimeout(300);
+    const prog = await page.evaluate(() => {
+      const els = [...document.querySelectorAll("#screen *")].filter((e) => !(e instanceof SVGElement) && !e.closest(".presence, svg"));
+      const alpha = (v: string) => { const m = /rgba?\(([^)]+)\)/.exec(v); const p = m ? m[1].split(",") : []; return p.length === 4 ? +p[3] : 1; };
+      return {
+        gradients: els.filter((e) => getComputedStyle(e).backgroundImage.includes("gradient")).map((e) => e.className),
+        seeThrough: els.filter((e) => { const a = alpha(getComputedStyle(e).backgroundColor); return a >= 0.4 && a < 0.9; }).map((e) => e.className),
+      };
+    });
+    expect(prog.gradients).toEqual([]);
+    expect(prog.seeThrough).toEqual([]);
   });
 });

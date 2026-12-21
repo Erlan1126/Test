@@ -57,7 +57,8 @@ const screen = $("#screen");
 // as the same colour in plain rgba(), and gradients are dropped (app.css 70e). Same look, no color() paint path.
 if (ANDROID) {
   const toRgba = (v) => { const m = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/.exec(v); if (!m) return "";
-    const c = (x) => Math.round(Math.min(1, Math.max(0, +x)) * 255); return `rgba(${c(m[1])}, ${c(m[2])}, ${c(m[3])}, ${m[4] ?? 1})`; };
+    const c = (x) => Math.round(Math.min(1, Math.max(0, +x)) * 255); // glass fills (alpha .4 and up) become near-solid: the copies still showed at .62 (re-check 4); tints stay as they are
+    const a = m[4] == null ? 1 : +m[4]; return `rgba(${c(m[1])}, ${c(m[2])}, ${c(m[3])}, ${a >= 0.4 ? Math.max(a, 0.92) : a})`; };
   const flatten = (root) => { for (const el of root.querySelectorAll("*")) {
     if (el instanceof SVGElement) continue;
     el.style.removeProperty("background-color");
