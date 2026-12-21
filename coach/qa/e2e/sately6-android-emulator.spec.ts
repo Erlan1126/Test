@@ -1,9 +1,10 @@
 // First Android emulator pass (Pixel 9, Android 16, Dec 20 2026: FINDINGS-android-2026-12-20.md) and its re-check:
 // what can be held in the browser harness is held here. The keyboard and the real status bar are checked on the
 // emulator itself (coach/qa/android/emulator-check.mjs).
-import { test, expect, signUpAndSetup } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
+const sheet = (p: Page) => p.locator("#sheet");
 
 const back = (page: Page) => page.evaluate(() => (window as any).__qa.back());
 
@@ -68,5 +69,64 @@ test.describe("Android emulator findings", () => {
     });
     expect(prog.gradients).toEqual([]);
     expect(prog.seeThrough).toEqual([]);
+  });
+
+  test("camera denied on Scan a barcode goes straight to Sately's own Type the barcode sheet, the scanner never opens (finding 8)", async ({ app: page }) => {
+    await page.addInitScript(() => { (window as any).__qa.camera = "denied"; });
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await UI.addMeal(page).click(); await UI.scanBarcode(page).click();
+    await expect(sheet(page).getByRole("heading")).toHaveText(/type the barcode/i);
+    await expect(sheet(page)).toContainText(/can't use your camera/i);
+    const scans = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.method === "scanBarcode").length);
+    expect(scans, "the scanner (and its stock dialog) never opened").toBe(0);
+  });
+
+  test("Progress footer is a solid page-colored block edge to edge, so the WebView has no see-through gap to leave copies in (L71)", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    await page.locator('#tabs [data-tab="progress"]').click();
+    const foot = await page.evaluate(() => {
+      const note = document.querySelector("#screen > .foot-note") as HTMLElement, mark = document.querySelector("#screen > .tab-foot:last-child") as HTMLElement;
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      const probe = document.createElement("i"); probe.style.color = bg; document.body.append(probe); const want = getComputedStyle(probe).color; probe.remove();
+      const prev = note.previousElementSibling as HTMLElement, screen = document.querySelector("#screen") as HTMLElement;
+      return { note: getComputedStyle(note).backgroundColor, mark: getComputedStyle(mark).backgroundColor, want,
+        gap: note.getBoundingClientRect().top - prev.getBoundingClientRect().bottom,
+        left: mark.getBoundingClientRect().left, right: mark.getBoundingClientRect().right, width: screen.getBoundingClientRect().width, screenLeft: screen.getBoundingClientRect().left,
+        under: screen.getBoundingClientRect().bottom - mark.getBoundingClientRect().bottom };
+    });
+    expect(foot.note).toBe(foot.want);
+    expect(foot.mark).toBe(foot.want);
+    expect(Math.abs(foot.gap), "no gap between the last card and the note").toBeLessThan(1);
+    expect(Math.abs(foot.left - foot.screenLeft)).toBeLessThan(1);
+    expect(Math.abs(foot.right - (foot.screenLeft + foot.width))).toBeLessThan(1);
+    expect(Math.abs(foot.under), "the solid block reaches the bottom of the page, under the tab bar").toBeLessThan(1);
+  });
+
+  test("Back keeps what was typed: setup weights and the edited goal, and the sign-up name and email (Codex review, PR 145)", async ({ app: page }) => {
+    await page.goto("/");
+    await UI.getStarted(page).click();
+    await UI.nameField(page).fill("Robin");
+    await UI.emailField(page).fill("robin-back@example.com");
+    await back(page);
+    await UI.getStarted(page).click();
+    await expect(UI.nameField(page)).toHaveValue("Robin");
+    await expect(UI.emailField(page)).toHaveValue("robin-back@example.com");
+    await expect(UI.passwordField(page)).toHaveValue("");
+    await UI.emailField(page).fill(`qa-back-${Date.now().toString(36)}@example.com`);
+    await UI.passwordField(page).fill("correct horse 42");
+    await UI.createAccount(page).click();
+    await UI.medicineSelect(page).selectOption("Zepbound");
+    await UI.next(page).click();
+    await UI.weightNow(page).fill("212");
+    await page.locator("#goalWeight").fill("170");
+    await back(page);
+    await UI.next(page).click();
+    await expect(UI.weightNow(page)).toHaveValue("212");
+    await expect(page.locator("#goalWeight")).toHaveValue("170");
+    await UI.next(page).click();
+    await page.locator("#proteinGoal").fill("130");
+    await back(page);
+    await UI.next(page).click();
+    await expect(page.locator("#proteinGoal"), "an edited goal survives Back when the goal weight is unchanged").toHaveValue("130");
   });
 });

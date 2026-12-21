@@ -996,6 +996,8 @@ function welcome() {
   $("#go-login").onclick = () => authForm("login");
 }
 
+// Name and email typed on sign-in or sign-up survive Back to Welcome (never the password).
+const authDraft = { name: "", email: "" };
 function authForm(mode) {
   const signup = mode === "signup";
   if (signup) track("signup_view");
@@ -1004,8 +1006,8 @@ function authForm(mode) {
     ${signup ? `<p class="muted">Your log is saved to your account, so it moves with you to a new phone.</p>` : ""}
     ${P.Apple ? `<button type="button" class="big apple" id="apple">${ic("apple")}Continue with Apple</button><p class="or center small muted"><span>or with email</span></p>` : ""}
     <form id="f" novalidate>
-      ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name">` : ""}
-      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" required>
+      ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name" value="${esc(authDraft.name)}">` : ""}
+      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" value="${esc(authDraft.email)}" required>
       <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="8" required aria-describedby="pwhelp">
       ${signup ? `<p class="small muted" id="pwhelp">At least 8 characters.</p>` : ""}
       <p class="err" id="err" role="alert"></p>
@@ -1013,7 +1015,7 @@ function authForm(mode) {
       ${!signup ? `<p class="center"><button type="button" class="link" id="forgot">Forgot password?</button></p>` : ""}
       ${signup ? `<p class="legal">By continuing you agree to the <a href="${CFG.site}/terms" target="_blank">Terms</a> and <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a>.</p>` : ""}
     </form>`;
-  $("#back").onclick = welcome;
+  $("#back").onclick = () => { if ($("#name")) authDraft.name = $("#name").value; authDraft.email = $("#email").value; welcome(); };
   if ($("#apple")) $("#apple").onclick = guard(appleSignIn);
   $("#forgot")?.addEventListener("click", () => resetPassword($("#email").value.trim()));
   $("#f").onsubmit = async (e) => {
@@ -1121,7 +1123,7 @@ function setup(step = 1, draft = {}) {
     <p class="small muted">${d.goalWeight ? `1.4 g per kg of your ${esc(W(d.goalWeight))} ${WU()} goal, about ${proteinPerMeal(sug)} g a meal.` : "A practical starting point."}</p>
     <p class="small muted">On GLP-1 medicines up to a quarter of weight lost can be muscle. Protein and strength work help keep it.</p>
     <button class="link small" type="button" id="how">How this is calculated</button></div>
-    <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${sug}" aria-describedby="phelp">
+    <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${d.pgSet && d.proteinGoal ? d.proteinGoal : sug}" aria-describedby="phelp">
     <p class="small muted" id="phelp">Your doctor or dietitian may suggest a different number. Use theirs.</p>
     <p class="err" id="err" role="alert"></p><button class="big">Use this goal</button></form>`;
   }
@@ -1134,7 +1136,17 @@ function setup(step = 1, draft = {}) {
     <button class="big" id="allow">Turn on reminders</button>
     <p class="center"><button class="link" id="skip">Not now</button></p>`;
   screen.innerHTML = `${dots}${back}${html}`;
-  $("#back")?.addEventListener("click", () => setup(step - 1, d));
+  // Back keeps what was typed on this step (Codex review of the Android candidate, PR 145): weights in pounds, an edited goal.
+  $("#back")?.addEventListener("click", () => {
+    const f2 = $("#s"), v = f2 ? Object.fromEntries(new FormData(f2).entries()) : {}, kept = {};
+    if (step === 2) {
+      const w = wIn(v.weight), g = wIn(v.goalWeight);
+      if (v.weight && w > 0) kept.weight = w;
+      if (v.goalWeight && g > 0) { kept.goalWeight = g; if (String(g) !== String(d.goalWeight)) kept.pgSet = false; }
+    }
+    if (step === 3 && +v.proteinGoal > 0) { kept.proteinGoal = Math.round(+v.proteinGoal); kept.pgSet = true; }
+    setup(step - 1, { ...d, ...kept });
+  });
   screen.querySelectorAll(".seg input").forEach((r) => r.addEventListener("change", () => select()));
   const f = $("#s");
   if (f) f.onsubmit = async (e) => {
@@ -1145,7 +1157,8 @@ function setup(step = 1, draft = {}) {
     if (step === 2) {
       const w = wIn(v.weight), g = wIn(v.goalWeight);
       if ((v.weight && !(w >= 70 && w <= 700)) || (v.goalWeight && !(g >= 70 && g <= 700))) return ($("#err").textContent = wBad());
-      select(); return setup(3, { ...d, weight: v.weight ? w : "", goalWeight: v.goalWeight ? g : "" }); // kept in pounds
+      const goalSame = String(v.goalWeight ? g : "") === String(d.goalWeight || "");
+      select(); return setup(3, { ...d, weight: v.weight ? w : "", goalWeight: v.goalWeight ? g : "", ...(goalSame ? {} : { pgSet: false }) }); // kept in pounds
     }
     if (step === 3) {
       const pg = Math.round(+v.proteinGoal);
@@ -2512,6 +2525,11 @@ async function scanFood() {
   let code;
   try {
     if (!P.Barcode) return typeBarcode("Scanning needs the latest Sately. You can type the barcode instead.");
+    // Android: ask for the camera first, so a "no" lands on Sately's own sheet, not the scanner's stock dialog.
+    if (ANDROID && P.Camera?.requestPermissions) {
+      const perm = await P.Camera.requestPermissions({ permissions: ["camera"] }).catch(() => null);
+      if (perm && perm.camera !== "granted" && perm.camera !== "limited") return typeBarcode("Sately can't use your camera. Turn it on in Settings, Apps, Sately, or type the barcode.");
+    }
     const r = await P.Barcode.scanBarcode({ hint: 17, scanInstructions: "Point at the barcode", scanButton: false, scanText: " ", cameraDirection: 1, scanOrientation: 3 });
     code = String(r?.ScanResult || "").replace(/\D/g, "");
   } catch (e) {
@@ -3228,7 +3246,7 @@ async function progress() {
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
       ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
     <div class="list">${listRow("doc", "file", "Summary for your doctor")}${listRow("csv", "share", "Export data (CSV)")}</div>
-    <p class="small muted center">Both are free. Your data is yours.</p>${TAB_FOOT}`;
+    <p class="small muted center foot-note">Both are free. Your data is yours.</p>${TAB_FOOT}`;
   countUp(screen);
   $("#range")?.addEventListener("click", rangeSheet);
   $("#plan")?.addEventListener("click", keepPlan);

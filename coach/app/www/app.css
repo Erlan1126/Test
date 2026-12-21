@@ -2489,3 +2489,9 @@ html.android #toast{background:color-mix(in srgb,var(--surface) 95%,transparent)
 /* 70e. Android re-check 3 (Dec 21): the live bisect on the emulator (WebView 133) cleared the stale copies only with plain
    fills. On Android, cards and sheets drop their gradient sheen; app.js rewrites color-mix() fills as rgba(). */
 html.android :is(#screen,#sheet) :is(.card,.y-card,.pro-strip,.you-hero,.suggest button,.bubble,.nu-card,.nu-check,.tile,.list,details,.hero-ring,.meet,section,.panel){background-image:none!important}
+/* 70f. Android re-check 5 (Dec 21, L71): the WebView kept stale copies in the see-through gap under the last card and above the tab bar.
+   On Android the page footer (note + wordmark) is a solid page-colored block that runs edge to edge and down under the tab bar. */
+html.android #screen>.foot-note{background:var(--bg);margin:0 calc(-1*var(--gutter));padding:var(--s4) var(--gutter) 0}
+html.android #screen>.tab-foot:last-child,html.android.tab-art #screen>.tab-foot:last-child{background:var(--bg);margin:0 calc(-1*var(--gutter)) calc(-1*(var(--bar-bottom) - 6px + var(--tabbar) + var(--s8)));padding:var(--s6) var(--gutter) calc(var(--s2) + var(--bar-bottom) - 6px + var(--tabbar) + var(--s8))}
+html.android.tab-art #screen>.tab-foot:last-child{padding-bottom:calc(var(--s2) + 150px + var(--bar-bottom) - 6px + var(--tabbar) + var(--s8))}
+html.android #screen>:has(+ .foot-note){margin-bottom:0}
