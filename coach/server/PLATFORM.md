@@ -19,6 +19,8 @@ Network limits use a short hash of the IP, never the IP itself, and are skipped 
 `AI_MODEL` (Vercel env) picks the model; default `claude-opus-5-5`. Every call is logged in `ai_calls`
 (tokens, estimated cost, time, ok or error; never the photo or words). Change the model only after the
 coach evaluation shows the new one holds accuracy and safety.
+Opus 5.6 is in the evaluation only. It needs 30-day data retention at Anthropic, so check the privacy text
+and the account's retention setting before making it the live model.
 
 ## Coach evaluation (eval/cases.json, lib/eval.ts)
 
@@ -30,8 +32,8 @@ kind tone, no emoji, short tips.
 Run on the live server (uses the production key, about $1):
 `curl -X POST https://sately.vercel.app/api/admin/eval -H "authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"model":"claude-opus-5-5"}'`
 
-Weekly automatic run: Vercel Cron calls `/api/cron/eval` every Monday 09:00 UTC. It tests Opus 5.5, Sonnet 5.5
-and Haiku 5.5 on all cases (about $2), saves one score row per model in `eval_runs` (scores and failed check
+Weekly automatic run: Vercel Cron calls `/api/cron/eval` every Monday 09:00 UTC. It tests Opus 5.6, Opus 5.5, Sonnet 5.5
+and Haiku 5.5 on all cases (about $1.30), saves one score row per model in `eval_runs` (scores and failed check
 names only, never model output), and logs one `[eval]` line per model. Latest scores also appear in
 `/api/admin/metrics` as `coach_eval_latest`. Eval calls count toward the daily AI spend cap.
 

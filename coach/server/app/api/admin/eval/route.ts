@@ -8,7 +8,7 @@ import { MODEL } from "@/lib/ai.ts";
 import data from "@/eval/cases.json";
 
 const Body = z.object({
-  model: z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]).optional(),
+  model: z.enum(["claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]).optional(),
   ids: z.array(z.string().max(10)).max(100).optional(),
   full: z.boolean().optional(),
 });

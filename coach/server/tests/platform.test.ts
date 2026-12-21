@@ -56,6 +56,7 @@ test("backups: sealed file opens with the key, fails without it or if changed", 
 
 test("AI cost estimate", () => {
   assert.equal(costUsd("claude-opus-5-5", 1_000_000, 0), 4);
+  assert.equal(costUsd("claude-opus-5-6", 0, 1_000_000), 20);
   assert.equal(costUsd("claude-haiku-5-5", 0, 1_000_000), 0.5);
 });
 

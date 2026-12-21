@@ -10,7 +10,7 @@ export const MODEL = process.env.AI_MODEL || "claude-opus-5-5";
 
 // US dollars per million tokens (input, output). Used only to estimate spend for limits and alerts.
 const PRICE: Record<string, [number, number]> = {
-  "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5],
+  "claude-opus-5-6": [4, 20], "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5],
 };
 export const costUsd = (model: string, inTok: number, outTok: number) => {
   const [i, o] = PRICE[model] ?? [4, 20];
@@ -44,8 +44,19 @@ export function providerDown(e: unknown): boolean {
   return false;
 }
 
-/** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
+/** Opus 5.6 can end a structured answer with a normal 200 that never matched the schema: it must not be parsed. */
+export const schemaFailed = (res: Pick<Anthropic.Message, "stop_reason">) => String(res.stop_reason) === "schema_enforcement_failed";
+
+/** One AI request, sent a second time if the answer never matched the schema. A slow first try is not repeated,
+ * so the request stays inside the 60 s function limit. */
 async function call(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
+  const t0 = Date.now();
+  const res = await callOnce(kind, userId, params);
+  return schemaFailed(res) && Date.now() - t0 < 8_000 ? callOnce(kind, userId, params) : res;
+}
+
+/** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
+async function callOnce(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
   // The local eval script (scripts/eval.ts) has no database; everywhere else the cap always applies.
   if (process.env.SATELY_EVAL_LOCAL !== "1") {
     const over = overBudget(await spentToday(), await spentThisMonth());
@@ -59,7 +70,7 @@ async function call(kind: string, userId: string | undefined, params: Anthropic.
   try {
     const res = await claude().messages.create(params);
     const inTok = res.usage?.input_tokens ?? 0, outTok = res.usage?.output_tokens ?? 0;
-    await record(kind, userId, model, inTok, outTok, Date.now() - t0, res.stop_reason === "refusal" ? "refusal" : "");
+    await record(kind, userId, model, inTok, outTok, Date.now() - t0, res.stop_reason === "refusal" ? "refusal" : schemaFailed(res) ? "schema_enforcement_failed" : "");
     return res;
   } catch (e) {
     await record(kind, userId, model, 0, 0, Date.now() - t0, e instanceof Error ? e.constructor.name + ": " + e.message : "error");
@@ -92,6 +103,7 @@ export const REFUSED = "I can't read that one. Try a photo of just the food, or 
 
 export function json<T>(res: Anthropic.Message): T {
   if (res.stop_reason === "refusal") throw new HttpError(422, REFUSED, "ai_refused");
+  if (schemaFailed(res)) throw new HttpError(503, BREAK);
   const block = res.content.find((b) => b.type === "text");
   if (!block || block.type !== "text") throw new Error("No text in AI response.");
   return JSON.parse(block.text) as T;
