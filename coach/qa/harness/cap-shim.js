@@ -18,6 +18,8 @@
   const log = (plugin, method, args) => { qa.calls.push({ plugin, method, args: JSON.parse(JSON.stringify(args ?? null)) }); };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let appUserID = null;
+  let trialEnd = null; // the store-confirmed end of a free trial bought in this session (Purchases shim)
+  const info = () => ({ entitlements: { active: { pro: trialEnd ? { identifier: "pro", periodType: "TRIAL", expirationDate: trialEnd } : { identifier: "pro", periodType: "NORMAL" } } } });
 
   // A plate-like test photo, drawn on the fly so no binary file is needed.
   const photo = () => {
@@ -88,7 +90,11 @@
         if (qa.purchase === "cancel") throw Object.assign(new Error("Purchase was cancelled."), { userCancelled: true });
         if (qa.purchase === "fail") throw new Error("The App Store couldn't complete the purchase.");
         await fetch("http://127.0.0.1:4010/__rc/subscribe", { method: "POST", body: JSON.stringify({ id: appUserID }) });
-        return { customerInfo: { entitlements: { active: { pro: {} } } }, productIdentifier: a?.aPackage?.product?.identifier };
+        // A trial purchase: the store's confirmed end (qa.trialEnd = "unknown" leaves it out, as when it can't be read).
+        const pr = a?.aPackage?.product || {};
+        const trialDays = pr.introPrice?.price === 0 || pr.defaultOption?.freePhase ? 7 : 0;
+        trialEnd = trialDays && qa.introEligible && qa.trialEnd !== "unknown" ? new Date(Date.now() + trialDays * 864e5).toISOString() : null;
+        return { customerInfo: info(), productIdentifier: pr.identifier };
       },
       async restorePurchases() { log("Purchases", "restorePurchases"); return { customerInfo: {} }; },
       async enableAdServicesAttributionTokenCollection() { log("Purchases", "enableAdServicesAttributionTokenCollection"); },
@@ -100,7 +106,7 @@
         if (qa.redeem === "fail") throw new Error("Couldn't open the code sheet.");
         if (qa.redeem === "ok") await fetch("http://127.0.0.1:4010/__rc/subscribe", { method: "POST", body: JSON.stringify({ id: appUserID }) });
       },
-      async getCustomerInfo() { return { customerInfo: {} }; },
+      async getCustomerInfo() { log("Purchases", "getCustomerInfo"); return { customerInfo: info() }; },
     },
     Health: {
       async isAvailable() { return { available: !!qa.health }; },

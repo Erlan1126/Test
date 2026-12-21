@@ -5,6 +5,7 @@ import { tagFood,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey,
+  trialReminderPlan,
 } from "./lib.js";
 import { ringSegments } from "./scene.js";
 
@@ -25,12 +26,12 @@ if (ANDROID) {
 }
 const OS = ANDROID ? {
   store: "Google Play", acct: "Google account", payer: "Google Play", health: "Health Connect", healthApp: "Health Connect", phone: "phone",
-  settings: "your phone's Settings", cancel: "in Google Play, your profile, Payments and subscriptions",
+  settings: "your phone's Settings", cancel: "in Google Play, your profile, Payments and subscriptions", cancelBy: "cancel before",
   subs: "https://play.google.com/store/account/subscriptions?package=com.erlenco.sately",
   review: "market://details?id=com.erlenco.sately", healthHint: "check Health Connect, App permissions, Sately",
 } : {
   store: "App Store", acct: "Apple ID", payer: "Apple", health: "Apple Health", healthApp: "Health", phone: "iPhone",
-  settings: "iPhone Settings", cancel: "in Settings, your name, Subscriptions",
+  settings: "iPhone Settings", cancel: "in Settings, your name, Subscriptions", cancelBy: "cancel at least 24 hours before",
   subs: "itms-apps://apps.apple.com/account/subscriptions",
   review: CFG.appId ? `itms-apps://itunes.apple.com/app/id${CFG.appId}?action=write-review` : "", healthHint: "check Health, Sharing, Apps, Sately",
 };
@@ -533,7 +534,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
   const body = panel.querySelector("#pw-body");
   const tail = (trial = false) => `${fromSetup || wk ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
     <p class="center"><button class="link" id="pw-restore">Restore purchase</button>${canRedeem() ? ` · <button class="link" id="pw-redeem">Redeem a code</button>` : ""}</p>
-    <p class="legal">${trial ? `Payment is charged to your ${OS.acct} when the free trial ends. When the free trial ends, the paid subscription starts.` : `Payment is charged to your ${OS.acct} when you confirm.`} The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, ${OS.cancel}.</p>
+    <p class="legal">${trial ? `Payment is charged to your ${OS.acct} when the free trial ends. When the free trial ends, the paid subscription starts.` : `Payment is charged to your ${OS.acct} when you confirm.`} The subscription renews automatically at the same price each period unless you ${OS.cancelBy} the end of the period, ${OS.cancel}.</p>
     <p class="legal"><a href="${CFG.site}/terms" target="_blank" style="white-space:nowrap">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank" style="white-space:nowrap">Privacy Policy</a></p>
     <p class="legal">Sately's coach is AI, not a medical professional.</p>`;
   const wireTail = () => {
@@ -588,8 +589,8 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
         <p class="pro-free">${ic("check")}Tracking, export and safety stay free.</p>
         ${trial ? `<div class="timeline">
           <div><i class="on"></i><b>Today</b><span>Start your free trial</span></div>
-          ${days > 1 && canRemind ? `<div><i></i><b>Day ${days - 1}</b><span>A reminder the day before your trial ends</span></div>` : ""}
-          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} a year unless you cancel at least 24 hours before.</span></div>
+          ${days > 2 && canRemind ? `<div><i></i><b>Day ${days - 2}</b><span>A reminder 2 days before your trial ends</span></div>` : ""}
+          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} a year unless you cancel ${ANDROID ? "before then" : "at least 24 hours before"}.</span></div>
         </div>` : ""}
         <div class="pw-cta"><button class="big" id="pw-buy">${trial ? `Start ${days} days free` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
         <p class="pw-renew">${trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.`}</p></div>
@@ -598,7 +599,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
       body.querySelector("#pw-buy").onclick = () => buy(x.pkg, trial ? days : 0);
       wireTail();
     };
-    // The "reminder the day before your trial ends" step only shows when the phone can actually remind.
+    // The "reminder 2 days before your trial ends" step only shows when the phone can actually remind.
     const canRemind = await notifyAllowed(false);
     draw();
   } catch (e) {
@@ -725,9 +726,23 @@ async function scheduleReminders() {
   if (r.weigh) list.push({ id: 3, title: "Weekly weigh-in", body: "Weigh in before breakfast. The trend matters more than any single day.", schedule: { on: { weekday: 2, hour: 8, minute: 0 }, allowWhileIdle: true } });
   if (list.length) try { await LN().schedule({ notifications: list }); } catch (e) { console.warn("reminders", e); }
 }
+// The trial reminder is timed from the trial end the store confirms (RevenueCat customer info), never from today's date:
+// see trialReminderPlan in lib.js. If the end can't be confirmed, nothing timed is promised and the person is told where to look.
+async function trialEnd() {
+  try {
+    const info = (await P.Purchases.getCustomerInfo())?.customerInfo || {};
+    const ents = Object.values(info.entitlements?.active || {});
+    const t = ents.find((e) => String(e?.periodType || "").toUpperCase() === "TRIAL" && e?.expirationDate) || null;
+    return t ? Date.parse(t.expirationDate) || null : null;
+  } catch { return null; }
+}
 async function trialReminder(days) {
-  if (!(days > 1) || !(await notifyAllowed(true))) return; // 6.9 Pro plan: the day before the trial ends
-  try { await LN().schedule({ notifications: [{ id: 4, title: "Your free trial ends tomorrow", body: "Keep Sately Pro, or cancel in Settings → your name → Subscriptions.", schedule: { on: { ...ymd(addDays(localDay(), days - 1)), hour: 10, minute: 0 } } }] }); } catch {}
+  if (!(days > 0)) return;
+  const manage = ANDROID ? "Play Store → Payments & subscriptions → Subscriptions" : "Settings → your name → Subscriptions";
+  const plan = trialReminderPlan({ expiresAt: await trialEnd(), now: Date.now(), store: ANDROID ? "android" : "ios" });
+  if (!plan) return toast(`Your trial's end date is in ${manage}. Sately couldn't confirm it, so it won't send a reminder.`, "info", { ms: 6000 });
+  if (!(await notifyAllowed(true))) return; // no permission: the paywall didn't promise a reminder either
+  try { await LN().schedule({ notifications: [{ id: 4, title: plan.title, body: plan.body, schedule: { at: new Date(plan.at), allowWhileIdle: true } }] }); } catch {}
 }
 
 // ---------- Apple Health: optional, off until turned on in Me. Health data is never used for ads or marketing. ----------
