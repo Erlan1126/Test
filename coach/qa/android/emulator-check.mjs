@@ -3,7 +3,7 @@
 // through Android's debug bridge, so it sees exactly what a phone would draw.
 // Checks: the app starts and stays up, the Welcome screen is drawn, the app knows it is on Android,
 // the first setup step opens, there are no iPhone words on screen, and no JavaScript errors were raised.
-// With QA_API set (the gate's local test server, reached through `adb reverse`), it then signs up a throwaway
+// With QA_API set (the gate's local test server on the runner; requests for the live server are answered from it), it then signs up a throwaway
 // account on that local server only and checks the Android findings of Dec 20 (L69, L70), all blocking:
 // the phone's Back on setup step 2 goes to step 1 and keeps the app open; turning on reminders stays in Sately
 // (no exact-alarm settings page); with the keyboard up, "Check it" (Describe a meal), "Look it up" (Type the
@@ -45,10 +45,11 @@ if (!page) fail("no page in the web view");
 
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("web view socket")); });
-let id = 0; const waiting = new Map(); const errors = [];
+let id = 0; const waiting = new Map(); const errors = []; const outside = []; let route = () => {};
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
   if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); }
+  if (m.method === "Fetch.requestPaused") route(m.params);
   if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails?.exception?.description || m.params.exceptionDetails?.text || "error");
 };
 const send = (method, params = {}) => new Promise((res) => { const n = ++id; waiting.set(n, res); ws.send(JSON.stringify({ id: n, method, params })); });
@@ -84,14 +85,31 @@ for (const word of ["Apple", "iPhone", "App Store", "TestFlight"]) if (text.incl
 
 const API = process.env.QA_API || "";
 if (API) {
-  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+\/api$/.test(API)) fail(`QA_API must be the local test server, got ${API}`);
+  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+\/api$/.test(API)) fail(`QA_API must be the local test server on this computer, got ${API}`);
   await send("Page.enable");
-  // config.js sets window.APP_CONFIG; this keeps its values but points the app at the local server.
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{let c;Object.defineProperty(window,"APP_CONFIG",{configurable:true,get(){return c},set(v){c={...v,api:${JSON.stringify(API)},rcKeyAndroid:""}}})})()` });
+  // Android won't let the app call a plain-http server, so the app keeps its real settings and this check answers
+  // every request for the live server from the local test server instead. Nothing reaches the live server:
+  // requests are held before they leave the phone. Anything else that would leave the phone is refused.
+  const LIVE = new URL(await js("window.APP_CONFIG.api")).origin;
+  const LOCAL = API.replace(/\/api$/, "");
+  route = async ({ requestId, request }) => {
+    const u = new URL(request.url);
+    if (u.origin !== LIVE) {
+      if (u.hostname === "localhost" && u.protocol === "https:") return send("Fetch.continueRequest", { requestId });
+      outside.push(u.hostname); return send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
+    }
+    try {
+      const r = await fetch(LOCAL + u.pathname + u.search, { method: request.method, headers: request.headers, body: request.postData, redirect: "manual" });
+      const body = Buffer.from(await r.arrayBuffer()).toString("base64");
+      const responseHeaders = [...r.headers].filter(([k]) => !/^(content-encoding|transfer-encoding|connection)$/i.test(k)).map(([name, value]) => ({ name, value }));
+      await send("Fetch.fulfillRequest", { requestId, responseCode: r.status, responseHeaders, body });
+    } catch (e) { await send("Fetch.failRequest", { requestId, errorReason: "ConnectionRefused" }); }
+  };
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Request" }] });
   try { adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS"); } catch {}
   await send("Page.reload", { ignoreCache: true });
   await sleep(1500);
-  await until("the Welcome screen was not drawn after pointing the app at the test server", `document.body.innerText.includes("Get started") && window.APP_CONFIG.api === ${JSON.stringify(API)}`, 60000);
+  await until("the Welcome screen was not drawn after pointing the app at the test server", `document.body.innerText.includes("Get started")`, 60000);
   await sleep(2500);
   const click = (sel, re) => js(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.offsetParent&&${re ? `${re}.test(e.textContent)` : "true"}); if(!b) return false; b.click(); return true;})()`);
   const fill = (sel, v) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true})); return true;})()`);
@@ -101,9 +119,6 @@ if (API) {
   await until("the sign-up form did not open", `!!document.querySelector('input[type=email]')`, 20000);
   const n = Date.now();
   await js(`(()=>{for(const e of document.querySelectorAll('input')){if(!e.offsetParent)continue;const v=e.type==='email'?'android-${n}@example.test':e.type==='password'?'Qa-only-${n}!':'Robin';e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
-  const reach = await js(`fetch(${JSON.stringify(API.replace(/\/api$/, "/privacy"))},{mode:"no-cors"}).then(r=>"reached ("+r.type+")").catch(e=>"blocked: "+e.message)`);
-  console.log(`the app reaching the test server: ${reach}`);
-  if (!/^reached/.test(reach)) fail(`the app cannot reach the local test server (${reach})`);
   await click("button", "/create account/i");
   await sleep(3000);
   const err = await js(`document.querySelector('#err')?.textContent||''`);
@@ -170,6 +185,7 @@ if (API) {
   await click('#tabs [data-tab="coach"]'); await sleep(2000);
   await until("the Coach box is not there", `!!document.querySelector('#cmsg')`, 20000);
   await typeIn("Coach", "#cmsg", [["the Coach box", "#cmsg"], ["the text above it", "#screen .chat > :last-child, #screen h1"]], "7-coach-keyboard");
+  if (outside.length) console.log(`refused requests that would have left the phone: ${[...new Set(outside)].join(", ")}`);
   console.log("Android findings checks passed: Back steps back, reminders stay in Sately, keyboard leaves Check it, Look it up and the Coach box on screen.");
 }
 

@@ -121,8 +121,7 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             adb install -r apk/app-debug.apk
-            adb reverse tcp:3100 tcp:3100
-            QA_API=http://localhost:3100/api node coach/qa/android/emulator-check.mjs android-check
+            QA_API=http://127.0.0.1:3100/api node coach/qa/android/emulator-check.mjs android-check
       - uses: actions/upload-artifact@v4
         if: always()
         with:
