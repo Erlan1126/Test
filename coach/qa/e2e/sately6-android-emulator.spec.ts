@@ -42,9 +42,12 @@ test.describe("Android emulator findings", () => {
       strip: getComputedStyle(document.body, "::before").display,
       skyEnd: getComputedStyle(document.querySelector("#scene-band .b-s3")!).stopColor,
       seaTop: getComputedStyle(document.querySelector("#scene-band .b-e0")!).stopColor,
+      // re-check 2: the WebView left stale patches under blurred glass, so Android blurs nothing
+      blurred: [...document.querySelectorAll("*")].filter((e) => { const f = getComputedStyle(e).backdropFilter; return f && f !== "none"; }).length,
     }));
     expect(look.android).toBe(true);
     expect(look.strip).toBe("none");
     expect(look.skyEnd).toBe(look.seaTop);
+    expect(look.blurred).toBe(0);
   });
 });

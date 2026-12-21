@@ -2472,7 +2472,17 @@ html.android body::before{display:none}
    sky fades into the water's first colour, so the horizon is a soft blend, not an edge. */
 html.android #scene-band .b-s2{stop-color:color-mix(in srgb,var(--sk1) 45%,color-mix(in srgb,var(--sk2),var(--shade) 9%))}
 html.android #scene-band .b-s3{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
-/* 70c. Android re-check Dec 21 (r7): a band of the "What your AI coach uses" card was left unpainted (first a ghost
-   "Reminders" row, then a clear seam above "Monday notes"): stale tiles from the screen drawn before. Not seen in
-   desktop Chromium or on iPhone. Each glass card of the You tab gets its own layer on Android, so it repaints whole. */
-html.android #screen :is(.y-card,.pro-strip,.you-hero){transform:translateZ(0)}
+/* 70d. Android re-check 2 (Dec 21): a band of the You card was left unpainted (r7) and, after scrolling, pale patches with
+   repeated row text stuck under the glass cards on You and Progress: the Android WebView's repaint of backdrop-filter surfaces. On Android nothing is blurred: every
+   glass surface keeps its tint and edge light, with a fuller fill where blur used to keep text under it unreadable
+   (tab bar, camera button, Coach box, sheets, toast). Cheaper to paint, same look at rest. iPhone is unchanged. */
+html.android *,html.android *::before,html.android *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.android.sea-on nav#tabs,html.android.tab-art nav#tabs,html.android.sea-on .fab-log,html.android.tab-art .fab-log,html.android .composer,
+html.android.tab-progress #screen>.card:first-of-type,html.android.tab-you .you-hero,html.android.sea-on.card-glass .hero-ring{
+  background:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.04) 55%),color-mix(in srgb,var(--surface) 90%,transparent)!important}
+html.android.tab-art .panel,html.android.sea-on .panel,html.android .panel{background:var(--surface)!important}
+html.android #toast{background:color-mix(in srgb,var(--surface) 95%,transparent)!important}
+@media (prefers-color-scheme:dark){
+ html.android.sea-on nav#tabs,html.android.tab-art nav#tabs,html.android.sea-on .fab-log,html.android.tab-art .fab-log,html.android .composer,
+ html.android.tab-progress #screen>.card:first-of-type,html.android.tab-you .you-hero,html.android.sea-on.card-glass .hero-ring{
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 55%),color-mix(in srgb,var(--surface) 90%,transparent)!important}}
