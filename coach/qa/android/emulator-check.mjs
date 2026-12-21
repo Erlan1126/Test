@@ -23,6 +23,10 @@ const shot = (name) => writeFileSync(`${out}/${name}.png`, adbRaw("exec-out", "s
 const pid = () => { try { return adb("shell", "pidof", APP).trim(); } catch { return ""; } };
 
 adb("logcat", "-c");
+// Nothing may leave the phone during the check (Codex review, PR 145): airplane mode before the app starts.
+// The app's own pages are served from inside the app, and with QA_API the check answers its server calls itself.
+try { adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); } catch { adb("shell", "settings", "put", "global", "airplane_mode_on", "1"); }
+adb("shell", "svc", "wifi", "disable"); adb("shell", "svc", "data", "disable");
 adb("shell", "am", "start", "-W", "-n", `${APP}/.MainActivity`);
 let p = "";
 for (let i = 0; i < 30 && !p; i++) { await sleep(1000); p = pid(); }
@@ -194,17 +198,24 @@ if (API) {
   await closeSheets();
 
   stage = "Type the barcode";
-  await click("#fab-log"); await sleep(900); await click("#sheet #bar"); await sleep(1500);
-  if (!(await js(`!!document.querySelector('#sheet #bc')`))) { await closeSheets(); await js(`typeof typeBarcode==='function'`); }
-  if (await js(`!!document.querySelector('#sheet #bc')`)) {
-    await typeIn("Type the barcode", "#sheet #bc", [["the Look it up button", "#sheet #bc-go"], ["the barcode box", "#sheet #bc"]], "6-barcode-keyboard");
-  } else console.log("note: Scan a barcode opened the camera, not Type the barcode, so Look it up was not checked here");
+  await click("#fab-log"); await sleep(900); await click("#sheet #bar"); await sleep(2500);
+  // On the emulator the scanner opens the camera; the phone's Back cancels it and the app offers Type the barcode.
+  if (!(await js(`!!document.querySelector('#sheet #bc')`))) { adb("shell", "input", "keyevent", "4"); await sleep(2500); }
+  await until("Type the barcode did not open (scan, then Back to cancel)", `!!document.querySelector('#sheet #bc')`, 15000);
+  await typeIn("Type the barcode", "#sheet #bc", [["the Look it up button", "#sheet #bc-go"], ["the barcode box", "#sheet #bc"]], "6-barcode-keyboard");
   await closeSheets();
 
   stage = "Coach";
   await click('#tabs [data-tab="coach"]'); await sleep(2000);
   await until("the Coach box is not there", `!!document.querySelector('#cmsg')`, 20000);
-  await typeIn("Coach", "#cmsg", [["the Coach box", "#cmsg"], ["the text above it", "#screen .chat > :last-child, #screen h1"]], "7-coach-keyboard");
+  // A real conversation first, so "the latest message stays on screen" is tested, not the page heading.
+  const before = await js(`document.querySelectorAll('#screen .chat > *').length`);
+  await js(`(()=>{const t=document.querySelector('#cmsg'); t.value='I had a greek yogurt'; t.dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('#cmp').requestSubmit();})()`);
+  await sleep(1500);
+  if (await js(`!!document.querySelector('#aiyes')`)) { await click("#aiyes"); await sleep(1500); }
+  await until("Coach did not answer (test server stand-in)", `document.querySelectorAll('#screen .chat > *').length >= ${before} + 2`, 30000);
+  await sleep(1500);
+  await typeIn("Coach", "#cmsg", [["the Coach box", "#cmsg"], ["the latest Coach message", "#screen .chat > :last-child"]], "7-coach-keyboard");
   if (outside.length) console.log(`refused requests that would have left the phone: ${[...new Set(outside)].join(", ")}`);
   console.log("Android findings checks passed: Back steps back, reminders stay in Sately, keyboard leaves Check it, Look it up and the Coach box on screen.");
 }
