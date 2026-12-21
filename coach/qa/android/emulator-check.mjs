@@ -101,7 +101,13 @@ if (API) {
   await until("the sign-up form did not open", `!!document.querySelector('input[type=email]')`, 20000);
   const n = Date.now();
   await js(`(()=>{for(const e of document.querySelectorAll('input')){if(!e.offsetParent)continue;const v=e.type==='email'?'android-${n}@example.test':e.type==='password'?'Qa-only-${n}!':'Robin';e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
+  const reach = await js(`fetch(${JSON.stringify(API.replace(/\/api$/, "/privacy"))}).then(r=>"HTTP "+r.status).catch(e=>"blocked: "+e.message)`);
+  console.log(`the app reaching the test server: ${reach}`);
+  if (!/^HTTP 200/.test(reach)) fail(`the app cannot reach the local test server (${reach})`);
   await click("button", "/create account/i");
+  await sleep(3000);
+  const err = await js(`document.querySelector('#err')?.textContent||''`);
+  if (err) fail(`sign-up on the test server failed: ${err}`);
   await until("setup step 1 did not open after sign-up", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='1'`, 30000);
   await js(`(()=>{const s=document.querySelector('#medication'); s.value=s.options[1].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await click("button.big");
