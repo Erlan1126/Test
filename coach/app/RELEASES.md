@@ -1,5 +1,10 @@
 # Sately releases (TestFlight)
 
+## Sately for Android, first signed bundle (Dec 20 2026), not for testers
+Lessons applied: L68
+- The first Android app file, uploaded by hand to Google Play internal testing so subscriptions can be created. No tester gets it and it has no Pro yet.
+- Same code as the iPhone branch today, including the see-through strip behind the clock.
+
 ## Sately 1.1.0 second batch build (Dec 19 2026), build 2612200044
 Lessons applied: L61, L62, L63, L64
 - Describe a meal: its own box in the Log menu. You get an estimate marked "Not logged yet" and choose to log it.

@@ -117,6 +117,14 @@ workflows:
     max_build_duration: 45
     instance_type: linux_x2
     working_directory: coach/app
+    # First Android bundle (his card tap Dec 20 8:26 PM ET, "Build it now, about $2"). One build; trigger removed in the next commit (L49):
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
     environment:
       android_signing:
         - sately_upload
@@ -147,7 +155,9 @@ workflows:
           echo "window.APP_CONFIG.build = \"$SATELY_VERSION_CODE\";" >> "$C"
           echo "window.APP_CONFIG.version = \"$SATELY_VERSION_NAME\";" >> "$C"
           echo "window.APP_CONFIG.widget = false;" >> "$C"
-          cd android && chmod +x gradlew && ./gradlew --no-daemon bundleRelease
+          cd android && chmod +x gradlew
+          # One more try if a download fails (Maven Central can answer 429); a real compile error fails both times.
+          ./gradlew --no-daemon bundleRelease || { echo "Gradle failed once; waiting, then one more try"; sleep 60; ./gradlew --no-daemon bundleRelease; }
           echo "Built $SATELY_VERSION_NAME ($SATELY_VERSION_CODE)"
     artifacts:
       - android/app/build/outputs/bundle/release/*.aab
@@ -155,6 +165,13 @@ workflows:
   sately-android:
     <<: *sately_android
     name: Sately Android app → Google Play internal testing (draft)
+    # The merge above copies the bundle lane's one-time trigger; this lane must never start from a push.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: never-build-sately-android-from-a-push
+          include: true
     environment:
       groups:
         - google_play # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (Codemagic app settings, secret)
