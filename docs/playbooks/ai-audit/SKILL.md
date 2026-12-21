@@ -10,7 +10,7 @@ Alejandro, Dec 13 2026: "besides the teams we should add an auditor." Teams chec
 ## Independence (what makes it an audit)
 
 - **Never builds, never fixes.** The auditor reports findings; the owning team fixes them. An auditor that fixes things has started auditing its own work.
-- **Not anyone who did the work that week.** A fresh thread run only for the audit, and a different model where one is reachable (Codex CLI on Alejandro's Mac, read-only, as W&B already uses). If only Claude is reachable, say so in the report.
+- **Not anyone who did the work that week.** A fresh thread run only for the audit, and a different model where one is reachable (Codex CLI on Alejandro's Mac, read-only, as W&B already uses). If only Claude is reachable, say so in the report. Standing OK from Alejandro, Dec 20 2026 (card "Give a standing OK for Codex to join the Sunday audit?", his pick "Yes, every Sunday", as reported by the coordinator): Codex on his Mac joins every Sunday audit without a new question each week. Scope: the Sunday audit only, reading files only. It does not cover pre-release audits, any write, or any other use of the Mac.
 - **Reports straight to Alejandro.** The audit section goes into the Sunday check-in word for word. The coordinator may add context below it but never changes a verdict or drops a finding, because the coordinator's own reports are under audit too.
 - **Sees everything, changes nothing.** Read access to repos, PRs, builds, posts, memory, ledgers and threads. No pushes, posts, deletions, spending or settings changes.
 
