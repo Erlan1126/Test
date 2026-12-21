@@ -2486,3 +2486,6 @@ html.android #toast{background:color-mix(in srgb,var(--surface) 95%,transparent)
  html.android.sea-on nav#tabs,html.android.tab-art nav#tabs,html.android.sea-on .fab-log,html.android.tab-art .fab-log,html.android .composer,
  html.android.tab-progress #screen>.card:first-of-type,html.android.tab-you .you-hero,html.android.sea-on.card-glass .hero-ring{
   background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 55%),color-mix(in srgb,var(--surface) 90%,transparent)!important}}
+/* 70e. Android re-check 3 (Dec 21): the live bisect on the emulator (WebView 133) cleared the stale copies only with plain
+   fills. On Android, cards and sheets drop their gradient sheen; app.js rewrites color-mix() fills as rgba(). */
+html.android :is(#screen,#sheet) :is(.card,.y-card,.pro-strip,.you-hero,.suggest button,.bubble,.nu-card,.nu-check,.tile,.list,details,.hero-ring,.meet,section,.panel){background-image:none!important}
