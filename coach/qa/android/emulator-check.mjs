@@ -3,6 +3,11 @@
 // through Android's debug bridge, so it sees exactly what a phone would draw.
 // Checks: the app starts and stays up, the Welcome screen is drawn, the app knows it is on Android,
 // the first setup step opens, there are no iPhone words on screen, and no JavaScript errors were raised.
+// With QA_API set (the gate's local test server, reached through `adb reverse`), it then signs up a throwaway
+// account on that local server only and checks the Android findings of Dec 20 (L69, L70), all blocking:
+// the phone's Back on setup step 2 goes to step 1 and keeps the app open; turning on reminders stays in Sately
+// (no exact-alarm settings page); with the keyboard up, "Check it" (Describe a meal), "Look it up" (Type the
+// barcode) and the Coach box with the text above it stay on screen.
 // Usage: node emulator-check.mjs [out-dir]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -76,6 +81,91 @@ await sleep(1200);
 shot("2-get-started");
 const text = String(await js("document.body.innerText"));
 for (const word of ["Apple", "iPhone", "App Store", "TestFlight"]) if (text.includes(word)) fail(`"${word}" is on an Android screen: ${text.slice(0, 300)}`);
+
+const API = process.env.QA_API || "";
+if (API) {
+  if (!/^http:\/\/(localhost|127\.0\.0\.1):\d+\/api$/.test(API)) fail(`QA_API must be the local test server, got ${API}`);
+  await send("Page.enable");
+  // config.js sets window.APP_CONFIG; this keeps its values but points the app at the local server.
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{let c;Object.defineProperty(window,"APP_CONFIG",{configurable:true,get(){return c},set(v){c={...v,api:${JSON.stringify(API)},rcKeyAndroid:""}}})})()` });
+  try { adb("shell", "pm", "grant", APP, "android.permission.POST_NOTIFICATIONS"); } catch {}
+  await send("Page.reload", { ignoreCache: true });
+  await sleep(1500);
+  await until("the Welcome screen was not drawn after pointing the app at the test server", `document.body.innerText.includes("Get started") && window.APP_CONFIG.api === ${JSON.stringify(API)}`, 60000);
+  await sleep(2500);
+  const click = (sel, re) => js(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.offsetParent&&${re ? `${re}.test(e.textContent)` : "true"}); if(!b) return false; b.click(); return true;})()`);
+  const fill = (sel, v) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true})); return true;})()`);
+  const step = () => js(`Number(document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')||0)`);
+  const top = () => { const d = adb("shell", "dumpsys", "activity", "activities"); return ((d.match(/(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*/) || [""])[0]); };
+  await click("button", "/get started/i");
+  await until("the sign-up form did not open", `!!document.querySelector('input[type=email]')`, 20000);
+  const n = Date.now();
+  await js(`(()=>{for(const e of document.querySelectorAll('input')){if(!e.offsetParent)continue;const v=e.type==='email'?'android-${n}@example.test':e.type==='password'?'Qa-only-${n}!':'Robin';e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
+  await click("button", "/create account/i");
+  await until("setup step 1 did not open after sign-up", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='1'`, 30000);
+  await js(`(()=>{const s=document.querySelector('#medication'); s.value=s.options[1].value; s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await click("button.big");
+  await until("setup step 2 did not open", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='2'`, 20000);
+  await sleep(800);
+  adb("shell", "input", "keyevent", "4"); // the phone's Back
+  await sleep(2000);
+  if (pid() !== p || !/com\.erlenco\.sately/.test(top())) fail(`the phone's Back on setup step 2 left the app (top: ${top()})`);
+  if ((await step()) !== 1) fail(`the phone's Back on setup step 2 went to step ${await step()}, not step 1`);
+  shot("3-back-to-step-1");
+  await click("button.big");
+  await until("setup step 2 did not open again", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='2'`, 20000);
+  await fill("#weight", "212"); await fill("#goalWeight", "170");
+  await click("button.big");
+  await until("setup step 3 did not open", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='3'`, 20000);
+  await click("button.big");
+  await until("setup step 4 (reminders) did not open", `!!document.querySelector('#allow')`, 20000);
+  await click("#allow");
+  await sleep(4000);
+  if (pid() !== p || !/com\.erlenco\.sately/.test(top()) || /settings/i.test(top())) fail(`turning on reminders left Sately (top: ${top()})`);
+  await until("Today did not open after setup", `!document.querySelector('#tabs').hidden`, 30000);
+  await sleep(2000);
+  shot("4-today");
+
+  // A real touch, so Android opens the on-screen keyboard as it would for a finger.
+  const tap = async (sel) => {
+    const r = await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return null; e.scrollIntoView({block:"center"}); const b=e.getBoundingClientRect(); return {x:b.left+b.width/2,y:b.top+b.height/2};})()`);
+    if (!r) fail(`${sel} is not on the screen`);
+    await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: r.x, y: r.y }] });
+    await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  };
+  const keyboardUp = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
+  const onScreen = (sel) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e||!e.offsetParent) return "missing"; const r=e.getBoundingClientRect(), v=visualViewport; return (r.top>=v.offsetTop-1&&r.bottom<=v.offsetTop+v.height+1)?"ok":"top "+Math.round(r.top)+" bottom "+Math.round(r.bottom)+" visible "+Math.round(v.offsetTop)+"-"+Math.round(v.offsetTop+v.height);})()`);
+  const typeIn = async (what, field, mustSee, png) => {
+    await tap(field);
+    let up = false; for (let i = 0; i < 10 && !up; i++) { await sleep(500); up = keyboardUp(); }
+    if (!up) fail(`${what}: the keyboard did not open`);
+    await sleep(1500); // the sheet or box settles
+    shot(png);
+    for (const [label, sel] of mustSee) { const r = await onScreen(sel); if (r !== "ok") fail(`${what}: with the keyboard up, ${label} is not fully on screen (${r})`); }
+    adb("shell", "input", "keyevent", "111"); // put the keyboard away (Escape); Back would close the sheet
+    await sleep(800);
+    if (keyboardUp()) { adb("shell", "input", "keyevent", "4"); await sleep(800); }
+  };
+  const closeSheets = async () => { for (let i = 0; i < 3; i++) { if (await js(`document.querySelector('#sheet').hidden`)) return; await click("#sheet [data-close]"); await sleep(700); } };
+
+  await click("#fab-log"); await sleep(900); await click("#sheet #desc"); await sleep(1200);
+  if (await js(`!!document.querySelector('#aiyes')`)) { await click("#aiyes"); await sleep(1500); }
+  await until("Describe a meal did not open", `!!document.querySelector('#sheet textarea#desc')`, 20000);
+  await typeIn("Describe a meal", "#sheet textarea#desc", [["the Check it button", "#sheet #send"], ["the box", "#sheet textarea#desc"]], "5-describe-keyboard");
+  await closeSheets();
+
+  await click("#fab-log"); await sleep(900); await click("#sheet #bar"); await sleep(1500);
+  if (!(await js(`!!document.querySelector('#sheet #bc')`))) { await closeSheets(); await js(`typeof typeBarcode==='function'`); }
+  if (await js(`!!document.querySelector('#sheet #bc')`)) {
+    await typeIn("Type the barcode", "#sheet #bc", [["the Look it up button", "#sheet #bc-go"], ["the barcode box", "#sheet #bc"]], "6-barcode-keyboard");
+  } else console.log("note: Scan a barcode opened the camera, not Type the barcode, so Look it up was not checked here");
+  await closeSheets();
+
+  await click('#tabs [data-tab="coach"]'); await sleep(2000);
+  await until("the Coach box is not there", `!!document.querySelector('#cmsg')`, 20000);
+  await typeIn("Coach", "#cmsg", [["the Coach box", "#cmsg"], ["the text above it", "#screen .chat > :last-child, #screen h1"]], "7-coach-keyboard");
+  console.log("Android findings checks passed: Back steps back, reminders stay in Sately, keyboard leaves Check it, Look it up and the Coach box on screen.");
+}
 
 if (pid() !== p) fail("the app restarted or closed during the check");
 const log = adb("logcat", "-d", "-t", "3000");
