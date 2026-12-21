@@ -37,8 +37,14 @@ for (let i = 0; i < 40 && !sock; i++) {
 if (!sock) fail("the web view never opened its debug socket");
 adb("forward", "tcp:9222", `localabstract:${sock}`);
 let page;
-for (let i = 0; i < 30 && !page; i++) {
+// Up to 90 s: a cold-booted CI emulator can be slow to show the page (one of two runs on 5f64015 timed out at 30 s while
+// the other passed). Every 15 s the devtools socket is looked up again, in case the web view process restarted.
+for (let i = 0; i < 90 && !page; i++) {
   try { page = (await (await fetch("http://127.0.0.1:9222/json")).json()).find((x) => x.type === "page" && x.webSocketDebuggerUrl); } catch {}
+  if (!page && i % 15 === 14) {
+    const s2 = (adb("shell", "cat", "/proc/net/unix").match(/webview_devtools_remote_\d+/) || [])[0] || "";
+    if (s2 && s2 !== sock) { sock = s2; adb("forward", "tcp:9222", `localabstract:${sock}`); }
+  }
   if (!page) await sleep(1000);
 }
 if (!page) fail("no page in the web view");

@@ -2467,3 +2467,25 @@ body::before{height:calc(var(--safe-top) + 16px);background:linear-gradient(180d
 /* 70. Android (emulator pass Dec 20, finding 5): Android draws its own bar above the page, so the iPhone glass strip
    under the clock is not used there; on Android it showed as a hard-edged pale band across headings. */
 html.android body::before{display:none}
+/* 70b. Android re-check Dec 21 (r8): with Android's own bar above the page the sky of Coach, Progress and You is short
+   and its pale bottom met the water in a hard line that read as a strip (on Coach right under the moon). On Android the
+   sky fades into the water's first colour, so the horizon is a soft blend, not an edge. */
+html.android #scene-band .b-s2{stop-color:color-mix(in srgb,var(--sk1) 45%,color-mix(in srgb,var(--sk2),var(--shade) 9%))}
+html.android #scene-band .b-s3{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
+/* 70d. Android re-check 2 (Dec 21): a band of the You card was left unpainted (r7) and, after scrolling, pale patches with
+   repeated row text stuck under the glass cards on You and Progress: the Android WebView's repaint of backdrop-filter surfaces. On Android nothing is blurred: every
+   glass surface keeps its tint and edge light, with a fuller fill where blur used to keep text under it unreadable
+   (tab bar, camera button, Coach box, sheets, toast). Cheaper to paint, same look at rest. iPhone is unchanged. */
+html.android *,html.android *::before,html.android *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.android.sea-on nav#tabs,html.android.tab-art nav#tabs,html.android.sea-on .fab-log,html.android.tab-art .fab-log,html.android .composer,
+html.android.tab-progress #screen>.card:first-of-type,html.android.tab-you .you-hero,html.android.sea-on.card-glass .hero-ring{
+  background:color-mix(in srgb,var(--surface) 92%,transparent)!important}
+html.android.tab-art .panel,html.android.sea-on .panel,html.android .panel{background:var(--surface)!important}
+html.android #toast{background:color-mix(in srgb,var(--surface) 95%,transparent)!important}
+@media (prefers-color-scheme:dark){
+ html.android.sea-on nav#tabs,html.android.tab-art nav#tabs,html.android.sea-on .fab-log,html.android.tab-art .fab-log,html.android .composer,
+ html.android.tab-progress #screen>.card:first-of-type,html.android.tab-you .you-hero,html.android.sea-on.card-glass .hero-ring{
+  background:color-mix(in srgb,var(--surface) 92%,transparent)!important}}
+/* 70e. Android re-check 3 (Dec 21): the live bisect on the emulator (WebView 133) cleared the stale copies only with plain
+   fills. On Android, cards and sheets drop their gradient sheen; app.js rewrites color-mix() fills as rgba(). */
+html.android :is(#screen,#sheet) :is(.card,.y-card,.pro-strip,.you-hero,.suggest button,.bubble,.nu-card,.nu-check,.tile,.list,details,.hero-ring,.meet,section,.panel){background-image:none!important}

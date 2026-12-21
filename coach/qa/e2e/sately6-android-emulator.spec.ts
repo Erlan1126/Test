@@ -1,0 +1,72 @@
+// First Android emulator pass (Pixel 9, Android 16, Dec 20 2026: FINDINGS-android-2026-12-20.md) and its re-check:
+// what can be held in the browser harness is held here. The keyboard and the real status bar are checked on the
+// emulator itself (coach/qa/android/emulator-check.mjs).
+import { test, expect, signUpAndSetup } from "./fixtures";
+import { UI } from "./ui";
+import type { Page } from "@playwright/test";
+
+const back = (page: Page) => page.evaluate(() => (window as any).__qa.back());
+
+test.describe("Android emulator findings", () => {
+  test.use({ qa: { platform: "android" } });
+
+  test("Back during setup goes to the step before, it does not leave the app (finding 3)", async ({ app: page }) => {
+    await page.goto("/");
+    await UI.getStarted(page).click();
+    await UI.nameField(page).fill("Robin");
+    await UI.emailField(page).fill(`qa-and-${Date.now().toString(36)}@example.com`);
+    await UI.passwordField(page).fill("correct horse 42");
+    await UI.createAccount(page).click();
+    await UI.medicineSelect(page).selectOption("Zepbound");
+    await UI.next(page).click();
+    await expect(UI.weightNow(page)).toBeVisible();
+    await back(page);
+    await expect(UI.medicineSelect(page)).toBeVisible();
+    const left = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.method === "exitApp" || c.method === "minimizeApp").length);
+    expect(left).toBe(0);
+  });
+
+  test("reminders are scheduled without the exact-alarm flag, so Android never opens its alarm settings (finding 2)", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    const sent = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.plugin === "LocalNotifications" && c.method === "schedule").flatMap((c: any) => c.args?.notifications || []));
+    expect(sent.length).toBeGreaterThan(0);
+    for (const n of sent) expect(n.isExactNotification).toBe(false);
+  });
+
+  test("no iPhone strip under the clock, and the sky meets the water without a hard line (finding 5, re-check r8)", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    await page.locator('#tabs [data-tab="coach"]').click();
+    await expect(page.locator("#scene-band")).toBeVisible();
+    const look = await page.evaluate(() => ({
+      android: document.documentElement.classList.contains("android"),
+      strip: getComputedStyle(document.body, "::before").display,
+      skyEnd: getComputedStyle(document.querySelector("#scene-band .b-s3")!).stopColor,
+      seaTop: getComputedStyle(document.querySelector("#scene-band .b-e0")!).stopColor,
+      // re-check 2: the WebView left stale patches under blurred glass, so Android blurs nothing
+      // re-check 3: the stale copies came from color-mix()/gradient fills; Android paints plain rgba() only
+      colorFn: [...document.querySelectorAll("#screen *")].filter((e) => !(e instanceof SVGElement) && getComputedStyle(e).backgroundColor.startsWith("color(")).length,
+      gradients: [...document.querySelectorAll("#screen :is(.card,.y-card,.pro-strip,.you-hero,.suggest button,section)")].filter((e) => !(e instanceof SVGElement) && getComputedStyle(e).backgroundImage !== "none").length,
+      blurred: [...document.querySelectorAll("*")].filter((e) => { const f = getComputedStyle(e).backdropFilter; return f && f !== "none"; }).length,
+    }));
+    expect(look.android).toBe(true);
+    expect(look.strip).toBe("none");
+    expect(look.skyEnd).toBe(look.seaTop);
+    expect(look.blurred).toBe(0);
+    expect(look.colorFn).toBe(0);
+    expect(look.gradients).toBe(0);
+    // re-check 4: Progress (its top weight card had kept a sheen) and every glass fill near-solid
+    await page.locator('#tabs [data-tab="progress"]').click();
+    await expect(page.locator("#scene-band")).toBeVisible();
+    await page.waitForTimeout(300);
+    const prog = await page.evaluate(() => {
+      const els = [...document.querySelectorAll("#screen *")].filter((e) => !(e instanceof SVGElement) && !e.closest(".presence, svg"));
+      const alpha = (v: string) => { const m = /rgba?\(([^)]+)\)/.exec(v); const p = m ? m[1].split(",") : []; return p.length === 4 ? +p[3] : 1; };
+      return {
+        gradients: els.filter((e) => getComputedStyle(e).backgroundImage.includes("gradient")).map((e) => e.className),
+        seeThrough: els.filter((e) => { const a = alpha(getComputedStyle(e).backgroundColor); return a >= 0.4 && a < 0.9; }).map((e) => e.className),
+      };
+    });
+    expect(prog.gradients).toEqual([]);
+    expect(prog.seeThrough).toEqual([]);
+  });
+});

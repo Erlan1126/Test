@@ -52,6 +52,25 @@ const P = DEMO ? window.DEMO_P : native ? {
 } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
+// Android re-check 3 (Dec 21, live bisect on WebView 133): cards whose fill is a color-mix() (computed as color(srgb ...))
+// or a gradient left stale painted copies after scrolling. On Android every such fill on screen and in sheets is rewritten
+// as the same colour in plain rgba(), and gradients are dropped (app.css 70e). Same look, no color() paint path.
+if (ANDROID) {
+  const toRgba = (v) => { const m = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/.exec(v); if (!m) return "";
+    const c = (x) => Math.round(Math.min(1, Math.max(0, +x)) * 255); // glass fills (alpha .4 and up) become near-solid: the copies still showed at .62 (re-check 4); tints stay as they are
+    const a = m[4] == null ? 1 : +m[4]; return `rgba(${c(m[1])}, ${c(m[2])}, ${c(m[3])}, ${a >= 0.4 ? Math.max(a, 0.92) : a})`; };
+  const flatten = (root) => { for (const el of root.querySelectorAll("*")) {
+    if (el instanceof SVGElement) continue;
+    el.style.removeProperty("background-color");
+    const v = getComputedStyle(el).backgroundColor, r = v.startsWith("color(") ? toRgba(v) : "";
+    if (r) el.style.setProperty("background-color", r, "important"); } };
+  let queued = 0;
+  const run = () => { queued = 0; flatten(screen); const sh = $("#sheet"); if (sh && !sh.hidden) flatten(sh); };
+  const later = () => { if (!queued) queued = requestAnimationFrame(run); };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", later);
+}
 // Screens fade in only when you arrive somewhere new. Re-drawing the same screen after a log stays still, so nothing flickers.
 let lastScreenKey = "";
 new MutationObserver(() => {
