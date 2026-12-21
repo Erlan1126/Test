@@ -15,10 +15,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const APP = "com.erlenco.sately";
 const out = process.argv[2] || "android-check";
 mkdirSync(out, { recursive: true });
-const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20 });
-const adbRaw = (...a) => execFileSync("adb", a, { maxBuffer: 64 << 20 });
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 20000 }); // a stuck adb must not hang the job
+const adbRaw = (...a) => execFileSync("adb", a, { maxBuffer: 64 << 20, timeout: 20000 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const fail = (msg) => { console.error(`FAIL: ${msg}`); try { writeFileSync(`${out}/logcat.txt`, adb("logcat", "-d", "-t", "3000")); shot("failed"); } catch {} process.exit(1); };
+const fail = (msg) => { console.error(`FAIL: ${msg}`); setTimeout(() => process.exit(1), 30000).unref(); try { writeFileSync(`${out}/logcat.txt`, adb("logcat", "-d", "-t", "3000")); shot("failed"); } catch {} process.exit(1); };
 const shot = (name) => writeFileSync(`${out}/${name}.png`, adbRaw("exec-out", "screencap", "-p"));
 const pid = () => { try { return adb("shell", "pidof", APP).trim(); } catch { return ""; } };
 
