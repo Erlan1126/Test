@@ -45,6 +45,8 @@ if (!page) fail("no page in the web view");
 
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("web view socket")); });
+// A closed connection means the app's page went away (crashed, killed or replaced): say so instead of hanging.
+ws.onclose = () => fail(`the connection to the app's page closed (page crashed, app killed or page replaced). App process: ${pid() || "gone"}; top: ${(() => { try { return (adb("shell", "dumpsys", "activity", "activities").match(/ResumedActivity[^\n]*/) || [""])[0]; } catch { return "?"; } })()}`);
 let id = 0; const waiting = new Map(); const errors = []; const outside = []; let route = () => {};
 ws.onmessage = (e) => {
   const m = JSON.parse(e.data);
