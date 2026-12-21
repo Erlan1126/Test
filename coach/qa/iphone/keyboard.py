@@ -3,7 +3,7 @@
 
 The test build has its web view inspectable (webContentsDebuggingEnabled, test copy only), so this script reads
 the page through ios_webkit_debug_proxy (where a field or Save is, how much the keyboard left visible) and taps
-with real HID touches through idb, the way a finger does. For Weigh in, Enter numbers and Edit plan it opens the
+with real HID touches through idb, the way a finger does. For Weigh in and Edit plan it opens the
 sheet, taps a field so the keyboard comes up, then taps Save where Save is on screen. If the keyboard covered Save,
 that tap lands on a key and the sheet stays open: the check fails. It also fails when the keyboard never came up.
 Screenshots go to $OUT and a contact sheet is printed as base64 into the log.
@@ -154,9 +154,7 @@ try:
     shot("today")
     # Weigh in comes filled in with the last weight: Save closes the sheet.
     check(page, "Weigh in", lambda: tap(page, "#screen #weigh", "Weigh in"), "#sheet #lb", "#sheet #save", lambda a: not a["sheet"])
-    # Enter numbers, empty: Save answers with its own error line ("Give it a name...").
-    check(page, "Enter numbers", lambda: (tap(page, "#fab-log", "Log meal"), tap(page, "#sheet #num", "Enter numbers")),
-          "#sheet #np", "#sheet #nf button.big", lambda a: a["sheet"] and "name" in a["err"].lower())
+    # "Enter numbers" was removed with his Dec 17 amounts-only rule (L59): nobody types nutrition numbers any more.
     # Edit plan (tall form, the field low in the sheet): Save in the bar closes it.
     check(page, "Edit plan", lambda: (tap(page, '#tabs [data-tab="settings"]', "You tab"), tap(page, "#screen #plan", "Edit plan")),
           "#sheet #proteinGoal", "#sheet .sheet-bar .ok, #sheet button[type=submit]", lambda a: not a["sheet"])
@@ -185,4 +183,4 @@ print(f"\nkeyboard check: checked {checked}")
 if problems:
     print("FAILED:\n- " + "\n- ".join(problems))
     sys.exit(1)
-print("keyboard check passed: Save stays above the keyboard on Weigh in, Enter numbers and Edit plan")
+print("keyboard check passed: Save stays above the keyboard on Weigh in and Edit plan")

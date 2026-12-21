@@ -1,6 +1,6 @@
 name: Sately keyboard check
 # 1.0.1 audit U8: the real app in the iOS Simulator with the real on-screen keyboard. Taps Save with the keyboard
-# open on Weigh in, Enter numbers and Edit plan; fails if the keyboard covers Save. Local server only.
+# open on Weigh in and Edit plan; fails if the keyboard covers Save. Local server only.
 # Run by QA on a release candidate (dispatch) and on changes to the check itself.
 on:
   workflow_dispatch:
