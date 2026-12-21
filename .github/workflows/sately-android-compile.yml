@@ -26,7 +26,6 @@ on:
       - "coach/app/www/**"
       - "coach/qa/android/**"
       - ".github/workflows/sately-android-compile.yml"
-  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
