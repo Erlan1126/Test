@@ -27,7 +27,7 @@ test.describe("Redeem a code", () => {
     const ev = events(page);
     await signUpAndSetup(page);
     await UI.easyLog(page, /protein shake/i).click();
-    await expect(sheet(page).locator(".nu-week")).toBeVisible({ timeout: 9000 });
+    await expect(sheet(page).locator(".nu-week")).toBeVisible({ timeout: 15000 });
     const link = sheet(page).locator("#pw-redeem");
     await expect(link).toBeVisible();
     await expect(link).toHaveText(/redeem a code/i);

@@ -2467,3 +2467,12 @@ body::before{height:calc(var(--safe-top) + 16px);background:linear-gradient(180d
 /* 70. Android (emulator pass Dec 20, finding 5): Android draws its own bar above the page, so the iPhone glass strip
    under the clock is not used there; on Android it showed as a hard-edged pale band across headings. */
 html.android body::before{display:none}
+/* 70b. Android re-check Dec 21 (r8): with Android's own bar above the page the sky of Coach, Progress and You is short
+   and its pale bottom met the water in a hard line that read as a strip (on Coach right under the moon). On Android the
+   sky fades into the water's first colour, so the horizon is a soft blend, not an edge. */
+html.android #scene-band .b-s2{stop-color:color-mix(in srgb,var(--sk1) 45%,color-mix(in srgb,var(--sk2),var(--shade) 9%))}
+html.android #scene-band .b-s3{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
+/* 70c. Android re-check Dec 21 (r7): a band of the "What your AI coach uses" card was left unpainted (first a ghost
+   "Reminders" row, then a clear seam above "Monday notes"): stale tiles from the screen drawn before. Not seen in
+   desktop Chromium or on iPhone. Each glass card of the You tab gets its own layer on Android, so it repaints whole. */
+html.android #screen :is(.y-card,.pro-strip,.you-hero){transform:translateZ(0)}

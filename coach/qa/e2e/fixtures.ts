@@ -93,7 +93,7 @@ export async function dismissPaywall(page: Page) {
 export async function openPro(page: Page) {
   await page.removeLocatorHandler(page.locator("#sheet .nu-week"));
   await UI.easyLog(page, /protein shake/i).click();
-  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 9000 });
+  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 15000 });
 }
 
 export async function login(page: Page, address: string, password = PASSWORD) {

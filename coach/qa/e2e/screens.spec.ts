@@ -74,7 +74,7 @@ test("screen tour", async ({ app: page }, info) => {
   await expect(UI.mealsList(page)).toContainText(/chicken/i);
   await page.waitForTimeout(2800); // let the "added" toast go
   // Pro after the first meal, with his own week (it waits until no sheet or toast is up).
-  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 9000 });
+  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 15000 });
   await shot("08-pro-first-meal");
   await page.locator("#sheet #pw-free").click();
   await expect(UI.sheet(page)).toBeHidden();

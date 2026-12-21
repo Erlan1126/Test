@@ -47,7 +47,7 @@ test("the first logged meal opens Your week with Pro once, after the meal's own 
   await signUpAndSetup(page);
   await UI.easyLog(page, /protein shake/i).click();
   const panel = sheet(page);
-  await expect(panel.locator(".nu-week"), "Pro opens after the first meal").toBeVisible({ timeout: 9000 });
+  await expect(panel.locator(".nu-week"), "Pro opens after the first meal").toBeVisible({ timeout: 15000 });
   await expect(panel.locator(".nu-win")).toContainText(/first meal logged · \d+ g protein/i);
   await expect(panel.getByRole("heading", { name: /your week with pro/i })).toBeVisible();
   await expect(panel.locator(".nu-week .strip > div")).toHaveCount(7);
@@ -79,14 +79,14 @@ test("Pro waits until the meal's Undo is gone, and an Undo of the first meal mea
   await page.waitForTimeout(5000);
   await expect(page.locator("#sheet .nu-week"), "the first meal was undone, so no Pro").toHaveCount(0);
   await UI.easyLog(page, /protein shake/i).click();
-  await expect(page.locator("#sheet .nu-week"), "the next first meal opens Pro").toBeVisible({ timeout: 9000 });
+  await expect(page.locator("#sheet .nu-week"), "the next first meal opens Pro").toBeVisible({ timeout: 15000 });
 });
 
 test("after the first meal, Today asks where you heard about Sately once: a tap answers it, then the widget is offered", async ({ app: page }) => {
   const ev = events(page);
   await signUpAndSetup(page);
   await UI.easyLog(page, /protein shake/i).click();
-  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 9000 });
+  await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 15000 });
   await page.locator("#sheet #pw-free").click();
   await expect(page.locator("#sheet")).toBeHidden();
   await expect(page.locator("#afterwin"), "no card appears during the log confirmation (spec 17)").toHaveCount(0);

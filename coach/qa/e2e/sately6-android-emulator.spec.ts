@@ -1,0 +1,50 @@
+// First Android emulator pass (Pixel 9, Android 16, Dec 20 2026: FINDINGS-android-2026-12-20.md) and its re-check:
+// what can be held in the browser harness is held here. The keyboard and the real status bar are checked on the
+// emulator itself (coach/qa/android/emulator-check.mjs).
+import { test, expect, signUpAndSetup } from "./fixtures";
+import { UI } from "./ui";
+import type { Page } from "@playwright/test";
+
+const back = (page: Page) => page.evaluate(() => (window as any).__qa.back());
+
+test.describe("Android emulator findings", () => {
+  test.use({ qa: { platform: "android" } });
+
+  test("Back during setup goes to the step before, it does not leave the app (finding 3)", async ({ app: page }) => {
+    await page.goto("/");
+    await UI.getStarted(page).click();
+    await UI.nameField(page).fill("Robin");
+    await UI.emailField(page).fill(`qa-and-${Date.now().toString(36)}@example.com`);
+    await UI.passwordField(page).fill("correct horse 42");
+    await UI.createAccount(page).click();
+    await UI.medicineSelect(page).selectOption("Zepbound");
+    await UI.next(page).click();
+    await expect(UI.weightNow(page)).toBeVisible();
+    await back(page);
+    await expect(UI.medicineSelect(page)).toBeVisible();
+    const left = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.method === "exitApp" || c.method === "minimizeApp").length);
+    expect(left).toBe(0);
+  });
+
+  test("reminders are scheduled without the exact-alarm flag, so Android never opens its alarm settings (finding 2)", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    const sent = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.plugin === "LocalNotifications" && c.method === "schedule").flatMap((c: any) => c.args?.notifications || []));
+    expect(sent.length).toBeGreaterThan(0);
+    for (const n of sent) expect(n.isExactNotification).toBe(false);
+  });
+
+  test("no iPhone strip under the clock, and the sky meets the water without a hard line (finding 5, re-check r8)", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    await page.locator('#tabs [data-tab="coach"]').click();
+    await expect(page.locator("#scene-band")).toBeVisible();
+    const look = await page.evaluate(() => ({
+      android: document.documentElement.classList.contains("android"),
+      strip: getComputedStyle(document.body, "::before").display,
+      skyEnd: getComputedStyle(document.querySelector("#scene-band .b-s3")!).stopColor,
+      seaTop: getComputedStyle(document.querySelector("#scene-band .b-e0")!).stopColor,
+    }));
+    expect(look.android).toBe(true);
+    expect(look.strip).toBe("none");
+    expect(look.skyEnd).toBe(look.seaTop);
+  });
+});
