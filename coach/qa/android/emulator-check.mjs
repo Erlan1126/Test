@@ -101,7 +101,7 @@ if (API) {
   await until("the sign-up form did not open", `!!document.querySelector('input[type=email]')`, 20000);
   const n = Date.now();
   await js(`(()=>{for(const e of document.querySelectorAll('input')){if(!e.offsetParent)continue;const v=e.type==='email'?'android-${n}@example.test':e.type==='password'?'Qa-only-${n}!':'Robin';e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
-  const reach = await js(`fetch(${JSON.stringify(API.replace(/\/api$/, "/privacy"))}).then(r=>"HTTP "+r.status).catch(e=>"blocked: "+e.message)`);
+  const reach = await js(`fetch(${JSON.stringify(API.replace(/\/api$/, "/privacy"))},{mode:"no-cors"}).then(r=>"reached ("+r.type+")").catch(e=>"blocked: "+e.message)`);
   console.log(`the app reaching the test server: ${reach}`);
   if (!/^reached/.test(reach)) fail(`the app cannot reach the local test server (${reach})`);
   await click("button", "/create account/i");
