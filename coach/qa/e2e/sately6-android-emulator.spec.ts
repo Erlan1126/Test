@@ -1,7 +1,7 @@
 // First Android emulator pass (Pixel 9, Android 16, Dec 20 2026: FINDINGS-android-2026-12-20.md) and its re-check:
 // what can be held in the browser harness is held here. The keyboard and the real status bar are checked on the
 // emulator itself (coach/qa/android/emulator-check.mjs).
-import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, openPro } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 const sheet = (p: Page) => p.locator("#sheet");
@@ -150,5 +150,24 @@ test.describe("Android emulator findings", () => {
     await expect(page.locator(".card.result")).toContainText(/your own number/i);
     await page.locator("#proteinGoal").fill(sug);
     await expect(page.locator(".card.result")).toContainText(/1\.4 g per kg/);
+  });
+
+  test("Google Play paywall: the yearly trial comes from the product's free phase, since Google never answers the eligibility check", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    await openPro(page);
+    await expect(UI.planYearly(page)).toHaveAttribute("aria-checked", "true");
+    await expect(UI.sheet(page)).toContainText(/7 days free|free trial/i);
+    const asked = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.method === "checkTrialOrIntroductoryPriceEligibility").length);
+    expect(asked, "Android doesn't ask Google's unanswerable eligibility check").toBe(0);
+  });
+});
+
+test.describe("Google Play paywall, trial already used", () => {
+  test.use({ qa: { platform: "android", introEligible: false } });
+  test("no free phase on the product means no trial is promised", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    await openPro(page);
+    await expect(UI.buy(page)).toHaveText(/^Subscribe for \$49\.99 a year$/);
+    await expect(UI.sheet(page)).not.toContainText(/7 days free|free trial|start your free trial/i);
   });
 });

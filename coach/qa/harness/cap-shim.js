@@ -68,11 +68,18 @@
         const intro = { price: 0, priceString: "$0.00", period: "P1W", periodNumberOfUnits: 1, periodUnit: "WEEK", cycles: 1 };
         const annual = { identifier: "$rc_annual", packageType: "ANNUAL", product: { identifier: "sately_pro_yearly", title: "Pro Yearly", price: 49.99, currencyCode: "USD", priceString: "$49.99", pricePerMonthString: "$4.17", subscriptionPeriod: "P1Y", introPrice: intro } };
         const monthly = { identifier: "$rc_monthly", packageType: "MONTHLY", product: { identifier: "sately_pro_monthly", title: "Pro Monthly", price: 9.99, currencyCode: "USD", priceString: "$9.99", subscriptionPeriod: "P1M", introPrice: intro } };
+        // Google Play (RevenueCat Android): one subscription sately_pro with base plans; the free phase sits in the
+        // default option, and introPrice is filled, only for an account that can get the trial.
+        if (qa.platform === "android") {
+          const free = qa.introEligible ? { billingPeriod: { unit: "DAY", value: 7, iso8601: "P7D" }, price: { amountMicros: 0, formatted: "Free" } } : null;
+          Object.assign(annual.product, { identifier: "sately_pro:yearly", introPrice: free ? { ...intro, period: "P7D", periodNumberOfUnits: 7, periodUnit: "DAY" } : null, defaultOption: { id: "yearly", freePhase: free } });
+          Object.assign(monthly.product, { identifier: "sately_pro:monthly", introPrice: null, defaultOption: { id: "monthly", freePhase: null } });
+        }
         if (qa.offerings === "none") return { current: null, all: {} };
         const current = qa.offerings === "monthly" ? { identifier: "default", monthly, availablePackages: [monthly] } : { identifier: "default", annual, monthly, availablePackages: [annual, monthly] };
         return { current, all: { default: current } };
       },
-      async checkTrialOrIntroductoryPriceEligibility({ productIdentifiers }) {
+      async checkTrialOrIntroductoryPriceEligibility({ productIdentifiers }) { log("Purchases", "checkTrialOrIntroductoryPriceEligibility", { productIdentifiers });
         return Object.fromEntries(productIdentifiers.map((id) => [id, { status: qa.introEligible ? 2 : 1 }]));
       },
       async purchasePackage(a) {

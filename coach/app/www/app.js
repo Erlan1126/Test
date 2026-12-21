@@ -552,11 +552,19 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     // Only promise a free trial when Apple says this Apple ID can get one.
     const ids = plans.map((k) => k.product.identifier).filter(Boolean);
     let elig = {};
-    if (plans.some((k) => k.product.introPrice?.price === 0)) {
+    // Google never answers the eligibility check (always "unknown"): on Android, RevenueCat puts the free phase in the
+    // product's default option only when this Google account can get the trial, so that is read instead.
+    if (!ANDROID && plans.some((k) => k.product.introPrice?.price === 0)) {
       try { elig = (await P.Purchases.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: ids })) || {}; } catch { elig = {}; }
     }
     const info = plans.map((k) => {
       const p = k.product, intro = p.introPrice;
+      if (ANDROID) {
+        const free = p.defaultOption?.freePhase, bp = free?.billingPeriod;
+        const gIntro = bp ? { periodNumberOfUnits: bp.value, periodUnit: bp.unit } : intro?.price === 0 ? intro : null;
+        const days = gIntro ? trialDays(gIntro) : 0;
+        return { pkg: k, p, per: periodWord(p.subscriptionPeriod) || "month", eligible: days > 0, days };
+      }
       const eligible = !!(intro && intro.price === 0 && elig[p.identifier]?.status === 2);
       return { pkg: k, p, per: periodWord(p.subscriptionPeriod) || "month", eligible, days: eligible ? trialDays(intro) : 0 };
     });
