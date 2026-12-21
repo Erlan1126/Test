@@ -59,7 +59,7 @@
   --ease-sheet:cubic-bezier(.32,.72,0,1); /* sheets, like the system */
   --d-press:100ms;--d-fast:160ms;--d-base:240ms;--d-sheet:380ms;--d-data:600ms;
 
-  --safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-top:max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px));--safe-bottom:env(safe-area-inset-bottom,0px);
   --tabbar:64px;
   /* Tab bar sits where iOS 26 puts its floating bar: 21 pt above the screen edge on Face ID iPhones
      (34 pt inset - 13), 12 pt on Home-button iPhones. Section 36, his note Dec 14. */
@@ -2463,3 +2463,7 @@ body::before{height:calc(var(--safe-top) + 16px);background:linear-gradient(180d
 @media (prefers-color-scheme:dark){body::before{background:linear-gradient(180deg,rgba(10,13,24,.56),rgba(10,13,24,.30) 70%,rgba(10,13,24,.14));
   -webkit-backdrop-filter:saturate(140%) brightness(.62) blur(18px);backdrop-filter:saturate(140%) brightness(.62) blur(18px)}}
 @media (prefers-reduced-transparency:reduce){body::before{height:var(--safe-top);background:var(--bg);-webkit-mask-image:none;mask-image:none}}
+
+/* 70. Android (emulator pass Dec 20, finding 5): Android draws its own bar above the page, so the iPhone glass strip
+   under the clock is not used there; on Android it showed as a hard-edged pale band across headings. */
+html.android body::before{display:none}

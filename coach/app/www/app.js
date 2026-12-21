@@ -18,6 +18,11 @@ const native = DEMO || Boolean(Cap?.isNativePlatform?.());
 // a payment account, the phone or the health app comes from OS, so neither phone ever reads like the other one.
 // Health Connect stays off on Android until Google approves the Play health declaration (CFG.androidHealth).
 const ANDROID = !DEMO && Cap?.getPlatform?.() === "android";
+// Android emulator pass Dec 20 (findings 4, 5): the page strip under the clock is an iPhone piece (Android draws its own
+// bar), and the clock icons must follow light/dark, also when the phone switches while Sately is open.
+if (ANDROID) {
+  document.documentElement.classList.add("android");
+}
 const OS = ANDROID ? {
   store: "Google Play", acct: "Google account", payer: "Google Play", health: "Health Connect", healthApp: "Health Connect", phone: "phone",
   settings: "your phone's Settings", cancel: "in Google Play, your profile, Payments and subscriptions",
@@ -34,6 +39,11 @@ const HEALTH_OK = !ANDROID || Boolean(CFG.androidHealth);
 if (ANDROID) CFG.rcKey = CFG.rcKeyAndroid || "";
 // Native plugins by name. registerPlugin works without a bundler, so the plugin's own JS isn't needed.
 const plugin = (name) => (Cap?.registerPlugin ? Cap.registerPlugin(name) : Cap?.Plugins?.[name]);
+if (ANDROID) { // DARK = light icons (Capacitor's naming), for a dark page.
+  const bars = plugin("SystemBars"), dark = matchMedia("(prefers-color-scheme: dark)");
+  const sync = () => { try { bars?.setStyle?.({ style: dark.matches ? "DARK" : "LIGHT" })?.catch?.(() => {}); } catch {} };
+  sync(); dark.addEventListener?.("change", sync);
+}
 const P = DEMO ? window.DEMO_P : native ? {
   Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
   LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: HEALTH_OK ? plugin("Health") : undefined, Filesystem: plugin("Filesystem"),
@@ -108,7 +118,7 @@ function toast(msg, icon, opts = {}) {
   const t = $("#toast"), up = !t.hidden && opts.swap;
   t.innerHTML = `${icon ? ic(icon) : ""}<span>${esc(msg)}</span>${opts.undo ? `<button class="undo">Undo</button>` : ""}`; t.hidden = false;
   if (!up) { t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); }
-  const ms = opts.ms || (opts.undo ? 4000 : 3000);
+  const ms = opts.ms || (opts.undo ? 8000 : 3000); // Undo stays 8 s (Android pass finding 9: 4 s was too short to reach)
   const arm = (d) => { clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), d); };
   arm(ms);
   t.onpointerdown = opts.undo ? () => clearTimeout(toastTimer) : null;
@@ -649,7 +659,14 @@ async function redeem() {
 }
 
 // ---------- reminders (on the phone, nothing sent to a server) ----------
-const LN = () => P.LocalNotifications;
+// No reminder needs the minute (Android pass Dec 20, 2): Android would open its "Alarms & reminders" page, whose
+// switch is greyed out because the app doesn't ask for exact alarms (Play limits that permission). Inexact it is.
+const LN = () => P.LocalNotifications && {
+  ...P.LocalNotifications,
+  schedule: (o) => P.LocalNotifications.schedule(ANDROID ? { ...o, notifications: (o.notifications || []).map((n) => ({ ...n, isExactNotification: false })) } : o),
+  cancel: (o) => P.LocalNotifications.cancel(o), getPending: () => P.LocalNotifications.getPending(),
+  checkPermissions: () => P.LocalNotifications.checkPermissions(), requestPermissions: () => P.LocalNotifications.requestPermissions(),
+};
 const ymd = (day) => { const [year, month, d] = day.split("-").map(Number); return { year, month, day: d }; };
 async function notifyAllowed(ask) {
   if (!LN()) return false;
@@ -929,6 +946,9 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#she
 function androidBack() {
   if (!$("#sheet").hidden) return closeSheet();
   if (state.me && !$("#tabs").hidden && state.tab !== "today") return document.querySelector('#tabs [data-tab="today"]').click();
+  // Sign-in, sign-up and setup steps have their own Back link: the phone's Back does the same (Android pass Dec 20, 3).
+  const back = $("#tabs").hidden && screen.querySelector("#back");
+  if (back) return back.click();
   plugin("App")?.minimizeApp?.()?.catch?.(() => {});
 }
 if (ANDROID) plugin("App")?.addListener?.("backButton", androidBack);
@@ -1222,11 +1242,11 @@ $("#fab-log").onclick = () => { if ($("#fab-log").classList.contains("in")) { ta
 // On the phone the native keyboard events give the real height (his 1.1.0 build: in the app the visible viewport
 // is scrolled, not shrunk, so the old viewport maths saw no keyboard and the tab bar stayed above it). In a browser
 // the visual viewport stands in. Nothing moves on focus alone, before a keyboard rises (his "it glitches out").
-let nativeKb = 0;
+let nativeKb = 0, kbNative = false;
 function fitCoachKb() {
   const root = document.documentElement, v = window.visualViewport;
   const covered = nativeKb || (v ? Math.max(0, Math.round(window.innerHeight - v.height)) : 0); // how much a keyboard covers
-  const on = covered > 80 && document.activeElement?.id === "cmsg";
+  const on = (covered > 80 || (ANDROID && kbNative)) && document.activeElement?.id === "cmsg";
   // Where the composer must sit, from the bottom of the layout: the native height, or what the visible area leaves.
   const lift = nativeKb || (v ? Math.max(0, Math.round(window.innerHeight - v.height - v.offsetTop)) : 0);
   root.classList.toggle("kb-coach", on);
@@ -1250,8 +1270,10 @@ window.visualViewport?.addEventListener("resize", fitCoachKb); window.visualView
 if (P.Keyboard) {
   // The dark "< > Done" bar iOS puts over the keyboard for web fields: the black line he saw over the Coach box.
   P.Keyboard.setAccessoryBarVisible?.({ isVisible: false })?.catch?.(() => {});
-  P.Keyboard.addListener?.("keyboardWillShow", (info) => { nativeKb = Math.round(info?.keyboardHeight || 0); fitKb(); fitCoachKb(); });
-  P.Keyboard.addListener?.("keyboardWillHide", () => { nativeKb = 0; fitKb(); fitCoachKb(); });
+  // Android shrinks the web view for the keyboard by itself, so the app must not add the keyboard's height on top
+  // (Android pass Dec 20, 1: the Coach box and the sheets' buttons were pushed up twice, off the screen).
+  P.Keyboard.addListener?.("keyboardWillShow", (info) => { nativeKb = ANDROID ? 0 : Math.round(info?.keyboardHeight || 0); kbNative = true; fitKb(); fitCoachKb(); });
+  P.Keyboard.addListener?.("keyboardWillHide", () => { nativeKb = 0; kbNative = false; fitKb(); fitCoachKb(); });
 }
 document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
 document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); fitCoachKb(); }, 50); });
