@@ -64,7 +64,7 @@ jobs:
         if: ${{ inputs.update_screenshots }}
         working-directory: coach/qa
         run: |
-          npm run gate -- --project='screens-*' --update-snapshots || true
+          npm run gate -- --project='screens-*' --update-snapshots=all || true
           git config user.name "sately-qa-bot"; git config user.email "sately-qa-bot@users.noreply.github.com"
           git add e2e/__screens__
           git diff --cached --quiet || { git commit -m "QA: approve current Sately screenshots" && git push; }

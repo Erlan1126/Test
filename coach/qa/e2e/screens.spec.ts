@@ -1,6 +1,6 @@
 // A tour of every main screen on each phone size, light and dark. On each screen: the "looks finished"
 // checks, accessibility, and a screenshot compared with the approved one (e2e/__screens__).
-// Approve new looks on purpose: `npx playwright test --project='screens-*' --update-snapshots`, then
+// Approve new looks on purpose: `npx playwright test --project='screens-*' --update-snapshots=all`, then
 // review the changed images in the pull request.
 import type { Page, TestInfo } from "@playwright/test";
 import { test, expect, signUpAndSetup, dismissPaywall, PASSWORD, email } from "./fixtures";

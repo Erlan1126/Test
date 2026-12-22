@@ -24,7 +24,9 @@ export default defineConfig({
   outputDir: "test-results",
   snapshotPathTemplate: "{testDir}/__screens__/{projectName}/{arg}{ext}",
   timeout: 60_000,
-  expect: { timeout: 10_000, toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled", caret: "hide" } },
+  // threshold: how different one pixel's colour must be to count. The default 0.2 called a flat grey-blue sky and the real
+  // blue one the same (they need < 0.08 by day, < 0.05 at night), so the lost sky passed for 3 days (L72).
+  expect: { timeout: 10_000, toHaveScreenshot: { threshold: 0.03, maxDiffPixelRatio: 0.01, animations: "disabled", caret: "hide" } },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 3,
   retries: 0, // a flaky check is a bug in the app or the gate: fix it, never retry it away
