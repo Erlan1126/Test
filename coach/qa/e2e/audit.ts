@@ -40,7 +40,7 @@ export async function layoutIssues(page: Page): Promise<Issue[]> {
     for (const el of all) {
       const s = getComputedStyle(el);
       if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue;
-      if (el.closest(".sr-only,[aria-live]") && el.clientWidth <= 1) continue; // screen-reader-only announcer, hidden on purpose
+      if (el.clientWidth <= 1 && (el.closest(".sr-only,[aria-live]") || (s.position === "absolute" && el.clientHeight <= 1))) continue; // a 1 x 1 px screen-reader-only label or announcer, hidden on purpose
       if ((s.overflow === "hidden" || s.overflowX === "hidden") && el.scrollWidth > el.clientWidth + 2 && s.textOverflow !== "ellipsis") {
         out.push({ rule: "clipped-text", detail: `"${name(el)}" is cut off (${el.scrollWidth}px of text in ${el.clientWidth}px)` });
       }

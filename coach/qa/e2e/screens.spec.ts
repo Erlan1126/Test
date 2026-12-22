@@ -2,15 +2,16 @@
 // checks, accessibility, and a screenshot compared with the approved one (e2e/__screens__).
 // Approve new looks on purpose: `npx playwright test --project='screens-*' --update-snapshots`, then
 // review the changed images in the pull request.
-import { test, expect, signUpAndSetup, PASSWORD, email } from "./fixtures";
+import type { Page, TestInfo } from "@playwright/test";
+import { test, expect, signUpAndSetup, dismissPaywall, PASSWORD, email } from "./fixtures";
 import { UI } from "./ui";
 import { layoutIssues, a11yIssues, type Issue } from "./audit";
 test.use({ qa: { firstPro: true } }); // the tour photographs the first-meal Pro sheet (08)
 
 test.use({ reducedMotion: "reduce" });
 
-test("screen tour", async ({ app: page }, info) => {
-  test.setTimeout(150_000);
+// Pins the clock and returns the picture taker with its list of problems.
+async function tour(page: Page) {
   await page.clock.setFixedTime(new Date("2026-12-14T13:00:00-05:00"));
   // The server stamps meals with the real time, and the ring names each meal by its time (Breakfast/Lunch/Snack/
   // Dinner), so the label changed with the hour the gate ran (Dec 16: "Breakfast" vs "Snack"). Pin meal times to the
@@ -39,6 +40,18 @@ test("screen tour", async ({ app: page }, info) => {
       fullPage: true, mask: [page.getByText(/@example\.com/)],
     });
   };
+  return { report, shot };
+}
+async function finish(report: Record<string, Issue[]>, info: TestInfo) {
+  await info.attach("screen-issues.json", { body: JSON.stringify(report, null, 2), contentType: "application/json" });
+  for (const [label, issues] of Object.entries(report)) {
+    expect.soft(issues.map((i) => `${i.rule}: ${i.detail}`), `${label} has problems`).toEqual([]);
+  }
+}
+
+test("screen tour", async ({ app: page }, info) => {
+  test.setTimeout(150_000);
+  const { report, shot } = await tour(page);
 
   await page.goto("/");
   await expect(UI.getStarted(page)).toBeVisible();
@@ -101,8 +114,40 @@ test("screen tour", async ({ app: page }, info) => {
   await UI.tabMe(page).click();
   await shot("16-me");
 
-  await info.attach("screen-issues.json", { body: JSON.stringify(report, null, 2), contentType: "application/json" });
-  for (const [label, issues] of Object.entries(report)) {
-    expect.soft(issues.map((i) => `${i.rule}: ${i.detail}`), `${label} has problems`).toEqual([]);
-  }
+  await finish(report, info);
+});
+
+// The tour above is someone who came from 1.0 with 3 free checks. This is a new 1.1.0 customer: all AI is Pro.
+test.describe("a new customer", () => {
+  test.use({ qa: { newAccount: true } });
+  test("screen tour, new customer", async ({ app: page }, info) => {
+    test.setTimeout(150_000);
+    const { report, shot } = await tour(page);
+    await signUpAndSetup(page, { name: "Maria" }); await dismissPaywall(page);
+    await shot("20-new-today");
+    await UI.addMeal(page).click();
+    await shot("21-new-log-a-meal");
+    await page.locator("#sheet #cam").click();
+    await expect(UI.buy(page)).toBeVisible();
+    await shot("22-new-paywall-from-photo");
+    await UI.closeSheet(page).click(); await expect(UI.sheet(page)).toBeHidden();
+    await page.locator('[data-tab="coach"]').first().click();
+    await expect(page.locator(".coach-pro")).toBeVisible();
+    await shot("23-new-coach");
+    // The tour's clock is pinned to Dec 14 and the server refuses a chat from the wrong day, so send the real one.
+    await page.route("**/api/coach", async (r) => {
+      if (r.request().method() !== "POST") return r.fallback();
+      return r.continue({ postData: JSON.stringify({ ...r.request().postDataJSON(), day: new Date().toLocaleDateString("en-CA") }) });
+    });
+    await page.locator("#cmsg").fill("What should I cook tonight?"); await page.locator("#csend").click();
+    await expect(page.locator("#screen .chat").getByRole("button", { name: "See Pro" })).toBeVisible();
+    await page.locator("#cmsg").blur();
+    await shot("24-new-coach-see-pro");
+    await page.locator("#screen .chat").getByRole("button", { name: "See Pro" }).click();
+    await expect(UI.buy(page)).toBeVisible();
+    await shot("25-new-paywall-from-coach");
+    await UI.planMonthly(page).click();
+    await shot("26-new-paywall-monthly");
+    await finish(report, info);
+  });
 });

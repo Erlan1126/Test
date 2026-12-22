@@ -109,8 +109,10 @@ if (API) {
   // requests are held before they leave the phone. Anything else that would leave the phone is refused.
   const LIVE = new URL(await js("window.APP_CONFIG.api")).origin;
   const LOCAL = API.replace(/\/api$/, "");
+  let auth = ""; // the throwaway account's sign-in on the local test server
   route = async ({ requestId, request }) => {
     const u = new URL(request.url);
+    if (u.origin === LIVE) auth = Object.entries(request.headers).find(([k]) => k.toLowerCase() === "authorization")?.[1] || auth;
     if (u.origin !== LIVE) {
       if (u.hostname === "localhost" && u.protocol === "https:") return send("Fetch.continueRequest", { requestId });
       outside.push(u.hostname); return send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" });
@@ -170,6 +172,18 @@ if (API) {
   await until("Today did not open after setup", `!document.querySelector('#tabs').hidden`, 30000);
   await sleep(2000);
   shot("4-today");
+
+  // From 1.1.0 describing a meal and chatting are Pro, so give this account Pro in the stand-in store (local only).
+  stage = "make the account Pro";
+  if (!auth) fail("the app never called the test server signed in");
+  const me = async (q = "") => (await fetch(`${API}/me${q}`, { headers: { authorization: auth } })).json();
+  const who = await me();
+  await fetch("http://127.0.0.1:4010/__rc/subscribe", { method: "POST", body: JSON.stringify({ id: who.id ?? who.userId ?? who.user?.id }) });
+  if (!(await me("?refresh=1")).access?.subscribed) fail("the stand-in subscription did not take");
+  await send("Page.reload", { ignoreCache: true });
+  await sleep(1500);
+  await until("Today did not open again as Pro", `!!document.querySelector('#tabs') && !document.querySelector('#tabs').hidden`, 60000);
+  await sleep(2500);
 
   // A real touch, so Android opens the on-screen keyboard as it would for a finger.
   const tap = async (sel) => {

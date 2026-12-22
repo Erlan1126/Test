@@ -10,6 +10,9 @@ const SKIP = /log out|sign out|delete|restore purchase|manage subscription|terms
 
 function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 
+// Each seed runs as someone from 1.0 (3 free checks left) and as a new 1.1.0 customer (all AI is Pro).
+for (const who of ["from 1.0", "new"] as const) test.describe(who, () => {
+test.use({ qa: { newAccount: who === "new" } });
 for (const seed of SEEDS) {
   test(`tap bot, seed ${seed}`, async ({ app: page, problems }) => {
     test.setTimeout(STEPS * 2500 + 90_000);
@@ -42,3 +45,4 @@ for (const seed of SEEDS) {
     expect(trail.length).toBeGreaterThan(10);
   });
 }
+});
