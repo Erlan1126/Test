@@ -46,6 +46,7 @@ body{font-family:-apple-system,"Inter","Helvetica Neue",Arial,sans-serif;-webkit
 .store p{position:absolute;left:30px;right:30px;top:166px;font:500 17px/1.35 -apple-system,Inter,sans-serif;color:var(--p)}
 /* what needs Pro says so on the picture itself */
 .store .pro{position:absolute;left:30px;top:32px;height:26px;padding:0 11px;border-radius:13px;font:600 14px/26px -apple-system,Inter,sans-serif;color:var(--h);background:var(--pill);box-shadow:inset 0 0 0 1px var(--pill-e)}
+.store p{text-wrap:balance}.store h1.one+p{top:124px}
 .store .dev{position:absolute;left:50%;top:262px;width:348px;height:754px;transform:translateX(-50%);border-radius:52px;padding:9px;background:#1b1918;box-shadow:0 30px 60px rgba(20,30,50,.28),0 0 0 1px rgba(255,255,255,.25) inset}
 .store .dev img{width:100%;height:100%;border-radius:44px;object-fit:cover;object-position:top;display:block}
 .store .isl{position:absolute;left:50%;top:20px;width:96px;height:28px;border-radius:14px;background:#000;transform:translateX(-50%)}
@@ -134,8 +135,8 @@ function reveal(f){
   return `<div class="frame"><img class="shot" src="_p/today-after-${scheme}.png"></div>`;
 }
 const ST=[
- ['Protein made simple on GLP-1','A calm daily ring that fits a smaller appetite.','1-today'],
- ['Snap a meal, see the protein','Each food estimated, with honest ranges you can adjust.','2-photo',1],
+ ['Protein made simple on a GLP-1','A calm daily ring that fits a smaller appetite.','1-today'],
+ ['Snap a meal, get a protein estimate','A range for each meal, and you can adjust it.','2-photo',1],
  ['An AI coach that knows your week','Ask what to eat, or just tell it what you had.','3-coach',1],
  ['Reminders that follow your dose','Shot day, the night before, and each step-up.','4-stepup'],
  ['Progress you can see','Weight, protein streaks and goal days, in one place.','5-progress'],
@@ -143,7 +144,7 @@ const ST=[
 function store(n){
   const [h1,p,img,pro]=ST[n];
   return `<div class="store" style="${scheme==='dark'?'--h:#F4EEE8;--p:#D9D1C7;--pill:rgba(255,255,255,.10);--pill-e:rgba(255,255,255,.22)':'--h:#1F1A17;--p:#3A332E;--pill:rgba(255,255,255,.42);--pill-e:rgba(255,255,255,.60)'}">${scene(440,956,{hz:.275,sunX:.5,sunY:.25,sunR:18,hill:false,clouds:false,col:false})}
-   ${pro?'<div class="pro">Part of Sately Pro</div>':''}<h1>${h1}</h1><p>${p}</p><div class="dev"><img src="_st/${img}-${scheme}.png"><div class="isl"></div></div></div>`;
+   ${pro?'<div class="pro">Part of Sately Pro</div>':''}<h1${h1.length<24?' class="one"':''}>${h1}</h1><p>${p}</p><div class="dev"><img src="_st/${img}-${scheme}.png"><div class="isl"></div></div></div>`;
 }
 const v=q.get('view');
 document.getElementById('root').innerHTML= v==='widget'?widgets(): v==='reveal'?reveal(+q.get('f')): store(+q.get('n'));
