@@ -11,12 +11,13 @@ test.use({ qa: { intro: true } });
 // screen are both visible.
 async function watch(page: Page) {
   await page.addInitScript(() => {
-    const w = window as any; w.__rv = { removed: -1, both: 0, frames: 0, sawIntro: false };
+    const w = window as any; w.__rv = { start: -1, removed: -1, both: 0, frames: 0, sawIntro: false };
     const tick = () => {
       const el = document.getElementById("intro");
       const main = document.querySelector("main");
       if (el) {
         w.__rv.sawIntro = true;
+        if (w.__rv.start < 0) w.__rv.start = performance.now(); // first frame with the reveal
         // Since the Dec 16 reveal (sheet 22b) the scene crossfades into the first screen, so the screen shows
         // through the fading overlay. The rule stays: the centred icon or name never shows while it does.
         const on = (sel: string) => { const n = el.querySelector(sel) as Element | null; return !!n && +getComputedStyle(n).opacity > 0.05; };
@@ -33,7 +34,7 @@ async function watch(page: Page) {
     }).observe(document, { childList: true, subtree: true });
   });
 }
-const rv = (page: Page) => page.evaluate(() => (window as any).__rv as { removed: number; both: number; frames: number; sawIntro: boolean });
+const rv = (page: Page) => page.evaluate(() => (window as any).__rv as { start: number; removed: number; both: number; frames: number; sawIntro: boolean });
 const welcome = (page: Page) => page.getByRole("button", { name: /get started|create account|sign up/i }).first();
 
 test("first launch shows the reveal once, then the welcome screen; the next launch only fades in", async ({ app: page }) => {
@@ -46,8 +47,8 @@ test("first launch shows the reveal once, then the welcome screen; the next laun
   await expect(intro.locator(".intro-wm"), "the wordmark").toHaveCount(1);
   await expect(intro).toHaveCount(0, { timeout: 4000 });
   const r = await rv(page);
-  expect(r.removed, "the reveal ends on its own (about 2.1 s, fallback 2.18 s)").toBeGreaterThan(1800);
-  expect(r.removed).toBeLessThan(2700);
+  expect(r.removed - r.start, "the reveal ends on its own (about 2.1 s, fallback 2.18 s)").toBeGreaterThan(1800);
+  expect(r.removed - r.start).toBeLessThan(2700);
   expect(r.both, "frames with the centred logo and the welcome screen both visible").toBe(0);
   await expect(welcome(page), "the welcome screen is usable after the reveal").toBeVisible();
   await expect.poll(() => page.locator("main").evaluate((m) => +getComputedStyle(m).opacity)).toBeGreaterThan(0.99);
@@ -69,7 +70,7 @@ test("a tap during the reveal skips it within 0.2 s, and the welcome screen take
   await expect(page.locator("#intro")).toHaveCount(0, { timeout: 1500 });
   const r = await rv(page);
   expect(r.removed - tapAt, "ms from tap to the reveal leaving").toBeLessThan(450);
-  expect(r.removed, "it left early, not at its normal end").toBeLessThan(1100);
+  expect(r.removed - r.start, "it left early, not at its normal end").toBeLessThan(1100);
   expect(r.both).toBe(0);
   await expect(welcome(page)).toBeVisible();
 });
@@ -109,7 +110,10 @@ test.describe("Reduce Motion", () => {
     }
     await expect(intro).toHaveCount(0, { timeout: 2000 });
     const r = await rv(page);
-    expect(r.removed, "ms until the reveal is gone under Reduce Motion (spec: 0.55 s)").toBeLessThan(800);
+    // Counted from the first frame that shows it, not from navigation: page load on a busy runner is not the reveal
+    // (PR 147 read 880 ms that way).
+    expect(r.start, "the reveal was seen").toBeGreaterThanOrEqual(0);
+    expect(r.removed - r.start, "ms on screen under Reduce Motion (spec: 0.55 s)").toBeLessThan(800);
     expect(r.both).toBe(0);
     await expect(welcome(page)).toBeVisible();
   });
@@ -122,7 +126,7 @@ test("no network on first launch: the reveal keeps its timing and never sticks",
   await expect(page.locator("#intro")).toHaveCount(1);
   await expect(page.locator("#intro")).toHaveCount(0, { timeout: 4000 });
   const r = await rv(page);
-  expect(r.removed).toBeLessThan(2700);
+  expect(r.removed - r.start).toBeLessThan(2700);
   expect(r.both).toBe(0);
   await expect(welcome(page)).toBeVisible();
 });
