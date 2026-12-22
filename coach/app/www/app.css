@@ -2528,3 +2528,7 @@ html.sea-on .panel:has(>.consent-group),html.tab-art .panel:has(>.consent-group)
 .limit-why button.link{text-align:left}
 html[data-big-type] .pro-strip{flex-direction:column;align-items:stretch}
 html[data-big-type] .pro-strip button{font-size:min(.88rem,30px)}
+/* (75) Thumb targets in Coach: at least 44 pt (QA, Dec 22). The text box grows by 2 px above and below its line and takes the same
+   back as margin, so the message box itself keeps its height and look. */
+.bubble .retry{min-height:44px}
+.composer textarea{min-height:44px;padding:11px 0;margin:-2px 0;max-height:130px}

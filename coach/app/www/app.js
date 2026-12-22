@@ -1482,7 +1482,7 @@ async function coach() {
       });
       coachSize.observe(cmp);
     }
-    const sync = () => { const has = box.value.trim().length > 0; sendB.hidden = !has; micB.hidden = has; sendB.disabled = coachBusy; box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 5 * 22 + 16) + "px"; };
+    const sync = () => { const has = box.value.trim().length > 0; sendB.hidden = !has; micB.hidden = has; sendB.disabled = coachBusy; box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 5 * 22 + 20) + "px"; };
     box.value = state.chatDraft || ""; sync();
     box.oninput = () => { state.chatDraft = box.value; sync(); };
     box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#cmp").requestSubmit(); } };
