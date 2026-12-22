@@ -1,0 +1,77 @@
+name: Sately iPhone pictures
+# Pictures for Alejandro without his Mac: the real app shell in Apple's iPhone Simulator on a GitHub Mac, light and dark.
+# Local test server, made-up person, stand-in App Store. No TestFlight build, nothing live is touched.
+# The pictures are printed into the log as base64 (artifacts can't be opened from the project's containers).
+# Runs only when this file or its script changes, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-2de2bd]
+    paths: [".github/sately-pictures/**", ".github/workflows/sately-pictures.yml"]
+concurrency: { group: "sately-pictures-${{ github.ref }}", cancel-in-progress: true }
+permissions:
+  contents: read
+jobs:
+  pictures:
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      TZ: America/New_York
+      QA_DATABASE_URL: postgres://postgres@127.0.0.1:5432/sately_qa
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Local Postgres (throwaway)
+        run: |
+          sudo systemsetup -settimezone America/New_York >/dev/null 2>&1 || true
+          brew install postgresql@16 >/dev/null
+          PG=$(brew --prefix postgresql@16)/bin
+          echo "$PG" >> "$GITHUB_PATH"
+          $PG/initdb -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
+          $PG/pg_ctl -D "$RUNNER_TEMP/pg" -o "-p 5432 -k $RUNNER_TEMP" -l "$RUNNER_TEMP/pg.log" start
+          sleep 2; $PG/createdb -h 127.0.0.1 -U postgres sately_qa
+      - name: Install
+        run: |
+          (cd coach/server && npm ci --no-audit --no-fund)
+          (cd coach/qa && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund)
+          (cd coach/app && npm ci --no-audit --no-fund)
+      - name: Start the stand-ins and the local server
+        working-directory: coach/qa
+        run: |
+          QA_INJECT_SHIM=1 nohup node harness/stubs.mjs > "$RUNNER_TEMP/stubs.log" 2>&1 &
+          nohup node harness/server.mjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 120); do curl -sf -o /dev/null http://127.0.0.1:3100/privacy && break; sleep 3; done
+          curl -sf -o /dev/null http://127.0.0.1:3100/privacy || { tail -50 "$RUNNER_TEMP/server.log"; exit 1; }
+      - name: Build the app for the Simulator (test copy, loads the screens from this computer)
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          [ -n "$XC" ] && sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          cd coach/app
+          python3 - <<'CFG'
+          import json
+          p = "capacitor.config.json"; c = json.load(open(p)); c["server"] = {"url": "http://localhost:5174", "cleartext": True}
+          json.dump(c, open(p, "w"), indent=2)
+          CFG
+          npx cap sync ios
+          PL=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" $PL 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" $PL 2>/dev/null || true
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|BUILD (SUCCEEDED|FAILED)" | head -40
+          git checkout -- .
+          test -d "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
+      - name: Take the pictures
+        timeout-minutes: 20
+        run: node .github/sately-pictures/take.mjs "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app" "$RUNNER_TEMP/pictures"
+      - name: Print the pictures into the log
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/pictures" 2>/dev/null || exit 0
+          for f in *.jpg; do [ -f "$f" ] || continue; echo "==PNG ${f%.jpg} BEGIN=="; base64 -i "$f" | tr -d '\n'; echo; echo "==PNG END=="; done
+      - name: Logs
+        if: failure()
+        run: tail -40 "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/stubs.log" "$RUNNER_TEMP/xcodebuild.log" || true
