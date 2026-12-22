@@ -4,6 +4,7 @@
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand.ts";
 import { landingCss } from "./landing-css.ts";
+import { ProteinList } from "./protein-list.tsx";
 
 export const metadata: Metadata = {
   title: `${BRAND}: the GLP-1 AI meal coach`,
@@ -34,8 +35,8 @@ const SRC = new Set(["ig", "tiktok", "fb", "youtube"]);
 
 function Join({ source, state }: { source: string; state: State }) {
   if (state.preorder) return <p><a className="btn" href={state.preorder}>Pre-order on the App Store</a></p>;
-  if (state.joined === "new") return <p className="note" role="status">You&apos;re on the list. We&apos;ll email you once, the day {BRAND} launches.</p>;
-  if (state.joined === "already") return <p className="note" role="status">You&apos;re already on the list. We&apos;ll email you the day {BRAND} launches.</p>;
+  if (state.joined === "new") return <p className="note" role="status">You&apos;re on the list. We&apos;ll email you once, the day {BRAND} launches. Your free protein list is below.</p>;
+  if (state.joined === "already") return <p className="note" role="status">You&apos;re already on the list. We&apos;ll email you the day {BRAND} launches. Your free protein list is below.</p>;
   return (
     <>
       {state.err && <p className="note err" role="alert">{ERRORS[state.err] ?? ERRORS.down}</p>}
@@ -47,7 +48,7 @@ function Join({ source, state }: { source: string; state: State }) {
         <label className="hp" aria-hidden="true">Company<input type="text" name="company" tabIndex={-1} autoComplete="off" /></label>
         <button className="btn" type="submit">Join the waitlist</button>
       </form>
-      <p className="fine">One email when {BRAND} launches.</p>
+      <p className="fine">Get our free list of 30 easy protein foods right away, then one email when {BRAND} launches.</p>
     </>
   );
 }
@@ -66,7 +67,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           {!state.preorder && <a className="hlink" href="#join">Join the waitlist</a>}
         </header>
 
-        <div className="hero" id="join">
+        <div className={state.joined ? "hero joined" : "hero"} id="join">
           <div>
             <span className="when">{state.preorder ? "Pre-order now. Out on iPhone January 12, 2027" : "Coming to iPhone, January 2027"}</span>
             <h1>Eat enough protein <em>while losing weight.</em></h1>
@@ -76,6 +77,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <img className="phone" src="/landing/today-phone.webp" width={724} height={1498}
             alt={`${BRAND} Today screen: 52 of 110 g protein, a How do you feel today check-in and meals`} />
         </div>
+
+        {state.joined && <ProteinList />}
 
         <section>
           <h2>A little help throughout your week</h2>
