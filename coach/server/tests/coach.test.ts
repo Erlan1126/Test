@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import Anthropic from "@anthropic-ai/sdk";
 import assert from "node:assert/strict";
-import { coachPlan, daysSince, saneMeal } from "../lib/plan.ts";
+import { coachPlan, daysSince, saneMeal, weekdayName } from "../lib/plan.ts";
 import { safeText, screen } from "../lib/safety.ts";
-import { mondayOf, PrefsInput } from "../lib/coach.ts";
+import { emptyWeek, mondayOf, PrefsInput } from "../lib/coach.ts";
 
 test("days since last shot", () => {
   assert.equal(daysSince("2026-12-10", "2026-12-12"), 2);
@@ -44,6 +44,19 @@ test("coach memory input is bounded", () => {
   assert.ok(!PrefsInput.safeParse({ likes: Array(13).fill("x") }).success);
   assert.ok(!PrefsInput.safeParse({ notes: "x".repeat(301) }).success);
   assert.ok(!PrefsInput.safeParse({ avoid: ["y".repeat(41)] }).success);
+});
+
+test("the AI is given each day's weekday name, never a bare date", async () => {
+  // Found on a real iPhone Dec 22: the Monday note called Wednesday Dec 16 "Tuesday".
+  assert.equal(weekdayName("2026-12-16"), "Wednesday");
+  assert.equal(weekdayName("2028-02-29"), "Tuesday");
+  const days = emptyWeek("2026-12-21");
+  assert.deepEqual(Object.entries(days).map(([d, v]) => `${v.weekday} ${d}`), ["Monday 2026-12-14", "Tuesday 2026-12-15",
+    "Wednesday 2026-12-16", "Thursday 2026-12-17", "Friday 2026-12-18", "Saturday 2026-12-19", "Sunday 2026-12-20"]);
+  const { notePrompt, weekText } = await import("../lib/ai.ts");
+  assert.match(notePrompt({ days }, null), /"2026-12-16":\{"weekday":"Wednesday"/);
+  assert.match(weekText([{ day: "2026-12-16", protein_g: 96, meals: 3 }]), /Wednesday 2026-12-16 96 g\/3/);
+  assert.equal(weekText([]), "");
 });
 
 test("week starts on Monday (UTC)", () => {
@@ -93,6 +106,10 @@ test("an AI provider outage becomes the short-break 503, not a crash or a connec
   assert.equal(providerDown(new Anthropic.APIConnectionTimeoutError()), true);
   assert.equal(providerDown(new Anthropic.APIConnectionError({ message: "offline" })), true);
   assert.equal(providerDown(new Anthropic.BadRequestError(400, {}, "bad", h)), false);
+  // No AI credit left (402) or the Console spend limit reached (400) is an outage for the person too, not their connection.
+  assert.equal(providerDown(new Anthropic.APIError(402, {}, "billing", h)), true);
+  assert.equal(providerDown(new Anthropic.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: "You have reached your specified API usage limits." } }, undefined, h)), true);
+  assert.equal(providerDown(new Anthropic.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } }, undefined, h)), true);
   assert.equal(providerDown(new Error("our bug")), false);
 });
 

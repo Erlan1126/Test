@@ -39,3 +39,9 @@ export function saneMeal(m: { protein_g: number; fiber_g: number; calories: numb
   lo = Math.min(lo, protein); hi = Math.max(hi, protein);
   return { protein_g: protein, fiber_g: fiber, calories, protein_low: lo, protein_high: hi };
 }
+
+/** Pure: the weekday name of a YYYY-MM-DD day ("Wednesday"), the same on any server time zone. The AI is always
+ * given this name: left to work it out from a bare date, it called Wednesday Dec 16 "Tuesday". */
+export function weekdayName(day: string): string {
+  return new Date(day + "T00:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+}
