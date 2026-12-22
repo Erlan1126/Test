@@ -56,24 +56,26 @@ test("backups: sealed file opens with the key, fails without it or if changed", 
 
 test("AI cost estimate", () => {
   assert.equal(costUsd("claude-opus-5-5", 1_000_000, 0), 4);
+  assert.equal(costUsd("claude-opus-5-6", 0, 1_000_000), 20);
   assert.equal(costUsd("claude-haiku-5-5", 0, 1_000_000), 0.5);
 });
 
-test("AI spend caps: daily $15 and monthly $180 by default, both from env", () => {
+test("AI spend caps for free use: $15 a day and 80% of $180 a month by default, both from env", () => {
   const saved = { d: process.env.AI_DAILY_BUDGET_USD, m: process.env.AI_MONTHLY_BUDGET_USD };
   try {
     delete process.env.AI_DAILY_BUDGET_USD; delete process.env.AI_MONTHLY_BUDGET_USD;
     assert.equal(overBudget(0, 0), null);
-    assert.equal(overBudget(14.99, 179.99), null);
+    assert.equal(overBudget(14.99, 143.99), null);
     assert.equal(overBudget(15, 20), "daily");
-    assert.equal(overBudget(3, 180), "monthly"); // a quiet day still stops once the month is spent
+    assert.equal(overBudget(3, 144), "monthly"); // a quiet day still stops once the free share of the month is spent
     assert.equal(overBudget(20, 200), "daily"); // daily wins when both are reached
     // Launch week: a raised daily cap can't lift the month past the credits.
     process.env.AI_DAILY_BUDGET_USD = "25";
     assert.equal(overBudget(20, 100), null);
-    assert.equal(overBudget(20, 180), "monthly");
-    process.env.AI_MONTHLY_BUDGET_USD = "190";
-    assert.equal(overBudget(20, 185), null);
+    assert.equal(overBudget(20, 144), "monthly");
+    process.env.AI_MONTHLY_BUDGET_USD = "500";
+    assert.equal(overBudget(20, 399), null);
+    assert.equal(overBudget(20, 400), "monthly"); // the last $100 is kept for people who pay
     assert.equal(overBudget(25, 0), "daily");
   } finally {
     if (saved.d === undefined) delete process.env.AI_DAILY_BUDGET_USD; else process.env.AI_DAILY_BUDGET_USD = saved.d;

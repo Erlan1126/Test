@@ -6,33 +6,43 @@ import { saneMeal, type CoachPlan } from "./plan.ts";
 
 // AI_MODEL lets us switch models without a code change once the coach evaluation (eval/) shows another one
 // holds quality. Default stays the most accurate model.
-export const MODEL = process.env.AI_MODEL || "claude-opus-5-5";
+export const MODEL = process.env.AI_MODEL || "claude-opus-5-6";
 
 // US dollars per million tokens (input, output). Used only to estimate spend for limits and alerts.
 const PRICE: Record<string, [number, number]> = {
-  "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5],
+  "claude-opus-5-6": [4, 20], "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5],
 };
 export const costUsd = (model: string, inTok: number, outTok: number) => {
   const [i, o] = PRICE[model] ?? [4, 20];
   return (inTok * i + outTok * o) / 1e6;
 };
 
-// Spend guards: past these many dollars of AI in one UTC day, or in one UTC calendar month, the AI pauses for
-// everyone, so a bug, abuse or a busy launch week can't run up a bill. The monthly cap keeps the total inside the
-// $200/month of included API credits even when the daily cap is raised (30 x $15 would be $450).
+// Spend guards: past these many dollars of AI in one UTC day, or near the monthly limit, the AI pauses for people
+// who don't pay, so a bug, abuse or a busy launch week can't run up a bill. Paying users are never paused here (his
+// decision, Dec 21 2026); each of them is still held to AI_CALLS_PER_USER_DAY. Anthropic stops every request at the
+// account's own credit balance and monthly spend limit, so free use ends at 80% of the monthly limit and the rest is
+// kept for people who pay. Set AI_MONTHLY_BUDGET_USD no higher than what the Anthropic account can really spend.
 export const DAILY_BUDGET = () => Number(process.env.AI_DAILY_BUDGET_USD || 15);
 export const MONTHLY_BUDGET = () => Number(process.env.AI_MONTHLY_BUDGET_USD || 180);
 async function spentSince(unit: "day" | "month"): Promise<number> {
   const [r] = await q<{ usd: number }>(`select coalesce(sum(cost_usd), 0)::float as usd from ai_calls where created_at >= date_trunc('${unit}', now() at time zone 'utc') at time zone 'utc'`);
   return r?.usd ?? 0;
 }
+export const FREE_SHARE = 0.8;
 export const spentToday = () => spentSince("day");
 export const spentThisMonth = () => spentSince("month");
-/** Which cap, if any, a spend has reached. Pure, so the rule is unit-tested without a database. */
+/** Which free-use cap, if any, a spend has reached. Pure, so the rule is unit-tested without a database. */
 export function overBudget(day: number, month: number): "daily" | "monthly" | null {
   if (day >= DAILY_BUDGET()) return "daily";
-  if (month >= MONTHLY_BUDGET()) return "monthly";
+  if (month >= FREE_SHARE * MONTHLY_BUDGET()) return "monthly";
   return null;
+}
+
+/** Does this person pay, run the free trial, or review the app for Apple? Read only once a cap is reached; access() has just refreshed it. */
+async function isPaying(userId: string | undefined): Promise<boolean> {
+  if (!userId) return false; // the weekly evaluation and other jobs with no person behind them
+  const [u] = await q<{ paying: boolean }>("select (subscription_status = 'active' or review_access) as paying from users where id = $1", [userId]);
+  return u?.paying ?? false;
 }
 
 const BREAK = "The coach is taking a short break. Please try again in a little while.";
@@ -44,13 +54,24 @@ export function providerDown(e: unknown): boolean {
   return false;
 }
 
-/** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
+/** Opus 5.6 can end a structured answer with a normal 200 that never matched the schema: it must not be parsed. */
+export const schemaFailed = (res: Pick<Anthropic.Message, "stop_reason">) => String(res.stop_reason) === "schema_enforcement_failed";
+
+/** One AI request, sent a second time if the answer never matched the schema. A slow first try is not repeated,
+ * so the request stays inside the 60 s function limit. */
 async function call(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
+  const t0 = Date.now();
+  const res = await callOnce(kind, userId, params);
+  return schemaFailed(res) && Date.now() - t0 < 8_000 ? callOnce(kind, userId, params) : res;
+}
+
+/** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
+async function callOnce(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
   // The local eval script (scripts/eval.ts) has no database; everywhere else the cap always applies.
   if (process.env.SATELY_EVAL_LOCAL !== "1") {
     const over = overBudget(await spentToday(), await spentThisMonth());
-    if (over) {
-      console.error(`AI ${over} budget reached ($${over === "daily" ? DAILY_BUDGET() : MONTHLY_BUDGET()}); refusing ${kind}`);
+    if (over && !(await isPaying(userId))) {
+      console.error(`AI ${over} budget reached ($${over === "daily" ? DAILY_BUDGET() : FREE_SHARE * MONTHLY_BUDGET()}); refusing ${kind}`);
       throw new HttpError(503, BREAK);
     }
   }
@@ -59,7 +80,7 @@ async function call(kind: string, userId: string | undefined, params: Anthropic.
   try {
     const res = await claude().messages.create(params);
     const inTok = res.usage?.input_tokens ?? 0, outTok = res.usage?.output_tokens ?? 0;
-    await record(kind, userId, model, inTok, outTok, Date.now() - t0, res.stop_reason === "refusal" ? "refusal" : "");
+    await record(kind, userId, model, inTok, outTok, Date.now() - t0, res.stop_reason === "refusal" ? "refusal" : schemaFailed(res) ? "schema_enforcement_failed" : "");
     return res;
   } catch (e) {
     await record(kind, userId, model, 0, 0, Date.now() - t0, e instanceof Error ? e.constructor.name + ": " + e.message : "error");
@@ -92,6 +113,7 @@ export const REFUSED = "I can't read that one. Try a photo of just the food, or 
 
 export function json<T>(res: Anthropic.Message): T {
   if (res.stop_reason === "refusal") throw new HttpError(422, REFUSED, "ai_refused");
+  if (schemaFailed(res)) throw new HttpError(503, BREAK);
   const block = res.content.find((b) => b.type === "text");
   if (!block || block.type !== "text") throw new Error("No text in AI response.");
   return JSON.parse(block.text) as T;

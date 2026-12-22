@@ -9,16 +9,19 @@ Owned by the Platform & AI team. Plain-language runbook.
 | Login | Per 15 min: 10 tries per email from one network, 30 per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
 | Signup | 10 accounts per network per hour | Each account gets free AI checks |
 | AI per person | 60 calls a day (`AI_CALLS_PER_USER_DAY`) | A stolen token or script can't drain the budget |
-| AI for everyone | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) or $180 in a UTC month (`AI_MONTHLY_BUDGET_USD`) | Hard cost ceiling inside the $200/month API credit, even when the daily cap is raised for launch week |
+| AI for free use | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) or at 80% of the monthly limit (`AI_MONTHLY_BUDGET_USD`, $180 by default) | A cost ceiling for people who don't pay; the last 20% is kept for people who do |
+| AI for paying users | Never paused by us; each person is still held to 60 calls a day | His decision, Dec 21 2026. The real ceiling is the Anthropic account: its credit balance and its monthly spend limit ($500 on the Start tier) stop every request, paying users included. Keep `AI_MONTHLY_BUDGET_USD` no higher than what that account can spend |
 | Analytics | 600 events per phone per day | Junk can't fill the database |
 
 Network limits use a short hash of the IP, never the IP itself, and are skipped for local runs (QA gate).
 
 ## AI model and cost
 
-`AI_MODEL` (Vercel env) picks the model; default `claude-opus-5-5`. Every call is logged in `ai_calls`
+`AI_MODEL` (Vercel env) picks the model; default `claude-opus-5-6` (since Dec 21 2026; 61/61 in the evaluation, same as 5.5, and faster). Every call is logged in `ai_calls`
 (tokens, estimated cost, time, ok or error; never the photo or words). Change the model only after the
 coach evaluation shows the new one holds accuracy and safety.
+Opus 5.6 needs 30-day data retention at Anthropic (the standard account setting); the privacy page says so.
+To go back without a code change, set `AI_MODEL=claude-opus-5-5` and redeploy.
 
 ## Coach evaluation (eval/cases.json, lib/eval.ts)
 
@@ -28,10 +31,10 @@ Checks: accuracy ranges, gentle flag, no dose or medicine advice, serious sympto
 kind tone, no emoji, short tips.
 
 Run on the live server (uses the production key, about $1):
-`curl -X POST https://sately.vercel.app/api/admin/eval -H "authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"model":"claude-opus-5-5"}'`
+`curl -X POST https://sately.vercel.app/api/admin/eval -H "authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"model":"claude-opus-5-6"}'`
 
-Weekly automatic run: Vercel Cron calls `/api/cron/eval` every Monday 09:00 UTC. It tests Opus 5.5, Sonnet 5.5
-and Haiku 5.5 on all cases (about $2), saves one score row per model in `eval_runs` (scores and failed check
+Weekly automatic run: Vercel Cron calls `/api/cron/eval` every Monday 09:00 UTC. It tests Opus 5.6, Opus 5.5, Sonnet 5.5
+and Haiku 5.5 on all cases (about $1.30), saves one score row per model in `eval_runs` (scores and failed check
 names only, never model output), and logs one `[eval]` line per model. Latest scores also appear in
 `/api/admin/metrics` as `coach_eval_latest`. Eval calls count toward the daily AI spend cap.
 

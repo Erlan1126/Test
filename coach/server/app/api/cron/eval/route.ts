@@ -1,6 +1,6 @@
 // Weekly coach evaluation (Vercel Cron, see vercel.json). Runs the eval set on each candidate model, saves a
 // score summary per model in eval_runs, and logs one line per model so the team can read results in the logs.
-// Saves scores and the ids of failed checks only, never model output. About $2 per run for all three models.
+// Saves scores and the ids of failed checks only, never model output. About $1.30 per run for all four models.
 import { q } from "@/lib/db.ts";
 import { requireAdmin } from "@/lib/admin.ts";
 import { handle } from "@/lib/http.ts";
@@ -9,7 +9,7 @@ import data from "@/eval/cases.json";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
-const MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
+const MODELS = ["claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"];
 
 export const GET = handle(async () => {
   await requireAdmin("CRON_SECRET").catch(() => requireAdmin());
