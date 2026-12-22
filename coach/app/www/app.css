@@ -2528,3 +2528,15 @@ html.sea-on .panel:has(>.consent-group),html.tab-art .panel:has(>.consent-group)
 .limit-why button.link{text-align:left}
 html[data-big-type] .pro-strip{flex-direction:column;align-items:stretch}
 html[data-big-type] .pro-strip button{font-size:min(.88rem,30px)}
+
+/* 74 (Design, Dec 22). Today's own sky colour is back. Section 65 put a sheet of water colour behind the pinned sky so it
+   can dissolve on scroll, but Today's gradient is painted on the body, under that sheet, so the sky read flat grey-blue by
+   day and flat navy at night. The gradient now sits on top of the water sheet, stops at the horizon and fades with the sky. */
+#scene-sea::after{content:"";position:absolute;left:0;right:0;top:calc(-1 * var(--hz,0px));height:var(--hz,0px);background:linear-gradient(180deg,var(--sk1) 0,var(--sk2) 290px,var(--sk3) 480px);transition:opacity .28s linear}
+html.scrolled #scene-sea::after{opacity:0}
+@media (prefers-reduced-motion:reduce){#scene-sea::after{transition:none}}
+
+/* (75) Thumb targets in Coach: at least 44 pt (QA, Dec 22). The text box grows by 2 px above and below its line and takes the same
+   back as margin, so the message box itself keeps its height and look. */
+.bubble .retry{min-height:44px}
+.composer textarea{min-height:44px;padding:11px 0;margin:-2px 0;max-height:130px}

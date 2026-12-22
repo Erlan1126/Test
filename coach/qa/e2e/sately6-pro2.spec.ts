@@ -40,6 +40,11 @@ test.describe("a new person in 1.1.0", () => {
     await expect(note).toContainText(/logging stays free/i);
     await expect(page.locator("#sheet")).toBeHidden();
     expect((await aiRequests()).filter((q: any) => JSON.stringify(q).includes("my cousin tonight"))).toHaveLength(0);
+    // Thumb targets are at least 44 pt; the message box keeps its own height (62 pt).
+    const h = async (sel: any) => Math.round((await sel.boundingBox())!.height);
+    expect(await h(note.getByRole("button", { name: "See Pro" }))).toBeGreaterThanOrEqual(44);
+    expect(await h(page.locator("#cmsg"))).toBeGreaterThanOrEqual(44);
+    expect(await h(page.locator(".composer"))).toBe(62);
     await note.getByRole("button", { name: "See Pro" }).click();
     await expect(UI.buy(page)).toBeVisible();
   });

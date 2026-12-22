@@ -1,6 +1,7 @@
 // LOCAL ONLY (Design: raw screens for the App Store frames). Never commit here.
 import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
 import { UI } from "./ui";
+import pg from "pg";
 const DIR = process.env.QA_SHOT_DIR!;
 const TODAY = "2026-12-14";
 const dayOffset = (n: number) => { const d = new Date(`${TODAY}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
@@ -30,6 +31,9 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
     }
     await api("/api/meals", { day: TODAY, quick: { name: "Two eggs and toast", protein_g: 18, fiber_g: 3, calories: 320 } });
     await api("/api/meals", { day: TODAY, quick: { name: "Turkey and avocado wrap", protein_g: 31, fiber_g: 7, calories: 480 } });
+    // the server stamps meals with the real clock: put today's two at breakfast and lunch
+    const db = new pg.Client({ connectionString: process.env.QA_DATABASE_URL }); await db.connect();
+    for (const [n, t] of [["Two eggs and toast", "08:10"], ["Turkey and avocado wrap", "12:20"]]) await db.query("update meals set created_at = $1 where day = $2 and name = $3", [`${TODAY}T${t}:00-05:00`, TODAY, n]);
     await api("/api/logs", { kind: "water", day: TODAY, amount: 40 });
     await api("/api/logs", { kind: "weight", day: TODAY, amount: 199.2 });
     await page.reload(); await expect(UI.mealsList(page)).toContainText(/wrap/i);
@@ -43,7 +47,7 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
     // coach
     await page.locator("#tabs").getByRole("button", { name: /^(ai )?coach$/i }).click(); await expect(page.locator("#cmsg")).toBeVisible();
     const say = async (t: string) => { await page.locator("#cmsg").fill(t); await page.locator("#csend").click(); if (await page.locator("#sheet #aiyes").waitFor({ state: "visible", timeout: 800 }).then(() => true, () => false)) await page.locator("#sheet #aiyes").click(); await page.waitForTimeout(1500); };
-    const answers = [{ reply: "You have about 23 g protein to go. Cottage cheese with berries covers most of it, about 20 g, and it's cool and easy on the stomach tonight.", meal: null },
+    const answers = [{ reply: "You have about 61 g protein to go. Grilled chicken or salmon is about 35 g, and a cup of cottage cheese later adds about 25 g. Small portions are fine.", meal: null },
       { reply: "Good to know. On days 2 and 3 after your shot, smaller plates usually sit better. Want three gentle ideas for tomorrow?", meal: null }];
     await page.route("**/api/coach", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answers.shift()) }));
     await say("What should I have for dinner?"); await say("I get full fast after my shot");
@@ -53,7 +57,10 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
     await UI.logShot(page).click(); await UI.sheet(page).locator(`.nu-doses button[data-mg="5"]`).click(); await UI.sheet(page).locator("#save").click();
     await expect(UI.sheet(page).getByRole("heading")).toHaveText(/your reminders follow your new dose/i); await shot("4-stepup");
     await UI.sheet(page).getByRole("button", { name: /save reminders/i }).click(); await page.waitForTimeout(4500);
+    // no brand names on store pictures: the app offers brands or "Compounded tirzepatide", so the generic name is set in the db (after the step-up: the dose buttons follow the brand)
+    await db.query("update users set medication = 'Tirzepatide' where medication = 'Zepbound'");
+    await db.end(); await page.reload(); await expect(UI.mealsList(page)).toContainText(/wrap/i);
     await UI.tabProgress(page).click(); await page.waitForLoadState("networkidle"); await shot("5-progress");
-    await page.locator("#doc").click(); await expect(UI.sheet(page).getByRole("heading")).toHaveText(/summary for your doctor/i); await shot("6-doctor");
+    await page.locator("#doc").click(); await expect(UI.sheet(page).getByRole("heading", { level: 1 })).toHaveText(/summary for your doctor/i); await shot("6-doctor");
   });
 });
