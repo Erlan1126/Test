@@ -916,6 +916,7 @@ function openSheet(html, closeLabel = "Close", opts = {}) {
   if (typeof ResizeObserver === "function") { sheetSize = new ResizeObserver(dock); sheetSize.observe(panel); } else dock();
   s.onclick = (e) => { if (e.target === s || e.target.closest("[data-close]")) closeSheet(); };
   fitSheet();
+  panel.addEventListener("scroll", () => panel.classList.toggle("scrolled", panel.scrollTop > 4), { passive: true }); // the top bar turns solid (app.css 76)
   panel.addEventListener("focusin", (e) => { if (e.target.matches("input, textarea, select")) setTimeout(() => { if (document.documentElement.classList.contains("kb-sheet")) e.target.scrollIntoView({ block: "nearest" }); }, 320); });
   setTimeout(() => { if (!s.hidden && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true }); }, 30);
   return panel;
@@ -1482,7 +1483,7 @@ async function coach() {
       });
       coachSize.observe(cmp);
     }
-    const sync = () => { const has = box.value.trim().length > 0; sendB.hidden = !has; micB.hidden = has; sendB.disabled = coachBusy; box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 5 * 22 + 20) + "px"; };
+    const sync = () => { const has = box.value.trim().length > 0; sendB.hidden = !has; micB.hidden = has; sendB.disabled = coachBusy; box.style.height = "auto"; box.style.height = Math.min(box.scrollHeight, 5 * 22 + 22) + "px"; };
     box.value = state.chatDraft || ""; sync();
     box.oninput = () => { state.chatDraft = box.value; sync(); };
     box.onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#cmp").requestSubmit(); } };

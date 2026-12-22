@@ -2536,7 +2536,21 @@ html[data-big-type] .pro-strip button{font-size:min(.88rem,30px)}
 html.scrolled #scene-sea::after{opacity:0}
 @media (prefers-reduced-motion:reduce){#scene-sea::after{transition:none}}
 
-/* (75) Thumb targets in Coach: at least 44 pt (QA, Dec 22). The text box grows by 2 px above and below its line and takes the same
-   back as margin, so the message box itself keeps its height and look. */
+/* (75) Thumb targets in Coach: at least 44 pt (QA, Dec 22). The microphone and Send are 50 px boxes (a 40 px circle and a
+   5 px clear edge), so the 44 px text box takes 3 px on each side: words and microphone share one middle line. */
 .bubble .retry{min-height:44px}
-.composer textarea{min-height:44px;padding:11px 0;margin:-2px 0;max-height:130px}
+.composer textarea{min-height:44px;padding:11px 0;margin:3px 0;max-height:132px}
+
+/* (76) A scrolled sheet's text ran under the see-through X and showed as a cut line above it (simulator pictures, Dec 22).
+   Once a sheet is scrolled its top bar turns solid, up to the sheet's edge, with a short fade below. A glass sheet eases to the
+   same solid tone at the same time, so the bar never shows as a paler band. At the top it is glass again. */
+.sheet-bar::before{content:"";position:absolute;z-index:-1;pointer-events:none;left:calc(4px - var(--gutter));right:calc(4px - var(--gutter));top:-24px;bottom:-12px;opacity:0;transition:opacity .15s linear;
+  background:linear-gradient(to bottom,var(--surface) calc(100% - 12px),color-mix(in srgb,var(--surface) 0%,transparent))}
+.panel:has(>.consent-group) .sheet-bar::before{background:linear-gradient(to bottom,var(--bg) calc(100% - 12px),color-mix(in srgb,var(--bg) 0%,transparent))}
+.panel.scrolled .sheet-bar::before{opacity:1}
+.sheet>.panel{transition:background-color .15s linear}
+html.tab-art .panel.scrolled:has(.sheet-bar):not(:has(>.consent-group)),html.sea-on .panel.scrolled:has(.sheet-bar):not(:has(>.consent-group)){background-color:var(--surface)!important;background-image:none!important}
+/* Restore and Redeem are one pair of quiet links. */
+#pw-redeem{font-size:var(--t-subhead);font-weight:400;color:var(--ink-2)}
+/* The Save tick kept the general button height (52 px) on a 44 px width, so it drew as an oval beside the round X. */
+.sheet-bar .round{min-height:44px}
