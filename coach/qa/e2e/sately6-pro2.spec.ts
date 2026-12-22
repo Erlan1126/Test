@@ -120,6 +120,10 @@ test("Pro: no Pro line on Coach and no Pro marks when logging", async ({ app: pa
 for (const height of [667, 812, 852, 874, 956]) test(`the Pro page at ${height} pt: Restore shows whole or not at all, ${height >= 852 ? "and the cancel rule reads in full above the button" : "and the cancel rule fits one line"}`, async ({ app: page }) => {
   await page.setViewportSize({ width: height === 667 ? 375 : 393, height });
   await signUpAndSetup(page); await dismissPaywall(page);
+  // The gate's own fallback letters (DejaVu) are far wider than the iPhone's, so the rule wrapped there and never would on a phone.
+  // Liberation Sans is about as wide as the iPhone's font and comes with Playwright's install.
+  await page.addStyleTag({ content: ':root{--font:"Liberation Sans"!important;--font-display:"Liberation Sans"!important}' });
+  expect(await page.evaluate(() => { const c = document.createElement("canvas").getContext("2d")!; c.font = '16px "Liberation Sans"'; return c.measureText("unless you cancel 24+ hours before.").width; }), "Liberation Sans is installed").toBeLessThan(265);
   if (height > 667) await page.addStyleTag({ content: ":root{--safe-bottom:34px!important}" }); // the Home indicator
   await page.locator("#upgrade").click();
   await expect(UI.buy(page)).toBeVisible();
