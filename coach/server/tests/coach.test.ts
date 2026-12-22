@@ -93,6 +93,10 @@ test("an AI provider outage becomes the short-break 503, not a crash or a connec
   assert.equal(providerDown(new Anthropic.APIConnectionTimeoutError()), true);
   assert.equal(providerDown(new Anthropic.APIConnectionError({ message: "offline" })), true);
   assert.equal(providerDown(new Anthropic.BadRequestError(400, {}, "bad", h)), false);
+  // No AI credit left (402) or the Console spend limit reached (400) is an outage for the person too, not their connection.
+  assert.equal(providerDown(new Anthropic.APIError(402, {}, "billing", h)), true);
+  assert.equal(providerDown(new Anthropic.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: "You have reached your specified API usage limits." } }, undefined, h)), true);
+  assert.equal(providerDown(new Anthropic.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } }, undefined, h)), true);
   assert.equal(providerDown(new Error("our bug")), false);
 });
 

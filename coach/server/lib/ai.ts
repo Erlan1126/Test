@@ -50,7 +50,12 @@ const BREAK = "The coach is taking a short break. Please try again in a little w
  * should hear the coach is on a short break, not that their internet is down or that the app crashed. */
 export function providerDown(e: unknown): boolean {
   if (e instanceof Anthropic.APIConnectionError) return true; // includes timeouts
-  if (e instanceof Anthropic.APIError) { const s = Number(e.status); return s === 429 || s === 529 || s >= 500; }
+  if (e instanceof Anthropic.APIError) {
+    const s = Number(e.status);
+    // 402: our AI credit ran out. 400 with these words: the spend limit set in the Console was reached.
+    if (s === 402 || (s === 400 && /usage limit|spend limit|credit balance/i.test(e.message))) return true;
+    return s === 429 || s === 529 || s >= 500;
+  }
   return false;
 }
 
