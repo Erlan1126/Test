@@ -44,6 +44,9 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          # Keep the downloaded build parts between runs, so Maven Central's 429 can't fail the build (it did three times in a row on Dec 22).
+          cache: gradle
+          cache-dependency-path: coach/app/android/**/*.gradle*
       - name: Compile the Android app (debug, no signing)
         working-directory: coach/app
         run: |

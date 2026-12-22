@@ -29,7 +29,14 @@ try { adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); } ca
 // The app's own pages are served from inside the app, and with QA_API the check answers its server calls itself.
 try { adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); } catch { adb("shell", "settings", "put", "global", "airplane_mode_on", "1"); }
 adb("shell", "svc", "wifi", "disable"); adb("shell", "svc", "data", "disable");
+// A person opens Sately from a Home Screen that has finished loading. Seconds after a cold boot this emulator is still
+// starting its own launcher (it even froze once, Dec 22), so wait for the launcher to have the focus first, up to 90 s.
+const front = () => { try { return (adb("shell", "dumpsys", "window").match(/mCurrentFocus=.*/) || [""])[0]; } catch { return "?"; } };
+let home = 0;
+while (home < 90 && !/launcher/i.test(front())) { await sleep(1000); home++; }
+console.log(`Home Screen ready after ${home} s (${front()})`);
 adb("shell", "am", "start", "-W", "-n", `${APP}/.MainActivity`);
+const opened = Date.now();
 let p = "";
 for (let i = 0; i < 30 && !p; i++) { await sleep(1000); p = pid(); }
 if (!p) fail("the app did not start");
@@ -42,18 +49,20 @@ for (let i = 0; i < 40 && !sock; i++) {
 }
 if (!sock) fail("the web view never opened its debug socket");
 adb("forward", "tcp:9222", `localabstract:${sock}`);
-let page;
+let page, seen = "no answer";
 // Up to 90 s: a cold-booted CI emulator can be slow to show the page (one of two runs on 5f64015 timed out at 30 s while
 // the other passed). Every 15 s the devtools socket is looked up again, in case the web view process restarted.
 for (let i = 0; i < 90 && !page; i++) {
-  try { page = (await (await fetch("http://127.0.0.1:9222/json")).json()).find((x) => x.type === "page" && x.webSocketDebuggerUrl); } catch {}
+  try { const all = await (await fetch("http://127.0.0.1:9222/json")).json(); seen = JSON.stringify(all.map((x) => [x.type, x.url])); page = all.find((x) => x.type === "page" && x.webSocketDebuggerUrl); } catch {}
   if (!page && i % 15 === 14) {
     const s2 = (adb("shell", "cat", "/proc/net/unix").match(/webview_devtools_remote_\d+/) || [])[0] || "";
     if (s2 && s2 !== sock) { sock = s2; adb("forward", "tcp:9222", `localabstract:${sock}`); }
   }
   if (!page) await sleep(1000);
 }
-if (!page) fail("no page in the web view");
+// Say why, in the log itself: is it Sately that is stuck, or the emulator around it?
+if (!page) fail(`no page in the web view (${Math.round((Date.now() - opened) / 1000)} s after opening; app process: ${p} then, ${pid() || "gone"} now; web view says: ${seen}; in front: ${front()})\n${adb("logcat", "-d", "-t", "6000").split("\n").filter((l) => /ANR|not responding|FATAL|lowmemory|Killing|am_kill|erlenco|Capacitor|chromium|WebView/i.test(l)).slice(-60).join("\n")}`);
+console.log(`The page came up ${Math.round((Date.now() - opened) / 1000)} s after opening Sately`);
 
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("web view socket")); });
