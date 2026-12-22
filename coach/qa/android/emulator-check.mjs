@@ -130,7 +130,8 @@ if (API) {
   await sleep(1500);
   await until("the Welcome screen was not drawn after pointing the app at the test server", `document.body.innerText.includes("Get started")`, 60000);
   await sleep(2500);
-  const click = (sel, re) => js(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.offsetParent&&${re ? `${re}.test(e.textContent)` : "true"}); if(!b) return false; b.click(); return true;})()`);
+  // getClientRects, not offsetParent: a position:fixed button (the + button) has no offsetParent even when it shows.
+  const click = (sel, re) => js(`(()=>{const b=[...document.querySelectorAll(${JSON.stringify(sel)})].find(e=>e.getClientRects().length&&${re ? `${re}.test(e.textContent)` : "true"}); if(!b) return false; b.click(); return true;})()`);
   const fill = (sel, v) => js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.value=${JSON.stringify(v)}; e.dispatchEvent(new Event("input",{bubbles:true})); e.dispatchEvent(new Event("change",{bubbles:true})); return true;})()`);
   const step = () => js(`Number(document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')||0)`);
   const top = () => { const d = adb("shell", "dumpsys", "activity", "activities"); return ((d.match(/(?:topResumedActivity|mResumedActivity|ResumedActivity)[^\n]*/) || [""])[0]); };
@@ -212,7 +213,8 @@ if (API) {
 
   stage = "Describe a meal";
   const openLog = async (row) => { // the runner is slow, so wait for each thing instead of a fixed time
-    await click("#fab-log");
+    await until("the + button is not showing", `document.querySelector('#fab-log').classList.contains('in')`, 15000);
+    if (!(await click("#fab-log"))) fail("the + button could not be tapped");
     await until("Log a meal did not open", `(e=>!!e&&!!e.offsetParent)(document.querySelector('#sheet button${row}'))`, 15000);
     await sleep(600); await click(`#sheet button${row}`);
   };
