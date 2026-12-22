@@ -20,6 +20,11 @@ test("setup has the beach under its last button on every step, Today and Welcome
       const hit = (sel: string, slack: number) => [...document.querySelectorAll(sel)].some((e) => { const c = e.getBoundingClientRect(); return words.some((w) => c.left < w.right && c.right > w.left && c.top < w.bottom - slack && c.bottom > w.top); });
       return hit("#scene-band .cl", 0) || hit("#scene-band .hd", 2);
     }), step + ": scenery behind the words").toBe(false);
+    // A wave line through a box or a label read as an underline in the simulator (Dec 22).
+    await expect.poll(() => page.evaluate(() => {
+      const boxes = [...document.querySelectorAll("#screen input, #screen select, #screen label, #screen form > *")].map((e) => e.getBoundingClientRect()).filter((b) => b.height);
+      return [...document.querySelectorAll('#scene-band path[stroke="url(#brip)"]')].filter((e) => { const c = e.getBoundingClientRect(); return boxes.some((b) => c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top); }).length;
+    }), step + ": wave lines behind the boxes").toBe(0);
   };
   await page.goto("/");
   await expect(UI.getStarted(page)).toBeVisible(); await expect(sand).toHaveCount(0);

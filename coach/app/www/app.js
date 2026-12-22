@@ -3147,7 +3147,8 @@ async function maybeSurvey(isToday) {
 function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
   if (points.length < 2) return "";
   // Honest scale (1.0.1): the range comes from the weigh-ins, padded 15% (at least 2 lb) and rounded to 5 lb, so real
-  // loss shows as a slope. A far-off goal no longer squashes the line flat; it is drawn only if it falls nearby.
+  // loss shows as a slope. A far-off goal no longer squashes the line flat; it is drawn only if it falls nearby
+  // (a label alone, above a line whose goal is below it, read as the wrong way round; the sentence under the chart says it).
   const xs = points.map((p) => p.x), ws = points.map((p) => p.y);
   const lo = Math.min(...ws), hi = Math.max(...ws), pad = Math.max(2, (hi - lo) * 0.15);
   let y0 = Math.floor((lo - pad) / 5) * 5, y1 = Math.ceil((hi + pad) / 5) * 5;
@@ -3161,8 +3162,7 @@ function lineChart(points, { goal = null, w = 320, h = 140 } = {}) {
   const dl = (x) => shortDate(new Date(x).toISOString().slice(0, 10));
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Weight trend from ${points[0].y} to ${last.y} ${WU()}">
     <path class="area" d="${area}"/>
-    ${near ? `<line class="goal-line" x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}"/><text x="${w - 8}" y="${Math.max(12, Y(goal) - 6)}" text-anchor="end" class="lbl">Goal ${goal}</text>`
-      : goal ? `<text x="${w - 8}" y="12" text-anchor="end" class="lbl">Goal ${goal} ${WU()}</text>` : ""}
+    ${near ? `<line class="goal-line" x1="8" x2="${w - 8}" y1="${Y(goal)}" y2="${Y(goal)}"/><text x="${w - 8}" y="${Math.max(12, Y(goal) - 6)}" text-anchor="end" class="lbl">Goal ${goal}</text>` : ""}
     <path class="line" d="${d}"/>
     <circle class="dot" cx="${X(last.x)}" cy="${Y(last.y)}" r="4"/>
     <text x="8" y="${h - 4}" class="lbl">${dl(points[0].x)}</text><text x="${w - 8}" y="${h - 4}" text-anchor="end" class="lbl">${dl(last.x)}</text></svg>`;

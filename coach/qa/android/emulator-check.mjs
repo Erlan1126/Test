@@ -41,13 +41,16 @@ let p = "";
 for (let i = 0; i < 30 && !p; i++) { await sleep(1000); p = pid(); }
 if (!p) fail("the app did not start");
 
-// The web view's debug socket (debug builds only).
+// The web view's debug socket (debug builds only). The socket carries its app's process number: on this system image
+// Google's search app opens one too, and taking the first one listed asked that app for a page it doesn't have
+// ("[]" for 106 s on 40a9917, Dec 22, while Sately's own page was already running in the log).
+const socket = () => { const own = `webview_devtools_remote_${pid() || p}`; return new RegExp(`@${own}(?!\\d)`).test(adb("shell", "cat", "/proc/net/unix")) ? own : ""; };
 let sock = "";
 for (let i = 0; i < 40 && !sock; i++) {
-  sock = (adb("shell", "cat", "/proc/net/unix").match(/webview_devtools_remote_\d+/) || [])[0] || "";
+  sock = socket();
   if (!sock) await sleep(1000);
 }
-if (!sock) fail("the web view never opened its debug socket");
+if (!sock) fail("Sately's web view never opened its debug socket");
 adb("forward", "tcp:9222", `localabstract:${sock}`);
 let page, seen = "no answer";
 // Up to 90 s: a cold-booted CI emulator can be slow to show the page (one of two runs on 5f64015 timed out at 30 s while
@@ -55,7 +58,7 @@ let page, seen = "no answer";
 for (let i = 0; i < 90 && !page; i++) {
   try { const all = await (await fetch("http://127.0.0.1:9222/json")).json(); seen = JSON.stringify(all.map((x) => [x.type, x.url])); page = all.find((x) => x.type === "page" && x.webSocketDebuggerUrl); } catch {}
   if (!page && i % 15 === 14) {
-    const s2 = (adb("shell", "cat", "/proc/net/unix").match(/webview_devtools_remote_\d+/) || [])[0] || "";
+    const s2 = socket();
     if (s2 && s2 !== sock) { sock = s2; adb("forward", "tcp:9222", `localabstract:${sock}`); }
   }
   if (!page) await sleep(1000);

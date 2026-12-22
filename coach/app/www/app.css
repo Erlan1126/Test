@@ -2559,3 +2559,18 @@ html.tab-art .panel.scrolled:has(.sheet-bar):not(:has(>.consent-group)),html.sea
    You and setup: it takes the soft violet of Coach's night orb. Dark mode keeps the cream moon. */
 @media (prefers-color-scheme:light){#scene-band .mo{fill:#9C8FA8}}
 .log-foot{text-wrap:balance}
+
+/* (78) From the simulator pictures of 40a9917 (Dec 22).
+   Coach: the fade under the tab bar is painted above the page, so it washed out the lower part of the message box. On Coach it
+   ends at the box's lower edge, and the chat's own fade, which is behind the box, now reaches down to the same edge. */
+html.tab-coach body:has(nav#tabs:not([hidden]))::after{height:calc(var(--bar-bottom) - 6px + var(--tabbar) + var(--s3))!important;
+ background:linear-gradient(to top,color-mix(in srgb,var(--sk1) 80%,var(--bg)) calc(100% - 6px),transparent)!important}
+html.tab-coach .coach-fade{bottom:calc(var(--bar-bottom) - 12px + var(--tabbar) + var(--s3));height:92px;
+ background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--sk1) 80%,var(--bg)) 48px)!important}
+@media (prefers-color-scheme:dark){
+ html.tab-coach body:has(nav#tabs:not([hidden]))::after{background:linear-gradient(to top,color-mix(in srgb,var(--sk2) 50%,var(--bg)) calc(100% - 6px),transparent)!important}
+ html.tab-coach .coach-fade{background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--sk2) 50%,var(--bg)) 48px)!important}}
+/* Today: the meal key under the ring sat 4 px above the shot-week line. */
+html.card-sun .ring:has(.ring-legend):has(~.plan-line:not([data-phase=steady])){margin-bottom:46px}
+/* Log a meal in dark: the two lists were almost the tone of the sheet. */
+@media (prefers-color-scheme:dark){.log-h+.list{background:rgba(255,255,255,.055)!important}}

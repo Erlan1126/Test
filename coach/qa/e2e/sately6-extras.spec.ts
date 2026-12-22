@@ -64,6 +64,8 @@ test.describe("Weight chart scale", () => {
     const c = await chart(page); expect(c).not.toBeNull();
     expect(c!.nan).toBe(false);
     expect(c!.goal, "170 is far below 208-214: no goal line").toBe(false);
+    expect(c!.label, "and no goal label floating above a line whose goal is below it").not.toMatch(/Goal/);
+    await expect(page.getByText(/to your 170 lb goal/)).toBeVisible();
     expect(c!.spread, "the loss shows as a real slope").toBeGreaterThan(c!.h * 0.25) // was about 14 of 140 when a 170 goal set the scale;
   });
 

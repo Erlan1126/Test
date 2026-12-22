@@ -130,7 +130,7 @@ function drawBand(tab, tod) {
   const sug = document.querySelector(".suggest"), msgs = [...document.querySelectorAll(".chat > *")], last = msgs[msgs.length - 1];
   const textEnd = tab !== "coach" ? hz : sug && R(sug).height ? R(sug).top + scrollY - 8 : last ? R(last).bottom + scrollY + 8 : hz;
   // ripples never run under a card or text: through glass they read as strike-through
-  const boxes = [...document.querySelectorAll("#screen .card, #screen section, #screen .pro-strip, .suggest button, .bubble, .composer, #screen > button, #screen > p, #screen > h1, #screen > div, #screen > svg, #screen > img, .legal, .coach-top")]
+  const boxes = [...document.querySelectorAll("#screen .card, #screen section, #screen .pro-strip, .suggest button, .bubble, .composer, #screen > button, #screen > p, #screen > h1, #screen > div, #screen > svg, #screen > img, .legal, .coach-top, #screen form > *, #screen input, #screen select")]
     .map((e) => { const b = R(e); return { top: b.top + scrollY, bottom: b.bottom + scrollY, left: b.left, right: b.right }; });
   const r = rng(11), night = tod === "night";
   const cloud = (cx, cy, s) => `<g class="cl"><ellipse cx="${cx}" cy="${cy}" rx="${40 * s}" ry="${9 * s}"/><ellipse cx="${cx + 22 * s}" cy="${cy - 6 * s}" rx="${24 * s}" ry="${10 * s}"/><ellipse cx="${cx - 16 * s}" cy="${cy - 5 * s}" rx="${17 * s}" ry="${8 * s}"/></g>`;
