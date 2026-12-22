@@ -180,6 +180,11 @@ create unique index if not exists users_apple_sub_idx on users (apple_sub) where
 -- App Review account (audit #7, lib/review.ts): Pro granted by the server, never set for anyone else.
 alter table users add column if not exists review_access boolean not null default false;
 
+-- How an active subscriber has Pro: paid, trial, test (sandbox) or gift; null = not active, or not known yet
+-- (lib/subscription.ts proKind). Only for our own numbers: access depends on subscription_status alone.
+alter table users add column if not exists subscription_kind text;
+alter table users add column if not exists subscription_expires_at timestamptz;
+
 -- Free week (next update, his "go" Dec 16): new accounts get 1 free AI check a day for their first 7 days
 -- (unused days carry over inside the week) instead of 3 for life. NULL = an account from before the free week,
 -- which keeps its free_checks_left. Signup sets 0 only while env FREE_WEEK_CHECKS=1 (lib/subscription.ts

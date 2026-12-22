@@ -66,8 +66,16 @@ paywall view to purchase, trials vs paid by plan, AI calls, failures, cost per d
 ## Scoreboard
 
 Vercel Cron `/api/cron/scoreboard` every 6 hours logs one line `[scoreboard] {json}` (lib/scoreboard.ts): totals
-(signups, set up, paying, trials), signups in 7 days, D1/D7 for people who signed up in 30 days, the 30-day funnel,
+(signups, set up, paying, on trial, test or gifted, unknown), first meal within 24 hours, signups in 7 days, D1/D7 for people who signed up in 30 days, the 30-day funnel,
 AI cost today/7/30 days and AI users. Aggregates only. The team dashboard reads the newest line from production logs.
+
+- `paying_total` is only people the store bills. `trialing_total`, `test_or_gift_total` (sandbox, granted, family
+  shared, refunded) and `pro_unknown_total` are apart (`users.subscription_kind`, lib/subscription.ts `proKind`).
+  All four still have full Pro. Before counting, the job re-asks RevenueCat about active people last checked over 5
+  hours ago. `trials_total` is every trial ever started, from the app's own event.
+- `first_meal_24h_pct` counts people with a saved meal in their first 24 hours (`meals` table, not the event), of
+  `first_meal_24h_people`: signed up in the last 30 days and past their first 24 hours.
+- Apple's review account and `@erlanandco.com` accounts are left out of these. Same numbers in `/api/admin/metrics`.
 
 ## Retention
 
