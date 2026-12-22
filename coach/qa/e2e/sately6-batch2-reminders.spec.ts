@@ -50,6 +50,8 @@ test("the first shot on a higher dose offers reminders that follow it; Save sche
   await expect(sheet(page).locator('[data-rem="eve"]')).toBeChecked();
   await expect(sheet(page).locator('[data-rem="after"]')).toBeChecked();
   await expect(sheet(page).locator('[data-rem="month"]')).not.toBeChecked();
+  // A forced click skips the "has it stopped moving" check, so wait for the sheet to finish sliding in (CI missed the switch once, Dec 22).
+  await sheet(page).locator(".panel").evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((x) => x.finished)));
   await sheet(page).locator('[data-rem="eve"]').uncheck({ force: true });
   await expect.poll(async () => (await scheduled(page)).map((n) => n.id)).not.toContain(6);
 });
