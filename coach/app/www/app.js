@@ -5,6 +5,7 @@ import { tagFood,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey,
+  trialReminderPlan,
 } from "./lib.js";
 import { ringSegments } from "./scene.js";
 
@@ -25,12 +26,12 @@ if (ANDROID) {
 }
 const OS = ANDROID ? {
   store: "Google Play", acct: "Google account", payer: "Google Play", health: "Health Connect", healthApp: "Health Connect", phone: "phone",
-  settings: "your phone's Settings", cancel: "in Google Play, your profile, Payments and subscriptions",
+  settings: "your phone's Settings", cancel: "in Google Play, your profile, Payments and subscriptions", cancelBy: "cancel before",
   subs: "https://play.google.com/store/account/subscriptions?package=com.erlenco.sately",
   review: "market://details?id=com.erlenco.sately", healthHint: "check Health Connect, App permissions, Sately",
 } : {
   store: "App Store", acct: "Apple ID", payer: "Apple", health: "Apple Health", healthApp: "Health", phone: "iPhone",
-  settings: "iPhone Settings", cancel: "in Settings, your name, Subscriptions",
+  settings: "iPhone Settings", cancel: "in Settings, your name, Subscriptions", cancelBy: "cancel at least 24 hours before",
   subs: "itms-apps://apps.apple.com/account/subscriptions",
   review: CFG.appId ? `itms-apps://itunes.apple.com/app/id${CFG.appId}?action=write-review` : "", healthHint: "check Health, Sharing, Apps, Sately",
 };
@@ -322,6 +323,8 @@ function track(name, props) {
   evq.push(props ? { name, props } : { name });
   if (evq.length >= 10) flushEvents();
 }
+/** Every meal the server has saved counts once, however it was logged. Only the way it was logged is sent, never the food. */
+const mealLogged = (source) => track("meal_logged", { source: source || "quick" });
 async function flushEvents() {
   if (DEMO || !evq.length) return;
   try {
@@ -387,6 +390,7 @@ async function sync() {
       try {
         await api(item.path, { body: { ...item.body, client_id: item.body.client_id || item.id } });
         state.outbox = state.outbox.filter((i) => i.id !== item.id); sent++;
+        if (item.path === "/meals") mealLogged(item.body.source);
         if (state.uid === uid) await saveOutbox(); // after each item, so a closed app resends as little as possible
       }
       catch (e) {
@@ -516,6 +520,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     b.onclick = () => { select(); showPaywall(true, 2); }; p1.insertBefore(b, p1.querySelector("[data-close]"));
     return;
   }
+  // Dec 22 (Codex + coordinator review): the offer comes first; the free way out sits right under the plans.
   // 6.9 Pro plan (his approval Dec 13; spec 18): Free helps you track, Pro helps you plan the week ahead.
   // An X at the top closes it (no bottom "Not now"); from setup, "Continue free" sits under the purchase line.
   const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo|searching foods/i.test(why) ? `<button class="link" id="pw-type">${ic("search", "sm")}Search foods instead</button>` : ""}</div>` : "";
@@ -528,24 +533,24 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
       <ul>${wk.lines.map((l) => `<li><b>${esc(l.when)}</b>${esc(l.what)}</li>`).join("")}</ul></section>
     <ul class="pro-list">${PRO_LIST
       .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>`
-    : `<h1>Plan your week with Sately Pro</h1>
+    : `<h1>${/^AI estimates/.test(why) ? "Easier meal logging with Pro" : "Plan your week with Sately Pro"}</h1>
     <ul class="pro-list">${PRO_LIST
       .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>`;
-  const panel = openSheet(`${whyHtml}${head}
+  const panel = openSheet(`${head}
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>`, "Close", { bar: true });
-  panel.querySelector("#pw-type")?.addEventListener("click", () => { closeSheet(); setTimeout(foodSearch, 300); });
   const body = panel.querySelector("#pw-body");
   const tail = (trial = false) => `${fromSetup || wk ? `<button class="ghost" id="pw-free">Continue free</button>` : ""}
     <p class="center"><button class="link" id="pw-restore">Restore purchase</button>${canRedeem() ? ` · <button class="link" id="pw-redeem">Redeem a code</button>` : ""}</p>
-    <p class="legal">${trial ? `Payment is charged to your ${OS.acct} when the free trial ends. When the free trial ends, the paid subscription starts.` : `Payment is charged to your ${OS.acct} when you confirm.`} The subscription renews automatically at the same price each period unless you cancel at least 24 hours before the end of the period, ${OS.cancel}.</p>
+    <p class="legal">${trial ? `Payment is charged to your ${OS.acct} when the free trial ends. When the free trial ends, the paid subscription starts.` : `Payment is charged to your ${OS.acct} when you confirm.`} The subscription renews automatically at the same price each period unless you ${OS.cancelBy} the end of the period, ${OS.cancel}.</p>
     <p class="legal"><a href="${CFG.site}/terms" target="_blank" style="white-space:nowrap">Terms of Use</a> · <a href="${CFG.site}/privacy" target="_blank" style="white-space:nowrap">Privacy Policy</a></p>
     <p class="legal">Sately's coach is AI, not a medical professional.</p>`;
   const wireTail = () => {
+    body.querySelector("#pw-type")?.addEventListener("click", () => { closeSheet(); setTimeout(foodSearch, 300); });
     body.querySelector("#pw-free")?.addEventListener("click", () => { track("paywall_free"); closeSheet(); });
     body.querySelector("#pw-restore")?.addEventListener("click", restore);
     body.querySelector("#pw-redeem")?.addEventListener("click", redeem);
   };
-  if (!native || !CFG.rcKey) { body.innerHTML = `<div class="empty">${ic("info")}Subscriptions open when the app is ${ANDROID ? "on Google Play" : "in the App Store"}.</div>${tail()}`; wireTail(); return; }
+  if (!native || !CFG.rcKey) { body.innerHTML = `${whyHtml}<div class="empty">${ic("info")}Subscriptions open when the app is ${ANDROID ? "on Google Play" : "in the App Store"}.</div>${tail()}`; wireTail(); return; }
   try {
     const off = await P.Purchases.getOfferings();
     const cur = off.current || {};
@@ -574,7 +579,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     });
     const yr = info.find((x) => x.per === "year"), mo = info.find((x) => x.per === "month");
     const save = yr && mo ? yearlySaving(mo.p.price, yr.p.price) : 0;
-    const monthly = (x) => x.p.pricePerMonthString || money(x.p.price / 12, x.p.currencyCode);
+    const monthly = (x) => money(x.p.price / 12, x.p.currencyCode); // rounded ($6.67); the store's own string cuts it to $6.66
     let pick = 0;
     const draw = () => {
       const x = info[pick], { p, per, days } = x;
@@ -586,14 +591,14 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
             ${i === pick ? ic("check-circle", "sm") : ""}
             <b>${y.per === "year" ? "Yearly" : "Monthly"}</b>
             <span>${esc(y.p.priceString)}<i> / ${y.per}</i></span>
-            <small>${y.per === "year" ? `${esc(monthly(y))} a month` : "Billed monthly"}</small>
+            <small>${y.per === "year" ? `About ${esc(monthly(y))} a month` : "Billed monthly"}</small>
             ${y.per === "year" && save ? `<em>Save ${save}%</em>` : ""}
           </button>`).join("")}</div>` : ""}
-        <p class="pro-free">${ic("check")}Tracking, export and safety stay free.</p>
+        ${whyHtml || `<p class="pro-free">${ic("check")}Tracking, export and safety stay free.</p>`}
         ${trial ? `<div class="timeline">
           <div><i class="on"></i><b>Today</b><span>Start your free trial</span></div>
-          ${days > 1 && canRemind ? `<div><i></i><b>Day ${days - 1}</b><span>A reminder the day before your trial ends</span></div>` : ""}
-          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} a year unless you cancel 24+ hours before.</span></div>
+          ${days > 2 && canRemind ? `<div><i></i><b>Reminder</b><span>About 2 days before your trial ends</span></div>` : ""}
+          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} a year unless you cancel ${ANDROID ? "before then" : "24+ hours before"}.</span></div>
         </div>` : ""}
         <div class="pw-cta"><button class="big" id="pw-buy">${trial ? `Start ${days} days free` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
         <p class="pw-renew">${trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.`}</p></div>
@@ -602,11 +607,11 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
       body.querySelector("#pw-buy").onclick = () => buy(x.pkg, trial ? days : 0);
       wireTail();
     };
-    // The "reminder the day before your trial ends" step only shows when the phone can actually remind.
+    // The "reminder 2 days before your trial ends" step only shows when the phone can actually remind.
     const canRemind = await notifyAllowed(false);
     draw();
   } catch (e) {
-    body.innerHTML = `<div class="empty">${ic("alert")}${esc(e.message || "Couldn't load the plans.")}</div><button class="ghost" id="pw-retry">Try again</button>${tail()}`;
+    body.innerHTML = `${whyHtml}<div class="empty">${ic("alert")}${esc(e.message || "Couldn't load the plans.")}</div><button class="ghost" id="pw-retry">Try again</button>${tail()}`;
     body.querySelector("#pw-retry").onclick = () => showPaywall(fromSetup, 2, why);
     wireTail();
   }
@@ -729,9 +734,40 @@ async function scheduleReminders() {
   if (r.weigh) list.push({ id: 3, title: "Weekly weigh-in", body: "Weigh in before breakfast. The trend matters more than any single day.", schedule: { on: { weekday: 2, hour: 8, minute: 0 }, allowWhileIdle: true } });
   if (list.length) try { await LN().schedule({ notifications: list }); } catch (e) { console.warn("reminders", e); }
 }
+// The trial reminder is timed from the trial end the store confirms (RevenueCat customer info), never from today's date:
+// see trialReminderPlan in lib.js. If the end can't be confirmed, nothing timed is promised and the person is told where to look.
+async function trialEnd() {
+  try {
+    const info = (await P.Purchases.getCustomerInfo())?.customerInfo || {};
+    const ents = Object.values(info.entitlements?.active || {});
+    const t = ents.find((e) => String(e?.periodType || "").toUpperCase() === "TRIAL" && e?.expirationDate) || null;
+    return t ? Date.parse(t.expirationDate) || null : null;
+  } catch { return null; }
+}
 async function trialReminder(days) {
-  if (!(days > 1) || !(await notifyAllowed(true))) return; // 6.9 Pro plan: the day before the trial ends
-  try { await LN().schedule({ notifications: [{ id: 4, title: "Your free trial ends tomorrow", body: "Keep Sately Pro, or cancel in Settings → your name → Subscriptions.", schedule: { on: { ...ymd(addDays(localDay(), days - 1)), hour: 10, minute: 0 } } }] }); } catch {}
+  if (!(days > 0)) return;
+  const manage = ANDROID ? "Play Store → Payments & subscriptions → Subscriptions" : "Settings → your name → Subscriptions";
+  const end = await trialEnd(), plan = trialReminderPlan({ expiresAt: end, now: Date.now(), store: ANDROID ? "android" : "ios" });
+  if (!plan && end) return toast(`Your trial ends too soon for a reminder. To cancel, go to ${manage}.`, "info", { ms: 8000 });
+  if (!plan) return toast(`Your trial's end date is in ${manage}. Sately couldn't confirm it, so it won't send a reminder.`, "info", { ms: 6000 });
+  // Never silent: whoever starts a trial either gets the reminder or is told there won't be one, and where to cancel.
+  const none = (why) => toast(`${why}, so Sately can't remind you before your trial ends. To cancel, go to ${manage}.`, "info", { ms: 8000 });
+  if (!(await notifyAllowed(true))) return none("Notifications are off");
+  try { await LN().schedule({ notifications: [{ id: 4, title: plan.title, body: plan.body, schedule: { at: new Date(plan.at), allowWhileIdle: true } }] }); }
+  catch (e) { console.warn("trial reminder", e); none("The reminder couldn't be set"); }
+}
+
+// A trial cancelled in the store (or already over) must not still get "your trial ends soon". Checked when Sately opens or comes
+// back. Only acts on a clear answer from the store; when it can't be read, the reminder stays.
+async function trialReminderCheck() {
+  if (!LN() || !P.Purchases || !CFG.rcKey) return;
+  try {
+    if (!(await LN().getPending())?.notifications?.some((n) => n.id === 4)) return;
+    const active = (await P.Purchases.getCustomerInfo())?.customerInfo?.entitlements?.active;
+    if (!active) return;
+    const t = Object.values(active).find((e) => String(e?.periodType || "").toUpperCase() === "TRIAL");
+    if (!t || t.willRenew === false) await LN().cancel({ notifications: [{ id: 4 }] });
+  } catch (e) { console.warn("trial reminder check", e); }
 }
 
 // ---------- Apple Health: optional, off until turned on in Me. Health data is never used for ads or marketing. ----------
@@ -1542,7 +1578,7 @@ async function askCoach(text, retryOf) {
     const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
     const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid, plan: PLAN }, quietPro: true });
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
-    if (r.meal) { track("meal_logged", { source: "coach" }); state.hist = null; notify(); } else tap();
+    if (r.meal) { mealLogged("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
     const note = e.status === 402 ? { kind: "pro", title: "Your AI coach is part of Pro", text: "Logging stays free: search foods, scan a barcode or tap one of your usuals." }
       : e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
@@ -1725,7 +1761,7 @@ async function today(opts) {
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
   const planShown = isToday && phase && phase !== "steady" && !gentle && !(focus && ["shot", "gentle", "rough"].includes(focus.key));
   const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}</span></p>` : "";
-  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? (phase === "gentle" ? "<small>small 15–20 g bites</small>" : `<small>about ${Math.round(plan.max_protein_per_meal)} g a meal</small>`) : "";
+  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? (phase === "gentle" ? "<small>small 15–20 g bites</small>" : `<small>${Math.round(plan.max_protein_per_meal)} g a meal today</small>`) : "";
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
   // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
   const off = 100 - Math.min(100, pct * 100);
@@ -2403,6 +2439,7 @@ async function addMealNow(quick, extra) {
   if (state.data?.day === day) { const meals = [...state.data.meals, temp]; state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; today({ local: true }); }
   try {
     const r = await send("/meals", { day, quick, ...extra });
+    if (!r?.local) mealLogged(extra.source); // kept on the phone for now: counted when sync() sends it
     pendingMeals.delete(temp.id); firstMealWin(quick?.protein_g);
     if (state.data?.day === day) { const meals = state.data.meals.map((m) => (m.id === temp.id ? { ...temp, ...(r || {}), id: r?.id ?? temp.id } : m)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
     if (state.day === day) today({ local: true });
@@ -2465,7 +2502,7 @@ const AI_NEVER = ["Your dose amounts", "Your progress photos", "Your email and p
 const aiWhatList = () => `<p class="consent-lede">To check a meal, suggest what to eat or answer you in Coach, Sately sends what that needs to Anthropic, the company that makes the Claude AI, and gets the answer back.</p>
   <section class="consent-group"><h2>What can be sent</h2><ul>${AI_SENT.map((t) => `<li>${ic("check", "sm")}<span>${t}</span></li>`).join("")}</ul></section>
   <section class="consent-group"><h2>Never sent</h2><ul>${AI_NEVER.map((t) => `<li>${ic("x", "sm")}<span>${t}</span></li>`).join("")}</ul></section>
-  <p class="small muted">Anthropic does not use your data to train its AI. Sately does not keep your photos.</p>`;
+  <p class="small muted">Anthropic does not use your data to train its AI. It keeps what Sately sends, and its answers, for 30 days, then deletes them. It can keep them longer (up to 2 years) if its safety systems flag them, or if the law requires it. Sately does not keep your photos.</p>`;
 function aiConsent() {
   if (state.prefs.aiOk) return Promise.resolve(true);
   return new Promise((resolve) => {
@@ -2842,7 +2879,7 @@ async function sendMeal(body, waitMsg) {
     // A described meal comes back as an estimate first: nothing is saved until Log it. (A server from before
     // this answers with the saved meal, which carries an id, and the sheet below says so.)
     if (m.preview && m.id == null) { api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today()); return previewMeal(gone() ? openSheet("", "Don't log") : panel, m, body); } // closed while it checked: the estimate was paid for, so it is shown
-    track("meal_logged", { source: body.image ? "photo" : "text" });
+    mealLogged(body.image ? "photo" : "text");
     state.hist = null; firstMealWin(m.protein_g);
     if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
     logTap(m.protein_g); afterLog();
@@ -2941,7 +2978,6 @@ function previewMeal(panel, m, body) {
     closeSheet();
     try {
       const r = await addMealNow(quick, { source: "text", client_id: body.client_id });
-      track("meal_logged", { source: "text" });
       state.hist = null;
       if (ranged && r?.id != null && !r.local) await saveRange(r.id, [lo, hi]);
       await savePrefs({ book: remember(state.prefs.book, { ...m, ...quick }) });
@@ -3945,6 +3981,7 @@ document.addEventListener("visibilitychange", async () => {
   state.quiet = false; // a new visit: cards held back after a log may show again
   if (state.outbox.length) { await sync(); state.hist = null; if (state.tab === "today") today(); }
   if (await healthPull()) render();
+  trialReminderCheck();
   redeemCheck(); // back from Apple's redeem sheet or the App Store
 });
 

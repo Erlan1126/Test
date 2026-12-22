@@ -105,7 +105,7 @@ test('trials: only the plan that has one, for the length it has', () => {
   for (const [where, s] of sentences) {
     if (!/\btrial\b|\bdays? free\b/i.test(s)) continue;
     if (/\bno (?:free )?trial\b/i.test(s) && !/\d+[- ](?:week|day)/i.test(s)) continue; // "no free trial" is true for monthly
-    for (const m of s.matchAll(/(\d+)[- ](week|day)s?\b(?=[^.]{0,20}(?:free|trial))/gi)) {
+    for (const m of s.matchAll(/(\d+)[- ](week|day)s?\b(?!\s+before\b)(?=[^.]{0,20}(?:free|trial))/gi)) { // "2 days before your trial ends" is when the reminder comes, not a length
       const days = Number(m[1]) * (/week/i.test(m[2]) ? 7 : 1);
       if (days !== TRIAL_DAYS) bad.push(`${where}: "${s}" promises ${days} days, the yearly trial is ${TRIAL_DAYS}`);
     }

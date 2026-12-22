@@ -2574,3 +2574,12 @@ html.tab-coach .coach-fade{bottom:calc(var(--bar-bottom) - 12px + var(--tabbar) 
 html.card-sun .ring:has(.ring-legend):has(~.plan-line:not([data-phase=steady])){margin-bottom:46px}
 /* Log a meal in dark: the two lists were almost the tone of the sheet. */
 @media (prefers-color-scheme:dark){.log-h+.list{background:rgba(255,255,255,.055)!important}}
+
+/* ===== Dec 22 look review (Codex) =====
+   Pro page: the free way out sits under the plans; Restore sits closer to the button. */
+.sheet .panel #pw-body>.limit-why{margin:0 0 var(--s4)}
+.pw-cta+*{position:relative;z-index:3;margin-top:calc(-1*var(--panel-bottom))!important}
+/* Coach in dark: the message box had almost no edge. */
+@media (prefers-color-scheme:dark){html.tab-coach:not(.kb-coach) .composer{box-shadow:0 0 0 1px rgba(255,255,255,.17),0 6px 18px rgba(0,0,0,.28)!important}}
+/* Meal result: the portion range uses the same number font as the values beside it (Design, Dec 22). */
+.stats b .range{font:inherit;letter-spacing:inherit}

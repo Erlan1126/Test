@@ -75,6 +75,9 @@ test.describe("a new person in 1.1.0", () => {
       await expect(UI.buy(page)).toBeVisible();
       await expect(sheet(page).locator(".limit-why")).toContainText(/searching foods and scanning barcodes stay free/i);
       await expect(sheet(page)).not.toContainText(/used your|free checks/i);
+      // Dec 22 review: the offer first, the free way out right under the plans and above the buy button, on screen without scrolling.
+      const y = async (sel: string) => (await sheet(page).locator(sel).boundingBox())!;
+      await expect.poll(async () => { const a = await y(".plans"), b = await y("#pw-type"), c = await y("#pw-buy"); return a.y + a.height <= b.y && b.y + b.height <= c.y; }).toBe(true);
       await UI.closeSheet(page).click(); await expect(page.locator("#sheet")).toBeHidden();
       await open();
     }
@@ -86,7 +89,7 @@ test.describe("a new person in 1.1.0", () => {
   test("the paywall: new prices, all of Pro named, the free trial on yearly only", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await page.locator("#upgrade").click();
-    for (const t of [/\$79\.99/, /\$12\.99/, /photo, label/i, /up to 20 chats a day/i, /meal ideas/i, /monday note/i, /tracking, export and safety stay free/i]) await expect(sheet(page)).toContainText(t);
+    for (const t of [/About \$6\.67 a month/, /\$79\.99/, /\$12\.99/, /photo, label/i, /up to 20 chats a day/i, /meal ideas/i, /monday note/i, /tracking, export and safety stay free/i]) await expect(sheet(page)).toContainText(t);
     await expect(UI.buy(page)).toHaveText(/7 days free/);
     await UI.planMonthly(page).click();
     await expect(sheet(page)).not.toContainText(/days free|free trial/i);
