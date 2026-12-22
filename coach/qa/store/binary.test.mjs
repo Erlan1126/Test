@@ -61,7 +61,8 @@ test("privacy manifest declares the required-reason APIs the app uses (ITMS-9105
 test("privacy policy covers everything the app collects and where it goes (5.1.1, 5.1.3)", () => {
   const need = { "Apple Health": /Apple Health/, "the AI company": /Anthropic/, "subscriptions (RevenueCat)": /RevenueCat/,
     "in-app feedback and the survey": /feedback/i, "feedback screenshots": /screenshot/i, "deleting the account": /delete/i,
-    "barcode lookups (Open Food Facts)": /Open Food Facts/i, "no selling or ads": /sell/i };
+    "barcode lookups (Open Food Facts)": /Open Food Facts/i, "no selling or ads": /sell/i,
+    "Google Play payments": /Google Play on Android/, "speech on Android": /On Android, your phone's speech service/, "deleting without the app": /\/delete-account/ };
   const missing = Object.entries(need).filter(([, re]) => !re.test(privacy)).map(([k]) => k);
   assert.deepEqual(missing, [], `privacy policy doesn't mention: ${missing.join(", ")}`);
 });

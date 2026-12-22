@@ -218,8 +218,8 @@ test("beta feedback and the day-3 survey: stored, checked, limited to 20 a day, 
   }
 });
 
-test("public pages load: privacy, terms, support", async () => {
-  for (const p of ["/privacy", "/terms", "/support"]) {
+test("public pages load: privacy, terms, support, delete account", async () => {
+  for (const p of ["/privacy", "/terms", "/support", "/delete-account"]) {
     const r = await fetch(BASE.replace(/\/api$/, "") + p);
     assert.equal(r.status, 200, `${p} gave ${r.status}`);
   }
