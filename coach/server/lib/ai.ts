@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { q } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { screen, fixedReply } from "./safety.ts";
-import { saneMeal, type CoachPlan } from "./plan.ts";
+import { saneMeal, type CoachPlan, weekdayName } from "./plan.ts";
 
 // AI_MODEL lets us switch models without a code change once the coach evaluation (eval/) shows another one
 // holds quality. Default stays the most accurate model.
@@ -50,7 +50,12 @@ const BREAK = "The coach is taking a short break. Please try again in a little w
  * should hear the coach is on a short break, not that their internet is down or that the app crashed. */
 export function providerDown(e: unknown): boolean {
   if (e instanceof Anthropic.APIConnectionError) return true; // includes timeouts
-  if (e instanceof Anthropic.APIError) { const s = Number(e.status); return s === 429 || s === 529 || s >= 500; }
+  if (e instanceof Anthropic.APIError) {
+    const s = Number(e.status);
+    // 402: our AI credit ran out. 400 with these words: the spend limit set in the Console was reached.
+    if (s === 402 || (s === 400 && /usage limit|spend limit|credit balance/i.test(e.message))) return true;
+    return s === 429 || s === 529 || s >= 500;
+  }
   return false;
 }
 
@@ -276,6 +281,11 @@ Keep portions small (appetite is low on these medicines), easy, and from a norma
 
 export type WeeklyNote = { headline: string; win: string; watch: string; focus: string };
 
+/** Pure: what the Monday note is written from. */
+export function notePrompt(week: Record<string, unknown>, prefs: Prefs | null): string {
+  return `Their last 7 days as JSON:\n${JSON.stringify(week)}\nTo name a day, copy the "weekday" written with it. Never work it out from the date.${prefsText(prefs) ? `\n${prefsText(prefs)}` : ""}`;
+}
+
 /** The Monday coach note: one win, one thing to watch, one focus, from the person's own last 7 days. */
 export async function weeklyNote(week: Record<string, unknown>, prefs: Prefs | null, userId?: string, model = MODEL): Promise<WeeklyNote | null> {
   const res = await call("weekly_note", userId, {
@@ -290,7 +300,7 @@ Never comment on their medicine dose or timing. If the week had little logged, k
         focus: { type: "string", description: "One sentence: one concrete thing to do this week" },
       }, required: ["headline", "win", "watch", "focus"], additionalProperties: false,
     } } },
-    messages: [{ role: "user", content: `Their last 7 days as JSON:\n${JSON.stringify(week)}${prefsText(prefs) ? `\n${prefsText(prefs)}` : ""}` }],
+    messages: [{ role: "user", content: notePrompt(week, prefs) }],
   } as Anthropic.MessageCreateParamsNonStreaming);
   const r = json<WeeklyNote>(res);
   const out = { headline: screen(String(r.headline).slice(0, 80)), win: screen(String(r.win).slice(0, 240)), watch: screen(String(r.watch).slice(0, 240)), focus: screen(String(r.focus).slice(0, 240)) };
@@ -316,7 +326,7 @@ export function modelHistory(history: ChatTurn[]): ChatTurn[] {
 export type ChatContext = {
   firstName: string; medication: string; proteinGoal: number; fiberGoal: number;
   today: { protein_g: number; fiber_g: number; meals: string[] };
-  plan?: CoachPlan; prefs?: Prefs | null; week?: { day: string; protein_g: number; meals: number }[];
+  day?: string; plan?: CoachPlan; prefs?: Prefs | null; week?: { day: string; protein_g: number; meals: number }[];
 };
 export type ChatMeal = { name: string; protein_g: number; fiber_g: number; calories: number };
 export type ChatResult = { reply: string; action: "none" | "log" | "ask"; meal: ChatMeal | null };
@@ -355,6 +365,11 @@ export function dropFalseGoals(reply: string, after: { protein_g: number; fiber_
   return { reply: kept.join("").trim(), dropped: parts.length - kept.length };
 }
 
+/** Pure: the days before today as the chat sees them, each with its weekday name. */
+export function weekText(week: ChatContext["week"]): string {
+  return week?.length ? `Last 7 days (protein g, meals logged): ${week.map((d) => `${weekdayName(d.day)} ${d.day} ${d.protein_g} g/${d.meals}`).join(", ")}.` : "";
+}
+
 /** One coach chat turn. The coach sees only this person's own goals, today's meals and their food
  * preferences, and can log a meal when they describe one clearly (the app shows it with Edit and Undo). */
 export async function coachChat(ctx: ChatContext, history: ChatTurn[], message: string, userId?: string, model = MODEL): Promise<ChatResult> {
@@ -365,7 +380,8 @@ export async function coachChat(ctx: ChatContext, history: ChatTurn[], message: 
     `Today so far: ${Math.round(ctx.today.protein_g)} g protein, ${Math.round(ctx.today.fiber_g)} g fiber, so ${left} g protein to go. Meals today: ${ctx.today.meals.length ? ctx.today.meals.join("; ") : "none yet"}.`,
     ctx.plan ? `Today is a "${ctx.plan.label}": ${ctx.plan.note} Keep any single meal idea at or under ${ctx.plan.max_protein_per_meal} g protein.` : "",
     prefsText(ctx.prefs),
-    ctx.week?.length ? `Last 7 days (protein g, meals logged): ${ctx.week.map((d) => `${d.day} ${d.protein_g} g/${d.meals}`).join(", ")}.` : "",
+    ctx.day ? `Today is ${weekdayName(ctx.day)}, ${ctx.day}.` : "",
+    weekText(ctx.week),
   ].filter(Boolean).join("\n");
   const messages: Anthropic.MessageParam[] = [];
   for (const t of history.slice(-12)) {

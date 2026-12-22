@@ -68,7 +68,7 @@ export const POST = handle(async (req) => {
     r = await coachChat({ firstName: String(me?.name || "").trim().split(/\s+/)[0] || "", medication: me?.medication || "",
       proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal,
       today: { protein_g: t.protein_g, fiber_g: t.fiber_g, meals: meals.map((m) => `${m.name} (${Math.round(m.protein_g)} g)`) },
-      plan, prefs: prefsFor(prefs, a.subscribed || !proPlanOn()), week }, modelHistory(b.history), b.message, u.id);
+      day: b.day, plan, prefs: prefsFor(prefs, a.subscribed || !proPlanOn()), week }, modelHistory(b.history), b.message, u.id);
   } catch (e) {
     // A failed AI call doesn't use up one of today's chats.
     await q("update rate_limits set hits = greatest(hits - 1, 0) where key = $1", [`chat:${u.id}:${b.day}`]).catch(() => {});
