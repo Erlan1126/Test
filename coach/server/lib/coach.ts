@@ -1,7 +1,7 @@
 // Server side of the Sately 6 coach: today's shot-aware plan, coach memory, and the data for the weekly note.
 import { z } from "zod";
 import { q } from "./db.ts";
-import { coachPlan, daysSince, type CoachPlan } from "./plan.ts";
+import { coachPlan, daysSince, type CoachPlan, weekdayName } from "./plan.ts";
 import type { Prefs } from "./ai.ts";
 
 const PILLS = new Set(["Wegovy pill", "Foundayo", "Rybelsus"]);
@@ -64,6 +64,15 @@ export function mondayOf(d: Date): string {
   return t.toISOString().slice(0, 10);
 }
 
+/** Pure: the 7 days before `weekStart`, empty, each with its weekday name. */
+export function emptyWeek(weekStart: string): Record<string, Record<string, unknown>> {
+  const from = Date.parse(weekStart + "T00:00:00Z") - 7 * 864e5;
+  return Object.fromEntries(Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(from + i * 864e5).toISOString().slice(0, 10);
+    return [d, { weekday: weekdayName(d), meals: 0, protein_g: 0, fiber_g: 0 }];
+  }));
+}
+
 /** The person's last 7 days, summed per day: only numbers and labels the coach needs, no free text. */
 export async function weekData(userId: string, weekStart: string) {
   const from = new Date(Date.parse(weekStart + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
@@ -75,8 +84,7 @@ export async function weekData(userId: string, weekStart: string) {
   const logs = await q<{ day: string; kind: string; label: string; amount: number; source: string }>(
     `select to_char(day, 'YYYY-MM-DD') as day, kind, label, amount::float as amount, source
        from logs where user_id = $1 and day >= $2 and day < $3 order by day, created_at`, [userId, from, weekStart]);
-  const days: Record<string, Record<string, unknown>> = {};
-  for (let i = 0; i < 7; i++) { const d = new Date(Date.parse(from + "T00:00:00Z") + i * 864e5).toISOString().slice(0, 10); days[d] = { meals: 0, protein_g: 0, fiber_g: 0 }; }
+  const days = emptyWeek(weekStart);
   for (const m of meals) Object.assign(days[m.day] ??= {}, { meals: m.meals, protein_g: m.protein, fiber_g: m.fiber });
   for (const l of logs) {
     const d = (days[l.day] ??= {});

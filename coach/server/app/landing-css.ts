@@ -63,7 +63,22 @@ export const landingCss = `
 .landing footer nav{display:flex;flex-wrap:wrap}
 .landing footer a{display:inline-flex;align-items:center;min-height:44px;margin-right:20px}
 .landing footer p{margin:10px 0 0;text-align:right}
+.landing .gift{padding:8px 0 72px}
+.landing .giftlede{color:var(--ink-2);margin:0 0 32px;max-width:34em}
+.landing .giftgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:40px 48px}
+.landing .gift h3{font-size:1.15rem;margin:0;letter-spacing:-.015em}
+.landing .gift .src{margin:2px 0 8px}
+.landing .gift ul{list-style:none;margin:0;padding:0}
+.landing .gift li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:1rem;line-height:1.3}
+.landing .gift li b{font-weight:600;color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.landing .gift small{font-size:.875rem;color:var(--ink-2);white-space:nowrap}
+.landing .gifttip{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:24px;align-self:start}
+.landing .gifttip p{font-size:.95rem;color:var(--ink-2);margin:10px 0 0}
 @media (max-width:860px){
+ .landing .giftgrid{grid-template-columns:1fr;gap:36px}
+ .landing .hero.joined .phone{display:none}
+ .landing .hero.joined{padding-bottom:40px}
+ .landing .gift{padding:0 0 48px}
  .landing .hero,.landing .why,.landing .price,.landing .coach{grid-template-columns:1fr}
  .landing .faq dl{grid-template-columns:1fr}
  .landing .hero{gap:40px;padding:16px 0 4px}

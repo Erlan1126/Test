@@ -57,8 +57,8 @@ const screen = $("#screen");
 // as the same colour in plain rgba(), and gradients are dropped (app.css 70e). Same look, no color() paint path.
 if (ANDROID) {
   const toRgba = (v) => { const m = /^color\(srgb ([\d.e-]+) ([\d.e-]+) ([\d.e-]+)(?: \/ ([\d.e-]+))?\)$/.exec(v); if (!m) return "";
-    const c = (x) => Math.round(Math.min(1, Math.max(0, +x)) * 255); // glass fills (alpha .4 and up) become near-solid: the copies still showed at .62 (re-check 4); tints stay as they are
-    const a = m[4] == null ? 1 : +m[4]; return `rgba(${c(m[1])}, ${c(m[2])}, ${c(m[3])}, ${a >= 0.4 ? Math.max(a, 0.92) : a})`; };
+    const c = (x) => Math.round(Math.min(1, Math.max(0, +x)) * 255); // glass fills (alpha .4 and up) become solid: copies showed at .62 (re-check 4) and a seam at .92 (re-check 5); tints stay
+    const a = m[4] == null ? 1 : +m[4]; return `rgba(${c(m[1])}, ${c(m[2])}, ${c(m[3])}, ${a >= 0.4 ? 1 : a})`; };
   const flatten = (root) => { for (const el of root.querySelectorAll("*")) {
     if (el instanceof SVGElement) continue;
     el.style.removeProperty("background-color");
@@ -276,19 +276,24 @@ const freeWeekOver = (a) => a?.freePlan === "week" && a.freeWeekEnds && Date.now
 const freeWeekEndDay = (a) => new Date(a.freeWeekEnds).toLocaleDateString("en-US", { weekday: "short" });
 /** The free-checks line on Today and You: "{n} free AI check(s) today · free week ends Fri", then "Next free check tomorrow", then "Free week is over". */
 function quotaLine(a) {
+  if (a?.freePlan !== "week" && !(a?.freeChecksLeft > 0)) return { text: "AI is part of Pro", pro: true };
   if (a?.freePlan !== "week") return { text: `${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, pro: true };
   if (freeWeekOver(a)) return { text: "Free week is over", pro: true };
   if (a.freeChecksLeft > 0) return { text: `${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} today · free week ends ${freeWeekEndDay(a)}`, pro: false };
   return { text: "Next free check tomorrow", pro: true };
 }
+// Pro plan 2 (Dec 21): all AI is Pro in this version. The number tells our server which rules this app follows, so
+// 1.0 keeps its 3 checks and 3 chats. A new account starts with no free checks; checks left from 1.0 still work.
+const PLAN = 2;
+const PRO_LIST = ["Photo, label and typed-meal estimates", "AI coach with memory, up to 20 chats a day", "Meal ideas and a plan for your shot week", "Your full Monday note"];
 const limitWhy = (path) => onFreeWeek() && freeWeekOver(state.me.access)
   ? (/^\/meals/.test(path) ? "Your free week of AI checks is over. Enter the numbers yourself for free, or go Pro for photo estimates every day."
     : /^\/ideas/.test(path) ? "Your free week of AI checks is over. Easy protein and your usuals are still free." : "")
   : onFreeWeek()
   ? (/^\/meals/.test(path) ? "That's today's free AI check. Enter the numbers yourself for free, or go Pro for photo estimates every day."
     : /^\/ideas/.test(path) ? "That's today's free AI check. Easy protein and your usuals are still free." : "")
-  : /^\/meals/.test(path) ? "You've used your 3 free AI checks. You can still log this meal by entering the numbers yourself, free."
-  : /^\/ideas/.test(path) ? "You've used your 3 free AI checks. Easy protein and your usuals are still free." : "";
+  : /^\/meals/.test(path) ? "AI estimates are part of Pro. Searching foods and scanning barcodes stay free."
+  : /^\/ideas/.test(path) ? "Meal ideas from your AI coach are part of Pro. Easy protein and your usuals stay free." : "";
 async function api(path, opts = {}) {
   if (DEMO) {
     try { return await window.mockApi(path, opts); }
@@ -301,7 +306,7 @@ async function api(path, opts = {}) {
   }).catch(() => { throw Object.assign(new Error("No connection. Check your internet and try again."), { offline: true }); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && state.token) { await signOut(true); throw new Error("Please log in again."); }
-  if (res.status === 402) { showPaywall(false, 2, limitWhy(path)); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
+  if (res.status === 402 && !opts.quietPro) { showPaywall(false, 2, limitWhy(path)); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
   if (res.status === 403 && data.code === "ai_consent") { if (state.prefs?.aiOk) await savePrefs({ aiOk: false }); throw Object.assign(new Error(data.error || "Turn on AI in You to use this."), { status: 403, code: "ai_consent" }); }
   if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: res.status, code: data.code });
   return data;
@@ -513,7 +518,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
   }
   // 6.9 Pro plan (his approval Dec 13; spec 18): Free helps you track, Pro helps you plan the week ahead.
   // An X at the top closes it (no bottom "Not now"); from setup, "Continue free" sits under the purchase line.
-  const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo/.test(why) ? `<br><button class="link" id="pw-type">Search foods instead, free</button>` : ""}</div>` : "";
+  const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo|searching foods/i.test(why) ? `<button class="link" id="pw-type">${ic("search", "sm")}Search foods instead</button>` : ""}</div>` : "";
   // Item 7: after the first logged meal, the sheet opens on that win and previews the person's own week with Pro.
   const wk = firstMeal != null ? proWeek({ lastShotDay: (await myShots().catch(() => []))[0]?.day || null, schedule: state.prefs.schedule, pill: pill(), stopped: stopped() }) : null;
   const TAG = { shot: "Shot", gentle: "Gentle", note: "Note" };
@@ -521,12 +526,11 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     <h1>Your week with Pro</h1>
     <section class="nu-week" aria-label="Your week with Pro"><div class="strip" aria-hidden="true">${wk.days.map((d) => `<div class="${d.tag}"><span>${d.letter}</span><i>${TAG[d.tag] || ""}</i></div>`).join("")}</div>
       <ul>${wk.lines.map((l) => `<li><b>${esc(l.when)}</b>${esc(l.what)}</li>`).join("")}</ul></section>
-    <ul class="pro-list">${["Your full Monday note from your AI coach", "A plan for the days after each shot", "Photo estimates every day, with portion ranges", "Up to 20 AI coach chats a day"]
+    <ul class="pro-list">${PRO_LIST
       .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>`
     : `<h1>Plan your week with Sately Pro</h1>
-    <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "An AI coach that remembers your preferences", "Photo estimates every day, with portion ranges"]
-      .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>
-    <p class="small muted">Includes up to 20 AI coach chats a day.</p>`;
+    <ul class="pro-list">${PRO_LIST
+      .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>`;
   const panel = openSheet(`${whyHtml}${head}
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>`, "Close", { bar: true });
   panel.querySelector("#pw-type")?.addEventListener("click", () => { closeSheet(); setTimeout(foodSearch, 300); });
@@ -552,11 +556,19 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     // Only promise a free trial when Apple says this Apple ID can get one.
     const ids = plans.map((k) => k.product.identifier).filter(Boolean);
     let elig = {};
-    if (plans.some((k) => k.product.introPrice?.price === 0)) {
+    // Google never answers the eligibility check (always "unknown"): on Android, RevenueCat puts the free phase in the
+    // product's default option only when this Google account can get the trial, so that is read instead.
+    if (!ANDROID && plans.some((k) => k.product.introPrice?.price === 0)) {
       try { elig = (await P.Purchases.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: ids })) || {}; } catch { elig = {}; }
     }
     const info = plans.map((k) => {
       const p = k.product, intro = p.introPrice;
+      if (ANDROID) {
+        const free = p.defaultOption?.freePhase, bp = free?.billingPeriod;
+        const gIntro = bp ? { periodNumberOfUnits: bp.value, periodUnit: bp.unit } : intro?.price === 0 ? intro : null;
+        const days = gIntro ? trialDays(gIntro) : 0;
+        return { pkg: k, p, per: periodWord(p.subscriptionPeriod) || "month", eligible: days > 0, days };
+      }
       const eligible = !!(intro && intro.price === 0 && elig[p.identifier]?.status === 2);
       return { pkg: k, p, per: periodWord(p.subscriptionPeriod) || "month", eligible, days: eligible ? trialDays(intro) : 0 };
     });
@@ -996,6 +1008,8 @@ function welcome() {
   $("#go-login").onclick = () => authForm("login");
 }
 
+// Name and email typed on sign-in or sign-up survive Back to Welcome (never the password).
+const authDraft = { name: "", email: "" };
 function authForm(mode) {
   const signup = mode === "signup";
   if (signup) track("signup_view");
@@ -1004,8 +1018,8 @@ function authForm(mode) {
     ${signup ? `<p class="muted">Your log is saved to your account, so it moves with you to a new phone.</p>` : ""}
     ${P.Apple ? `<button type="button" class="big apple" id="apple">${ic("apple")}Continue with Apple</button><p class="or center small muted"><span>or with email</span></p>` : ""}
     <form id="f" novalidate>
-      ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name">` : ""}
-      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" required>
+      ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name" value="${esc(authDraft.name)}">` : ""}
+      <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" value="${esc(authDraft.email)}" required>
       <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="8" required aria-describedby="pwhelp">
       ${signup ? `<p class="small muted" id="pwhelp">At least 8 characters.</p>` : ""}
       <p class="err" id="err" role="alert"></p>
@@ -1013,7 +1027,7 @@ function authForm(mode) {
       ${!signup ? `<p class="center"><button type="button" class="link" id="forgot">Forgot password?</button></p>` : ""}
       ${signup ? `<p class="legal">By continuing you agree to the <a href="${CFG.site}/terms" target="_blank">Terms</a> and <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a>.</p>` : ""}
     </form>`;
-  $("#back").onclick = welcome;
+  $("#back").onclick = () => { if ($("#name")) authDraft.name = $("#name").value; authDraft.email = $("#email").value; welcome(); };
   if ($("#apple")) $("#apple").onclick = guard(appleSignIn);
   $("#forgot")?.addEventListener("click", () => resetPassword($("#email").value.trim()));
   $("#f").onsubmit = async (e) => {
@@ -1022,7 +1036,7 @@ function authForm(mode) {
     btn.disabled = true; btn.textContent = signup ? "Creating account…" : "Logging in…"; $("#err").textContent = "";
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
-      const r = await api(`/auth/${mode}`, { body });
+      const r = await api(`/auth/${mode}`, { body: { ...body, plan: PLAN } });
       state.token = r.token; await store.set("token", r.token);
       track(signup ? "signup_done" : "login_done");
       await loadMe(); await sync().catch(() => {});
@@ -1082,7 +1096,7 @@ async function appleSignIn() {
   try { res = (await P.Apple.authorize({ clientId: "com.erlenco.sately", redirectURI: `${CFG.site}/`, scopes: "email name", nonce: hashed })).response; }
   catch (e) { if (!/cancel|1001/i.test(`${e?.code || ""} ${e?.message || ""}`)) $("#err").textContent = "Sign in with Apple didn't finish. Please try again."; return; }
   try {
-    const r = await api("/auth/apple", { body: { identityToken: res.identityToken, nonce: raw, ...(res.givenName ? { name: res.givenName } : {}) } });
+    const r = await api("/auth/apple", { body: { identityToken: res.identityToken, nonce: raw, plan: PLAN, ...(res.givenName ? { name: res.givenName } : {}) } });
     state.token = r.token; await store.set("token", r.token);
     track(r.created ? "signup_done" : "login_done", { via: "apple" });
     await loadMe(); await sync().catch(() => {});
@@ -1121,7 +1135,7 @@ function setup(step = 1, draft = {}) {
     <p class="small muted">${d.goalWeight ? `1.4 g per kg of your ${esc(W(d.goalWeight))} ${WU()} goal, about ${proteinPerMeal(sug)} g a meal.` : "A practical starting point."}</p>
     <p class="small muted">On GLP-1 medicines up to a quarter of weight lost can be muscle. Protein and strength work help keep it.</p>
     <button class="link small" type="button" id="how">How this is calculated</button></div>
-    <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${sug}" aria-describedby="phelp">
+    <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${d.pgSet && d.proteinGoal ? d.proteinGoal : sug}" aria-describedby="phelp">
     <p class="small muted" id="phelp">Your doctor or dietitian may suggest a different number. Use theirs.</p>
     <p class="err" id="err" role="alert"></p><button class="big">Use this goal</button></form>`;
   }
@@ -1134,7 +1148,17 @@ function setup(step = 1, draft = {}) {
     <button class="big" id="allow">Turn on reminders</button>
     <p class="center"><button class="link" id="skip">Not now</button></p>`;
   screen.innerHTML = `${dots}${back}${html}`;
-  $("#back")?.addEventListener("click", () => setup(step - 1, d));
+  // Back keeps what was typed on this step (Codex review of the Android candidate, PR 145): weights in pounds, an edited goal.
+  $("#back")?.addEventListener("click", () => {
+    const f2 = $("#s"), v = f2 ? Object.fromEntries(new FormData(f2).entries()) : {}, kept = {};
+    if (step === 2) {
+      const w = wIn(v.weight), g = wIn(v.goalWeight);
+      if (v.weight && w > 0) kept.weight = w;
+      if (v.goalWeight && g > 0) { kept.goalWeight = g; if (String(g) !== String(d.goalWeight)) kept.pgSet = false; }
+    }
+    if (step === 3 && +v.proteinGoal > 0) { kept.proteinGoal = Math.round(+v.proteinGoal); kept.pgSet = true; }
+    setup(step - 1, { ...d, ...kept });
+  });
   screen.querySelectorAll(".seg input").forEach((r) => r.addEventListener("change", () => select()));
   const f = $("#s");
   if (f) f.onsubmit = async (e) => {
@@ -1145,7 +1169,8 @@ function setup(step = 1, draft = {}) {
     if (step === 2) {
       const w = wIn(v.weight), g = wIn(v.goalWeight);
       if ((v.weight && !(w >= 70 && w <= 700)) || (v.goalWeight && !(g >= 70 && g <= 700))) return ($("#err").textContent = wBad());
-      select(); return setup(3, { ...d, weight: v.weight ? w : "", goalWeight: v.goalWeight ? g : "" }); // kept in pounds
+      const goalSame = String(v.goalWeight ? g : "") === String(d.goalWeight || "");
+      select(); return setup(3, { ...d, weight: v.weight ? w : "", goalWeight: v.goalWeight ? g : "", ...(goalSame ? {} : { pgSet: false }) }); // kept in pounds
     }
     if (step === 3) {
       const pg = Math.round(+v.proteinGoal);
@@ -1163,6 +1188,17 @@ function setup(step = 1, draft = {}) {
   $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
   document.querySelectorAll("[data-wu]").forEach((b) => (b.onclick = async () => { select(); await savePrefs({ measure: { ...(state.prefs.measure || {}), w: b.dataset.wu } }); setup(2, d); }));
   $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
+  // The big number follows what is typed (Android pass, Dec 21); the "1.4 g per kg" line only fits the suggestion.
+  const pgIn = $("#proteinGoal"), num = screen.querySelector(".card.result .num"), why = num?.nextElementSibling;
+  if (pgIn && num) {
+    const sugText = why?.textContent || "";
+    const show = () => { const n = Math.round(+pgIn.value);
+      if (!(n >= 20 && n <= 300)) return;
+      num.innerHTML = `${n}<small>g a day</small>`;
+      if (why) why.textContent = n === sugIn ? sugText : `Your own number, about ${proteinPerMeal(n)} g a meal.`; };
+    const sugIn = proteinFor(d.goalWeight) || d.proteinGoal || 100;
+    pgIn.addEventListener("input", show); show();
+  }
   $("#allow")?.addEventListener("click", async () => {
     const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
     await savePrefs({ reminders: r });
@@ -1398,7 +1434,7 @@ const SUGGEST = [["utensils", "Ideas for 30 g protein"], ["message", "Log a meal
 function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble me">${esc(m.text)}</div>`;
   if (m.role === "note") {
-    const retry = m.kind === "error" ? `<br><button class="retry" data-retry="${i}">Try again</button>` : m.kind === "limit" && !state.me?.access?.subscribed ? `<br><button class="retry" data-pro>See Pro</button>` : "";
+    const retry = m.kind === "error" ? `<br><button class="retry" data-retry="${i}">Try again</button>` : m.kind === "pro" && isPro() ? `<br><button class="retry" data-retry="${i}">Try again</button>` : (m.kind === "limit" || m.kind === "pro") && !state.me?.access?.subscribed ? `<br><button class="retry" data-pro>See Pro</button>` : "";
     return `<div class="bubble ai note"><b>${esc(m.title)}</b>${esc(m.text)}${retry}</div>`;
   }
   const meal = m.meal;
@@ -1414,12 +1450,12 @@ async function coach() {
   const msgs = await loadChat();
   if (state.tab !== "coach") return;
   const first = String(state.me?.name || "").trim().split(/\s+/)[0];
-  const compact = chatCompact(msgs);
+  const compact = chatCompact(msgs), locked = !isPro();
   let day = "";
   const rows = msgs.map((m, i) => { const d = chatTime(m.at || Date.now()).replace(/ \d.*$/, ""); const stamp = d !== day ? `<span class="chat-day">${esc(chatTime(m.at || Date.now()))}</span>` : ""; day = d; return stamp + bubble(m, i); }).join("");
   const chatHtml = rows + (coachBusy ? `<div class="bubble ai typing" role="status" aria-label="AI coach is responding"><i></i><i></i><i></i></div>` : "");
   const live = $("#cmp"), top = screen.querySelector(".coach-top");
-  if (live && screen.contains(live) && top && top.classList.contains("compact") === compact) {
+  if (live && screen.contains(live) && top && top.classList.contains("compact") === compact && (compact || !!screen.querySelector(".coach-pro") === locked)) {
     // In place (his 1.1.0 review, Auditor HIGH): a reply, a busy change or an Undo expiring only redraws the chat.
     // The composer, its text, its focus and the keyboard are never rebuilt, so nothing jumps.
     top.querySelector(".presence")?.classList.toggle("thinking", compact && coachBusy);
@@ -1427,7 +1463,8 @@ async function coach() {
     $("#csend").disabled = coachBusy;
   } else {
     screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}<button type="button" class="icon newchat" id="newchat" aria-label="New chat">${ic("pencil")}</button></div>`
-      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p><p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
+      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1>${locked ? "" : `<p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p>`}<p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
+        ${locked ? `<div class="pro-strip coach-pro"><div class="grow1"><b>Your AI coach is part of Pro</b><span>It knows your goals and meals. Up to 20 chats a day.</span></div><button type="button" data-coach-pro>See Pro</button></div>` : ""}
         <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
       + `<div class="chat" aria-live="polite">${chatHtml}</div>
       <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
@@ -1461,8 +1498,10 @@ async function coach() {
       if (state.tab === "coach") { await coach(); window.scrollTo(0, 0); }
       toast("New chat started", "check", { undoneText: "Chat back", undo: async () => { state.chat = old; state.chatDraft = draft; await saveChat(); if (state.tab === "coach") await coach(); } });
     });
+    screen.querySelector("[data-coach-pro]")?.addEventListener("click", () => { track("pro_tap", { from: "coach" }); showPaywall(); });
     screen.querySelectorAll("[data-suggest]").forEach((b) => (b.onclick = () => {
       const i = +b.dataset.suggest;
+      if (!isPro()) { track("pro_tap", { from: "coach" }); return showPaywall(); }
       if (i === 1) { box.placeholder = "Tell me what you ate"; box.focus(); return; }
       askCoach(SUGGEST[i][1]);
     }));
@@ -1486,27 +1525,32 @@ async function coach() {
 }
 async function askCoach(text, retryOf) {
   await loadChat();
-  if (!(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
+  // Without Pro nothing reaches the AI, so there is no consent to ask for. The message still goes to our own server,
+  // which answers urgent symptoms, crisis, eating and dose questions for everyone before it says "Pro".
+  const locked = !isPro();
+  if (!locked && !(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
   if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; const b = $("#cmsg"); if (b) { b.value = ""; b.dispatchEvent(new Event("input")); } }
   const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
   state.chat = state.chat.filter((m) => !(m.role === "note" && m.for === userMsg.cid));
   coachBusy = true; await saveChat(); if (state.tab === "coach") coach();
-  const history = chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
+  const history = locked ? [] : chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
   try {
     // The day the message was written, so a meal described at 11:58 PM and sent after midnight lands on that day.
     // Past about 20 hours the server would refuse that day (it allows 36 h around UTC noon), so an old retry goes to today.
     const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
-    const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid } });
+    const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid, plan: PLAN }, quietPro: true });
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
     if (r.meal) { track("meal_logged", { source: "coach" }); state.hist = null; notify(); } else tap();
   } catch (e) {
-    const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
+    const note = e.status === 402 ? { kind: "pro", title: "Your AI coach is part of Pro", text: "Logging stays free: search foods, scan a barcode or tap one of your usuals." }
+      : e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
       : e.code === "ai_daily_cap" ? { kind: "limit", title: "That's a lot of AI for one day", text: e.message }
-      : e.status === 429 ? { kind: "limit", title: isPro() ? "That's today's coach chats" : "That's your 3 coach chats for today", text: isPro() ? "You can still log meals any way you like. Chats come back at midnight." : "They reset tomorrow, or Pro gives you up to 20 a day. You can still log meals any way you like." }
+      : e.status === 429 ? { kind: "limit", title: "That's today's coach chats", text: "You can still log meals any way you like. Chats come back at midnight." }
       : e.offline ? { kind: "offline", title: "You're offline", text: "Sately will send this when you're back online, if the app is open. You can also tap Try again." }
       : e.status === 503 ? { kind: "error", title: "Your AI coach is taking a short break", text: "Please try again in a little while." }
       : { kind: "error", title: "I couldn't reach your AI coach", text: e.status && e.status < 500 && e.message ? e.message : "Check your connection and try again." };
+    if (e.status === 402 && !locked) await loadMe().catch(() => {}); // Pro ended on another device: the screen catches up
     state.chat.push({ role: "note", ...note, for: userMsg.cid, at: Date.now() });
     notify("WARNING");
   } finally {
@@ -1518,7 +1562,7 @@ function retryCoach(i) { const note = state.chat[i]; const u = state.chat.findIn
 // Back online: answer the message that waited.
 addEventListener("online", () => {
   const last = state.chat?.[state.chat.length - 1];
-  if (last?.role === "note" && last.kind === "offline" && !coachBusy && state.prefs.aiOk) retryCoach(state.chat.length - 1);
+  if (last?.role === "note" && last.kind === "offline" && !coachBusy && (state.prefs.aiOk || !isPro())) retryCoach(state.chat.length - 1);
 });
 // Dictation (spec 16 §2): native speech on the phone; the words land in the box to check, never sent on their own.
 let listening = false;
@@ -2446,10 +2490,14 @@ const listRow = (id, icon, label) => `<button id="${id}">${ic(icon)}<span class=
 // Every AI action carries the AI tag (spec 16 §3). Barcode and food search carry none. Reading a label photo
 // uses the AI to copy the printed numbers, so it carries the tag too.
 const AI_TAG = `<span class="ai-tag">AI</span>`;
-const logRow = (id, icon, label, ai) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ai ? AI_TAG : ""}${ic("chevron-right", "chev")}</button>`;
+const logRow = (id, icon, label, ai) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ai ? AI_TAG : ""}${ai && !state.me?.access?.allowed ? `<span class="pro-word">Pro</span>` : ""}${ic("chevron-right", "chev")}</button>`;
 async function snapMeal() {
+  // Without Pro the AI ways sit together under one "With AI, Pro" heading and the free ways under "Free", so a row never
+  // carries two marks (Design 71). With Pro, or free checks left, it stays one list. "Pro" stays in each row for VoiceOver.
+  const locked = !state.me?.access?.allowed;
   const panel = openSheet(`<h1>Log a meal</h1>
-    <div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("find", "search", "Search foods")}${logRow("lab", "file", "Scan a label", true)}</div>
+    ${locked ? `<p class="log-h">With AI<span>Pro</span></p><div class="list log-pro">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("lab", "file", "Scan a label", true)}</div>
+    <p class="log-h">Free</p><div class="list">${logRow("find", "search", "Search foods")}${logRow("bar", "barcode", "Scan a barcode")}</div>` : `<div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("find", "search", "Search foods")}${logRow("lab", "file", "Scan a label", true)}</div>`}
     <p class="muted log-foot">AI gives an estimate. You can change the amount of any meal after.</p>`, "Close", { bar: true });
   const gated = (fn) => async () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals")); if (await aiConsent()) fn(); };
   const photo = (src) => async () => {
@@ -2512,6 +2560,11 @@ async function scanFood() {
   let code;
   try {
     if (!P.Barcode) return typeBarcode("Scanning needs the latest Sately. You can type the barcode instead.");
+    // Android: ask for the camera first, so a "no" lands on Sately's own sheet, not the scanner's stock dialog.
+    if (ANDROID && P.Camera?.requestPermissions) {
+      const perm = await P.Camera.requestPermissions({ permissions: ["camera"] }).catch(() => null);
+      if (perm && perm.camera !== "granted" && perm.camera !== "limited") return typeBarcode("Sately can't use your camera. Turn it on in Settings, Apps, Sately, or type the barcode.");
+    }
     const r = await P.Barcode.scanBarcode({ hint: 17, scanInstructions: "Point at the barcode", scanButton: false, scanText: " ", cameraDirection: 1, scanOrientation: 3 });
     code = String(r?.ScanResult || "").replace(/\D/g, "");
   } catch (e) {
@@ -3071,7 +3124,7 @@ async function maybeSurvey(isToday) {
     <p class="small muted">1 is hard, 5 is easy.</p>
     <label id="q2">Did the protein numbers look right?</label>${opts("numbers", [["yes", "Yes"], ["mostly", "Mostly"], ["no", "No"]])}
     <label for="q-stop">What almost made you stop using it?</label><textarea id="q-stop" maxlength="500" rows="2"></textarea>
-    <label id="q4">Would you pay $9.99 a month or $49.99 a year?</label>${opts("pay", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]])}
+    <label id="q4">Would you pay $12.99 a month or $79.99 a year?</label>${opts("pay", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]])}
     <label for="q-change">One thing you'd change</label><textarea id="q-change" maxlength="500" rows="2"></textarea>
     <p class="err" id="sv-err" role="alert"></p><button class="big" id="sv-send">Send answers</button>`, "Not now");
   const answers = {};
@@ -3228,7 +3281,7 @@ async function progress() {
     <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
       ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
     <div class="list">${listRow("doc", "file", "Summary for your doctor")}${listRow("csv", "share", "Export data (CSV)")}</div>
-    <p class="small muted center">Both are free. Your data is yours.</p>${TAB_FOOT}`;
+    <p class="small muted center foot-note">Both are free. Your data is yours.</p>${TAB_FOOT}`;
   countUp(screen);
   $("#range")?.addEventListener("click", rangeSheet);
   $("#plan")?.addEventListener("click", keepPlan);
@@ -3680,7 +3733,7 @@ function settings() {
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
-    : [quotaLine(a).text, "Pro plans your week: the full Monday note, a plan for the days after your shot, and an AI coach that remembers you."];
+    : [quotaLine(a).text, "Photo estimates, your AI coach, meal ideas and the full Monday note."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
   const remOn = Object.values(pr.reminders || {}).filter(Boolean).length;
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";

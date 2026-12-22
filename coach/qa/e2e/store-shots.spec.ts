@@ -104,7 +104,7 @@ test("store screenshots", async ({ app: page }) => {
   await page.setViewportSize({ width: 440, height: 956 });
   await page.locator("#upgrade").click();
   await expect(page.locator("#pw-buy")).toBeInViewport();
-  await expect(page.locator("#sheet").getByText(/\$49\.99/).first()).toBeInViewport();
+  await expect(page.locator("#sheet").getByText(/\$79\.99/).first()).toBeInViewport();
   await expect(page.locator("#sheet").getByText(/renews automatically/i).first()).toBeInViewport();
   await page.waitForTimeout(600);
   const review = await page.screenshot({ path: path.join(OUT, "../paywall-review.png"), animations: "disabled", caret: "hide" });

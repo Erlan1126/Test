@@ -1,10 +1,10 @@
 // His ask (Dec 16): "reset the AI chat ... show the initial window, like the beginning again".
 // A quiet New chat button in the Coach header clears the conversation on the phone and brings back the start
 // screen. Undo on the toast brings the conversation back. Nothing is sent to the server for it.
-import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, makePro } from "./fixtures";
 
 test("Coach > New chat: back to the start screen, Undo brings the chat back, and it stays cleared after a reload", async ({ app: page }) => {
-  await signUpAndSetup(page, { name: "Maria" }); await dismissPaywall(page);
+  await signUpAndSetup(page, { name: "Maria" }); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   await page.locator('nav [data-tab="coach"]').first().click();
   await expect(page.getByRole("heading", { name: /hi maria/i })).toBeVisible();
   await expect(page.locator("#newchat"), "no button before there is a chat").toHaveCount(0);

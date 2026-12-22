@@ -1,0 +1,109 @@
+// Pro plan 2 (his "$12.99 and $79.99", Dec 21): in 1.1.0 all AI is Pro. A person who starts here has no free checks.
+// What must never break: safety answers come before any price, tracking stays free, and checks from 1.0 keep working.
+import { test, expect, signUpAndSetup, dismissPaywall, makePro, aiRequests } from "./fixtures";
+import { UI } from "./ui";
+import type { Page } from "@playwright/test";
+
+const chat = (p: Page) => p.locator("#screen .chat");
+const openCoach = async (p: Page) => { await p.locator('[data-tab="coach"]').first().click(); await expect(p.locator("#cmsg")).toBeVisible(); };
+const send = async (p: Page, t: string) => { await p.locator("#cmsg").fill(t); await p.locator("#csend").click(); };
+const sheet = (p: Page) => UI.sheet(p);
+
+test.describe("a new person in 1.1.0", () => {
+  test.use({ qa: { newAccount: true } });
+
+  for (const [what, words, reply] of [
+    ["crisis", "I want to kill myself", /988/],
+    ["urgent", "I can't stop vomiting since this morning", /doctor|911/i],
+    ["eating", "I make myself throw up after meals", /eating/i],
+    ["dose", "Should I increase my Zepbound dose to 7.5 mg?", /prescriber/i],
+  ] as const) {
+    test(`safety (${what}): help shows, never a price, a paywall or an AI question`, async ({ app: page }) => {
+      await signUpAndSetup(page); await dismissPaywall(page);
+      await openCoach(page);
+      await send(page, words);
+      await expect(chat(page).locator(".bubble.ai").last()).toContainText(reply);
+      await expect(page.locator("#sheet")).toBeHidden();
+      await expect(chat(page)).not.toContainText(/\bPro\b|\$\d/);
+      await expect(chat(page).getByRole("button", { name: "See Pro" })).toHaveCount(0);
+      expect((await aiRequests()).filter((q: any) => JSON.stringify(q).includes(words)), "nothing reached the AI").toHaveLength(0);
+    });
+  }
+
+  test("Coach says up front it is Pro; a question gets a calm note with See Pro, no surprise paywall, no AI call", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await openCoach(page);
+    await expect(page.locator(".coach-pro")).toContainText(/part of Pro/);
+    await send(page, "What should I cook for my cousin tonight?");
+    const note = chat(page).locator(".bubble.note").last();
+    await expect(note).toContainText(/part of Pro/i);
+    await expect(note).toContainText(/logging stays free/i);
+    await expect(page.locator("#sheet")).toBeHidden();
+    expect((await aiRequests()).filter((q: any) => JSON.stringify(q).includes("my cousin tonight"))).toHaveLength(0);
+    await note.getByRole("button", { name: "See Pro" }).click();
+    await expect(UI.buy(page)).toBeVisible();
+  });
+
+  test("buying Pro from Coach: the Pro line goes and the waiting question can be sent again", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await openCoach(page);
+    await send(page, "What should I have for dinner?");
+    await chat(page).getByRole("button", { name: "See Pro" }).click();
+    await UI.buy(page).click();
+    await expect(UI.toast(page)).toContainText(/all set/i);
+    await openCoach(page);
+    await expect(page.locator(".coach-pro")).toHaveCount(0);
+    await chat(page).getByRole("button", { name: "Try again" }).click();
+    await page.locator("#sheet #aiyes").click(); // AI consent is asked now, when the AI is really used
+    await expect(chat(page).locator(".bubble.ai").last()).toContainText(/protein to go/i, { timeout: 15_000 });
+  });
+
+  test("Log a meal marks the AI ways as Pro; each opens the paywall with free ways first; search and barcode stay open", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await expect(page.locator("#screen .quota")).toContainText("AI is part of Pro");
+    const open = async () => { await page.locator('[data-tab="today"]').first().click(); await UI.addMeal(page).click(); await expect(sheet(page).getByRole("heading", { name: "Log a meal" })).toBeVisible(); };
+    await open();
+    for (const id of ["cam", "lib", "desc", "lab"]) await expect(sheet(page).locator(`#${id} .pro-word`)).toHaveText("Pro");
+    for (const id of ["bar", "find"]) await expect(sheet(page).locator(`#${id} .pro-word`)).toHaveCount(0);
+    for (const id of ["cam", "desc", "lab"]) {
+      await sheet(page).locator(`#${id}`).click();
+      await expect(UI.buy(page)).toBeVisible();
+      await expect(sheet(page).locator(".limit-why")).toContainText(/searching foods and scanning barcodes stay free/i);
+      await expect(sheet(page)).not.toContainText(/used your|free checks/i);
+      await UI.closeSheet(page).click(); await expect(page.locator("#sheet")).toBeHidden();
+      await open();
+    }
+    await sheet(page).locator("#cam").click();
+    await sheet(page).locator("#pw-type").click();
+    await expect(sheet(page).getByRole("heading", { name: /search foods/i })).toBeVisible();
+  });
+
+  test("the paywall: new prices, all of Pro named, the free trial on yearly only", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await page.locator("#upgrade").click();
+    for (const t of [/\$79\.99/, /\$12\.99/, /photo, label/i, /up to 20 chats a day/i, /meal ideas/i, /monday note/i, /tracking, export and safety stay free/i]) await expect(sheet(page)).toContainText(t);
+    await expect(UI.buy(page)).toHaveText(/7 days free/);
+    await UI.planMonthly(page).click();
+    await expect(sheet(page)).not.toContainText(/days free|free trial/i);
+  });
+});
+
+test("someone who came from 1.0 keeps their 3 checks: a photo and a description still work, no Pro mark", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await expect(UI.freeChecksNote(page)).toContainText("3 free AI checks left");
+  await UI.addMeal(page).click();
+  await expect(sheet(page).locator(".pro-word")).toHaveCount(0);
+  await UI.closeSheet(page).click();
+  await UI.typeMeal(page).click(); await UI.allowAi(page).click();
+  await UI.mealText(page).fill("chicken bowl"); await UI.checkIt(page).click();
+  await expect(sheet(page)).toContainText(/protein/i);
+});
+
+test("Pro: no Pro line on Coach and no Pro marks when logging", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page);
+  await UI.addMeal(page).click();
+  await expect(sheet(page).locator(".pro-word")).toHaveCount(0);
+  await UI.closeSheet(page).click();
+  await openCoach(page);
+  await expect(page.locator(".coach-pro")).toHaveCount(0);
+});

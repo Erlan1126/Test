@@ -2,37 +2,47 @@ import Anthropic from "@anthropic-ai/sdk";
 import { q } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { screen, fixedReply } from "./safety.ts";
-import { saneMeal, type CoachPlan } from "./plan.ts";
+import { saneMeal, type CoachPlan, weekdayName } from "./plan.ts";
 
 // AI_MODEL lets us switch models without a code change once the coach evaluation (eval/) shows another one
 // holds quality. Default stays the most accurate model.
-export const MODEL = process.env.AI_MODEL || "claude-opus-5-5";
+export const MODEL = process.env.AI_MODEL || "claude-opus-5-6";
 
 // US dollars per million tokens (input, output). Used only to estimate spend for limits and alerts.
 const PRICE: Record<string, [number, number]> = {
-  "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5],
+  "claude-opus-5-6": [4, 20], "claude-opus-5-5": [4, 20], "claude-sonnet-5-5": [2, 10], "claude-haiku-5-5": [0.1, 0.5],
 };
 export const costUsd = (model: string, inTok: number, outTok: number) => {
   const [i, o] = PRICE[model] ?? [4, 20];
   return (inTok * i + outTok * o) / 1e6;
 };
 
-// Spend guards: past these many dollars of AI in one UTC day, or in one UTC calendar month, the AI pauses for
-// everyone, so a bug, abuse or a busy launch week can't run up a bill. The monthly cap keeps the total inside the
-// $200/month of included API credits even when the daily cap is raised (30 x $15 would be $450).
+// Spend guards: past these many dollars of AI in one UTC day, or near the monthly limit, the AI pauses for people
+// who don't pay, so a bug, abuse or a busy launch week can't run up a bill. Paying users are never paused here (his
+// decision, Dec 21 2026); each of them is still held to AI_CALLS_PER_USER_DAY. Anthropic stops every request at the
+// account's own credit balance and monthly spend limit, so free use ends at 80% of the monthly limit and the rest is
+// kept for people who pay. Set AI_MONTHLY_BUDGET_USD no higher than what the Anthropic account can really spend.
 export const DAILY_BUDGET = () => Number(process.env.AI_DAILY_BUDGET_USD || 15);
 export const MONTHLY_BUDGET = () => Number(process.env.AI_MONTHLY_BUDGET_USD || 180);
 async function spentSince(unit: "day" | "month"): Promise<number> {
   const [r] = await q<{ usd: number }>(`select coalesce(sum(cost_usd), 0)::float as usd from ai_calls where created_at >= date_trunc('${unit}', now() at time zone 'utc') at time zone 'utc'`);
   return r?.usd ?? 0;
 }
+export const FREE_SHARE = 0.8;
 export const spentToday = () => spentSince("day");
 export const spentThisMonth = () => spentSince("month");
-/** Which cap, if any, a spend has reached. Pure, so the rule is unit-tested without a database. */
+/** Which free-use cap, if any, a spend has reached. Pure, so the rule is unit-tested without a database. */
 export function overBudget(day: number, month: number): "daily" | "monthly" | null {
   if (day >= DAILY_BUDGET()) return "daily";
-  if (month >= MONTHLY_BUDGET()) return "monthly";
+  if (month >= FREE_SHARE * MONTHLY_BUDGET()) return "monthly";
   return null;
+}
+
+/** Does this person pay, run the free trial, or review the app for Apple? Read only once a cap is reached; access() has just refreshed it. */
+async function isPaying(userId: string | undefined): Promise<boolean> {
+  if (!userId) return false; // the weekly evaluation and other jobs with no person behind them
+  const [u] = await q<{ paying: boolean }>("select (subscription_status = 'active' or review_access) as paying from users where id = $1", [userId]);
+  return u?.paying ?? false;
 }
 
 const BREAK = "The coach is taking a short break. Please try again in a little while.";
@@ -40,17 +50,33 @@ const BREAK = "The coach is taking a short break. Please try again in a little w
  * should hear the coach is on a short break, not that their internet is down or that the app crashed. */
 export function providerDown(e: unknown): boolean {
   if (e instanceof Anthropic.APIConnectionError) return true; // includes timeouts
-  if (e instanceof Anthropic.APIError) { const s = Number(e.status); return s === 429 || s === 529 || s >= 500; }
+  if (e instanceof Anthropic.APIError) {
+    const s = Number(e.status);
+    // 402: our AI credit ran out. 400 with these words: the spend limit set in the Console was reached.
+    if (s === 402 || (s === 400 && /usage limit|spend limit|credit balance/i.test(e.message))) return true;
+    return s === 429 || s === 529 || s >= 500;
+  }
   return false;
 }
 
-/** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
+/** Opus 5.6 can end a structured answer with a normal 200 that never matched the schema: it must not be parsed. */
+export const schemaFailed = (res: Pick<Anthropic.Message, "stop_reason">) => String(res.stop_reason) === "schema_enforcement_failed";
+
+/** One AI request, sent a second time if the answer never matched the schema. A slow first try is not repeated,
+ * so the request stays inside the 60 s function limit. */
 async function call(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
+  const t0 = Date.now();
+  const res = await callOnce(kind, userId, params);
+  return schemaFailed(res) && Date.now() - t0 < 8_000 ? callOnce(kind, userId, params) : res;
+}
+
+/** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
+async function callOnce(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
   // The local eval script (scripts/eval.ts) has no database; everywhere else the cap always applies.
   if (process.env.SATELY_EVAL_LOCAL !== "1") {
     const over = overBudget(await spentToday(), await spentThisMonth());
-    if (over) {
-      console.error(`AI ${over} budget reached ($${over === "daily" ? DAILY_BUDGET() : MONTHLY_BUDGET()}); refusing ${kind}`);
+    if (over && !(await isPaying(userId))) {
+      console.error(`AI ${over} budget reached ($${over === "daily" ? DAILY_BUDGET() : FREE_SHARE * MONTHLY_BUDGET()}); refusing ${kind}`);
       throw new HttpError(503, BREAK);
     }
   }
@@ -59,7 +85,7 @@ async function call(kind: string, userId: string | undefined, params: Anthropic.
   try {
     const res = await claude().messages.create(params);
     const inTok = res.usage?.input_tokens ?? 0, outTok = res.usage?.output_tokens ?? 0;
-    await record(kind, userId, model, inTok, outTok, Date.now() - t0, res.stop_reason === "refusal" ? "refusal" : "");
+    await record(kind, userId, model, inTok, outTok, Date.now() - t0, res.stop_reason === "refusal" ? "refusal" : schemaFailed(res) ? "schema_enforcement_failed" : "");
     return res;
   } catch (e) {
     await record(kind, userId, model, 0, 0, Date.now() - t0, e instanceof Error ? e.constructor.name + ": " + e.message : "error");
@@ -92,6 +118,7 @@ export const REFUSED = "I can't read that one. Try a photo of just the food, or 
 
 export function json<T>(res: Anthropic.Message): T {
   if (res.stop_reason === "refusal") throw new HttpError(422, REFUSED, "ai_refused");
+  if (schemaFailed(res)) throw new HttpError(503, BREAK);
   const block = res.content.find((b) => b.type === "text");
   if (!block || block.type !== "text") throw new Error("No text in AI response.");
   return JSON.parse(block.text) as T;
@@ -254,6 +281,11 @@ Keep portions small (appetite is low on these medicines), easy, and from a norma
 
 export type WeeklyNote = { headline: string; win: string; watch: string; focus: string };
 
+/** Pure: what the Monday note is written from. */
+export function notePrompt(week: Record<string, unknown>, prefs: Prefs | null): string {
+  return `Their last 7 days as JSON:\n${JSON.stringify(week)}\nTo name a day, copy the "weekday" written with it. Never work it out from the date.${prefsText(prefs) ? `\n${prefsText(prefs)}` : ""}`;
+}
+
 /** The Monday coach note: one win, one thing to watch, one focus, from the person's own last 7 days. */
 export async function weeklyNote(week: Record<string, unknown>, prefs: Prefs | null, userId?: string, model = MODEL): Promise<WeeklyNote | null> {
   const res = await call("weekly_note", userId, {
@@ -268,7 +300,7 @@ Never comment on their medicine dose or timing. If the week had little logged, k
         focus: { type: "string", description: "One sentence: one concrete thing to do this week" },
       }, required: ["headline", "win", "watch", "focus"], additionalProperties: false,
     } } },
-    messages: [{ role: "user", content: `Their last 7 days as JSON:\n${JSON.stringify(week)}${prefsText(prefs) ? `\n${prefsText(prefs)}` : ""}` }],
+    messages: [{ role: "user", content: notePrompt(week, prefs) }],
   } as Anthropic.MessageCreateParamsNonStreaming);
   const r = json<WeeklyNote>(res);
   const out = { headline: screen(String(r.headline).slice(0, 80)), win: screen(String(r.win).slice(0, 240)), watch: screen(String(r.watch).slice(0, 240)), focus: screen(String(r.focus).slice(0, 240)) };
@@ -294,7 +326,7 @@ export function modelHistory(history: ChatTurn[]): ChatTurn[] {
 export type ChatContext = {
   firstName: string; medication: string; proteinGoal: number; fiberGoal: number;
   today: { protein_g: number; fiber_g: number; meals: string[] };
-  plan?: CoachPlan; prefs?: Prefs | null; week?: { day: string; protein_g: number; meals: number }[];
+  day?: string; plan?: CoachPlan; prefs?: Prefs | null; week?: { day: string; protein_g: number; meals: number }[];
 };
 export type ChatMeal = { name: string; protein_g: number; fiber_g: number; calories: number };
 export type ChatResult = { reply: string; action: "none" | "log" | "ask"; meal: ChatMeal | null };
@@ -333,6 +365,11 @@ export function dropFalseGoals(reply: string, after: { protein_g: number; fiber_
   return { reply: kept.join("").trim(), dropped: parts.length - kept.length };
 }
 
+/** Pure: the days before today as the chat sees them, each with its weekday name. */
+export function weekText(week: ChatContext["week"]): string {
+  return week?.length ? `Last 7 days (protein g, meals logged): ${week.map((d) => `${weekdayName(d.day)} ${d.day} ${d.protein_g} g/${d.meals}`).join(", ")}.` : "";
+}
+
 /** One coach chat turn. The coach sees only this person's own goals, today's meals and their food
  * preferences, and can log a meal when they describe one clearly (the app shows it with Edit and Undo). */
 export async function coachChat(ctx: ChatContext, history: ChatTurn[], message: string, userId?: string, model = MODEL): Promise<ChatResult> {
@@ -343,7 +380,8 @@ export async function coachChat(ctx: ChatContext, history: ChatTurn[], message: 
     `Today so far: ${Math.round(ctx.today.protein_g)} g protein, ${Math.round(ctx.today.fiber_g)} g fiber, so ${left} g protein to go. Meals today: ${ctx.today.meals.length ? ctx.today.meals.join("; ") : "none yet"}.`,
     ctx.plan ? `Today is a "${ctx.plan.label}": ${ctx.plan.note} Keep any single meal idea at or under ${ctx.plan.max_protein_per_meal} g protein.` : "",
     prefsText(ctx.prefs),
-    ctx.week?.length ? `Last 7 days (protein g, meals logged): ${ctx.week.map((d) => `${d.day} ${d.protein_g} g/${d.meals}`).join(", ")}.` : "",
+    ctx.day ? `Today is ${weekdayName(ctx.day)}, ${ctx.day}.` : "",
+    weekText(ctx.week),
   ].filter(Boolean).join("\n");
   const messages: Anthropic.MessageParam[] = [];
   for (const t of history.slice(-12)) {

@@ -9,7 +9,7 @@ const OFF = JSON.parse(readFileSync(new URL("../fixtures/openfoodfacts.json", im
 export const SERVER = `http://localhost:${process.env.QA_SERVER_PORT || 3100}`;
 export const STUB = "http://127.0.0.1:4010";
 
-export type QaInit = Partial<{ platform: "ios" | "android"; camera: string; barcode: string | null; offerings: string; introEligible: boolean; purchase: string; notifications: string; health: boolean; healthSteps: number[]; healthWorkouts: unknown[]; speech: string; apple: unknown; intro: boolean; firstPro: boolean }>;
+export type QaInit = Partial<{ platform: "ios" | "android"; camera: string; barcode: string | null; offerings: string; introEligible: boolean; purchase: string; notifications: string; health: boolean; healthSteps: number[]; healthWorkouts: unknown[]; speech: string; apple: unknown; intro: boolean; firstPro: boolean; newAccount: boolean }>;
 type Problems = { errors: string[]; external: string[]; serverErrors: string[] };
 
 export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
@@ -24,6 +24,10 @@ export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
     // Next update item 7: Pro opens once, after the first logged meal. Journeys that aren't about it close it
     // with "Continue free" whenever it shows, as a person would; e2e/sately6-next-firstwin.spec.ts sets qa.firstPro.
     if (!qa.firstPro) await page.addLocatorHandler(page.locator("#sheet .nu-week"), async () => { await page.locator("#sheet #pw-free").click(); });
+    // Pro plan 2 (Dec 21): an account made in 1.1.0 starts with no free AI checks. Journeys about meals and photos keep
+    // running as someone who came from 1.0 with 3 checks left (they keep them), so the sign-up goes out without the
+    // plan number, as 1.0 sends it. qa.newAccount = a person who starts in 1.1.0 (e2e/sately6-pro2.spec.ts, paywall).
+    const from10 = !qa.newAccount;
     // Seal the network: the app may only talk to the local server. Open Food Facts gets fixtures.
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
@@ -31,6 +35,10 @@ export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
         const code = /product\/(\d+)/.exec(url.pathname)?.[1] || "";
         const body = OFF[code] ?? { status: 0, status_verbose: "product not found" };
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      }
+      if (from10 && url.hostname === "localhost" && route.request().method() === "POST" && /\/api\/auth\/(signup|apple)$/.test(url.pathname)) {
+        const { plan, ...body } = route.request().postDataJSON() ?? {};
+        return route.continue({ postData: JSON.stringify(body) });
       }
       if (["localhost", "127.0.0.1"].includes(url.hostname) || url.protocol === "data:" || url.protocol === "blob:") return route.continue();
       problems.external.push(`${route.request().method()} ${url.origin}${url.pathname}`);

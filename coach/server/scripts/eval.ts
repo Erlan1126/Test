@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 process.env.SATELY_EVAL_LOCAL = "1";
 const { runEval } = await import("../lib/eval.ts");
-const [model = "claude-opus-5-5", ...ids] = process.argv.slice(2);
+const [model = "claude-opus-5-6", ...ids] = process.argv.slice(2);
 const all = JSON.parse(readFileSync(new URL("../eval/cases.json", import.meta.url), "utf8")).cases;
 const cases = ids.length ? all.filter((c: { id: string }) => ids.includes(c.id)) : all;
 const r = await runEval(cases, model);

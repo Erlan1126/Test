@@ -6,9 +6,10 @@ window.APP_CONFIG = {
   sentryDsn: "https://e11c192f32cc2c522a8dbd7ba1f3d624@o4512614306807808.ingest.us.sentry.io/4512614316572672",
   api: "https://sately.vercel.app/api",
   rcKey: "appl_ynHDTeonFUBdZBKlFFxNuZvutSR",
-  rcKeyAndroid: "", // RevenueCat's public Google key (goog_...), once the Play app exists in RevenueCat
+  rcKeyAndroid: "goog_EauSKgiIbkWxGmsHGQmwSqkLmQn", // RevenueCat's public Google key (app "Sately Android"), safe to ship
   site: "https://sately.vercel.app",
-  price: "$9.99/month",
+  // 1.1.0 prices (his pick, Dec 21). The paywall always shows the store's own price; these keep our texts honest.
+  price: "$12.99/month", priceYear: "$79.99/year",
   // The iPhone build has the Home Screen widget (spec 08), so Today's setup list offers it.
   widget: true,
 };

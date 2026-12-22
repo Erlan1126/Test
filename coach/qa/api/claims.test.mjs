@@ -22,10 +22,17 @@ const LIMITS = {
   freeWeekDays: num(read('coach/server/lib/subscription.ts'), /FREE_WEEK_DAYS = (\d+)/, 'free week days (subscription.ts)'),
 };
 const listing = JSON.parse(read('coach/store/listing.json'));
-const PRICE = {
-  year: Number(listing.yearly.price).toFixed(2),
-  month: num(read('coach/app/www/config.js'), /price:\s*"\$(\d+\.\d\d)\/month"/, 'monthly price (config.js)').toFixed(2),
+// Two price sets until 1.1.0 goes live (Dec 21): the app in this repo is 1.1.0 (config.js), while listing.json still
+// describes what the App Store sells today and is what push-listing.py sends. Each text must match its own prices.
+// When the store prices change, listing.json moves to the new ones and both sets are equal again.
+const config = read('coach/app/www/config.js');
+const PRICES = {
+  app: { month: num(config, /price:\s*"\$(\d+\.\d\d)\/month"/, 'monthly price (config.js)').toFixed(2),
+    year: num(config, /priceYear:\s*"\$(\d+\.\d\d)\/year"/, 'yearly price (config.js)').toFixed(2) },
+  listing: { month: num(listing.subscriptionReviewNote, /\$(\d+\.\d\d) a month/, 'monthly price (listing.json)').toFixed(2),
+    year: Number(listing.yearly.price).toFixed(2) },
 };
+const priceFor = (where) => (where.startsWith('listing.json') ? PRICES.listing : PRICES.app);
 const TRIAL_DAYS = { THREE_DAYS: 3, ONE_WEEK: 7, TWO_WEEKS: 14, ONE_MONTH: 30 }[listing.yearly.trial] ?? 0;
 
 // ---- the text people and App Review read ----
@@ -45,8 +52,7 @@ const sentences = SOURCES.flatMap(([where, text]) =>
 
 test('limits were read from the code', () => {
   assert.ok(LIMITS.proChats > LIMITS.freeChats && LIMITS.freeChecks > 0, JSON.stringify(LIMITS));
-  assert.match(PRICE.year, /^\d+\.\d\d$/);
-  assert.match(PRICE.month, /^\d+\.\d\d$/);
+  for (const p of Object.values(PRICES)) { assert.match(p.year, /^\d+\.\d\d$/); assert.match(p.month, /^\d+\.\d\d$/); }
 });
 
 test('nothing says "unlimited"', () => {
@@ -88,7 +94,7 @@ test('prices match the plans', () => {
   const bad = [];
   for (const [where, s] of sentences)
     for (const m of s.matchAll(/\$(\d+\.\d\d)\s*(?:a |per |\/)\s*(month|year)/gi)) {
-      const want = PRICE[m[2].toLowerCase()];
+      const want = priceFor(where)[m[2].toLowerCase()];
       if (m[1] !== want) bad.push(`${where}: "${s}" says $${m[1]} a ${m[2]}, the plan is $${want}`);
     }
   assert.deepEqual(bad, []);

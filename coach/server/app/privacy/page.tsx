@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main className="wrap">
       <h1>{BRAND} privacy policy</h1>
-      <p className="muted">Last updated December 19, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 21, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>What we keep</h2>
       <ul>
         <li>Your email, a scrambled (hashed) password and the name you enter.</li>
@@ -30,6 +30,7 @@ export default function Privacy() {
       <p>If you tell the coach foods you like or avoid, or add a short note about yourself, we keep it so meal ideas and your Monday note fit you. Each Monday we may write a short note from your past week's totals (protein, fiber, water, weights, shot days, side effects and workouts). To write it, those totals and your coach notes are sent to our AI provider, Anthropic, which does not use them to train its models. You can change or clear what the coach knows at any time, and it is deleted when you delete your account.</p>
       <h2>Coach conversations</h2>
       <p>When you write or speak to the Coach, your message, the last few messages of the conversation, and what the answer needs (your goals, today's meals and side effects, your protein for the last 7 days, your plan and where you are in your shot week, food preferences, first name and medicine name) are sent to our AI provider, Anthropic, to write the reply, then not kept by us. Anthropic does not use this data to train its models. The conversation itself is saved only on your phone, and you can clear it in the app. If the Coach logs a meal for you, that meal is saved like any other meal you log. Messages about a crisis, urgent symptoms or your medicine dose get a fixed answer and are never sent to the AI.</p>
+      <p>Anthropic keeps the photos and words we send it, and its answers, for 30 days, then deletes them. It can keep them longer (up to 2 years) if its safety systems flag them, or if the law requires it.</p>
       <h2>Speaking to the Coach</h2>
       <p>If you use the microphone, Apple's speech recognition turns your words into text on your iPhone (or Apple's servers, under Apple's privacy policy). Sately receives only the text, and only sends it when you tap send.</p>
       <h2>Progress photos</h2>

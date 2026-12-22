@@ -2,7 +2,7 @@ import { z } from "zod";
 import { q } from "@/lib/db.ts";
 import { requireUser, HttpError } from "@/lib/auth.ts";
 import { hit, limit } from "@/lib/limits.ts";
-import { access, proPlanOn } from "@/lib/subscription.ts";
+import { access, aiIsPro, proPlanOn } from "@/lib/subscription.ts";
 import { coachChat, CHAT_FALLBACK } from "@/lib/ai.ts";
 import { todaysPlan, getPrefs, prefsFor } from "@/lib/coach.ts";
 import { Day, dayTotals } from "@/lib/nutrition.ts";
@@ -20,6 +20,7 @@ const Body = z.object({
   })).max(20).default([]),
   // Same id on a retry (the first answer was lost): a meal logged by that message isn't saved twice.
   client_id: z.string().optional(),
+  plan: z.number().int().min(1).max(99).optional(), // 2 = app 1.1.0 and later: the coach is Pro (lib/subscription.ts)
 });
 
 // Per local day, set by Platform (Dec 13): Pro 20, free 3. Chats never use the free meal checks.
@@ -41,9 +42,11 @@ export const POST = handle(async (req) => {
   // Safety answers are fixed, cost nothing and never count against the daily chats.
   const fixed = fixedReply(b.message);
   if (fixed) return { reply: fixed.reply, action: "none", meal: null, safety: fixed.safety };
+  // Checked before AI consent: someone without Pro is never asked to share data with an AI they can't use yet.
+  const a = await access(u);
+  if (aiIsPro(b.plan) && !a.subscribed) throw new HttpError(402, "Your AI coach is part of Pro.", "pro_only");
   await requireAiConsent(u.id);
 
-  const a = await access(u);
   const cap = a.subscribed ? PRO() : FREE();
   const used = await hit(`chat:${u.id}:${b.day}`, 2 * 86400);
   if (used > cap) {
@@ -65,7 +68,7 @@ export const POST = handle(async (req) => {
     r = await coachChat({ firstName: String(me?.name || "").trim().split(/\s+/)[0] || "", medication: me?.medication || "",
       proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal,
       today: { protein_g: t.protein_g, fiber_g: t.fiber_g, meals: meals.map((m) => `${m.name} (${Math.round(m.protein_g)} g)`) },
-      plan, prefs: prefsFor(prefs, a.subscribed || !proPlanOn()), week }, modelHistory(b.history), b.message, u.id);
+      day: b.day, plan, prefs: prefsFor(prefs, a.subscribed || !proPlanOn()), week }, modelHistory(b.history), b.message, u.id);
   } catch (e) {
     // A failed AI call doesn't use up one of today's chats.
     await q("update rate_limits set hits = greatest(hits - 1, 0) where key = $1", [`chat:${u.id}:${b.day}`]).catch(() => {});

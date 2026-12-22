@@ -1,0 +1,23 @@
+import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
+import { UI } from "./ui";
+const DIR = process.env.QA_SHOT_DIR!, V = process.env.DV || "after";
+for (const [size, w, h] of [["std", 393, 852], ["se", 375, 667]] as const) for (const scheme of ["light", "dark"] as const) test.describe(`${size} ${scheme}`, () => {
+  test.use({ colorScheme: scheme, viewport: { width: w, height: h }, deviceScaleFactor: 3, reducedMotion: "reduce", qa: { newAccount: true, firstPro: true } as any });
+  test("pro2", async ({ app: page }) => {
+    test.setTimeout(120_000);
+    const st0 = size === "std" ? ":root{--safe-top:59px!important;--safe-bottom:34px!important}" : ":root{--safe-top:20px!important}";
+    await page.addInitScript((s) => { document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = s; document.head.appendChild(st); }); }, st0);
+    const shot = async (n: string) => { await page.waitForTimeout(500); await page.screenshot({ path: `${DIR}/${n}-${size}-${scheme}-${V}.png`, animations: "disabled" }); };
+    await page.route("**/app.js*", async (r) => { const x = await r.fetch(); await r.fulfill({ response: x, body: (await x.text()) + "\nwindow.__pw = () => showPaywall(false, 1, '', { firstMeal: 32 }); window.__ai = () => { aiConsent(); };" }); });
+    await page.goto("/"); await signUpAndSetup(page, { name: "Maria" } as any); await dismissPaywall(page);
+    await page.locator('[data-tab="coach"]').first().click(); await expect(page.locator("#cmsg")).toBeVisible(); await shot("coach");
+    await page.locator("#cmsg").fill("What should I have for dinner?"); await page.locator("#csend").click(); await expect(page.locator(".bubble.note")).toBeVisible(); await shot("note");
+    await page.locator('[data-tab="today"]').first().click(); await UI.addMeal(page).click(); await expect(page.locator("#sheet #cam")).toBeVisible(); await shot("log");
+    await page.locator("#sheet #cam").click(); await expect(UI.buy(page)).toBeVisible(); await shot("limit"); await UI.closeSheet(page).click(); await expect(page.locator("#sheet")).toBeHidden();
+    await page.locator("#tabs button").last().click(); await page.waitForTimeout(500);
+    await page.evaluate(() => { const e = document.querySelector(".pro-strip")!; scrollTo(0, e.getBoundingClientRect().top + scrollY - 300); }); await shot("you");
+    await page.locator("#sub").click(); await expect(UI.buy(page)).toBeVisible(); await shot("paywall");
+    await UI.planMonthly(page).click(); await shot("monthly"); await UI.closeSheet(page).click(); await expect(page.locator("#sheet")).toBeHidden();
+    await page.evaluate(() => (window as any).__pw?.()); if (await page.evaluate(() => !!(window as any).__pw)) { await expect(UI.buy(page)).toBeVisible(); await shot("first"); await page.locator("#pw-free").click(); await expect(page.locator("#sheet")).toBeHidden(); await page.evaluate(() => (window as any).__ai()); await expect(page.locator("#aiyes")).toBeVisible(); await shot("consent"); }
+  });
+});
