@@ -1,6 +1,6 @@
 // Trial reminder (Codex review of 9d65570, Dec 21): timed from the store-confirmed trial end with a 48-hour buffer,
 // each store's own cancel path, and no timed promise when the end can't be confirmed or reminders are off.
-import { test, expect, signUpAndSetup, openPro } from "./fixtures";
+import { test, expect, signUpAndSetup, openPro, PASSWORD } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
@@ -11,10 +11,11 @@ const scheduled = (page: Page) => page.evaluate(() => (window as any).__qa.calls
   .map((n: any) => ({ ...n, at: n.schedule?.at ? new Date(n.schedule.at).getTime() : null, on: n.schedule?.on || null })));
 
 async function startTrial(page: Page) {
-  await signUpAndSetup(page);
+  const address = await signUpAndSetup(page);
   await openPro(page);
   await expect(UI.buy(page)).toHaveText(/start 7 days free/i);
   const t0 = Date.now();
+  await page.evaluate((a) => { (window as any).__address = a; }, address);
   await UI.buy(page).click();
   await expect(UI.toast(page)).toContainText(/welcome to pro|couldn't confirm/i, { timeout: 15000 });
   return t0;
@@ -95,4 +96,40 @@ test("a trial cancelled in the store: coming back to Sately drops the reminder; 
   expect(await dropped()).toBe(false);
   await back(true);
   await expect.poll(dropped).toBe(true);
+});
+
+// QA, Dec 22: days later most people open Sately fresh, not from the background, so the check has to run then too.
+test.describe(() => {
+  test.use({ qa: { pending: [{ id: 4 }], trialCancelled: true } });
+  test("a trial cancelled in the store: opening Sately fresh drops the reminder too", async ({ app: page }) => {
+    await signUpAndSetup(page);
+    await page.reload();
+    await expect(UI.tabToday(page)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as any).__qa.calls.some((c: any) => c.plugin === "LocalNotifications" && c.method === "cancel" && c.args?.notifications?.length === 1 && c.args.notifications[0].id === 4))).toBe(true);
+  });
+});
+
+// QA, Dec 22: logging out clears every reminder on the phone, so logging back in has to set them again, or say it can't.
+async function outAndIn(page: Page, address: string, cancelled = false) {
+  await UI.tabMe(page).click(); await UI.logOut(page).click();
+  await expect(UI.haveAccount(page)).toBeVisible();
+  await page.evaluate((c) => { const q = (window as any).__qa; q.calls.length = 0; q.trialCancelled = c; }, cancelled);
+  await UI.haveAccount(page).click();
+  await UI.emailField(page).fill(address); await UI.passwordField(page).fill(PASSWORD); await UI.logIn(page).click();
+  await expect(UI.tabToday(page)).toBeVisible();
+}
+const asked = (page: Page) => page.evaluate(() => (window as any).__qa.calls.some((c: any) => c.method === "getCustomerInfo"));
+const everyday = (page: Page) => page.evaluate(() => (window as any).__qa.calls.some((c: any) => c.plugin === "LocalNotifications" && c.method === "schedule" && c.args?.notifications?.some((n: any) => n.id === 2 || n.id === 3)));
+
+for (const cancelled of [false, true]) test(`logging out and back in on a ${cancelled ? "cancelled" : "running"} trial: everyday reminders return, the trial one ${cancelled ? "stays off" : "is set again"}`, async ({ app: page }) => {
+  await startTrial(page);
+  await expect.poll(async () => (await scheduled(page)).length).toBe(1);
+  const [first] = await scheduled(page);
+  const address = await page.evaluate(() => (window as any).__address);
+  await outAndIn(page, address, cancelled);
+  await expect.poll(() => everyday(page)).toBe(true);
+  await expect.poll(() => asked(page)).toBe(true);
+  if (cancelled) { await page.waitForTimeout(400); expect(await scheduled(page)).toHaveLength(0); return; }
+  await expect.poll(async () => (await scheduled(page)).length).toBe(1);
+  expect((await scheduled(page))[0].at).toBe(first.at);
 });

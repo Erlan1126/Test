@@ -769,6 +769,17 @@ async function trialReminderCheck() {
     if (!t || t.willRenew === false) await LN().cancel({ notifications: [{ id: 4 }] });
   } catch (e) { console.warn("trial reminder check", e); }
 }
+// Logging out clears every reminder on the phone. Logging back in sets them again: the everyday ones, and the trial one from the
+// store's own end date while the trial is running and not cancelled (QA, Dec 22). trialReminder says so when it can't be set.
+async function remindersBack() {
+  await scheduleReminders();
+  if (!P.Purchases || !CFG.rcKey) return;
+  try {
+    const active = (await P.Purchases.getCustomerInfo())?.customerInfo?.entitlements?.active || {};
+    const t = Object.values(active).find((e) => String(e?.periodType || "").toUpperCase() === "TRIAL");
+    if (t && t.willRenew !== false) await trialReminder(1);
+  } catch (e) { console.warn("trial reminder", e); }
+}
 
 // ---------- Apple Health: optional, off until turned on in Me. Health data is never used for ads or marketing. ----------
 const healthOn = () => Boolean(state.prefs.health && P.Health && !DEMO);
@@ -1077,7 +1088,7 @@ function authForm(mode) {
       state.token = r.token; await store.set("token", r.token);
       track(signup ? "signup_done" : "login_done");
       await loadMe(); await sync().catch(() => {});
-      if (signup) setup(); else { state.tab = "today"; render(); }
+      if (signup) setup(); else { state.tab = "today"; render(); remindersBack(); }
     } catch (err) { $("#err").textContent = err.message; btn.disabled = false; btn.textContent = label; }
   };
 }
@@ -1117,7 +1128,7 @@ function resetCode(email) {
       state.token = r.token; await store.set("token", r.token);
       track("reset_done"); closeSheet(true);
       await loadMe(); await sync().catch(() => {});
-      state.tab = "today"; render(); toast("Password changed. You're logged in.", "check");
+      state.tab = "today"; render(); toast("Password changed. You're logged in.", "check"); remindersBack();
     } catch (err) { q("#r-err").textContent = err.code === "reset_invalid" ? "That code didn't work. It may have expired. Send a new code and try again." : err.message; q("#r-go").disabled = false; }
   });
 }
@@ -1137,7 +1148,7 @@ async function appleSignIn() {
     state.token = r.token; await store.set("token", r.token);
     track(r.created ? "signup_done" : "login_done", { via: "apple" });
     await loadMe(); await sync().catch(() => {});
-    if (r.created) setup(); else { state.tab = "today"; render(); }
+    if (r.created) setup(); else { state.tab = "today"; render(); remindersBack(); }
   } catch (err) { $("#err").textContent = err.message; }
 }
 
@@ -4004,4 +4015,5 @@ document.addEventListener("visibilitychange", async () => {
     return;
   }
   healthPull().then((n) => { if (n) render(); });
+  trialReminderCheck();
 })();
