@@ -2554,3 +2554,8 @@ html.tab-art .panel.scrolled:has(.sheet-bar):not(:has(>.consent-group)),html.sea
 #pw-redeem{font-size:var(--t-subhead);font-weight:400;color:var(--ink-2)}
 /* The Save tick kept the general button height (52 px) on a 44 px width, so it drew as an oval beside the round X. */
 .sheet-bar .round{min-height:44px}
+
+/* 77 (Design, Dec 22, from the simulator pictures). By light mode's pale evening sky the cream moon almost vanished on Progress,
+   You and setup: it takes the soft violet of Coach's night orb. Dark mode keeps the cream moon. */
+@media (prefers-color-scheme:light){#scene-band .mo{fill:#9C8FA8}}
+.log-foot{text-wrap:balance}
