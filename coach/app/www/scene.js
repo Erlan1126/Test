@@ -3,7 +3,8 @@
 // Dec 19 (his note in the simulator: "the only thing that should move are the squares"): the scene is pinned to the
 // screen. Every layer is position:fixed and one screen tall; the page scrolls over it. Coordinates read from the page
 // (rect + scrollY) are where things sit when the page is at the top, which is where the pinned scene shows them.
-// The sand shore lived at the end of the scroll, so it is gone: a pinned scene has no end of the page.
+// The sand shore lived at the end of the scroll, so the tabs have none: a pinned scene has no end of the page. The setup
+// steps are single screens, so they keep the beach he approved on Dec 16 (Design 74), below the last button.
 // Self-contained: it only adds classes on <html> and its own layers (#scene-sea on Today, #scene-band on other screens),
 // and it never edits app state. It redraws itself when #screen is re-rendered or changes height, so app.js needs no
 // call; drawScene()/redrawScene() are exported for an explicit redraw (for example right after a tab switch).
@@ -137,10 +138,21 @@ function drawBand(tab, tod) {
   const sunEl = sun.r ? (night ? `<mask id="bmoon"><rect width="${W}" height="${hz}" fill="#fff"/><circle cx="${sun.x + (sun.r - 2) * 0.5}" cy="${sun.y - (sun.r - 2) * 0.38}" r="${(sun.r - 2) * 0.82}" fill="#000"/></mask><circle class="mo" cx="${sun.x}" cy="${sun.y}" r="${sun.r - 2}" mask="url(#bmoon)"/>` : `<g class="bsun"><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#bsun)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r * 2.6}" fill="url(#bhalo)"/></g>`) : "";
   const RX = tab === "coach" ? 16 : tab === "welcome" ? 10 : 14, L = tab === "coach" ? 70 : tab === "welcome" ? 26 : 300;
   const col = `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
+  // Setup only: the beach at the foot of the screen. Its crest stays 20 px under the last button or line, so it never runs
+  // through words; where there is less room (small phone, large text) it sits lower, and under 56 px it is left out.
+  let beach = 0;
+  if (tab === "setup" && screen) {
+    const q = "button, a, input, select, p, label", ends = [...screen.querySelectorAll(q)].filter((e) => e.offsetParent && !e.querySelector(q)).map((e) => R(e).bottom + scrollY);
+    beach = Math.min(142, Hb - Math.max(0, ...ends) - 20); if (beach < 56) beach = 0;
+  }
+  const sy = Hb + 142 - beach; // the shape is drawn 142 px tall and slides down when there is less room
+  const shore = beach ? `<path class="sand" d="M0 ${sy - 120} C${W * 0.25} ${sy - 150} ${W * 0.55} ${sy - 96} ${W} ${sy - 132} V${Hb} H0Z"/>
+    <path class="foam" d="M0 ${sy - 120} C${W * 0.25} ${sy - 150} ${W * 0.55} ${sy - 96} ${W} ${sy - 132}" fill="none"/>
+    <path class="foam f2" d="M0 ${sy - 106} C${W * 0.3} ${sy - 128} ${W * 0.6} ${sy - 86} ${W} ${sy - 116}" fill="none"/>` : "";
   const rip = [];
   for (let i = 0; i < Math.round((Hb - textEnd) / 30); i++) {
     const y = textEnd + 16 + r() * (Hb - textEnd - 150), w = 14 + r() * 40, x = r() * (W - w);
-    if (Math.abs(x + w / 2 - sun.x) < 50 || boxes.some((b) => y > b.top - 24 && y < b.bottom + 24 && x + w > b.left - 24 && x < b.right + 24)) continue;
+    if ((beach && y > Hb - beach - 10) || Math.abs(x + w / 2 - sun.x) < 50 || boxes.some((b) => y > b.top - 24 && y < b.bottom + 24 && x + w > b.left - 24 && x < b.right + 24)) continue;
     rip.push(`<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} -0.6 ${w.toFixed(0)} 0" stroke="url(#brip)" stroke-width="1.2" stroke-linecap="round" fill="none" opacity="${(0.12 + r() * 0.12).toFixed(2)}"/>`);
   }
   const svg = `<svg width="${W}" height="${Hb}" viewBox="0 0 ${W} ${Hb}"><defs>
@@ -153,7 +165,7 @@ function drawBand(tab, tod) {
     <filter id="bblur" x="-2" y="-.2" width="5" height="1.4"><feGaussianBlur stdDeviation="9"/></filter></defs>
     <rect class="b-top" width="${W}" height="${hz + 1}"/>
     <g class="sk"><rect width="${W}" height="${hz}" fill="url(#bsky)"/>${cls.map((c) => cloud(...c)).join("")}${sunEl}${head}</g>
-    <rect y="${hz}" width="${W}" height="${Hb - hz}" fill="url(#bsea)"/>${rip.join("")}<g class="refl">${col}</g></svg>`;
+    <rect y="${hz}" width="${W}" height="${Hb - hz}" fill="url(#bsea)"/>${rip.join("")}<g class="refl">${col}</g>${shore}</svg>`;
   document.body.insertAdjacentHTML("afterbegin", `<div id="scene-band" aria-hidden="true" style="height:${Hb}px">${svg}</div>`);
 }
 
