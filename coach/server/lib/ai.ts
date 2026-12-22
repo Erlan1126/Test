@@ -6,7 +6,7 @@ import { saneMeal, type CoachPlan } from "./plan.ts";
 
 // AI_MODEL lets us switch models without a code change once the coach evaluation (eval/) shows another one
 // holds quality. Default stays the most accurate model.
-export const MODEL = process.env.AI_MODEL || "claude-opus-5-5";
+export const MODEL = process.env.AI_MODEL || "claude-opus-5-6";
 
 // US dollars per million tokens (input, output). Used only to estimate spend for limits and alerts.
 const PRICE: Record<string, [number, number]> = {

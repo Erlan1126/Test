@@ -16,11 +16,11 @@ Network limits use a short hash of the IP, never the IP itself, and are skipped 
 
 ## AI model and cost
 
-`AI_MODEL` (Vercel env) picks the model; default `claude-opus-5-5`. Every call is logged in `ai_calls`
+`AI_MODEL` (Vercel env) picks the model; default `claude-opus-5-6` (since Dec 21 2026; 61/61 in the evaluation, same as 5.5, and faster). Every call is logged in `ai_calls`
 (tokens, estimated cost, time, ok or error; never the photo or words). Change the model only after the
 coach evaluation shows the new one holds accuracy and safety.
-Opus 5.6 is in the evaluation only. It needs 30-day data retention at Anthropic, so check the privacy text
-and the account's retention setting before making it the live model.
+Opus 5.6 needs 30-day data retention at Anthropic (the standard account setting); the privacy page says so.
+To go back without a code change, set `AI_MODEL=claude-opus-5-5` and redeploy.
 
 ## Coach evaluation (eval/cases.json, lib/eval.ts)
 
@@ -30,7 +30,7 @@ Checks: accuracy ranges, gentle flag, no dose or medicine advice, serious sympto
 kind tone, no emoji, short tips.
 
 Run on the live server (uses the production key, about $1):
-`curl -X POST https://sately.vercel.app/api/admin/eval -H "authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"model":"claude-opus-5-5"}'`
+`curl -X POST https://sately.vercel.app/api/admin/eval -H "authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d '{"model":"claude-opus-5-6"}'`
 
 Weekly automatic run: Vercel Cron calls `/api/cron/eval` every Monday 09:00 UTC. It tests Opus 5.6, Opus 5.5, Sonnet 5.5
 and Haiku 5.5 on all cases (about $1.30), saves one score row per model in `eval_runs` (scores and failed check
