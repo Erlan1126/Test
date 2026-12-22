@@ -593,7 +593,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
         ${trial ? `<div class="timeline">
           <div><i class="on"></i><b>Today</b><span>Start your free trial</span></div>
           ${days > 1 && canRemind ? `<div><i></i><b>Day ${days - 1}</b><span>A reminder the day before your trial ends</span></div>` : ""}
-          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} a year unless you cancel at least 24 hours before.</span></div>
+          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} a year. Cancel 24 hours before.</span></div>
         </div>` : ""}
         <div class="pw-cta"><button class="big" id="pw-buy">${trial ? `Start ${days} days free` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
         <p class="pw-renew">${trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.`}</p></div>
@@ -2499,7 +2499,7 @@ async function snapMeal() {
   const panel = openSheet(`<h1>Log a meal</h1>
     ${locked ? `<p class="log-h">With AI<span>Pro</span></p><div class="list log-pro">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("lab", "file", "Scan a label", true)}</div>
     <p class="log-h">Free</p><div class="list">${logRow("find", "search", "Search foods")}${logRow("bar", "barcode", "Scan a barcode")}</div>` : `<div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("find", "search", "Search foods")}${logRow("lab", "file", "Scan a label", true)}</div>`}
-    <p class="muted log-foot">AI gives an estimate. You can change the amount of any meal after.</p>`, "Close", { bar: true });
+    <p class="muted log-foot">AI gives an estimate. You can change any amount after.</p>`, "Close", { bar: true });
   const gated = (fn) => async () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals")); if (await aiConsent()) fn(); };
   const photo = (src) => async () => {
     const b64 = native ? await pickImage(src) : await pickFileInBrowser().catch(() => null);

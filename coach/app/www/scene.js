@@ -108,7 +108,7 @@ function drawBand(tab, tod) {
   const sk = memo.sk || SKY[matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"][tod];
   sk.forEach((v, i) => root.style.setProperty("--sk" + (i + 1), v));
   document.getElementById("scene-band")?.remove();
-  let hz, sun;
+  let hz, sun, words = []; // words: the heading's lines and Back, on setup only, so clouds and the hill stay out of them
   if (tab === "welcome") {
     const mk = document.querySelector(".brand-lockup svg"); const b = mk ? R(mk) : { bottom: 140, left: 20, width: 48 };
     hz = b.bottom + scrollY + 14; sun = { x: b.left + b.width / 2, r: 0 }; // the logo mark is the sun
@@ -120,6 +120,7 @@ function drawBand(tab, tod) {
     hz = hb.bottom + scrollY + 16;
     // the sun sits beside the heading's last line, at least 44 px clear of every line it shares a height with
     let lines = []; if (h) { const rg = document.createRange(); rg.selectNodeContents(h); lines = [...rg.getClientRects()]; }
+    if (tab === "setup") words = [...lines, ...[...screen.querySelectorAll("button")].map(R).filter((b) => b.height && b.bottom <= hb.top + 4)].map((l) => ({ left: l.left - 6, right: l.right + 6, top: l.top + scrollY, bottom: l.bottom + scrollY }));
     const sy = hb.bottom - 22, want = Math.max(W * 0.84, ...lines.filter((l) => l.bottom > sy - 18 && l.top < sy + 18).map((l) => l.right + 44));
     // QA Dec 17: on narrow phones there is no room beside the last line, so the sun rises above the heading instead,
     // at the right edge and 12 pt clear of the title's top (never clamped onto the text).
@@ -133,8 +134,10 @@ function drawBand(tab, tod) {
     .map((e) => { const b = R(e); return { top: b.top + scrollY, bottom: b.bottom + scrollY, left: b.left, right: b.right }; });
   const r = rng(11), night = tod === "night";
   const cloud = (cx, cy, s) => `<g class="cl"><ellipse cx="${cx}" cy="${cy}" rx="${40 * s}" ry="${9 * s}"/><ellipse cx="${cx + 22 * s}" cy="${cy - 6 * s}" rx="${24 * s}" ry="${10 * s}"/><ellipse cx="${cx - 16 * s}" cy="${cy - 5 * s}" rx="${17 * s}" ry="${8 * s}"/></g>`;
-  const cls = [[W * 0.16, hz - 70, 0.9], [W * 0.52, hz - 34, 0.75], [W * 0.9, hz - 96, 0.55]].filter(([cx, , s]) => Math.abs(cx - sun.x) >= 40 * s + 40 && hz - 96 > 70);
-  const head = hz < 170 ? "" : `<path class="hd" d="M0 ${hz - 22} C${W * 0.07} ${hz - 31} ${W * 0.15} ${hz - 35} ${W * 0.24} ${hz - 29} C${W * 0.31} ${hz - 24} ${W * 0.38} ${hz - 6} ${W * 0.5} ${hz} L0 ${hz} Z"/>`;
+  const cls = [[W * 0.16, hz - 70, 0.9], [W * 0.52, hz - 34, 0.75], [W * 0.9, hz - 96, 0.55]].filter(([cx, , s]) => Math.abs(cx - sun.x) >= 40 * s + 40 && hz - 96 > 70)
+    .filter(([cx, cy, s]) => !words.some((l) => cx + 46 * s > l.left && cx - 40 * s < l.right && cy + 9 * s > l.top && cy - 16 * s < l.bottom));
+  const up = (n) => (hz - n * (words.length ? 0.4 : 1)).toFixed(1); // a two-line setup heading reaches 16 px above the water: a lower hill there
+  const head = hz < 170 ? "" : `<path class="hd" d="M0 ${up(22)} C${W * 0.07} ${up(31)} ${W * 0.15} ${up(35)} ${W * 0.24} ${up(29)} C${W * 0.31} ${up(24)} ${W * 0.38} ${up(6)} ${W * 0.5} ${hz} L0 ${hz} Z"/>`;
   const sunEl = sun.r ? (night ? `<mask id="bmoon"><rect width="${W}" height="${hz}" fill="#fff"/><circle cx="${sun.x + (sun.r - 2) * 0.5}" cy="${sun.y - (sun.r - 2) * 0.38}" r="${(sun.r - 2) * 0.82}" fill="#000"/></mask><circle class="mo" cx="${sun.x}" cy="${sun.y}" r="${sun.r - 2}" mask="url(#bmoon)"/>` : `<g class="bsun"><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#bsun)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r * 2.6}" fill="url(#bhalo)"/></g>`) : "";
   const RX = tab === "coach" ? 16 : tab === "welcome" ? 10 : 14, L = tab === "coach" ? 70 : tab === "welcome" ? 26 : 300;
   const col = `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;

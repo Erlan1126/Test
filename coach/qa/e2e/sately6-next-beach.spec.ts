@@ -13,6 +13,13 @@ test("setup has the beach under its last button on every step, Today and Welcome
       const s = document.querySelector("#scene-band .sand")?.getBoundingClientRect();
       return !!s && s.top - last >= 8 && s.bottom >= innerHeight - 1;
     }), step).toBe(true);
+    // Clouds stay off the heading and Back, and the hill stays under the words (Design 75).
+    await expect.poll(() => page.evaluate(() => {
+      const h = document.querySelector("#screen h1")!, rg = document.createRange(); rg.selectNodeContents(h);
+      const top = h.getBoundingClientRect().top, words = [...rg.getClientRects(), ...[...document.querySelectorAll("#screen button")].map((b) => b.getBoundingClientRect()).filter((b) => b.height && b.bottom <= top + 4)];
+      const hit = (sel: string, slack: number) => [...document.querySelectorAll(sel)].some((e) => { const c = e.getBoundingClientRect(); return words.some((w) => c.left < w.right && c.right > w.left && c.top < w.bottom - slack && c.bottom > w.top); });
+      return hit("#scene-band .cl", 0) || hit("#scene-band .hd", 2);
+    }), step + ": scenery behind the words").toBe(false);
   };
   await page.goto("/");
   await expect(UI.getStarted(page)).toBeVisible(); await expect(sand).toHaveCount(0);
