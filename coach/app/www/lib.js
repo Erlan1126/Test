@@ -523,6 +523,14 @@ export function earnedBadges({ days = [], goals = { protein: 100, water: 64 }, w
   return BADGES.filter(([id]) => got.has(id)).map(([id]) => id);
 }
 
+/** The day each milestone was reached, read from the history itself: the first day by which it was true. */
+export function milestoneDates({ days = [], goals, weightDays = [] }) {
+  const out = {}, sorted = days.slice().sort((a, b) => (a.day < b.day ? -1 : 1));
+  sorted.forEach((d, i) => { for (const id of earnedBadges({ days: sorted.slice(0, i + 1), goals })) out[id] ??= d.day; });
+  const w = weightDays.slice().sort(); if (w.length >= 4) out["weigh-4"] = w[3];
+  return out;
+}
+
 /** One-tap foods that go down easy on queasy or low-appetite days. Typical US label values. */
 export const EASY_PROTEIN = [
   { name: "Protein shake", protein_g: 30, fiber_g: 1, calories: 160, serving: "1 bottle (11 oz)" },
@@ -629,7 +637,10 @@ export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60
   if (!k || EASY_PROTEIN.some((f) => bookKey(f.name) === k)) return book;
   const old = book[k];
   if (old && !bump) return book;
-  const next = { ...book, [k]: { name: String(m.name).trim().replace(/\s+/g, " ").slice(0, 80), protein_g: Math.round(+m.protein_g || 0), fiber_g: Math.round(+m.fiber_g || 0), calories: Math.round(+m.calories || 0), n: (old?.n || 0) + (bump ? 1 : 0), last: now, fav: !!old?.fav } };
+  const nums = { protein_g: Math.round(+m.protein_g || 0), fiber_g: Math.round(+m.fiber_g || 0), calories: Math.round(+m.calories || 0) };
+  const next = { ...book, [k]: { name: String(m.name).trim().replace(/\s+/g, " ").slice(0, 80), ...nums, n: (old?.n || 0) + (bump ? 1 : 0), last: now, first: old ? old.first ?? old.last : now, fav: !!old?.fav } };
+  // The numbers from before this log, so deleting this meal can bring them back (forgetMeal).
+  if (old && !old.off && !sameNums(old, nums)) next[k].was = { protein_g: old.protein_g, fiber_g: old.fiber_g, calories: old.calories };
   const keys = Object.keys(next);
   if (keys.length > max) {
     const drop = keys.filter((x) => !next[x].fav).sort((a, b) => next[a].last - next[b].last).slice(0, keys.length - max);
@@ -637,12 +648,29 @@ export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60
   }
   return next;
 }
+const sameNums = (a, b) => ["protein_g", "fiber_g", "calories"].every((f) => Math.round(+a?.[f] || 0) === Math.round(+b?.[f] || 0));
+/**
+ * A deleted or undone meal leaves the usuals too (Android phone, Dec 21: it stayed under "Your usuals" for good).
+ * A pinned one stays, and so does one logged before this meal; if this meal had changed its numbers, the old ones return.
+ */
+export function forgetMeal(book = {}, m, day) {
+  const k = bookKey(m?.name), e = book[k];
+  if (!e) return book;
+  const { was, ...kept } = e, back = was && sameNums(e, m) ? { ...kept, ...was } : e;
+  if (e.fav || (e.n || 0) > 1 || (day && localDay(new Date(e.first ?? e.last)) < day)) return { ...book, [k]: { ...back, n: Math.max(0, (e.n || 0) - 1) } };
+  const next = { ...book }; delete next[k]; return next;
+}
+/** "Remove from usuals": hidden until it is logged or pinned again, even while the meal itself is still in the diary. */
+export function hideUsual(book = {}, name) {
+  const k = bookKey(name);
+  return book[k] ? { ...book, [k]: { ...book[k], fav: false, off: true } } : book;
+}
 export function starMeal(book = {}, name, fav) {
   const k = bookKey(name);
-  return book[k] ? { ...book, [k]: { ...book[k], fav } } : book;
+  return book[k] ? { ...book, [k]: { ...book[k], fav, off: fav ? false : book[k].off } } : book;
 }
 export function usuals(book = {}, limit = 8) {
-  return Object.values(book)
+  return Object.values(book).filter((x) => !x.off)
     .sort((a, b) => (b.fav - a.fav) || (a.fav && b.fav ? b.n - a.n : 0) || b.last - a.last)
     .slice(0, limit);
 }

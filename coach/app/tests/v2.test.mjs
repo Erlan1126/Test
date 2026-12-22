@@ -253,3 +253,36 @@ test("serving sizes never show brackets inside brackets", async () => {
   assert.equal(f.per, "1 serving · 1 bottle, 414 ml");
   assert.ok(!/\(.*\(/.test(f.per));
 });
+
+import { forgetMeal, hideUsual, milestoneDates } from "../www/lib.js";
+test("usuals: a deleted meal leaves, an older or pinned one stays, and its old numbers come back", () => {
+  const sat = new Date("2026-12-19T12:00:00").getTime(), mon = new Date("2026-12-21T12:00:00").getTime();
+  const y = { name: "Vanilla yogurt", protein_g: 12, fiber_g: 0, calories: 130 }, y2 = { ...y, protein_g: 14, calories: 150 };
+  // Logged once, deleted: gone.
+  assert.deepEqual(forgetMeal(remember({}, y, { now: mon }), y, "2026-12-21"), {});
+  // Only seen on Today (Coach logged it), deleted: gone.
+  assert.deepEqual(forgetMeal(remember({}, y, { now: mon, bump: false }), y, "2026-12-21"), {});
+  // Saturday's 130 calories, a 150 one on Monday, deleted: 130 again.
+  let b = remember(remember({}, y, { now: sat }), y2, { now: mon });
+  assert.equal(b["vanilla yogurt"].calories, 150);
+  b = forgetMeal(b, y2, "2026-12-21");
+  assert.equal(b["vanilla yogurt"].calories, 130); assert.equal(b["vanilla yogurt"].protein_g, 12);
+  // Seen on Saturday without a count, a Monday copy deleted: stays.
+  assert.ok(forgetMeal(remember({}, y, { now: sat, bump: false }), y, "2026-12-21")["vanilla yogurt"]);
+  // Pinned stays.
+  assert.ok(forgetMeal(starMeal(remember({}, y, { now: mon }), y.name, true), y, "2026-12-21")["vanilla yogurt"]);
+});
+test("usuals: removed by hand stays away until it is logged or pinned again", () => {
+  const y = { name: "Test food", protein_g: 12, fiber_g: 0, calories: 130 };
+  let b = hideUsual(remember({}, y), y.name);
+  assert.deepEqual(usuals(b), []);
+  assert.deepEqual(usuals(remember(b, y, { bump: false })), [], "Today seeing the meal doesn't bring it back");
+  assert.equal(usuals(remember(b, y)).length, 1);
+  assert.equal(usuals(starMeal(b, y.name, true)).length, 1);
+});
+test("milestones: each date is the day it was reached", () => {
+  const d = (day, protein_g, x = {}) => ({ day, protein_g, water_oz: 0, strength: 0, ...x });
+  const r = milestoneDates({ goals: { protein: 100, water: 64 }, weightDays: ["2026-12-15", "2026-12-01", "2026-12-08", "2026-12-20"],
+    days: [d("2026-12-12", 110), d("2026-12-10", 40), d("2026-12-11", 105, { shot: true }), d("2026-12-13", 120)] });
+  assert.deepEqual(r, { "first-meal": "2026-12-10", "first-shot": "2026-12-11", "protein-1": "2026-12-11", "streak-3": "2026-12-13", "weigh-4": "2026-12-20" });
+});

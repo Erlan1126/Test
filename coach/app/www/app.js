@@ -3,7 +3,7 @@
 import { tagFood,
   esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, activityDay, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
+  BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey,
   trialReminderPlan,
 } from "./lib.js";
@@ -156,7 +156,7 @@ function toast(msg, icon, opts = {}) {
   };
 }
 /** Undo for a one-tap log: removes exactly the items it created, then redraws. */
-const undoOf = (path, ...rs) => async () => { for (const r of rs.flat()) if (r?.id != null) await removeItem(path, r.id); render(); };
+const undoOf = (path, ...rs) => async () => { for (const r of rs.flat()) if (r?.id != null) await removeItem(path, r.id, r); render(); };
 /** Wrong input (spec 17 §6): the value stays, one short shake, a rose outline and a reason that stays; error haptic.
  * The next keystroke clears it. */
 function fieldErr(input, msg) {
@@ -372,7 +372,14 @@ async function send(path, body0) {
     return { id: item.id, local: true, ...(body.quick || {}) };
   }
 }
-async function removeItem(path, id) {
+const goneMeals = new Set(); // deleted in this session: a screen drawn from older data never puts them back in the usuals
+async function removeItem(path, id, item) {
+  const meal = path === "/meals" ? { ...item, ...state.data?.meals?.find((m) => String(m.id) === String(id)) } : null;
+  const r = await removeNow(path, id);
+  if (meal) { goneMeals.add(String(id)); const book = forgetMeal(state.prefs.book, meal, meal.day || state.day); if (book !== state.prefs.book) await savePrefs({ book }); }
+  return r;
+}
+async function removeNow(path, id) {
   if (String(id).startsWith("pending-")) throw new Error("Still saving. Try again in a moment.");
   state.hist = null;
   if (String(id).startsWith("local-")) { state.outbox = state.outbox.filter((i) => i.id !== id); return saveOutbox(); }
@@ -1023,6 +1030,16 @@ function closeSheet(force) {
   clearTimeout(sheetTimer); sheetTimer = setTimeout(hide, ms);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
+// The page behind an open sheet stays still: a drag on the dimmed part, or on a sheet with nothing to scroll, moved it.
+$("#sheet").addEventListener("touchmove", (e) => {
+  if (e.touches.length > 1 || !e.cancelable) return;
+  for (let el = e.target; el && el !== e.currentTarget; el = el.parentElement) {
+    if (el.matches("input, textarea, select")) return;
+    const s = getComputedStyle(el);
+    if ((/auto|scroll/.test(s.overflowY) && el.scrollHeight > el.clientHeight) || (/auto|scroll/.test(s.overflowX) && el.scrollWidth > el.clientWidth) || s.touchAction === "none") return;
+  }
+  e.preventDefault();
+}, { passive: false });
 // Android's back button or back swipe: close what is on top, then return to Today, then leave the app. Without this
 // Capacitor treats it as a web "back", which has nowhere to go in a one-page app and shuts the app from any screen.
 function androidBack() {
@@ -1378,8 +1395,8 @@ if (P.Keyboard) {
   P.Keyboard.setAccessoryBarVisible?.({ isVisible: false })?.catch?.(() => {});
   // Android shrinks the web view for the keyboard by itself, so the app must not add the keyboard's height on top
   // (Android pass Dec 20, 1: the Coach box and the sheets' buttons were pushed up twice, off the screen).
-  P.Keyboard.addListener?.("keyboardWillShow", (info) => { nativeKb = ANDROID ? 0 : Math.round(info?.keyboardHeight || 0); kbNative = true; fitKb(); fitCoachKb(); });
-  P.Keyboard.addListener?.("keyboardWillHide", () => { nativeKb = 0; kbNative = false; fitKb(); fitCoachKb(); });
+  P.Keyboard.addListener?.("keyboardWillShow", (info) => { nativeKb = ANDROID ? 0 : Math.round(info?.keyboardHeight || 0); kbNative = true; kbUp = isField(document.activeElement); fabShow(); fitKb(); fitCoachKb(); });
+  P.Keyboard.addListener?.("keyboardWillHide", () => { nativeKb = 0; kbNative = false; kbUp = false; fabShow(); fitKb(); fitCoachKb(); }); // Android's back button hides the keyboard and keeps the focus
 }
 document.addEventListener("focusin", (e) => { if (e.target.matches?.("input, textarea, select")) { kbUp = true; fabShow(); } });
 document.addEventListener("focusout", () => { kbUp = false; setTimeout(() => { fabShow(); fitCoachKb(); }, 50); });
@@ -1563,7 +1580,7 @@ async function coach() {
   chat.querySelectorAll("[data-undo]").forEach((b) => (b.onclick = guard(async () => {
     const m = state.chat[+b.dataset.undo];
     if (!m?.meal || m.meal.undone) return;
-    await removeItem("/meals", m.meal.id); m.meal.undone = true; await saveChat(); tap();
+    await removeItem("/meals", m.meal.id, { day: localDay(new Date(m.at || Date.now())), ...m.meal }); m.meal.undone = true; await saveChat(); tap();
     if (state.data?.meals) { const meals = state.data.meals.filter((x) => String(x.id) !== String(m.meal.id)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
     toast("Meal removed", "check"); coach();
   })));
@@ -1790,7 +1807,7 @@ async function today(opts) {
   const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">One tap, no photo</span></div>
       <div class="scroller">${easyList.map((f, i) => `<button data-easy="${i}">${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
   { let book = state.prefs.book || {}; const before = book;
-    for (const m of meals) if (!String(m.id).startsWith("local-")) book = remember(book, m, { bump: false });
+    for (const m of meals) if (!String(m.id).startsWith("local-") && !goneMeals.has(String(m.id))) book = remember(book, m, { bump: false });
     if (book !== before) savePrefs({ book }); }
   const mine = usuals(state.prefs.book);
   const usualCard = mine.length ? `<section class="card easy usual"><div class="weekhead"><b>Your usuals</b><span class="small muted">Tap to log again</span></div>
@@ -2030,7 +2047,12 @@ function qtySheet(f, src) {
   const panel = openSheet(`<h1>${esc(f.name)}</h1><p class="lede">How much did you have?</p>
     <div class="portions" role="radiogroup" aria-label="Portions">${PORTIONS.map(([v, l]) => `<button type="button" role="radio" data-p="${v}" aria-checked="${v === 1}" aria-label="${l} ${v === 1 ? "portion" : "portions"}"${v === 1 ? ' class="on"' : ""}>${l}</button>`).join("")}</div>
     <p class="qty-unit" id="qline" aria-live="polite"></p>
-    <div class="actions"><button class="big" id="qlog"></button></div>`, "Close", { bar: true });
+    <div class="actions"><button class="big" id="qlog"></button>${src === "usual" ? `<button class="ghost" id="qoff">Remove from usuals</button>` : ""}</div>`, "Close", { bar: true });
+  panel.querySelector("#qoff")?.addEventListener("click", async () => {
+    const before = state.prefs.book; closeSheet(true);
+    await savePrefs({ book: hideUsual(before, f.name) }); today({ local: true });
+    toast("Removed from usuals", "check", { undoneText: "Back in your usuals", undo: async () => { await savePrefs({ book: { ...state.prefs.book, [bookKey(f.name)]: before[bookKey(f.name)] } }); today({ local: true }); } });
+  });
   const line = panel.querySelector("#qline"), go = panel.querySelector("#qlog");
   const paint = () => {
     const p = portionOf(f, mult), lbl = PORTIONS.find(([v]) => v === mult)[1];
@@ -2570,7 +2592,7 @@ async function snapMeal() {
 // used. A result opens the same sheet as a scanned barcode (amounts in g, oz, ml, cup or servings).
 async function foodSearch() {
   const panel = openSheet(`<h1>Search foods</h1>
-    <label class="search-in">${ic("search", "sm")}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="80" placeholder="Brand and food, or a barcode number" aria-label="Search foods"></label>
+    <label class="search-in">${ic("search", "sm")}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="80" placeholder="Food, brand or barcode" aria-label="Search foods"></label>
     <div id="fres" aria-live="polite"></div>
     <p class="small muted center">Packaged foods from USDA FoodData Central. Not AI. For a home-cooked meal, describe it instead.</p>`, "Cancel");
   const inp = panel.querySelector("#fq"), out = panel.querySelector("#fres");
@@ -2771,6 +2793,7 @@ function productSheet(panel, prod, code, source) {
     });
   };
   draw();
+  panel.scrollTop = 0; // from Search foods the same panel is still scrolled to the result that was tapped
 }
 
 async function capture(source) {
@@ -3066,7 +3089,8 @@ function editMeal(m) {
       if (k !== 1 && state.prefs.ranges?.[m.id]) await dropRange(m.id); // Codex C5
       if (k !== 1 && known) savePrefs({ amts: { ...(state.prefs.amts || {}), [m.id]: { unit: was.unit, amount: Math.round(+was.amount * k * 100) / 100 } } });
       const fav = isStarred(state.prefs.book, m.name) || isStarred(state.prefs.book, body.name);
-      await savePrefs({ book: starMeal(remember(state.prefs.book, body), body.name, fav) });
+      const base = bookKey(name) === bookKey(m.name) ? state.prefs.book : forgetMeal(state.prefs.book, m, m.day || state.day); // renamed: the old name goes
+      await savePrefs({ book: starMeal(remember(base, body), body.name, fav) });
       state.hist = null; closeSheet(); toast("Saved", "check"); today();
     }
     catch (err) { panel.querySelector("#err").textContent = err.message; }
@@ -3074,7 +3098,7 @@ function editMeal(m) {
   const del = panel.querySelector("#del");
   del.onclick = guard(async () => {
     if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.innerHTML = `${ic("trash", "sm")}Tap again to delete`; return; }
-    try { await removeItem("/meals", m.id); closeSheet(); toast("Meal deleted"); today(); } catch (err) { fail(err.message); }
+    try { await removeItem("/meals", m.id, m); closeSheet(); toast("Meal deleted"); today(); } catch (err) { fail(err.message); }
   });
 }
 
@@ -3287,6 +3311,8 @@ async function progress() {
   // iPhone finding 14: badges earned before dates were kept showed "Earned" alone; the first meal falls back to the first logged day.
   const firstMeal = days.find((d) => d.protein_g > 0)?.day;
   const earned = { ...(firstMeal ? { "first-meal": firstMeal } : {}), ...(state.prefs.earned || {}) };
+  // A new phone or a first open after days away stamped every milestone with that day: the history knows better.
+  if (!DEMO) for (const [id, d] of Object.entries(milestoneDates({ days, goals: g, weightDays: myWeights().map((w) => w.day) }))) if (!earned[id] || d < earned[id]) earned[id] = d;
   const miles = BADGES.slice().sort((x, y) => Number(got.has(y[0])) - Number(got.has(x[0])));
   screen.innerHTML = `<h1>Progress</h1>
     <div class="card">

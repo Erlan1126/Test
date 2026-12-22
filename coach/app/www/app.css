@@ -2584,3 +2584,13 @@ html.card-sun .ring:has(.ring-legend):has(~.plan-line:not([data-phase=steady])){
 @media (prefers-color-scheme:dark){html.tab-coach:not(.kb-coach) .composer{box-shadow:0 0 0 1px rgba(255,255,255,.17),0 6px 18px rgba(0,0,0,.28)!important}}
 /* Meal result: the portion range uses the same number font as the values beside it (Design, Dec 22). */
 .stats b .range{font:inherit;letter-spacing:inherit}
+
+/* ===== Last fixes before 1.1.0 (phone tests, Dec 21) ===== */
+/* Coach receipt: "Logged", Edit and Undo share one line at normal text sizes. */
+.bubble.ai:has(.logged [data-undo]){min-width:min(100%,304px);max-width:92%}
+.bubble .logged>span{flex:1 1 auto}
+.bubble .logged .undo+.undo{margin-left:0}
+/* Light mode: the "sately." sign-off was too faint to read. */
+@media (prefers-color-scheme:light){.tab-foot .wordmark,.you-foot .wordmark{color:var(--ink-2);opacity:.9}}
+/* Coach without Pro on the smallest phones: the last suggestion touched the message box. */
+@media (max-height:700px){html:not(.kb-coach) .coach-pro{padding-block:10px}html:not(.kb-coach) .coach-top{padding-top:var(--s2)}}
