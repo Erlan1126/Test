@@ -2467,7 +2467,7 @@ const AI_NEVER = ["Your dose amounts", "Your progress photos", "Your email and p
 const aiWhatList = () => `<p class="consent-lede">To check a meal, suggest what to eat or answer you in Coach, Sately sends what that needs to Anthropic, the company that makes the Claude AI, and gets the answer back.</p>
   <section class="consent-group"><h2>What can be sent</h2><ul>${AI_SENT.map((t) => `<li>${ic("check", "sm")}<span>${t}</span></li>`).join("")}</ul></section>
   <section class="consent-group"><h2>Never sent</h2><ul>${AI_NEVER.map((t) => `<li>${ic("x", "sm")}<span>${t}</span></li>`).join("")}</ul></section>
-  <p class="small muted">Anthropic does not use your data to train its AI. Sately does not keep your photos.</p>`;
+  <p class="small muted">Anthropic does not use your data to train its AI. It keeps what Sately sends, and its answers, for 30 days, then deletes them. It can keep them longer (up to 2 years) if its safety systems flag them, or if the law requires it. Sately does not keep your photos.</p>`;
 function aiConsent() {
   if (state.prefs.aiOk) return Promise.resolve(true);
   return new Promise((resolve) => {
