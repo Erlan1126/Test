@@ -17,7 +17,40 @@ export function entitlementActive(subscriber: unknown, now = Date.now()): boolea
   return ent.expires_date === null || Date.parse(ent.expires_date) > now;
 }
 
-async function fetchActive(userId: string): Promise<boolean> {
+/** How someone has Pro. Only for our own numbers (lib/scoreboard.ts): every kind gets the same access. */
+export type ProKind = "paid" | "trial" | "test" | "gift";
+type RcSubscription = { period_type?: string; store?: string; is_sandbox?: boolean; ownership_type?: string; refunded_at?: string | null };
+type RcSubscriber = { subscriber?: {
+  entitlements?: Record<string, { expires_date: string | null; product_identifier?: string; product_plan_identifier?: string | null }>;
+  subscriptions?: Record<string, RcSubscription>;
+} };
+
+/**
+ * Pure: what kind of Pro is active, and until when. `kind` is null when Pro is off, or when RevenueCat's answer
+ * doesn't say (counted as unknown, never as paying).
+ *  test  = sandbox purchase (TestFlight, App Review) or RevenueCat's test store
+ *  gift  = Pro without paying for it: granted in RevenueCat, family shared, or refunded
+ *  trial = free trial
+ *  paid  = everything the store bills: normal, intro price, prepaid (Google Play)
+ */
+export function proKind(answer: unknown, now = Date.now()): { kind: ProKind | null; expiresAt: string | null } {
+  if (!entitlementActive(answer, now)) return { kind: null, expiresAt: null };
+  const s = (answer as RcSubscriber).subscriber!;
+  const ent = s.entitlements![ENTITLEMENT];
+  const expiresAt = ent.expires_date;
+  const id = ent.product_identifier ?? "";
+  if (id.startsWith("rc_promo_")) return { kind: "gift", expiresAt };
+  // Google Play products can be keyed "product:base-plan", with the plan in its own field on the entitlement.
+  const sub = s.subscriptions?.[id] ?? s.subscriptions?.[`${id}:${ent.product_plan_identifier}`];
+  if (!sub) return { kind: null, expiresAt };
+  if (sub.is_sandbox || sub.store === "test_store") return { kind: "test", expiresAt };
+  if (sub.store === "promotional" || sub.ownership_type === "FAMILY_SHARED" || sub.refunded_at) return { kind: "gift", expiresAt };
+  if (sub.period_type === "trial") return { kind: "trial", expiresAt };
+  if (["normal", "intro", "prepaid"].includes(sub.period_type ?? "")) return { kind: "paid", expiresAt };
+  return { kind: null, expiresAt };
+}
+
+async function fetchSubscriber(userId: string): Promise<unknown> {
   // REVENUECAT_API_URL is only set by the QA gate (coach/qa), which points it at a local stand-in.
   const base = process.env.REVENUECAT_API_URL || "https://api.revenuecat.com";
   const res = await fetch(`${base}/v1/subscribers/${encodeURIComponent(userId)}`, {
@@ -26,7 +59,35 @@ async function fetchActive(userId: string): Promise<boolean> {
     signal: AbortSignal.timeout(RC_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`RevenueCat ${res.status}`);
-  return entitlementActive(await res.json());
+  return res.json();
+}
+
+async function saveStatus(userId: string, answer: unknown): Promise<boolean> {
+  const active = entitlementActive(answer);
+  const { kind, expiresAt } = proKind(answer);
+  await q(`update users set subscription_status = $2, subscription_kind = $3, subscription_expires_at = $4, subscription_checked_at = now() where id = $1`,
+    [userId, active ? "active" : "none", kind, expiresAt]);
+  return active;
+}
+
+/**
+ * The status is otherwise only refreshed when someone opens the app, so a trial that ended or turned into a paid
+ * plan would keep its old label. Runs before the scoreboard counts: re-asks about people marked active whose
+ * status is over 5 hours old, oldest first. Whoever is left over is picked up by the next run.
+ */
+export async function refreshActiveSubscriptions(limit = 200, budgetMs = 40_000): Promise<{ checked: number; failed: number }> {
+  const out = { checked: 0, failed: 0 };
+  if (!subscriptionsEnabled()) return out;
+  const due = await q<{ id: string }>(
+    `select id from users where subscription_status = 'active' and not review_access
+        and (subscription_checked_at is null or subscription_checked_at < now() - interval '5 hours')
+      order by subscription_checked_at nulls first limit $1`, [limit]);
+  const stopAt = Date.now() + budgetMs;
+  for (let i = 0; i < due.length && Date.now() < stopAt; i += 10) {
+    const done = await Promise.allSettled(due.slice(i, i + 10).map((u) => fetchSubscriber(u.id).then((a) => saveStatus(u.id, a))));
+    for (const r of done) if (r.status === "fulfilled") out.checked++; else { out.failed++; console.error(r.reason); }
+  }
+  return out;
 }
 
 /** Refreshes the cached status when it is stale (or when force is set, e.g. right after a purchase). */
@@ -39,10 +100,9 @@ export async function isSubscribed(u: CurrentUser, force = false): Promise<boole
   }
   const fresh = u.subscriptionCheckedAt && Date.now() - u.subscriptionCheckedAt.getTime() < RECHECK_MS;
   if (fresh && !force) return u.subscriptionStatus === "active";
-  let active = u.subscriptionStatus === "active";
-  try { active = await fetchActive(u.id); } catch (e) { console.error(e); return active; }
-  await q("update users set subscription_status = $2, subscription_checked_at = now() where id = $1", [u.id, active ? "active" : "none"]);
-  return active;
+  let answer: unknown;
+  try { answer = await fetchSubscriber(u.id); } catch (e) { console.error(e); return u.subscriptionStatus === "active"; }
+  return saveStatus(u.id, answer);
 }
 
 export type Access = {

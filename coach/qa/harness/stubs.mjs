@@ -14,7 +14,7 @@ const WWW = fileURLToPath(new URL("../../app/www/", import.meta.url));
 
 const aiRequests = [];
 let aiDelayMs = 0;
-const subscribed = new Set();
+const subscribed = new Map(); // app user id -> overrides for the RevenueCat subscription ({} = a normal paid plan)
 
 const send = (res, status, data, headers = {}) => {
   res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", ...headers });
@@ -108,13 +108,16 @@ export function startStubs() {
     const sub = /^\/v1\/subscribers\/(.+)$/.exec(url.pathname);
     if (sub) {
       const id = decodeURIComponent(sub[1]);
-      const ent = subscribed.has(id) ? { pro: { expires_date: new Date(Date.now() + 7 * 864e5).toISOString() } } : {};
-      return send(res, 200, { subscriber: { entitlements: ent } });
+      const s = subscribed.get(id);
+      if (!s) return send(res, 200, { subscriber: { entitlements: {}, subscriptions: {} } });
+      const expires_date = new Date(Date.now() + 7 * 864e5).toISOString(), product_identifier = "sately_yearly";
+      return send(res, 200, { subscriber: { entitlements: { pro: { expires_date, product_identifier } },
+        subscriptions: { [product_identifier]: { expires_date, period_type: "normal", store: "app_store", is_sandbox: false, ownership_type: "PURCHASED", refunded_at: null, ...s } } } });
     }
     if (url.pathname === "/__ai/requests") return send(res, 200, aiRequests);
     if (url.pathname === "/__ai/reset") { aiRequests.length = 0; aiDelayMs = 0; return send(res, 200, { ok: true }); }
     if (url.pathname === "/__ai/config") { aiDelayMs = Number((await readBody(req)).delayMs || 0); return send(res, 200, { ok: true }); }
-    if (url.pathname === "/__rc/subscribe") { subscribed.add(String((await readBody(req)).id)); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__rc/subscribe") { const { id, ...s } = await readBody(req); subscribed.set(String(id), s); return send(res, 200, { ok: true }); }
     if (url.pathname === "/__rc/unsubscribe") { subscribed.delete(String((await readBody(req)).id)); return send(res, 200, { ok: true }); }
     // Stand-in Resend (password reset emails, 6.9): captures what would be sent; /__mail/inbox reads it.
     if (url.pathname === "/emails" && req.method === "POST") { const m = await readBody(req); mail.push({ ...m, auth: req.headers.authorization || "" }); return send(res, 200, { id: `qa_mail_${mail.length}` }); }

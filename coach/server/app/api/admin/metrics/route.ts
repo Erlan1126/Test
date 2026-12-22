@@ -3,6 +3,7 @@
 import { q } from "@/lib/db.ts";
 import { requireAdmin } from "@/lib/admin.ts";
 import { handle } from "@/lib/http.ts";
+import { firstMeal24h, proCounts } from "@/lib/people.ts";
 
 export const dynamic = "force-dynamic";
 export const GET = handle(async (req) => {
@@ -17,10 +18,13 @@ export const GET = handle(async (req) => {
   const funnel = funnelSteps.map((s) => ({ step: s, phones: funnelRows.find((r) => r.name === s)?.phones ?? 0 }));
 
   // Accounts and setup, from the users table (works even for builds without analytics).
-  const [acc] = await q<{ signups: number; set_up: number; subscribed: number }>(
-    `select count(*)::int as signups, count(*) filter (where medication <> '')::int as set_up,
-            count(*) filter (where subscription_status = 'active')::int as subscribed
+  const [acc] = await q<{ signups: number; set_up: number }>(
+    `select count(*)::int as signups, count(*) filter (where medication <> '')::int as set_up
        from users where created_at > ${since}`);
+
+  // Pro right now, among people who signed up in the window: paying, on trial, test or gifted, unknown.
+  const pro = await proCounts(`created_at > ${since}`);
+  const meal = await firstMeal24h(days);
 
   // Retention: a person is active on a day if they logged anything or opened the app (event) that day.
   // D1 = active the day after signup, D7 = active on day 7, among people whose day 1 / day 7 has passed.
@@ -61,8 +65,9 @@ export const GET = handle(async (req) => {
 
   return {
     window_days: days,
-    accounts: acc,
+    accounts: { ...acc, ...pro },
     funnel,
+    first_meal_24h: { ...meal, pct: pct(meal.logged, meal.people) },
     retention: { d1: pct(ret.d1, ret.d1_base), d1_people: ret.d1_base, d7: pct(ret.d7, ret.d7_base), d7_people: ret.d7_base },
     paywall: { ...pw, start_rate: pct(pw.started, pw.saw), conversion: pct(pw.bought, pw.saw), plans },
     ai: { total_usd: aiTot.usd, people: aiTot.users, usd_per_person: aiTot.users ? Math.round((100 * aiTot.usd) / aiTot.users) / 100 : 0, by_day: ai },
