@@ -323,6 +323,8 @@ function track(name, props) {
   evq.push(props ? { name, props } : { name });
   if (evq.length >= 10) flushEvents();
 }
+/** Every meal the server has saved counts once, however it was logged. Only the way it was logged is sent, never the food. */
+const mealLogged = (source) => track("meal_logged", { source: source || "quick" });
 async function flushEvents() {
   if (DEMO || !evq.length) return;
   try {
@@ -388,6 +390,7 @@ async function sync() {
       try {
         await api(item.path, { body: { ...item.body, client_id: item.body.client_id || item.id } });
         state.outbox = state.outbox.filter((i) => i.id !== item.id); sent++;
+        if (item.path === "/meals") mealLogged(item.body.source);
         if (state.uid === uid) await saveOutbox(); // after each item, so a closed app resends as little as possible
       }
       catch (e) {
@@ -1575,7 +1578,7 @@ async function askCoach(text, retryOf) {
     const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
     const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid, plan: PLAN }, quietPro: true });
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
-    if (r.meal) { track("meal_logged", { source: "coach" }); state.hist = null; notify(); } else tap();
+    if (r.meal) { mealLogged("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
     const note = e.status === 402 ? { kind: "pro", title: "Your AI coach is part of Pro", text: "Logging stays free: search foods, scan a barcode or tap one of your usuals." }
       : e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
@@ -1758,7 +1761,7 @@ async function today(opts) {
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
   const planShown = isToday && phase && phase !== "steady" && !gentle && !(focus && ["shot", "gentle", "rough"].includes(focus.key));
   const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}</span></p>` : "";
-  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? (phase === "gentle" ? "<small>small 15–20 g bites</small>" : `<small>about ${Math.round(plan.max_protein_per_meal)} g a meal today</small>`) : "";
+  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? (phase === "gentle" ? "<small>small 15–20 g bites</small>" : `<small>${Math.round(plan.max_protein_per_meal)} g a meal today</small>`) : "";
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
   // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
   const off = 100 - Math.min(100, pct * 100);
@@ -2436,6 +2439,7 @@ async function addMealNow(quick, extra) {
   if (state.data?.day === day) { const meals = [...state.data.meals, temp]; state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; today({ local: true }); }
   try {
     const r = await send("/meals", { day, quick, ...extra });
+    if (!r?.local) mealLogged(extra.source); // kept on the phone for now: counted when sync() sends it
     pendingMeals.delete(temp.id); firstMealWin(quick?.protein_g);
     if (state.data?.day === day) { const meals = state.data.meals.map((m) => (m.id === temp.id ? { ...temp, ...(r || {}), id: r?.id ?? temp.id } : m)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
     if (state.day === day) today({ local: true });
@@ -2875,7 +2879,7 @@ async function sendMeal(body, waitMsg) {
     // A described meal comes back as an estimate first: nothing is saved until Log it. (A server from before
     // this answers with the saved meal, which carries an id, and the sheet below says so.)
     if (m.preview && m.id == null) { api("/me").then((me) => { if (state.me) state.me = me; }).catch(() => {}).finally(() => today()); return previewMeal(gone() ? openSheet("", "Don't log") : panel, m, body); } // closed while it checked: the estimate was paid for, so it is shown
-    track("meal_logged", { source: body.image ? "photo" : "text" });
+    mealLogged(body.image ? "photo" : "text");
     state.hist = null; firstMealWin(m.protein_g);
     if (m.name) await savePrefs({ book: remember(state.prefs.book, m) });
     logTap(m.protein_g); afterLog();
@@ -2974,7 +2978,6 @@ function previewMeal(panel, m, body) {
     closeSheet();
     try {
       const r = await addMealNow(quick, { source: "text", client_id: body.client_id });
-      track("meal_logged", { source: "text" });
       state.hist = null;
       if (ranged && r?.id != null && !r.local) await saveRange(r.id, [lo, hi]);
       await savePrefs({ book: remember(state.prefs.book, { ...m, ...quick }) });

@@ -2581,3 +2581,5 @@ html.card-sun .ring:has(.ring-legend):has(~.plan-line:not([data-phase=steady])){
 .pw-cta+*{position:relative;z-index:3;margin-top:calc(-1*var(--panel-bottom))!important}
 /* Coach in dark: the message box had almost no edge. */
 @media (prefers-color-scheme:dark){html.tab-coach:not(.kb-coach) .composer{box-shadow:0 0 0 1px rgba(255,255,255,.17),0 6px 18px rgba(0,0,0,.28)!important}}
+/* Meal result: the portion range uses the same number font as the values beside it (Design, Dec 22). */
+.stats b .range{font:inherit;letter-spacing:inherit}
