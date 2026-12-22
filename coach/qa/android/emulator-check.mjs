@@ -23,6 +23,8 @@ const shot = (name) => writeFileSync(`${out}/${name}.png`, adbRaw("exec-out", "s
 const pid = () => { try { return adb("shell", "pidof", APP).trim(); } catch { return ""; } };
 
 adb("logcat", "-c");
+// A slow runner can bring up "System UI isn't responding", which sits on top of Sately and takes the next Back press.
+try { adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); } catch {}
 // Nothing may leave the phone during the check (Codex review, PR 145): airplane mode before the app starts.
 // The app's own pages are served from inside the app, and with QA_API the check answers its server calls itself.
 try { adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); } catch { adb("shell", "settings", "put", "global", "airplane_mode_on", "1"); }
@@ -156,10 +158,16 @@ if (API) {
   let kb = false; for (let i = 0; i < 6 && !kb; i++) { await sleep(500); kb = kbUp(); }
   if (kb) { adb("shell", "input", "keyevent", "4"); for (let i = 0; i < 10 && kbUp(); i++) await sleep(500); await sleep(500); }
   if ((await step()) !== 2) fail(`putting the keyboard away on setup step 2 changed the step to ${await step()}`);
+  // Count the presses that reach Sately, so a failure says whether the phone or the app lost the press.
+  await js(`(()=>{window.__backs=0; Capacitor.Plugins.App.addListener('backButton',()=>{window.__backs++;});})()`);
+  const focus = () => (adb("shell", "dumpsys", "window").match(/mCurrentFocus=[^\n]*/) || ["no focused window"])[0].trim();
+  let on = focus(); for (let i = 0; i < 20 && !/com\.erlenco\.sately/.test(on); i++) { await sleep(500); on = focus(); }
+  if (!/com\.erlenco\.sately/.test(on)) fail(`Sately was not the focused window before Back (${on})`);
+  await sleep(500);
   adb("shell", "input", "keyevent", "4"); // the phone's Back
   for (let i = 0; i < 16 && (await step()) !== 1; i++) await sleep(500); // a slow runner may take a few seconds to deliver it
   if (pid() !== p || !/com\.erlenco\.sately/.test(top())) fail(`the phone's Back on setup step 2 left the app (top: ${top()})`);
-  if ((await step()) !== 1) fail(`the phone's Back on setup step 2 went to step ${await step()}, not step 1 (keyboard before: ${kb ? "up, closed first" : "down"}; now: ${kbUp() ? "up" : "down"})`);
+  if ((await step()) !== 1) fail(`the phone's Back on setup step 2 went to step ${await step()}, not step 1 (keyboard before: ${kb ? "up, closed first" : "down"}; now: ${kbUp() ? "up" : "down"}; presses that reached Sately: ${await js("window.__backs")}; focused now: ${focus()})\n${adb("logcat", "-d", "-t", "4000").split("\n").filter((l) => /ANR|not responding|Back(Event|Handler|Callback|Invoked)|InputDispatcher|keycode.?4|KEYCODE_BACK/i.test(l)).slice(-25).join("\n")}`);
   shot("3-back-to-step-1");
   await click("button.big");
   await until("setup step 2 did not open again", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='2'`, 20000);
