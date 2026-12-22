@@ -6,6 +6,8 @@ import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
 const sheet = UI.sheet;
+/** A forced tap skips the "has it stopped moving" check and can miss a switch while its sheet is still sliding in (CI, Dec 22). */
+const settled = (page: Page) => sheet(page).locator(".panel").evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((x) => x.finished)));
 const token = (page: Page) => page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
 const dayAgo = (page: Page, n: number) => page.evaluate((k) => { const d = new Date(); d.setDate(d.getDate() - k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }, n);
 const scheduled = (page: Page) => page.evaluate(() => { const c = (window as any).__qa.calls.filter((x: any) => x.method === "schedule"); return (c[c.length - 1]?.args?.notifications || []) as { id: number; title: string; body: string; schedule: { on: { year: number; month: number; day: number; hour: number } } }[]; });
@@ -35,6 +37,7 @@ test("the first shot on a higher dose offers reminders that follow it; Save sche
   await expect(s.locator("[data-su]")).toHaveCount(3);
   if (process.env.QA_SHOT_DIR) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.QA_SHOT_DIR}/batch2-stepup.png` }); }
   // Switch one off: only the others are saved.
+  await settled(page);
   await s.locator('[data-su="month"]').uncheck({ force: true });
   await s.getByRole("button", { name: /save reminders/i }).click();
   await expect(UI.toast(page)).toContainText(/reminders saved/i);
@@ -50,8 +53,7 @@ test("the first shot on a higher dose offers reminders that follow it; Save sche
   await expect(sheet(page).locator('[data-rem="eve"]')).toBeChecked();
   await expect(sheet(page).locator('[data-rem="after"]')).toBeChecked();
   await expect(sheet(page).locator('[data-rem="month"]')).not.toBeChecked();
-  // A forced click skips the "has it stopped moving" check, so wait for the sheet to finish sliding in (CI missed the switch once, Dec 22).
-  await sheet(page).locator(".panel").evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((x) => x.finished)));
+  await settled(page);
   await sheet(page).locator('[data-rem="eve"]').uncheck({ force: true });
   await expect.poll(async () => (await scheduled(page)).map((n) => n.id)).not.toContain(6);
 });
