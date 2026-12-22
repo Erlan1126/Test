@@ -51,7 +51,8 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
       { reply: "Good to know. On days 2 and 3 after your shot, smaller plates usually sit better. Want three gentle ideas for tomorrow?", meal: null }];
     await page.route("**/api/coach", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answers.shift()) }));
     await say("What should I have for dinner?"); await say("I get full fast after my shot");
-    await page.locator("#cmsg").blur(); await page.evaluate(() => scrollTo(0, 0)); await shot("3-coach");
+    await page.locator("#cmsg").blur(); const vp = page.viewportSize()!; await page.setViewportSize({ width: vp.width, height: 788 }); // the frame crops the phone: a shorter page keeps the whole message box in it
+    await page.evaluate(() => scrollTo(0, 0)); await shot("3-coach"); await page.setViewportSize(vp);
     await page.unroute("**/api/coach"); await UI.tabToday(page).click();
     // step-up
     await UI.logShot(page).click(); await UI.sheet(page).locator(`.nu-doses button[data-mg="5"]`).click(); await UI.sheet(page).locator("#save").click();

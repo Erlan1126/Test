@@ -45,11 +45,11 @@ body{font-family:-apple-system,"Inter","Helvetica Neue",Arial,sans-serif;-webkit
 .store h1{position:absolute;left:30px;right:30px;top:70px;font:600 37px/1.08 "Fraunces",Georgia,serif;letter-spacing:-.015em;color:var(--h)}
 .store p{position:absolute;left:30px;right:30px;top:166px;font:500 17px/1.35 -apple-system,Inter,sans-serif;color:var(--p)}
 /* what needs Pro says so on the picture itself */
-.store .pro{position:absolute;left:30px;top:32px;height:26px;padding:0 11px;border-radius:13px;font:600 14px/26px -apple-system,Inter,sans-serif;color:var(--h);background:var(--pill);box-shadow:inset 0 0 0 1px var(--pill-e)}
+.store .pro{position:absolute;left:30px;top:26px;height:32px;padding:0 14px;border-radius:16px;font:600 17px/32px -apple-system,Inter,sans-serif;color:var(--pill-t);background:var(--h)}
 .store p{text-wrap:balance}.store h1.one+p{top:124px}
-.store .dev{position:absolute;left:50%;top:262px;width:348px;height:754px;transform:translateX(-50%);border-radius:52px;padding:9px;background:#1b1918;box-shadow:0 30px 60px rgba(20,30,50,.28),0 0 0 1px rgba(255,255,255,.25) inset}
-.store .dev img{width:100%;height:100%;border-radius:44px;object-fit:cover;object-position:top;display:block}
-.store .isl{position:absolute;left:50%;top:20px;width:96px;height:28px;border-radius:14px;background:#000;transform:translateX(-50%)}
+.store .dev{position:absolute;left:50%;top:226px;width:400px;height:867px;transform:translateX(-50%);border-radius:60px;padding:9px;background:#1b1918;box-shadow:0 30px 60px rgba(20,30,50,.28),0 0 0 1px rgba(255,255,255,.25) inset}
+.store .dev img{width:100%;height:auto;border-radius:51px 51px 0 0;display:block}
+.store .isl{position:absolute;left:50%;top:21px;width:110px;height:32px;border-radius:16px;background:#000;transform:translateX(-50%)}
 </style></head>
 <body>
 <div id="root"></div>
@@ -143,7 +143,7 @@ const ST=[
  ['A clear summary for your doctor','Doses, side effects and weight on one page.','6-doctor']];
 function store(n){
   const [h1,p,img,pro]=ST[n];
-  return `<div class="store" style="${scheme==='dark'?'--h:#F4EEE8;--p:#D9D1C7;--pill:rgba(255,255,255,.10);--pill-e:rgba(255,255,255,.22)':'--h:#1F1A17;--p:#3A332E;--pill:rgba(255,255,255,.42);--pill-e:rgba(255,255,255,.60)'}">${scene(440,956,{hz:.275,sunX:.5,sunY:.25,sunR:18,hill:false,clouds:false,col:false})}
+  return `<div class="store" style="${scheme==='dark'?'--h:#F4EEE8;--p:#D9D1C7;--pill-t:#1F1A17':'--h:#1F1A17;--p:#3A332E;--pill-t:#FFF9F1'}">${scene(440,956,{hz:.246,sunX:.5,sunY:.238,sunR:26,hill:false,clouds:false,col:false})}
    ${pro?'<div class="pro">Part of Sately Pro</div>':''}<h1${h1.length<24?' class="one"':''}>${h1}</h1><p>${p}</p><div class="dev"><img src="_st/${img}-${scheme}.png"><div class="isl"></div></div></div>`;
 }
 const v=q.get('view');
