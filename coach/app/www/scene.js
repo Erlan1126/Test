@@ -55,8 +55,10 @@ function drawSea(sky) {
   const r = rng(7), night = sky.dataset.tod === "night";
   // ripples: short, slightly wavy strokes that fade at both ends
   const lines = [`<defs><linearGradient id="rip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="rp0"/><stop offset=".5" class="rp1"/><stop offset="1" class="rp0"/></linearGradient></defs>`];
+  const c1 = document.querySelector("#screen .card, #screen section.ring, #screen .ring"), stop = c1 ? R(c1).top + scrollY - top - 8 : H; // never behind or between the cards
   for (let i = 0; i < Math.round(H / 26); i++) {
     const y = 14 + r() * (H - 150), w = 14 + r() * 46 * (0.6 + y / H), x = r() * (W - w), a = 0.4 + r() * 0.6, op = (0.12 + r() * 0.18) * (1 - (y / H) * 0.5);
+    if (y > stop) continue;
     lines.push(`<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 2).toFixed(0)} ${(-a).toFixed(1)} ${w.toFixed(0)} 0" stroke="url(#rip)" stroke-width="${(1 + y / H).toFixed(1)}" stroke-linecap="round" fill="none" opacity="${op.toFixed(2)}"/>`);
   }
   // reflection: one soft column that widens toward the viewer, plus 3 staggered faint highlights

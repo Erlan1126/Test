@@ -1074,3 +1074,33 @@ export const toV = (oz, u) => (u === "ml" ? Math.round((Number(oz) * ML_PER_OZ) 
 export const fromV = (v, u) => Math.round(u === "ml" ? Number(v) / ML_PER_OZ : Number(v));
 /** Glass sizes for the water + button, in ounces (item 34). */
 export const GLASSES = [8, 12, 16, 20];
+
+// ---------- trial reminder (Codex review Dec 21) ----------
+// When to remind about a free trial ending, from the store-confirmed expiry, never from the purchase day.
+// Apple charges unless you cancel at least 24 hours before the end; Google charges at the end. The reminder goes
+// TRIAL_REMIND_BEFORE_H (48 h) ahead of the expiry, then only ever moves EARLIER into waking hours (9 AM to 9 PM local),
+// so it always lands before the store's cancel cutoff with a day to spare. Returns null when the expiry is unknown,
+// already passed, or too close to remind in time (then nothing timed is promised).
+export const TRIAL_REMIND_BEFORE_H = 48;
+const H = 3600e3;
+export function trialReminderPlan({ expiresAt, now = Date.now(), store = "ios" } = {}) {
+  const end = typeof expiresAt === "number" ? expiresAt : Date.parse(expiresAt || "");
+  if (!Number.isFinite(end) || end <= now) return null;
+  const cutoff = store === "android" ? end : end - 24 * H; // last moment to cancel without being charged
+  const at = new Date(end - TRIAL_REMIND_BEFORE_H * H);
+  if (at.getHours() < 9) { at.setDate(at.getDate() - 1); at.setHours(20, 0, 0, 0); } // too early: the evening before
+  else if (at.getHours() >= 21) at.setHours(20, 0, 0, 0); // too late: earlier the same evening
+  // A short trial or a late purchase: remind soon instead, as long as it is still before the cutoff by an hour.
+  if (at.getTime() < now + 5 * 60e3) {
+    const soon = now + 5 * 60e3;
+    if (soon > cutoff - H) return null;
+    at.setTime(soon);
+  }
+  const when = (ms) => new Date(ms).toLocaleString("en-US", { weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const path = store === "android" ? "Play Store → your profile → Payments & subscriptions → Subscriptions" : "Settings → your name → Subscriptions";
+  return {
+    at: at.getTime(), cutoff,
+    title: "Your free trial ends soon",
+    body: `Sately Pro trial ends ${when(end)}. To keep it, do nothing. To avoid the charge, cancel ${store === "android" ? "before then" : `by ${when(cutoff)}`} in ${path}.`,
+  };
+}

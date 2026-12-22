@@ -29,6 +29,11 @@ test("paywall in the app: price, period, renewal terms, trial wording, Restore, 
 
 test("AI: the app asks before sending anything to the AI and names who gets it (5.1.2(i))", () => {
   assert.match(app, /Anthropic/, "the consent text names the AI company");
+  // The app's consent text and the privacy page must state the same retention (Dec 21: only the page did).
+  for (const [where, text] of [["app", app], ["privacy page", privacy]]) {
+    assert.match(text, /for 30 days, then deletes them/, `${where} says how long Anthropic keeps the data`);
+    assert.match(text, /up to 2 years/, `${where} says when it can be longer`);
+  }
   assert.match(app, /aiOk/, "consent is remembered and checked");
   assert.match(privacy, /Anthropic/);
 });
