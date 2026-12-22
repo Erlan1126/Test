@@ -32,8 +32,15 @@ adb("shell", "svc", "wifi", "disable"); adb("shell", "svc", "data", "disable");
 // A person opens Sately from a Home Screen that has finished loading. Seconds after a cold boot this emulator is still
 // starting its own launcher (it even froze once, Dec 22), so wait for the launcher to have the focus first, up to 90 s.
 const front = () => { try { return (adb("shell", "dumpsys", "window").match(/mCurrentFocus=.*/) || [""])[0]; } catch { return "?"; } };
+// The launcher can freeze while it starts, before the setting above is in place. Its "isn't responding" window also has "launcher"
+// in its name, so it was taken for the Home Screen (4cb9b56, Dec 22) and later covered Sately. Close that launcher; it starts again.
+// Only the launcher's window is cleared: if Sately itself stops responding, the check still fails.
 let home = 0;
-while (home < 90 && !/launcher/i.test(front())) { await sleep(1000); home++; }
+for (let w = front(); home < 90 && !(/launcher/i.test(w) && !/Not Responding/i.test(w)); w = front()) {
+  const frozen = w.match(/Application Not Responding: (\S*launcher)/i)?.[1];
+  if (frozen) { console.log(`The Home Screen froze while starting; restarting it (${frozen})`); try { adb("shell", "am", "force-stop", frozen); adb("shell", "input", "keyevent", "KEYCODE_HOME"); } catch {} }
+  await sleep(1000); home++;
+}
 console.log(`Home Screen ready after ${home} s (${front()})`);
 adb("shell", "am", "start", "-W", "-n", `${APP}/.MainActivity`);
 const opened = Date.now();

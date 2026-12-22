@@ -115,3 +115,26 @@ test("Pro: no Pro line on Coach and no Pro marks when logging", async ({ app: pa
   await openCoach(page);
   await expect(page.locator(".coach-pro")).toHaveCount(0);
 });
+
+// QA, Dec 22: on a standard phone the tops of "Restore purchase" showed as a sliced line, and the cancel rule faded into the button.
+for (const height of [667, 812, 852, 874, 956]) test(`the Pro page at ${height} pt: Restore shows whole or not at all, ${height >= 852 ? "and the cancel rule reads in full above the button" : "and the cancel rule fits one line"}`, async ({ app: page }) => {
+  await page.setViewportSize({ width: height === 667 ? 375 : 393, height });
+  await signUpAndSetup(page); await dismissPaywall(page);
+  if (height > 667) await page.addStyleTag({ content: ":root{--safe-bottom:34px!important}" }); // the Home indicator
+  await page.locator("#upgrade").click();
+  await expect(UI.buy(page)).toBeVisible();
+  await page.waitForTimeout(700);
+  const look = () => page.evaluate(() => {
+    const q = (s: string) => document.querySelector(s) as HTMLElement, r = q(".pw-cta+*").getBoundingClientRect(), t = q("#pw-restore").getBoundingClientRect(), last = q(".timeline>div:last-child>span");
+    const range = document.createRange(); range.selectNodeContents(last);
+    return { shown: Number(getComputedStyle(q(".pw-cta+*")).opacity), rowTop: r.top, textEnd: (t.top + t.bottom) / 2 + 10, screen: innerHeight, lines: range.getClientRects().length, ruleEnd: range.getBoundingClientRect().bottom, button: q("#pw-buy").getBoundingClientRect().top };
+  });
+  const a = await look();
+  if (process.env.QA_LOOK) { console.log(height, JSON.stringify(a)); await page.screenshot({ path: `${process.env.QA_LOOK}/pro-${height}.png` }); }
+  if (a.shown > 0) expect(a.textEnd, "whole and clear of the Home indicator when it shows").toBeLessThanOrEqual(a.screen - 14);
+  expect(a.lines, "the cancel rule fits one line").toBe(1);
+  if (height >= 852) expect(a.ruleEnd, "clear of the button").toBeLessThan(a.button - 8);
+  await page.locator("#pw-restore").scrollIntoViewIfNeeded();
+  await page.locator("#sheet .panel").evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await expect.poll(async () => (await look()).shown).toBe(1);
+});

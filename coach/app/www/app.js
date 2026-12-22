@@ -580,7 +580,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     const yr = info.find((x) => x.per === "year"), mo = info.find((x) => x.per === "month");
     const save = yr && mo ? yearlySaving(mo.p.price, yr.p.price) : 0;
     const monthly = (x) => money(x.p.price / 12, x.p.currencyCode); // rounded ($6.67); the store's own string cuts it to $6.66
-    let pick = 0;
+    let pick = 0, rowSeen;
     const draw = () => {
       const x = info[pick], { p, per, days } = x;
       const trial = x.eligible && per === "year" && days > 0; // spec 18: the trial is shown for yearly only
@@ -598,7 +598,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
         ${trial ? `<div class="timeline">
           <div><i class="on"></i><b>Today</b><span>Start your free trial</span></div>
           ${days > 2 && canRemind ? `<div><i></i><b>Reminder</b><span>About 2 days before your trial ends</span></div>` : ""}
-          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} a year unless you cancel ${ANDROID ? "before then" : "24+ hours before"}.</span></div>
+          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} unless you cancel ${ANDROID ? "before then" : "24+ hours before"}.</span></div>
         </div>` : ""}
         <div class="pw-cta"><button class="big" id="pw-buy">${trial ? `Start ${days} days free` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
         <p class="pw-renew">${trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.`}</p></div>
@@ -606,6 +606,9 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
       body.querySelectorAll(".plan-opt").forEach((b) => b.onclick = () => { if (pick === +b.dataset.i) return; pick = +b.dataset.i; select(); draw(); body.querySelector(".plan-opt.on")?.focus(); });
       body.querySelector("#pw-buy").onclick = () => buy(x.pkg, trial ? days : 0);
       wireTail();
+      // The row under the button (Restore, or Continue free) never shows as a sliced line at the bottom edge or under the Home indicator (20 px): whole, or not yet (QA, Dec 22).
+      const row = body.querySelector(".pw-cta+*");
+      if (row && window.IntersectionObserver) { rowSeen?.disconnect(); (rowSeen = new IntersectionObserver(([e]) => row.classList.toggle("cut", e.intersectionRatio < .8), { root: panel, rootMargin: "0px 0px -20px 0px", threshold: [0, .8, 1] })).observe(row); }
     };
     // The "reminder 2 days before your trial ends" step only shows when the phone can actually remind.
     const canRemind = await notifyAllowed(false);
