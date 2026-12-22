@@ -17,22 +17,32 @@ export const costUsd = (model: string, inTok: number, outTok: number) => {
   return (inTok * i + outTok * o) / 1e6;
 };
 
-// Spend guards: past these many dollars of AI in one UTC day, or in one UTC calendar month, the AI pauses for
-// everyone, so a bug, abuse or a busy launch week can't run up a bill. The monthly cap keeps the total inside the
-// $200/month of included API credits even when the daily cap is raised (30 x $15 would be $450).
+// Spend guards: past these many dollars of AI in one UTC day, or near the monthly limit, the AI pauses for people
+// who don't pay, so a bug, abuse or a busy launch week can't run up a bill. Paying users are never paused here (his
+// decision, Dec 21 2026); each of them is still held to AI_CALLS_PER_USER_DAY. Anthropic stops every request at the
+// account's own credit balance and monthly spend limit, so free use ends at 80% of the monthly limit and the rest is
+// kept for people who pay. Set AI_MONTHLY_BUDGET_USD no higher than what the Anthropic account can really spend.
 export const DAILY_BUDGET = () => Number(process.env.AI_DAILY_BUDGET_USD || 15);
 export const MONTHLY_BUDGET = () => Number(process.env.AI_MONTHLY_BUDGET_USD || 180);
 async function spentSince(unit: "day" | "month"): Promise<number> {
   const [r] = await q<{ usd: number }>(`select coalesce(sum(cost_usd), 0)::float as usd from ai_calls where created_at >= date_trunc('${unit}', now() at time zone 'utc') at time zone 'utc'`);
   return r?.usd ?? 0;
 }
+export const FREE_SHARE = 0.8;
 export const spentToday = () => spentSince("day");
 export const spentThisMonth = () => spentSince("month");
-/** Which cap, if any, a spend has reached. Pure, so the rule is unit-tested without a database. */
+/** Which free-use cap, if any, a spend has reached. Pure, so the rule is unit-tested without a database. */
 export function overBudget(day: number, month: number): "daily" | "monthly" | null {
   if (day >= DAILY_BUDGET()) return "daily";
-  if (month >= MONTHLY_BUDGET()) return "monthly";
+  if (month >= FREE_SHARE * MONTHLY_BUDGET()) return "monthly";
   return null;
+}
+
+/** Does this person pay, run the free trial, or review the app for Apple? Read only once a cap is reached; access() has just refreshed it. */
+async function isPaying(userId: string | undefined): Promise<boolean> {
+  if (!userId) return false; // the weekly evaluation and other jobs with no person behind them
+  const [u] = await q<{ paying: boolean }>("select (subscription_status = 'active' or review_access) as paying from users where id = $1", [userId]);
+  return u?.paying ?? false;
 }
 
 const BREAK = "The coach is taking a short break. Please try again in a little while.";
@@ -60,8 +70,8 @@ async function callOnce(kind: string, userId: string | undefined, params: Anthro
   // The local eval script (scripts/eval.ts) has no database; everywhere else the cap always applies.
   if (process.env.SATELY_EVAL_LOCAL !== "1") {
     const over = overBudget(await spentToday(), await spentThisMonth());
-    if (over) {
-      console.error(`AI ${over} budget reached ($${over === "daily" ? DAILY_BUDGET() : MONTHLY_BUDGET()}); refusing ${kind}`);
+    if (over && !(await isPaying(userId))) {
+      console.error(`AI ${over} budget reached ($${over === "daily" ? DAILY_BUDGET() : FREE_SHARE * MONTHLY_BUDGET()}); refusing ${kind}`);
       throw new HttpError(503, BREAK);
     }
   }

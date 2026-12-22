@@ -9,7 +9,8 @@ Owned by the Platform & AI team. Plain-language runbook.
 | Login | Per 15 min: 10 tries per email from one network, 30 per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
 | Signup | 10 accounts per network per hour | Each account gets free AI checks |
 | AI per person | 60 calls a day (`AI_CALLS_PER_USER_DAY`) | A stolen token or script can't drain the budget |
-| AI for everyone | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) or $180 in a UTC month (`AI_MONTHLY_BUDGET_USD`) | Hard cost ceiling inside the $200/month API credit, even when the daily cap is raised for launch week |
+| AI for free use | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) or at 80% of the monthly limit (`AI_MONTHLY_BUDGET_USD`, $180 by default) | A cost ceiling for people who don't pay; the last 20% is kept for people who do |
+| AI for paying users | Never paused by us; each person is still held to 60 calls a day | His decision, Dec 21 2026. The real ceiling is the Anthropic account: its credit balance and its monthly spend limit ($500 on the Start tier) stop every request, paying users included. Keep `AI_MONTHLY_BUDGET_USD` no higher than what that account can spend |
 | Analytics | 600 events per phone per day | Junk can't fill the database |
 
 Network limits use a short hash of the IP, never the IP itself, and are skipped for local runs (QA gate).
