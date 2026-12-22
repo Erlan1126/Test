@@ -78,7 +78,7 @@ const js = async (expression) => {
 const until = async (what, expression, ms = 30000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) { try { if (await js(expression)) return; } catch {} await sleep(500); }
-  fail(`${what} (waited ${ms / 1000} s). On screen: ${String(await js("document.body.innerText").catch(() => "")).slice(0, 400)}`);
+  fail(`${what} (waited ${ms / 1000} s). Open sheet: ${String(await js("(e=>e&&!e.hidden?e.innerText:'none')(document.querySelector('#sheet'))").catch(() => "?")).slice(0, 300)}. On screen: ${String(await js("document.body.innerText").catch(() => "")).slice(0, 400)}`);
 };
 await send("Runtime.enable");
 
@@ -211,14 +211,20 @@ if (API) {
   const closeSheets = async () => { for (let i = 0; i < 3; i++) { if (await js(`document.querySelector('#sheet').hidden`)) return; await click("#sheet [data-close]"); await sleep(700); } };
 
   stage = "Describe a meal";
-  await click("#fab-log"); await sleep(900); await click("#sheet #desc"); await sleep(1200);
-  if (await js(`!!document.querySelector('#aiyes')`)) { await click("#aiyes"); await sleep(1500); }
+  const openLog = async (row) => { // the runner is slow, so wait for each thing instead of a fixed time
+    await click("#fab-log");
+    await until("Log a meal did not open", `(e=>!!e&&!!e.offsetParent)(document.querySelector('#sheet button${row}'))`, 15000);
+    await sleep(600); await click(`#sheet button${row}`);
+  };
+  await openLog("#desc");
+  await until("Describe a meal gave neither the AI question nor its box", `!!document.querySelector('#sheet #aiyes, #sheet textarea#desc')`, 20000);
+  if (await js(`!!document.querySelector('#sheet #aiyes')`)) { await sleep(600); await click("#sheet #aiyes"); }
   await until("Describe a meal did not open", `!!document.querySelector('#sheet textarea#desc')`, 20000);
   await typeIn("Describe a meal", "#sheet textarea#desc", [["the Check it button", "#sheet #send"], ["the box", "#sheet textarea#desc"]], "5-describe-keyboard");
   await closeSheets();
 
   stage = "Type the barcode";
-  await click("#fab-log"); await sleep(900); await click("#sheet #bar"); await sleep(2500);
+  await openLog("#bar"); await sleep(2500);
   // On the emulator the scanner opens the camera; the phone's Back cancels it and the app offers Type the barcode.
   if (!(await js(`!!document.querySelector('#sheet #bc')`))) { adb("shell", "input", "keyevent", "4"); await sleep(2500); }
   await until("Type the barcode did not open (scan, then Back to cancel)", `!!document.querySelector('#sheet #bc')`, 15000);
