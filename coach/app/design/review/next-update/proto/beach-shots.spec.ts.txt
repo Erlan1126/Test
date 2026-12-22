@@ -1,0 +1,24 @@
+import { test, expect } from "./fixtures";
+import { UI } from "./ui";
+import { readFileSync } from "fs";
+const D = process.env.QA_SHOT_DIR!, S = process.env.BIS!;
+const V = (process.env.VS || "old,new").split(",");
+for (const v of V) for (const scheme of ["light","dark"] as const) for (const [sz,w,h,root] of [["std",393,852,0],["se",375,667,0],["big",375,667,32]] as const) test.describe(`${v}-${scheme}-${sz}`, () => {
+  test.use({ colorScheme: scheme, viewport: { width: w, height: h }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  test("b", async ({ app: page }) => {
+    test.setTimeout(120000);
+    if (v === "old") { await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: readFileSync(`${S}/a066d4b-app.css`, "utf8") })); await page.route(/\/scene\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(`${S}/a066d4b-scene.js`, "utf8") })); }
+    await page.clock.setFixedTime(new Date(`2026-12-14T${scheme === "dark" ? "20:40" : "13:10"}:00-05:00`));
+    if (root) await page.addInitScript((r) => { document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.fontSize = r + "px"; document.documentElement.dataset.bigType = "1"; }); }, root);
+    if (sz === "std") await page.addInitScript(() => { document.addEventListener("DOMContentLoaded", () => { const st = document.createElement("style"); st.textContent = ":root{--safe-top:59px!important;--safe-bottom:34px!important}"; document.head.appendChild(st); }); });
+    let n = 0; const shot = async (name: string) => { await page.waitForTimeout(900); const m = await page.evaluate(() => { const s = document.querySelector("#screen")!; const els = [...s.querySelectorAll("button,p,input,label,a")].filter((e) => (e as HTMLElement).offsetParent); return { page: document.documentElement.scrollHeight, inner: innerHeight, last: Math.max(...els.map((e) => e.getBoundingClientRect().bottom)), sand: !!document.querySelector("#scene-band .sand") }; }); console.log(v, scheme, sz, name, JSON.stringify(m)); await page.screenshot({ path: `${D}/${v}-${scheme}-${sz}-${n++}-${name}.png` }); };
+    await page.goto("/"); await expect(UI.getStarted(page)).toBeVisible(); await shot("welcome");
+    await UI.getStarted(page).click(); await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(`b${Date.now()}${Math.random().toString(36).slice(2)}@example.com`); await UI.passwordField(page).fill("correct-horse-9"); await page.locator("body").evaluate(() => (document.activeElement as HTMLElement)?.blur()); await shot("account");
+    await UI.createAccount(page).click(); await expect(UI.medicineSelect(page)).toBeVisible(); await shot("medicine");
+    await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click(); await expect(UI.weightNow(page)).toBeVisible(); await shot("weight");
+    await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170");
+    await page.evaluate(() => { document.documentElement.dataset.kb = "1"; document.documentElement.style.setProperty("--kb-h", "336px"); }); await shot("weightkb"); await page.evaluate(() => { delete document.documentElement.dataset.kb; document.documentElement.style.removeProperty("--kb-h"); });
+    await UI.next(page).click(); await expect(UI.confirmProtein(page)).toBeVisible(); await shot("protein");
+    await UI.confirmProtein(page).click(); await expect(UI.remindersOn(page)).toBeVisible(); await shot("reminders");
+  });
+});
