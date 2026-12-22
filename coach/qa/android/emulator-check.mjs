@@ -150,12 +150,15 @@ if (API) {
   await sleep(800);
   stage = "Back on step 2";
   // If a field took focus, Android's first Back only puts the keyboard away (system behaviour), so close it first.
-  if (/mInputShown=true/.test(adb("shell", "dumpsys", "input_method"))) { adb("shell", "input", "keyevent", "4"); await sleep(1200); }
+  // It can open late on a busy runner, so look for 3 s before deciding there is none.
+  const kbUp = () => /mInputShown=true/.test(adb("shell", "dumpsys", "input_method"));
+  let kb = false; for (let i = 0; i < 6 && !kb; i++) { await sleep(500); kb = kbUp(); }
+  if (kb) { adb("shell", "input", "keyevent", "4"); for (let i = 0; i < 10 && kbUp(); i++) await sleep(500); await sleep(500); }
   if ((await step()) !== 2) fail(`putting the keyboard away on setup step 2 changed the step to ${await step()}`);
   adb("shell", "input", "keyevent", "4"); // the phone's Back
-  await sleep(2000);
+  for (let i = 0; i < 16 && (await step()) !== 1; i++) await sleep(500); // a slow runner may take a few seconds to deliver it
   if (pid() !== p || !/com\.erlenco\.sately/.test(top())) fail(`the phone's Back on setup step 2 left the app (top: ${top()})`);
-  if ((await step()) !== 1) fail(`the phone's Back on setup step 2 went to step ${await step()}, not step 1`);
+  if ((await step()) !== 1) fail(`the phone's Back on setup step 2 went to step ${await step()}, not step 1 (keyboard before: ${kb ? "up, closed first" : "down"}; now: ${kbUp() ? "up" : "down"})`);
   shot("3-back-to-step-1");
   await click("button.big");
   await until("setup step 2 did not open again", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='2'`, 20000);
