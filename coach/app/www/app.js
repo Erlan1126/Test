@@ -292,7 +292,7 @@ const limitWhy = (path) => onFreeWeek() && freeWeekOver(state.me.access)
   : onFreeWeek()
   ? (/^\/meals/.test(path) ? "That's today's free AI check. Enter the numbers yourself for free, or go Pro for photo estimates every day."
     : /^\/ideas/.test(path) ? "That's today's free AI check. Easy protein and your usuals are still free." : "")
-  : /^\/meals/.test(path) ? "Photo, label and described-meal estimates are part of Pro. Searching foods and scanning barcodes stay free."
+  : /^\/meals/.test(path) ? "AI estimates are part of Pro. Searching foods and scanning barcodes stay free."
   : /^\/ideas/.test(path) ? "Meal ideas from your AI coach are part of Pro. Easy protein and your usuals stay free." : "";
 async function api(path, opts = {}) {
   if (DEMO) {
@@ -518,7 +518,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
   }
   // 6.9 Pro plan (his approval Dec 13; spec 18): Free helps you track, Pro helps you plan the week ahead.
   // An X at the top closes it (no bottom "Not now"); from setup, "Continue free" sits under the purchase line.
-  const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo/i.test(why) ? `<br><button class="link" id="pw-type">Search foods instead, free</button>` : ""}</div>` : "";
+  const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo|searching foods/i.test(why) ? `<button class="link" id="pw-type">${ic("search", "sm")}Search foods instead</button>` : ""}</div>` : "";
   // Item 7: after the first logged meal, the sheet opens on that win and previews the person's own week with Pro.
   const wk = firstMeal != null ? proWeek({ lastShotDay: (await myShots().catch(() => []))[0]?.day || null, schedule: state.prefs.schedule, pill: pill(), stopped: stopped() }) : null;
   const TAG = { shot: "Shot", gentle: "Gentle", note: "Note" };
@@ -1463,8 +1463,8 @@ async function coach() {
     $("#csend").disabled = coachBusy;
   } else {
     screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}<button type="button" class="icon newchat" id="newchat" aria-label="New chat">${ic("pencil")}</button></div>`
-      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p><p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
-        ${locked ? `<div class="pro-strip coach-pro"><div class="grow1"><b>Your AI coach is part of Pro</b><span>Up to 20 chats a day, and it remembers what you like.</span></div><button type="button" data-coach-pro>See Pro</button></div>` : ""}
+      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1>${locked ? "" : `<p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p>`}<p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
+        ${locked ? `<div class="pro-strip coach-pro"><div class="grow1"><b>Your AI coach is part of Pro</b><span>It knows your goals and meals. Up to 20 chats a day.</span></div><button type="button" data-coach-pro>See Pro</button></div>` : ""}
         <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
       + `<div class="chat" aria-live="polite">${chatHtml}</div>
       <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
@@ -2492,8 +2492,12 @@ const listRow = (id, icon, label) => `<button id="${id}">${ic(icon)}<span class=
 const AI_TAG = `<span class="ai-tag">AI</span>`;
 const logRow = (id, icon, label, ai) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ai ? AI_TAG : ""}${ai && !state.me?.access?.allowed ? `<span class="pro-word">Pro</span>` : ""}${ic("chevron-right", "chev")}</button>`;
 async function snapMeal() {
+  // Without Pro the AI ways sit together under one "With AI, Pro" heading and the free ways under "Free", so a row never
+  // carries two marks (Design 71). With Pro, or free checks left, it stays one list. "Pro" stays in each row for VoiceOver.
+  const locked = !state.me?.access?.allowed;
   const panel = openSheet(`<h1>Log a meal</h1>
-    <div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("find", "search", "Search foods")}${logRow("lab", "file", "Scan a label", true)}</div>
+    ${locked ? `<p class="log-h">With AI<span>Pro</span></p><div class="list log-pro">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("lab", "file", "Scan a label", true)}</div>
+    <p class="log-h">Free</p><div class="list">${logRow("find", "search", "Search foods")}${logRow("bar", "barcode", "Scan a barcode")}</div>` : `<div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("find", "search", "Search foods")}${logRow("lab", "file", "Scan a label", true)}</div>`}
     <p class="muted log-foot">AI gives an estimate. You can change the amount of any meal after.</p>`, "Close", { bar: true });
   const gated = (fn) => async () => { closeSheet(); if (!state.me.access.allowed) return showPaywall(false, 2, limitWhy("/meals")); if (await aiConsent()) fn(); };
   const photo = (src) => async () => {
@@ -3729,7 +3733,7 @@ function settings() {
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
-    : [quotaLine(a).text, "Meal photos, an AI coach that remembers you, a plan for the days after your shot, and the full Monday note."];
+    : [quotaLine(a).text, "Photo estimates, your AI coach, meal ideas and the full Monday note."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
   const remOn = Object.values(pr.reminders || {}).filter(Boolean).length;
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";

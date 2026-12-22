@@ -2498,3 +2498,33 @@ html.android #screen>:has(+ .foot-note){margin-bottom:0}
 
 /* 72. Pro plan 2 (Dec 21): the "part of Pro" line on Coach steps aside while the keyboard is up, so the suggestions keep their room. */
 html.kb-coach .coach-pro{display:none}
+/* 73 (Design 71, Dec 22). Pro plan 2 pass. A. Log a meal without Pro: two short groups, one mark each; the row's own marks stay
+   for VoiceOver only. B. Pro page: benefits on one line each and a lighter reason box, so both prices show in full above the
+   button without scrolling. C. Coach start: one text block (the card) in place of an intro plus a card. */
+.log-h{display:flex;align-items:center;gap:8px;margin:var(--s4) 4px 8px;font-size:var(--t-footnote);font-weight:600;color:var(--ink-2)}
+h1+.log-h{margin-top:var(--s3)}
+.log-h span{padding:2px 8px;border-radius:var(--r-full);background:var(--primary);color:var(--on-primary);font-size:11px;line-height:16px}
+.log-pro :is(.ai-tag,.pro-word){position:absolute;width:1px;height:1px;min-width:0;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.log-pro>button{position:relative}
+.sheet .panel:has(.pro-list) .pro-list{gap:10px;margin:var(--s3) 0 var(--s4)}
+.pro-list li{font-size:var(--t-subhead);gap:10px}
+.pro-list li>.i,.pro-list li>svg{margin-top:1px}
+.sheet .panel:has(.pro-list) .plans{margin:var(--s4) 0 var(--s3)}
+.limit-why{padding:12px 14px 2px}
+.limit-why:not(:has(button)){padding-bottom:12px}
+.limit-why button.link{display:flex;align-items:center;gap:6px;margin-top:0}
+.sheet .panel:has(.limit-why) h1{font-size:var(--t-title2);text-wrap:wrap}
+.coach-pro .grow1 b{text-wrap:balance}
+.sheet .panel:has(.pro-list) .pw-cta{margin-top:28px}
+.pro-strip .grow1 span{display:block;margin-top:2px;line-height:1.4;text-wrap:pretty}
+/* With the shorter page there is room to say how the trial runs here too (phones taller than an SE). */
+@media (min-height:741px){.sheet .panel:has(.limit-why) .timeline{display:block}}
+/* D. "Before Sately reads your food": its pinned answers sat on a cream block over the grey glass sheet. The whole sheet is one
+   solid page tone now, like the Pro page, so the footer has no edge. */
+html.sea-on .panel:has(>.consent-group),html.tab-art .panel:has(>.consent-group){background:var(--bg)!important}
+/* E. Larger text sizes: the Pro card's small text and the Pro mark grow with the rest, and the card stacks. */
+.pro-strip .grow1 span{font-size:max(14px,.8235rem)}
+.log-h span{font-size:max(11px,.65rem);line-height:1.45}
+.limit-why button.link{text-align:left}
+html[data-big-type] .pro-strip{flex-direction:column;align-items:stretch}
+html[data-big-type] .pro-strip button{font-size:min(.88rem,30px)}
