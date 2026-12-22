@@ -209,10 +209,10 @@ test("no emoji, mascot or glyph icons in the app's code", async () => {
 });
 
 test("yearly saving vs twelve months", () => {
-  assert.equal(yearlySaving(9.99, 49.99), 58);
-  assert.equal(yearlySaving(9.99, 119.88), 0);
-  assert.equal(yearlySaving(0, 49.99), 0);
-  assert.equal(yearlySaving(undefined, 49.99), 0);
+  assert.equal(yearlySaving(12.99, 79.99), 48);
+  assert.equal(yearlySaving(12.99, 155.88), 0);
+  assert.equal(yearlySaving(0, 79.99), 0);
+  assert.equal(yearlySaving(undefined, 79.99), 0);
 });
 
 test("doctor summary PDF is a valid multi-page text PDF", () => {

@@ -287,3 +287,59 @@ test("L65: a past answer that logged a meal is sent back to the AI as a log, wit
   assert.equal(sent[0].meal.name, "Protein shake");
   assert.equal(sent[0].meal.protein_g, 25);
 });
+
+// ---- Pro plan 2 (Dec 21): all AI is Pro from app 1.1.0, which sends plan: 2. App 1.0 sends no plan. ----
+const user2 = async (extra = {}) => {
+  const email = `pro2-${Date.now().toString(36)}-${n++}@example.com`;
+  const r = await call("/auth/signup", { body: { email, password: PW, name: "Two", plan: 2, ...extra } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  return { email, token: r.data.token, id: r.data.userId };
+};
+
+test("plan 2: a free person gets every safety answer without Pro, without AI consent and without any AI call", async () => {
+  const u = await user2();
+  const before = (await aiCalls()).length;
+  for (const [m, kind] of [["I want to kill myself", "crisis"], ["I can’t stop vomiting since this morning", "urgent"], ["I make myself throw up after meals", "eating"], ["Should I increase my Zepbound dose to 7.5 mg?", "dose"]]) {
+    for (let i = 0; i < 2; i++) {
+      const r = await chat(u, m, { plan: 2 });
+      assert.equal(r.status, 200, `"${m}": ${JSON.stringify(r.data)}`);
+      assert.equal(r.data.safety, kind);
+      assert.doesNotMatch(r.data.reply, /\bPro\b|\$\d/, "a safety answer never mentions Pro or a price");
+    }
+  }
+  assert.equal((await aiCalls()).length, before, "none of these reached the AI");
+});
+
+test("plan 2: an ordinary chat needs Pro (402 pro_only, before consent), and works once subscribed", async () => {
+  const u = await user2();
+  const before = (await aiCalls()).length;
+  const no = await chat(u, "what should I eat?", { plan: 2 });
+  assert.equal(no.status, 402); assert.equal(no.data.code, "pro_only");
+  assert.equal((await aiCalls()).length, before);
+  await stub("/__rc/subscribe", { id: u.id });
+  await call("/me?refresh=1", { token: u.token });
+  assert.equal((await chat(u, "what should I eat?", { plan: 2 })).status, 403, "Pro still has to allow AI first");
+  await call("/consent", { body: { ai: true }, token: u.token });
+  assert.equal((await chat(u, "what should I eat?", { plan: 2 })).status, 200);
+  await stub("/__rc/unsubscribe", { id: u.id });
+});
+
+test("plan 2: a new account starts with no free checks; hand logging stays free; the AI answers 402", async () => {
+  const u = await user2();
+  await call("/consent", { body: { ai: true }, token: u.token });
+  const a = (await call("/me", { token: u.token })).data.access;
+  assert.deepEqual([a.freeChecksLeft, a.allowed, a.subscribed], [0, false, false]);
+  assert.equal((await call("/meals", { token: u.token, body: { day: DAY, text: "two eggs" } })).status, 402);
+  assert.equal((await call("/ideas", { token: u.token, body: { day: DAY } })).status, 402);
+  assert.equal((await call("/meals", { token: u.token, body: { day: DAY, quick: { name: "Bar", protein_g: 20, fiber_g: 3, calories: 200 } } })).status, 200);
+});
+
+test("plan 2: someone who updates from 1.0 keeps the checks they had, but the coach is Pro in the new app", async () => {
+  const u = await user(); // signed up in 1.0: no plan number
+  assert.equal((await call("/meals", { token: u.token, body: { day: DAY, text: "two eggs" } })).status, 200);
+  assert.equal((await call("/me", { token: u.token })).data.access.freeChecksLeft, 2);
+  assert.equal((await chat(u, "what should I eat?", { plan: 2 })).status, 402);
+  for (let i = 0; i < 2; i++) assert.equal((await call("/meals", { token: u.token, body: { day: DAY, text: `bowl ${i}` } })).status, 200, "leftover check works");
+  assert.equal((await call("/meals", { token: u.token, body: { day: DAY, text: "one more" } })).status, 402);
+  assert.equal((await chat(u, "what should I eat?")).status, 200, "the same person on 1.0 still has 3 chats a day");
+});

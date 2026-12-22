@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { q } from "@/lib/db.ts";
-import { newUserWeekChecks } from "@/lib/subscription.ts";
+import { newUserFreeChecks, newUserWeekChecks } from "@/lib/subscription.ts";
 import { hashPassword } from "@/lib/crypto.ts";
 import { startSession } from "@/lib/auth.ts";
 import { verifyAppleToken, truthy } from "@/lib/apple.ts";
@@ -16,6 +16,7 @@ const Body = z.object({
   nonce: z.string().max(200).optional(),
   // Apple sends the name only the first time, to the phone; the app passes it on.
   name: z.string().trim().max(60).optional(),
+  plan: z.number().int().min(1).max(99).optional(),
 });
 
 export const OPTIONS = preflight;
@@ -35,8 +36,8 @@ export const POST = handle(async (req) => {
     if (ip) await limit(`signup:${ip}`, 10, 3600, "Too many new accounts from this network. Please try again in an hour.");
     // No password: a random one nobody knows, so only Apple can sign in to this account.
     [u] = await q<{ id: string }>(
-      "insert into users (email, password_hash, name, apple_sub, week_checks_used) values ($1, $2, $3, $4, $5) returning id",
-      [email ?? `${c.sub}@apple.sately.invalid`, hashPassword(randomBytes(24).toString("hex")), b.name ?? "", c.sub, newUserWeekChecks()]);
+      "insert into users (email, password_hash, name, apple_sub, week_checks_used, free_checks_left) values ($1, $2, $3, $4, $5, $6) returning id",
+      [email ?? `${c.sub}@apple.sately.invalid`, hashPassword(randomBytes(24).toString("hex")), b.name ?? "", c.sub, newUserWeekChecks(b.plan), newUserFreeChecks(b.plan)]);
     created = true;
   } else if (b.name) {
     await q("update users set name = $2 where id = $1 and name = ''", [u.id, b.name]);

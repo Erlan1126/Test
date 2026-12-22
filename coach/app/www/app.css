@@ -2495,3 +2495,6 @@ html.android #screen>.foot-note{background:var(--bg);margin:0 calc(-1*var(--gutt
 html.android #screen>.tab-foot:last-child,html.android.tab-art #screen>.tab-foot:last-child{background:var(--bg);margin:0 calc(-1*var(--gutter)) calc(-1*(var(--bar-bottom) - 6px + var(--tabbar) + var(--s8)));padding:var(--s6) var(--gutter) calc(var(--s2) + var(--bar-bottom) - 6px + var(--tabbar) + var(--s8))}
 html.android.tab-art #screen>.tab-foot:last-child{padding-bottom:calc(var(--s2) + 150px + var(--bar-bottom) - 6px + var(--tabbar) + var(--s8))}
 html.android #screen>:has(+ .foot-note){margin-bottom:0}
+
+/* 72. Pro plan 2 (Dec 21): the "part of Pro" line on Coach steps aside while the keyboard is up, so the suggestions keep their room. */
+html.kb-coach .coach-pro{display:none}

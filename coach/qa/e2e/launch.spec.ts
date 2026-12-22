@@ -1,7 +1,7 @@
 // Sately 1.0 launch audit (Dec 13, /mnt/project-files/sately/audit/launch-readiness-2026-12-13.md):
 // what an App Store reviewer meets first. Consent before any AI call, no false "Unlimited", the Coach says
 // it is AI, and a successful purchase never looks failed.
-import { test, expect, signUpAndSetup, dismissPaywall, openPro } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, makePro, openPro } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 import fs from "node:fs";
@@ -14,7 +14,7 @@ async function send(page: Page, text: string) { await page.locator("#cmsg").fill
 function countCoach(page: Page) { const n = { v: 0 }; page.on("request", (r) => { if (/\/api\/coach\b/.test(r.url())) n.v++; }); return n; }
 
 test("Coach with AI consent never given: asks first, and Not now sends nothing", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   const sent = countCoach(page);
   await coachTab(page).click();
   await send(page, "What should I have for dinner?");
@@ -25,7 +25,7 @@ test("Coach with AI consent never given: asks first, and Not now sends nothing",
 });
 
 test("Coach with AI turned off in You: nothing goes to the AI", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   // Give consent through a meal check first, then turn AI off.
   await UI.typeMeal(page).click(); await UI.allowAi(page).click(); await sheet(page).getByRole("button", { name: /cancel|close/i }).first().click();
   await UI.tabMe(page).click();

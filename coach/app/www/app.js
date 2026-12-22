@@ -276,19 +276,24 @@ const freeWeekOver = (a) => a?.freePlan === "week" && a.freeWeekEnds && Date.now
 const freeWeekEndDay = (a) => new Date(a.freeWeekEnds).toLocaleDateString("en-US", { weekday: "short" });
 /** The free-checks line on Today and You: "{n} free AI check(s) today · free week ends Fri", then "Next free check tomorrow", then "Free week is over". */
 function quotaLine(a) {
+  if (a?.freePlan !== "week" && !(a?.freeChecksLeft > 0)) return { text: "AI is part of Pro", pro: true };
   if (a?.freePlan !== "week") return { text: `${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} left`, pro: true };
   if (freeWeekOver(a)) return { text: "Free week is over", pro: true };
   if (a.freeChecksLeft > 0) return { text: `${a.freeChecksLeft} free AI check${a.freeChecksLeft === 1 ? "" : "s"} today · free week ends ${freeWeekEndDay(a)}`, pro: false };
   return { text: "Next free check tomorrow", pro: true };
 }
+// Pro plan 2 (Dec 21): all AI is Pro in this version. The number tells our server which rules this app follows, so
+// 1.0 keeps its 3 checks and 3 chats. A new account starts with no free checks; checks left from 1.0 still work.
+const PLAN = 2;
+const PRO_LIST = ["Photo, label and typed-meal estimates", "AI coach with memory, up to 20 chats a day", "Meal ideas and a plan for your shot week", "Your full Monday note"];
 const limitWhy = (path) => onFreeWeek() && freeWeekOver(state.me.access)
   ? (/^\/meals/.test(path) ? "Your free week of AI checks is over. Enter the numbers yourself for free, or go Pro for photo estimates every day."
     : /^\/ideas/.test(path) ? "Your free week of AI checks is over. Easy protein and your usuals are still free." : "")
   : onFreeWeek()
   ? (/^\/meals/.test(path) ? "That's today's free AI check. Enter the numbers yourself for free, or go Pro for photo estimates every day."
     : /^\/ideas/.test(path) ? "That's today's free AI check. Easy protein and your usuals are still free." : "")
-  : /^\/meals/.test(path) ? "You've used your 3 free AI checks. You can still log this meal by entering the numbers yourself, free."
-  : /^\/ideas/.test(path) ? "You've used your 3 free AI checks. Easy protein and your usuals are still free." : "";
+  : /^\/meals/.test(path) ? "Photo, label and described-meal estimates are part of Pro. Searching foods and scanning barcodes stay free."
+  : /^\/ideas/.test(path) ? "Meal ideas from your AI coach are part of Pro. Easy protein and your usuals stay free." : "";
 async function api(path, opts = {}) {
   if (DEMO) {
     try { return await window.mockApi(path, opts); }
@@ -301,7 +306,7 @@ async function api(path, opts = {}) {
   }).catch(() => { throw Object.assign(new Error("No connection. Check your internet and try again."), { offline: true }); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && state.token) { await signOut(true); throw new Error("Please log in again."); }
-  if (res.status === 402) { showPaywall(false, 2, limitWhy(path)); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
+  if (res.status === 402 && !opts.quietPro) { showPaywall(false, 2, limitWhy(path)); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
   if (res.status === 403 && data.code === "ai_consent") { if (state.prefs?.aiOk) await savePrefs({ aiOk: false }); throw Object.assign(new Error(data.error || "Turn on AI in You to use this."), { status: 403, code: "ai_consent" }); }
   if (!res.ok) throw Object.assign(new Error(data.error || "Something went wrong."), { status: res.status, code: data.code });
   return data;
@@ -513,7 +518,7 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
   }
   // 6.9 Pro plan (his approval Dec 13; spec 18): Free helps you track, Pro helps you plan the week ahead.
   // An X at the top closes it (no bottom "Not now"); from setup, "Continue free" sits under the purchase line.
-  const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo/.test(why) ? `<br><button class="link" id="pw-type">Search foods instead, free</button>` : ""}</div>` : "";
+  const whyHtml = why ? `<div class="limit-why">${esc(why)}${/photo/i.test(why) ? `<br><button class="link" id="pw-type">Search foods instead, free</button>` : ""}</div>` : "";
   // Item 7: after the first logged meal, the sheet opens on that win and previews the person's own week with Pro.
   const wk = firstMeal != null ? proWeek({ lastShotDay: (await myShots().catch(() => []))[0]?.day || null, schedule: state.prefs.schedule, pill: pill(), stopped: stopped() }) : null;
   const TAG = { shot: "Shot", gentle: "Gentle", note: "Note" };
@@ -521,12 +526,11 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     <h1>Your week with Pro</h1>
     <section class="nu-week" aria-label="Your week with Pro"><div class="strip" aria-hidden="true">${wk.days.map((d) => `<div class="${d.tag}"><span>${d.letter}</span><i>${TAG[d.tag] || ""}</i></div>`).join("")}</div>
       <ul>${wk.lines.map((l) => `<li><b>${esc(l.when)}</b>${esc(l.what)}</li>`).join("")}</ul></section>
-    <ul class="pro-list">${["Your full Monday note from your AI coach", "A plan for the days after each shot", "Photo estimates every day, with portion ranges", "Up to 20 AI coach chats a day"]
+    <ul class="pro-list">${PRO_LIST
       .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>`
     : `<h1>Plan your week with Sately Pro</h1>
-    <ul class="pro-list">${["A Monday review of your past week", "A meal plan for the days after your shot", "An AI coach that remembers your preferences", "Photo estimates every day, with portion ranges"]
-      .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>
-    <p class="small muted">Includes up to 20 AI coach chats a day.</p>`;
+    <ul class="pro-list">${PRO_LIST
+      .map((t) => `<li>${ic("check")}<span>${t}</span></li>`).join("")}</ul>`;
   const panel = openSheet(`${whyHtml}${head}
     <div id="pw-body"><div class="skel" style="height:220px"></div></div>`, "Close", { bar: true });
   panel.querySelector("#pw-type")?.addEventListener("click", () => { closeSheet(); setTimeout(foodSearch, 300); });
@@ -1032,7 +1036,7 @@ function authForm(mode) {
     btn.disabled = true; btn.textContent = signup ? "Creating account…" : "Logging in…"; $("#err").textContent = "";
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
-      const r = await api(`/auth/${mode}`, { body });
+      const r = await api(`/auth/${mode}`, { body: { ...body, plan: PLAN } });
       state.token = r.token; await store.set("token", r.token);
       track(signup ? "signup_done" : "login_done");
       await loadMe(); await sync().catch(() => {});
@@ -1092,7 +1096,7 @@ async function appleSignIn() {
   try { res = (await P.Apple.authorize({ clientId: "com.erlenco.sately", redirectURI: `${CFG.site}/`, scopes: "email name", nonce: hashed })).response; }
   catch (e) { if (!/cancel|1001/i.test(`${e?.code || ""} ${e?.message || ""}`)) $("#err").textContent = "Sign in with Apple didn't finish. Please try again."; return; }
   try {
-    const r = await api("/auth/apple", { body: { identityToken: res.identityToken, nonce: raw, ...(res.givenName ? { name: res.givenName } : {}) } });
+    const r = await api("/auth/apple", { body: { identityToken: res.identityToken, nonce: raw, plan: PLAN, ...(res.givenName ? { name: res.givenName } : {}) } });
     state.token = r.token; await store.set("token", r.token);
     track(r.created ? "signup_done" : "login_done", { via: "apple" });
     await loadMe(); await sync().catch(() => {});
@@ -1430,7 +1434,7 @@ const SUGGEST = [["utensils", "Ideas for 30 g protein"], ["message", "Log a meal
 function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble me">${esc(m.text)}</div>`;
   if (m.role === "note") {
-    const retry = m.kind === "error" ? `<br><button class="retry" data-retry="${i}">Try again</button>` : m.kind === "limit" && !state.me?.access?.subscribed ? `<br><button class="retry" data-pro>See Pro</button>` : "";
+    const retry = m.kind === "error" ? `<br><button class="retry" data-retry="${i}">Try again</button>` : m.kind === "pro" && isPro() ? `<br><button class="retry" data-retry="${i}">Try again</button>` : (m.kind === "limit" || m.kind === "pro") && !state.me?.access?.subscribed ? `<br><button class="retry" data-pro>See Pro</button>` : "";
     return `<div class="bubble ai note"><b>${esc(m.title)}</b>${esc(m.text)}${retry}</div>`;
   }
   const meal = m.meal;
@@ -1446,12 +1450,12 @@ async function coach() {
   const msgs = await loadChat();
   if (state.tab !== "coach") return;
   const first = String(state.me?.name || "").trim().split(/\s+/)[0];
-  const compact = chatCompact(msgs);
+  const compact = chatCompact(msgs), locked = !isPro();
   let day = "";
   const rows = msgs.map((m, i) => { const d = chatTime(m.at || Date.now()).replace(/ \d.*$/, ""); const stamp = d !== day ? `<span class="chat-day">${esc(chatTime(m.at || Date.now()))}</span>` : ""; day = d; return stamp + bubble(m, i); }).join("");
   const chatHtml = rows + (coachBusy ? `<div class="bubble ai typing" role="status" aria-label="AI coach is responding"><i></i><i></i><i></i></div>` : "");
   const live = $("#cmp"), top = screen.querySelector(".coach-top");
-  if (live && screen.contains(live) && top && top.classList.contains("compact") === compact) {
+  if (live && screen.contains(live) && top && top.classList.contains("compact") === compact && (compact || !!screen.querySelector(".coach-pro") === locked)) {
     // In place (his 1.1.0 review, Auditor HIGH): a reply, a busy change or an Undo expiring only redraws the chat.
     // The composer, its text, its focus and the keyboard are never rebuilt, so nothing jumps.
     top.querySelector(".presence")?.classList.toggle("thinking", compact && coachBusy);
@@ -1460,6 +1464,7 @@ async function coach() {
   } else {
     screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}<button type="button" class="icon newchat" id="newchat" aria-label="New chat">${ic("pencil")}</button></div>`
       : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1><p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p><p class="small muted ai-note">Sately's coach is AI, not a person or a medical professional.</p></div>
+        ${locked ? `<div class="pro-strip coach-pro"><div class="grow1"><b>Your AI coach is part of Pro</b><span>Up to 20 chats a day, and it remembers what you like.</span></div><button type="button" data-coach-pro>See Pro</button></div>` : ""}
         <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
       + `<div class="chat" aria-live="polite">${chatHtml}</div>
       <div class="chat-pad" aria-hidden="true"></div>${compact ? `<div class="coach-fade" aria-hidden="true"></div>` : ""}
@@ -1493,8 +1498,10 @@ async function coach() {
       if (state.tab === "coach") { await coach(); window.scrollTo(0, 0); }
       toast("New chat started", "check", { undoneText: "Chat back", undo: async () => { state.chat = old; state.chatDraft = draft; await saveChat(); if (state.tab === "coach") await coach(); } });
     });
+    screen.querySelector("[data-coach-pro]")?.addEventListener("click", () => { track("pro_tap", { from: "coach" }); showPaywall(); });
     screen.querySelectorAll("[data-suggest]").forEach((b) => (b.onclick = () => {
       const i = +b.dataset.suggest;
+      if (!isPro()) { track("pro_tap", { from: "coach" }); return showPaywall(); }
       if (i === 1) { box.placeholder = "Tell me what you ate"; box.focus(); return; }
       askCoach(SUGGEST[i][1]);
     }));
@@ -1518,27 +1525,32 @@ async function coach() {
 }
 async function askCoach(text, retryOf) {
   await loadChat();
-  if (!(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
+  // Without Pro nothing reaches the AI, so there is no consent to ask for. The message still goes to our own server,
+  // which answers urgent symptoms, crisis, eating and dose questions for everyone before it says "Pro".
+  const locked = !isPro();
+  if (!locked && !(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
   if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; const b = $("#cmsg"); if (b) { b.value = ""; b.dispatchEvent(new Event("input")); } }
   const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
   state.chat = state.chat.filter((m) => !(m.role === "note" && m.for === userMsg.cid));
   coachBusy = true; await saveChat(); if (state.tab === "coach") coach();
-  const history = chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
+  const history = locked ? [] : chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
   try {
     // The day the message was written, so a meal described at 11:58 PM and sent after midnight lands on that day.
     // Past about 20 hours the server would refuse that day (it allows 36 h around UTC noon), so an old retry goes to today.
     const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
-    const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid } });
+    const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid, plan: PLAN }, quietPro: true });
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null });
     if (r.meal) { track("meal_logged", { source: "coach" }); state.hist = null; notify(); } else tap();
   } catch (e) {
-    const note = e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
+    const note = e.status === 402 ? { kind: "pro", title: "Your AI coach is part of Pro", text: "Logging stays free: search foods, scan a barcode or tap one of your usuals." }
+      : e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
       : e.code === "ai_daily_cap" ? { kind: "limit", title: "That's a lot of AI for one day", text: e.message }
-      : e.status === 429 ? { kind: "limit", title: isPro() ? "That's today's coach chats" : "That's your 3 coach chats for today", text: isPro() ? "You can still log meals any way you like. Chats come back at midnight." : "They reset tomorrow, or Pro gives you up to 20 a day. You can still log meals any way you like." }
+      : e.status === 429 ? { kind: "limit", title: "That's today's coach chats", text: "You can still log meals any way you like. Chats come back at midnight." }
       : e.offline ? { kind: "offline", title: "You're offline", text: "Sately will send this when you're back online, if the app is open. You can also tap Try again." }
       : e.status === 503 ? { kind: "error", title: "Your AI coach is taking a short break", text: "Please try again in a little while." }
       : { kind: "error", title: "I couldn't reach your AI coach", text: e.status && e.status < 500 && e.message ? e.message : "Check your connection and try again." };
+    if (e.status === 402 && !locked) await loadMe().catch(() => {}); // Pro ended on another device: the screen catches up
     state.chat.push({ role: "note", ...note, for: userMsg.cid, at: Date.now() });
     notify("WARNING");
   } finally {
@@ -1550,7 +1562,7 @@ function retryCoach(i) { const note = state.chat[i]; const u = state.chat.findIn
 // Back online: answer the message that waited.
 addEventListener("online", () => {
   const last = state.chat?.[state.chat.length - 1];
-  if (last?.role === "note" && last.kind === "offline" && !coachBusy && state.prefs.aiOk) retryCoach(state.chat.length - 1);
+  if (last?.role === "note" && last.kind === "offline" && !coachBusy && (state.prefs.aiOk || !isPro())) retryCoach(state.chat.length - 1);
 });
 // Dictation (spec 16 §2): native speech on the phone; the words land in the box to check, never sent on their own.
 let listening = false;
@@ -2478,7 +2490,7 @@ const listRow = (id, icon, label) => `<button id="${id}">${ic(icon)}<span class=
 // Every AI action carries the AI tag (spec 16 §3). Barcode and food search carry none. Reading a label photo
 // uses the AI to copy the printed numbers, so it carries the tag too.
 const AI_TAG = `<span class="ai-tag">AI</span>`;
-const logRow = (id, icon, label, ai) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ai ? AI_TAG : ""}${ic("chevron-right", "chev")}</button>`;
+const logRow = (id, icon, label, ai) => `<button id="${id}">${ic(icon)}<span class="grow1">${label}</span>${ai ? AI_TAG : ""}${ai && !state.me?.access?.allowed ? `<span class="pro-word">Pro</span>` : ""}${ic("chevron-right", "chev")}</button>`;
 async function snapMeal() {
   const panel = openSheet(`<h1>Log a meal</h1>
     <div class="list">${logRow("cam", "camera", "Take a photo", true)}${logRow("lib", "photos", "Choose from library", true)}${logRow("desc", "message", "Describe a meal", true)}${logRow("bar", "barcode", "Scan a barcode")}${logRow("find", "search", "Search foods")}${logRow("lab", "file", "Scan a label", true)}</div>
@@ -3108,7 +3120,7 @@ async function maybeSurvey(isToday) {
     <p class="small muted">1 is hard, 5 is easy.</p>
     <label id="q2">Did the protein numbers look right?</label>${opts("numbers", [["yes", "Yes"], ["mostly", "Mostly"], ["no", "No"]])}
     <label for="q-stop">What almost made you stop using it?</label><textarea id="q-stop" maxlength="500" rows="2"></textarea>
-    <label id="q4">Would you pay $9.99 a month or $49.99 a year?</label>${opts("pay", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]])}
+    <label id="q4">Would you pay $12.99 a month or $79.99 a year?</label>${opts("pay", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]])}
     <label for="q-change">One thing you'd change</label><textarea id="q-change" maxlength="500" rows="2"></textarea>
     <p class="err" id="sv-err" role="alert"></p><button class="big" id="sv-send">Send answers</button>`, "Not now");
   const answers = {};
@@ -3717,7 +3729,7 @@ function settings() {
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
-    : [quotaLine(a).text, "Pro plans your week: the full Monday note, a plan for the days after your shot, and an AI coach that remembers you."];
+    : [quotaLine(a).text, "Meal photos, an AI coach that remembers you, a plan for the days after your shot, and the full Monday note."];
   const ln = (id, icn, t, v = "") => `<button class="line" id="${id}">${ic(icn)}<span class="grow1">${t}</span>${v ? `<span class="val">${esc(v)}</span>` : ""}${ic("chevron-right", "chev")}</button>`;
   const remOn = Object.values(pr.reminders || {}).filter(Boolean).length;
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";

@@ -167,7 +167,7 @@ test.describe("Google Play paywall, trial already used", () => {
   test("no free phase on the product means no trial is promised", async ({ app: page }) => {
     await signUpAndSetup(page);
     await openPro(page);
-    await expect(UI.buy(page)).toHaveText(/^Subscribe for \$49\.99 a year$/);
+    await expect(UI.buy(page)).toHaveText(/^Subscribe for \$79\.99 a year$/);
     await expect(UI.sheet(page)).not.toContainText(/7 days free|free trial|start your free trial/i);
   });
 });

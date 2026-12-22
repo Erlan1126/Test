@@ -57,7 +57,14 @@ export const FREE_CHECKS_PER_DAY = 1;
 export const FREE_WEEK_DAYS = 7;
 export const freeWeekOn = () => process.env.FREE_WEEK_CHECKS === "1";
 /** week_checks_used for a new account: 0 (free week) only while the flag is on, else NULL (lifetime checks). */
-export const newUserWeekChecks = () => (freeWeekOn() ? 0 : null);
+export const newUserWeekChecks = (plan?: number) => (freeWeekOn() && !aiIsPro(plan) ? 0 : null);
+/**
+ * Pro plan 2 (his "$12.99 and $79.99", Dec 21): from app 1.1.0 all AI is Pro. The new app says so with
+ * `plan: 2` in the request body. App 1.0 sends nothing and keeps its 3 checks and 3 chats a day.
+ */
+export const aiIsPro = (plan?: number) => (plan ?? 1) >= 2;
+/** Free AI checks for a new account: none when the app that made it is on plan 2, else the 3 from before. */
+export const newUserFreeChecks = (plan?: number) => (aiIsPro(plan) ? 0 : 3);
 const DAY_MS = 86_400_000;
 
 /** Free-week checks earned so far (pure, for tests): day 1 gives 1, day 7 gives 7, after day 7 none are left. */

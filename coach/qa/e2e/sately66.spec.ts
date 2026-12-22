@@ -22,7 +22,7 @@ async function allowIfAsked(page: Page) {
 }
 
 test("Coach tab: greets by first name, sends, shows typing, answers with the real protein left", async ({ app: page }) => {
-  await signUpAndSetup(page, { name: "Maria Lopez" }); await dismissPaywall(page);
+  await signUpAndSetup(page, { name: "Maria Lopez" }); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   await openCoachTab(page);
   await expect(page.locator("#screen h1")).toHaveText(/Hi Maria/);
   await expect(page.locator("#mic")).toBeVisible(); // mic until there are words, then Send
@@ -47,7 +47,7 @@ test("Coach tab: greets by first name, sends, shows typing, answers with the rea
 // iPhone finding 1 (Dec 16): a 5 s Undo was gone before he could read the line. Undo now stays on the newest
 // coach reply (up to 10 min); an older reply keeps only Edit.
 test("telling the coach a meal logs it: Logged line, Undo stays on the newest reply only, and Today counts it", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   await openCoachTab(page);
   await send(page, "I had a turkey sandwich");
   const logged = chat(page).locator(".logged").last();
@@ -73,27 +73,27 @@ test("telling the coach a meal logs it: Logged line, Undo stays on the newest re
 });
 
 test("an unclear meal gets a question and logs nothing", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   await openCoachTab(page);
   await send(page, "log my lunch");
   await expect(chat(page).locator(".bubble.ai").last()).toBeVisible({ timeout: 15_000 });
   await expect(chat(page).locator(".logged")).toHaveCount(0);
 });
 
-test("limit: a clear note, See Pro for free people, and logging still works", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
-  await page.route("**/api/coach", (r) => r.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "That's today's free coach chats." }) }));
+test("limit: a Pro person at the daily cap gets a clear note, no Pro offer, and logging still works", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
+  await page.route("**/api/coach", (r) => r.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "That's today's coach chats." }) }));
   await openCoachTab(page);
   await send(page, "Ideas for dinner?");
   const note = chat(page).locator(".bubble.note").last();
   await expect(note).toContainText(/coach chats for today|today's (free )?coach chats/i);
   await expect(note).toContainText(/log meals any way you like/i);
-  await expect(note.getByRole("button", { name: "See Pro" })).toBeVisible();
+  await expect(note.getByRole("button", { name: "See Pro" })).toHaveCount(0);
   await expect(note.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
 test("offline: the message waits with a note and is answered by itself when the phone is back online", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   await openCoachTab(page);
   let off = true;
   await page.route("**/api/coach", (r) => (off ? r.abort("internetdisconnected") : r.continue()));
@@ -107,7 +107,7 @@ test("offline: the message waits with a note and is answered by itself when the 
 });
 
 test("an AI outage says so (503 short break, not a 500 or 'check your connection') with Try again, which resends the same words once", async ({ app: page, problems }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   await openCoachTab(page);
   await send(page, "qa-ai-error please");
   const note = chat(page).locator(".bubble.note").last();
