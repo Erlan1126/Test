@@ -24,6 +24,10 @@ test("App Review account: signs in, is Pro, has sample days, and the Coach answe
   const token = inn.data.token;
   const me = (await call("/me", { token })).data;
   assert.equal(me.access.subscribed, true);
+  // Nobody says yes to the AI for the reviewer: the app has to ask first.
+  assert.equal(me.aiConsent, null);
+  assert.equal((await call("/coach", { token, body: { message: "What should I have for dinner?", day: made.data.to, plan: 2, history: [] } })).data.code, "ai_consent");
+  await call("/consent", { token, body: { ai: true } });
   const chat = await call("/coach", { token, body: { message: "What should I have for dinner?", day: made.data.to, plan: 2, history: [] } });
   assert.equal(chat.status, 200, JSON.stringify(chat.data));
   assert.ok(chat.data.reply);
@@ -31,5 +35,9 @@ test("App Review account: signs in, is Pro, has sample days, and the Coach answe
   // Refreshing the sample days without a password keeps the sign-in: Google Play uses the same one.
   assert.equal((await call("/admin/review-account", { token: ADMIN, body: {} })).status, 200);
   assert.equal((await call("/auth/login", { body: { email: made.data.email, password } })).status, 200);
+  assert.equal((await call("/me", { token })).data.aiConsent, true, "the nightly refresh keeps a yes");
+  await call("/consent", { token, body: { ai: false } });
+  await call("/admin/review-account", { token: ADMIN, body: {} });
+  assert.equal((await call("/me", { token })).data.aiConsent, false, "and a no");
   assert.equal((await call("/admin/review-account", { token: "x".repeat(29), body: {} })).status, 404);
 });

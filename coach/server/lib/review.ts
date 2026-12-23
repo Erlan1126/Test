@@ -86,9 +86,10 @@ export async function resetReviewAccount(password: string | null, today = review
   }
   await q(
     `update users set review_access = true, name = 'Sam', medication = 'Zepbound', med_status = 'on', dose_every_days = 7,
-            protein_goal = 110, fiber_goal = 25, water_goal = 64, goal_weight = 185,
-            ai_consent = true, ai_consent_at = coalesce(ai_consent_at, now())
+            protein_goal = 110, fiber_goal = 25, water_goal = 64, goal_weight = 185
       where id = $1`, [u.id]);
+  // The reviewer answers the AI question themselves. A new password starts unanswered; the nightly refresh keeps their answer.
+  if (password) await q("update users set ai_consent = null, ai_consent_at = null where id = $1", [u.id]);
   await q("insert into coach_prefs (user_id, likes, avoid, notes) values ($1, $2, $3, $4) on conflict (user_id) do nothing",
     [u.id, ["Greek yogurt", "chicken", "berries"], ["very spicy food"], "Works days, cooks simple dinners."]);
 

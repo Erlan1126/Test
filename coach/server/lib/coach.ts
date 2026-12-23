@@ -74,6 +74,8 @@ export function emptyWeek(weekStart: string): Record<string, Record<string, unkn
 }
 
 /** The person's last 7 days, summed per day: only numbers and labels the coach needs, no free text. */
+// Weight and anything from Apple Health stay out: the app and the privacy page say they are not sent to the AI.
+// Health entries from before the source was saved carry the Health app's name as their label.
 export async function weekData(userId: string, weekStart: string) {
   const from = new Date(Date.parse(weekStart + "T00:00:00Z") - 7 * 864e5).toISOString().slice(0, 10);
   const [goals] = await q<{ protein_goal: number; fiber_goal: number; water_goal: number; medication: string }>(
@@ -83,14 +85,14 @@ export async function weekData(userId: string, weekStart: string) {
        from meals where user_id = $1 and day >= $2 and day < $3 group by day order by day`, [userId, from, weekStart]);
   const logs = await q<{ day: string; kind: string; label: string; amount: number; source: string }>(
     `select to_char(day, 'YYYY-MM-DD') as day, kind, label, amount::float as amount, source
-       from logs where user_id = $1 and day >= $2 and day < $3 order by day, created_at`, [userId, from, weekStart]);
+       from logs where user_id = $1 and day >= $2 and day < $3 and kind <> 'weight'
+        and source <> 'health' and label not in ('Apple Health', 'Health Connect') order by day, created_at`, [userId, from, weekStart]);
   const days = emptyWeek(weekStart);
   for (const m of meals) Object.assign(days[m.day] ??= {}, { meals: m.meals, protein_g: m.protein, fiber_g: m.fiber });
   for (const l of logs) {
     const d = (days[l.day] ??= {});
     if (l.kind === "water") d.water_oz = Number(d.water_oz ?? 0) + l.amount;
     else if (l.kind === "shot") d.shot = true;
-    else if (l.kind === "weight") d.weight_lb = l.amount;
     else if (l.kind === "strength") d[l.source === "manual" ? "strength_marked" : "strength_done"] = Number(d[l.source === "manual" ? "strength_marked" : "strength_done"] ?? 0) + 1;
     else if (l.kind === "symptom") (d.side_effects = (d.side_effects as Record<string, number>) ?? {})[l.label] = l.amount;
   }
