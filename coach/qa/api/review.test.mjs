@@ -46,7 +46,8 @@ test("App Review account: signs in, is Pro, has sample days, and the Coach answe
   assert.equal((await call("/me", { token })).data.aiConsent, false, "a no survives the refresh");
   assert.equal((await ask()).data.code, "ai_consent");
   // Before a submission the answer can be cleared without a new password: same sign-in, no answer.
-  assert.equal((await call("/admin/review-account", { token: ADMIN, body: { ask_ai_again: true } })).status, 200);
+  const again = await call("/admin/review-account", { token: ADMIN, body: { ask_ai_again: true } });
+  assert.equal(again.status, 200); assert.equal(again.data.askAiAgain, true, "it says so, or the release script stops");
   const cleared = (await call("/me", { token })).data;
   assert.equal(cleared.aiConsent, null, "the answer is cleared and the same sign-in still works");
   assert.equal(cleared.aiConsentVersion ?? null, null);

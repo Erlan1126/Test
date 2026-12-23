@@ -193,7 +193,7 @@ def main():
     def ask_again():
         base = os.environ.get("SATELY_API_ORIGIN", "https://sately.vercel.app").rstrip("/")
         r = ns["S"].post(base + "/api/admin/review-account", json={"ask_ai_again": True}, headers={"Authorization": f"Bearer {ns['token']()}"}, timeout=60)
-        return r.ok
+        return r.ok and r.json().get("askAiAgain") is True  # an older server says OK but clears nothing
 
     listing = json.load(open(os.path.join(HERE, "listing-1.1.0.json")))
     missing = run(ns["call"], listing, os.environ.get("MODE", "check").strip() or "check", ns["BUNDLE"], put, ask_again=ask_again)
