@@ -1600,7 +1600,14 @@ async function coach() {
   })));
   chat.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.edit]; if (m?.meal) editMeal({ tip: "", ...m.meal }); }));
   clearTimeout(undoTimer);
-  requestAnimationFrame(() => { if (compact || coachBusy) window.scrollTo(0, document.body.scrollHeight); });
+  requestAnimationFrame(() => {
+    if (!compact && !coachBusy) return;
+    window.scrollTo(0, document.body.scrollHeight);
+    // A new answer taller than the room starts at its first line, just under the header: a safety answer opens with what to do now.
+    const last = coachBusy ? null : chat.querySelector(":scope > .bubble.ai:last-child");
+    const over = last ? last.getBoundingClientRect().top - parseFloat(getComputedStyle(last).scrollMarginTop) : 0; // the room for the clock, app.css
+    if (over < 0) window.scrollBy(0, over);
+  });
   // iPhone pass Dec 16 (finding 8): from "Describe a meal" the box asks for the meal, not a general question.
   if (coachMealAsk) { coachMealAsk = false; const b = $("#cmsg"); if (b) { b.placeholder = "What did you eat, and how much?"; b.setAttribute("aria-label", "What did you eat, and how much?"); } }
   if (coachFocus) { coachFocus = false; $("#cmsg")?.focus(); }

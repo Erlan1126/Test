@@ -226,6 +226,26 @@ for (const [size, viewport] of Object.entries(SIZES)) {
   });
 }
 
+// GitHub's wider font pushed the first line of the safety answer under the clock on a small screen; large text on a real
+// phone does the same. The answer must open at its first line, clear of the clock, and its end must still be reachable.
+test("a long safety answer opens at its first line, also with large text and a clock at the top", async ({ app: page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const ai = await ready(page);
+  await start(page, WAYS[7]);
+  await UI.allowAi(page).click();
+  await expect.poll(() => ai.calls(), { timeout: 15_000 }).toBe(1);
+  await expect(page.getByRole("status", { name: /coach is responding/i })).toHaveCount(0);
+  await page.addStyleTag({ content: ":root{--safe-top:59px!important}.bubble{font-size:23px!important;line-height:1.4!important}" });
+  await page.locator("#cmsg").fill("I can't keep water down"); await page.locator("#csend").click();
+  const answer = page.locator(".bubble.ai").last();
+  await expect(answer).toContainText(/call your doctor now, or 911/i);
+  await page.waitForTimeout(600);
+  const [top, height] = await answer.evaluate((b) => [b.getBoundingClientRect().top, b.getBoundingClientRect().height]);
+  expect(height, "the answer is taller than the room, or this test proves nothing").toBeGreaterThan(450);
+  expect(top, "below the clock and its strip").toBeGreaterThanOrEqual(59 + 16);
+  expect(top, "at the top of the room, not lower").toBeLessThanOrEqual(59 + 60);
+});
+
 // A yes on a slow connection: the AI request must wait until the server has the yes, or the first answer is refused.
 test("Allow AI on a slow connection: the yes is saved before the first AI request", async ({ app: page }) => {
   const ai = await ready(page);
