@@ -3,6 +3,7 @@ import { q } from "@/lib/db.ts";
 import { requireUser } from "@/lib/auth.ts";
 import { withCheck } from "@/lib/checks.ts";
 import { mealIdeasFull } from "@/lib/ai.ts";
+import { ideaSources } from "@/lib/sources.ts";
 import { requireAiConsent } from "@/lib/consent.ts";
 import { todaysPlan, getPrefs, prefsFor } from "@/lib/coach.ts";
 import { hasProFeatures } from "@/lib/subscription.ts";
@@ -23,5 +24,5 @@ export const POST = handle(async (req) => {
   const [plan, saved, pro] = await Promise.all([todaysPlan(u.id, b.day, t.symptoms), getPrefs(u.id), hasProFeatures(u)]);
   const prefs = prefsFor(saved, pro);
   const r = await withCheck(u, () => mealIdeasFull({ proteinLeft: u.proteinGoal - t.protein_g, fiberLeft: u.fiberGoal - t.fiber_g, symptoms: t.symptoms, note: b.note, plan, prefs }, u.id));
-  return { ideas: r.ideas, safety_note: r.safety_note, plan };
+  return { ideas: r.ideas, safety_note: r.safety_note, plan, sources: ideaSources(r, b.note) };
 });

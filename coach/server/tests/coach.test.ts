@@ -214,7 +214,9 @@ test("Free vs Pro: memory and Monday note", async () => {
   assert.ok(!freePrefsChangeOk(null, { likes: ["Tofu"], avoid: [], notes: "" }));
   const note = { headline: "Steady week", win: "You hit 100 g on 4 days.", watch: "Day 2 dipped.", focus: "Add a shake on day 2." };
   assert.deepEqual(noteFor(note, false), { headline: "Steady week", locked: true });
-  assert.deepEqual(noteFor(note, true), { ...note, locked: false });
+  const { sources, ...full } = noteFor(note, true);
+  assert.deepEqual(full, { ...note, locked: false });
+  assert.deepEqual(sources, [], "this note gives no health advice, so it shows no source");
 });
 
 test("Password reset: 6-digit codes, hashed per account, email never sent without a key", async () => {

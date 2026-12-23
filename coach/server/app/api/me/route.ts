@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth.ts";
 import { access } from "@/lib/subscription.ts";
 import { MEDICATIONS, MED_STATUS } from "@/lib/nutrition.ts";
 import { handle, preflight, body } from "@/lib/http.ts";
-import { aiOk, consentState } from "@/lib/consent.ts";
+import { aiOk, consentState, consentVersion } from "@/lib/consent.ts";
 
 const Body = z.object({
   name: z.string().trim().max(60),
@@ -37,7 +37,7 @@ export const GET = handle(async (req) => {
                from logs where user_id = $1 and kind = 'waist' group by day) x on x.day = w.day
       order by w.day desc limit 400`, [u.id]);
   return { id: u.id, email: u.email, name: u.name, medication: u.medication, proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal, waterGoal: u.waterGoal,
-    goalWeight: extra[0]?.goal_weight ?? null, medStatus: extra[0]?.med_status ?? "on", access: a, shots, weights, aiOk: await aiOk(u.id), aiConsent: await consentState(u.id) };
+    goalWeight: extra[0]?.goal_weight ?? null, medStatus: extra[0]?.med_status ?? "on", access: a, shots, weights, aiOk: await aiOk(u.id), aiConsent: await consentState(u.id), aiConsentVersion: await consentVersion(u.id) };
 });
 export const PUT = handle(async (req) => {
   const u = await requireUser();
