@@ -176,14 +176,7 @@ workflows:
   sately-android:
     <<: *sately_android
     name: Sately Android app → Google Play internal testing (draft)
-    # Sately 1.1.0 for Android (his card tap Dec 22 11:19 PM ET, "Yes, build it"). One build; trigger removed in the next commit (L49):
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-2de2bd
-          include: true
-      cancel_previous_builds: true
+    # Sately 1.1.0 for Android: built from 72a77d3 on Dec 23 UTC as 512934 (Codemagic build 6b2b53c063fb32474853eae4; his card tap Dec 22 11:19 PM ET). Trigger removed (L49).
     environment:
       groups:
         - google_play # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (Codemagic app settings, secret)
