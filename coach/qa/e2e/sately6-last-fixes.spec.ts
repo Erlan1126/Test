@@ -108,6 +108,7 @@ test.describe("without Pro on the smallest iPhone", () => {
   test("Coach: the last suggestion keeps a gap above the message box", async ({ app: page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await signUpAndSetup(page); await dismissPaywall(page);
+    await page.addStyleTag({ content: ":root{--safe-top:20px!important}" }); // the SE's status bar: without it the page starts 20 px higher than on the phone
     await openCoach(page); await page.waitForTimeout(600);
     const gap = await page.evaluate(() => document.querySelector(".composer")!.getBoundingClientRect().top - [...document.querySelectorAll(".suggest button")].pop()!.getBoundingClientRect().bottom);
     expect(gap).toBeGreaterThanOrEqual(8);
