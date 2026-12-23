@@ -196,6 +196,9 @@ test("FDC branded food becomes an Open Food Facts product", () => {
 });
 test("FDC names: a hyphen stuck to a word loses the gap after it (real-iPhone pass Dec 17)", () => {
   assert.equal(fdcToOff({ description: "FAIRLIFE MILK, ULTRA- FILTERED" }).product_name, "Fairlife Milk, Ultra-Filtered");
+  assert.equal(fdcToOff({ description: "DEAN'S DIP", brandName: "FREEDOM\u2019S CHOICE" }).product_name, "Dean's Dip");
+  assert.equal(fdcToOff({ description: "DEAN'S DIP", brandName: "FREEDOM\u2019S CHOICE" }).brands, "Freedom\u2019s Choice");
+  assert.equal(fdcToOff({ description: "O'BRIEN POTATOES, I CAN'T BELIEVE" }).product_name, "O'Brien Potatoes, I Can't Believe");
   assert.equal(fdcToOff({ description: "LACTOSE- FREE 2% MILK - 52 FL OZ" }).product_name, "Lactose-Free 2% Milk - 52 Fl Oz");
 });
 test("barcode forms: as scanned first, then 12/13/14 digits", () => {

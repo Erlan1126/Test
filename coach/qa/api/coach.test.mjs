@@ -288,6 +288,18 @@ test("L65: a past answer that logged a meal is sent back to the AI as a log, wit
   assert.equal(sent[0].meal.protein_g, 25);
 });
 
+test("a meal removed with Undo reaches the AI as saved and then removed, also right before the new message", async () => {
+  const u = await user();
+  const shake = { role: "coach", text: "I logged a protein shake.", meal: { name: "Protein shake", protein_g: 25, fiber_g: 3, calories: 320, undone: true } };
+  const users = async (history) => {
+    const r = await chat(u, "is my shake in there?", { history: [{ role: "user", text: "I had a protein shake" }, shake, ...history] });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    return (await aiCalls()).at(-1).body.messages.filter((m) => m.role === "user").map((m) => m.content);
+  };
+  assert.deepEqual((await users([])).map((c) => /removed it with Undo/.test(c)), [false, true]);
+  assert.deepEqual((await users([{ role: "user", text: "thanks" }, { role: "coach", text: "Any time." }])).map((c) => /removed it with Undo/.test(c)), [false, true, false]);
+});
+
 // ---- Pro plan 2 (Dec 21): all AI is Pro from app 1.1.0, which sends plan: 2. App 1.0 sends no plan. ----
 const user2 = async (extra = {}) => {
   const email = `pro2-${Date.now().toString(36)}-${n++}@example.com`;
