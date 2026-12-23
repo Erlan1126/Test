@@ -21,6 +21,6 @@ export const POST = handle(async (req) => {
   const { email, password, name, plan } = await body(req, Body);
   const taken = await q("select 1 from users where email = $1", [email]);
   if (taken.length) throw new HttpError(409, "That email already has an account. Log in instead.");
-  const [u] = await q<{ id: string }>("insert into users (email, password_hash, name, week_checks_used, free_checks_left) values ($1, $2, $3, $4, $5) returning id", [email, hashPassword(password), name, newUserWeekChecks(plan), newUserFreeChecks(plan)]);
+  const [u] = await q<{ id: string }>("insert into users (email, password_hash, name, week_checks_used, free_checks_left) values ($1, $2, $3, $4, $5) returning id", [email, await hashPassword(password), name, newUserWeekChecks(plan), newUserFreeChecks(plan)]);
   return { token: await startSession(u.id), userId: u.id };
 });

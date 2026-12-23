@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { q } from "@/lib/db.ts";
-import { verifyPassword, sha256, DUMMY_HASH } from "@/lib/crypto.ts";
+import { verifyPassword, sha256, dummyHash } from "@/lib/crypto.ts";
 import { limit, ipKey } from "@/lib/limits.ts";
 import { startSession, HttpError } from "@/lib/auth.ts";
 import { handle, preflight, body } from "@/lib/http.ts";
@@ -20,9 +20,10 @@ export const POST = handle(async (req) => {
     await limit(`login-ip:${ip}`, 30, 900, wait);
   }
   await limit(`login:${em}`, 50, 900, wait);
+  const dummy = await dummyHash(); // for every login, so its first use never makes an unknown email slower
   const [u] = await q<{ id: string; password_hash: string }>("select id, password_hash from users where email = $1", [email]);
   // Check a dummy hash when there's no such account, so the answer takes as long either way.
-  const ok = verifyPassword(password, u?.password_hash ?? DUMMY_HASH) && !!u;
+  const ok = (await verifyPassword(password, u?.password_hash ?? dummy)) && !!u;
   if (!ok) throw new HttpError(401, "Email or password is wrong.");
   // Old sessions of this person that have run out are no use to anyone.
   await q("delete from sessions where user_id = $1 and expires_at < now()", [u.id]);
