@@ -1060,7 +1060,7 @@ function welcome() {
   $("#tabs").hidden = true;
   screen.innerHTML = `<section class="hero">
     <div class="brand-lockup">${MARK.replace('role="img" aria-label="Sately"', 'aria-hidden="true"')}<svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg></div>
-    <h1>Eat enough protein while losing weight.</h1>
+    <h1>Eat enough protein on a GLP‑1.</h1>
     <p class="muted">A calm AI meal coach for GLP-1 medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
       <li>${ic("camera")}<span>Photograph a meal and get a protein estimate in seconds</span></li>

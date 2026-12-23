@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const claim = process.env.SITE_PLAN === "2" ? "Eat enough protein on a GLP-1." : "Eat enough protein while losing weight.";
   return {
     title: `${BRAND}: the GLP-1 AI meal coach`,
-    description: `${claim} A calm AI meal coach for GLP-1 medicines, ${live ? "out now on iPhone" : "coming to iPhone in January 2027"}.`,
+    description: `${claim} A calm AI meal coach for ${process.env.SITE_PLAN === "2" ? "shot days and small appetites" : "GLP-1 medicines"}, ${live ? "out now on iPhone" : "coming to iPhone in January 2027"}.`,
     openGraph: {
       title: `${BRAND}: the GLP-1 AI meal coach`,
       description: `${claim} ${live ? "Out now on iPhone." : "Coming to iPhone, January 2027."}`,
