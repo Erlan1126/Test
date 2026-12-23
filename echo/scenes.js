@@ -52,8 +52,8 @@ const SCENES = (() => {
   const fingers = (g, x, y, a, k = 1, col = SKIN) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k); g.fillStyle = col; oval(g, -1.6, 0, 5.4, 5.6); for (let i = 0; i < 4; i++) { g.beginPath(); L.box(g, -1, -6 + i * 3.1, 8.2 - Math.abs(i - 1.3) * 0.7, 2.6, 1.3); g.fill(); } g.restore(); };
   const palm = (g, x, y, a, k = 1, col = INK) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k); g.fillStyle = col; oval(g, 0, 0, 5, 5.6); for (const [u, l] of [[-0.42, 10.4], [-0.13, 12], [0.15, 11.6], [0.44, 9.8]]) L.limb(g, [[Math.sin(u) * 3.4, -Math.cos(u) * 3, 1.9], [Math.sin(u) * l, -Math.cos(u) * l, 1.6]]); L.limb(g, [[-3, 1.6, 2], [-8.4, -3.4, 1.6]]); g.restore(); };
   // A child kneeling up on the window seat, looking out. The two of them differ only in their hair.
-  function twin(g, hair, x, y, tilt, up) {
-    g.save(); g.translate(x, y); g.rotate(tilt); g.fillStyle = INK;
+  function twin(g, hair, x, y, tilt, up, rise = 0) {
+    g.save(); g.translate(x, y); g.rotate(tilt); g.scale(1, 1 + rise / 80); g.fillStyle = INK;
     L.limb(g, [[1, -26, 11], [5, -13, 9.4], [5, -6, 6.6]]); L.limb(g, [[5, -5.4, 5.6], [-10, -4.8, 4.8], [-20, -4.6, 4]]); L.limb(g, [[-19, -5, 4], [-24, -10, 3.6]]);
     P(g, c => { c.moveTo(-15, -17); c.bezierCurveTo(-13, -34, -14, -46, -12, -56); c.bezierCurveTo(-10, -65, -5, -67, 0, -68); c.bezierCurveTo(8, -67, 13, -63, 14, -54); c.bezierCurveTo(14, -42, 14, -32, 18, -17); c.quadraticCurveTo(2, -11, -15, -17); });
     g.fillRect(-5.4, -74, 12, 12); g.save(); g.translate(3, -86); g.scale(0.84, 0.84); head(g, hair); g.restore();
@@ -84,7 +84,8 @@ const SCENES = (() => {
     2: { hero: "sit", bare: 1, draw(g, x, y, t, k) {
       const sw = Math.sin(t * 2.1) * 0.03 * k; folk(g, "tomas", x + 84, y + 3, sw); g.save(); g.translate(x + 84, y + 3); g.rotate(sw); g.save(); g.translate(47, -152); g.rotate(0.3 + Math.sin(t * 2.1 + 0.5) * 0.12 * k); g.fillStyle = INK; P(g, c => { c.moveTo(-15, -3); c.lineTo(-13, -19); c.quadraticCurveTo(0, -25, 13, -18); c.lineTo(15, -3); }); g.fillStyle = "#a8503f"; g.fillRect(-14.6, -8, 29.2, 4.6); g.fillStyle = INK; oval(g, 0, -2, 25, 3.6); fingers(g, 1, 2, -Math.PI / 2, 0.8); g.restore();
       // His grey beard and moustache.
-      g.save(); g.translate(4.8, -135); g.fillStyle = "#b08a7c"; P(g, c => { c.moveTo(-3, 5); c.bezierCurveTo(-5, 22, 3, 35, 12, 33); c.bezierCurveTo(20, 30, 22, 17, 19, 9.6); c.bezierCurveTo(14, 7.4, 8, 12, 3, 9); c.quadraticCurveTo(-1, 6, -3, 5); }); L.limb(g, [[11, 9.6, 2.4], [17, 7.6, 3], [22.6, 11, 1.2]]); g.restore();
+      g.save(); g.translate(4.8, -135); g.fillStyle = "#77484a"; P(g, c => { c.moveTo(-5.4, -5); c.bezierCurveTo(-7, 4, -9, 14, -6, 22); c.quadraticCurveTo(-4.4, 27, -2, 26); c.quadraticCurveTo(-1, 33, 3, 31.4); c.quadraticCurveTo(5, 38, 9, 34.6); c.quadraticCurveTo(12, 38, 14, 33); c.quadraticCurveTo(18, 32, 17.4, 26.6); c.quadraticCurveTo(20, 21, 17.4, 14.6); c.bezierCurveTo(14, 13.4, 11, 14.4, 8, 12.6); c.bezierCurveTo(3, 10, -0.4, 4, -1.8, -5); });
+      L.limb(g, [[18.2, 7.6, 1.5], [14, 8.6, 2.5], [9.4, 11.6, 2.3], [6.6, 16, 1.1]]); g.strokeStyle = "rgba(200,150,130,.3)"; g.lineWidth = 0.9; g.lineCap = "round"; g.beginPath(); for (const [a, b, l] of [[-3, 12, 9], [1.4, 17, 10], [6, 20, 11], [10.6, 20, 10]]) { g.moveTo(a, b); g.quadraticCurveTo(a - 0.6, b + l / 2, a + 1.4, b + l); } g.stroke(); g.restore();
       // The fold of the sleeve at the shoulder and the elbow.
       g.strokeStyle = "rgba(190,110,90,.4)"; g.lineWidth = 1.4; g.lineCap = "round"; g.beginPath(); g.moveTo(14, -78); g.quadraticCurveTo(26, -80, 36, -86); g.moveTo(43, -99); g.quadraticCurveTo(49, -103, 57, -103); g.stroke(); g.restore();
       const rx = x + 8, ry = y - 37; g.fillStyle = "#6d3542"; g.beginPath(); L.box(g, rx, ry, 56, 37, 6); g.fill(); g.strokeStyle = "#6d3542"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(rx + 8, ry); g.lineTo(rx + 2, ry - 30); g.stroke(); g.fillStyle = "rgba(255,206,140,.3)"; for (let i = 0; i < 5; i++) g.fillRect(rx + 6, ry + 8 + i * 4.6, 22, 1.8);
@@ -105,7 +106,7 @@ const SCENES = (() => {
     // The twins, up on the window seat: one waves, the other stays a little behind.
     4: { hero: "kneel", bare: 1, draw(g, x, y, t, k) {
       const hop = Math.abs(Math.sin(t * 3.4)) * 4 * k * (Math.sin(t * 0.7) > -0.2 ? 1 : 0), shy = ease(0.5 + 0.5 * Math.sin(t * 0.8) * k); g.fillStyle = "#9b4f45"; g.beginPath(); L.box(g, x + 12, y - 23, 112, 9, 4); g.fill(); g.fillStyle = "#7d4044"; g.fillRect(x + 15, y - 15, 106, 17);
-      twin(g, "tuft", x + 40 + shy * 3, y - 22, -0.05 + shy * 0.07); twin(g, "tails", x + 93, y - 22 - hop, 0.02, Math.sin(t * 6.2) * k);
+      twin(g, "tuft", x + 40 + shy * 3, y - 22, -0.05 + shy * 0.07); twin(g, "tails", x + 93, y - 22, 0.02, Math.sin(t * 6.2) * k, hop);
       // The quiet one holds on to her sleeve.
       arm(g, [[x + 46 + shy * 3, y - 78, 5], [x + 57, y - 66, 4.8], [x + 77, y - 66 - hop * 0.6, 3.8]]); fingers(g, x + 80, y - 66 - hop * 0.6, -0.1, 0.66);
       // Their paper stars, turning on threads.
