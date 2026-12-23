@@ -1,6 +1,6 @@
 # Sately releases (TestFlight)
 
-## Sately 1.1.0 with Sately Pro (Dec 22 2026)
+## Sately 1.1.0 with Sately Pro (Dec 22 2026), build 2612230116
 Lessons applied: L49, L54, L59, L63, L65, L68, L69, L70, L71, L72, L73, L74, K20, K26, K27, K31, K33
 - New prices: $12.99 a month, or $79.99 a year with 7 free days. The AI parts (meal photos, labels, described meals, Coach) are in Pro. Food search, barcodes, saved meals, shots, weight, reminders and safety help stay free.
 - The Pro page shows the offer first, with "Search foods instead" under the prices. You get a reminder about 2 days before the trial ends, and Sately tells you if your phone can't set it.
