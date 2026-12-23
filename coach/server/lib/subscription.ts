@@ -58,7 +58,7 @@ export type StoreHistory = { trialAt: string | null; paidAt: string | null; canc
  */
 export function storeHistory(answer: unknown): StoreHistory | null {
   const subs = Object.values((answer as RcSubscriber)?.subscriber?.subscriptions ?? {})
-    .filter((s) => !s.is_sandbox && !["test_store", "promotional"].includes(s.store ?? "") && s.ownership_type !== "FAMILY_SHARED");
+    .filter((s) => s && !s.is_sandbox && !["test_store", "promotional"].includes(s.store ?? "") && s.ownership_type !== "FAMILY_SHARED");
   if (!subs.length) return null;
   const at = (d?: string | null) => (d ? Date.parse(d) : 0);
   const first = (types: string[]) => subs.filter((s) => types.includes(s.period_type ?? "") && s.purchase_date)
@@ -85,15 +85,26 @@ async function fetchSubscriber(userId: string): Promise<unknown> {
   return res.json();
 }
 
-async function saveStatus(userId: string, answer: unknown): Promise<boolean> {
+/** Whose status the scheduled refresh asks about again. Also checked when its answer is saved, see saveStatus. */
+const DUE = `not review_access and (
+  (subscription_status = 'active' and (subscription_checked_at is null or subscription_checked_at < now() - interval '5 hours'))
+  or (subscription_status <> 'active' and sub_ends_at > now() - interval '120 days' and subscription_checked_at < now() - interval '20 hours'))`;
+
+/**
+ * `onlyIfDue` is for the scheduled refresh: when the person bought or opened the app while its question was on the
+ * way, a newer answer is already saved, and this older one must not switch their Pro off.
+ */
+async function saveStatus(userId: string, answer: unknown, onlyIfDue = false): Promise<boolean> {
   const active = entitlementActive(answer);
   const { kind, expiresAt } = proKind(answer);
-  await q(`update users set subscription_status = $2, subscription_kind = $3, subscription_expires_at = $4, subscription_checked_at = now() where id = $1`,
-    [userId, active ? "active" : "none", kind, expiresAt]);
-  const h = storeHistory(answer);
-  if (h) await q(`update users set sub_trial_at = coalesce(sub_trial_at, $2), sub_paid_at = coalesce(sub_paid_at, $3), sub_canceled_at = $4,
-                    sub_refunded_at = coalesce($5, sub_refunded_at), sub_ends_at = $6 where id = $1`, [userId, h.trialAt, h.paidAt, h.canceledAt, h.refundedAt, h.endsAt])
-    .catch((e) => console.error("store history", e)); // our own numbers must never get in the way of someone's Pro
+  const saved = await q(`update users set subscription_status = $2, subscription_kind = $3, subscription_expires_at = $4, subscription_checked_at = now()
+                          where id = $1${onlyIfDue ? ` and ${DUE}` : ""} returning id`, [userId, active ? "active" : "none", kind, expiresAt]);
+  if (!saved.length) return active;
+  try { // our own numbers must never get in the way of someone's Pro
+    const h = storeHistory(answer);
+    if (h) await q(`update users set sub_trial_at = coalesce(sub_trial_at, $2), sub_paid_at = coalesce(sub_paid_at, $3), sub_canceled_at = $4,
+                    sub_refunded_at = coalesce($5, sub_refunded_at), sub_ends_at = $6 where id = $1`, [userId, h.trialAt, h.paidAt, h.canceledAt, h.refundedAt, h.endsAt]);
+  } catch (e) { console.error("store history", e); }
   return active;
 }
 
@@ -107,13 +118,11 @@ export async function refreshActiveSubscriptions(limit = 200, budgetMs = 40_000)
   const out = { checked: 0, failed: 0 };
   if (!subscriptionsEnabled()) return out;
   const due = await q<{ id: string }>(
-    `select id from users where not review_access and (
-          (subscription_status = 'active' and (subscription_checked_at is null or subscription_checked_at < now() - interval '5 hours'))
-          or (subscription_status <> 'active' and sub_ends_at > now() - interval '120 days' and subscription_checked_at < now() - interval '20 hours'))
+    `select id from users where ${DUE}
       order by (subscription_status = 'active') desc, subscription_checked_at nulls first limit $1`, [limit]);
   const stopAt = Date.now() + budgetMs;
   for (let i = 0; i < due.length && Date.now() < stopAt; i += 10) {
-    const done = await Promise.allSettled(due.slice(i, i + 10).map((u) => fetchSubscriber(u.id).then((a) => saveStatus(u.id, a))));
+    const done = await Promise.allSettled(due.slice(i, i + 10).map((u) => fetchSubscriber(u.id).then((a) => saveStatus(u.id, a, true))));
     for (const r of done) if (r.status === "fulfilled") out.checked++; else { out.failed++; console.error(r.reason); }
   }
   return out;

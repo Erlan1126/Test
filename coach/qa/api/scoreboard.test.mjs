@@ -103,6 +103,22 @@ test("trials that became paid, cancellations, refunds, payers who still log, and
   assert.equal((await board()).ai_usd_per_payer_month, 2); // $2 over two half months
 });
 
+test("buying again while the scheduled check is asking about the ended plan keeps Pro on", async () => {
+  const u = await pro({ expired: true });
+  const status = async () => (await sql("select subscription_status as s, subscription_kind as k from users where id = $1", [u.id]))[0];
+  assert.equal((await status()).s, "none");
+  await sql("update users set subscription_checked_at = now() - interval '2 days' where id = $1", [u.id]);
+  await rc("hold", { id: u.id });
+  const run = board();
+  for (let i = 0; !(await (await rc("asked", { id: u.id })).json()).asked; i++) { assert.ok(i < 80, "the check never asked"); await new Promise((r) => setTimeout(r, 25)); }
+  await rc("subscribe", { id: u.id });
+  await get("/me?refresh=1", u.token); // the purchase is saved first
+  assert.equal((await status()).s, "active");
+  await rc("release", { id: u.id }); // now the older "plan is over" answer arrives
+  await run;
+  assert.deepEqual(await status(), { s: "active", k: "paid" });
+});
+
 test("coming back within 72 hours and on day 7: opening the app and Apple Health entries aren't logging", async () => {
   const mine = async (days) => { const u = await user(); await sql("update users set created_at = now() - make_interval(days => $2) where id = $1", [u.id, days]); return u; };
   const log = (u, hours, source) => sql("insert into logs (user_id, day, kind, source, created_at) select id, current_date, 'water', $3, created_at + make_interval(hours => $2) from users where id = $1", [u.id, hours, source]);

@@ -46,4 +46,6 @@ test("store history: real purchases only, trial and payment kept apart, the long
   for (const no of [{ is_sandbox: true }, { store: "promotional" }, { store: "test_store" }, { ownership_type: "FAMILY_SHARED" }]) assert.equal(h({ y: { ...paid, ...no } }), null, JSON.stringify(no));
   assert.equal(h({}), null);
   assert.equal(storeHistory({}), null);
+  assert.equal(h({ y: null as unknown as object }), null, "an empty plan entry is skipped");
+  assert.equal(h({ x: null as unknown as object, y: paid })?.paidAt, paid.purchase_date);
 });

@@ -93,6 +93,7 @@ function fdcSearch(query) {
 }
 
 const mail = [];
+const held = new Map(); // /__rc/hold: the next answer about this person is made at once but sent only after /__rc/release
 export function startStubs() {
   const stub = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
@@ -109,7 +110,9 @@ export function startStubs() {
     if (sub) {
       const id = decodeURIComponent(sub[1]);
       const { expired, ...s } = subscribed.get(id) ?? {}; // expired: the plan is over, but its history stays
-      if (!subscribed.has(id)) return send(res, 200, { subscriber: { entitlements: {}, subscriptions: {} } });
+      const known = subscribed.has(id), hold = held.get(id);
+      if (hold && !hold.asked) { hold.asked = true; await hold.released; held.delete(id); }
+      if (!known) return send(res, 200, { subscriber: { entitlements: {}, subscriptions: {} } });
       const day = (n) => new Date(Date.now() + n * 864e5).toISOString(), expires_date = day(expired ? -1 : 7), product_identifier = "sately_yearly";
       return send(res, 200, { subscriber: { entitlements: { pro: { expires_date, product_identifier } },
         subscriptions: { [product_identifier]: { expires_date, purchase_date: day(-1), unsubscribe_detected_at: null, period_type: "normal", store: "app_store", is_sandbox: false, ownership_type: "PURCHASED", refunded_at: null, ...s } } } });
@@ -118,6 +121,9 @@ export function startStubs() {
     if (url.pathname === "/__ai/reset") { aiRequests.length = 0; aiDelayMs = 0; return send(res, 200, { ok: true }); }
     if (url.pathname === "/__ai/config") { aiDelayMs = Number((await readBody(req)).delayMs || 0); return send(res, 200, { ok: true }); }
     if (url.pathname === "/__rc/subscribe") { const { id, ...s } = await readBody(req); subscribed.set(String(id), s); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__rc/hold") { const h = {}; h.released = new Promise((r) => { h.release = r; }); held.set(String((await readBody(req)).id), h); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__rc/asked") return send(res, 200, { asked: Boolean(held.get(String((await readBody(req)).id))?.asked) });
+    if (url.pathname === "/__rc/release") { held.get(String((await readBody(req)).id))?.release(); return send(res, 200, { ok: true }); }
     if (url.pathname === "/__rc/unsubscribe") { subscribed.delete(String((await readBody(req)).id)); return send(res, 200, { ok: true }); }
     // Stand-in Resend (password reset emails, 6.9): captures what would be sent; /__mail/inbox reads it.
     if (url.pathname === "/emails" && req.method === "POST") { const m = await readBody(req); mail.push({ ...m, auth: req.headers.authorization || "" }); return send(res, 200, { id: `qa_mail_${mail.length}` }); }
