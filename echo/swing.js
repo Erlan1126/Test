@@ -412,7 +412,7 @@ function runnerUpdate(dt) {
   const comet = R.power && R.power.kind === "comet";
   // Rooftops and the street help you recover, but they never carry you home: with no touch for a while
   // and no line in hand, you slow to a stop and the dark catches up.
-  if (R.teth || R.attract || R.cleared) R.idle = 0; else R.idle = R.roof && R.roof.run ? 0 : (R.idle || 0) + dt;
+  if (R.teth || R.attract || R.cleared) R.idle = 0; else R.idle = (R.roof && R.roof.run) || (R.roofRuns || []).some(q => q.x0 != null && R.px > q.x0 - 9 && R.px < q.x0 + 1) ? 0 : (R.idle || 0) + dt;
   const go = Math.max(0, Math.min(1, 1 - (R.idle - 2.2) / 1.6));
   if (R.roof && go < 0.6 && !R.idleTip && !R.over) { R.idleTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 2.4); } if (go === 1) R.idleTip = false;
   // Physics in small steps: gravity, the tether (a pendulum), rooftops, walls and the street.
