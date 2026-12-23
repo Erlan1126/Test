@@ -165,7 +165,7 @@ const SW2D = (() => {
     for (const a of R.anchors) { if (a.tree || a.type === "drift" || a.type === "gold" || a.id >= 5000 || a.broken) continue; const h = hang(a); if (last && h[0] > -30 && last[0] < W + 30 && h[0] > last[0]) { const m = (h[0] + last[0]) / 2; L.wire(ctx, last, h, (h[0] - last[0]) * 0.07 + 3, warmAt(m) > 0.5 ? "rgba(48,22,40,.8)" : "rgba(6,18,38,.85)", 1.1); } last = h; }
     const best = !R.teth && R.aimOk ? R.aim : null;
     // The first stages point at things; after that only the lantern itself warms up. Someone who keeps failing gets the pointing back.
-    const aids = !R.stageInfo || R.stageInfo.daily ? (R.tut || R.free ? 1 : 0) : R.stageInfo.n <= 4 || R.assist || R.extraHeart ? 1 : clamp((8 - R.stageInfo.n) / 4) * 0.8;
+    const aids = !R.stageInfo || R.stageInfo.daily ? (R.tut || R.free ? 1 : 0) : R.stageInfo.n <= 4 || R.gentle || R.assist || R.extraHeart ? 1 : clamp((8 - R.stageInfo.n) / 4) * 0.8;
     for (const a of R.anchors) {
       const x = X(a.x), y = Y(a.y + (a.broken ? -(a.fallY = (a.fallY || 0) + 18 * fdt) : 0)); if (x < -60 || x > W + 60) continue;
       if (a === R.teth) a.got = true; const want = a.off ? 0 : a.got || a.x < R.px - 3 || home > 0.5 ? 1 : 0; a.lt = (a.lt || 0) + (want - (a.lt || 0)) * ease(want ? 12 : 20);
@@ -260,7 +260,7 @@ const SW2D = (() => {
     const blink = !R.cleared && R.inv > 0.3 && Math.floor(R.inv * 9) % 2, show = !R.shatter, chain = R.cleared ? 0 : R.pChain || 0, hotk = clamp((chain - 2) / 5), gone = R.cleared && t - (R.clearAt || 0) > 0.05 ? 0.45 : 1;
     if (show) {
       // The light you carry grows with every spark you catch, and every hit takes some of it, and of your scarf.
-      const share = R.stageLen ? clamp((R.motesGot || 0) / Math.max(1, R.motesTotal || 1)) : 0.5, pn = R.pNow ? 0.25 : 0, life = R.free || R.attract || R.cleared ? 1 : clamp((R.hearts || 0) / 3, 0, 1); lifeS += (life - lifeS) * ease(3); const dim = 0.45 + 0.55 * lifeS;
+      const share = R.stageLen ? clamp((R.motesGot || 0) / Math.max(1, R.motesTotal || 1)) : 0.5, pn = R.pNow ? 0.25 : 0, life = R.free || R.gentle || R.attract || R.cleared ? 1 : clamp((R.hearts || 0) / 3, 0, 1); lifeS += (life - lifeS) * ease(3); const dim = 0.45 + 0.55 * lifeS;
       shine(ctx, lamp[0], lamp[1], (170 + 70 * share + 60 * pn) * du, "255,176,96", (0.4 + 0.16 * share + pn + hotk * 0.12) * gone * dim); shine(ctx, lamp[0], lamp[1], (64 + 26 * share) * du, "255,220,160", (0.55 + pn) * gone * dim);
       // The arc you have just flown.
       { const A = [], B = []; let far = null; const near = [X(R.px), Y(R.py + 0.5)];
@@ -305,7 +305,7 @@ const SW2D = (() => {
     // On the line, the lantern after this one: run.js lights the edge of the screen at its height.
     let after = null; if (R.teth) for (const a of R.anchors) if (!a.broken && a.x > R.teth.x + 3 && a.x > R.px && (!after || a.x < after.x)) after = a;
     // The lights you have left are small flames that circle her own lantern: shown at the start, whenever one is lost or won, and all the time on the last one.
-    if (show && !R.free && !R.attract && !R.cleared && !R.over) {
+    if (show && !R.free && !R.gentle && !R.attract && !R.cleared && !R.over) {
       if (R.pipN !== R.hearts) { R.pipWas = R.pipN; R.pipN = R.hearts; R.pipT = t; R.pipMax = Math.max(R.pipMax || 3, R.hearts); if (R.hard) R.pipMax = 1; }
       const age = t - R.pipT, last = R.hearts === 1 && R.pipMax > 1, a = last ? Math.max(0.8, clamp(3 - age)) : clamp(3 - age), n = R.pipMax, rad = 27 * du, z = Math.max(3.2, 3.6 * du);
       if (a > 0.01) { ctx.save(); ctx.lineCap = "round"; ctx.globalAlpha = a * 0.5; ctx.strokeStyle = "#FFE3A6"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(lamp[0], lamp[1], rad, 0, 7); ctx.stroke();

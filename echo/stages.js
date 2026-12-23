@@ -160,16 +160,18 @@ function startStage(n, opts = {}) {
   if (!info.daily && n > S.unlocked && !opts.race && !opts.rush) return;
   const own = !info.daily && S.ghosts[n] && S.ghosts[n].v === 3 ? ghostDecode(S.ghosts[n].g) : info.daily && save.dailyStage && save.dailyStage.day === dayNumber() && save.dailyStage.g ? ghostDecode(save.dailyStage.g) : null;
   const race = opts.race || null;
+  // Calm mode: the dark never catches you and nothing takes a light. Races and the boss rush are contests, so they stay as they are.
+  const gentle = !!save.settings.gentle && !race && !opts.rush;
   // Arriving in a new district: its chapter card first.
   { const c = Math.floor((n - 1) / 10); if (!info.daily && !opts.cp && !opts.chapOk && !opts.rush && n % 10 === 1 && n > 1 && !((save.chapSeen || {})[c])) { $("stageCard").hidden = true; showChapterIntro(c, () => startStage(n, Object.assign({}, opts, { chapOk: true }))); return; } }
   // Attempts, like a level counter in a rhythm game: every try counts.
   if (!info.daily && !opts.race && !opts.rush) { S.att = S.att || {}; S.att[n] = (S.att[n] || 0) + 1; persist(); }
   $("stageCard").hidden = true;
   const attempt = !info.daily && S.att ? S.att[n] : 0;
-  startRun({ stage: n, ghost: opts.cp ? null : race ? race.trace : own, ghostLabel: race ? "FRIEND" : own ? "BEST" : "", raceTime: race ? race.time : 0 });
-  if (run && run.stage === n) { run.attempt = opts.rush ? 0 : attempt; run.race = race;
+  startRun({ stage: n, ghost: opts.cp || gentle ? null : race ? race.trace : own, ghostLabel: race ? "FRIEND" : own && !gentle ? "BEST" : "", raceTime: race ? race.time : 0 });
+  if (run && run.stage === n) { run.attempt = opts.rush ? 0 : attempt; run.race = race; run.gentle = gentle; if (gentle) run.nohit = false;
     /* The ghost's finishing time, for the final split on the results card. */
-    run.ghostTime = opts.cp ? null : race ? race.time || null : own ? (info.daily ? save.dailyStage.time : S.ghosts[n].t) || null : null; }
+    run.ghostTime = opts.cp || gentle ? null : race ? race.time || null : own ? (info.daily ? save.dailyStage.time : S.ghosts[n].t) || null : null; }
   // A helping hand: each time in a row you run out of light on a stage, the dark comes a little
   // slower on your next try (up to 28% after four; 40% on a boss). Clearing the stage resets it.
   // After three misses in a row, an extra heart too.
@@ -189,7 +191,7 @@ function startStage(n, opts = {}) {
 function stageClear(R) {
   R.cleared = true; R.msgs.length = 0; R.clearAt = R.t; R.clearFrom = { x: R.px, y: R.py + 1.2 }; R.inv = 9; R.slowT = 0.6; R.fireworks.push({ t: 0, seed: Math.random() }, { t: -0.4, seed: Math.random() });
   const total = Math.max(1, R.motesTotal), share = R.motesGot / total, time = R.stageT;
-  const stars = R.cpUsed ? 1 : 1 + (share >= 0.4 ? 1 : 0) + (share >= 0.7 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
+  const stars = R.cpUsed || R.gentle ? 1 : 1 + (share >= 0.4 ? 1 : 0) + (share >= 0.7 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
   R.stageStars = stars; R.stageTime = time;
   if (R.attract) return;
   if (R.rush) { rushCleared(R); return; }
@@ -198,14 +200,16 @@ function stageClear(R) {
   let newBest = false;
   if (info.daily) {
     const d = save.dailyStage && save.dailyStage.day === dayNumber() ? save.dailyStage : (save.dailyStage = { day: dayNumber() });
-    if (!d.time || time < d.time) { d.time = time; d.g = ghostEncode(R.trace); newBest = true; } d.stars = Math.max(d.stars || 0, stars);
+    if (R.gentle) { if (!d.time) { d.time = time; d.calm = 1; } } else if (!d.time || d.calm || time < d.time) { d.time = time; d.g = ghostEncode(R.trace); delete d.calm; newBest = true; } d.stars = Math.max(d.stars || 0, stars);
     streakTouch();
   } else {
     const b = S.best[n] || {};
     // A run from the halfway lantern relights the home, but doesn't set a best time or a ghost.
-    S.best[n] = { stars: Math.max(b.stars || 0, stars), time: R.cpUsed ? b.time || time : b.time ? Math.min(b.time, time) : time };
+    // Calm mode is the same: one star, and its time gives way to the first ordinary run.
+    const old = b.calm && !R.gentle ? 0 : b.time;
+    S.best[n] = { stars: Math.max(b.stars || 0, stars), time: R.cpUsed || R.gentle ? old || time : old ? Math.min(old, time) : time }; if (R.gentle && (!b.time || b.calm)) S.best[n].calm = 1;
     // (v3: the course as built from sections; an older ghost or best time doesn't block saving a v3 ghost.)
-    if (!R.cpUsed && (!b.time || time < b.time || !(S.ghosts[n] && S.ghosts[n].v === 3))) { S.ghosts[n] = { v: 3, g: ghostEncode(R.trace), t: time }; newBest = true; }
+    if (!R.cpUsed && !R.gentle && (!old || time < old || !(S.ghosts[n] && S.ghosts[n].v === 3))) { S.ghosts[n] = { v: 3, g: ghostEncode(R.trace), t: time }; newBest = true; }
     S.unlocked = Math.max(S.unlocked, Math.min(STAGES_N, n + 1));
     if (S.fails) delete S.fails[n];
   }
@@ -254,7 +258,9 @@ function showStageCard(won) {
   $("stNote").textContent = R.raceTime ? (won ? (R.stageTime < R.raceTime ? `You beat your friend by ${(R.raceTime - R.stageTime).toFixed(1)} seconds.` : `Your friend was ${(R.stageTime - R.raceTime).toFixed(1)} seconds faster.`) : "Your friend made it. Go again.") : "";
   const next = $("stNext"), on = won && !info.daily; next.textContent = on && last ? "Watch the dawn" : on ? `Next, ${midName(stagePerson(n + 1)[0])}` : won ? "Back to the city" : "Try again"; next.dataset.go = on && last ? "dawn" : on ? String(n + 1) : won ? "home" : String(n);
   const pts = R.routeAll || [], sky = won && pts.length >= 3; $("stSky").hidden = !sky; $("stRetry").hidden = !won; $("stFromCp").hidden = !!(won || !R.cp);
-  if (sky) { $("skyTitle").textContent = `The way to ${midName(who)}`; $("skyCount").textContent = SCENES.count(pts.length); $("skyNote").textContent = `${starWords(R.stageStars)} of three, in ${R.stageTime.toFixed(1)} seconds${R.newBest && R.hadStars ? ", your fastest yet" : ""}.`; }
+  if (sky) { $("skyTitle").textContent = `The way to ${midName(who)}`; $("skyCount").textContent = SCENES.count(pts.length); $("skyNote").textContent = `${starWords(R.stageStars)} of three, in ${R.stageTime.toFixed(1)} seconds${R.gentle ? ", in calm mode" : R.newBest && R.hadStars ? ", your fastest yet" : ""}.`; }
+  // Two misses in a row on this stage: calm mode is offered, once, quietly.
+  $("stCalm").hidden = won || !!R.race || !!R.rush || !!R.gentle || info.daily || ((stageSave().fails || {})[n] || 0) < 2;
   $("stageCard").hidden = false; stageScene("window"); if (won) sfx.star(2);
   runHud();
 }
@@ -337,6 +343,7 @@ document.getElementById("stStages").addEventListener("click", () => { $("stageCa
 document.getElementById("stShare").addEventListener("click", stageShare);
 document.getElementById("stSky").addEventListener("click", () => stageScene("sky"));
 document.getElementById("skyBack").addEventListener("click", () => stageScene("window"));
+document.getElementById("stCalm").addEventListener("click", () => { if (!run) return; save.settings.gentle = true; persist(); toast("Calm mode is on. You can turn it off in Settings."); startStage(run.stage); });
 document.getElementById("stFromCp").addEventListener("click", () => { if (run && run.cp) startStage(run.stage, { cp: run.cp }); });
 
 // ---------- Boss rush: every boss you've beaten, back to back, on one set of hearts ----------
@@ -366,7 +373,7 @@ function showRushCard(won) {
   $("stTitle").textContent = won ? "Every one of them, beaten." : `${foe} stopped you.`;
   $("stPerson").textContent = won ? `${Q.time.toFixed(1)} seconds, one after another${newBest && best ? ". Your fastest yet." : "."}` : `${Q.i} of ${n} beaten. Each one you beat gives some light back.`;
   $("stNote").textContent = !newBest && best ? `Your best for all ${n} is ${best.toFixed(1)} seconds.` : "";
-  const next = $("stNext"); next.textContent = "Go again"; next.dataset.go = "rush"; $("stRetry").hidden = $("stSky").hidden = $("stFromCp").hidden = true;
+  const next = $("stNext"); next.textContent = "Go again"; next.dataset.go = "rush"; $("stCalm").hidden = $("stRetry").hidden = $("stSky").hidden = $("stFromCp").hidden = true;
   $("stageCard").hidden = false; stageScene("window"); if (won) sfx.star(2);
   runHud();
 }

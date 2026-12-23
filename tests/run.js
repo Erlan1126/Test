@@ -470,7 +470,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       $("todayAwards").click(); out.awardsListEveryAward = $("shopTitle").textContent === "Awards" && document.querySelectorAll("#shopList li").length === RUN_ACHS.length;
       $("tabHome").click(); out.homeClosesTheSheets = $("sheet").hidden && $("todayPanel").hidden && on("titleScreen");
       // Settings.
-      $("settingsBtn").click(); out.settingsOpen = on("settingsScreen") && document.querySelectorAll("#settingsScreen .toggle").length === 6 && !!$("setSpeed");
+      $("settingsBtn").click(); out.settingsOpen = on("settingsScreen") && document.querySelectorAll("#settingsScreen .toggle").length === 7 && !!$("setSpeed");
       { const sp = $("setSpeed"); sp.click(); const a1 = sp.textContent; sp.click(); const a2 = sp.textContent; sp.click(); out.gameSpeedCyclesThroughThreeSpeeds = a1 === "85%" && a2 === "70%" && sp.textContent === "100%" && save.settings.speed === 1; }
       { $("setBig").click(); const big = document.body.classList.contains("bigtext"); $("setBig").click(); out.largerTextTogglesOnAndOff = big && !document.body.classList.contains("bigtext"); }
       const c0 = !!save.settings.calm; $("setCalm").click(); out.reduceMotionToggles = save.settings.calm === !c0 && $("setCalm").getAttribute("aria-pressed") === String(!c0);
@@ -636,6 +636,18 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         for (let q = 0; q < 60 * 90 && !R.cleared && !R.over; q++) { if (/^one tap/.test(how)) { if (q === 40) swingHold(true); if (q === 70) swingHold(false); } runUpdate(1 / 60); } if (R.cleared) won.push(`${n} (${how})`); }
       window.requestAnimationFrame = raf; runSave().tutDone = true; run = null; return won; });
     check("no stage can be won without playing", idle.length === 0, idle.join(", "));
+    // Calm mode: hits and the dark take nothing, a lit window is one star without a best time, and it still has to be played.
+    const calmT = await page.evaluate(() => { const S = stageSave(), raf = window.requestAnimationFrame, out = { won: [], lost: [] }; window.requestAnimationFrame = () => 0; S.unlocked = 60; runSave().tutDone = true; save.settings.gentle = true;
+      for (const n of [1, 4, 8, 10, 13, 20, 25, 33, 40, 50, 60]) for (const how of ["nothing", "holding", "one tap"]) { run = null; startStage(n); const R = run, h0 = R.hearts; R.paused = false; if (how === "holding") swingHold(true);
+        for (let q = 0; q < 60 * 90 && !R.cleared && !R.over; q++) { if (how === "one tap") { if (q === 40) swingHold(true); if (q === 70) swingHold(false); } runUpdate(1 / 60); } if (R.cleared) out.won.push(`${n} (${how})`); if (R.over || R.hearts < h0) out.lost.push(`${n} (${how})`); }
+      delete S.best[8]; delete S.ghosts[8]; run = null; startStage(8); run.motesGot = run.motesTotal = 20; run.stageT = 5; stageClear(run); clearTimeout(run.cardTO); out.calmBest = Object.assign({}, S.best[8]); out.ghost = !!S.ghosts[8]; out.next = S.unlocked >= 9;
+      save.settings.gentle = false; run = null; startStage(8); out.off = !run.gentle; run.motesGot = run.motesTotal = 20; run.stageT = 28; stageClear(run); clearTimeout(run.cardTO); out.realBest = Object.assign({}, S.best[8]);
+      save.settings.gentle = true; run = null; startStage(8, { race: { trace: null, time: 30 } }); out.race = !run.gentle; save.settings.gentle = false;
+      S.fails = { 8: 1 }; run = null; startStage(8); run.lastWhy = ""; showStageCard(false); out.offer1 = !$("stCalm").hidden; S.fails[8] = 2; showStageCard(false); out.offer2 = !$("stCalm").hidden; $("stCalm").click(); out.tapped = save.settings.gentle === true && run.gentle === true && $("stageCard").hidden;
+      renderSettings(); $("setGentle").click(); out.toggle = save.settings.gentle === false && $("setGentle").getAttribute("aria-pressed") === "false"; S.fails = {}; window.requestAnimationFrame = raf; run = null; return out; });
+    check("calm mode: nothing can end a stage, and leaving it alone doesn't win one", calmT.won.length === 0 && calmT.lost.length === 0, JSON.stringify([calmT.won, calmT.lost]));
+    check("calm mode: one star, no ghost, and an ordinary run replaces its time", calmT.calmBest.stars === 1 && calmT.calmBest.calm === 1 && !calmT.ghost && calmT.next && calmT.realBest.stars === 3 && calmT.realBest.time === 28 && !calmT.realBest.calm, JSON.stringify(calmT));
+    check("calm mode: off in a friend's race, offered after two misses, and a switch in Settings", calmT.off && calmT.race && !calmT.offer1 && calmT.offer2 && calmT.tapped && calmT.toggle, JSON.stringify(calmT));
     check("Send feedback reaches the team", fb.before && fb.ready && /Sent/.test(fb.msg) && sentFb && sentFb.data.bad === "confusing" && /rings/.test(sentFb.data.text), JSON.stringify(fb));
     check("no page errors", errors.length === 0, errors[0]);
     await page.close();

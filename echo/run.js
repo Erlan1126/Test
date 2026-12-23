@@ -202,7 +202,7 @@ function runHud() {
         if (sp.dataset.g !== gw) { sp.dataset.g = gw; const ge = $("jGhost"); ge.hidden = !gw; if (gw) { ge.style.left = gw; ge.classList.toggle("friend", run.ghostLabel === "FRIEND"); } } } if (sp.dataset.n !== String(run.stage)) { sp.dataset.n = String(run.stage); $("jName").textContent = typeof stagePerson === "function" ? stagePerson(run.stage)[0] : ""; const bp = run.stageInfo.daily ? 0 : ((stageSave().pct || {})[run.stage] || 0); $("jBest").hidden = !(bp > 0); $("jBest").style.left = bp + "%"; } } } }
   const maxH = Math.max(run.hearts, run.hard ? 1 : 3 + runUpg("heart"));
   // A lost heart breaks with a little pop; a heart won back pops in.
-  if (run.free) set("hearts", "free", () => { $("runHearts").innerHTML = ""; });
+  if (run.free || run.gentle) set("hearts", "free", () => { $("runHearts").innerHTML = ""; });
   else set("hearts", `${run.hearts}/${maxH}`, () => { const prev = H.hn; H.hn = run.hearts; $("runHearts").innerHTML = Array.from({ length: maxH }, (_, q) => `<i class="${q < run.hearts ? "on" : ""}${prev != null && q === run.hearts && prev > run.hearts ? " broke" : ""}${prev != null && q === run.hearts - 1 && prev < run.hearts ? " back" : ""}"></i>`).join(""); });
   set("mult", run.free ? "Free swing" : run.stageInfo ? `${run.stageInfo.daily ? "Daily" : `Stage ${run.stageInfo.n}`} · ${run.over && run.failPct != null ? run.failPct : Math.max(0, Math.min(100, Math.floor(Math.max(run.pxHi || 0, run.px || 0) / (run.stageLen || 1) * 100)))}%` : runnerTheme(run.px || 0).name, v => { $("runMult").textContent = v; });   /* Night shift: the district you're crossing */
   $("runPower").textContent = run.power ? `${RUNNER_POWERS[run.power.kind].name} ${Math.ceil(run.power.t)}` : "";
@@ -338,7 +338,7 @@ function runDraw(ctx, W, H) {
   // Where you are and who is waiting, as a run starts.
   if (R.banner > 0 && !R.attract && !R.paused) {   // never under the pause menu
     const a = Math.min(1, R.banner, (3 - R.banner) * 2), si = R.stageInfo;
-    if (si) speak(si.daily ? "Today" : si.boss ? `${stageChapter(si.n)}, the last window` : stageChapter(si.n), SCENES.dark(si.n), R.attempt > 1 && (R.extraHeart || R.assist) ? "The dark is slower this time." : "", a, 0);
+    if (si) speak(si.daily ? "Today" : si.boss ? `${stageChapter(si.n)}, the last window` : stageChapter(si.n), SCENES.dark(si.n), R.gentle ? "Calm mode. Take your time." : R.attempt > 1 && (R.extraHeart || R.assist) ? "The dark is slower this time." : "", a, 0);
     else speak("", runnerTheme(R.biome * RUN.BIOME_M).name, "", a, 0);
   }
 }

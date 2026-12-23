@@ -334,6 +334,8 @@ function swingHit(R, why) { R.hurtT = R.t;
   if (R.inv > 0 || R.attract || R.cleared || R.over) { if (R.attract) R.inv = 1; return; }
   // Free swing: nothing can hurt you. A bump still shows, so you learn what to avoid.
   if (R.free) { R.inv = 1; R.combo = 0; R.shake = 0.4; if (why) runMsg(why === "Too close to the street" ? "Careful" : why, "No hearts in Free swing", 1.1); swingFx(R, "hit", R.px, R.py + 1); sfx.land(); return; }
+  // Calm mode: a soft bump, no words, and you swing on.
+  if (R.gentle) { R.inv = 1; R.combo = 0; R.shake = 0.25; R.hitsTaken = (R.hitsTaken || 0) + 1; swingFx(R, "hit", R.px, R.py + 1); sfx.land(); return; }
   R.combo = 0; R.shake = 0.7; R.flow = Math.max(0, R.flow - 0.5); R.hitsTaken = (R.hitsTaken || 0) + 1; R.lastWhy = why;
   if (R.power && R.power.kind === "shield") { R.power = null; R.inv = 1; R.flash = -0.6; runMsg("That one didn’t reach you", "", 1.2); sfx.gate(); return; }
   if (why) runMsg(why, "", 1.4);
@@ -372,7 +374,7 @@ function runnerUpdate(dt) {
   if (R.splash) { R.splash.t += dt; if (R.splash.t > 0.9) R.splash = null; }
   if (R.cleared && !R.chimed && R.clearAt != null && R.t - R.clearAt > 0.65) { R.chimed = true; if (!R.attract) { sfx.home(); buzz([10, 30, 10]); } }
   // Danger: falling toward the street with nothing to grab (it costs a heart from stage 5).
-  { const streetHurts = R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 8) && !runnerTheme(R.px).water; const tHit = R.vy < 0 ? R.py / -R.vy : 9; R.danger = !R.teth && !R.roof && !R.aimOk && streetHurts && tHit < 0.9 && !swingBldAt(R, R.px + R.vx * tHit) ? Math.min(1, (R.danger || 0) + dt * 5) : Math.max(0, (R.danger || 0) - dt * 4); }
+  { const streetHurts = R.stageInfo && !R.gentle && (R.stageInfo.daily || R.stageInfo.n >= 8) && !runnerTheme(R.px).water; const tHit = R.vy < 0 ? R.py / -R.vy : 9; R.danger = !R.teth && !R.roof && !R.aimOk && streetHurts && tHit < 0.9 && !swingBldAt(R, R.px + R.vx * tHit) ? Math.min(1, (R.danger || 0) + dt * 5) : Math.max(0, (R.danger || 0) - dt * 4); }
   for (const b of R.bursts) b.t += dt; R.bursts = R.bursts.filter(b => b.t < 0.8);
   const comet = R.power && R.power.kind === "comet";
   // Rooftops and the street help you recover, but they never carry you home: with no touch for a while
@@ -477,6 +479,7 @@ function runnerUpdate(dt) {
   const surge = R.ev && R.ev.kind === "surge";
   if (!R.cleared && !R.free) R.darkX += (R.stageLen ? R.stageInfo.pace * (R.stageInfo.boss && R.ev && R.ev.kind === "heart" ? (R.bossK === 5 ? 1.35 : R.bossK ? 1.2 : 1) : 1) * (R.mod === "fast" ? 1.3 : 1) : Math.min(14, 4 + Math.max(0, m - 80) * 0.0035)) * (surge ? 1.6 : 1) * (weekEvent().id === "shadow" ? 1.2 : 1) * (R.tut ? 0 : 1) * (1 - (R.assist || 0)) * dt;
   R.darkX = Math.max(R.darkX, R.px - (R.stageLen ? R.stageInfo.leash : 60));
+  if (R.gentle) R.darkX = Math.min(R.darkX, R.px - (R.ev && R.ev.kind === "heart" ? 9 : 60));   // it keeps its distance; at a district's last window it is seen, and no more
   if (R.px < R.darkX + 1 && !R.attract && !R.cleared && !R.free) { R.darkX = R.px - 38; swingHit(R, "The dark caught you"); R.vx = Math.max(R.vx, 16); R.vy = Math.max(R.vy, 10); }
   // Buildings light back up as you pass.
   for (const b of R.blds) if (b.litT >= 0) b.litT += dt;

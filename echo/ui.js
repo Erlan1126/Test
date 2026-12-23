@@ -123,6 +123,7 @@ function renderSettings() {
   $("setVibrate").setAttribute("aria-pressed", String(!!st.vibrate));
   $("setFps").setAttribute("aria-pressed", String(!!st.fps && st.fpsBy === 2));
   $("setCalm").setAttribute("aria-pressed", String(!!st.calm));
+  $("setGentle").setAttribute("aria-pressed", String(!!st.gentle));
   $("setTapMode").setAttribute("aria-pressed", String(!!st.tapMode));
   $("setDiag").setAttribute("aria-pressed", String(st.diag !== false));
   $("setBig").setAttribute("aria-pressed", String(!!st.bigText));
@@ -141,6 +142,7 @@ $("setSfx").addEventListener("input", e => { save.settings.sfx = +e.target.value
 $("setSfx").addEventListener("change", () => sfx.light());
 tap("setVibrate", () => { save.settings.vibrate = !save.settings.vibrate; persist(); renderSettings(); buzz(20); });
 tap("setCalm", () => { save.settings.calm = !save.settings.calm; persist(); renderSettings(); });
+tap("setGentle", () => { save.settings.gentle = !save.settings.gentle; persist(); renderSettings(); });
 tap("setDiag", () => { save.settings.diag = save.settings.diag === false; persist(); renderSettings(); });
 // For testers: everything that went wrong on this device lately, ready to paste into a message.
 // Settings > Send feedback: pick what kind, write a line, Send.
