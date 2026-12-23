@@ -79,13 +79,13 @@ const SW2D = (() => {
   const smoke = L.canvas(64, 64, 1)[0]; { const x = smoke.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, "rgba(4,9,22,.95)"); g.addColorStop(0.55, "rgba(6,14,32,.5)"); g.addColorStop(1, "rgba(6,14,32,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
 
   const hist = [];
-  let cam = null, sCur = 24, rot = 0, air = 0, lifeS = 1, ghost = null;
+  let cam = null, sCur = 24, rot = 0, air = 0, lifeS = 1, flipA = 0;
   const me = HERO.make();
 
   function draw(ctx, W, H, P) {
     const R = run, t = R.t, calm = !!(save.settings && save.settings.calm);
     // A new run: forget the last run's scarf trail and camera.
-    if (draw.lastR !== R) { hist.length = 0; cam = null; draw.lastR = R; draw.lt = null; rot = 0; air = 0; lifeS = 1; }
+    if (draw.lastR !== R) { hist.length = 0; cam = null; draw.lastR = R; draw.lt = null; rot = 0; air = 0; flipA = 0; lifeS = 1; }
     // ---------- Camera: frames you and your next anchor, zooms out a little with speed ----------
     const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / (33 + Math.min(4, Math.max(0, spd - 18) * 0.25)) * punch;
     // Smoothing by time, not by frame, so it feels the same at 30 or 60 frames per second.
@@ -244,7 +244,8 @@ const SW2D = (() => {
     const inAir = !R.teth && !R.roof; air += ((inAir ? 1 : 0) - air) * ease(inAir ? 6 : 14);
     let want, line = 0, flip = 0; const fs = 1.72 * du;
     if (R.teth) want = (line = Math.atan2(X(R.teth.x) - hx, body - Y(R.teth.y))), want = clamp(line, -1.25, 1.25) - 0.19; else if (R.roof) want = 0; else want = -0.12 + 0.42 * clamp(-R.vy / 24, -1, 1);
-    rot += (want - rot) * ease(R.teth ? 16 : 7); const fk = R.flipT > 0 ? 1 - R.flipT / 0.5 : 1; if (R.flipT > 0 && !R.teth) flip = Math.PI * 2 * smooth(fk); if (R.over) flip += t * 5;
+    rot += (want - rot) * ease(R.teth ? 16 : 7); // A somersault that is cut short by the next line or a roof finishes the short way round; it never jumps upright.
+    if (R.flipT > 0 && !R.teth && !R.roof) flipA = Math.PI * 2 * smooth(1 - R.flipT / 0.5); else if (flipA) { const to = flipA > Math.PI * 0.8 ? Math.PI * 2 : 0; flipA += (to - flipA) * ease(13); if (Math.abs(to - flipA) < 0.02) flipA = 0; } flip = flipA; if (R.over) flip += t * 5;
     // She moves on springs (hero.js): here we only say what she is doing and how fast the air goes by.
     HERO.step(me, fdt, { mode: R.roof ? R.roof.home || R.cleared ? "wave" : "run" : R.teth && !R.over ? "swing" : "fly", t, vx: R.vx, vy: R.vy, rot, angle: line, reel: R.hold && R.tethT > 0.12 && R.L > SWING.LMIN + 0.05, calm });
     // Hips go where the body's middle (13 above them) sits a little over the feet.
@@ -255,7 +256,9 @@ const SW2D = (() => {
       const share = R.stageLen ? clamp((R.motesGot || 0) / Math.max(1, R.motesTotal || 1)) : 0.5, pn = R.pNow ? 0.25 : 0, life = R.free || R.attract || R.cleared ? 1 : clamp((R.hearts || 0) / 3, 0, 1); lifeS += (life - lifeS) * ease(3); const dim = 0.45 + 0.55 * lifeS;
       shine(ctx, lamp[0], lamp[1], (170 + 70 * share + 60 * pn) * du, "255,176,96", (0.4 + 0.16 * share + pn + hotk * 0.12) * gone * dim); shine(ctx, lamp[0], lamp[1], (64 + 26 * share) * du, "255,220,160", (0.55 + pn) * gone * dim);
       // The arc you have just flown.
-      ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.lineCap = "round"; for (let i = 2; i < Math.min(hist.length - 1, 46); i++) { const a = hist[i], b = hist[i + 1], u = (t - a[2]) / 0.75; if (u > 1) break; ctx.strokeStyle = `rgba(255,196,120,${(0.3 + hotk * 0.3) * Math.min(1, i / 6) * (1 - u) ** 1.4})`; ctx.lineWidth = (3.2 * (1 - u) + 0.4) * du * (1 + hotk); ctx.beginPath(); ctx.moveTo(X(a[0]), Y(a[1] - 1.4)); ctx.lineTo(X(b[0]), Y(b[1] - 1.4)); ctx.stroke(); } ctx.restore();
+      { const A = [], B = []; let far = null; const near = [X(R.px), Y(R.py + 0.5)];
+        for (let i = 1; i < Math.min(hist.length - 1, 46); i++) { const a = hist[i], b = hist[i + 1], u = (t - a[2]) / 0.75; if (u > 1) break; const x = X(a[0]), y = Y(a[1] - 1.4), dx = X(b[0]) - x, dy = Y(b[1] - 1.4) - y, l = Math.hypot(dx, dy); if (l < 0.01) continue; const w = 1.7 * (1 - u) ** 1.2 * Math.min(1, i / 5) * du * (1 + hotk); A.push([x - dy / l * w, y + dx / l * w]); B.push([x + dy / l * w, y - dx / l * w]); far = [x, y]; }
+        if (A.length > 2 && far) { const c = k => `rgba(255,196,120,${(0.42 + hotk * 0.3) * k})`; ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = L.lg(ctx, near[0], near[1], far[0], far[1], [[0, c(0.2)], [0.15, c(1)], [0.6, c(0.45)], [1, c(0)]]); ctx.beginPath(); A.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); for (let i = B.length - 1; i >= 0; i--) ctx.lineTo(B[i][0], B[i][1]); ctx.closePath(); ctx.fill(); ctx.restore(); } }
       // The scarf follows where your neck has been.
       const back = u => { for (let i = 1; i < hist.length; i++) if (t - hist[i][2] >= u) return hist[i]; return hist[hist.length - 1]; }, pts = [neck], n0 = hist[0]; const reach = 0.38 + 0.62 * lifeS; for (let i = 1; i <= 5; i++) { const v = back(i * 0.05 * reach), wv = calm ? 0 : 1; const dx = mix(-i * 13 * reach * du, (v[0] - n0[0]) * s, 0.72), dy = -(v[1] - n0[1]) * s * 0.9, far = Math.min(1, i * 21 * du / Math.max(1, Math.hypot(dx, dy))); pts.push([neck[0] + dx * far, neck[1] + dy * far + (i * 1.7 + Math.sin(t * 10 - i * 1.3) * i * 1.1 * wv) * du]); }
       L.scarf(ctx, pts, (4.3 + hotk * 1.6) * du, [[0, "#ffe0a8"], [0.5, hotk > 0.5 ? "#ffc070" : "#f7ae66"], [1, "rgba(224,110,64,.5)"]]);
@@ -270,7 +273,8 @@ const SW2D = (() => {
 
     // A ghost of your best run (or a friend's).
     const gp = R.ghostTrace && !R.attract ? stageGhostAt(R.ghostTrace, R.stageT || 0) : null;
-    if (gp) { const x = X(gp[0]), y = Y(gp[1] + 1.1); if (x > -60 && x < W + 60) { HERO.faded(ctx, ghost || (ghost = HERO.still("fly")), x, y + 13 * fs, fs, -0.15, false, {}, 0.3); ctx.globalAlpha = 0.8; ctx.font = L.font(12); ctx.textAlign = "center"; ctx.fillStyle = "#DCE8F2"; const g = String(R.ghostLabel || "Your best"); ctx.fillText(g === g.toUpperCase() ? g[0] + g.slice(1).toLowerCase() : g, x, y - 2.7 * s); ctx.globalAlpha = 1; } }
+    if (gp) { const x = X(gp[0]), y = Y(gp[1] + 1.1); if (x > -60 && x < W + 60) { // Only a small light, so it never looks like a second person.
+      for (let i = 6; i >= 0; i--) { const q = stageGhostAt(R.ghostTrace, Math.max(0, (R.stageT || 0) - i * 0.05)); if (q) shine(ctx, X(q[0]), Y(q[1] + 1.1), (i ? 7 - i * 0.7 : 20) * du, "206,226,244", i ? 0.4 * (1 - i / 7) : 0.6); } ctx.fillStyle = "#F2F8FF"; ctx.beginPath(); ctx.arc(x, y, 2.6 * du, 0, 7); ctx.fill(); ctx.globalAlpha = 0.8; ctx.font = L.font(12); ctx.textAlign = "center"; ctx.fillStyle = "#DCE8F2"; const g = String(R.ghostLabel || "Your best"); ctx.fillText(g === g.toUpperCase() ? g[0] + g.slice(1).toLowerCase() : g, x, y - 2.7 * s); ctx.globalAlpha = 1; } }
     const gv = R.ghost && !R.attract ? R.ghost[Math.floor(Math.max(0, R.px)) + 6] : null; if (gv != null) { ctx.globalAlpha = 0.4; shine(ctx, X(R.px + 6), Y(gv + 1), s, "214,232,242", 0.8); ctx.globalAlpha = 1; }
 
     // ---------- The dark that follows: a soft wall of night ----------
