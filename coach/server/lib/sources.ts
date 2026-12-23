@@ -81,6 +81,8 @@ const RULES: [string, RegExp[]][] = [
   ["glp1-nutrition", [/\b(smaller|small)\b[^.!?]*\b(meals?|bites?|portions?)\b|\b(greasy|fried|high[- ]fat|fatty|heavy|rich)\b|\bappetite\b|\bmuscle\b|\bside effects?\b|\bGLP-?1\b|\byour medicine\b|\bshot (day|week)s?\b|\bstomach\b|\bdigest\w*/i]],
   ["glp1-nutrition", [/\bprotein\b/i, ADVICE]],
 ];
+/** Whole sentences with their spacing, for cutting one out. A decimal ("1.5 cups") is not an end. */
+const pieces = (text: string) => text.split(/(?<=[.!?]\s+|\n)(?=\S)/);
 const sentences = (text: string) => String(text ?? "").match(/[^.!?\n]+[.!?]*/g) ?? [];
 
 /** Pure: the sources that belong under a piece of advice, from its own words. Empty when it gives no health advice. */
@@ -107,8 +109,8 @@ const FIXED_BY_REPLY = new Map<string, FixedSafety>([[CRISIS_REPLY, "crisis"], [
 
 // Words that make a sentence a health claim even when no source of ours covers it. Naming a food is not one ("Chicken
 // soup sounds good tonight"); saying what it does to the body is. Sending someone to a professional never needs one.
-const BODY = /\b(symptoms?|side effects?|nause\w*|vomit\w*|constipat\w*|diarrh?ea|bloat\w*|gas(sy)?|cramps?|reflux|heartburn|headaches?|migraines?|dizz\w*|shaky|faint\w*|fatigue|tired(ness)?|energy|sleep|hair|skin|muscles?|bones?|heart|liver|kidneys?|gut|stomach|digest\w*|metabolism|appetite|cravings?|hormones?|inflammation|immune|blood (sugar|pressure)|cholesterol|dehydrat\w*|electrolytes?|vitamins?|multivitamins?|minerals?|iron|calcium|magnesium|supplements?|probiotics?|alcohol|caffeine|weight|medicines?|medication|shots?|dose|fullness|(feel(ing)?|you('|\u2019)?re|you are|until) full(er)?|eat slow\w*|chew\w*|(pounds?|lbs?) (a|per|each|every)? ?week(ly)?)\b/i;
-const EFFECT = /\b(settles?|sooth\w*|calms?|eas(e|es|ing)|reliev\w*|prevents?|reduc\w*|boosts?|improv\w*|cures?|treats?|heals?|burns?|detox\w*|regular|get things moving|good for you|healthy|healthier|unhealthy)\b/i;
+const BODY = /\b(symptoms?|side effects?|nause\w*|vomit\w*|constipat\w*|diarrh?ea|bloat\w*|gas(sy)?|cramps?|reflux|heartburn|headaches?|migraines?|dizz\w*|shaky|faint\w*|fatigue|tired(ness)?|energy|sleep|hair|skin|muscles?|bones?|heart|liver|kidneys?|gut|stomach|digest\w*|metabolism|appetite|cravings?|hormones?|inflammation|immune|blood (sugar|pressure)|cholesterol|dehydrat\w*|electrolytes?|vitamins?|multivitamins?|minerals?|iron|calcium|magnesium|supplements?|probiotics?|creatine|collagen|metformin|berberine|alcohol|wine|beer|caffeine|grapefruit|whole grains?|fasting|keto|low[- ]carb|sugar crash(es)?|allerg(y|ies|ic)|rash(es)?|itch\w*|burp\w*|brain fog|periods?|hunger|injected|(lie|lying) down|small plates?|weight|medicines?|medication|shots?|dose|fullness|(feel(ing)?|you('|\u2019)?re|you are|until) full(er)?|eat slow\w*|chew\w*|(pounds?|lbs?) (a|per|each|every)? ?week(ly)?)\b/i;
+const EFFECT = /\b(settles?|sooth\w*|calms?|eas(e|es|ing)|reliev\w*|prevents?|reduc\w*|boosts?|improv\w*|cures?|treats?|heals?|burns?|detox\w*|regular|get things moving|good for you|healthy|healthier|unhealthy|(is|are) (safe|normal|harmful))\b/i;
 const TARGET = /\b\d[\d,]*\s*(calories|kcal)\s*(a|per|each) day\b|\b(aim|stay|keep|stick|eat)\b[^.!?]*\b\d[\d,]*\s*(calories|kcal)\b/i;
 const REFERS = /\b(doctor|dietitian|pharmacist|prescriber|care team|911|988)\b/i;
 /** Pure: true when the words make a health claim, so they may only be shown with a source. */
@@ -116,12 +118,16 @@ export const makesHealthClaim = (text: string) => sentences(text).some((s) => !/
 /** Pure: a tip or note as it may be shown: "" when it makes a health claim that no source of ours backs. */
 export const backed = (text: string) => (FIXED_BY_REPLY.has(text) || !makesHealthClaim(text) || sourceIdsFor(text).length ? text : "");
 
+/** Pure: `text` without the sentences that make a health claim no source of ours backs. For answers that log a meal or
+ * ask about one, where the rest has to stay. */
+export const cutUnbacked = (text: string) => pieces(String(text ?? "")).filter((s) => !makesHealthClaim(s) || sourceIdsFor(s).length).join("").trim();
+
 const LINK = /\s*[([]?\b(?:https?:\/\/|www\.)[^\s)\]]+[)\]]?|\s*[([]?\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\/[^\s)\]]*[)\]]?|\s*[([]?\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|gov|net|edu|io|health)(?:\/[^\s)\]]*)?\b[)\]]?/gi;
 const CUT = "\u0000";
 /** Pure: takes out every sentence with a link the model wrote. Links come only from the list above. */
 export const stripLinks = (text: string) => {
   const t = String(text ?? "").replace(LINK, (m) => ` ${CUT}${/[.!?]$/.exec(m)?.[0] ?? ""}`);
-  return t.includes(CUT) ? (t.match(/[^.!?\n]+[.!?]*\s*|\n/g) ?? []).filter((s) => !s.includes(CUT)).join("").trim() : t.trim();
+  return t.includes(CUT) ? pieces(t).filter((s) => !s.includes(CUT)).join("").trim() : t.trim();
 };
 
 /** Pure: sources for a meal's tip and gentle note. A note that hit a safety rule carries that answer's own sources. */

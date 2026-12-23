@@ -1,7 +1,7 @@
 // Health sources (App Review 1.4.1): every link comes from one checked list, under the advice it backs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backed, chatSources, makesHealthClaim, ideaSources, MAX_SOURCES, mealSources, MODEL_SOURCE_IDS, safetySources, showSources, sourcesFor, SOURCES, stripLinks } from "../lib/sources.ts";
+import { backed, chatSources, cutUnbacked, makesHealthClaim, ideaSources, MAX_SOURCES, mealSources, MODEL_SOURCE_IDS, safetySources, showSources, sourcesFor, SOURCES, stripLinks } from "../lib/sources.ts";
 import { CRISIS_REPLY, DOSE_REFUSAL, EATING_REPLY, URGENT_REPLY } from "../lib/safety.ts";
 import { coachPlan } from "../lib/plan.ts";
 
@@ -89,4 +89,17 @@ test("a link takes its whole sentence with it", () => {
   assert.equal(stripLinks("Sip water. Read bit.ly/abc first. Rest."), "Sip water. Rest.");
   assert.equal(stripLinks("Sip water. See healthline.com/nausea now."), "Sip water.");
   assert.equal(stripLinks("Eat and/or drink, 1/2 cup."), "Eat and/or drink, 1/2 cup.");
+});
+
+test("QA's second list is held back, and only the unbacked sentence is cut", () => {
+  for (const t of ["Wine hits harder now.", "Fasting works well with this.", "Keto is a good match.", "Creatine is worth adding.", "Collagen counts too.", "Whole grains are the way to go.", "Skip grapefruit.",
+    "A rash can show up.", "Use small plates.", "That is safe.", "Feeling cold is normal.", "Don't lie down after dinner.", "Snacks stop a sugar crash."]) assert.equal(backed(t), "", t);
+  for (const t of ["Salmon is better with lemon.", "Eggs and toast work for breakfast.", "Tacos tonight? Add beans."]) assert.equal(backed(t), t);
+  assert.equal(cutUnbacked("I logged your eggs. Eggs stop hair loss."), "I logged your eggs.");
+  assert.equal(cutUnbacked("Add fiber a little at a time. Collagen helps too."), "Add fiber a little at a time.");
+});
+
+test("a decimal never splits a sentence that is cut", () => {
+  assert.equal(cutUnbacked("I logged 1.5 cups. That is 2.5 servings and it boosts energy. Nice."), "I logged 1.5 cups. Nice.");
+  assert.equal(stripLinks("Have 1.5 cups. See 2.5 tips at bit.ly/abc now. Rest."), "Have 1.5 cups. Rest.");
 });

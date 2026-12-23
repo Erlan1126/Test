@@ -59,6 +59,17 @@ test("health advice with no source: asked once more, then the doctor line", asyn
   assert.equal((await sent()).length - n, 2);
 });
 
+test("a logged meal or a question keeps its point and loses only the unbacked claim", async () => {
+  const u = await user();
+  const log = (await chat(u, "qa-log-claim")).data;
+  assert.equal(log.reply, "I logged your eggs, about 12 g protein.");
+  assert.equal(log.action, "log");
+  assert.equal(log.meal.name, "2 eggs");
+  const ask = (await chat(u, "qa-ask-claim")).data;
+  assert.equal(ask.reply, "How many did you have?");
+  assert.equal(ask.action, "ask");
+});
+
 test("safety answers carry sources and never reach the AI, even before any consent", async () => {
   const u = await user(null);
   const n0 = (await sent()).length;

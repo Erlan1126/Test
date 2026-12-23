@@ -26,5 +26,5 @@ export const POST = handle(async (req) => {
   const r = await resetReviewAccount(b.password ?? null, undefined, b.ask_ai_again);
   if (!r) throw new HttpError(400, "No review account yet: send a password to create it.");
   console.log("[review] account reset", { created: r.created, from: r.from, to: r.to, meals: r.meals, logs: r.logs });
-  return r;
+  return { ...r, askAiAgain: !!b.ask_ai_again }; // the release script checks this: an older server ignores the ask
 });
