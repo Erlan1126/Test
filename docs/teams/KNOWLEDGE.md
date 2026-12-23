@@ -18,6 +18,7 @@ Lessons that are true across every venture. Every Lead reads this when a thread 
 | K24 | Every new place data is stored joins the backup the day it is created, and a real backup-and-restore test runs before each release. | Sately L14 (held 9 releases) | `sately-release-gate` backup test |
 | K25 | Test cases come from real-world examples (what people actually type, real files, real typography), never from the code being tested. | Sately L35 (held 4 releases) | Sately `coach.test.mjs` wording lists |
 | K26 | Test tools must match the system they test (same OS and runtime generation). A hung run gets a fresh environment, not a retry on the stuck one. | Sately L19 (held 9 releases) | Sately iPhone check |
+| K34 | Before any name is offered for approval, check it at the source and record each result with its date: both app stores' own search, the obvious domains (.com, .co, .app), a web search, and the USPTO and TMview trademark searches. A web search alone doesn't count as a name check. | Company name-check review, Dec 23 | Every name decision card lists the results |
 
 ## Product and design
 
