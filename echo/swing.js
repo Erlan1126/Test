@@ -71,7 +71,7 @@ const SWING_STORY = [
 const perfectWindow = R => { const h = R && R.stageInfo ? R.stageInfo.hard : 0; return [27 + h * 4, 47 - h * 3, 10 + h * 4]; };   // a narrow moment, so it means something: about one release in four for a new player
 const SWING = { G: 28, REACH: 24, MAXV: 36, CRUISE: 30, PULL: 6, HAUL: 0.6, LMIN: 5.5, ROPE: 13,
   // Timing pays. Speed above her pace fades; a Perfect raises the pace a step, a bad release takes two away.
-  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, PERFECT: 5, GOOD: 1.5, BAD: 0.72, STREET: 0.6, DARK: 7.5, FORK: 8 };
+  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, PERFECT: 5, GOOD: 1.5, BAD: 0.72, STREET: 0.6, DARK: 7.5 };
 
 function runnerStart(R) {
   Object.assign(R, {
@@ -123,26 +123,27 @@ const BOSSES = [
 const SECTIONS = ["flow", "climb", "dive", "zigzag", "gap", "springs", "rings"];
 // A stage has one idea of its own: you meet it early, get a rest, get more of it, then a twist (a second idea),
 // and one long swing home (see the final lantern in swingGen). The daily stage stays a mix.
-const SHAPES = { 1: ["flow", "climb"], 2: ["climb", "dive"], 3: ["dive", "climb"], 4: ["climb", "gap"], 5: ["springs", "dive"], 6: ["forks", "dive"], 7: ["torn", "climb"], 8: ["gap", "zigzag"], 9: ["zigzag", "torn"], 10: ["springs", "gap"], 12: ["rings", "dive"], 16: ["drifters", "climb"] };
-const SHAPE_CYCLE = ["climb", "rings", "zigzag", "springs", "dive", "drifters", "gap", "forks", "torn"];
+const SHAPES = { 1: ["flow", "climb"], 2: ["climb", "dive"], 3: ["dive", "climb"], 4: ["roofs", "climb"], 5: ["springs", "dive"], 6: ["rings", "gap"], 7: ["torn", "climb"], 8: ["gap", "zigzag"], 9: ["zigzag", "torn"], 10: ["medley", "medley"], 12: ["dive", "rings"], 16: ["drifters", "climb"] };
+const SHAPE_CYCLE = ["climb", "rings", "zigzag", "springs", "dive", "drifters", "gap", "torn"];
 function stageShape(R) {
   const I = R.stageInfo; if (!I || I.daily) return null;
-  const n = I.n, at = k => SHAPE_CYCLE[k % 9]; let s = SHAPES[n] || [at(n * 2), at(n * 2 + 3 + n % 3)];
-  return n < 16 ? s.map(k => k === "drifters" ? "forks" : k === "rings" && n < 12 ? "climb" : k) : s;
+  const n = I.n, at = k => SHAPE_CYCLE[k % 8], s = SHAPES[n] || [at(n * 3), at(n * 3 + 3 + n % 3)];
+  return n < 16 ? s.map(k => k === "drifters" ? "climb" : k) : s;
 }
 function swingSection(R, x) {
   if (!R.stageLen) return x > 200 ? SECTIONS[Math.floor(x / 110) % SECTIONS.length] : "flow";
   const i = Math.floor(x / 110); if (i < 1 || x > R.stageLen - 30) return "flow";
-  const sh = stageShape(R), f = i / Math.floor(R.stageLen / 110);
+  const sh = stageShape(R); if (sh && sh[0] === "medley") return ["springs", "torn", "rings", "gap", "zigzag", "climb"][(i - 1) % 6];   // the first finale uses everything so far
+  const f = i / Math.floor(R.stageLen / 110);
   const sec = sh ? (f <= 0.34 ? sh[0] : f < 0.5 ? "flow" : f < 0.75 ? sh[0] : sh[1]) : SECTIONS[Math.floor(seeded(R.stageInfo.seed * 31 + i * 977)() * SECTIONS.length)];
   return sec === "rings" && !stageTeaches(R, "rings") ? "flow" : sec === "springs" && !stageTeaches(R, "springs") ? "flow" : sec;
 }
 // ---------- Making the skyline ahead ----------
-// Where a stage's roof runs are: one from stage 4 on, two from stage 16 (its finales keep to one). Fixed per stage.
+// Where a stage's roof runs are: stage 4 is about them (two); one from stage 5, two from stage 16 (its finales keep to one). Fixed per stage.
 function roofPlan(R) {
   if (R.roofRuns) return R.roofRuns;
   const I = R.stageInfo; if (!I || I.daily || I.n < 4) return (R.roofRuns = []);
-  const k = seeded(I.seed * 17 + 5)(), at = [0.36 + 0.16 * k]; if (I.n >= 16 && !I.boss) at.push(0.7 + 0.08 * k);
+  const k = seeded(I.seed * 17 + 5)(), at = I.n === 4 ? [0.22 + 0.06 * k, 0.55 + 0.06 * k] : [0.36 + 0.16 * k]; if (I.n >= 16 && !I.boss) at.push(0.7 + 0.08 * k);
   return (R.roofRuns = at.map(q => ({ at: q * I.len, done: false })));
 }
 function swingGen(R, toX) {
@@ -160,12 +161,12 @@ function swingGen(R, toX) {
       let ax = plan ? p.x + 62 : p.x + 9 + r() * 5 + hard * (R.stageLen ? 5 : 3) + gapK, ath = runnerTheme(ax);
       let ay = Math.max(28, Math.min(45, p.y + (r() - 0.5) * 8));
       // The last stretch: the lantern before the last sits at a set spot, then one high lantern on a long line swings her home.
-      const FA = R.stageInfo ? R.stageLen - 20 : 0, last = FA && !plan && p.x > FA - 1 && p.x < FA + 1, fin = FA && !plan && p.x > FA - 25 && p.x < FA - 23, left = FA - 24 - p.x;
-      if (FA && !plan) { if (fin) ax = FA; else if (last) ax = FA + 26; else if (left > 0 && left <= 21) ax = FA - 24; else if (left > 21 && left < 36) ax = Math.min(ax, p.x + left / 2 + 1.5); }
-      if (sec === "climb") ay = Math.min(46, p.y + 2.5 + r() * 1.5); else if (sec === "dive") ay = 28 + r() * 2.5; else if (sec === "zigzag") ay = p.y > 37 ? 33 + r() * 1.5 : 43 + r() * 1.5;
+      const FA = R.stageInfo ? R.stageLen - 16 : 0, last = FA && !plan && p.x > FA - 1 && p.x < FA + 1, fin = FA && !plan && p.x > FA - 29 && p.x < FA - 27, left = FA - 28 - p.x;
+      if (FA && !plan) { if (fin) ax = FA; else if (last) ax = FA + 46; else if (left > 0 && left <= 21) ax = FA - 28; else if (left > 21 && left < 36) ax = Math.min(ax, p.x + left / 2 + 1.5); }
+      if (sec === "climb") ay = p.y > 43 ? 34 + r() * 1.5 : p.y + 2.4 + r() * 1.5; else if (sec === "dive") ay = 28 + r() * 2.5; else if (sec === "zigzag") ay = p.y > 37 ? 33 + r() * 1.5 : 43 + r() * 1.5;
       // A roof run: no lanterns for a while, one long roof to land on, sparks along it, and a jump off the end.
       if (plan) { ay = Math.min(40, p.y + 2, Math.max(32, ay)); Object.assign(plan, { done: true, x0: p.x + 9, x1: ax - 8, h: Math.min(p.y, ay) - 15 }); for (let q = 0; q < 6; q++) { R.motes.push({ x: plan.x0 + 16 + q * 4.4, y: plan.h + 1.4, line: -4, v: 2 }); R.motesTotal++; } }
-      if (fin) ay = 46; else if (FA && !plan && ax === FA - 24) ay = Math.max(34, Math.min(40, ay));
+      if (fin) ay = 46; else if (FA && !plan && ax === FA - 28) ay = Math.max(34, Math.min(40, ay));
       const a = { x: ax, y: ay, kind: ath.anchor, id: R.gN, ph: r() * 6, sec };   // id from the generator's own count: fixed per course
       // Special anchors: gold (bonus), crumbling (let go quickly), drifting (moves), spring (launches you).
       const roll = r();
@@ -173,23 +174,18 @@ function swingGen(R, toX) {
       const dK = R.stageLen ? hard : null;
       a.type = plan || ax < 60 ? "" : roll < 0.07 * goldK ? "gold" : roll < 0.07 + ((dK != null ? stageTeaches(R, "crumble") : ax > 300) ? 0.08 + (dK || 0) * 0.1 : 0) ? "crumble" : roll < 0.18 + ((dK != null ? stageTeaches(R, "drift") : ax > 500) ? 0.08 + (dK || 0) * 0.1 : 0) ? "drift" : roll < 0.27 + (wk === "spring" ? 0.25 : 0) ? "spring" : "";
       if (R.mod === "spring" && ax > 60 && !a.type && (a.id % 2 === 0)) a.type = "spring"; else if (R.mod === "gold" && ax > 60 && !a.type && (a.id % 3 === 0)) a.type = "gold";
-      if (sec === "springs" && ax > 60) a.type = "spring"; else if ((sec === "zigzag" || sec === "climb") && a.type === "crumble") a.type = "";
+      if (sec === "springs" && ax > 60 && a.id % 3) a.type = "spring"; else if ((sec === "zigzag" || sec === "climb") && a.type === "crumble") a.type = "";
       if (a.type && !stageTeaches(R, a.type === "spring" ? "springs" : a.type)) a.type = "";   // not taught yet on this stage
       // Torn lanterns are the lesson of stages 7 to 10, so there are always some (no random draw: the course stays fixed).
       if (R.stageInfo && !R.stageInfo.daily && R.stageInfo.n >= 7 && R.stageInfo.n <= 10 && !a.type && ax > 80 && a.id % 4 === 0) a.type = "crumble";
       if (R.stageInfo && !plan && ax > 60 && !a.type && (sec === "torn" || sec === "drifters") && a.id % 2) a.type = sec === "torn" ? "crumble" : "drift";
-      if (fin || (FA && ax === FA - 24)) a.type = ""; if (fin) a.final = true;
+      if (fin || (FA && ax === FA - 28)) a.type = ""; if (fin) a.final = true;
       if (a.type === "drift") a.bx = ax;
       if (ath.anchor === "lantern" && !a.type) { a.sway = true; a.bx = ax; a.by = a.y; }
       if ((R.outage || R.glitch) && !a.type && ax > 40 && a.id % (R.glitch ? 2 : 3) === 0) a.flicker = true;   // (no random draw: the course stays the same)
       R.anchors.push(a); R.lastA = a; if (plan) continue;
       // Sparks along the long last arc, down through the bottom and up toward the window.
       if (fin) { for (let q = 0; q < 6; q++) { const g = -0.5 + q * 0.26; R.motes.push({ x: ax + Math.sin(g) * 20, y: ay - Math.cos(g) * 20, line: -5, v: 2 }); R.motesTotal++; } continue; }
-      // A fork: a second lantern low under this one, with sparks on its faster, lower line. (No random draw: the course stays fixed.)
-      if (R.stageInfo && stageTeaches(R, "fork") && ax > 60 && ax < R.stageLen - 40 && !a.type && sec !== "climb" && (sec === "forks" || a.id % 5 < 3)) {
-        const lo = { x: ax + 2, y: Math.max(23, ay - SWING.FORK), kind: ath.anchor, id: a.id + 7000, ph: a.ph + 2, type: "", fork: a.id, low: true }; a.fork = a.id; R.anchors.push(lo);
-        for (let q = 0; q < 3; q++) { R.motes.push({ x: ax + 3 + q * 4, y: lo.y - 12 + Math.abs(q - 0.6) * 2.4, line: -3, v: 2 }); R.motesTotal++; }
-      }
       // A boost ring where you'd fly after letting go: through it for speed, lights and Flow.
       if (ax > 50 && (r() < (R.stageLen ? 0.22 : 0.16) || sec === "rings" || gapK || R.mod === "rings") && !(R.stageLen && ax > R.stageLen) && stageTeaches(R, "rings")) R.boosts.push({ x: p.x + (a.x - p.x) * 0.62 + 2, y: (p.y + a.y) / 2 - 3, r: 1.7 });
       // Wind stages: gusts that push you sideways.
@@ -242,13 +238,11 @@ function swingAim(R) {
   // The nearest anchor ahead that you can reach; if none can be reached, the nearest one ahead (shown dim).
   const reach = swingReach(R), ok = []; let best = null, near = null;
   for (const a of R.anchors) {
-    if (a.broken || a.off || a === R.teth || a === R.lastLet || a.x < R.px - 1 || (a.fork && ((R.lastLet && R.lastLet.fork === a.fork) || (R.teth && R.teth.fork === a.fork)))) continue;
+    if (a.broken || a.off || a === R.teth || a === R.lastLet || a.x < R.px - (a.final ? 12 : 1)) continue;   // the last lantern is hard to miss: it can be caught from further away, and just after passing it
     if (!near || a.x < near.x) near = a;
     const d = Math.hypot(a.x - R.px, a.y - R.py);
-    if (d <= reach && d >= 1.5 && a.y > R.py + 1) { ok.push(a); if (!best || a.x < best.x) best = a; }
+    if (d <= reach + (a.final ? 12 : 0) && d >= 1.5 && a.y > R.py + 1) { ok.push(a); if (!best || a.x < best.x) best = a; }
   }
-  // Two ways on: press while you rise for the high lantern, once you fall for the low one.
-  if (best && best.fork) for (const a of ok) if (a.fork === best.fork && (R.vy > 0 ? a.y > best.y : a.y < best.y)) best = a;
   R.aim = best || near; R.aimOk = !!best;
   R.aimWhy = best || !near ? "" : near.y <= R.py + 1 ? "below" : "far";
   return best;
@@ -275,7 +269,7 @@ function swingAttach(R) {
   R.idle = 0; R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; R.flyT = Math.min(0.09, R.L / 260); R.caught = false; R.grabBuf = 0; R.lastLet = null;
   R.bursts.push({ x: a.x, y: a.y, t: 0, c: a.type === "gold" ? 0xffd25a : null }); swingFx(R, "grab", a.x, a.y);
   if (a.type === "gold" && !a.paid) { a.paid = true; R.lights += 5; swingFlow(R, 0.15); if (!R.attract) { runBonus("Gold! +5 ✦", 0, R.dist + 2, R.x); sfx.unlock(); } }
-  R.grabs = (R.grabs || 0) + 1; (R.route || (R.route = [])).push({ x: a.x, y: a.y, t: R.t, gold: a.type === "gold" }); if (R.route.length > 24) R.route.shift(); (R.routeAll || (R.routeAll = [])).length < 400 && R.routeAll.push({ x: a.x, y: a.y, gold: a.type === "gold", fork: !!a.fork, low: !!a.low });
+  R.grabs = (R.grabs || 0) + 1; (R.route || (R.route = [])).push({ x: a.x, y: a.y, t: R.t, gold: a.type === "gold" }); if (R.route.length > 24) R.route.shift(); (R.routeAll || (R.routeAll = [])).length < 400 && R.routeAll.push({ x: a.x, y: a.y, gold: a.type === "gold" });
   if (!R.attract) { sfx.grab(R.grabs - 1); buzz(8); }
   if (R.tut === 2) runnerTutStep();
   return true;
@@ -406,7 +400,7 @@ function runnerUpdate(dt) {
   if (R.teth) { R.tethT += dt; if (R.teth.type === "crumble" && R.tethT > 1.9) { const a = R.teth; a.broken = true; R.teth = null; R.hold = false; R.bursts.push({ x: a.x, y: a.y, t: 0, c: 0xff6a3d, big: true }); if (!R.attract) { if (tipOnce("crumble")) runMsg("It tore", "Let go of torn lanterns quickly.", 1.4); sfx.bump(); } } }
   // Flow fades slowly; Overdrive runs down.
   if (R.od > 0) { R.od -= dt; R.darkX = Math.min(R.darkX, R.px - 35); if (R.od <= 0) { R.od = 0; R.flow = 0; } } else R.flow = Math.max(0, R.flow - dt * 0.045);
-  R.flinchT = Math.max(0, (R.flinchT || 0) - dt); R.rollT = R.roof ? Math.max(0, (R.rollT || 0) - dt) : 0; R.perfT = Math.max(0, R.perfT - dt); R.dashT = Math.max(0, R.dashT - dt); if (R.teth) R.streetT = 0; R.streetT = Math.max(0, (R.streetT || 0) - dt);
+  R.wallRun = Math.max(0, (R.wallRun || 0) - dt); R.flinchT = Math.max(0, (R.flinchT || 0) - dt); R.rollT = R.roof ? Math.max(0, (R.rollT || 0) - dt) : 0; R.perfT = Math.max(0, R.perfT - dt); R.dashT = Math.max(0, R.dashT - dt); if (R.teth) R.streetT = 0; R.streetT = Math.max(0, (R.streetT || 0) - dt);
   if (R.snap) { R.snap.t += dt; if (R.snap.t > 0.2) R.snap = null; }
   if (R.dust) { R.dust.t += dt; if (R.dust.t > 0.5) R.dust = null; }
   if (R.bestFlash > 0) R.bestFlash = Math.max(0, R.bestFlash - dt * 1.5);
@@ -418,7 +412,7 @@ function runnerUpdate(dt) {
   const comet = R.power && R.power.kind === "comet";
   // Rooftops and the street help you recover, but they never carry you home: with no touch for a while
   // and no line in hand, you slow to a stop and the dark catches up.
-  if (R.teth || R.attract || R.cleared) R.idle = 0; else R.idle = (R.idle || 0) + (R.roof && R.roof.run ? 0 : dt);
+  if (R.teth || R.attract || R.cleared) R.idle = 0; else R.idle = R.roof && R.roof.run ? 0 : (R.idle || 0) + dt;
   const go = Math.max(0, Math.min(1, 1 - (R.idle - 2.2) / 1.6));
   if (R.roof && go < 0.6 && !R.idleTip && !R.over) { R.idleTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 2.4); } if (go === 1) R.idleTip = false;
   // Physics in small steps: gravity, the tether (a pendulum), rooftops, walls and the street.
@@ -459,13 +453,14 @@ function runnerUpdate(dt) {
         if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: b.h, t: 0, k: Math.min(1, -R.vy / 20) };
         if (!R.roof && !R.attract && !R.roofTip && !R.tut && tipOnce("roof")) { R.roofTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 1.6); }
         if (!R.roof && R.vy < -3) { const f = Math.min(1, -R.vy / 26); if (R.vy < -14) R.kick = 0.25 + 0.3 * f; if (!R.attract) { sfx.touch(f); if (f > 0.3) buzz(Math.round(6 + 16 * f)); } }
-        if (!R.roof && R.vy < -13 && R.vx > 10 && !b.pad && !b.tree && b.x1 - R.px > R.vx * 0.5) { R.rollT = 0.46; R.rollNew = true; }   // a hard landing with room ahead: she rolls out of it (a picture only: her speed is the same)
+        if (!R.roof && R.vy < -13 && R.vx > 10 && !b.pad && !b.tree && b.x1 - R.px > R.vx * 0.5) { R.rollT = 0.5; R.rollNew = true; }   // a hard landing with room ahead: she rolls out of it (a picture only: her speed is the same)
         if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, b.h + 0.2);
         R.py = b.h; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; R.dashes = 1;
         if (b.pad) { R.roof = null; R.vy = 24; R.vx = Math.max(R.vx, 14 * go); R.padT = 0.5; b.padHit = R.t; R.bursts.push({ x: R.px, y: b.h, t: 0, c: 0xff5ad2, big: true }); if (!R.attract) { sfx.jump(); buzz(12); if (!R.padMsg) { R.padMsg = true; runBonus("Boing! Neon pad", 0, R.dist + 2, R.x); } } }
       } else if (ox < b.x0) {
         // Wall run: up the wall and over the top.
-        R.px = b.x0 - 0.35; R.vx = Math.max(3 * go, R.vx * 0.3); R.vy = Math.max(R.vy, 15); R.teth = null; R.shake = 0.25; R.wallT = 0.4;
+        // (The long roof of a roof run is the only way on there, so she runs all the way up to it.)
+        R.px = b.x0 - 0.35; R.vx = Math.max(3 * go, R.vx * 0.3); R.vy = Math.max(R.vy, b.run ? 20 : 15); if (b.run) { R.vx = 9; R.wallRun = 0.1; R.idle = 0; } R.teth = null; R.shake = 0.25; R.wallT = 0.4;
         if (!R.attract && !R.wallMsg && tipOnce("wall")) { R.wallMsg = true;  }
       }
       else { R.py = b.h; R.vy = Math.max(R.vy, 0); R.roof = b; }
@@ -483,7 +478,7 @@ function runnerUpdate(dt) {
       const slow = !R.attract && !R.free && !R.gentle && R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 4);   // from stage 4 the street costs you your speed
       if (slow) { R.vx *= SWING.STREET; R.pace = Math.max(0, (R.pace || 0) - 2); }
       R.py = 0.4; R.vy = 21.5; R.vx = Math.max(R.vx, (slow ? 8 : 10) * go); R.teth = null; R.flow = Math.max(0, R.flow - 0.3);
-      if (R.streetT > 0 || (R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 8))) swingHit(R, "Too close to the street"); else if (!R.attract) { runMsg("Grab a light before you land again", "", 1.2); sfx.land(); }
+      if (R.streetT > 0 || (R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 8))) swingHit(R, "Too close to the street"); else if (!R.attract) { if (R.anchors.some(a => !a.broken && a.x > R.px && a.x < R.px + 20)) runMsg("Grab a light before you land again", "", 1.2); sfx.land(); }
       R.streetT = 4;
     }
   }
@@ -580,7 +575,7 @@ function runnerUpdate(dt) {
   for (const z of R.haz) {
     if (z.kind === "wire") { if (R.px > z.x0 && R.px < z.x1 && R.py < z.y + 0.4 && R.py + 1.7 > z.y && !comet) { z.hit = true; swingHit(R, WIRE_WHY); }
       /* Skim a live wire without touching it (just over, or just under): a close call once you're past. */
-      else if (R.px > z.x0 && R.px < z.x1 && ((R.py >= z.y + 0.4 && R.py < z.y + 1.5) || (R.py + 1.7 <= z.y && R.py + 1.7 > z.y - 1.1))) { if (!z.skim) R.flinchT = 0.38; z.skim = true; }
+      else if (R.px > z.x0 && R.px < z.x1 && ((R.py >= z.y + 0.4 && R.py < z.y + 1.5) || (R.py + 1.7 <= z.y && R.py + 1.7 > z.y - 1.1))) { if (!z.skim) R.flinchT = 0.44; z.skim = true; }
       /* Paid out once you're past the wire, and only if it never touched you. */
       if (z.skim && !z.near && !z.hit && !R.attract && R.px >= z.x1) { z.near = true; progressEvent("near"); R.nearN = (R.nearN || 0) + 1; runBonus("Close call! +2 ✦", 2, R.dist + 2, R.x); sfx.close(); R.slowT = 0.3; } }
     else if (z.kind === "drone" && !z.dead) {
@@ -592,7 +587,7 @@ function runnerUpdate(dt) {
         if (R.teth && !w) { const ax = R.teth.x, ay = R.teth.y, dx = R.px - ax, dy = R.py - ay, rr = Math.hypot(dx, dy) || 1, om = (dx * R.vy - dy * R.vx) / (rr * rr), th = Math.atan2(dy, dx) + om * tt; if (Math.hypot(z.x - (ax + Math.cos(th) * rr), zy - (ay + Math.sin(th) * rr + 0.9)) < 2.2) w = true; } } z.warn = w ? Math.min(1, (z.warn || 0) + dt * 8) : Math.max(0, (z.warn || 0) - dt * 4); }
       // A drone that hits you breaks apart: one hit per drone, never the same one twice.
       if (d < 1.2 && !comet) { z.hit = true; if (!(R.inv > 0)) { z.dead = true; R.bursts.push({ x: z.x, y: z.y, t: 0, c: 0xff2b4a, big: true }); } swingHit(R, "A night bird hit you"); }
-      else if (d < 3.5) { if (!z.skim) R.flinchT = 0.38; z.skim = true; }
+      else if (d < 3.5) { if (!z.skim) R.flinchT = 0.44; z.skim = true; }
       /* A close call is paid once you're past the drone, and only if it never hit you. */
       if (z.skim && !z.near && !z.hit && !z.dead && !R.attract && R.px > z.x + 2) { z.near = true; progressEvent("near"); R.nearN = (R.nearN || 0) + 1; runBonus("Close call! +2 ✦", 2, R.dist + 2, R.x); sfx.close(); R.slowT = 0.3; buzz(12); R.kick = Math.max(R.kick || 0, 0.25); }
     }
