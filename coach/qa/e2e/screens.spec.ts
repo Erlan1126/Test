@@ -6,13 +6,32 @@ import type { Page, TestInfo } from "@playwright/test";
 import { test, expect, signUpAndSetup, dismissPaywall, PASSWORD, email } from "./fixtures";
 import { UI } from "./ui";
 import { layoutIssues, a11yIssues, type Issue } from "./audit";
+import { strict, page as screen, onTab, sheet, type States } from "./strict";
 test.use({ qa: { firstPro: true } }); // the tour photographs the first-meal Pro sheet (08)
 
 test.use({ reducedMotion: "reduce" });
 
+// What each picture must show. A name missing here, or listed here and never taken, fails the tour (strict.ts).
+const TOUR: States = {
+  "01-welcome": screen(/eat enough protein/i), "02-sign-up": screen(/create your account/i), "03-setup-medicine": screen(/which medicine/i),
+  "04-setup-weight": screen(/where are you now/i), "05-setup-protein": screen(/your protein goal/i), "06-setup-reminders": screen(/reminders, only/i),
+  "08-pro-first-meal": sheet(/your week with pro/i), "09-today-empty": onTab("today", ".sky .greet"), "10-ai-consent": sheet(/before sately reads/i),
+  "11-meal-result": (p) => UI.sheet(p).locator("#pv-state"), "12-today-with-meal": onTab("today", "#meals"), "12b-today-scrolled": onTab("today", "#meals"),
+  "13-add-meal": sheet(/log a meal/i), "14-log-shot": sheet(/log your shot/i), "15-progress": onTab("progress"), "16-me": onTab("settings"),
+};
+const TOUR_NEW: States = {
+  "20-new-today": onTab("today", ".sky .greet"), "21-new-log-a-meal": sheet(/log a meal/i), "22-new-paywall-from-photo": (p) => UI.buy(p), "23-new-coach": onTab("coach", ".coach-pro"),
+  "24-new-coach-see-pro": onTab("coach", ".chat"), "25-new-paywall-from-coach": (p) => UI.buy(p), "26-new-paywall-monthly": (p) => UI.buy(p),
+};
+const TOUR_NIGHT: States = {
+  "30-night-welcome": screen(/eat enough protein/i), "31-night-setup": screen(/which medicine/i), "32-night-today": onTab("today", ".sky .greet"), "33-night-log-a-meal": sheet(/log a meal/i),
+  "34-night-coach": onTab("coach"), "35-night-progress": onTab("progress"), "36-night-you": onTab("settings"),
+};
+
 // Pins the clock and returns the picture taker with its list of problems.
-async function tour(page: Page) {
-  await page.clock.setFixedTime(new Date("2026-12-14T13:00:00-05:00"));
+async function tour(page: Page, states: States, night = false) {
+  await page.clock.setFixedTime(new Date(night ? "2026-12-14T21:30:00-05:00" : "2026-12-14T13:00:00-05:00"));
+  const must = strict(page, states, { night });
   // The server stamps meals with the real time, and the ring names each meal by its time (Breakfast/Lunch/Snack/
   // Dinner), so the label changed with the hour the gate ran (Dec 16: "Breakfast" vs "Snack"). Pin meal times to the
   // tour's clock.
@@ -34,15 +53,17 @@ async function tour(page: Page) {
       const d = document.documentElement.dataset.sceneH;
       return d === undefined || Number(d) === h;
     }, null, { timeout: 5000 });
+    await must.check(label);
     const issues = [...(await layoutIssues(page)), ...(await a11yIssues(page))];
     if (issues.length) report[label] = issues;
     await expect.soft(page, `screenshot ${label}`).toHaveScreenshot(`${label}.png`, {
       fullPage: true, mask: [page.getByText(/@example\.com/)],
     });
   };
-  return { report, shot };
+  return { report, shot, must };
 }
-async function finish(report: Record<string, Issue[]>, info: TestInfo) {
+async function finish(report: Record<string, Issue[]>, info: TestInfo, must: ReturnType<typeof strict>) {
+  must.done();
   await info.attach("screen-issues.json", { body: JSON.stringify(report, null, 2), contentType: "application/json" });
   for (const [label, issues] of Object.entries(report)) {
     expect.soft(issues.map((i) => `${i.rule}: ${i.detail}`), `${label} has problems`).toEqual([]);
@@ -51,7 +72,7 @@ async function finish(report: Record<string, Issue[]>, info: TestInfo) {
 
 test("screen tour", async ({ app: page }, info) => {
   test.setTimeout(150_000);
-  const { report, shot } = await tour(page);
+  const { report, shot, must } = await tour(page, TOUR);
 
   await page.goto("/");
   await expect(UI.getStarted(page)).toBeVisible();
@@ -97,6 +118,7 @@ test("screen tour", async ({ app: page }, info) => {
   await page.evaluate(() => window.scrollTo(0, 700));
   await expect(page.locator("html")).toHaveClass(/scrolled/);
   await page.waitForTimeout(600); // the sky fade
+  await must.check("12b-today-scrolled");
   await expect.soft(page, "screenshot 12b-today-scrolled").toHaveScreenshot("12b-today-scrolled.png", { mask: [page.getByText(/@example\.com/)] });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator("html")).not.toHaveClass(/scrolled/);
@@ -114,7 +136,7 @@ test("screen tour", async ({ app: page }, info) => {
   await UI.tabMe(page).click();
   await shot("16-me");
 
-  await finish(report, info);
+  await finish(report, info, must);
 });
 
 // The tour above is someone who came from 1.0 with 3 free checks. This is a new 1.1.0 customer: all AI is Pro.
@@ -122,7 +144,7 @@ test.describe("a new customer", () => {
   test.use({ qa: { newAccount: true } });
   test("screen tour, new customer", async ({ app: page }, info) => {
     test.setTimeout(150_000);
-    const { report, shot } = await tour(page);
+    const { report, shot, must } = await tour(page, TOUR_NEW);
     await signUpAndSetup(page, { name: "Maria" }); await dismissPaywall(page);
     await shot("20-new-today");
     await UI.addMeal(page).click();
@@ -148,6 +170,35 @@ test.describe("a new customer", () => {
     await shot("25-new-paywall-from-coach");
     await UI.planMonthly(page).click();
     await shot("26-new-paywall-monthly");
-    await finish(report, info);
+    await finish(report, info, must);
   });
+});
+
+// The same screens after dark. The app draws a different sky, moon and stars then, and that look slipped twice because
+// the tour only ran at 1 PM (L50 the other way round, L72: flat navy instead of the night sky).
+test("screen tour, night", async ({ app: page }, info) => {
+  test.setTimeout(150_000);
+  const { report, shot, must } = await tour(page, TOUR_NIGHT, true);
+  await page.goto("/");
+  await shot("30-night-welcome");
+  await UI.getStarted(page).click();
+  await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(email("night")); await UI.passwordField(page).fill(PASSWORD);
+  await UI.createAccount(page).click();
+  await expect(UI.medicineSelect(page)).toBeVisible();
+  await shot("31-night-setup");
+  await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click();
+  await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click();
+  await UI.confirmProtein(page).click(); await UI.remindersOn(page).click();
+  await expect(UI.sheet(page)).toBeHidden();
+  await shot("32-night-today");
+  await UI.addMeal(page).click();
+  await shot("33-night-log-a-meal");
+  await UI.closeSheet(page).click(); await expect(UI.sheet(page)).toBeHidden();
+  await page.locator('#tabs [data-tab="coach"]').click();
+  await shot("34-night-coach");
+  await UI.tabProgress(page).click(); await page.waitForLoadState("networkidle");
+  await shot("35-night-progress");
+  await UI.tabMe(page).click();
+  await shot("36-night-you");
+  await finish(report, info, must);
 });
