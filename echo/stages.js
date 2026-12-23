@@ -15,7 +15,7 @@ function stageInfo(n) {
   // How close the dark follows: far behind while you learn, then near enough by the first finale that a
   // few bad swings in a row let it reach you. (It used to trail so far back that nobody ever saw it.)
   // The later finales bring their own faster dark, so there it starts from further away.
-  const big = !daily && n > 10 && n % 10 === 0, near = daily ? 0.6 : big ? 0 : n > 10 ? 0.7 : Math.max(0, Math.min(1, (n - 3) / 7)), leash = 60 - 34 * near, pace = 4 + hard * SWING.DARK + (n > 10 && !big ? 3 : 3.4) * near;
+  const big = !daily && n > 10 && n % 10 === 0, near = daily ? 0.6 : big ? 0 : n > 10 ? 0.6 : Math.max(0, Math.min(1, (n - 3) / 7)), leash = 60 - 34 * near, pace = 4 + hard * SWING.DARK + (n > 10 && !big ? 3 : 3.4) * near;
   return { n, daily, len, hard, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {

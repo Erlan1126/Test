@@ -202,7 +202,7 @@ function swingGen(R, toX) {
       if (ax > 120 && r() < 0.07) { const kinds = Object.keys(RUNNER_POWERS).filter(k => !(R.stageLen && k === "comet")); const kind = kinds[Math.floor(r() * kinds.length)]; if (stageTeaches(R, "powers")) R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 12, kind }); }
       else if (!R.attract && !R.tut && !R.free && !R.letterOut && ax > 160 && r() < 0.06 && stageTeaches(R, "letters")) { const h = huntState(); if (h.got.length < HUNT.length) { R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 11, kind: "letter", ch: HUNT[h.got.length] }); R.letterOut = true; } }
       // Drones patrol between some anchors later on.
-      if ((R.stageLen ? hard > 0.1 && ax > 70 : ax > 260) && r() < (0.06 + hard * 0.12) * (R.stageInfo && (R.stageInfo.boss || R.stageInfo.n === 18) ? 0.5 : 1) && stageTeaches(R, "drones") && sec !== "climb") R.haz.push({ kind: "drone", x: (p.x + a.x) / 2 + (r() - 0.5) * 3, y0: (p.y + a.y) / 2 - 6 - r() * 6, amp: 2.5 + r() * 3, ph: r() * 6 });
+      if ((R.stageLen ? hard > 0.1 && ax > 70 : ax > 260) && r() < (0.06 + hard * 0.12) * (R.stageInfo && (R.stageInfo.boss || R.stageInfo.n === 18) ? 0.5 : R.stageInfo && R.stageInfo.n > 18 ? 0.75 : 1) && stageTeaches(R, "drones") && sec !== "climb") R.haz.push({ kind: "drone", x: (p.x + a.x) / 2 + (r() - 0.5) * 3, y0: (p.y + a.y) / 2 - 6 - r() * 6, amp: 2.5 + r() * 3, ph: r() * 6 });
     }
     // One building (or a tree in the park), never so tall that it blocks the anchors.
     const gap = (th.water ? 6 : 3) + r() * (th.water ? 10 : 7) + (r() < 0.12 ? 8 : 0), w = 9 + r() * 10, x0 = R.genX + gap, x1 = x0 + w;
@@ -373,6 +373,7 @@ function swingHit(R, why) { R.hurtT = R.t;
   if (R.power && R.power.kind === "shield") { R.power = null; R.inv = 1; R.flash = -0.6; runMsg("That one didn’t reach you", "", 1.2); sfx.gate(); return; }
   if (why) runMsg(why, "", 1.4);
   swingFx(R, "hit", R.px, R.py + 1);
+  if (R.stage > 10 && !R.rush) R.haz = R.haz.filter(z => z.kind !== "drone" || z.x < R.px + 28 || z.x > R.px + 75);   // room to recover: the birds still out of sight fly off
   runHit();
 }
 
@@ -519,7 +520,7 @@ function runnerUpdate(dt) {
   R.motes = R.motes.filter(c => !c.gone && c.x > cut); R.haz = R.haz.filter(z => (z.x1 ?? z.x) > cut); R.ups = R.ups.filter(u => !u.got && u.x > cut);
   // The darkness behind you.
   const surge = R.ev && R.ev.kind === "surge";
-  if (!R.cleared && !R.free) R.darkX += (R.stageLen ? R.stageInfo.pace * (R.stageInfo.boss && R.ev && R.ev.kind === "heart" ? (R.bossK === 5 ? 1.35 : R.bossK ? 1.2 : 1) : 1) * (R.mod === "fast" ? 1.3 : 1) : Math.min(14, 4 + Math.max(0, m - 80) * 0.0035)) * (surge ? 1.6 : 1) * (weekEvent().id === "shadow" ? 1.2 : 1) * (R.tut ? 0 : 1) * (1 - (R.assist || 0)) * dt;
+  if (!R.cleared && !R.free) R.darkX += (R.stageLen ? R.stageInfo.pace * (R.stageInfo.boss && R.ev && R.ev.kind === "heart" ? (R.bossK === 5 ? 1.35 : R.bossK ? 1.2 : 1) : 1) * (R.mod === "fast" ? 1.3 : 1) : Math.min(14, 4 + Math.max(0, m - 80) * 0.0035)) * (surge ? 1.6 : 1) * (weekEvent().id === "shadow" ? 1.2 : 1) * (R.tut ? 0 : 1) * (1 - (R.assist || 0)) * (R.stage > 10 ? 1 - 0.12 * Math.min(2, R.hitsTaken || 0) : 1) * dt;   // past stage 10 it gives a hurt player a little room
   R.darkX = Math.max(R.darkX, R.px - (R.stageLen ? R.stageInfo.leash : 60));
   if (R.gentle) R.darkX = Math.min(R.darkX, R.px - (R.ev && R.ev.kind === "heart" ? 9 : 60));   // it keeps its distance; at a district's last window it is seen, and no more
   if (R.px < R.darkX + 1 && !R.attract && !R.cleared && !R.free) { R.darkX = R.px - 38; swingHit(R, "The dark caught you"); R.vx = Math.max(R.vx, 16); R.vy = Math.max(R.vy, 10); }
