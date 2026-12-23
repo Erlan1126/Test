@@ -2746,7 +2746,7 @@ function productSheet(panel, prod, code, source) {
       ${units}${amountRow}${uinfo.approx && unit !== "serving" ? `<p class="small muted center" id="vol-note">The label gives grams, so 1 ml counts as 1 g.</p>` : ""}
       <div id="nums">${numsHtml(f, lab, notes)}</div>
       <div class="actions"><button class="big" id="log">Log it</button></div>
-      <p class="small muted center">${fromLabel ? "Copied from your label photo as printed, not estimated. Check it matches the package." : `From the package label, via ${usda ? "USDA FoodData Central" : "Open Food Facts"}. Not AI. Check the label if it looks off.`}</p><button data-close>Cancel</button>`;
+      <p class="small muted center">${fromLabel ? "Copied from your label photo as printed, not estimated. Check it matches the package." : `From the package label, not AI. Check the label if it looks off. ${usda ? "Data via USDA FoodData Central." : 'Data from <a href="https://world.openfoodfacts.org" target="_blank">Open Food Facts</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">Open Database License</a>.'}`}</p><button data-close>Cancel</button>`;
     const pn = panel.querySelector("#pname"); if (pn) pn.oninput = () => { label = pn.value; };
     const fits = (k) => { const x = offFood(prod, k); return x.protein_g <= 300 && x.fiber_g <= 100 && x.calories <= 5000; };
     panel.querySelectorAll(".units [data-u]").forEach((b) => (b.onclick = () => {
@@ -3827,7 +3827,7 @@ function settings() {
     <p class="y-label">Settings</p>
     <section class="y-card y-list">${ln("rem", "bell", "Reminders", remOn ? `${remOn} on` : "Off")}${ln("units", "scale", "Units", `${WU()}, ${VU()}`)}${HEALTH_OK ? ln("hk", "heart", OS.health, pr.health ? "Connected" : "Off") : ""}${ln("ai", "shield", "AI and privacy")}${ln("acct", "person", "Account")}${ln("help", "message", "Help and feedback")}</section>
     <div class="you-foot"><svg class="wordmark" role="img" aria-label="Sately"><use href="#i-wordmark"/></svg>${CFG.version || CFG.build ? `<span>${esc([CFG.version ? `Version ${CFG.version}` : "", CFG.build ? `(build ${CFG.build})` : ""].filter(Boolean).join(" "))}</span>` : ""}
-      <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not medical advice.</p></div>`;
+      <p class="legal center">${esc(CFG.brand)} is a food and habit tracker, not a medical device. It doesn't diagnose or treat any condition. Ask your doctor or pharmacist for medical advice.</p></div>`;
   $("#plan").onclick = planSheet;
   $("#prefs").onclick = coachMemory;
   $("#notes").onclick = notesSheet;
