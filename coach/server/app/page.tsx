@@ -13,7 +13,7 @@ import { ProteinList } from "./protein-list.tsx";
 export async function generateMetadata(): Promise<Metadata> {
   const live = !!storeUrl("APP_STORE_URL");
   // 1.1.0's headline puts the name first (Alejandro, Dec 23); GLP-1 stays in the smaller line under it.
-  const claim = process.env.SITE_PLAN === "2" ? "Sately makes protein simple." : "Eat enough protein while losing weight.";
+  const claim = process.env.SITE_PLAN === "2" ? `${BRAND} makes protein simple.` : "Eat enough protein while losing weight.";
   return {
     title: `${BRAND}: the GLP-1 AI meal coach`,
     description: `${claim} A calm AI meal coach for ${process.env.SITE_PLAN === "2" ? "people taking GLP-1 medicines" : "GLP-1 medicines"}, ${live ? "out now on iPhone" : "coming to iPhone in January 2027"}.`,
@@ -85,14 +85,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <style>{landingCss}</style>
       <div className="lw">
         <header>
-          <img src="/landing/lockup.svg" alt="sately." width={116} height={36} />
+          <img src="/landing/lockup.svg" alt={BRAND} width={116} height={36} />
           {state.live ? <a className="hlink" href={state.live}>Get the app</a> : !state.preorder && <a className="hlink" href="#join">Join the waitlist</a>}
         </header>
 
         <div className={state.joined ? "hero joined" : "hero"} id={formBelow ? undefined : "join"}>
           <div>
             <span className="when">{state.live ? "Out now on iPhone" : state.preorder ? "Pre-order now. Out on iPhone January 12, 2027" : "Coming to iPhone, January 2027"}</span>
-            <h1>{plan2 ? <>Sately makes <em>protein simple.</em></> : <>Eat enough protein <em>while losing weight.</em></>}</h1>
+            <h1>{plan2 ? <>{BRAND} makes <em>protein simple.</em></> : <>Eat enough protein <em>while losing weight.</em></>}</h1>
             <p className="lede">{plan2
               ? <>A calm AI meal coach for people taking GLP&#8209;1 medicines. Track your protein, shots and rough days for free. With Pro, it estimates meals from a photo and helps you decide what to eat.</>
               : <>A calm AI meal coach for GLP&#8209;1 medicines. Snap a meal to estimate its protein, ask what to eat, and get through the rough days after your shot.</>}</p>

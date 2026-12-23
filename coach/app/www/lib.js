@@ -1,5 +1,6 @@
 // Pure helpers shared by the screens. No DOM or plugins here, so node can test them.
 import { TZ_COORDS } from "./tzcoords.js";
+const BRAND = globalThis.APP_CONFIG?.brand || "Sately"; // from config.js; the fallback is for node tests (scripts/rename.mjs keeps it right)
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /** The phone's local date as YYYY-MM-DD (not UTC: a late dinner still counts for today). */
@@ -61,7 +62,7 @@ export function doctorSummary(days, goals, medication, extra = {}) {
     `Doses logged: ${days.filter((d) => d.shot).map((d) => `${d.day}${d.shots?.[0] ? ` (${d.shots[0]})` : ""}`).join(", ") || "none"}.`,
     `Side effects: ${Object.entries(sym).map(([k, [n, v]]) => `${k} on ${n} day${n > 1 ? "s" : ""} (worst: ${words[v] || "logged"})`).join("; ") || "none logged"}. Days without a check-in are not counted as symptom-free.`,
   ];
-  if (w && w.count > 1) lines.push(`Weight: ${w.start} lb on ${w.first} to ${w.latest} lb on ${w.last} (${w.lost >= 0 ? "down" : "up"} ${Math.abs(w.lost)} lb, ${Math.abs(w.pct)}%, since the first weigh-in in Sately).`);
+  if (w && w.count > 1) lines.push(`Weight: ${w.start} lb on ${w.first} to ${w.latest} lb on ${w.last} (${w.lost >= 0 ? "down" : "up"} ${Math.abs(w.lost)} lb, ${Math.abs(w.pct)}%, since the first weigh-in in ${BRAND}).`);
   else if (w && w.count) lines.push(`Weight: latest ${w.latest} lb on ${w.last}.`);
   const st = days.reduce((n, d) => n + (d.strength ? 1 : 0), 0);
   if (st) lines.push(`Strength training on ${st} day${st === 1 ? "" : "s"}.`);
@@ -1130,6 +1131,6 @@ export function trialReminderPlan({ expiresAt, now = Date.now(), store = "ios" }
   return {
     at: at.getTime(), cutoff,
     title: "Your free trial ends soon",
-    body: `Sately Pro trial ends ${when(end)}. To keep it, do nothing. To avoid the charge, cancel ${store === "android" ? "before then" : `by ${when(cutoff)}`} in ${path}.`,
+    body: `${BRAND} Pro trial ends ${when(end)}. To keep it, do nothing. To avoid the charge, cancel ${store === "android" ? "before then" : `by ${when(cutoff)}`} in ${path}.`,
   };
 }

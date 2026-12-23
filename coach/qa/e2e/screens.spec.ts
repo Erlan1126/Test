@@ -15,7 +15,7 @@ test.use({ reducedMotion: "reduce" });
 const TOUR: States = {
   "01-welcome": screen(/eat enough protein/i), "02-sign-up": screen(/create your account/i), "03-setup-medicine": screen(/which medicine/i),
   "04-setup-weight": screen(/where are you now/i), "05-setup-protein": screen(/your protein goal/i), "06-setup-reminders": screen(/reminders, only/i),
-  "08-pro-first-meal": sheet(/your week with pro/i), "09-today-empty": onTab("today", ".sky .greet"), "10-ai-consent": sheet(/before sately reads/i),
+  "08-pro-first-meal": sheet(/your week with pro/i), "09-today-empty": onTab("today", ".sky .greet"), "10-ai-consent": sheet(/before Sately reads/i),
   "11-meal-result": (p) => UI.sheet(p).locator("#pv-state"), "12-today-with-meal": onTab("today", "#meals"), "12b-today-scrolled": onTab("today", "#meals"),
   "13-add-meal": sheet(/log a meal/i), "14-log-shot": sheet(/log your shot/i), "15-progress": onTab("progress"), "16-me": onTab("settings"),
 };

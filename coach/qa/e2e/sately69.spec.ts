@@ -38,7 +38,7 @@ test("free: the Monday note shows its headline, one quiet Pro line that opens th
   expect((await note.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   const lock = note;
   await lock.click();
-  await expect(sheet(page).getByRole("heading", { name: /plan your week with sately pro/i })).toBeVisible();
+  await expect(sheet(page).getByRole("heading", { name: /plan your week with Sately pro/i })).toBeVisible();
 });
 
 test("Pro: the whole Monday note, never a locked line", async ({ app: page }) => {
@@ -84,7 +84,7 @@ test("free: food preferences keep skips free, show saved likes read-only and rem
   await expect(sheet(page).locator("#cm-err")).toHaveText("");
   // One quiet way to Pro.
   await sheet(page).getByRole("button", { name: /add preferences/i }).click();
-  await expect(sheet(page).getByRole("heading", { name: /plan your week with sately pro/i })).toBeVisible();
+  await expect(sheet(page).getByRole("heading", { name: /plan your week with Sately pro/i })).toBeVisible();
 });
 
 test("free paywall from a limit says why, closes with the X, and never opens on launch", async ({ app: page }) => {

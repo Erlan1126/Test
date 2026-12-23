@@ -268,7 +268,7 @@ test.describe("Home Screen widget", () => {
     await expect.poll(async () => (await widget(page))?.proteinG).toBeGreaterThan(0);
     // The setup list offers the widget, and its sheet says how to add it.
     const cl = page.locator("#cl-widget");
-    if (await cl.count()) { await cl.click(); await expect(page.locator("#sheet")).toContainText(/add the sately widget/i); await page.locator("#sheet").getByRole("button", { name: /not now/i }).click(); }
+    if (await cl.count()) { await cl.click(); await expect(page.locator("#sheet")).toContainText(/add the Sately widget/i); await page.locator("#sheet").getByRole("button", { name: /not now/i }).click(); }
     // Sign out: the widget is wiped so the next person on this phone sees nothing.
     await page.locator("#tabs").getByRole("button", { name: /^(me|you)$/i }).click();
     await UI.logOut(page).click(); // 6.6: in the Account sheet

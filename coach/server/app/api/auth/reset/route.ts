@@ -2,6 +2,7 @@
 // other session, and signs this phone in. Returns {token, userId}. A wrong, used or expired code (or an email
 // without one) is 400 code "reset_invalid"; after 5 wrong tries the code stops working.
 import { z } from "zod";
+import { BRAND } from "@/lib/brand.ts";
 import { q } from "@/lib/db.ts";
 import { hashPassword, sha256 } from "@/lib/crypto.ts";
 import { startSession } from "@/lib/auth.ts";
@@ -15,7 +16,7 @@ const Body = z.object({
   code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit code from the email."),
   password: z.string().min(8, "Use at least 8 characters.").max(200),
 });
-const BAD = () => new HttpError(400, "That code didn't work. Check the newest email from Sately, or ask for a new code.", "reset_invalid");
+const BAD = () => new HttpError(400, `That code didn't work. Check the newest email from ${BRAND}, or ask for a new code.`, "reset_invalid");
 
 export const OPTIONS = preflight;
 export const POST = handle(async (req) => {

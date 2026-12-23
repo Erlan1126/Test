@@ -52,7 +52,7 @@ test.describe(() => {
     await openPro(page);
     await expect(UI.sheet(page)).not.toContainText(/2 days before your trial/i);
     await UI.buy(page).click();
-    await expect(page.locator("#toast")).toContainText(/notifications are off, so sately can't remind you.*Settings → your name → Subscriptions/i, { timeout: 15000 });
+    await expect(page.locator("#toast")).toContainText(/notifications are off, so Sately can't remind you.*Settings → your name → Subscriptions/i, { timeout: 15000 });
     expect(await scheduled(page)).toHaveLength(0);
   });
 });
@@ -79,7 +79,7 @@ for (const platform of ["ios", "android"] as const) test.describe(() => {
     await signUpAndSetup(page);
     await openPro(page);
     await UI.buy(page).click();
-    await expect(page.locator("#toast")).toContainText(/reminder couldn't be set, so sately can't remind you/i, { timeout: 15000 });
+    await expect(page.locator("#toast")).toContainText(/reminder couldn't be set, so Sately can't remind you/i, { timeout: 15000 });
     await expect(page.locator("#toast")).toContainText(platform === "ios" ? /Settings → your name → Subscriptions/ : /Payments & subscriptions/);
   });
 });
