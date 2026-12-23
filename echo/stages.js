@@ -14,7 +14,11 @@ function stageInfo(n) {
   // Difficulty climbs the whole way: to 0.75 by stage 19, then slowly to the full 1 at stage 55
   // (it used to stop climbing at stage 19, so the second half of the game felt the same throughout).
   const len = Math.min(980, 400 + k * 20), hard = k <= 19 ? (k - 1) / 18 * 0.75 : Math.min(1, 0.75 + (k - 19) / 36 * 0.25);
-  return { n, daily, len, hard, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (18.6 + hard * 2.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  // How close the dark follows: far behind while you learn, then near enough by the first finale that a
+  // few bad swings in a row let it reach you. (It used to trail so far back that nobody ever saw it.)
+  // The later finales bring their own faster dark, so there it starts from further away.
+  const big = !daily && n > 10 && n % 10 === 0, near = daily ? 0.6 : big ? 0 : n > 10 ? 0.7 : Math.max(0, Math.min(1, (n - 3) / 7)), leash = 60 - 34 * near, pace = 4 + hard * 6.5 + (n > 10 ? 0.6 : 1.6) * near;
+  return { n, daily, len, hard, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (18.6 + hard * 2.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
