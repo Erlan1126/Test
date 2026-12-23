@@ -103,12 +103,12 @@
   #shopList li.sec { padding: 22px 0 0; border: 0; font-size: 20px; color: var(--cream); }
   #shopList li.dawn { display: block; padding: 6px 0 16px; border: 0; } #shopList li.dawn span { font-size: 16px; color: var(--mut); } .dawn-bar { height: 3px; margin-top: 12px; border-radius: 2px; background: var(--line); } .dawn-bar i { display: block; height: 100%; border-radius: 2px; background: var(--amber); }
   #shopList li.map-pick { padding: 16px 0; border-top: 1px solid var(--line); } #shopList li.map-pick > button { background: var(--lamp); border-color: transparent; color: var(--ink); font-weight: 500; }
-  .pw { flex: none; width: 58px; height: 58px; } .pw-glass { fill: #0a1628; } .pw.lit .pw-glass { fill: #ffcf8a; } .pw-bar { stroke: #264668; stroke-width: 1.4; } .pw-frame { fill: none; stroke: #264668; stroke-width: 2; } .pw.lit .pw-bar, .pw.lit .pw-frame { stroke: #6d4550; }
-  #shopList li.district { display: block; padding: 18px 0 0; border: 0; } #shopList li.shut { opacity: 0.45; } .dist-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; } .dist-head b { font-size: 20px; font-weight: 400; color: var(--cream); } .dist-head span { font-size: 15px; color: var(--mut); } .dist-head .out-badge { font-size: 15px; }
-  .skyline { display: flex; align-items: flex-end; gap: 3px; height: 104px; border-bottom: 1px solid var(--line); }
-  .bld { position: relative; flex: 1; min-width: 0; background: linear-gradient(#1b3557, #12253f); transition: background 0.3s; } .bld i { position: absolute; left: 50%; width: 7px; height: 10px; margin-left: -3.5px; top: 9px; background: #0a1628; } .bld i:nth-child(2) { top: 25px; opacity: 0.6; } .bld.low i:nth-child(2) { display: none; }
-  .bld small { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0; text-align: center; font-size: 12px; color: rgba(214, 226, 238, 0.72); } .bld.lit { background: linear-gradient(#8d4b52, #5a3048); } .bld.lit i { background: #ffd592; } .bld.lit small { color: #ffe3b8; }
-  .bld.next i:first-child { box-shadow: 0 0 0 1.2px #ffdca0; } .bld.sel { box-shadow: inset 0 0 0 2px var(--lamp); } .bld.lock { opacity: 0.5; } .bld.fresh { animation: freshBld 1.4s ease-out 2; } @keyframes freshBld { 40% { filter: brightness(1.5); } }
+  .pw { flex: none; width: 58px; height: 58px; }
+  #shopList li.district { display: block; padding: 18px 0 0; border: 0; } #shopList li.shut { opacity: 0.8; } .dist-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; } .dist-head b { font-size: 20px; font-weight: 400; color: var(--cream); } .dist-head span { font-size: 15px; color: var(--mut); } .dist-head .out-badge { font-size: 15px; }
+  .skyline { display: flex; align-items: flex-end; gap: 4px; height: 92px; border-bottom: 1px solid var(--line); } .skyline + .skyline { margin-top: 12px; }
+  .bld { position: relative; flex: 1; min-width: 44px; min-height: 48px; background: linear-gradient(#1b3557, #12253f); transition: background 0.3s; } .bld i { position: absolute; left: 50%; width: 7px; height: 10px; margin-left: -3.5px; top: 9px; background: #0a1628; box-shadow: -16px 0 #0a1628, 16px 0 #0a1628; } .bld i:nth-child(2) { top: 25px; opacity: 0.6; } .bld.low i:nth-child(2) { display: none; }
+  .bld small { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0; text-align: center; font-size: 12px; color: rgba(214, 226, 238, 0.72); } .bld.lit { background: linear-gradient(#8d4b52, #5a3048); } .bld.lit i { background: #ffd592; box-shadow: -16px 0 rgba(255, 213, 146, 0.35), 16px 0 rgba(255, 213, 146, 0.7); } .bld.lit small { color: #ffe3b8; }
+  .bld.next i:first-child { box-shadow: 0 0 0 1.2px #ffdca0, -16px 0 #0a1628, 16px 0 #0a1628; } .bld.sel { box-shadow: inset 0 0 0 2px var(--lamp); } .bld.lock { opacity: 0.8; } .bld.fresh { animation: freshBld 1.4s ease-out 2; } @keyframes freshBld { 40% { filter: brightness(1.5); } }
 
   /* Settings */
   #settingsScreen { background: rgb(10, 20, 41); justify-content: center; }
@@ -173,7 +173,7 @@
     <div class="stage-prog" id="stageProg" hidden><i id="stageProgFill"></i><em class="jbest" id="jBest" hidden>BEST</em><span class="jghost" id="jGhost" hidden></span><span class="jfig" id="jFig"></span><b class="jhome"></b><small class="jname" id="jName"></small></div><div class="hud-mid"><div class="score" id="runScore">0</div><div class="sub"><span class="hud-stars" id="runStars" hidden><i></i><i></i><i></i></span><span id="runLights">0</span><span id="runMult">×1</span><span id="runPower"></span></div><div class="run-split" id="runSplit" hidden></div><div class="flow" id="flowBar" hidden><i id="flowFill"></i><b id="flowDash"></b><span id="flowText">FLOW</span></div></div>
     <div class="bar"><button class="icon2" id="runPauseBtn" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14"/><path d="M15 5v14"/></svg></button></div>
   </div>
-  <div class="card2 mid" id="runPause" hidden><h2>Paused</h2><p class="pz-who" id="pzWho"></p><ul class="pz-goals" id="pzGoals"></ul><p class="info" id="pzHow">Hold to grab the ringed light. Keep holding to reel in. Let go to fly.</p><div class="row2"><button class="ghost" id="runQuit">Quit</button><button class="primary" id="runResume">Resume</button></div></div>
+  <div class="card2 mid" id="runPause" hidden><h2>Paused</h2><p class="pz-who" id="pzWho"></p><ul class="pz-goals" id="pzGoals"></ul><p class="info" id="pzHow">Hold to grab the bright lantern. Keep holding to reel in. Let go to fly.</p><div class="row2"><button class="ghost" id="runQuit">Quit</button><button class="primary" id="runResume">Resume</button></div></div>
   <div class="card2 mid" id="runContinue" hidden><h2>Keep going?</h2><div class="ring" id="runContinueTime">5</div><p class="info">Use some of the sparks you’ve saved</p><div class="row2"><button class="ghost" id="runContinueNo">Rest</button><button class="primary" id="runContinueGo"><svg class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z" fill="currentColor" stroke="none"/></svg> <span id="runContinueCost">25</span></button></div></div>
   <div class="scene" id="stageCard" data-view="window" hidden>
     <canvas class="fill" id="stScene" aria-hidden="true"></canvas>
@@ -231,6 +231,7 @@
         <p class="dev-note">For trying the game out: these change your save.</p>
         <div class="dev-row"><button class="ghost" id="devUnlock">Unlock all stages</button><button class="ghost" id="devOpening">Replay the opening</button><button class="ghost" id="devDawn">Watch the dawn</button></div>
         <div class="dev-row" id="devDistricts"></div>
+        <div class="set"><label>Show FPS<small>A small frame-rate counter while you play</small></label><button class="toggle" id="setFps" aria-label="Show FPS"></button></div>
       </section>
       <section class="set-group"><h3>Sound</h3>
       <div class="set"><label for="setMusic">Music</label><input type="range" id="setMusic" min="0" max="1" step="0.05"></div>
@@ -239,7 +240,6 @@
       </section>
       <section class="set-group"><h3>Look &amp; comfort</h3>
       <div class="set"><label>Reduce motion<small>No screen shake, flashes or drifting</small></label><button class="toggle" id="setCalm" aria-label="Reduce motion"></button></div>
-      <div class="set"><label>Show FPS<small>A small frame-rate counter while you play</small></label><button class="toggle" id="setFps" aria-label="Show FPS"></button></div>
       </section>
       <section class="set-group"><h3>Accessibility</h3>
       <div class="set"><label>Tap to grab and let go<small>No holding: tap once to grab, tap again to let go. Easier with one hand.</small></label><button class="toggle" id="setTapMode" aria-label="Tap to grab and let go"></button></div>
@@ -283,6 +283,7 @@
 <script src="echo/audio.js"></script>
 <script src="echo/city.js"></script>
 <script src="echo/look.js"></script>
+<script src="echo/hero.js"></script>
 <script src="echo/scenes.js"></script>
 <script src="echo/run.js"></script>
 <script src="echo/swing.js"></script>

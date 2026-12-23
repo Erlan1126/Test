@@ -38,11 +38,22 @@ const SCENES = (() => {
     group: [{ s: 0.95, hair: "curly", dx: -48, still: 1 }, { s: 1.04, hair: "short", dx: -12, wide: 3, still: 1 }, { s: 0.88, hair: "bun", dx: 20 }],
   };
   const BX = [-96, -196, 172, 204], cast = new Map();
-  function personImg(n, col, q) { const kind = lookOf(n), key = kind + col + q; let c = cast.get(key); if (!c) { c = L.melt(BX[2], BX[3], q, 1.6, col, g => { g.translate(-BX[0], -BX[1]); for (const o of CAST[kind] || CAST.short) body(g, o.still ? o : { ...o, reach: REACH }); }); cast.set(key, c); if (cast.size > 24) cast.delete(cast.keys().next().value); } return c; }
+  function personImg(n, col, q, wave) { const kind = typeof n === "string" ? n : lookOf(n), key = kind + col + q + (wave ?? ""); let c = cast.get(key); if (!c) { c = L.melt(BX[2], BX[3], q, 1.6, col, g => { g.translate(-BX[0], -BX[1]); for (const o of CAST[kind] || CAST.short) body(g, o.still ? o : { ...o, reach: wave == null ? REACH : [57 + wave * 6.5, -162 + wave * wave * 1.6] }); }); cast.set(key, c); if (cast.size > 64) cast.delete(cast.keys().next().value); } return c; }
   // Used by the swing view too: cx, base is the bottom middle of the person, scale 1 is about 190 tall.
   function people(x, n, cx, base, scale, col) {
     const a = /rgba?\((\d+), ?(\d+), ?(\d+)(?:, ?([\d.]+))?\)/.exec(col), hex = a ? "#" + [1, 2, 3].map(i => (+a[i]).toString(16).padStart(2, "0")).join("") : col, o = x.globalAlpha;
     x.globalAlpha = o * (a && a[4] ? +a[4] : 1); x.drawImage(personImg(n, hex, scale > 1.4 ? 3 : 1.5), cx + BX[0] * scale, base + BX[1] * scale, BX[2] * scale, BX[3] * scale); x.globalAlpha = o;
+  }
+
+  // A neighbour waving from a lit window as you pass: five positions of the arm, each drawn once.
+  const FOLK = ["short", "long", "curly", "bun", "hat", "elder"];
+  function neighbour(x, i, cx, base, scale, col, t) { x.drawImage(personImg(FOLK[i % FOLK.length], col, 0.5, Math.round(Math.sin(t * 7) * 2)), cx + BX[0] * scale, base + BX[1] * scale, BX[2] * scale, BX[3] * scale); }
+  // The same person at the same glass, small, for the city map.
+  const thumbs = new Map();
+  function thumb(n, lit) {
+    const key = n + (lit ? "L" : "D"); if (thumbs.has(key)) return thumbs.get(key); const [c, x] = L.canvas(58, 58, 3), g = lg(x, 0, 0, 0, 58, lit ? [[0, "#ffd48f"], [0.6, "#ffc074"], [1, "#ef9a58"]] : [[0, "#0a1730"], [1, "#0d2240"]]);
+    x.fillStyle = lit ? "#6d4550" : "#264668"; x.beginPath(); L.box(x, 0, 0, 58, 58, 5); x.fill(); x.fillStyle = g; x.beginPath(); L.box(x, 3, 3, 52, 52, 2.5); x.fill(); x.save(); x.clip(); people(x, n, 26, 59, 0.255, lit ? "#43202F" : "#3d607f"); x.restore();
+    x.fillStyle = lit ? "#6d4550" : "#264668"; x.fillRect(3, 12, 52, 1.6); const u = c.toDataURL(); thumbs.set(key, u); return u;
   }
 
   // ---------- Copy ----------
@@ -59,16 +70,15 @@ const SCENES = (() => {
   const shots = new WeakMap(), rest = c => { if (shots.delete(c)) c.width = c.height = 0; };
   function scene(c, key, make) { let shot = shots.get(c); if (!shot || shot.key !== key) { shot = make(); shot.key = key; shots.set(c, shot); } return shot; }
   const put = (x, c, w) => x.drawImage(c, 0, 0, w, REF);
-  const flutter = (t, calm) => (i, a) => calm ? 0 : Math.sin(t * 2.6 - i * 1.15) * a + Math.sin(t * 1.1 + i) * a * 0.4;
 
   // ---------- Home: a rooftop, the last light, and one dark window ----------
   // lit is how much of the city you have relit (0 to 1): it turns warm from the left.
   const RY = 560, WIN = [287, 490];
   function homeSet(w, d, lit, q) {
-    const o = { clear: [190, 70, 200] }, dy = [20, 10, 60], [near, x] = layer(w, q), cold = L.still(w, false, d, q, dy, [0, 1, 2], o), warm = L.still(w, true, d, q, dy, [0, 1, 2], o);
+    const dy = [20, 10, 60], [near, x] = layer(w, q), o1 = { bare: 1 }, set = W => ({ sky: L.sky(w, W, d, q, { plain: 1 }), city: L.still(w, W, d, q, dy, [0, 1, 2], o1) }), cold = set(false), warm = set(true);
     x.fillStyle = "#081429"; x.fillRect(0, RY, 238, REF); x.fillRect(-4, RY - 5, 250, 8); L.tank(x, 46, RY - 5, 2.1);
     x.fillStyle = lg(x, 0, RY + 20, 0, REF, [[0, "rgba(8,18,38,0)"], [0.33, "rgba(8,18,38,.93)"], [1, "#081226"]]); x.fillRect(0, RY + 20, w, REF);
-    L.grain(x, 0, 0, 0.07, "source-atop"); return { cold, warm, near };
+    L.grain(x, 0, 0, 0.07, "source-atop"); return { cold, warm, near, life: L.skyLife(w, false), glow: L.skyLife(w, true) };
   }
   function seamed(x, w, cold, warm, seam, q, S) {   // warm left of seam, cold right of it
     if (seam < w + 150) put(x, cold, w); if (seam <= -150) return; if (seam >= w + 150) { put(x, warm, w); return; }
@@ -76,15 +86,17 @@ const SCENES = (() => {
   }
   // o: { t, calm, d, lit, seam, me, glint } (me and glint fade the figure and the window in, for the opening)
   function drawHome(x, W, H, o) {
-    const { k, w } = fit(W, H), q = Math.min(2, (x.getTransform().a || 1) * k * 1.0), d = o.d || 0, S = scene(x.canvas, ["home", Math.round(w), d, q.toFixed(2)].join(), () => homeSet(w, d, 0, q)), t = o.t || 0, f = flutter(t, o.calm), me = o.me ?? 1;
+    const { k, w } = fit(W, H), q = Math.min(2, (x.getTransform().a || 1) * k * 1.0), d = o.d || 0, S = scene(x.canvas, ["home", Math.round(w), d, q.toFixed(2)].join(), () => homeSet(w, d, 0, q)), t = o.t || 0, me = o.me ?? 1;
     x.save(); x.scale(k, k); const seam = o.seam ?? (o.lit > 0 ? (o.lit >= 1 ? w + 200 : w * o.lit) : -200), sk = seam <= -150 ? "cold" : seam >= w + 150 ? "warm" : seam.toFixed(1);
-    // A still seam is composed once; only the opening moves it.
-    if (o.seam != null) seamed(x, w, S.cold, S.warm, seam, q, S); else { if (S.sk !== sk) { S.sk = sk; S.back = layer(w, q); seamed(S.back[1], w, S.cold, S.warm, seam, q, S); } put(x, S.back[0], w); }
-    const fx = 214, fy = RY - 6, br = o.calm ? 1 : 0.94 + 0.06 * Math.sin(t * 1.3); if (me > 0) { shine(x, fx, fy - 14, 190, "255,170,90", 0.55 * me * br); }
+    // Sky, then what lives in it, then the city in front. A still seam is composed once; only the opening moves it.
+    const now = performance.now() / 1000, put2 = part => { if (o.seam != null) { const V = S["v" + part] || (S["v" + part] = {}); seamed(x, w, S.cold[part], S.warm[part], seam, q, V); return; } const K = "b" + part; if (S[K + "k"] !== sk) { S[K + "k"] = sk; S[K] = layer(w, q); seamed(S[K][1], w, S.cold[part], S.warm[part], seam, q, S); } put(x, S[K][0], w); };
+    put2("sky"); L.drawLife(x, w, seam > w / 2 ? S.glow : S.life, now, { calm: o.calm, clear: [190, 70, 185] }); put2("city");
+    const fx = 231, fy = RY - 11, fs = 1.6, lamp = S.me ? HERO.place(S.me, fx, fy, fs).lamp : [fx + 24, fy - 8], br = o.calm ? 1 : 0.94 + 0.06 * Math.sin(t * 1.3); if (me > 0) { shine(x, lamp[0], lamp[1], 190, "255,170,90", 0.55 * me * br); }
     put(x, S.near, w);
     if (me > 0) {
-      shine(x, fx, fy - 14, 72, "255,214,150", 0.55 * me * br); x.save(); x.globalAlpha = me; x.globalCompositeOperation = "screen"; x.fillStyle = lg(x, 60, 0, 246, 0, [[0, "rgba(255,170,90,0)"], [1, "rgba(255,190,110,.75)"]]); x.fillRect(60, RY - 5, 186, 1.6); x.restore();
-      x.globalAlpha = me; L.scarf(x, [[213, RY - 35], [197, RY - 38 + f(1, 1.5)], [179, RY - 33 + f(2, 3)], [161, RY - 35 + f(3, 5)], [141, RY - 30 + f(4, 7)]], 3.2, [[0, "#ffd595"], [1, "rgba(243,140,80,.15)"]]); L.figure(x, L.pose.sit(7), fx, fy + 1, 1.5); L.collar(x, L.at(fx, fy + 1, 1.5, 0, L.pose.sit(7).neck), 0, 1.5); x.save(); x.beginPath(); x.rect(0, RY + 3, 238, 150); x.clip(); shine(x, fx, RY, 120, "255,160,84", 0.34 * br); x.restore(); x.globalAlpha = 1;
+      if (!S.me) S.me = HERO.make(); HERO.step(S.me, S.was ? now - S.was : 0, { mode: "sit", t, wind: 1.05, calm: o.calm }); S.was = now;
+      shine(x, lamp[0], lamp[1], 80, "255,214,150", 0.5 * me * br); x.save(); x.globalAlpha = me; x.globalCompositeOperation = "screen"; x.fillStyle = lg(x, 60, 0, 246, 0, [[0, "rgba(255,170,90,0)"], [1, "rgba(255,190,110,.75)"]]); x.fillRect(60, RY - 5, 186, 1.6); x.restore();
+      if (me < 1) HERO.faded(x, S.me, fx, fy, fs, 0, false, { tail: 1 }, me); else HERO.draw(x, S.me, fx, fy, fs, 0, false, { tail: 1 }); x.save(); x.beginPath(); x.rect(0, RY + 3, 238, 150); x.clip(); shine(x, fx, RY, 120, "255,160,84", 0.34 * br); x.restore(); x.globalAlpha = 1;
     }
     const gl = (o.glint ?? 1) * (o.calm ? 0.9 : 0.78 + 0.22 * Math.sin(t * 1.9)); if (gl > 0) { x.save(); x.translate(...WIN); x.fillStyle = o.done ? "#ffdf9e" : "#081429"; x.fillRect(-4, -6, 8, 12); x.strokeStyle = `rgba(255,220,160,${gl})`; x.lineWidth = 1.1; x.strokeRect(-4, -6, 8, 12); x.restore(); shine(x, ...WIN, 24, "255,214,150", 0.4 * gl); }
     x.restore();
@@ -122,9 +134,9 @@ const SCENES = (() => {
     L.grain(x, 0, 0, 0.09); const c = won ? "20,16,38" : "8,18,38"; y.fillStyle = lg(y, 0, 560, 0, REF, [[0, `rgba(${c},0)`], [0.4, `rgba(${c},.84)`], [1, `rgb(${c})`]]); y.fillRect(0, 560, w, REF); return { b, front, wx };
   }
   function drawWindow(x, W, H, o) {
-    const { k, w } = fit(W, H), q = Math.min(3, (x.getTransform().a || 1) * k), S = scene(x.canvas, ["window", Math.round(w), o.n, o.won, q.toFixed(2)].join(), () => windowSet(w, o.n, o.won, q)), t = o.t || 0, f = flutter(t, o.calm); x.save(); x.scale(k, k); put(x, S.b, w);
-    if (o.won) { const z = 2.9, c = S.wx + WW - 8, y = WY + WH + 4, K = L.pose.kneel(9), nk = L.at(c, y, z, 0, K.neck, true), br = o.calm ? 1 : 0.95 + 0.05 * Math.sin(t * 1.7); shine(x, c - 10, y - 60, 200, "255,196,120", 0.5 * br); shine(x, S.wx + 147, y - 106, 36, "255,250,226", 0.9 * br);
-      L.scarf(x, [[nk[0] + 4, nk[1]], [nk[0] + 28, nk[1] - 5 + f(1, 2)], [nk[0] + 50, nk[1] + 6 + f(2, 5)], [nk[0] + 74, nk[1] + 4 + f(3, 8)], [nk[0] + 112, nk[1] + 20 + f(4, 12)]], 5.6, [[0, "#F7B468"], [0.5, "#f3a35e"], [1, "rgba(243,150,90,.12)"]]); L.figure(x, K, c, y, z, 0, true); }
+    const { k, w } = fit(W, H), q = Math.min(3, (x.getTransform().a || 1) * k), S = scene(x.canvas, ["window", Math.round(w), o.n, o.won, q.toFixed(2)].join(), () => windowSet(w, o.n, o.won, q)), t = o.t || 0; x.save(); x.scale(k, k); put(x, S.b, w);
+    if (o.won) { const z = 2.45, c = S.wx + WW - 16, y = WY + WH + 2, hy = y - 15.4 * z, now = performance.now() / 1000; if (!S.me) S.me = HERO.make(); HERO.step(S.me, S.was ? now - S.was : 0, { mode: "kneel", t, wind: 0.5, calm: o.calm }); S.was = now; const [gx, gy] = HERO.place(S.me, c, hy, z, 0, true).lamp, br = o.calm ? 1 : 0.95 + 0.05 * Math.sin(t * 1.7); shine(x, gx, gy, 210, "255,196,120", 0.55 * br); shine(x, gx, gy, 60, "255,236,190", 0.5 * br);
+      HERO.draw(x, S.me, c, hy, z, 0, true, { tail: 1 }); }
     put(x, S.front, w); x.restore();
   }
 
@@ -158,5 +170,5 @@ const SCENES = (() => {
 
   // Keeps one canvas sized to the screen and drawn while it is showing.
   function live(c, draw, on) { const t0 = performance.now(); const f = now => { if (!on()) { rest(c); return; } const d = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (W && H) { const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); try { draw(x, W, H, (now - t0) / 1000); } catch (e) { diag.report(e, "caught"); } } requestAnimationFrame(f); }; f(t0); }
-  return { SILL: WY + WH + 16, people, home: drawHome, window: drawWindow, sky: drawSky, skyCard, city: drawCity, live, rest, dark, them, homeLine: home, says, count };
+  return { SILL: WY + WH + 16, people, neighbour, thumb, home: drawHome, window: drawWindow, sky: drawSky, skyCard, city: drawCity, live, rest, dark, them, homeLine: home, says, count };
 })();

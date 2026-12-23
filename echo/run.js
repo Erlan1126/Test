@@ -5,6 +5,7 @@
 // the pause and run-over cards, and plays the title's run that swings by itself.
 "use strict";
 
+const sheet = { c: document.createElement("canvas"), y: 0, key: "" };   // the words on screen, painted once
 const RUN = {
   BIOME_M: 350,                  // metres per world
   M: 40,                         // world units per metre
@@ -298,14 +299,19 @@ function runDraw(ctx, W, H) {
 
   // The game speaks in one place, top left, one thing at a time: a line, and a smaller one under it.
   const speak = (small, big, sub, a, rise) => {
-    if (a <= 0.01) return; const x = W > 700 ? Math.max(24, W / 2 - 460) : 24, mw = Math.min(W - 48, 430), y0 = Math.max(H * 0.135, 92) + ($("toasts").childElementCount ? 44 : 0) + rise; let y = y0;
+    if (a <= 0.01) return; const q = ctx.getTransform().a || 1, key = [small, big, sub, W, H, TS, q, $("toasts").childElementCount ? 1 : 0, document.fonts ? document.fonts.status : ""].join("|");
+    const show = () => { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(sheet.c, 0, sheet.y + rise, sheet.c.width / q, sheet.c.height / q); ctx.restore(); }; if (sheet.key === key) return show();
+    // The words and their shade are painted together once, so they fade as one and never leave dark ghosts of letters.
+    { const ctx = sheet.c.getContext("2d");
+    const x = W > 700 ? Math.max(24, W / 2 - 460) : 24, mw = Math.min(W - 48, 430), y0 = Math.max(H * 0.135, 92) + ($("toasts").childElementCount ? 44 : 0); let y = y0;
     const lines = (t, font) => { ctx.font = font; const out = []; let l = ""; for (const w of t.split(" ")) { const n = l ? l + " " + w : w; if (ctx.measureText(n).width > mw && l) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; };
-    ctx.save(); ctx.globalAlpha = a; ctx.textAlign = "left"; const F = (px, wt) => LOOK.font(Math.round(px * TS), wt), L2 = lines(big, F(27, 400)), L3 = sub ? lines(sub, F(17, 400)) : [];
-    const h = (small ? 26 : 0) + L2.length * 32 * TS + L3.length * 23 * TS + 40, g = LOOK.lg(ctx, 0, y0 - 78, 0, y0 + h + 40, [[0, "rgba(6,14,30,0)"], [0.3, "rgba(6,14,30,.5)"], [0.68, "rgba(6,14,30,.5)"], [1, "rgba(6,14,30,0)"]]); ctx.fillStyle = g; ctx.fillRect(0, y0 - 78, W, h + 118);
+    ctx.textAlign = "left"; const F = (px, wt) => LOOK.font(Math.round(px * TS), wt), L2 = lines(big, F(27, 400)), L3 = sub ? lines(sub, F(17, 400)) : [];
+    const h = (small ? 26 : 0) + L2.length * 32 * TS + L3.length * 23 * TS + 40, top = Math.floor(y0 - 78); sheet.y = top; sheet.key = key; sheet.c.width = Math.ceil(W * q); sheet.c.height = Math.ceil((h + 119) * q); ctx.setTransform(q, 0, 0, q, 0, -top * q); ctx.textAlign = "left"; const g = LOOK.lg(ctx, 0, y0 - 78, 0, y0 + h + 40, [[0, "rgba(6,14,30,0)"], [0.3, "rgba(6,14,30,.5)"], [0.68, "rgba(6,14,30,.5)"], [1, "rgba(6,14,30,0)"]]); ctx.fillStyle = g; ctx.fillRect(0, y0 - 78, W, h + 118);
     if (small) { ctx.font = F(16); ctx.fillStyle = "rgba(214,226,238,.88)"; ctx.fillText(small, x, y); y += 31 * TS; }
     // A dark edge under the letters, so a lantern passing behind never makes them hard to read.
     const put = l => { ctx.strokeText(l, x, y); ctx.fillText(l, x, y); }; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(6,14,30,.45)"; ctx.lineWidth = 6;
-    ctx.fillStyle = "#FFF3DE"; ctx.font = F(27, 400); for (const l of L2) { put(l); y += 32 * TS; } ctx.fillStyle = "rgba(255,232,202,.94)"; ctx.font = F(17, 400); y -= 5; for (const l of L3) { put(l); y += 23 * TS; } ctx.restore();
+    ctx.fillStyle = "#FFF3DE"; ctx.font = F(27, 400); for (const l of L2) { put(l); y += 32 * TS; } ctx.fillStyle = "rgba(255,232,202,.94)"; ctx.font = F(17, 400); y -= 5; for (const l of L3) { put(l); y += 23 * TS; } }
+    show();
   };
   const msg = R.paused ? null : R.msgs[0];   // a paused picture shows only the pause card
   if (msg && !(R.banner > 0)) { const age = msg.dur - msg.t; speak("", msg.text, msg.sub || "", Math.min(1, msg.t * 2.5, age * 5), Math.max(0, 0.2 - age) * 40); }
@@ -317,7 +323,7 @@ function runDraw(ctx, W, H) {
     ctx.fillStyle = now ? "#FFD08A" : "#FFF3DE"; ctx.beginPath(); ctx.arc(cx, cy, held ? 13 : 5, 0, 7); ctx.fill();
     ctx.textAlign = "center"; ctx.font = LOOK.font(Math.round((now ? 29 : 25) * TS), 400); ctx.fillStyle = now ? "#FFD9A0" : "#FFF3DE"; ctx.fillText(R.tutText, cx, H * 0.86, W - 40);
   }
-  // The swing: an arrow to the next anchor when it's off screen, and the darkness creeping in.
+  // The swing: a soft light on the edge of the screen where the next lantern is, and the darkness creeping in.
   if (!R.attract && !R.over) {
     // A perfect release: one warm ring around the figure.
     if (R.perfT > 0 && !calmFx) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); ctx.strokeStyle = `rgba(255,214,150,${0.8 * (1 - k) * (1 - k)})`; ctx.lineWidth = 2.2 * (1 - k) + 0.4; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.06 + k * 0.24), 0, 7); ctx.stroke(); }
@@ -325,9 +331,8 @@ function runDraw(ctx, W, H) {
     if (R.scrDark != null && R.scrDark > -W * 0.6) { const k = Math.max(0, Math.min(1, (R.scrDark + W * 0.6) / (W * 0.8))), g = ctx.createLinearGradient(0, 0, W * (0.15 + 0.35 * k), 0); g.addColorStop(0, `rgba(4,9,22,${0.85 * k})`); g.addColorStop(1, "rgba(4,9,22,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     const a = R.cleared ? null : R.scrAim;
     if (a && (a[0] < 16 || a[0] > W - 16 || a[1] < 16 || a[1] > H - 16)) {
-      const cx = Math.max(22, Math.min(W - 22, a[0])), cy = Math.max(70, Math.min(H - 90, a[1])), ang = Math.atan2(a[1] - cy, a[0] - cx) || -Math.PI / 4;
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(R.t * 8); ctx.fillStyle = "#FFF3DE";
-      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, -8); ctx.lineTo(-3, 0); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1;
+      const cx = Math.max(0, Math.min(W, a[0])), cy = Math.max(cx > 0 && cx < W ? 0 : 60, Math.min(H, a[1])), far = Math.hypot(a[0] - cx, a[1] - cy), side = cx <= 0 || cx >= W, k = Math.min(1, far / 26 + 0.25) * (calmFx ? 0.85 : 0.75 + 0.2 * Math.sin(R.t * 4));
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(side ? 0.42 : 1, side ? 1 : 0.42); LOOK.shine(ctx, 0, 0, 120, "255,190,110", k); LOOK.shine(ctx, 0, 0, 52, "255,232,190", k); ctx.restore();
     }
   }
   // Where you are and who is waiting, as a run starts.
@@ -412,7 +417,7 @@ function runLoop(now) {
 function runPauseInfo() {
   runQuitReset();
   const R = run, who = $("pzWho"), ul = $("pzGoals"); if (!who || !ul) return;
-  if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the ringed light. Stay on to reel in. Tap again to fly." : "Hold to grab the ringed light. Keep holding to reel in. Let go to fly.";
+  if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the bright lantern. Stay on to reel in. Tap again to fly." : "Hold to grab the bright lantern. Keep holding to reel in. Let go to fly.";
   if (!R || !R.stageInfo) { who.textContent = ""; ul.innerHTML = ""; return; }
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
   who.textContent = `${stageWaiting(R.stageInfo.n)}.`;

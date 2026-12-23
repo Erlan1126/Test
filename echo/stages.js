@@ -229,10 +229,10 @@ function stageFail() {
 }
 // What to try next, by what took your last heart.
 const FAIL_TIPS = {
-  "The dark caught you!": "Keep moving. Let go as you swing up, and tap in the air for one more push.",
-  "Drone!": "The night birds keep to their path. Wait for one to pass, or swing above it.",
+  "The dark caught you": "Keep moving. Let go as you swing up, and tap in the air for one more push.",
+  "A night bird hit you": "The night birds keep to their path. Wait for one to pass, or swing above it.",
   [WIRE_WHY]: "Live wires spark between the rooftops. Let go a little later to fly over them.",
-  "Keep off the street!": "Grab the next ringed lantern before you fall too low.",
+  "Too close to the street": "Grab the next bright lantern before you fall too low.",
   "": "Grab each lantern early, and let go as you swing up.",
 };
 const WORD3 = ["No", "One", "Two", "Three"], starWords = k => `${WORD3[k]} star${k === 1 ? "" : "s"}`;
@@ -280,17 +280,8 @@ async function stageShare() {
 // ---------- The stage map ----------
 // ---------- The city map: six districts, ten homes each; a window lights up for everyone you reach ----------
 let mapPick = null;
-/* A little window for the city map: the person's silhouette, lit once you've brought them light. */
-function personWindowSvg(n, lit) {
-  const who = stagePerson(n)[0], look = PEOPLE_LOOK[who] || (/^(The |Everyone|Mo and Ari)/.test(who) ? "group" : ["adult", "long", "adult", "elder", "long"][n % 5]), c = lit ? "#3a2a1c" : "rgba(150,160,190,0.35)";
-  const fig = (x, k, kind) => { const hy = 40 - 25 * k, r = 5 * Math.min(1, k + 0.1); let g = `<circle cx="${x}" cy="${hy}" r="${r}"/><rect x="${x - 6 * k}" y="${hy + 5}" width="${12 * k}" height="${40 - hy - 5}" rx="${3 * k}"/>`;
-    if (kind === "hat") g += `<rect x="${x - 8}" y="${hy - 5}" width="16" height="2"/><rect x="${x - 4.5}" y="${hy - 10}" width="9" height="6"/>`;
-    else if (kind === "elder") g += `<circle cx="${x + 2.5}" cy="${hy - 5}" r="3"/>`;
-    else if (kind === "long") g += `<rect x="${x - 5.5}" y="${hy}" width="11" height="10"/>`;
-    return g; };
-  const figs = look === "group" ? fig(12, 0.85, "adult") + fig(22, 0.7, "child") + fig(32, 0.85, "long") : look === "twins" ? fig(15, 0.72, "child") + fig(29, 0.72, "child") : look === "couple" ? fig(15, 1, "adult") + fig(29, 0.95, "long") : look === "parent" ? fig(16, 1, "long") + fig(30, 0.72, "child") : fig(22, look === "child" ? 0.72 : 1, look);
-  return `<svg class="pw ${lit ? "lit" : ""}" viewBox="0 0 44 44" aria-hidden="true"><rect x="1" y="1" width="42" height="42" rx="3" class="pw-glass"/><g fill="${c}">${figs}</g><path d="M22 1v42" class="pw-bar"/><rect x="1" y="1" width="42" height="42" rx="3" class="pw-frame"/></svg>`;
-}
+// A little window for the city map: whoever lives there, lit once you've brought them light.
+const personWindow = (n, lit) => `<img class="pw${lit ? " lit" : ""}" src="${SCENES.thumb(n, lit)}" width="58" height="58" alt="">`;
 function stagesHtml() {
   const S = stageSave(), d = save.dailyStage && save.dailyStage.day === dayNumber() ? save.dailyStage : null, lit = homesLit();
   const stars = Object.values(S.best).reduce((a, b) => a + (b.stars || 0), 0), nx = stageNext();
@@ -299,14 +290,15 @@ function stagesHtml() {
   if (save.finaleSeen) h += `<li><span><b>The dawn</b><small>Watch every window light up again</small></span><button data-dawn="1">Watch</button></li>`;
   // Who lives in the building you picked.
   { const n = mapPick, b = S.best[n], [who, line] = stagePerson(n), done = b && b.stars;
-    h += `<li class="map-pick">${personWindowSvg(n, !!done)}<span><b>${done ? who : SCENES.dark(n)}</b><small>${done ? SCENES.says(n) : line && n % 10 === 0 ? "The last window in the district. Something guards it." : stageChapter(n)}</small>${done ? `<small>${starWords(b.stars)} of three, ${b.time.toFixed(1)} seconds</small>` : ""}</span><button data-stage="${n}">${done ? "Again" : "Go"}</button></li>`; }
+    h += `<li class="map-pick">${personWindow(n, !!done)}<span><b>${done ? who : SCENES.dark(n)}</b><small>${done ? SCENES.says(n) : line && n % 10 === 0 ? "The last window in the district. Something guards it." : stageChapter(n)}</small>${done ? `<small>${starWords(b.stars)} of three, ${b.time.toFixed(1)} seconds</small>` : ""}</span><button data-stage="${n}">${done ? "Again" : "Go"}</button></li>`; }
   for (let c = 0; c < STAGE_CHAPTERS.length; c++) {
     let got = 0; for (let n = c * 10 + 1; n <= c * 10 + 10; n++) if (S.best[n] && S.best[n].stars) got++;
     const open = c * 10 + 1 <= S.unlocked;
     h += `<li class="district ${got === 10 ? "full" : ""} ${open ? "" : "shut"} ${c === outageDistrict() ? "outage" : ""}"><div class="dist-head"><b>${STAGE_CHAPTERS[c]}${c === outageDistrict() && open ? ` <em class="out-badge">flickering this week</em>` : ""}</b><span>${open ? `${got} of 10` : "Locked"}</span></div><div class="skyline">`;
     for (let n = c * 10 + 1; n <= c * 10 + 10; n++) {
-      const b = S.best[n], locked = n > S.unlocked, r = seeded(n * 131)(), ht = n % 10 === 0 ? 100 : 46 + Math.round(r * 40);
-      h += `<button class="bld${b && b.stars ? " lit" : ""}${locked ? " lock" : ""}${n === nx && !locked ? " next" : ""}${n === mapPick ? " sel" : ""}${n % 10 === 0 ? " boss" : ht < 62 ? " low" : ""}${n === save.newLit ? " fresh" : ""}" style="height:${ht}%" data-pick="${n}" ${locked ? "disabled" : ""} aria-label="Stage ${n}"><i></i><i></i><small>${n}</small></button>`;
+      const b = S.best[n], locked = n > S.unlocked, r = seeded(n * 131)(), ht = n % 10 === 0 ? 100 : 54 + Math.round(r * 34);
+      if (n % 10 === 6) h += `</div><div class="skyline">`;   // two short streets of five, so every home is easy to tap
+      h += `<button class="bld${b && b.stars ? " lit" : ""}${locked ? " lock" : ""}${n === nx && !locked ? " next" : ""}${n === mapPick ? " sel" : ""}${n % 10 === 0 ? " boss" : ht < 66 ? " low" : ""}${n === save.newLit ? " fresh" : ""}" style="height:${ht}%" data-pick="${n}" ${locked ? "disabled" : ""} aria-label="Stage ${n}"><i></i><i></i><small>${n}</small></button>`;
     }
     h += `</div></li>`;
   }

@@ -1,5 +1,5 @@
-// The look of Lumen Rush, in one place: the blue-hour city, the paper lanterns, the figure and
-// their scarf. Everything costly is drawn once into images; the game copies those each frame.
+// The look of Lumen Rush, in one place: the blue-hour city, the paper lanterns and the
+// scarf (she herself lives in hero.js). Everything costly is drawn once into images; the game copies those each frame.
 // Sizes are in "design pixels": a phone screen 852 tall. Blurs are done by hand because
 // Safari has no canvas filters.
 "use strict";
@@ -56,6 +56,13 @@ const LOOK = (() => {
     if (b.roof === 4) mast(x, X + w * 0.5, t, k);
     f(X - 1.2 * k, t - 1.5 * k, w + 2.4 * k, 3 * k);
   }
+  // A painted sign on a rooftop frame: a lamp shape and lines of lettering, dull until the light comes.
+  function sign(x, X, Y, w, h, lit, seed) {
+    const r = seeded(Math.floor(seed) % 9973 + 5), one = lit ? "rgba(255,196,116,.92)" : "rgba(112,150,178,.4)", two = lit ? "rgba(255,232,190,.95)" : "rgba(140,176,200,.5)", o = x.fillStyle, u = h - 6, side = r() < 0.5;
+    x.fillStyle = lit ? "rgba(150,72,58,.75)" : "rgba(34,66,94,.8)"; x.fillRect(X, Y, w, h); const ix = side ? X + 4 : X + w - 4 - u, lx = side ? X + u + 9 : X + 5, lw = w - u - 14;
+    x.fillStyle = one; x.beginPath(); if (r() < 0.5) x.arc(ix + u / 2, Y + h / 2, u / 2, 0, 7); else { x.moveTo(ix + u / 2, Y + 3); x.lineTo(ix + u, Y + h - 3); x.lineTo(ix, Y + h - 3); } x.fill();
+    x.fillStyle = two; const rows = h > 21 ? 3 : 2; for (let i = 0; i < rows; i++) { const z = i ? h * 0.1 : h * 0.2; x.fillRect(lx, Y + h * (rows === 3 ? [0.2, 0.52, 0.72] : [0.26, 0.62])[i], lw * (i ? 0.45 + r() * 0.4 : 0.8 + r() * 0.2), z); } x.fillStyle = o;
+  }
   function windows(x, b, L, warm, bottom, dark) {
     const r = seeded(b.s), k = L.k, ww = 4.6 * k, wh = 7.2 * k, gx = 9.6 * k, gy = 14 * k, n = Math.floor((b.w - 6 * k) / gx); if (n < 1) return;
     const off = (b.w - (n * gx - (gx - ww))) / 2, lit = dark ? L.lit * 0.18 : L.lit;
@@ -80,7 +87,7 @@ const LOOK = (() => {
     if (d === 2) for (const X of [330, 780]) { x.lineWidth = 4; x.beginPath(); x.moveTo(X, bottom); x.lineTo(X + 9, 452); x.lineTo(X + 18, bottom); x.moveTo(X - 46, 462); x.lineTo(X + 74, 440); x.moveTo(X + 9, 424); x.lineTo(X + 9, 456); x.stroke(); x.lineWidth = 1.4; x.beginPath(); x.moveTo(X + 9, 425); x.lineTo(X - 44, 462); x.moveTo(X + 9, 425); x.lineTo(X + 72, 440); x.moveTo(X - 38, 461); x.lineTo(X - 38, 520); x.stroke(); }
     if (d === 4) { const X = 390, Y = 500, R = 62; x.lineWidth = 3; x.beginPath(); x.arc(X, Y, R, 0, 7); x.stroke(); x.lineWidth = 1.2; x.beginPath(); x.arc(X, Y, R - 8, 0, 7); for (let q = 0; q < 12; q++) { x.moveTo(X, Y); x.lineTo(X + Math.cos(q * Math.PI / 6) * R, Y + Math.sin(q * Math.PI / 6) * R); } x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(X, Y); x.lineTo(X - 34, bottom); x.moveTo(X, Y); x.lineTo(X + 34, bottom); x.stroke(); for (let q = 0; q < 12; q++) { x.fillStyle = warm ? "#FFDFA6" : "rgba(150,185,208,.5)"; x.beginPath(); x.arc(X + Math.cos(q * Math.PI / 6) * R, Y + Math.sin(q * Math.PI / 6) * R + 3, 3.6, 0, 7); x.fill(); } }
     if (d === 5) { const X = 400; x.beginPath(); x.moveTo(X - 24, bottom); x.lineTo(X - 15, 430); x.lineTo(X - 9, 330); x.lineTo(X, 250); x.lineTo(X + 9, 330); x.lineTo(X + 15, 430); x.lineTo(X + 24, bottom); x.fill(); x.fillStyle = win; for (let y = 350; y < bottom; y += 16) f(X - 5, y, 10, 5); }
-    if (d === 3) for (const [X, Y, w, h] of [[250, 520, 64, 26], [420, 470, 84, 30]]) { f(X + 8, Y + h, 3, bottom); f(X + w - 11, Y + h, 3, bottom); f(X, Y, w, h); x.strokeStyle = warm ? "#FFDFA6" : "rgba(150,185,208,.55)"; x.lineWidth = 1.4; x.strokeRect(X + 4, Y + 4, w - 8, h - 8); }
+    if (d === 3) for (const [X, Y, w, h] of [[250, 520, 64, 26], [420, 470, 84, 30]]) { f(X + 8, Y + h, 3, bottom); f(X + w - 11, Y + h, 3, bottom); f(X, Y, w, h); sign(x, X + 4, Y + 4, w - 8, h - 8, warm, X); }
   }
   // One layer of the city as a strip that repeats without a seam.
   function strip(i, warm, d, q, dark) {
@@ -94,14 +101,56 @@ const LOOK = (() => {
   function sky(W, warm, d, q, o = {}) {
     const [c, x] = canvas(W, REF, q); x.fillStyle = lg(x, 0, 0, 0, REF * 0.72, (warm ? WARM : COLD).map(([p, v]) => [p, tint(v, warm, d, 0.14)])); x.fillRect(0, 0, W, REF);
     const r = seeded(5), n = Math.round(90 * Math.max(1, W / 393));
-    for (let i = 0; i < n; i++) { const y = r() * REF * 0.42, a = (1 - y / (REF * 0.42)) * (0.25 + 0.6 * r()), sx = r() * W, sr = 0.35 + r() * 0.6; if (o.clear && sx < o.clear[0] && y > o.clear[1] && y < o.clear[2]) continue; x.fillStyle = `rgba(225,236,255,${a * (warm ? 0.55 : 1)})`; x.beginPath(); x.arc(sx, y, sr, 0, 7); x.fill(); }
-    for (let i = 0; i < 9; i++) { const y = mix(REF * 0.2, REF * 0.56, r()), cx = r() * W, rw = 90 + r() * 170; x.save(); x.translate(cx, y); x.scale(1, 0.055); const g = x.createRadialGradient(0, 0, 0, 0, 0, rw), col = warm ? "255,178,128" : "120,160,190"; g.addColorStop(0, `rgba(${col},.17)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(-rw, -rw, 2 * rw, 2 * rw); x.restore(); }
+    for (let i = 0; i < n; i++) { const y = r() * REF * 0.42, a = (1 - y / (REF * 0.42)) * (0.25 + 0.6 * r()), sx = r() * W, sr = 0.35 + r() * 0.6; if (o.plain || o.clear && sx < o.clear[0] && y > o.clear[1] && y < o.clear[2]) continue; x.fillStyle = `rgba(225,236,255,${a * (warm ? 0.55 : 1)})`; x.beginPath(); x.arc(sx, y, sr, 0, 7); x.fill(); }
+    for (let i = 0; i < (o.plain ? 0 : 9); i++) { const y = mix(REF * 0.2, REF * 0.56, r()), cx = r() * W, rw = 90 + r() * 170; x.save(); x.translate(cx, y); x.scale(1, 0.055); const g = x.createRadialGradient(0, 0, 0, 0, 0, rw), col = warm ? "255,178,128" : "120,160,190"; g.addColorStop(0, `rgba(${col},.17)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(-rw, -rw, 2 * rw, 2 * rw); x.restore(); }
     grain(x, 0, 0, 0.08); return c;
   }
+  // ---------- A sky that lives: clouds that drift and change shape, stars that flicker, a plane, a rare meteor ----------
+  // Cloud noise that repeats across without a seam: value noise, five sizes, on a wrapped grid.
+  function cloudNoise(w, h, seed) {
+    const out = new Float32Array(w * h); let amp = 0.5;
+    for (let o = 0, nx = 4, ny = 7; o < 5; o++, nx *= 2, ny *= 2, amp *= 0.5) {
+      const r = seeded(seed + o * 91), G = Array.from({ length: nx * (ny + 2) }, () => r()), s = t => t * t * (3 - 2 * t);
+      for (let y = 0; y < h; y++) { const v = y / h * ny, j = Math.floor(v), fy = s(v - j); for (let X = 0; X < w; X++) { const u = X / w * nx, i = Math.floor(u), fx = s(u - i), i2 = (i + 1) % nx, a = j * nx, b = a + nx; out[y * w + X] += amp * mix(mix(G[a + i], G[a + i2], fx), mix(G[b + i], G[b + i2], fx), fy); } }
+    }
+    return out;
+  }
+  // One bank of cloud. Thin at its edges, denser inside, lit from below by the city and paler on top.
+  function cloudBank(seed, warm, cover, tile, h) {
+    const w = Math.round(tile / 2), hh = Math.round(h / 2), N = cloudNoise(w, hh, seed), c = document.createElement("canvas"); c.width = w; c.height = hh; const x = c.getContext("2d"), im = x.createImageData(w, hh), hi = rgb(warm ? "#8d5a6c" : "#5b7fa3"), lo = rgb(warm ? "#ffc08a" : "#9dbccc"), dk = rgb(warm ? "#4a2f4e" : "#1b3354");
+    for (let y = 0; y < hh; y++) { const v = y / hh, edge = clamp(v / 0.3) * clamp((1 - v) / 0.22); for (let X = 0; X < w; X++) {
+      const i = y * w + X, n = N[i], den = ease((n - (1 - cover)) / 0.24) * ease(edge), up = N[Math.max(0, y - 5) * w + X], rim = clamp((n - up) * 5 + 0.5), k = v * 0.55 + rim * 0.45;
+      for (let j = 0; j < 3; j++) im.data[i * 4 + j] = mix(mix(dk[j], hi[j], clamp(k * 2)), lo[j], clamp(k * 2 - 1)); im.data[i * 4 + 3] = 255 * den; } }
+    x.putImageData(im, 0, 0); return Object.assign(c, { tile, h });
+  }
+  const BANKS = [{ y: 96, h: 250, v: 1.7, a: 0.36, cover: 0.47, tile: 900 }, { y: 236, h: 230, v: 3.4, a: 0.5, cover: 0.52, tile: 760 }];
+  function skyLife(W, warm) {
+    const r = seeded(31), stars = [], n = Math.round(120 * Math.max(1, W / 393));
+    for (let i = 0; i < n; i++) { const y = r() * REF * 0.46, m = Math.pow(r(), 3); stars.push({ x: r() * W, y, r: 0.35 + m * 0.75, a: (0.22 + 0.7 * (0.35 * r() + 0.65 * m)) * (1 - Math.pow(y / (REF * 0.46), 1.6)) * (warm ? 0.55 : 1), f: 1.1 + r() * 3.2, p: r() * 7, z: 0.16 + 0.5 * y / (REF * 0.46), tint: r() < 0.16 ? "255,226,196" : "222,234,255" }); }
+    return { stars, banks: BANKS.map((b, i) => ({ ...b, art: [cloudBank(11 + i * 7, warm, b.cover, b.tile, b.h), cloudBank(47 + i * 7, warm, b.cover, b.tile, b.h)] })) };
+  }
+  // t is in seconds. clear [x, y0, y1] keeps the brightest stars away from the title.
+  function drawLife(x, W, L, t, o = {}) {
+    const calm = o.calm; if (calm) t = 20; x.save();
+    for (const s of L.stars) { if (o.clear && s.x < o.clear[0] && s.y > o.clear[1] && s.y < o.clear[2]) continue; // air near the horizon makes stars flicker more
+      const k = calm ? 1 : 1 - s.z * (0.5 + 0.5 * Math.sin(t * s.f + s.p) * Math.sin(t * s.f * 0.37 + s.p * 2.1)); x.fillStyle = `rgba(${s.tint},${(s.a * k).toFixed(3)})`; x.beginPath(); x.arc(s.x, s.y, s.r, 0, 7); x.fill(); }
+    if (!calm) {
+      // A meteor every 41 seconds, in a new place each time.
+      const mt = (t + 30) % 41, mi = Math.floor((t + 30) / 41), mr = seeded(mi * 13 + 5); if (mt < 0.75) { const x0 = W * (0.5 + 0.45 * mr()), y0 = 40 + 90 * mr(), an = 2.62 + 0.3 * mr(), u = mt / 0.75, D = 150 * ease(u), l = 62 * Math.sin(Math.PI * u), cx = x0 + Math.cos(an) * D, cy = y0 + Math.sin(an) * D, tx = cx - Math.cos(an) * l, ty = cy - Math.sin(an) * l, a = Math.sin(Math.PI * u); x.strokeStyle = lg(x, cx, cy, tx, ty, [[0, `rgba(255,250,235,${0.95 * a})`], [1, "rgba(200,220,255,0)"]]); x.lineWidth = 1.3; x.lineCap = "round"; x.beginPath(); x.moveTo(cx, cy); x.lineTo(tx, ty); x.stroke(); }
+    }
+    const plane = () => { // A plane far away: steady red and green, a white strobe that blinks twice.
+      const T = 74, pt = (t + 62) % T, pi = Math.floor((t + 62) / T), dir = pi % 2 ? -1 : 1; if (pt > 46) return; const u = pt / 46, px = dir > 0 ? mix(-12, W + 12, u) : mix(W + 12, -12, u), py = mix(212, 178, u) + (pi % 3) * 12, b = t % 1.3;
+      x.fillStyle = "rgba(255,120,104,.75)"; x.beginPath(); x.arc(px - dir * 1.7, py + 0.3, 0.75, 0, 7); x.fill(); x.fillStyle = "rgba(255,240,214,.8)"; x.beginPath(); x.arc(px + dir * 1.7, py, 0.7, 0, 7); x.fill(); if (b < 0.07 || (b > 0.17 && b < 0.24)) { shine(x, px, py, 9, "225,236,255", 0.75); x.fillStyle = "#fff"; x.beginPath(); x.arc(px, py, 1.05, 0, 7); x.fill(); } };
+    L.banks.forEach((b, i) => { if (i === 1 && !calm) plane();
+      // Two shapes of the same bank fade into each other, so a cloud never comes back the same.
+      const m = calm ? 0.35 : 0.5 + 0.5 * Math.sin(t / (17 + i * 6) + i * 2); b.art.forEach((c, j) => { x.globalAlpha = b.a * Math.sqrt(j ? m : 1 - m); const off = ((t * b.v * (1 + j * 0.22) + 130 * j + 210 * i) % b.tile + b.tile) % b.tile; for (let X = -off; X < W; X += b.tile) x.drawImage(c, X, b.y, b.tile, b.h); }); x.globalAlpha = 1; });
+    x.restore();
+  }
   // A still picture of the city, for the home and constellation screens.
-  function still(W, warm, d, q, dy, layers = [0, 1, 2], o = {}) { const c = sky(W, warm, d, q, o), x = c.getContext("2d"); layers.forEach(i => { const s = strip(i, warm, d, q), y = s.topY + dy[i]; for (let X = o.x ? -o.x[i] : 0; X < W; X += s.tile) x.drawImage(s, X, y, s.tile, s.hh); }); return c; }
+  // o.bare leaves the sky out, for a sky that moves behind the buildings.
+  function still(W, warm, d, q, dy, layers = [0, 1, 2], o = {}) { const c = o.bare ? canvas(W, REF, q)[0] : sky(W, warm, d, q, o), x = c.getContext("2d"); layers.forEach(i => { const s = strip(i, warm, d, q), y = s.topY + dy[i]; for (let X = o.x ? -o.x[i] : 0; X < W; X += s.tile) x.drawImage(s, X, y, s.tile, s.hh); }); return c; }
 
-  // ---------- The figure: one continuous shape, melted together, then kept as an image ----------
+  // ---------- Soft shapes: limbs melted into one outline, used for people at their windows and for branches ----------
   function limb(x, p) { const g = i => p[clamp(i, 0, p.length - 1)]; for (let i = 0; i < p.length - 1; i++) for (let k = 0; k <= 22; k++) { const u = k / 22, a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2), v = j => 0.5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u * u * u); x.beginPath(); x.arc(v(0), v(1), mix(b[2], c[2], u), 0, 7); x.fill(); } }
   // Draw something in black, blur it, and cut it at half strength: every joint becomes one smooth outline.
   function melt(w, h, q, blur, col, draw) {
@@ -114,36 +163,8 @@ const LOOK = (() => {
     const k = rgb(col); for (let i = 0; i < n; i++) { const t = clamp((A[i] / 255 - 0.44) / 0.12); im.data[i * 4] = k[0]; im.data[i * 4 + 1] = k[1]; im.data[i * 4 + 2] = k[2]; im.data[i * 4 + 3] = 255 * t * t * (3 - 2 * t); }
     x.putImageData(im, 0, 0); return c;
   }
-  // A pose: head [x, y, tilt], then torso, two arms and two legs as [x, y, thickness] lines. The hips sit near 0,0.
-  const POSE = {
-    swing: { hd: [-1.6, -25.4, 0.25], L: [[[0, -22, 1.5], [1.2, -18, 2]], [[1.4, -17.5, 2.5], [0.4, -10, 3], [-3.4, -2.5, 3]], [[2.6, -17.6, 1.9], [7.6, -25, 1.6], [9.4, -34, 1.25], [10, -42, 1.05], [10, -44, 1.35]], [[-0.2, -16.8, 1.8], [-7, -12.5, 1.45], [-12.5, -15.5, 1.1], [-15, -20, 0.95], [-15.6, -21.6, 1.15]], [[-3, -2.5, 2.9], [-3.4, 5, 2.35], [-7.5, 11, 1.8], [-14.5, 16, 1.25], [-18.4, 17, 0.9]], [[-4, -2.5, 2.8], [-9.5, 2.6, 2.2], [-16.5, 6.6, 1.6], [-24, 7.4, 1.15], [-28, 6, 0.85]]], hand: [10, -44], neck: [0.6, -19.5] },
-    fly: { hd: [1.2, -25.6, 0.4], L: [[[1.4, -22.2, 1.5], [1.2, -18, 2]], [[1.4, -17.5, 2.5], [-0.6, -10, 3], [-4, -2.5, 3]], [[2.6, -17.6, 1.9], [8.4, -20.6, 1.6], [13.6, -26, 1.25], [17.2, -31, 1.05], [18.4, -32.8, 1.35]], [[-0.2, -16.8, 1.8], [-6.6, -16.4, 1.45], [-12.6, -19, 1.1], [-17, -20.4, 0.95], [-18.8, -20.2, 1.15]], [[-3.6, -2.5, 2.9], [-6.6, 4, 2.35], [-11.6, 9, 1.8], [-18.6, 12.4, 1.25], [-22.6, 12.2, 0.9]], [[-4.6, -2.5, 2.8], [-10.4, 0.4, 2.2], [-17.4, 2.6, 1.6], [-25, 1.4, 1.15], [-29, -1, 0.85]]], hand: [18.4, -32.8], neck: [0.8, -19.5] },
-    sit: { hd: [2.4, -26.6, 0.12], L: [[[1.2, -22.6, 1.5], [0.4, -18.5, 2]], [[0.2, -17.6, 2.5], [-1.4, -10, 2.7], [-1.2, -3, 3.1]], [[-1, -3, 3], [4.6, -4, 2.6], [10, -3.2, 2.25], [12, 0.6, 1.95], [12.2, 7, 1.6], [11.2, 14, 1.15], [14.4, 16, 0.85]], [[0, -2.6, 2.8], [5, -2.4, 2.4], [8.6, 0.4, 2], [8.2, 7, 1.6], [6.6, 14.4, 1.15], [9.8, 16.4, 0.85]], [[-0.8, -16.8, 1.75], [-5.2, -11, 1.4], [-7.6, -5, 1.15], [-9, -0.6, 1.15]]], hand: [-9, -0.6], neck: [0.8, -20] },
-    kneel: { hd: [5.6, -28.2, 0.1], L: [[[4.4, -24, 1.5], [3.4, -20, 2]], [[3, -19, 2.5], [0.6, -11.5, 2.8], [-2.4, -5, 3.2]], [[-2.4, -4.4, 3.1], [3, -5, 2.6], [8, -2.8, 2.1], [3.4, -1.6, 1.7], [-6, -1.5, 1.35], [-11.4, -2, 1]], [[3.8, -18.8, 1.8], [9.4, -22, 1.45], [14.6, -28, 1.15], [17, -33.4, 1], [17.6, -35.8, 1.35]], [[1, -14, 2], [1.6, -8, 2.4], [2.6, -3.4, 2.4]]], hand: [17.6, -35.8], neck: [3.8, -21.6] },
-  };
-  // Running along a roof, and standing on theirs with an arm up. The feet touch y = 20.
-  function runPose(ph) {
-    const leg = p => { const s = Math.sin(p), c = Math.cos(p), kx = -1 + s * 7, ky = 7.5 - Math.max(0, c) * 3.4, fx = -1 + s * 11 - Math.max(0, c) * 5, fy = 18.4 - Math.max(0, c) * 9; return [[-1.6, -2.5, 2.9], [(kx - 1.6) / 2 + 0.6, 2.6, 2.5], [kx, ky, 2], [(kx + fx) / 2 - 0.6, (ky + fy) / 2, 1.6], [fx, fy, 1.15], [fx + 3.2, fy + 0.4, 0.85]]; };
-    const arm = p => { const s = Math.sin(p); return [[1.8, -17.2, 1.85], [0.6 + s * 5, -11.6, 1.5], [3.4 + s * 8, -9.4 - s * 2.4, 1.15], [4.6 + s * 9, -10.6 - s * 3.4, 1.2]]; };
-    return { hd: [5.2, -26.2, 0.3], L: [[[3.8, -22.6, 1.5], [2.6, -18.4, 2]], [[2.4, -17.6, 2.5], [0.4, -10, 2.9], [-1.6, -2.5, 3]], arm(ph + Math.PI), arm(ph), leg(ph), leg(ph + Math.PI)], hand: [6, -12], neck: [2.8, -20] };
-  }
-  const wavePose = w => ({ hd: [0.6, -27.4, 0.06], L: [[[0.6, -23.4, 1.5], [0.4, -19, 2]], [[0.2, -18.4, 2.6], [-0.4, -10, 2.8], [-0.4, -2.5, 3.1]], [[2, -18.2, 1.85], [6.6, -21.6, 1.5], [9.2 + w, -28, 1.15], [10.4 + w * 2.2, -33.6, 1.3]], [[-1.6, -17.8, 1.85], [-4.6, -11.6, 1.45], [-4.6, -5, 1.1], [-3.6, -2.4, 1.15]], [[0.6, -2.4, 2.9], [1.8, 6, 2.3], [2, 13, 1.6], [2.4, 18.6, 1.15], [5.4, 19, 0.85]], [[-1.4, -2.4, 2.9], [-2.4, 6, 2.3], [-2.8, 13, 1.6], [-3, 18.6, 1.15], [0, 19, 0.85]]], hand: [10.4 + w * 2.2, -33.6], neck: [0.4, -20.6] });
-  const blend = (a, b, t) => Array.isArray(a) ? a.map((v, i) => blend(v, b[i], t)) : typeof a === "number" ? mix(a, b, t) : Object.fromEntries(Object.keys(a).map(k => [k, blend(a[k], b[k], t)]));
-  const BOX = [-36, -52, 66, 80], sprites = new Map();   // the space a pose may use, in figure units
-  function sprite(name, make, q = 4.4) {
-    let c = sprites.get(name + q); if (c) return c; const J = make();
-    c = melt(BOX[2], BOX[3], q, 0.62, "#FFF8E8", g => { g.translate(-BOX[0], -BOX[1]); J.L.forEach(p => limb(g, p)); const [hx, hy, a] = J.hd; g.beginPath(); g.ellipse(hx, hy, 3.15, 3.85, a, 0, 7); g.fill(); g.beginPath(); g.ellipse(hx - 1, hy - 0.9, 3.2, 3.2, 0, 0, 7); g.fill(); });
-    const x = c.getContext("2d"); x.save(); x.translate(J.neck[0] - BOX[0], J.neck[1] - BOX[1]); x.rotate(0.12); x.fillStyle = "#F7B468"; x.beginPath(); box(x, -3, -1.3, 5.8, 2.6, 1.3); x.fill(); x.restore();
-    c.hand = J.hand; c.neck = J.neck; sprites.set(name + q, c); return c;
-  }
-  // Which picture for which moment. "air" is 0 on the line and 1 in free flight, in eighths.
-  const pose = { air: k => { const e = Math.round(clamp(k) * 6); return sprite("a" + e, () => blend(POSE.swing, POSE.fly, e / 6)); }, run: ph => { const e = ((Math.round(ph / (Math.PI / 5)) % 10) + 10) % 10; return sprite("r" + e, () => runPose(e * Math.PI / 5)); }, wave: w => { const e = Math.round(clamp(w, -1, 1) * 2); return sprite("w" + e, () => wavePose(e / 2)); }, sit: q => sprite("s", () => POSE.sit, q), kneel: q => sprite("k", () => POSE.kneel, q) };
-  // px,py is where the pose's own (0,0), the hips, goes.
   // A rounded box as a path (roundRect needs iOS 16, and the game runs on 15).
   function box(x, X, Y, w, h, r) { r = Math.min(r, w / 2, h / 2); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
-  // The scarf's turn around the neck, over the figure.
-  function collar(x, n, rot, s, col = "#F6AE64") { x.save(); x.translate(n[0], n[1]); x.rotate(rot + 0.12); x.strokeStyle = col; x.lineWidth = 2.5 * s; x.lineCap = "round"; x.beginPath(); x.moveTo(-1.9 * s, -0.1 * s); x.quadraticCurveTo(0, 0.9 * s, 1.9 * s, -0.2 * s); x.stroke(); x.restore(); }
-  function figure(x, im, px, py, s, rot = 0, flip = false) { x.save(); x.translate(px, py); x.rotate(rot); x.scale(flip ? -s : s, s); x.drawImage(im, BOX[0], BOX[1], BOX[2], BOX[3]); x.restore(); }
   const at = (px, py, s, rot, J, flip) => { const f = flip ? -1 : 1, c = Math.cos(rot), n = Math.sin(rot); return [px + (J[0] * f * c - J[1] * n) * s, py + (J[0] * f * n + J[1] * c) * s]; };
   // A ribbon through some points, thick at the neck and thin at the end.
   function scarf(x, pts, w0, cols, n = 40) {
@@ -179,5 +200,5 @@ const LOOK = (() => {
   function wire(x, a, b, sag, col, w = 1) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag * 2, b[0], b[1]); x.stroke(); }
   const onWire = (a, b, sag, t) => { const u = 1 - t; return [u * u * a[0] + u * t * (a[0] + b[0]) + t * t * b[0], u * u * a[1] + 2 * u * t * ((a[1] + b[1]) / 2 + sag * 2) + t * t * b[1]]; };
   const font = (px, wt = 400) => `${wt} ${px}px Jost, system-ui, sans-serif`;
-  return { mix, clamp, ease, canvas, lg, rgb, tint, glow, shine, grain, LAYERS, NEAR, REF, BELOW, strip, sky, still, windows, tank, mast, limb, melt, pose, box, figure, collar, at, scarf, lantern, wire, onWire, font };
+  return { sign, mix, clamp, ease, canvas, lg, rgb, tint, glow, shine, grain, LAYERS, NEAR, REF, BELOW, strip, sky, still, skyLife, drawLife, windows, tank, mast, limb, melt, box, at, scarf, lantern, wire, onWire, font };
 })();

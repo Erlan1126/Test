@@ -231,7 +231,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       out.aLateLetGoOnlyDriftsBack = (() => { startStage(5); const R = run; R.vx = -25; R.vy = 5; swingHold(false); return !R.teth && R.vx > -10 && R.vx < 0; })();
       out.stageProgressShowsTheFurthestPoint = (() => { startStage(3); const R = run; R.pxHi = R.stageLen / 2; R.px = 10; runHud(); return /50%/.test(document.getElementById("runMult").textContent); })();
       out.noMissionPopUpsInTheFirstStages = (() => { startStage(2); const r = save.run, before = JSON.stringify(r.missions); runMission("free", 1e9); runMission("trail", 1e9); return JSON.stringify(r.missions) === before && !run.msgs.some(m => /Mission/.test(m.text)); })();
-      out.freeSwingCantBeLost = (() => { startRun({ free: true }); const R = run, dm = JSON.stringify(dailyMissions()); for (let q = 0; q < 60 * 20; q++) { R.hold = false; R.teth = null; runUpdate(1 / 60); } swingHit(R, "Drone!"); R.inv = 0; swingHit(R, "Drone!"); runHud(); return R.free && R.hearts >= 3 && !R.over && JSON.stringify(dailyMissions()) === dm && document.getElementById("runMult").textContent === "Free swing" && !R.tut; })();
+      out.freeSwingCantBeLost = (() => { startRun({ free: true }); const R = run, dm = JSON.stringify(dailyMissions()); for (let q = 0; q < 60 * 20; q++) { R.hold = false; R.teth = null; runUpdate(1 / 60); } swingHit(R, "A night bird hit you"); R.inv = 0; swingHit(R, "A night bird hit you"); runHud(); return R.free && R.hearts >= 3 && !R.over && JSON.stringify(dailyMissions()) === dm && document.getElementById("runMult").textContent === "Free swing" && !R.tut; })();
       out.tapModeGrabsAndLetsGoWithTaps = (() => { save.settings.tapMode = true; startStage(2); const R = run, c = document.getElementById("runCanvas"), ev = t => c.dispatchEvent(new PointerEvent(t, { pointerId: 7, bubbles: true }));
         const wasOn = !!R.teth; ev("pointerdown"); ev("pointerup"); const off = !R.teth; for (let q = 0; q < 90 && !R.teth; q++) { if (!R.hold && R.aimOk) { ev("pointerdown"); ev("pointerup"); } runUpdate(1 / 60); } const on = !!R.teth; save.settings.tapMode = false; return wasOn && off && on; })();
       out.leavingMidSwingPausesAndKeepsHoldOfTheLight = (() => { startStage(4); const R = run; screen = "run"; for (let q = 0; q < 30; q++) runUpdate(1 / 60); const a = R.teth; window.dispatchEvent(new Event("blur")); const ok = R.paused && !!a && R.teth === a && !$("runPause").hidden; $("runResume").click(); return ok && !R.paused && R.teth === a; })();
@@ -254,7 +254,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const pr = k => save.dm.list.find(m => DM_POOL[m.i].k === k).prog; out.missionsCountWhatYouDo = pr("home") === 1 && pr("perfect") > 0 && pr("pchain") > 0 && pr("lights") > 0 && pr("free") > 0 && pr("stars") >= 1; }
       startStage(3); { const R = run; R.teth = null; R.hold = false; R.roof = null; R.blds.length = 0; R.inv = 2; R.px = 100; R.py = 30; R.vx = 10; R.vy = 0; const tt = 0.5; R.haz = [{ kind: "drone", x: 105, y0: 30 + 0.9 - SWING.G * tt * tt / 2, amp: 0, ph: 0 }]; runUpdate(1 / 60); runUpdate(1 / 60); out.aDroneOnYourPathWarnsYou = R.haz[0].warn > 0; }
       { const S = stageSave(); const a0 = (S.att && S.att[7]) || 0; startStage(7); startStage(7); out.attemptsCountEachTry = S.att[7] === a0 + 2 && run.attempt === a0 + 2;
-        const R = run; R.teth = null; R.px = R.stageLen * 0.4; R.inv = 0; R.hearts = 1; delete (S.pct || {})[7]; swingHit(R, "Drone!"); showStageCard(false); out.theFailCardTipFitsWhatHitYou = /night birds/.test($("stPerson").textContent); out.failingRecordsYourBestPercent = R.failPct === 40 && R.newBestPct === true && S.pct[7] === 40; }
+        const R = run; R.teth = null; R.px = R.stageLen * 0.4; R.inv = 0; R.hearts = 1; delete (S.pct || {})[7]; swingHit(R, "A night bird hit you"); showStageCard(false); out.theFailCardTipFitsWhatHitYou = /night birds/.test($("stPerson").textContent); out.failingRecordsYourBestPercent = R.failPct === 40 && R.newBestPct === true && S.pct[7] === 40; }
       startStage(8); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); out.youLandOnTheirRoofAtTheEnd = R.cleared && R.roof && R.roof.home && Math.abs(R.py - 17) < 0.01 && Math.abs(R.px - (R.stageLen + 6.5)) < 0.01; }
       startStage(9); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60); const early = (swingHold(true), swingHold(false), $("stageCard").hidden); for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); out.aTapAfterLandingSkipsToResults = early && !$("stageCard").hidden && !R.cardTO; $("stageCard").hidden = true; }
       startStage(10); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.pChainBest = 5; R.nearN = 2; R.odN = 1; R.hitsTaken = 0; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); const t = $("stageCard").querySelector(".copy").innerText; out.theResultsAreAPictureNotAScoreboard = !$("stageCard").hidden && !/[0-9★✦×]/.test(t) && $("stTitle").textContent === SCENES.homeLine(10); $("stageCard").hidden = true; }
@@ -338,7 +338,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         startStage(7, { race: { n: 7, time: 99, trace: [[0, 30], [1, 30], [2, 30]] } }); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false);
           o.theCardSaysHowMuchYouBeatYourFriendBy = /^You beat your friend by [\d.]+ seconds/.test($("stNote").textContent) && $("jGhost").hidden; $("stageCard").hidden = true; }
         { const S = stageSave(), keep = S.best[4]; S.best[4] = { stars: 2, time: 33 }; mapPick = 4; const won = stagesHtml(); delete S.best[4]; const dark = stagesHtml(); if (keep) S.best[4] = keep; mapPick = null;
-          o.theCityMapShowsTheirLitWindowAndWhatTheySaid = /class="pw lit"/.test(won) && won.includes(SCENES.says(4)) && /class="pw "/.test(dark) && !dark.includes(SCENES.says(4)); }
+          o.theCityMapShowsTheirLitWindowAndWhatTheySaid = /class="pw lit"/.test(won) && won.includes(SCENES.says(4)) && /class="pw"/.test(dark) && !dark.includes(SCENES.says(4)); }
         o.dailyLinksSayWhichDay = stageLink(0, 10, [[0, 0], [1, 1]]).includes(`&d=${dayNumber()}`) && !stageLink(5, 10, [[0, 0], [1, 1]]).includes("&d=");
         run = null; showTitle(); return o;
       });
@@ -355,7 +355,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         for (let q = 0; q < 60 * 120 && !R.cleared; q++) { runnerAuto(); R.inv = 1; if (q === 60) R.hearts = 1; runUpdate(1 / 60); }
         await new Promise(r => setTimeout(r, 1900)); const R2 = run;
         o.beatingABossGivesOneHeartBack = R2 !== R && R2.stage === 20 && R2.hearts === 2 && R2.rush.i === 1;
-        R2.inv = 0; R2.hearts = 1; swingHit(R2, "Drone!"); await new Promise(r => setTimeout(r, 900));
+        R2.inv = 0; R2.hearts = 1; swingHit(R2, "A night bird hit you"); await new Promise(r => setTimeout(r, 900));
         o.losingShowsTheBossRushCard = !$("stageCard").hidden && /stopped you\.$/.test($("stTitle").textContent) && /^1 of 2 beaten/.test($("stPerson").textContent) && $("stNext").dataset.go === "rush";
         o.bossRushLeavesStageRecordsAlone = JSON.stringify(S.best) === best && JSON.stringify(S.att || {}) === att && !(S.fails || {})[20];
         $("stNext").click(); o.againStartsANewRush = run && run.rush && run.rush.i === 0 && run.stage === 10 && $("stageCard").hidden;
@@ -540,8 +540,8 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     // The game runs on iOS 15, which has no roundRect: every picture must still be drawn.
     const p = await open();
     const old = await p.evaluate(async () => {
-      const o = {}, wait = ms => new Promise(r => setTimeout(r, ms)), inked = (c, x, y, w, h) => { const t = document.createElement("canvas"); t.width = w; t.height = h; const g = t.getContext("2d"); g.drawImage(c, x, y, w, h, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] > 225 && d[i + 2] > 200) n++; return n; };
-      await wait(400); o.thePictureKeepsDrawing = !!titleRaf; o.theFigureSitsOnTheRoof = inked($("titleCanvas"), 180, 480, 70, 100) > 150;
+      const o = {}, wait = ms => new Promise(r => setTimeout(r, ms)), inked = (c, x, y, w, h, low = [235, 225, 200]) => { const t = document.createElement("canvas"); t.width = w; t.height = h; const g = t.getContext("2d"); g.drawImage(c, x, y, w, h, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > low[0] && d[i + 1] > low[1] && d[i + 2] > low[2]) n++; return n; };
+      await wait(400); o.thePictureKeepsDrawing = !!titleRaf; { const coat = () => inked($("titleCanvas"), 180, 480, 70, 100, [205, 185, 160]), her = HERO.draw, seen = coat(); HERO.draw = () => {}; await wait(300); const gone = coat(); HERO.draw = her; o.theFigureSitsOnTheRoof = seen > gone + 400; if (!o.theFigureSitsOnTheRoof) console.log("coat", seen, gone); }   // with her, and with only her glow
       runSave().tutDone = true; save.opening = 1; stageSave().unlocked = 60; startStage(3); await wait(500); { const c = smoothCanvas($("runCanvas"), true); o.theFigureSwings = inked(c, 0, 0, c.width, c.height) > 150; }
       run.routeAll = [{ x: 0, y: 1 }, { x: 5, y: 3 }, { x: 9, y: 2 }]; run.stageTime = 9; run.stageStars = 1; run.cleared = true; showStageCard(true); await wait(500); o.theirWindowIsDrawn = inked($("stScene"), 0, 0, $("stScene").width, $("stScene").height) > 300;
       // A new district opens over the home screen: neither picture may keep repainting the other.
@@ -627,6 +627,12 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     check("stage 1 is only hold and let go", noneIn1, JSON.stringify(L1));
     check("each early stage adds one new thing", introduced, JSON.stringify(learn));
     check("fewer, bigger lights: 3 along each swing", Object.values(learn).every(v => v.perArc === 3), JSON.stringify(Object.values(learn).map(v => v.perArc)));
+    // Nobody wins by leaving the game alone: no touch at all, one long hold, or one tap and then nothing, on every stage.
+    const idle = await page.evaluate(() => { const S = stageSave(), raf = window.requestAnimationFrame, won = []; window.requestAnimationFrame = () => 0; S.unlocked = 60; save.opening = 1; save.chapSeen = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
+      for (let n = 1; n <= 60; n++) for (const how of ["nothing", "holding", "one tap", "one tap, first time"]) { runSave().tutDone = how !== "one tap, first time"; run = null; startStage(n); const R = run; R.paused = false; if (how === "holding") swingHold(true);
+        for (let q = 0; q < 60 * 90 && !R.cleared && !R.over; q++) { if (/^one tap/.test(how)) { if (q === 40) swingHold(true); if (q === 70) swingHold(false); } runUpdate(1 / 60); } if (R.cleared) won.push(`${n} (${how})`); }
+      window.requestAnimationFrame = raf; runSave().tutDone = true; run = null; return won; });
+    check("no stage can be won without playing", idle.length === 0, idle.join(", "));
     check("Send feedback reaches the team", fb.before && fb.ready && /Sent/.test(fb.msg) && sentFb && sentFb.data.bad === "confusing" && /rings/.test(sentFb.data.text), JSON.stringify(fb));
     check("no page errors", errors.length === 0, errors[0]);
     await page.close();
