@@ -202,7 +202,7 @@ def coach(page):
         problems.append(f"Coach: the message box floats {gap:.0f} pt above the keyboard (8 expected)")
     # Typed on the on-screen keys, as a finger does. "idb ui text" sends hardware keys, and iOS then stops showing the
     # on-screen keyboard, so everything after it would be checked without one. Key places: iPhone SE, 375 x 667 pt.
-    for x, y in ((194, 533), (283, 457)):  # H, I
+    for x, y in ((231, 533), (283, 457)):  # H, I
         idb("ui", "tap", str(x), str(y))
         time.sleep(0.4)
     if not wait(page, "/^hi/i.test(document.querySelector('#cmsg').value)"):
@@ -317,6 +317,8 @@ try:
     check(page, "Edit plan", lambda: (tap(page, '#tabs [data-tab="settings"]', "You tab"), tap(page, "#screen #plan", "Edit plan")),
           "#sheet #proteinGoal", "#sheet .sheet-bar .ok, #sheet button[type=submit]", lambda a: not a["sheet"])
     coach(page)
+    page.js("document.activeElement?.blur()")  # if Coach stopped early, its keyboard must not hide the tabs
+    time.sleep(1.5)
     tabs_and_sheets(page)
 except Exception as e:  # noqa: BLE001
     problems.append(f"could not finish: {e}")
