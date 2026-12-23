@@ -19,10 +19,11 @@ export const fontProblem = (page: Page) => page.evaluate(async () => {
   if (!face) return "Fraunces is not declared (@font-face missing)";
   await face.load().catch(() => {});
   if (face.status !== "loaded") return `Fraunces did not load (${face.status})`;
-  const root = document.querySelector("#sheet:not([hidden])") || document.querySelector("#screen")!;
-  const used = [root, document.querySelector("#screen")!].some((r) => [...r.querySelectorAll<HTMLElement>("*")].some((e) =>
-    bare(getComputedStyle(e).fontFamily.split(",")[0]) === "Fraunces" && e.getClientRects().length > 0 && !!e.textContent!.trim()));
-  return used ? "" : "no text on this screen uses Fraunces";
+  // An open sheet with a heading is judged alone, so the page behind it can't hide a sheet that lost the font (QA, Dec 23).
+  const open = document.querySelector("#sheet:not([hidden])"), root = open?.querySelector("h1, h2") ? open : document.querySelector("#screen")!;
+  const used = [...root.querySelectorAll<HTMLElement>("*")].some((e) =>
+    bare(getComputedStyle(e).fontFamily.split(",")[0]) === "Fraunces" && e.getClientRects().length > 0 && !!e.textContent!.trim());
+  return used ? "" : "no text on this screen or sheet uses Fraunces";
 });
 
 export function strict(page: Page, states: States, opts: { night?: boolean } = {}) {

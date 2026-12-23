@@ -86,7 +86,8 @@ const NIGHT = { "today-night": tabOn("today", "#screen .sky .greet"), "coach-nig
 const WANT = ["light", "dark"].flatMap((m) => Object.keys({ ...DAY, ...NIGHT }).map((n) => `${n}-${m}`)), took = [];
 const FONT = `const bare = (f) => f.trim().replace(/["']/g, ""); const face = [...document.fonts].find((f) => bare(f.family) === "Fraunces");
   if (!face) return "Fraunces is not declared"; await face.load().catch(() => {}); if (face.status !== "loaded") return "Fraunces did not load (" + face.status + ")";
-  return [...document.querySelectorAll("#sheet:not([hidden]) *, #screen *")].some((e) => bare(getComputedStyle(e).fontFamily.split(",")[0]) === "Fraunces" && e.getClientRects().length && e.textContent.trim()) ? "" : "no text on this screen uses Fraunces";`;
+  const open = document.querySelector("#sheet:not([hidden])"), root = open?.querySelector("h1, h2") ? open : document.querySelector("#screen");
+  return [...root.querySelectorAll("*")].some((e) => bare(getComputedStyle(e).fontFamily.split(",")[0]) === "Fraunces" && e.getClientRects().length && e.textContent.trim()) ? "" : "no text on this screen uses Fraunces";`;
 const raw = async (name) => { await sleep(1500); const png = `${OUT}/${name}.png`; simctl("io", phone, "screenshot", png); execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "82", "--resampleWidth", "1000", png, "--out", `${OUT}/${name}.jpg`], { stdio: "ignore" }); };
 const shot = async (name) => {
   const base = name.replace(/-(light|dark)$/, ""), dark = name.endsWith("-dark"), night = base in NIGHT;
