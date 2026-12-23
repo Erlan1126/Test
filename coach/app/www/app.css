@@ -2594,3 +2594,8 @@ html.card-sun .ring:has(.ring-legend):has(~.plan-line:not([data-phase=steady])){
 @media (prefers-color-scheme:light){.tab-foot .wordmark,.you-foot .wordmark{color:var(--ink-2);opacity:.9}}
 /* Coach without Pro on the smallest phones: the last suggestion touched the message box. */
 @media (max-height:700px){html:not(.kb-coach) .coach-pro{padding-block:10px}html:not(.kb-coach) .coach-top{padding-top:var(--s2)}}
+/* The same screen under the iPhone SE's 20 pt status bar (Design, Dec 23): the line above only cleared the box with no status bar. */
+@media (max-height:700px){
+  html:not(.kb-coach) #screen:has(.coach-pro) .coach-top .presence{width:48px;height:48px}
+  html:not(.kb-coach) #screen:has(.coach-pro) .coach-top h1{margin-top:var(--s2)}
+  html:not(.kb-coach) #screen .coach-pro{margin-bottom:12px}}
