@@ -2,6 +2,7 @@
 
 ## Sately 1.1.0 with Sately Pro (Dec 22 2026), build 2612230116
 Lessons applied: L49, L54, L59, L63, L65, L68, L69, L70, L71, L72, L73, L74, K20, K26, K27, K31, K33
+Cost: about $0.54 (5.7 min x $0.095, list price; minutes from the build record on 2c1691f)
 - New prices: $12.99 a month, or $79.99 a year with 7 free days. The AI parts (meal photos, labels, described meals, Coach) are in Pro. Food search, barcodes, saved meals, shots, weight, reminders and safety help stay free.
 - The Pro page shows the offer first, with "Search foods instead" under the prices. You get a reminder about 2 days before the trial ends, and Sately tells you if your phone can't set it.
 - Today has its sky colors back, setup has its beach back, and the strip behind the clock is glass.
@@ -13,11 +14,13 @@ Lessons applied: L49, L54, L59, L63, L65, L68, L69, L70, L71, L72, L73, L74, K20
 
 ## Sately for Android, first signed bundle (Dec 20 2026), not for testers
 Lessons applied: L68
+Cost: about $0.99 (22.1 min x $0.045, list price; minutes from the build record on 93aa9b3)
 - The first Android app file, uploaded by hand to Google Play internal testing so subscriptions can be created. No tester gets it and it has no Pro yet.
 - Same code as the iPhone branch today, including the see-through strip behind the clock.
 
 ## Sately 1.1.0 second batch build (Dec 19 2026), build 2612200044
 Lessons applied: L61, L62, L63, L64
+Cost: about $2.21 (23.3 min x $0.095, list price; minutes from the build record on 776a4cd)
 - Describe a meal: its own box in the Log menu. You get an estimate marked "Not logged yet" and choose to log it.
 - Type a barcode by hand when the camera can't read it or isn't allowed.
 - Shot reminders follow your dose: the evening before, the day after and a monthly check, and a one-time note when you step up a dose.

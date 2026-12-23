@@ -12,3 +12,7 @@ Before each App Store submission, QA also checks by hand: the demo login in the 
 where the paywall and Restore are and that Apple Health is optional; brand drug names appear only as "works with",
 next to the not-affiliated line, and never in the name, subtitle or keywords; the age rating answers; and the App Privacy
 answers in App Store Connect match the privacy policy.
+
+`build-cost.test.mjs`: every Codemagic workflow prints what it cost, and RELEASES.md keeps it. `update.test.mjs`: the
+1.1.0 page (`store/listing-1.1.0.json`, `store/screenshots-1.1.0`) and the script that fills and sends it
+(`store/update-1.1.0.py`). Both block the gate.

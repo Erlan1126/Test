@@ -6,7 +6,7 @@
   "scripts": {
     "stubs": "node harness/stubs.mjs",
     "api": "node --test --test-concurrency=1 api/server.test.mjs",
-    "store": "node --test store/binary.test.mjs store/listing.test.mjs",
+    "store": "node --test store/binary.test.mjs store/build-cost.test.mjs store/update.test.mjs store/listing.test.mjs",
     "e2e": "playwright test",
     "gate": "node harness/gate.mjs"
   },
