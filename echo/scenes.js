@@ -22,13 +22,15 @@ const SCENES = (() => {
     if (hair === "short") { oval(g, -6, -11, 15, 12.5, -0.2); P(g, x => { x.moveTo(4, -23); x.quadraticCurveTo(17, -24, 18, -12); x.lineTo(4, -13); }); }
     if (hair === "hat") { P(g, x => { x.moveTo(-15, -13); x.lineTo(-13, -29); x.quadraticCurveTo(1, -35, 13, -28); x.lineTo(16, -12); }); g.save(); g.rotate(0.05); oval(g, 3, -12, 25, 3.4); g.restore(); oval(g, 9, 16, 9, 8); }
     if (hair === "tuft") { oval(g, -4, -9, 17, 14); P(g, x => { x.moveTo(-8, -20); x.quadraticCurveTo(-4, -31, 5, -30); x.quadraticCurveTo(2, -25, 6, -20); }); }
+    if (hair === "tails") { oval(g, -4, -8, 17, 14.5); L.limb(g, [[-15, -11, 3.6], [-22, -9, 6], [-25.5, 0, 6], [-25, 11, 4.2], [-28, 18, 1.4]]); }
   }
   // One person: s is their size, reach is where their hand meets the glass (or null).
   function body(g, o) {
     const s = o.s || 1, hs = o.hs || s, dx = o.dx || 0; g.save(); g.translate(dx, 0); g.scale(s, s); if (o.stoop) g.rotate(0.05);
-    P(g, x => { const w = o.wide || 0; x.moveTo(-31 - w, 8); x.bezierCurveTo(-27 - w, -30, -23 - w, -46, -26 - w, -70); x.bezierCurveTo(-29 - w, -92, -20 - w, -102, -6, -109); x.lineTo(-4, -130); x.lineTo(9, -130); x.lineTo(10, -109); x.bezierCurveTo(23 + w, -104, 29 + w, -94, 28 + w, -72); x.bezierCurveTo(25 + w, -48, 29 + w, -30, 35 + w, 8); });
+    P(g, x => { const w = o.wide || 0; x.moveTo(-31 - w, 8); x.bezierCurveTo(-27 - w, -30, -23 - w, -46, -26 - w, -70); x.bezierCurveTo(-29 - w, -92, -20 - w, -102, -6, -109); x.lineTo(-6, -120); x.lineTo(10, -120); x.lineTo(10, -109); x.bezierCurveTo(23 + w, -104, 29 + w, -94, 28 + w, -72); x.bezierCurveTo(25 + w, -48, 29 + w, -30, 35 + w, 8); });
     L.limb(g, [[-15, -98, 8], [-24, -82, 7], [-27, -58, 6], [-27, -30, 5.4], [-25, -6, 4.6]]); g.restore();
-    g.save(); g.translate(dx + (o.stoop ? 13 : 5) * s, -130 * s - 19 * hs + (o.stoop ? 6 : 0)); g.scale(hs, hs); if (o.stoop) g.rotate(0.12); head(g, o.hair); g.restore();
+    g.save(); g.translate(dx + (o.stoop ? 13 : 5) * s, -119.5 * s - 19 * hs + (o.stoop ? 6 : 0)); g.scale(hs, hs); if (o.stoop) g.rotate(0.12); head(g, o.hair); g.restore();
+    if (o.arm) L.limb(g, o.arm);
     if (o.reach) { const [hx, hy] = o.reach, sx = dx + 19 * s, sy = -96 * s, ex = mix(sx, hx, 0.66), ey = Math.max(sy, hy) + 15 * s; L.limb(g, [[sx, sy, 8.6 * s], [mix(sx, ex, 0.5), mix(sy, ey, 0.75), 7.4 * s], [ex, ey, 6.2 * s], [hx - 3.4, hy + 21, 4.8], [hx - 1, hy + 12, 4.1]]); L.limb(g, [[hx - 1, hy + 12, 4.4], [hx + 0.6, hy + 5, 4.4], [hx + 1.2, hy, 3.5]]); L.limb(g, [[hx - 2, hy + 11, 2.6], [hx - 6.6, hy + 6.4, 2]]); }
   }
   const REACH = [60.4, -108];
@@ -36,8 +38,7 @@ const SCENES = (() => {
     bun: [{ hair: "bun" }], short: [{ hair: "short", wide: 3 }], long: [{ hair: "long" }], curly: [{ hair: "curly" }], hat: [{ hair: "hat", wide: 5 }], elder: [{ s: 0.93, hair: "topbun", stoop: 1, wide: 4 }], child: [{ s: 0.62, hs: 0.86, hair: "tuft", dx: 14 }],
     twins: [{ s: 0.6, hs: 0.84, hair: "tuft", dx: -30, still: 1 }, { s: 0.62, hs: 0.86, hair: "bun", dx: 22 }], couple: [{ hair: "short", dx: -36, wide: 3, still: 1 }, { s: 0.94, hair: "long", dx: 14 }], parent: [{ s: 0.6, hs: 0.84, hair: "tuft", dx: -44, still: 1 }, { hair: "long", dx: 8 }],
     // The first four greet you each in their own way (see WELCOME).
-    mara: [{ hair: "bun", reach: [38, -66] }], son: [{ s: 0.6, hs: 0.84, hair: "tuft", reach: [30, -44] }], tomas: [{ hair: "short", wide: 5, dx: -8, reach: [36, -168] }], ines: [{ hair: "long", reach: [31, -80] }],
-    twinA: [{ s: 0.62, hs: 0.86, hair: "bun", reach: [40, -96] }], twinB: [{ s: 0.58, hs: 0.84, hair: "tuft", dx: 0, still: 1 }],
+    mara: [{ hair: "bun", wide: 8, still: 1 }], son: [{ s: 0.6, hs: 0.84, hair: "tuft", still: 1 }], tomas: [{ s: 0.97, hs: 1, hair: "short", wide: 11, still: 1, arm: [[12, -88, 13], [30, -92, 11.5], [47, -101, 9.4], [52, -122, 7.4], [48, -146, 5.6]] }], ines: [{ s: 0.96, hs: 0.97, hair: "", wide: -6, still: 1 }],
     group: [{ s: 0.95, hair: "curly", dx: -48, still: 1 }, { s: 1.04, hair: "short", dx: -12, wide: 3, still: 1 }, { s: 0.88, hair: "bun", dx: 20 }],
   };
   const BX = [-96, -196, 172, 204], cast = new Map();
@@ -45,31 +46,68 @@ const SCENES = (() => {
   // ---------- Welcomes: what each of the first people does when the light arrives ----------
   // Drawn live inside the window; x, y is the bottom left of the glass.
   const INK = "#43202F", folk = (g, kind, x, y, tilt = 0, col = INK) => { g.save(); g.translate(x, y); g.rotate(tilt); g.drawImage(personImg(kind, col, 3), BX[0], BX[1], BX[2], BX[3]); g.restore(); };
+  // Up close the people have sleeves and hands, a shade lighter than the rest of them.
+  const SLEEVE = "#5f2f3d", SKIN = "#9a5650";
+  const arm = (g, pts, col = SLEEVE) => { g.fillStyle = col; L.limb(g, pts); };
+  const fingers = (g, x, y, a, k = 1, col = SKIN) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k); g.fillStyle = col; oval(g, -1.6, 0, 5.4, 5.6); for (let i = 0; i < 4; i++) { g.beginPath(); L.box(g, -1, -6 + i * 3.1, 8.2 - Math.abs(i - 1.3) * 0.7, 2.6, 1.3); g.fill(); } g.restore(); };
+  const palm = (g, x, y, a, k = 1, col = INK) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(k, k); g.fillStyle = col; oval(g, 0, 0, 5, 5.6); for (const [u, l] of [[-0.42, 10.4], [-0.13, 12], [0.15, 11.6], [0.44, 9.8]]) L.limb(g, [[Math.sin(u) * 3.4, -Math.cos(u) * 3, 1.9], [Math.sin(u) * l, -Math.cos(u) * l, 1.6]]); L.limb(g, [[-3, 1.6, 2], [-8.4, -3.4, 1.6]]); g.restore(); };
+  // A child kneeling up on the window seat, looking out. The two of them differ only in their hair.
+  function twin(g, hair, x, y, tilt, up) {
+    g.save(); g.translate(x, y); g.rotate(tilt); g.fillStyle = INK;
+    L.limb(g, [[1, -26, 11], [5, -13, 9.4], [5, -6, 6.6]]); L.limb(g, [[5, -5.4, 5.6], [-10, -4.8, 4.8], [-20, -4.6, 4]]); L.limb(g, [[-19, -5, 4], [-24, -10, 3.6]]);
+    P(g, c => { c.moveTo(-15, -17); c.bezierCurveTo(-13, -34, -14, -46, -12, -56); c.bezierCurveTo(-10, -65, -5, -67, 0, -68); c.bezierCurveTo(8, -67, 13, -63, 14, -54); c.bezierCurveTo(14, -42, 14, -32, 18, -17); c.quadraticCurveTo(2, -11, -15, -17); });
+    g.fillRect(-5.4, -74, 12, 12); g.save(); g.translate(3, -86); g.scale(0.84, 0.84); head(g, hair); g.restore();
+    if (up != null) { L.limb(g, [[8, -58, 6.4], [20, -62, 5.6], [27, -76, 4.8], [28 + up * 3, -96, 3.8]]); palm(g, 28.4 + up * 4, -103, up * 0.24 + 0.08, 0.86); }
+    g.restore();
+  }
+  // The drawing Ines makes of you, stroke by stroke: hair, face, coat, legs, the raised arm and the lantern.
+  const SKETCH = [[[26, -15], [23, -19], [18, -19.5], [15.6, -16], [15.8, -12], [18, -9.4], [22, -9.6], [24.6, -12], [25, -15.4], [18, -16.6]], [[25.6, -15], [30, -13.4], [32, -9], [31.4, -5]], [[18, -8], [15.4, 0], [12, 11], [20, 12.6], [28.4, 11], [25, 0], [22.6, -8], [18, -8]], [[17, 12], [16, 21], [12.4, 21.6]], [[23.6, 12], [25, 21], [21.4, 21.8]], [[18, -5.6], [12.4, -7], [8.4, -13]], [[8.4, -13], [5, -9.6], [5, -2], [11.4, -2], [11.4, -9.6], [8.4, -13]]];
   const WELCOME = {
-    // Mara has the kettle on: a cup for you, and her son with the book they can read again.
+    // Mara has the kettle on: a cup for you, and her son with the book he can read again.
     1: { hero: "kneel", draw(g, x, y, t, k) {
-      folk(g, "mara", x + 80, y, 0.008 * Math.sin(t * 1.1) * k); folk(g, "son", x + 38, y, 0.012 * Math.sin(t * 0.9 + 1) * k, "#6a3440"); const cx = x + 112, cy = y - 68 + 0.6 * Math.sin(t * 1.1) * k;
-      g.fillStyle = g.strokeStyle = "#fff0cf"; g.beginPath(); L.box(g, cx - 1, cy - 9, 17, 15, 3); g.fill(); g.lineWidth = 2.4; g.beginPath(); g.arc(cx + 17, cy - 2, 4.4, -1.4, 1.4); g.stroke();
-      for (let i = 0; i < 3; i++) { const u = ((t * 0.38 + i / 3) % 1) * (k ? 1 : 0) + (k ? 0 : 0.35 + i * 0.1), px = cx + 4 + i * 4.4, py = cy - 12 - u * 34; g.strokeStyle = `rgba(255,250,232,${0.75 * Math.sin(u * Math.PI)})`; g.lineWidth = 2.2; g.lineCap = "round"; g.beginPath(); g.moveTo(px + Math.sin(u * 7 + i) * 3, py + 9); g.quadraticCurveTo(px + Math.sin(u * 7 + i + 1.2) * 5, py + 3, px + Math.sin(u * 7 + i + 2.2) * 3, py - 5); g.stroke(); }
-      const bx = x + 68, by = y - 44, f = 0.5 + 0.5 * Math.sin(t * 0.9) * k; P(g, c => { c.moveTo(bx - 15, by - 13); c.quadraticCurveTo(bx - 7, by - 17, bx, by - 11); c.quadraticCurveTo(bx + 8, by - 17, bx + 16, by - 13); c.lineTo(bx + 16, by + 7); c.quadraticCurveTo(bx + 8, by + 3, bx, by + 9); c.quadraticCurveTo(bx - 7, by + 3, bx - 15, by + 7); });
+      const br = Math.sin(t * 1.1) * k, mx = x + 72; folk(g, "mara", mx, y, 0.006 * br);
+      // Her shawl, with its fringe.
+      g.fillStyle = "#8a4249"; P(g, c => { c.moveTo(mx - 9, y - 117); c.bezierCurveTo(mx - 30, y - 110, mx - 38, y - 92, mx - 38, y - 66); c.lineTo(mx - 4, y - 42); c.lineTo(mx + 34, y - 68); c.bezierCurveTo(mx + 34, y - 94, mx + 26, y - 110, mx + 13, y - 117); c.quadraticCurveTo(mx + 2, y - 108, mx - 9, y - 117); });
+      g.strokeStyle = "#8a4249"; g.lineWidth = 1.5; g.lineCap = "round"; g.beginPath(); for (let i = 0; i <= 14; i++) { const u = i / 14, fx = u < 0.5 ? mix(mx - 37, mx - 4, u * 2) : mix(mx - 4, mx + 33, u * 2 - 1), fy = u < 0.5 ? mix(y - 67, y - 43, u * 2) : mix(y - 43, y - 69, u * 2 - 1); g.moveTo(fx, fy); g.lineTo(fx + 0.6 * Math.sin(t * 1.3 + i) * k, fy + 7); } g.stroke();
+      // The cup: her fingers through the handle, the other hand under it.
+      const cx = mx + 27, cy = y - 72 + 0.6 * br; arm(g, [[mx + 14, y - 74, 8], [mx + 8, y - 56, 7.4], [mx + 20, cy + 14, 5.4], [cx + 5, cy + 11, 4]]);
+      g.fillStyle = g.strokeStyle = "#fff3d8"; g.lineWidth = 2.6; g.beginPath(); g.arc(cx - 1, cy - 1, 5, 1.5, 4.8); g.stroke(); P(g, c => { c.moveTo(cx - 1, cy - 10); c.lineTo(cx + 18, cy - 10); c.quadraticCurveTo(cx + 18, cy + 8, cx + 11, cy + 8); c.lineTo(cx + 6, cy + 8); c.quadraticCurveTo(cx - 1, cy + 8, cx - 1, cy - 10); }); g.fillStyle = "#c98a5a"; oval(g, cx + 8.5, cy - 9.8, 8.4, 1.5);
+      fingers(g, cx - 2.4, cy, 0.06, 0.86); g.save(); g.translate(cx + 8.4, cy + 9.4); g.rotate(-Math.PI / 2 + 0.15); g.scale(0.8, 0.8); g.fillStyle = SKIN; for (let i = 0; i < 4; i++) { g.beginPath(); L.box(g, -2, -6.4 + i * 3.2, 5.4, 2.7, 1.3); g.fill(); } g.restore();
+      for (let i = 0; i < 3; i++) { const u = k ? (t * 0.38 + i / 3) % 1 : 0.35 + i * 0.1, px = cx + 4 + i * 4.4, py = cy - 14 - u * 34; g.strokeStyle = `rgba(255,250,232,${0.75 * Math.sin(u * Math.PI)})`; g.lineWidth = 2.2; g.beginPath(); g.moveTo(px + Math.sin(u * 7 + i) * 3, py + 9); g.quadraticCurveTo(px + Math.sin(u * 7 + i + 1.2) * 5, py + 3, px + Math.sin(u * 7 + i + 2.2) * 3, py - 5); g.stroke(); }
+      // Her son, and the book held open in both hands.
+      folk(g, "son", x + 40, y, 0.012 * Math.sin(t * 0.9 + 1) * k, "#6a3440"); const bx = x + 66, by = y - 40, f = 0.5 + 0.5 * Math.sin(t * 0.9) * k; arm(g, [[x + 45, y - 54, 5.4], [x + 42, y - 38, 5], [bx - 13, by + 5, 3.8]], "#824651");
+      g.fillStyle = "#b85a40"; P(g, c => { c.moveTo(bx - 16, by - 13); c.quadraticCurveTo(bx - 8, by - 17, bx, by - 11); c.quadraticCurveTo(bx + 8, by - 17, bx + 16, by - 13); c.lineTo(bx + 16, by + 7); c.quadraticCurveTo(bx + 8, by + 3, bx, by + 9); c.quadraticCurveTo(bx - 8, by + 3, bx - 16, by + 7); });
       g.fillStyle = "#ffe9bd"; P(g, c => { c.moveTo(bx - 13, by - 12); c.quadraticCurveTo(bx - 6, by - 15, bx - 0.8, by - 9.6); c.lineTo(bx - 0.8, by + 6); c.quadraticCurveTo(bx - 7, by + 1, bx - 13, by + 4.6); }); P(g, c => { c.moveTo(bx + 0.8, by - 9.6); c.quadraticCurveTo(bx + 7, by - 15, bx + 14, by - 12); c.lineTo(bx + 14, by + 4.6); c.quadraticCurveTo(bx + 8, by + 1, bx + 0.8, by + 6); });
-      g.fillStyle = "rgba(255,248,224,.9)"; P(g, c => { c.moveTo(bx + 0.8, by - 9.6); c.quadraticCurveTo(bx + 6 * f, by - 16 - 3 * (1 - f), bx + 13 * f, by - 13 - 4 * (1 - f)); c.lineTo(bx + 13 * f, by + 3.6 - 4 * (1 - f)); c.quadraticCurveTo(bx + 6 * f, by, bx + 0.8, by + 6); }); } },
+      g.fillStyle = "rgba(255,248,224,.9)"; P(g, c => { c.moveTo(bx + 0.8, by - 9.6); c.quadraticCurveTo(bx + 6 * f, by - 16 - 3 * (1 - f), bx + 13 * f, by - 13 - 4 * (1 - f)); c.lineTo(bx + 13 * f, by + 3.6 - 4 * (1 - f)); c.quadraticCurveTo(bx + 6 * f, by, bx + 0.8, by + 6); });
+      fingers(g, bx - 15, by + 4, 0.1, 0.62, "#b06a5c"); fingers(g, bx + 15.6, by + 4, Math.PI - 0.1, 0.62, "#b06a5c"); } },
     // Old Tomas takes his hat off to you, swaying to the late show on the radio. You sit and listen.
     2: { hero: "sit", bare: 1, draw(g, x, y, t, k) {
-      const sw = Math.sin(t * 2.1) * 0.035 * k; folk(g, "tomas", x + 100, y + 2, sw); g.save(); g.translate(x + 100, y + 2); g.rotate(sw); g.translate(38, -170); g.rotate(0.35 + Math.sin(t * 2.1 + 0.5) * 0.12 * k); g.fillStyle = INK; P(g, c => { c.moveTo(-15, -3); c.lineTo(-13, -19); c.quadraticCurveTo(0, -25, 13, -18); c.lineTo(15, -3); }); oval(g, 0, -2, 25, 3.6); g.restore();
-      const rx = x + 8, ry = y - 37; g.fillStyle = "#5a2c3a"; g.beginPath(); L.box(g, rx, ry, 56, 37, 6); g.fill(); g.strokeStyle = "#5a2c3a"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(rx + 46, ry); g.lineTo(rx + 57, ry - 28); g.stroke(); g.fillStyle = "rgba(255,206,140,.3)"; for (let i = 0; i < 5; i++) g.fillRect(rx + 6, ry + 8 + i * 4.6, 22, 1.8);
+      const sw = Math.sin(t * 2.1) * 0.03 * k; folk(g, "tomas", x + 84, y + 3, sw); g.save(); g.translate(x + 84, y + 3); g.rotate(sw); g.save(); g.translate(47, -152); g.rotate(0.3 + Math.sin(t * 2.1 + 0.5) * 0.12 * k); g.fillStyle = INK; P(g, c => { c.moveTo(-15, -3); c.lineTo(-13, -19); c.quadraticCurveTo(0, -25, 13, -18); c.lineTo(15, -3); }); g.fillStyle = "#a8503f"; g.fillRect(-14.6, -8, 29.2, 4.6); g.fillStyle = INK; oval(g, 0, -2, 25, 3.6); fingers(g, 1, 2, -Math.PI / 2, 0.8); g.restore();
+      // His grey beard and moustache.
+      g.save(); g.translate(4.8, -135); g.fillStyle = "#b08a7c"; P(g, c => { c.moveTo(-3, 5); c.bezierCurveTo(-5, 22, 3, 35, 12, 33); c.bezierCurveTo(20, 30, 22, 17, 19, 9.6); c.bezierCurveTo(14, 7.4, 8, 12, 3, 9); c.quadraticCurveTo(-1, 6, -3, 5); }); L.limb(g, [[11, 9.6, 2.4], [17, 7.6, 3], [22.6, 11, 1.2]]); g.restore();
+      // The fold of the sleeve at the shoulder and the elbow.
+      g.strokeStyle = "rgba(190,110,90,.4)"; g.lineWidth = 1.4; g.lineCap = "round"; g.beginPath(); g.moveTo(14, -78); g.quadraticCurveTo(26, -80, 36, -86); g.moveTo(43, -99); g.quadraticCurveTo(49, -103, 57, -103); g.stroke(); g.restore();
+      const rx = x + 8, ry = y - 37; g.fillStyle = "#6d3542"; g.beginPath(); L.box(g, rx, ry, 56, 37, 6); g.fill(); g.strokeStyle = "#6d3542"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(rx + 8, ry); g.lineTo(rx + 2, ry - 30); g.stroke(); g.fillStyle = "rgba(255,206,140,.3)"; for (let i = 0; i < 5; i++) g.fillRect(rx + 6, ry + 8 + i * 4.6, 22, 1.8);
       const b = 0.75 + 0.25 * Math.sin(t * 4.2) * k; shine(g, rx + 42, ry + 13, 20, "255,226,150", 0.8 * b); g.fillStyle = "#ffefc0"; g.beginPath(); L.box(g, rx + 33, ry + 8, 18, 9, 2); g.fill(); g.fillStyle = "#c9503c"; g.fillRect(rx + 41 + 3 * Math.sin(t * 0.3) * k, ry + 8, 1.4, 9); g.fillStyle = "#e0a070"; oval(g, rx + 37, ry + 26, 3.2, 3.2); oval(g, rx + 47, ry + 26, 3.2, 3.2);
       g.lineCap = "round"; for (let i = 0; i < 3; i++) { const u = k ? (t * 0.55 + i / 3) % 1 : 0.3 + i * 0.22; g.strokeStyle = `rgba(150,62,50,${0.55 * Math.sin(u * Math.PI)})`; g.lineWidth = 2; g.beginPath(); g.arc(rx + 18, ry - 2, 12 + u * 40, -2.2, -0.95); g.stroke(); } } },
     // Ines is drawing you, so hold still.
     3: { hero: "kneel", bare: 1, draw(g, x, y, t, k) {
-      folk(g, "ines", x + 58, y, 0.006 * Math.sin(t * 0.9) * k); g.save(); g.translate(x + 90, y - 78); g.rotate(-0.2); g.fillStyle = INK; g.fillRect(-4, -31, 40, 53); g.fillStyle = "#fff0cc"; g.fillRect(-1, -28, 34, 47); g.beginPath(); g.rect(-1, -28, 34, 47); g.clip();
-      // The sketch: you, with the lantern up, one stroke at a time.
-      const pts = [[25, 14], [23, 4], [25, -5], [21, -8], [21, -14], [17, -14], [16, -8], [18, -5], [11, -11], [8, -18], [5, -14], [8, -10], [15, -1], [11, 8], [8, 14], [25, 14]], u = k ? Math.min(1, (t % 9) / 6) : 1, n = u * (pts.length - 1); g.strokeStyle = "#a2503f"; g.lineWidth = 1.5; g.lineJoin = g.lineCap = "round"; g.beginPath(); g.moveTo(...pts[0]); let at = pts[0]; for (let i = 1; i < pts.length && i - 1 < n; i++) { const f = Math.min(1, n - i + 1); at = [mix(pts[i - 1][0], pts[i][0], f), mix(pts[i - 1][1], pts[i][1], f)]; g.lineTo(...at); } g.stroke(); g.restore();
-      g.save(); g.translate(x + 90, y - 78); g.rotate(-0.2); const a = u < 1 ? at : [2, 24]; g.strokeStyle = "#e07a48"; g.lineWidth = 2.6; g.lineCap = "round"; g.beginPath(); g.moveTo(...a); g.lineTo(a[0] - 10, a[1] + 13); g.stroke(); g.fillStyle = INK; oval(g, a[0] - 8, a[1] + 11, 4.6, 4); g.restore(); } },
-    // The twins: one is up on her toes at the glass, the other still isn’t sure and looks out from behind the curtain.
+      const ix = x + 52; folk(g, "ines", ix, y, 0.006 * Math.sin(t * 0.9) * k); const board = f => { g.save(); g.translate(x + 82, y - 80); g.rotate(-0.16); f(); g.restore(); }, T = k ? (t + 4) % 22 : 21, n = Math.min(1, T / 7) * SKETCH.reduce((a, q) => a + q.length - 1, 0); let at = null;
+      // Long hair down her back, and the bow of her apron.
+      g.save(); g.translate(ix + 4.8, y - 133); g.fillStyle = "#86434a"; P(g, c => { c.moveTo(9, -20); c.bezierCurveTo(-6, -32, -26, -22, -25, 2); c.bezierCurveTo(-24, 22, -33, 40, -27, 60 + Math.sin(t * 0.9) * k); c.bezierCurveTo(-17, 64, -8, 54, -8, 36); c.bezierCurveTo(-8, 22, -1, 10, -2, 0); c.bezierCurveTo(-1, -8, 6, -12, 9, -20); }); g.strokeStyle = "rgba(255,190,140,.28)"; g.lineWidth = 1.2; g.lineCap = "round"; g.beginPath(); g.moveTo(-4, -18); g.bezierCurveTo(-18, -8, -14, 20, -22, 44); g.moveTo(0, -14); g.bezierCurveTo(-10, -4, -7, 20, -15, 48); g.stroke(); g.restore();
+      arm(g, [[ix + 14, y - 84, 7], [ix + 12, y - 62, 6.4], [x + 80, y - 56, 4.6]]);
+      board(() => { g.fillStyle = "#7d4044"; g.fillRect(-4, -32, 43, 62); g.fillStyle = "#fff3d6"; g.fillRect(-1, -29, 37, 56); g.fillStyle = "#c98a5a"; g.fillRect(10, -34, 15, 5);
+        if (n >= SKETCH.reduce((a, q) => a + q.length - 1, 0)) { shine(g, 8.2, -5, 15, "255,176,80", 0.8); g.fillStyle = "#f7ae50"; g.fillRect(5.4, -9, 5.6, 6.6); g.fillStyle = "rgba(240,140,70,.75)"; P(g, c => { c.moveTo(17.6, -9); c.lineTo(23, -9); c.lineTo(23.4, -5.6); c.lineTo(17, -5.6); }); }
+        g.strokeStyle = "#7a3038"; g.lineWidth = 1.5; g.lineJoin = g.lineCap = "round"; let left = n; g.beginPath(); for (const q of SKETCH) { if (left <= 0) break; g.moveTo(...q[0]); for (let i = 1; i < q.length && left > 0; i++, left--) { const f = Math.min(1, left); at = [mix(q[i - 1][0], q[i][0], f), mix(q[i - 1][1], q[i][1], f)]; g.lineTo(...at); } } g.stroke(); });
+      // One hand holds the board, the other draws, then rests with the pencil on its edge.
+      fingers(g, x + 80, y - 56, -0.16, 0.86);
+      board(() => { const done = ease((T - 7) / 0.8) * (1 - ease((T - 21.2) / 0.8)), a = [mix(at ? at[0] : 26, 4, done), mix(at ? at[1] : -15, 25, done)]; g.strokeStyle = "#e07a48"; g.lineWidth = 2.6; g.lineCap = "round"; g.beginPath(); g.moveTo(...a); g.lineTo(a[0] - 8, a[1] + 14); g.stroke(); if (done < 0.98) { g.globalAlpha = 1 - done; fingers(g, a[0] - 8, a[1] + 12, -0.9, 0.74); g.globalAlpha = 1; } }); } },
+    // The twins, up on the window seat: one waves, the other stays a little behind.
     4: { hero: "kneel", bare: 1, draw(g, x, y, t, k) {
-      const hop = Math.abs(Math.sin(t * 3.4)) * 5 * k * (Math.sin(t * 0.7) > -0.2 ? 1 : 0), peek = 0.5 + 0.5 * Math.sin(t * 0.8) * k; g.fillStyle = "#7d4044"; g.fillRect(x + 58, y - 22, 66, 5); g.fillRect(x + 64, y - 18, 5, 20); g.fillRect(x + 113, y - 18, 5, 20);
-      folk(g, "twinA", x + 90, y - 20 - hop); g.save(); g.beginPath(); g.rect(x + 26, y - 260, 200, 262); g.clip(); folk(g, "twinB", x + 12 + ease(peek) * 24, y, -0.05 + 0.1 * ease(peek)); g.restore();
+      const hop = Math.abs(Math.sin(t * 3.4)) * 4 * k * (Math.sin(t * 0.7) > -0.2 ? 1 : 0), shy = ease(0.5 + 0.5 * Math.sin(t * 0.8) * k); g.fillStyle = "#9b4f45"; g.beginPath(); L.box(g, x + 12, y - 23, 112, 9, 4); g.fill(); g.fillStyle = "#7d4044"; g.fillRect(x + 15, y - 15, 106, 17);
+      twin(g, "tuft", x + 40 + shy * 3, y - 22, -0.05 + shy * 0.07); twin(g, "tails", x + 93, y - 22 - hop, 0.02, Math.sin(t * 6.2) * k);
+      // The quiet one holds on to her sleeve.
+      arm(g, [[x + 46 + shy * 3, y - 78, 5], [x + 57, y - 66, 4.8], [x + 77, y - 66 - hop * 0.6, 3.8]]); fingers(g, x + 80, y - 66 - hop * 0.6, -0.1, 0.66);
       // Their paper stars, turning on threads.
       for (let i = 0; i < 5; i++) { const sx = x + 44 + i * 33, l = 62 + ((i * 37) % 28), a = Math.sin(t * 0.8 + i * 1.7) * 0.12 * k; g.save(); g.translate(sx, y - 286); g.rotate(a); g.strokeStyle = "rgba(150,70,54,.5)"; g.lineWidth = 0.9; g.beginPath(); g.moveTo(0, 46); g.lineTo(0, l); g.stroke(); g.translate(0, l + 7); g.scale(k ? 0.55 + 0.45 * Math.abs(Math.cos(t * 0.6 + i)) : 1, 1); g.fillStyle = i % 2 ? "#fff3cf" : "#e2794a"; g.beginPath(); for (let q = 0; q < 10; q++) { const r = q % 2 ? 3.4 : 8, b = q * Math.PI / 5 - Math.PI / 2; g.lineTo(Math.cos(b) * r, Math.sin(b) * r); } g.fill(); g.restore(); } } },
   };
@@ -95,7 +133,7 @@ const SCENES = (() => {
   // "Mara’s window is dark." / "The twins are still in the dark."
   const dark = (n, still) => { const who = stagePerson(n)[0]; return isGroup(who) ? `${stageWaiting(n).replace(/ waiting$/, "")} ${still ? "still " : ""}in the dark.` : `${own(who)} window is ${still ? "still " : ""}dark.`; };
   const them = n => { const [who, line] = stagePerson(n), a = /\b(she|her)\b/i.exec(line), b = /\b(he|his|him)\b/i.exec(line); return isGroup(who) ? "them" : a && (!b || a.index < b.index) ? "her" : b ? "him" : "them"; };
-  const home = n => { const who = stagePerson(n)[0]; return isGroup(who) ? `${tie(who)} can see again.` : `${tie(who)} is home.`; };
+  const home = n => { const who = stagePerson(n)[0]; return isGroup(who) ? `${tie(who)} ${/^Everyone/.test(who) ? "is" : "are"} home.` : `${tie(who)} is home.`; };
   const says = n => n && STAGE_SAYS[n - 1] ? `“${STAGE_SAYS[n - 1]}”` : stagePerson(n)[1];
   const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"], count = k => `${NUM[k] || k} lantern${k === 1 ? "" : "s"}, one night`;
 
@@ -170,7 +208,7 @@ const SCENES = (() => {
   function drawWindow(x, W, H, o) {
     const { k, w } = fit(W, H), q = Math.min(3, (x.getTransform().a || 1) * k), S = scene(x.canvas, ["window", Math.round(w), o.n, o.won, q.toFixed(2)].join(), () => windowSet(w, o.n, o.won, q)), t = o.t || 0; x.save(); x.scale(k, k); put(x, S.b, w);
     const act = o.won && WELCOME[o.n]; if (act) { x.save(); x.beginPath(); x.rect(S.wx, WY + 46, WW, WH - 46); x.clip(); act.draw(x, S.wx, WY + WH, t, o.calm ? 0 : 1); x.restore(); }
-    if (o.won) { const mode = act ? act.hero : "kneel", sit = mode === "sit", z = 2.45, c = S.wx + WW - (sit ? 22 : 16), y = WY + WH + 2, hy = y - (sit ? 3.4 : 15.4) * z, now = performance.now() / 1000; if (!S.me) S.me = HERO.make(); HERO.step(S.me, S.was ? now - S.was : 0, { mode, t, wind: 0.5, calm: o.calm }); S.was = now; const [gx, gy] = HERO.place(S.me, c, hy, z, 0, true).lamp, br = o.calm ? 1 : 0.95 + 0.05 * Math.sin(t * 1.7); shine(x, gx, gy, 210, "255,196,120", 0.55 * br); shine(x, gx, gy, 60, "255,236,190", 0.5 * br);
+    if (o.won) { const mode = act ? act.hero : "kneel", sit = mode === "sit", z = 2.45, c = S.wx + WW - (sit ? 42 : 16), y = WY + WH + 2, hy = y - (sit ? 3.4 : 15.4) * z, now = performance.now() / 1000; if (!S.me) S.me = HERO.make(); HERO.step(S.me, S.was ? now - S.was : 0, { mode, t, wind: 0.5, calm: o.calm }); S.was = now; const [gx, gy] = HERO.place(S.me, c, hy, z, 0, true).lamp, br = o.calm ? 1 : 0.95 + 0.05 * Math.sin(t * 1.7); shine(x, gx, gy, 210, "255,196,120", 0.55 * br); shine(x, gx, gy, 60, "255,236,190", 0.5 * br);
       HERO.draw(x, S.me, c, hy, z, 0, true, { tail: 1 }); }
     put(x, S.front, w); x.restore();
   }

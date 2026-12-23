@@ -52,6 +52,8 @@ const HERO = (() => {
     const want = { ...base, ...WANT[o.mode]({ t: o.t || 0, vx: Math.abs(vx), vy, angle: o.angle || 0, rot, reel: o.reel, ph: S.ph, air: S.air, calm: o.calm }) };
     if (!S.p) { S.p = { ...want, hemF: 0.2, hemB: -0.35, lamp: 0 }; for (const k in S.p) S.v[k] = 0; }
     const landed = o.mode === "run" && (S.mode === "fly" || S.mode === "swing"); const fall = Math.max(clamp(-(S.vy || 0), 0, 26), clamp(-vy, 0, 26)); if (landed) { S.v.dy = 60 + 9.5 * fall; S.v.lean += 1.6 + fall * 0.12; S.v.lamp += 3 + fall * 0.25; S.v.look += fall * 0.12; } S.vy = vy; S.mode = o.mode;
+    if (o.mode === "swing" && S.was !== "swing") { S.p.gx = mix(S.p.gx, want.gx, 0.9); S.p.gy = mix(S.p.gy, want.gy, 0.9); S.v.gx = S.v.gy = 0; }   // the catch: the arm is up at once, never across her face
+    S.was = o.mode;
     if (o.mode === "swing") { S.p.open = 0; S.v.open = 0; }   // a hand on the line is a closed hand, from the first moment
     // The air: gravity and the wind of moving, as seen from the tilted body.
     const wx = -vx * 0.05, wy = 1 + vy * 0.03, an = Math.atan2(wx, Math.max(0.12, wy)), air = an + rot, gust = o.calm ? 0 : Math.sin(S.t * 2.1) * 0.05 + Math.sin(S.t * 5.3) * 0.02 + Math.sin(S.t * 13) * 0.045 * clamp(Math.hypot(vx, vy) / 20);
