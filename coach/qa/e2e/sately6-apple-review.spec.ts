@@ -309,6 +309,8 @@ test("meal ideas and a meal result show sources for their advice", async ({ app:
   await expect(tip.getByRole("link", { name: /^source/i })).toHaveAttribute("href", /^https:/);
   expect(SOURCES.map((x) => x.url), "on the checked list").toContain(await tip.getByRole("link", { name: /^source/i }).getAttribute("href"));
   await tip.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  expect((await layoutIssues(page)).filter((i) => i.rule === "tap-target" || i.rule === "overlap"), "the source link is easy to tap").toEqual([]);
+  await tip.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await shot(page, "iphone-9-today-tip");
 });
 
