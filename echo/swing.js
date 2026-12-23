@@ -289,7 +289,7 @@ function swingHold(down) {
 function runnerTutStep() {
   const R = run;
   R.tut++; R.slow = 1; R.tutText = "";
-  if (R.tut > 3) { R.tut = 0; const s = runSave(); s.tutDone = true; persist(); runMsg("That’s all of it", "The ringed lantern is always the one you’ll grab.", 2.6, true); }
+  if (R.tut > 3) { R.tut = 0; const s = runSave(); s.tutDone = true; persist(); runMsg("Keep going", "Holding also pulls you up the line. Catch the sparks on your way.", 3.2, true); }
 }
 // The Flow bar lives in the page (not the canvas), touched only when it changes.
 const flowEls = {};
@@ -324,6 +324,7 @@ function swingDash() {
 }
 // Keep the old swipe entry point harmless.
 
+const WIRE_WHY = "The live wire caught you";
 function swingHit(R, why) { R.hurtT = R.t;
   if (R.inv > 0 || R.attract || R.cleared || R.over) { if (R.attract) R.inv = 1; return; }
   // Free swing: nothing can hurt you. A bump still shows, so you learn what to avoid.
@@ -517,7 +518,7 @@ function runnerUpdate(dt) {
   R.boosts = R.boosts.filter(b => b.x > R.px - 60 && (!b.got || b.t < 0.6)); R.winds = R.winds.filter(w => w.x1 > R.px - 60); R.ringT = Math.max(0, R.ringT - dt);
   // Hazards: live wires and drones.
   for (const z of R.haz) {
-    if (z.kind === "wire") { if (R.px > z.x0 && R.px < z.x1 && R.py < z.y + 0.4 && R.py + 1.7 > z.y && !comet) { z.hit = true; swingHit(R, "Zap!"); }
+    if (z.kind === "wire") { if (R.px > z.x0 && R.px < z.x1 && R.py < z.y + 0.4 && R.py + 1.7 > z.y && !comet) { z.hit = true; swingHit(R, WIRE_WHY); }
       /* Skim a live wire without touching it (just over, or just under): a close call once you're past. */
       else if (R.px > z.x0 && R.px < z.x1 && ((R.py >= z.y + 0.4 && R.py < z.y + 1.5) || (R.py + 1.7 <= z.y && R.py + 1.7 > z.y - 1.1))) z.skim = true;
       /* Paid out once you're past the wire, and only if it never touched you. */

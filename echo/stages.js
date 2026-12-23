@@ -231,7 +231,7 @@ function stageFail() {
 const FAIL_TIPS = {
   "The dark caught you!": "Keep moving. Let go as you swing up, and tap in the air for one more push.",
   "Drone!": "The night birds keep to their path. Wait for one to pass, or swing above it.",
-  "Zap!": "Live wires spark between the rooftops. Let go a little later to fly over them.",
+  [WIRE_WHY]: "Live wires spark between the rooftops. Let go a little later to fly over them.",
   "Keep off the street!": "Grab the next ringed lantern before you fall too low.",
   "": "Grab each lantern early, and let go as you swing up.",
 };
@@ -406,12 +406,12 @@ function playOpening(done) {
   if (!el.hidden) return;   // already playing (a second Play press)
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   el.hidden = false; go.hidden = true; let t0 = performance.now(), ended = false, lastCap = -1;
-  const caps = ["Every night, the city glowed.", "Then the Hush came, and put out every light.", "Every light but one.", SCENES.dark(1)];
+  const caps = ["Every night, the city glowed.", "Then the Hush came, and put out every light.", "Every light but one.", "Mara can see it from her window."];
   const finish = () => { if (ended) return; ended = true; el.hidden = true; save.opening = 1; persist(); done(); };
   skip.onclick = e => { e.stopPropagation(); finish(); };
   go.onclick = e => { e.stopPropagation(); audio(); finish(); };
   // The home screen's own city: it glows, the cold sweeps across it, and one light comes back.
-  go.textContent = `Bring it to ${SCENES.them(1)}`;
+  go.textContent = "Swing out";
   SCENES.live(c, (x, W, H) => {
     const t = (performance.now() - t0) / 1000, w = W * 852 / H, at = t < 2.6 ? 0 : t < 5.6 ? 1 : t < 8 ? 2 : 3, k = LOOK.ease((t - 2.8) / 2.6);
     if (at !== lastCap) { const first = lastCap < 0; lastCap = at; cap.classList.add("out"); setTimeout(() => { cap.textContent = caps[at]; cap.classList.remove("out"); }, first ? 0 : 350); if (at === 3) setTimeout(() => { go.hidden = false; }, 700); }

@@ -100,13 +100,6 @@ const SW2D = (() => {
     }
     const warmAt = x => smooth((seam + 60 - x) / 120);   // 0 cold, 1 warm, at a place on the screen
 
-    // ---------- Their window, far ahead: one dark window with light on its edges, closer as you go ----------
-    if (R.stageLen && !R.cleared && !R.attract && typeof stagePerson === "function") {
-      const left = R.stageLen - R.px, fade = clamp((left - 30) / 40);
-      if (fade > 0) { const bx = W * 0.5 + W * 0.4 * Math.min(1, left / Math.max(120, R.stageLen * 0.6)), by = H * 0.6, pulse = calm ? 0.8 : 0.72 + 0.28 * Math.sin(t * 2.2); ctx.globalAlpha = fade; shine(ctx, bx, by, 34, "255,214,150", 0.55 * pulse); ctx.fillStyle = "#081429"; ctx.fillRect(bx - 5, by - 7, 10, 14); ctx.strokeStyle = `rgba(255,224,170,${0.6 + 0.4 * pulse})`; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 5, by - 7, 10, 14);
-        ctx.font = L.font(13); ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,236,208,.9)"; const nm = stagePerson(R.stageInfo.n)[0], hw = ctx.measureText(nm).width / 2; ctx.fillText(nm, Math.min(bx, W - hw - 10), by + 24); ctx.globalAlpha = 1; }
-    }
-
     // ---------- The street, or the harbour ----------
     const water = !!runnerTheme(R.px).water, gy = Y(R.tide || 0);
     if (gy < H) { const g = L.lg(ctx, seam - 90, 0, seam + 90, 0, water ? [[0, "#5a3550"], [1, "#14304e"]] : [[0, "#241229"], [1, "#081429"]]); ctx.fillStyle = g; ctx.fillRect(0, gy, W, H - gy + 1);
@@ -166,9 +159,22 @@ const SW2D = (() => {
       if (R.fizzle > 0) { ctx.globalAlpha = Math.min(1, R.fizzle * 3); ctx.strokeStyle = "#F0907A"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ax, ay, (1.6 - R.fizzle * 0.5) * s, 0, 7); ctx.stroke(); ctx.fillStyle = "#FFD9CB"; ctx.textAlign = "center"; ctx.font = L.font(15, 500); ctx.fillText(R.aimWhy === "below" ? "Below you" : "Too far", clamp(ax, 40, W - 40), ay - 1.9 * s); ctx.globalAlpha = 1; }
     }
 
+    // ---------- Their window, far ahead: one dark window with light on its edges, closer as you go. In front of the roofs, so none of them cuts the name ----------
+    if (R.stageLen && !R.cleared && !R.attract && typeof stagePerson === "function") {
+      const left = R.stageLen - R.px, fade = clamp((left - 30) / 40);
+      if (fade > 0) { const bx = W * 0.5 + W * 0.4 * Math.min(1, left / Math.max(120, R.stageLen * 0.6)), by = H * 0.6, pulse = calm ? 0.8 : 0.72 + 0.28 * Math.sin(t * 2.2); ctx.globalAlpha = fade; shine(ctx, bx, by, 34, "255,214,150", 0.55 * pulse); ctx.fillStyle = "#081429"; ctx.fillRect(bx - 5, by - 7, 10, 14); ctx.strokeStyle = `rgba(255,224,170,${0.6 + 0.4 * pulse})`; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 5, by - 7, 10, 14);
+        ctx.font = L.font(13); ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,236,208,.9)"; const nm = stagePerson(R.stageInfo.n)[0], hw = ctx.measureText(nm).width / 2; ctx.fillText(nm, Math.min(bx, W - hw - 10), by + 24); ctx.globalAlpha = 1; }
+    }
+
     // ---------- Dangers: a bare live wire, a prowling lamp-eater ----------
     for (const z of R.haz) {
-      if (z.kind === "wire") { const a = X(z.x0), b = X(z.x1), y = Y(z.y); if (b < 0 || a > W) continue; ctx.strokeStyle = "#F0907A"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(a, y); const n = Math.max(4, Math.round((b - a) / 11)); for (let i = 1; i < n; i++) ctx.lineTo(a + (b - a) * i / n, y + (seeded(Math.floor(t * 12) * 7 + i)() - 0.5) * 9); ctx.lineTo(b, y); ctx.stroke(); shine(ctx, (a + b) / 2, y, (b - a) * 0.6, "240,120,96", 0.4); for (const e of [a, b]) { ctx.fillStyle = "#081429"; ctx.fillRect(e - 2, y - 6, 4, 14); } }
+      if (z.kind === "wire") {
+        // Ice white over a dark edge: the one cold, bright line in the picture, so it reads on the sunset and on the night.
+        const a = X(z.x0), b = X(z.x1), y = Y(z.y); if (b < 0 || a > W) continue; const n = Math.max(4, Math.round((b - a) / 11)), hit = R.lastWhy === WIRE_WHY && t - (R.hurtT || -9) < 0.5;
+        ctx.beginPath(); ctx.moveTo(a, y); for (let i = 1; i < n; i++) ctx.lineTo(a + (b - a) * i / n, y + (seeded(Math.floor((calm ? 3 : 12) * t) * 7 + i)() - 0.5) * 10); ctx.lineTo(b, y);
+        ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(10,14,38,.7)"; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = "#9FDBFF"; ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 1.5; ctx.stroke();
+        for (const e of [a, b]) { ctx.fillStyle = "#081429"; ctx.fillRect(e - 2.5, y - 8, 5, 22); shine(ctx, e, y, hit ? 46 : 26, "170,222,255", 0.9); ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(e, y, 2.6, 0, 7); ctx.fill(); }
+      }
       else if (!z.dead) { const x = X(z.x), y = Y((z.y ?? z.y0) + 0.9); if (x < -40 || x > W + 40) continue; const f = Math.sin(t * 14) * 0.35, w = 1.35 * s; shine(ctx, x, y, 1.7 * s, "240,110,90", 0.55); ctx.fillStyle = "#050c1c"; ctx.beginPath(); ctx.ellipse(x, y, 0.42 * s, 0.5 * s, 0, 0, 7); for (const d of [-1, 1]) { ctx.moveTo(x, y - 0.3 * s); ctx.quadraticCurveTo(x + d * w * 0.55, y - (0.9 + f) * s, x + d * w, y - (0.35 + f) * s); ctx.quadraticCurveTo(x + d * w * 0.75, y - 0.1 * s, x + d * w * 0.55, y + 0.2 * s); ctx.quadraticCurveTo(x + d * w * 0.3, y, x, y + 0.35 * s); } ctx.fill(); ctx.fillStyle = "#FF9C84"; for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(x + d * 0.15 * s, y - 0.12 * s, 0.075 * s, 0, 7); ctx.fill(); }
         if (z.warn > 0.05) { ctx.globalAlpha = z.warn; ctx.strokeStyle = "#F0907A"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, (1.5 + (calm ? 0 : 0.2 * Math.sin(t * 20))) * s, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
     }
@@ -251,6 +257,8 @@ const SW2D = (() => {
     if (dx > -W * 0.2 && !R.free && !R.cleared) {
       ctx.fillStyle = "#040916"; ctx.fillRect(0, 0, Math.max(0, dx - 5 * s), H); const g = L.lg(ctx, dx - 5 * s, 0, dx + 2 * s, 0, [[0, "#040916"], [0.5, "rgba(4,9,22,.86)"], [1, "rgba(6,14,32,0)"]]); ctx.fillStyle = g; ctx.fillRect(Math.max(0, dx - 5 * s), 0, 7 * s, H);
       for (let i = 0; i < 8; i++) { const a = t * (0.35 + i * 0.05) + i, z = (8 + Math.sin(a * 2) * 2) * s; ctx.drawImage(smoke, dx + Math.sin(a) * 1.6 * s - z * 0.6, (i / 8) * H + Math.cos(a * 1.3) * 2 * s - z / 2, z, z); }
+      // Its front edge is a cold, moving line, so it never passes for an ordinary shadow at the side of the screen.
+      ctx.save(); ctx.lineCap = "round"; for (let q = 0; q < 2; q++) { ctx.strokeStyle = q ? "rgba(196,208,255,.7)" : "rgba(120,134,220,.28)"; ctx.lineWidth = q ? 1.3 : 7; ctx.beginPath(); for (let y = -10; y <= H + 10; y += 14) { const e = dx + (Math.sin(y * 0.021 + t * 1.7) * 0.7 + Math.sin(y * 0.05 - t * 2.3) * 0.3) * 0.9 * s; y < 0 ? ctx.moveTo(e, y) : ctx.lineTo(e, y); } ctx.stroke(); } ctx.restore();
       if (R.ev && R.ev.kind === "heart") { const x = dx + 2 * s, y = Y(R.py + 2 + Math.sin(t * 1.3) * 1.5), r = 2.7 * (1 - R.ev.hits * 0.18) * s; ctx.drawImage(smoke, x - r * 2.2, y - r * 2.2, r * 4.4, r * 4.4); ctx.fillStyle = "#02050d"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); shine(ctx, x + r * 0.3, y - r * 0.1, r * 0.8, "216,190,255", 0.8); ctx.fillStyle = "#EBDCFF"; ctx.beginPath(); ctx.ellipse(x + r * 0.35, y - r * 0.1, r * 0.13, r * 0.26, 0, 0, 7); ctx.fill(); }
     }
     // ---------- Air: embers in the Markets, fireflies in the Park, fog on the Harbour ----------
@@ -264,6 +272,15 @@ const SW2D = (() => {
     if (R.danger > 0.01 && !R.attract) { ctx.fillStyle = L.lg(ctx, 0, H, 0, H * 0.74, [[0, `rgba(226,92,74,${0.42 * R.danger})`], [1, "rgba(226,92,74,0)"]]); ctx.fillRect(0, H * 0.74, W, H * 0.26); }
     // On the line, with the next lantern out of view: a small light at the edge says how high it is.
     if (R.teth && !R.attract && !R.cleared) { let nx = null; for (const a of R.anchors) if (!a.broken && a.x > R.teth.x + 3 && a.x > R.px && (!nx || a.x < nx.x)) nx = a; if (nx && X(nx.x) > W - 4) { const y = clamp(Y(nx.y), 96, H - 120), k = clamp((X(nx.x) - W + 4) / 30) * 0.9; ctx.globalAlpha = k; L.lantern(ctx, W - 15, y - 10 * LS, LS * 0.72, 0.25, nx.type === "gold" ? "gold" : "paper"); ctx.globalAlpha = 1; } }
+    // The lights you have left: shown over your head at the start, whenever one is lost or won, and all the time on the last one.
+    if (show && !R.free && !R.attract && !R.cleared && !R.over) {
+      if (R.pipN !== R.hearts) { R.pipWas = R.pipN; R.pipN = R.hearts; R.pipT = t; R.pipMax = Math.max(R.pipMax || 3, R.hearts); if (R.hard) R.pipMax = 1; }
+      const age = t - R.pipT, last = R.hearts === 1 && R.pipMax > 1, a = last ? Math.max(0.75, clamp(3 - age)) : clamp(3 - age), n = R.pipMax;
+      if (a > 0.01) { const gap = 17, x0 = clamp(hx, 40 + n * gap / 2, W - 40 - n * gap / 2) - (n - 1) * gap / 2, y = Math.max(70, body - 4.6 * s); ctx.globalAlpha = a;
+        for (let i = 0; i < n; i++) { const x = x0 + i * gap, on = i < R.hearts, lost = !on && i < (R.pipWas || 0), k = clamp(age / 0.6); ctx.beginPath(); ctx.arc(x, y, 5.2, 0, 7); ctx.fillStyle = on ? "#FFE3A6" : "rgba(8,16,38,.75)"; ctx.fill(); ctx.strokeStyle = on ? "#FFF6DE" : "rgba(222,232,246,.85)"; ctx.lineWidth = 1.4; ctx.stroke(); if (on) shine(ctx, x, y, 15, "255,206,130", 0.8);
+          if (lost && k < 1) { ctx.globalAlpha = a * (1 - k); ctx.strokeStyle = "#FFE3A6"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 5 + 12 * k, 0, 7); ctx.stroke(); ctx.globalAlpha = a; } }
+        ctx.globalAlpha = 1; }
+    }
     R.scrAim = aim ? [X(aim.x), Y(aim.y)] : null; R.scrDark = dx;
     return () => [hx, Y(R.py + 2.6)];
   }
