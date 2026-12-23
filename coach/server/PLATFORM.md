@@ -115,3 +115,10 @@ only uses `PREVIEW_DATABASE_URL`.
 
 `ADMIN_TOKEN`, `CRON_SECRET`, `BACKUP_KEY` (32 random bytes, base64), a private Blob store connected to
 the project. Optional: `AI_MODEL`, `AI_DAILY_BUDGET_USD`, `AI_FREE_MONTHLY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, `AI_CALLS_PER_USER_DAY`.
+
+## AI consent and health sources (App Review Dec 23 2026)
+- The AI provider is Anthropic only (lib/ai.ts, one client, no fallback). What each feature sends is listed on app/privacy/page.tsx; change both together, and raise CONSENT_VERSION in lib/consent.ts when it grows.
+- Consent version: 1 = any yes without a number (app 1.0, first 1.1.0 builds), 2 = the full list. Requests from the phone need a yes; the Monday note needs version 2.
+- Weight and anything from Apple Health never go to the AI (lib/coach.ts weekData).
+- The review account starts unanswered on each new password; the nightly refresh keeps the reviewer's answer.
+- Health sources: lib/sources.ts is the only list. The model answers with ids; titles and links come from the list, links it writes are removed. `sources` ({id,title,publisher,url}, at most 3) is on /coach, /meals, /ideas, /day (each meal and the plan) and /insights/latest (Pro). Re-open every page before changing CHECKED.

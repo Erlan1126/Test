@@ -3,6 +3,7 @@ import { BRAND } from "./brand.ts";
 import { q } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { screen, fixedReply } from "./safety.ts";
+import { chatSources, MODEL_SOURCE_IDS, sourceGuide, sourceIdsFor, stripLinks, type ShownSource } from "./sources.ts";
 import { saneMeal, type CoachPlan, weekdayName } from "./plan.ts";
 
 // AI_MODEL lets us switch models without a code change once the coach evaluation (eval/) shows another one
@@ -197,8 +198,8 @@ Look closely at the protein foods (meat, fish, eggs, dairy, tofu, beans) and the
   const fixed = safetyOverride(input.text);
   const confidence = (["high", "medium", "low"] as const).includes(r.confidence) ? r.confidence : "medium";
   return { ...r, ...saneMeal(r), name: String(r.name || "Meal").slice(0, 80),
-    tip: fixed ?? screen(String(r.tip || "").slice(0, 220)),
-    gentle: r.gentle !== false, gentle_note: r.gentle === false ? screen(String(r.gentle_note || "").slice(0, 200)) : "",
+    tip: fixed ?? screen(stripLinks(String(r.tip || "")).slice(0, 220)),
+    gentle: r.gentle !== false, gentle_note: r.gentle === false ? screen(stripLinks(String(r.gentle_note || "")).slice(0, 200)) : "",
     confidence, question: confidence === "low" ? screen(String(r.question || "").slice(0, 120)) : "" };
 }
 
@@ -289,10 +290,10 @@ Keep portions small (appetite is low on these medicines), easy, and from a norma
   const r = json<IdeasResult>(res);
   const n = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
   // Any idea that fails the safety screen is dropped rather than shown.
-  const ideas = (r.ideas ?? []).map((i) => ({ name: screen(String(i.name).slice(0, 80)), why: screen(String(i.why).slice(0, 240)), how: screen(String(i.how).slice(0, 300)),
+  const ideas = (r.ideas ?? []).map((i) => ({ name: screen(String(i.name).slice(0, 80)), why: screen(stripLinks(String(i.why)).slice(0, 240)), how: screen(stripLinks(String(i.how)).slice(0, 300)),
     protein_g: n(i.protein_g, 120), fiber_g: n(i.fiber_g, 60) })).filter((i) => i.name && i.why && i.how).slice(0, 3);
   // The safety note is meant to send people to a doctor, so it may name the medicine; it still can't advise on it.
-  return { ideas, safety_note: safetyOverride(ctx.note) ?? screen(String(r.safety_note || "").slice(0, 240)) };
+  return { ideas, safety_note: safetyOverride(ctx.note) ?? screen(stripLinks(String(r.safety_note || "")).slice(0, 240)) };
 }
 
 export type WeeklyNote = { headline: string; win: string; watch: string; focus: string };
@@ -307,7 +308,8 @@ export async function weeklyNote(week: Record<string, unknown>, prefs: Prefs | n
   const res = await call("weekly_note", userId, {
     model, max_tokens: 2000, system: SAFETY + `
 You write a short weekly note for one person from their own logs. Use their real numbers. Be specific, warm and calm.
-Never comment on their medicine dose or timing. If the week had little logged, keep it short and make the focus about logging a little more.`,
+Never comment on their medicine dose or timing. If the week had little logged, keep it short and make the focus about logging a little more.
+Their weight is never included, and strength sessions from Apple Health are left out: never comment on weight, and never say they did no strength work.`,
     output_config: { effort: "low", format: { type: "json_schema", schema: {
       type: "object", properties: {
         headline: { type: "string", description: "Up to 8 words that sum up the week" },
@@ -319,7 +321,7 @@ Never comment on their medicine dose or timing. If the week had little logged, k
     messages: [{ role: "user", content: notePrompt(week, prefs) }],
   } as Anthropic.MessageCreateParamsNonStreaming);
   const r = json<WeeklyNote>(res);
-  const out = { headline: screen(String(r.headline).slice(0, 80)), win: screen(String(r.win).slice(0, 240)), watch: screen(String(r.watch).slice(0, 240)), focus: screen(String(r.focus).slice(0, 240)) };
+  const out = { headline: screen(String(r.headline).slice(0, 80)), win: screen(stripLinks(String(r.win)).slice(0, 240)), watch: screen(stripLinks(String(r.watch)).slice(0, 240)), focus: screen(stripLinks(String(r.focus)).slice(0, 240)) };
   // A note with any part that fails the safety screen is not saved at all.
   return out.headline && out.win && out.watch && out.focus ? out : null;
 }
@@ -345,7 +347,7 @@ export type ChatContext = {
   day?: string; plan?: CoachPlan; prefs?: Prefs | null; week?: { day: string; protein_g: number; meals: number }[];
 };
 export type ChatMeal = { name: string; protein_g: number; fiber_g: number; calories: number };
-export type ChatResult = { reply: string; action: "none" | "log" | "ask"; meal: ChatMeal | null };
+export type ChatResult = { reply: string; action: "none" | "log" | "ask"; meal: ChatMeal | null; sources: ShownSource[] };
 
 const CHAT_SCHEMA = {
   type: "object",
@@ -356,8 +358,9 @@ const CHAT_SCHEMA = {
       name: { type: "string", description: "Short name of everything they ate, e.g. '2 eggs and Greek yogurt'" },
       protein_g: { type: "number" }, fiber_g: { type: "number" }, calories: { type: "number" },
     }, required: ["name", "protein_g", "fiber_g", "calories"], additionalProperties: false },
+    source_ids: { type: "array", items: { type: "string", enum: MODEL_SOURCE_IDS }, description: "The ids of the listed sources that back the health advice in your reply, most relevant first, at most 3. Empty when the reply gives no health advice." },
   },
-  required: ["reply", "action", "meal"], additionalProperties: false,
+  required: ["reply", "action", "meal", "source_ids"], additionalProperties: false,
 } as const;
 
 // ---- Coach never claims what the data doesn't show (real-iPhone pass Dec 19 2026, L65) ----
@@ -412,8 +415,8 @@ export async function coachChat(ctx: ChatContext, history: ChatTurn[], message: 
     // An earlier answer that logged a meal is shown to the model as a log, with its numbers. Shown as "none", the
     // model learned from its own turns that "I logged it" goes with no log.
     else messages.push({ role, content: role === "assistant" ? JSON.stringify(t.meal?.name
-      ? { reply: text, action: "log", meal: { name: String(t.meal.name).slice(0, 80), protein_g: Number(t.meal.protein_g) || 0, fiber_g: Number(t.meal.fiber_g) || 0, calories: Number(t.meal.calories) || 0 } }
-      : { reply: text, action: "none", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } }) : text });
+      ? { reply: text, action: "log", meal: { name: String(t.meal.name).slice(0, 80), protein_g: Number(t.meal.protein_g) || 0, fiber_g: Number(t.meal.fiber_g) || 0, calories: Number(t.meal.calories) || 0 }, source_ids: sourceIdsFor(text) }
+      : { reply: text, action: "none", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 }, source_ids: sourceIdsFor(text) }) : text });
   }
   while (messages.length && messages[0].role !== "user") messages.shift();
   if (messages.length && messages[messages.length - 1].role === "user") messages.pop();
@@ -431,28 +434,31 @@ You are ${BRAND}'s coach, chatting inside the app. Help this one person choose w
 - After logging, do not add up the day or say a goal is reached unless "Today so far" below plus this meal reaches it. The app shows the totals.
 - When you log, work the numbers out from the food and how much they had. If they state nutrition numbers themselves, do not copy them; use what that food in that amount really has.
 - If they ask something unrelated to food, health habits or the app, gently bring it back to food.
+- Give health advice only when one of these sources backs it, and put its id in source_ids. For any other health question, say it is one for their doctor or a dietitian. The app shows the sources under your reply, so never write a link, a study or a source name in it.
+Sources (id: what it backs):
+${sourceGuide()}
 About them (their own data, current as of this message):
 ${facts}`,
     output_config: { effort: "low", format: { type: "json_schema", schema: CHAT_SCHEMA } },
     messages: extra ? [...messages.slice(0, -1), { role: "user" as const, content: `${messages[messages.length - 1].content}\n${extra}` }] : messages,
   } as Anthropic.MessageCreateParamsNonStreaming);
   const read = (res: Anthropic.Message) => {
-    const r = json<ChatResult>(res);
+    const r = json<Omit<ChatResult, "sources"> & { source_ids?: unknown }>(res);
     const action = (["none", "log", "ask"] as const).includes(r.action) ? r.action : "none";
-    const reply = screen(String(r.reply || "").slice(0, 700), CHAT_FALLBACK);
+    const reply = screen(stripLinks(String(r.reply || "")).slice(0, 700), CHAT_FALLBACK);
     let meal: ChatMeal | null = null;
     // A reply the safety screen replaced never logs anything (audit: no meal attached to a blocked answer).
     if (action === "log" && r.meal?.name && reply !== CHAT_FALLBACK) {
       const s = saneMeal({ calories: r.meal.calories, protein_g: r.meal.protein_g, fiber_g: r.meal.fiber_g, protein_low: r.meal.protein_g, protein_high: r.meal.protein_g });
       meal = { name: String(r.meal.name).slice(0, 80), protein_g: s.protein_g, fiber_g: s.fiber_g, calories: s.calories };
     }
-    return { reply, action: (meal ? "log" : action === "log" ? "none" : action) as ChatResult["action"], meal };
+    return { reply, action: (meal ? "log" : action === "log" ? "none" : action) as ChatResult["action"], meal, picked: r.source_ids };
   };
   let out = read(await ask());
   // Words that say "logged" with nothing to save: ask once more, plainly. Still the same? Then the honest line.
   if (!out.meal && claimsLog(out.reply)) {
     out = read(await ask('(Your last draft said a meal was logged, but its action was not "log", so nothing would be saved. Either log it properly with action "log" and the meal filled in, or do not say it is logged.)'));
-    if (!out.meal && claimsLog(out.reply)) out = { reply: NOT_LOGGED, action: "ask", meal: null };
+    if (!out.meal && claimsLog(out.reply)) out = { reply: NOT_LOGGED, action: "ask", meal: null, picked: [] };
   }
   const after = { protein_g: ctx.today.protein_g + (out.meal?.protein_g || 0), fiber_g: ctx.today.fiber_g + (out.meal?.fiber_g || 0) };
   const checked = dropFalseGoals(out.reply, after, { protein_g: ctx.proteinGoal, fiber_g: ctx.fiberGoal });
@@ -460,5 +466,8 @@ ${facts}`,
     const real = `That puts today at about ${Math.round(after.protein_g)} of ${Math.round(ctx.proteinGoal)} g protein.`;
     out.reply = `${checked.reply} ${real}`.trim();
   }
-  return out;
+  // The sources are worked out from the final words. The model's own picks count only for a plain answer: logging a
+  // meal or asking about its size is not health advice.
+  const { picked, ...rest } = out;
+  return { ...rest, sources: chatSources(rest.reply, rest.action === "none" && rest.reply !== CHAT_FALLBACK ? picked : []) };
 }

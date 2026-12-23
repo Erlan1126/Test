@@ -3,6 +3,7 @@ import { q } from "@/lib/db.ts";
 import { requireUser, HttpError } from "@/lib/auth.ts";
 import { withCheck } from "@/lib/checks.ts";
 import { analyzeMeal, readLabel } from "@/lib/ai.ts";
+import { mealSources } from "@/lib/sources.ts";
 import { requireAiConsent } from "@/lib/consent.ts";
 import { Day } from "@/lib/nutrition.ts";
 import { handle, preflight, body, clientId } from "@/lib/http.ts";
@@ -58,14 +59,14 @@ export const POST = handle(async (req) => {
   if (cid) {
     const [dup] = await q<{ id: string; name: string; protein_g: number; fiber_g: number; calories: number; tip: string; source: string }>(
       "select id, name, protein_g, fiber_g, calories, tip, source from meals where user_id = $1 and client_id = $2", [u.id, cid]);
-    if (dup) return { id: dup.id, source: dup.source, name: dup.name, protein_g: Number(dup.protein_g), fiber_g: Number(dup.fiber_g), calories: Number(dup.calories), tip: dup.tip || "" };
+    if (dup) return { id: dup.id, source: dup.source, name: dup.name, protein_g: Number(dup.protein_g), fiber_g: Number(dup.fiber_g), calories: Number(dup.calories), tip: dup.tip || "", sources: mealSources(dup) };
   }
   // An estimate already made for this id (the answer was lost and the app tried again): the same one comes
   // back, with no second AI call and no second free check.
   const wantsPreview = !!b.preview && !!b.text && !b.image;
   if (wantsPreview && cid) {
     const [old] = await q<{ data: Record<string, unknown> }>("select data from meal_previews where user_id = $1 and client_id = $2 and created_at > now() - interval '1 day'", [u.id, cid]);
-    if (old) return { preview: true, source: "text", ...old.data };
+    if (old) return { preview: true, source: "text", ...old.data, sources: mealSources(old.data, b.text) };
   }
   // A free check is reserved before the AI call and given back if it fails or the photo isn't food.
   const m = await withCheck(u, () => analyzeMeal({ imageJpegBase64: b.image, text: b.text }, u.id), (r) => r.is_food);
@@ -77,11 +78,11 @@ export const POST = handle(async (req) => {
       await q("delete from meal_previews where user_id = $1 and created_at < now() - interval '1 day'", [u.id]);
       await q("insert into meal_previews (user_id, client_id, data) values ($1,$2,$3) on conflict (user_id, client_id) do update set data = excluded.data, created_at = now()", [u.id, cid, JSON.stringify(est)]);
     }
-    return { preview: true, source: "text", ...est };
+    return { preview: true, source: "text", ...est, sources: mealSources(est, b.text) };
   }
   const [row] = await q<{ id: string }>(
     `insert into meals (user_id, day, name, protein_g, fiber_g, calories, tip, source, client_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
      on conflict (user_id, client_id) where client_id is not null do update set client_id = excluded.client_id returning id`,
     [u.id, b.day, m.name, m.protein_g, m.fiber_g, m.calories, m.tip, b.image ? (b.library ? "library" : "photo") : "text", cid]);
-  return { id: row.id, source: b.image ? (b.library ? "library" : "photo") : "text", ...est };
+  return { id: row.id, source: b.image ? (b.library ? "library" : "photo") : "text", ...est, sources: mealSources(est, b.text) };
 });
