@@ -200,8 +200,12 @@ def coach(page):
         problems.append(f"Coach: the message box is under the keyboard ({gap:.0f} pt)")
     elif gap > 30:
         problems.append(f"Coach: the message box floats {gap:.0f} pt above the keyboard (8 expected)")
-    idb("ui", "text", "What should I eat")
-    if not wait(page, "document.querySelector('#cmsg').value.includes('should I eat')"):
+    # Typed on the on-screen keys, as a finger does. "idb ui text" sends hardware keys, and iOS then stops showing the
+    # on-screen keyboard, so everything after it would be checked without one. Key places: iPhone SE, 375 x 667 pt.
+    for x, y in ((194, 533), (283, 457)):  # H, I
+        idb("ui", "tap", str(x), str(y))
+        time.sleep(0.4)
+    if not wait(page, "/^hi/i.test(document.querySelector('#cmsg').value)"):
         typed = page.js("document.querySelector('#cmsg').value")
         problems.append(f"Coach: typed text did not reach the box ({typed!r})")
         return
@@ -220,7 +224,9 @@ def coach(page):
         tap(page, "#cmsg", "message box")
         v = keyboard_up(page)
         if not v:
-            problems.append(f"Coach: the keyboard did not come back before the {how}")
+            shot(f"coach-4-no-keyboard-{how}")
+            f = page.js(VIEW)
+            problems.append(f"Coach: the keyboard did not come back before the {how} (visible {f['vh']:.0f} of {f['inner']:.0f} pt, focus {f['focused']})")
             continue
         r = page.js("(() => { const b = [...document.querySelectorAll('.chat .bubble')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 90).pop(); return b && { x: b.left + b.width / 2, y: Math.max(b.top, 90) + 8 }; })()")
         x, y = round(r["x"]), round(min(r["y"], v["vh"] - 120))
