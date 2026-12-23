@@ -406,7 +406,7 @@ function runnerUpdate(dt) {
   if (R.teth) { R.tethT += dt; if (R.teth.type === "crumble" && R.tethT > 1.9) { const a = R.teth; a.broken = true; R.teth = null; R.hold = false; R.bursts.push({ x: a.x, y: a.y, t: 0, c: 0xff6a3d, big: true }); if (!R.attract) { if (tipOnce("crumble")) runMsg("It tore", "Let go of torn lanterns quickly.", 1.4); sfx.bump(); } } }
   // Flow fades slowly; Overdrive runs down.
   if (R.od > 0) { R.od -= dt; R.darkX = Math.min(R.darkX, R.px - 35); if (R.od <= 0) { R.od = 0; R.flow = 0; } } else R.flow = Math.max(0, R.flow - dt * 0.045);
-  R.perfT = Math.max(0, R.perfT - dt); R.dashT = Math.max(0, R.dashT - dt); if (R.teth) R.streetT = 0; R.streetT = Math.max(0, (R.streetT || 0) - dt);
+  R.flinchT = Math.max(0, (R.flinchT || 0) - dt); R.rollT = R.roof ? Math.max(0, (R.rollT || 0) - dt) : 0; R.perfT = Math.max(0, R.perfT - dt); R.dashT = Math.max(0, R.dashT - dt); if (R.teth) R.streetT = 0; R.streetT = Math.max(0, (R.streetT || 0) - dt);
   if (R.snap) { R.snap.t += dt; if (R.snap.t > 0.2) R.snap = null; }
   if (R.dust) { R.dust.t += dt; if (R.dust.t > 0.5) R.dust = null; }
   if (R.bestFlash > 0) R.bestFlash = Math.max(0, R.bestFlash - dt * 1.5);
@@ -459,6 +459,7 @@ function runnerUpdate(dt) {
         if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: b.h, t: 0, k: Math.min(1, -R.vy / 20) };
         if (!R.roof && !R.attract && !R.roofTip && !R.tut && tipOnce("roof")) { R.roofTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 1.6); }
         if (!R.roof && R.vy < -3) { const f = Math.min(1, -R.vy / 26); if (R.vy < -14) R.kick = 0.25 + 0.3 * f; if (!R.attract) { sfx.touch(f); if (f > 0.3) buzz(Math.round(6 + 16 * f)); } }
+        if (!R.roof && R.vy < -13 && R.vx > 10 && !b.pad && !b.tree && b.x1 - R.px > R.vx * 0.5) { R.rollT = 0.46; R.rollNew = true; }   // a hard landing with room ahead: she rolls out of it (a picture only: her speed is the same)
         if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, b.h + 0.2);
         R.py = b.h; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; R.dashes = 1;
         if (b.pad) { R.roof = null; R.vy = 24; R.vx = Math.max(R.vx, 14 * go); R.padT = 0.5; b.padHit = R.t; R.bursts.push({ x: R.px, y: b.h, t: 0, c: 0xff5ad2, big: true }); if (!R.attract) { sfx.jump(); buzz(12); if (!R.padMsg) { R.padMsg = true; runBonus("Boing! Neon pad", 0, R.dist + 2, R.x); } } }
@@ -579,7 +580,7 @@ function runnerUpdate(dt) {
   for (const z of R.haz) {
     if (z.kind === "wire") { if (R.px > z.x0 && R.px < z.x1 && R.py < z.y + 0.4 && R.py + 1.7 > z.y && !comet) { z.hit = true; swingHit(R, WIRE_WHY); }
       /* Skim a live wire without touching it (just over, or just under): a close call once you're past. */
-      else if (R.px > z.x0 && R.px < z.x1 && ((R.py >= z.y + 0.4 && R.py < z.y + 1.5) || (R.py + 1.7 <= z.y && R.py + 1.7 > z.y - 1.1))) z.skim = true;
+      else if (R.px > z.x0 && R.px < z.x1 && ((R.py >= z.y + 0.4 && R.py < z.y + 1.5) || (R.py + 1.7 <= z.y && R.py + 1.7 > z.y - 1.1))) { if (!z.skim) R.flinchT = 0.38; z.skim = true; }
       /* Paid out once you're past the wire, and only if it never touched you. */
       if (z.skim && !z.near && !z.hit && !R.attract && R.px >= z.x1) { z.near = true; progressEvent("near"); R.nearN = (R.nearN || 0) + 1; runBonus("Close call! +2 ✦", 2, R.dist + 2, R.x); sfx.close(); R.slowT = 0.3; } }
     else if (z.kind === "drone" && !z.dead) {
@@ -591,7 +592,7 @@ function runnerUpdate(dt) {
         if (R.teth && !w) { const ax = R.teth.x, ay = R.teth.y, dx = R.px - ax, dy = R.py - ay, rr = Math.hypot(dx, dy) || 1, om = (dx * R.vy - dy * R.vx) / (rr * rr), th = Math.atan2(dy, dx) + om * tt; if (Math.hypot(z.x - (ax + Math.cos(th) * rr), zy - (ay + Math.sin(th) * rr + 0.9)) < 2.2) w = true; } } z.warn = w ? Math.min(1, (z.warn || 0) + dt * 8) : Math.max(0, (z.warn || 0) - dt * 4); }
       // A drone that hits you breaks apart: one hit per drone, never the same one twice.
       if (d < 1.2 && !comet) { z.hit = true; if (!(R.inv > 0)) { z.dead = true; R.bursts.push({ x: z.x, y: z.y, t: 0, c: 0xff2b4a, big: true }); } swingHit(R, "A night bird hit you"); }
-      else if (d < 3.5) z.skim = true;
+      else if (d < 3.5) { if (!z.skim) R.flinchT = 0.38; z.skim = true; }
       /* A close call is paid once you're past the drone, and only if it never hit you. */
       if (z.skim && !z.near && !z.hit && !z.dead && !R.attract && R.px > z.x + 2) { z.near = true; progressEvent("near"); R.nearN = (R.nearN || 0) + 1; runBonus("Close call! +2 ✦", 2, R.dist + 2, R.x); sfx.close(); R.slowT = 0.3; buzz(12); R.kick = Math.max(R.kick || 0, 0.25); }
     }

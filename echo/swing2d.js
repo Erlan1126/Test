@@ -87,7 +87,7 @@ const SW2D = (() => {
 
   const hist = [];
   let cam = null, sCur = 24, rot = 0, air = 0, lifeS = 1, flipA = 0;
-  const me = HERO.make();
+  const me = HERO.make(), ROLL = 0.46;
 
   function draw(ctx, W, H, P) {
     const R = run, t = R.t, calm = !!(save.settings && save.settings.calm);
@@ -251,12 +251,14 @@ const SW2D = (() => {
     const inAir = !R.teth && !R.roof; air += ((inAir ? 1 : 0) - air) * ease(inAir ? 6 : 14);
     let want, line = 0, flip = 0; const fs = 1.72 * du;
     if (R.teth) want = (line = Math.atan2(X(R.teth.x) - hx, body - Y(R.teth.y))), want = clamp(line, -1.25, 1.25) - 0.19; else if (R.roof) want = 0; else want = -0.12 + 0.42 * clamp(-R.vy / 24, -1, 1);
+    if (R.rollNew) { R.rollNew = false; if (calm || flipA > 0.4) R.rollT = 0; }   // no roll with Reduce motion, or on top of a somersault
+    const rolling = R.rollT > 0 && R.roof && !R.roof.home, ball = rolling ? Math.min(1, Math.sin(Math.PI * (1 - R.rollT / ROLL)) * 1.5) : 0;
     rot += (want - rot) * ease(R.teth ? 16 : 7); // A somersault that is cut short by the next line or a roof finishes the short way round; it never jumps upright.
-    if (R.flipT > 0 && !R.teth && !R.roof) flipA = Math.PI * 2 * smooth(1 - R.flipT / 0.5); else if (flipA) { const to = flipA > Math.PI * 0.8 ? Math.PI * 2 : 0; flipA += (to - flipA) * ease(13); if (Math.abs(to - flipA) < 0.02) flipA = 0; } flip = flipA; if (R.over) flip += t * 5;
+    if (R.flipT > 0 && !R.teth && !R.roof) flipA = Math.PI * 2 * smooth(1 - R.flipT / 0.5); else if (rolling) flipA = Math.PI * 2 * smooth(1 - R.rollT / ROLL); else if (flipA) { const to = flipA > Math.PI * 0.8 ? Math.PI * 2 : 0; flipA += (to - flipA) * ease(13); if (Math.abs(to - flipA) < 0.02) flipA = 0; } flip = flipA; if (R.over) flip += t * 5;
     // She moves on springs (hero.js): here we only say what she is doing and how fast the air goes by.
-    HERO.step(me, fdt, { mode: R.roof ? R.roof.home || R.cleared ? "wave" : "run" : R.teth && !R.over ? "swing" : "fly", t, vx: R.vx, vy: R.vy, rot, angle: line, reel: R.hold && R.tethT > 0.12 && R.L > SWING.LMIN + 0.05, calm });
+    HERO.step(me, fdt, { mode: rolling && R.rollT > 0.1 ? "roll" : R.roof ? R.roof.home || R.cleared ? "wave" : "run" : R.teth && !R.over ? "swing" : "fly", t, vx: R.vx, vy: R.vy, rot, angle: line, reel: R.hold && R.tethT > 0.12 && R.L > SWING.LMIN + 0.05, calm, near: R.aimOk && R.aim && !R.attract && !R.over, aim: R.aim ? Math.atan2(X(R.aim.x) - hx, body - Y(R.aim.y)) : 0, flinch: clamp((R.flinchT || 0) / 0.16) });
     // Hips go where the body's middle (13 above them) sits a little over the feet.
-    const rr = rot + flip, mid = R.roof ? [hx, Y(R.py) - HERO.FOOT * fs - 13 * fs] : [hx, body], hip = [mid[0] - Math.sin(rr) * 13 * fs, mid[1] + Math.cos(rr) * 13 * fs], { neck, hand, lamp } = HERO.place(me, hip[0], hip[1], fs, rr);
+    const rr = rot + flip, mid = R.roof ? [hx, Y(R.py) - mix(HERO.FOOT + 13, 19, ball) * fs] : [hx, body], hip = [mid[0] - Math.sin(rr) * 13 * fs, mid[1] + Math.cos(rr) * 13 * fs], { neck, hand, lamp } = HERO.place(me, hip[0], hip[1], fs, rr);
     const blink = !R.cleared && R.inv > 0.3 && Math.floor(R.inv * 9) % 2, show = !R.shatter, chain = R.cleared ? 0 : R.pChain || 0, hotk = clamp((chain - 2) / 5), gone = R.cleared && t - (R.clearAt || 0) > 0.05 ? 0.45 : 1;
     if (show) {
       // The light you carry grows with every spark you catch, and every hit takes some of it, and of your scarf.
