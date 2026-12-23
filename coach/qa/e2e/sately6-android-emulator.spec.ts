@@ -40,7 +40,7 @@ test.describe("Android emulator findings", () => {
     await expect(page.locator("#scene-band")).toBeVisible();
     const look = await page.evaluate(() => ({
       android: document.documentElement.classList.contains("android"),
-      strip: getComputedStyle(document.body, "::before").display,
+      strip: getComputedStyle(document.body, "::before").height,
       skyEnd: getComputedStyle(document.querySelector("#scene-band .b-s3")!).stopColor,
       seaTop: getComputedStyle(document.querySelector("#scene-band .b-e0")!).stopColor,
       // re-check 2: the WebView left stale patches under blurred glass, so Android blurs nothing
@@ -50,7 +50,7 @@ test.describe("Android emulator findings", () => {
       blurred: [...document.querySelectorAll("*")].filter((e) => { const f = getComputedStyle(e).backdropFilter; return f && f !== "none"; }).length,
     }));
     expect(look.android).toBe(true);
-    expect(look.strip).toBe("none");
+    expect(look.strip, "no space under the clock, so no strip (with space, it is painted: sately6-android.spec.ts, L78)").toBe("0px");
     expect(look.skyEnd).toBe(look.seaTop);
     expect(look.blurred).toBe(0);
     expect(look.colorFn).toBe(0);
@@ -60,7 +60,7 @@ test.describe("Android emulator findings", () => {
     await expect(page.locator("#scene-band")).toBeVisible();
     await page.waitForTimeout(300);
     const prog = await page.evaluate(() => {
-      const els = [...document.querySelectorAll("#screen *")].filter((e) => !(e instanceof SVGElement) && !e.closest(".presence, svg"));
+      const els = [...document.querySelectorAll("#screen *")].filter((e) => !(e instanceof SVGElement) && !e.closest(".presence, svg, #screen > .foot-note")); // the footer eases in over 28px (L78), checked below
       const alpha = (v: string) => { const m = /rgba?\(([^)]+)\)/.exec(v); const p = m ? m[1].split(",") : []; return p.length === 4 ? +p[3] : 1; };
       return {
         gradients: els.filter((e) => getComputedStyle(e).backgroundImage.includes("gradient")).map((e) => e.className),
@@ -81,21 +81,22 @@ test.describe("Android emulator findings", () => {
     expect(scans, "the scanner (and its stock dialog) never opened").toBe(0);
   });
 
-  test("Progress footer is a solid page-colored block edge to edge, so the WebView has no see-through gap to leave copies in (L71)", async ({ app: page }) => {
+  test("Progress footer is a solid water-colored block edge to edge, so the WebView has no see-through gap to leave copies in (L71)", async ({ app: page }) => {
     await signUpAndSetup(page);
     await page.locator('#tabs [data-tab="progress"]').click();
     const foot = await page.evaluate(() => {
       const note = document.querySelector("#screen > .foot-note") as HTMLElement, mark = document.querySelector("#screen > .tab-foot:last-child") as HTMLElement;
-      const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+      const bg = getComputedStyle(document.querySelector("#screen")!).getPropertyValue("--foot-sea").trim(); // the water, not --bg (L78)
       const probe = document.createElement("i"); probe.style.color = bg; document.body.append(probe); const want = getComputedStyle(probe).color; probe.remove();
       const prev = note.previousElementSibling as HTMLElement, screen = document.querySelector("#screen") as HTMLElement;
-      return { note: getComputedStyle(note).backgroundColor, mark: getComputedStyle(mark).backgroundColor, want,
+      return { note: getComputedStyle(note).backgroundImage, mark: getComputedStyle(mark).backgroundColor, want,
         gap: note.getBoundingClientRect().top - prev.getBoundingClientRect().bottom,
         left: mark.getBoundingClientRect().left, right: mark.getBoundingClientRect().right, width: screen.getBoundingClientRect().width, screenLeft: screen.getBoundingClientRect().left,
         under: screen.getBoundingClientRect().bottom - mark.getBoundingClientRect().bottom };
     });
-    expect(foot.note).toBe(foot.want);
-    expect(foot.mark).toBe(foot.want);
+    expect(foot.note, "the note is water too, after a 28px ease in at its top").toBe(`linear-gradient(rgba(0, 0, 0, 0), ${foot.want} 28px)`);
+    const rgb = (v: string) => { const n = v.match(/[\d.]+/g)!.map(Number).slice(0, 3); return v.startsWith("color(") ? n.map((x) => Math.round(x * 255)) : n; }; // app.js turns color-mix fills into plain rgb
+    expect(rgb(foot.mark)).toEqual(rgb(foot.want));
     expect(Math.abs(foot.gap), "no gap between the last card and the note").toBeLessThan(1);
     expect(Math.abs(foot.left - foot.screenLeft)).toBeLessThan(1);
     expect(Math.abs(foot.right - (foot.screenLeft + foot.width))).toBeLessThan(1);
