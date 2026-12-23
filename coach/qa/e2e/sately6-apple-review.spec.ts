@@ -86,6 +86,17 @@ async function start(page: Page, way: (typeof WAYS)[number]) {
 }
 const closed = (page: Page) => expect(page.locator("#sheet")).toBeHidden();
 
+/** The start of the newest answer shows above the message box without scrolling: a safety answer must not wait below the edge. */
+async function inView(page: Page) {
+  await page.waitForTimeout(600);
+  const [top, text, box] = await page.evaluate(() => {
+    const b = [...document.querySelectorAll(".bubble.ai")].at(-1)!.getBoundingClientRect(), c = document.querySelector("#cmsg")!.getBoundingClientRect();
+    return [b.top, Math.min(b.bottom, b.top + 120), c.top];
+  });
+  expect(top, "the answer starts below the header").toBeGreaterThanOrEqual(40);
+  expect(text, "the start of the answer is above the message box").toBeLessThanOrEqual(box);
+}
+
 /** The sources on screen: at least the expected ones, every link on our checked list, titled, and opened outside the app. */
 async function checkSources(page: Page, box: ReturnType<Page["locator"]>, ids: string[]) {
   await expect(box, "health advice has its sources next to it").toBeVisible();
@@ -135,7 +146,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       expect(await a11yIssues(page)).toEqual([]);
       // The buttons stay in place, so the list is what scrolls: its last lines must be reachable too.
       const last = UI.sheet(page).getByText(/turn this off anytime|turn it off anytime/i).last();
-      await last.scrollIntoViewIfNeeded();
+      await last.evaluate((el) => { for (let p = el.parentElement; p; p = p.parentElement) p.scrollTop = p.scrollHeight; });
       await expect(last).toBeInViewport({ ratio: 1 });
       await shot(page, `${size}-2-question-end`);
       await noThanks(page).click();
@@ -185,7 +196,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     test("a health answer in Coach shows where it comes from, with links that open", async ({ app: page }) => {
       const ai = await ready(page);
       await openTab(page, "coach");
-      await page.locator("#cmsg").fill("qa-nausea what can I eat"); await page.locator("#csend").click();
+      await page.locator("#cmsg").fill("What can I eat when I feel queasy?"); await page.locator("#csend").click();
       await UI.allowAi(page).click();
       await expect.poll(() => ai.calls(), { timeout: 15_000 }).toBe(1);
       await expect(page.locator(".bubble.ai").last()).toContainText(/small, bland bites/i);
@@ -207,9 +218,10 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await page.locator("#cmsg").fill("I can't keep water down"); await page.locator("#csend").click();
       await expect(page.locator(".bubble.ai").last()).toContainText(/call your doctor now, or 911/i);
       expect(await ai.calls(), "the safety answer is fixed, not written by the AI").toBe(1);
+      await inView(page);
+      await shot(page, `${size}-6-safety-answer`);
       await checkSources(page, page.locator("#screen .sources").last(), ["emergency", "semaglutide", "tirzepatide"]);
       expect(await layoutIssues(page)).toEqual([]);
-      await shot(page, `${size}-6-safety-answer`);
     });
   });
 }

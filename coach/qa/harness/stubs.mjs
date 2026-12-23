@@ -49,7 +49,7 @@ function fakeClaude(body) {
     // Sources (App Review 1.4.1): the real AI can only pick ids. "qa-bad-source" answers with a made-up id and writes
     // links of its own, "qa-nausea" gives real health advice.
     if (/qa-bad-source/i.test(msg)) out = { ...out, reply: "Sip water through the day. See https://made-up.example.com/study or www.fakehealth.org/water for more.", source_ids: ["made-up-study", "988", "water"] };
-    else if (/qa-nausea/i.test(msg)) out = { ...out, reply: "For nausea, try small, bland bites like crackers and sip water between them.", source_ids: ["nausea"] };
+    else if (/qa-nausea|feel queasy/i.test(msg)) out = { ...out, reply: "For nausea, try small, bland bites like crackers and sip water between them.", source_ids: ["nausea"] };
     out.source_ids ??= out.action === "none" ? ["glp1-nutrition"] : [];
   } else if (schema.includes('"is_label"')) {
     // A nutrition label photo: the per-serving numbers as printed (a hot cocoa mix, one envelope of 20 g).
