@@ -9,19 +9,35 @@ import { serverEnv, DATABASE_URL } from "../harness/server.mjs";
 
 const PORT = Number(process.env.QA_LAUNCH_PORT || 3111), URL_ = `http://127.0.0.1:${PORT}`;
 const APP = "https://apps.apple.com/us/app/sately/id1234567890";
-let server;
+const PORT2 = PORT + 1, URL2 = `http://127.0.0.1:${PORT2}`; // the same site on 1.1.0's release day, before the launch button
+const servers = [];
 
 before(async () => {
   const cwd = fileURLToPath(new URL("../../server/", import.meta.url));
-  server = spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", String(PORT), "-H", "127.0.0.1"],
-    { cwd, env: { ...serverEnv, PORT: String(PORT), PREORDER_URL: "", SITE_PLAN: "", APP_STORE_URL: APP }, stdio: "ignore" });
-  for (let i = 0; i < 60; i++) {
-    try { if ((await fetch(URL_)).ok) return; } catch {}
-    await new Promise((r) => setTimeout(r, 500));
+  for (const [port, env] of [[PORT, { SITE_PLAN: "", APP_STORE_URL: APP }], [PORT2, { SITE_PLAN: "2", APP_STORE_URL: "" }]])
+    servers.push(spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", String(port), "-H", "127.0.0.1"],
+      { cwd, env: { ...serverEnv, PORT: String(port), PREORDER_URL: "", ...env }, stdio: "ignore" }));
+  for (const url of [URL_, URL2]) {
+    let up = false;
+    for (let i = 0; i < 60 && !up; i++) {
+      try { up = (await fetch(url)).ok; } catch {}
+      if (!up) await new Promise((r) => setTimeout(r, 500));
+    }
+    if (!up) throw new Error(`the copy of the website at ${url} never came up`);
   }
-  throw new Error("the launch copy of the website never came up");
 });
-after(() => server?.kill("SIGTERM"));
+after(() => servers.forEach((s) => s.kill("SIGTERM")));
+
+test("the headline names the GLP-1 from 1.1.0's release day (SITE_PLAN=2), not before", async () => {
+  const page = async (url) => (await (await fetch(url)).text()).replace(/<script[\s\S]*?<\/script>/g, "").replaceAll("\u2011", "-");
+  const h1 = (html) => html.match(/<h1>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "");
+  const now = await page(URL_), next = await page(URL2);
+  assert.equal(h1(now), "Eat enough protein while losing weight.");
+  assert.equal(h1(next), "Eat enough protein on a GLP-1.");
+  assert.match(next, /name="description" content="Eat enough protein on a GLP-1\. /);
+  assert.doesNotMatch(next, /Eat enough protein while losing weight/);
+  assert.match(next, /\$79\.99/);
+});
 
 test("out now: App Store button, one email form, no waitlist words left", async () => {
   const html = await (await fetch(URL_)).text();

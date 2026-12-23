@@ -3,7 +3,8 @@
 // link) in Vercel and every form becomes a "Pre-order on the App Store" button.
 // Launch day: set APP_STORE_URL (same kind of link) and the page says "Out now on iPhone" with a download button. It wins
 // over PREORDER_URL, and the email form stays, for Android and the free protein list.
-// Version 1.1.0's release day: set SITE_PLAN=2 for the $12.99 / $79.99 prices and the "all AI is Pro" texts.
+// Version 1.1.0's release day: set SITE_PLAN=2 for the $12.99 / $79.99 prices the "all AI is Pro" texts
+// and the headline "Eat enough protein on a GLP-1."
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand.ts";
 import { landingCss } from "./landing-css.ts";
@@ -11,12 +12,14 @@ import { ProteinList } from "./protein-list.tsx";
 
 export async function generateMetadata(): Promise<Metadata> {
   const live = !!storeUrl("APP_STORE_URL");
+  // 1.1.0's headline names the GLP-1 (Growth, Dec 23), so nobody takes this for a general food app.
+  const claim = process.env.SITE_PLAN === "2" ? "Eat enough protein on a GLP-1." : "Eat enough protein while losing weight.";
   return {
     title: `${BRAND}: the GLP-1 AI meal coach`,
-    description: `Eat enough protein while losing weight. A calm AI meal coach for GLP-1 medicines, ${live ? "out now on iPhone" : "coming to iPhone in January 2027"}.`,
+    description: `${claim} A calm AI meal coach for GLP-1 medicines, ${live ? "out now on iPhone" : "coming to iPhone in January 2027"}.`,
     openGraph: {
       title: `${BRAND}: the GLP-1 AI meal coach`,
-      description: `Eat enough protein while losing weight. ${live ? "Out now on iPhone." : "Coming to iPhone, January 2027."}`,
+      description: `${claim} ${live ? "Out now on iPhone." : "Coming to iPhone, January 2027."}`,
       images: ["/landing/today-phone.webp"],
     },
   };
@@ -89,7 +92,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <div className={state.joined ? "hero joined" : "hero"} id={formBelow ? undefined : "join"}>
           <div>
             <span className="when">{state.live ? "Out now on iPhone" : state.preorder ? "Pre-order now. Out on iPhone January 12, 2027" : "Coming to iPhone, January 2027"}</span>
-            <h1>Eat enough protein <em>while losing weight.</em></h1>
+            <h1>Eat enough protein <em>{plan2 ? "on a GLP\u20111." : "while losing weight."}</em></h1>
             <p className="lede">{plan2
               ? <>A calm meal coach for GLP&#8209;1 medicines. Track your protein, shots and rough days for free. With Pro, an AI coach estimates meals from a photo and helps you decide what to eat.</>
               : <>A calm AI meal coach for GLP&#8209;1 medicines. Snap a meal to estimate its protein, ask what to eat, and get through the rough days after your shot.</>}</p>
