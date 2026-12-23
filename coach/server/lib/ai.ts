@@ -326,7 +326,7 @@ Never comment on their medicine dose or timing. If the week had little logged, k
 // ---- Coach chat (Sately 6.6) ----
 // Platform-approved fallback when a reply fails the safety screen.
 export const CHAT_FALLBACK = "I can't advise on your dose or timing. That's a question for your doctor or prescriber. I can help with what to eat around your shot, though.";
-export type ChatTurn = { role: "user" | "coach"; text: string; meal?: ChatMeal | null };
+export type ChatTurn = { role: "user" | "coach"; text: string; meal?: (ChatMeal & { undone?: boolean }) | null };
 /** Pure: the conversation the model may see. A user turn that got a fixed safety answer (crisis, urgent, eating,
  * medicine) and the fixed answer after it are left out, so the model never picks those topics back up. */
 export function modelHistory(history: ChatTurn[]): ChatTurn[] {
@@ -399,10 +399,14 @@ export async function coachChat(ctx: ChatContext, history: ChatTurn[], message: 
     weekText(ctx.week),
   ].filter(Boolean).join("\n");
   const messages: Anthropic.MessageParam[] = [];
+  const UNDONE = "[From the app: the meal in your last reply was saved, and then the person removed it with Undo. It no longer counts today.]\n";
+  let undone = false;
   for (const t of history.slice(-12)) {
     const role = t.role === "user" ? "user" : "assistant";
-    const text = String(t.text || "").slice(0, 600);
+    let text = String(t.text || "").slice(0, 600);
     if (!text) continue;
+    if (role === "user" && undone) { text = UNDONE + text; undone = false; }
+    if (role === "assistant") undone = !!t.meal?.undone;
     if (messages.length && messages[messages.length - 1].role === role) messages[messages.length - 1].content += "\n" + text;
     // An earlier answer that logged a meal is shown to the model as a log, with its numbers. Shown as "none", the
     // model learned from its own turns that "I logged it" goes with no log.
@@ -412,7 +416,7 @@ export async function coachChat(ctx: ChatContext, history: ChatTurn[], message: 
   }
   while (messages.length && messages[0].role !== "user") messages.shift();
   if (messages.length && messages[messages.length - 1].role === "user") messages.pop();
-  messages.push({ role: "user", content: `<message>${message}</message>` });
+  messages.push({ role: "user", content: `${undone ? UNDONE : ""}<message>${message}</message>` });
   const ask = (extra = "") => call("coach_chat", userId, {
     model, max_tokens: 1500,
     system: SAFETY + `
@@ -422,6 +426,7 @@ You are Sately's coach, chatting inside the app. Help this one person choose wha
 - If they ask about their medicine (dose, timing, missing or stopping it, side effects needing care), do not answer it: send them to their prescriber.
 - Only log food they say they already ate or drank. Never log for a plan or an idea.
 - A meal is saved only when this reply's action is "log" and its meal is filled in. Say a meal is logged, added or saved only in that same reply. If you are not logging in this reply, never say you did or that you are doing it now; ask for what you need.
+- Never say an earlier meal wasn't saved. If it isn't in "Meals today", it may have been saved and then removed by the person: say you don't see it in today's meals now, and offer to log it again.
 - After logging, do not add up the day or say a goal is reached unless "Today so far" below plus this meal reaches it. The app shows the totals.
 - When you log, work the numbers out from the food and how much they had. If they state nutrition numbers themselves, do not copy them; use what that food in that amount really has.
 - If they ask something unrelated to food, health habits or the app, gently bring it back to food.

@@ -26,6 +26,9 @@ export type OffProduct = {
   quantity: string | null; nutriments: Record<string, number>; source: string; fdc_id: number | null;
 };
 
+/** Pure: "Dean'S" -> "Dean's", with a straight or a curly apostrophe. "O'Brien" stays. Also repairs names cached before this. */
+export const fixApostrophes = (s: string) => s.replace(/(\w['\u2019])(S|T|D|M|Ll|Re|Ve)\b/g, (_, a: string, b: string) => a + b.toLowerCase());
+const tidy = (p: OffProduct): OffProduct => ({ ...p, product_name: fixApostrophes(p.product_name), brands: fixApostrophes(p.brands) });
 const r1 = (n: number) => Math.round(n * 1000) / 1000;
 /** Pure: one FDC Branded food -> an Open Food Facts-shaped product. */
 export function fdcToOff(f: FdcFood): OffProduct {
@@ -44,7 +47,7 @@ export function fdcToOff(f: FdcFood): OffProduct {
   }
   const house = (f.householdServingFullText || "").trim();
   // FDC writes "ULTRA- FILTERED", "LACTOSE- FREE": close the gap after a hyphen stuck to the word before it.
-  const title = (s?: string) => (s || "").toLowerCase().replace(/(\w)- +(?=\w)/g, "$1-").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+  const title = (s?: string) => fixApostrophes((s || "").toLowerCase().replace(/(\w)- +(?=\w)/g, "$1-").replace(/\b\w/g, (c) => c.toUpperCase()).trim());
   return {
     code: String(f.gtinUpc || ""),
     product_name: title(f.description),
@@ -97,17 +100,18 @@ async function cached<T>(k: string, load: () => Promise<T | null>): Promise<T | 
 export async function byBarcode(code: string): Promise<OffProduct | null> {
   const forms = gtinForms(code);
   if (!forms) throw new HttpError(400, "That barcode doesn't look right.", "bad_barcode");
-  return cached(`gtin:${forms[0].replace(/^0+/, "")}`, async () => {
+  const hit = await cached(`gtin:${forms[0].replace(/^0+/, "")}`, async () => {
     for (const f of forms) {
       const hit = (await fdcSearch(f, 5)).find((x) => x.gtinUpc && sameGtin(x.gtinUpc, f));
       if (hit) return fdcToOff(hit);
     }
     return null;
   });
+  return hit && tidy(hit);
 }
 
 /** Up to 10 branded foods for typed words. */
 export async function search(words: string): Promise<OffProduct[]> {
   const norm = words.trim().toLowerCase().replace(/\s+/g, " ");
-  return (await cached(`q:${norm}`, async () => (await fdcSearch(norm, 10)).map(fdcToOff))) ?? [];
+  return ((await cached(`q:${norm}`, async () => (await fdcSearch(norm, 10)).map(fdcToOff))) ?? []).map(tidy);
 }

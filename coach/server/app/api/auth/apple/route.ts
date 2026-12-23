@@ -37,7 +37,7 @@ export const POST = handle(async (req) => {
     // No password: a random one nobody knows, so only Apple can sign in to this account.
     [u] = await q<{ id: string }>(
       "insert into users (email, password_hash, name, apple_sub, week_checks_used, free_checks_left) values ($1, $2, $3, $4, $5, $6) returning id",
-      [email ?? `${c.sub}@apple.sately.invalid`, hashPassword(randomBytes(24).toString("hex")), b.name ?? "", c.sub, newUserWeekChecks(b.plan), newUserFreeChecks(b.plan)]);
+      [email ?? `${c.sub}@apple.sately.invalid`, await hashPassword(randomBytes(24).toString("hex")), b.name ?? "", c.sub, newUserWeekChecks(b.plan), newUserFreeChecks(b.plan)]);
     created = true;
   } else if (b.name) {
     await q("update users set name = $2 where id = $1 and name = ''", [u.id, b.name]);
