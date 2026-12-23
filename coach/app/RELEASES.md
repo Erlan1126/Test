@@ -1,8 +1,8 @@
 # Sately releases (TestFlight)
 
-## Sately 1.1.0 for Android (Dec 23 2026), Google Play internal testing only
+## Sately 1.1.0 for Android (Dec 23 2026), build 512934, Google Play internal testing only
 Lessons applied: L49, L59, L68, L74, L75
-Cost: about $1.00 (planned; replace it with the line the build prints)
+Cost: about $0.15 (3.4 min x $0.045, list price), sately-android, 72a77d32, 2026-12-23
 - Same app as iPhone build 2612230116: the Pro page, Today's sky, the clearer Coach message box and your usuals.
 - The first Android version where Sately Pro is connected to Google Play.
 - Only the private test list gets it. No public release and nothing sent to Google's review.
