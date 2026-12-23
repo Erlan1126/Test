@@ -8,7 +8,7 @@ Lessons that are true across every venture. Every Lead reads this when a thread 
 | --- | --- | --- | --- |
 | K1 | The thread that built something never signs it off. Review is a different thread, and for high-stakes work a different model (Codex). | Sately L3 (Dec 11); W&B QA team | `sately-release-gate`, W&B `qa-gate.js` |
 | K2 | A gate result names the exact version it passed (commit hash or sha256). A changed file needs a new pass. | Sately gate; W&B QA stamps | Codemagic `require-qa-gate.sh`; W&B uploader lock |
-| K3 | A rule that only lives in a thread's memory will be forgotten. Turn repeat mistakes into a test, script or gate step. | W&B gate FAILs auto-append to LESSONS.md; Sately L4-L16 | Weekly retro step 5 |
+| K3 | A rule that only lives in a thread's memory will be forgotten. Turn repeat mistakes into a test, script or gate step. | W&B gate FAILs auto-append to LESSONS.md; Sately L4-L16 | Weekly retro step 7 |
 | K4 | Anything destructive or public (deleting or swapping live posts, overriding a failed gate) needs Alejandro's own typed words. A card tap is not enough. | W&B EP124 swap (Dec 12) | W&B `--qa-override` logs his words |
 | K5 | Check every time-dependent tool in the users' time zone (America/New_York), not UTC. | Sately L6 | Sately gate `TZ=America/New_York` |
 | K6 | Secrets, codes and keys never go to logs; logs print counts only. | Sately L15 | Sately build scripts |

@@ -6,6 +6,16 @@ Runs as the first part of the Sunday 7 PM ET check-in. One pass, about 15 minute
 
 - Link: `docs/teams/audits/<YYYY-MM-DD>.md` · Areas failed: · Critical findings:
 
+## 0b. Decisions that came due
+
+| Decision | Expected | Real result (source, date) | Worked, missed or mixed | What changes |
+| --- | --- | --- | --- | --- |
+
+## 0c. Last week's promises
+
+| Promise | Owner | Done, re-dated or dropped | Proof or reason |
+| --- | --- | --- | --- |
+
 ## 1. New lessons this week
 
 | Venture | New rows | Escapes | Repeats (Held reset) |
@@ -32,6 +42,7 @@ Runs as the first part of the Sunday 7 PM ET check-in. One pass, about 15 minute
 - Lesson: <ID>, why it costs the most:
 - Check: <test, script or gate step>
 - Owner thread:
+- Check date (also added to the decision list):
 
 ## 6. Three lines for Alejandro
 
