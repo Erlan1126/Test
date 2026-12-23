@@ -46,6 +46,11 @@ function fakeClaude(body) {
       : ate ? { reply: `Nice. I logged ${ate[4].replace(/[.!]+$/, "")}, about 25 g protein.`, action: "log", meal: { name: ate[4].replace(/[.!]+$/, "").slice(0, 60), protein_g: 25, fiber_g: 3, calories: 320 } }
       : /\blog\b/i.test(msg) ? { reply: "Happy to. About how big was it?", action: "ask", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } }
       : { reply: `You have about ${left} g protein to go today. Greek yogurt or a protein shake would close a good part of it.`, action: "none", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } };
+    // Sources (App Review 1.4.1): the real AI can only pick ids. "qa-bad-source" answers with a made-up id and writes
+    // links of its own, "qa-nausea" gives real health advice.
+    if (/qa-bad-source/i.test(msg)) out = { ...out, reply: "Sip water through the day. See https://made-up.example.com/study or www.fakehealth.org/water for more.", source_ids: ["made-up-study", "988", "water"] };
+    else if (/qa-nausea/i.test(msg)) out = { ...out, reply: "For nausea, try small, bland bites like crackers and sip water between them.", source_ids: ["nausea"] };
+    out.source_ids ??= out.action === "none" ? ["glp1-nutrition"] : [];
   } else if (schema.includes('"is_label"')) {
     // A nutrition label photo: the per-serving numbers as printed (a hot cocoa mix, one envelope of 20 g).
     out = { is_label: true, name: "", serving_size: "1 envelope (20g)", serving_grams: 20, calories: 80, protein_g: 1, fiber_g: 1, fat_g: 2, carbs_g: 15, sugars_g: 12, sodium_mg: 150 };

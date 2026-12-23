@@ -18,7 +18,7 @@ export function daysSince(lastShot: string | null | undefined, today: string): n
 export function coachPlan(ctx: { daysSinceShot: number | null; symptoms: Record<string, number>; pill?: boolean }): CoachPlan {
   const sick = SICK.some((k) => (ctx.symptoms[k] ?? 0) >= 1);
   if (sick) return { phase: "gentle", label: "Gentle day",
-    note: "Small, soft, protein-first bites every 2 to 3 hours. Sip water between meals, not with them.",
+    note: "Small, soft, protein-first bites every 2 to 3 hours. Sip water through the day.",
     meals_per_day: 6, max_protein_per_meal: 20 };
   if (!ctx.pill && ctx.daysSinceShot != null && ctx.daysSinceShot <= 2) return { phase: "post_shot", label: "Shot days",
     note: "Appetite is often lowest now. Spread protein over smaller meals and keep them light.",
