@@ -3,7 +3,7 @@
 // runs it and reports back. So no web inspector or tapping tool is needed. Everything is local and made up.
 import http from "node:http";
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 
 const [APP, OUT] = process.argv.slice(2);
 mkdirSync(OUT, { recursive: true });
@@ -12,6 +12,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", timeout: 300_000 });
 
 // ---------- the page, with the driver ----------
+// The page's clock: today, at the hour the pictures ask for (localStorage.__hour), so "day" is day and "night" is night
+// whenever the run starts. Runs before the app's own scripts.
+const CLOCK = `<script>(() => { const h = localStorage.getItem("__hour"); if (h === null) return; const R = Date, t = new R(); t.setHours(+h, 30, 0, 0); const off = t - new R();
+  window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off); } static now() { return R.now() + off; } }; })();</script>`;
 const DRIVER = `(async () => { for (;;) { try {
   const c = await (await fetch("/__drv/next", { cache: "no-store" })).json();
   if (!c.code) continue;
@@ -36,7 +40,7 @@ http.createServer(async (req, res) => {
   if (!r) { res.writeHead(502); return res.end(); }
   let body = Buffer.from(await r.arrayBuffer());
   if (req.url === "/config.js") body = Buffer.from(body.toString().replaceAll("http://localhost:3100/api", "http://localhost:5174/api"));
-  if (req.url === "/" || req.url === "/index.html") body = Buffer.from(body.toString().replace("</body>", '<script src="/__drv/driver.js"></script></body>'));
+  if (req.url === "/" || req.url === "/index.html") body = Buffer.from(body.toString().replace(/<head[^>]*>/i, (m) => m + CLOCK).replace("</body>", '<script src="/__drv/driver.js"></script></body>'));
   res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "application/octet-stream", "cache-control": "no-store" });
   res.end(body);
 }).listen(5174);
@@ -74,7 +78,32 @@ simctl("boot", phone); simctl("bootstatus", phone, "-b");
 simctl("status_bar", phone, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100", "--wifiBars", "3", "--cellularBars", "4");
 simctl("install", phone, APP);
 let failed = 0;
-const shot = async (name) => { await sleep(1500); const png = `${OUT}/${name}.png`; simctl("io", phone, "screenshot", png); execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "82", "--resampleWidth", "1000", png, "--out", `${OUT}/${name}.jpg`], { stdio: "ignore" }); console.log(`took ${name}`); };
+// A run must never pass with a screen or the font missing (promise T3, Dec 20): what each picture must show.
+const has = (sel, re) => `[...document.querySelectorAll(${JSON.stringify(sel)})].some((e) => e.getClientRects().length && ${re}.test(e.textContent))`;
+const tabOn = (t, sel = "#screen h1") => `document.querySelector("#sheet[hidden]") && document.querySelector('#tabs [data-tab="${t}"].on') && ${has(sel, "/./")}`;
+const DAY = { "today-day": tabOn("today", "#screen .sky .greet"), coach: tabOn("coach", ".coach-pro"), "log-meal": has("#sheet h1", "/log a meal/i"), "pro-page": has("#sheet #pw-buy", "/./"), "pro-page-bottom": has("#sheet .panel", "/./") };
+const NIGHT = { "today-night": tabOn("today", "#screen .sky .greet"), "coach-night": tabOn("coach"), "progress-night": tabOn("progress"), "you-night": tabOn("settings"), "log-meal-night": has("#sheet h1", "/log a meal/i") };
+const WANT = ["light", "dark"].flatMap((m) => Object.keys({ ...DAY, ...NIGHT }).map((n) => `${n}-${m}`)), took = [];
+const FONT = `const bare = (f) => f.trim().replace(/["']/g, ""); const face = [...document.fonts].find((f) => bare(f.family) === "Fraunces");
+  if (!face) return "Fraunces is not declared"; await face.load().catch(() => {}); if (face.status !== "loaded") return "Fraunces did not load (" + face.status + ")";
+  return [...document.querySelectorAll("#sheet:not([hidden]) *, #screen *")].some((e) => bare(getComputedStyle(e).fontFamily.split(",")[0]) === "Fraunces" && e.getClientRects().length && e.textContent.trim()) ? "" : "no text on this screen uses Fraunces";`;
+const raw = async (name) => { await sleep(1500); const png = `${OUT}/${name}.png`; simctl("io", phone, "screenshot", png); execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "82", "--resampleWidth", "1000", png, "--out", `${OUT}/${name}.jpg`], { stdio: "ignore" }); };
+const shot = async (name) => {
+  const base = name.replace(/-(light|dark)$/, ""), dark = name.endsWith("-dark"), night = base in NIGHT;
+  await until({ ...DAY, ...NIGHT }[base] || "false", `the screen for ${name}`, 10_000);
+  const font = await js(FONT); if (font) throw new Error(`${name}: ${font}`);
+  const now = await js(`return { night: document.documentElement.hasAttribute("data-night"), dark: matchMedia("(prefers-color-scheme: dark)").matches }`);
+  if (now.night !== night || now.dark !== dark) throw new Error(`${name}: wrong look, the page says ${JSON.stringify(now)}`);
+  await raw(name);
+  if (statSync(`${OUT}/${name}.jpg`).size < 30_000) throw new Error(`${name}: the picture looks empty`);
+  took.push(name); console.log(`took ${name}`);
+};
+const fresh = async (hour) => { // reload the app at this hour, back on Today
+  await js(`localStorage.setItem("__hour", "${hour}"); setTimeout(() => location.reload(), 200)`); await sleep(7000);
+  await until(`document.querySelector("#fab-log, #tabs button")`, "Today");
+  await js(`document.querySelector("#sheet:not([hidden]) #pw-free")?.click(); scrollTo(0, 0)`); await sleep(2500);
+};
+const logMeal = `(document.querySelector("#fab-log") || [...document.querySelectorAll("button")].find((b) => /log a meal|log meal/i.test((b.getAttribute("aria-label") || "") + b.textContent))).click()`;
 simctl("ui", phone, "appearance", "light");
 simctl("launch", phone, BUNDLE);
 try {
@@ -83,19 +112,23 @@ try {
   for (const mode of ["light", "dark"]) {
     try {
       simctl("ui", phone, "appearance", mode); await sleep(1500);
-      await js("setTimeout(() => location.reload(), 200)"); await sleep(7000);
-      await until(`document.querySelector("#fab-log, #tabs button")`, "Today");
-      await js(`document.querySelector("#sheet:not([hidden]) #pw-free")?.click(); scrollTo(0, 0)`); await sleep(2500);
+      await fresh(13);
       await shot(`today-day-${mode}`);
       await click('#tabs [data-tab="coach"]'); await until(`document.querySelector(".coach-pro")`, "Coach"); await shot(`coach-${mode}`);
       await click('#tabs [data-tab="today"]');
-      await js(`(document.querySelector("#fab-log") || [...document.querySelectorAll("button")].find((b) => /log a meal|log meal/i.test((b.getAttribute("aria-label") || "") + b.textContent))).click()`);
+      await js(logMeal);
       await until(`document.querySelector("#sheet #cam")`, "Log a meal"); await sleep(1200); await shot(`log-meal-${mode}`);
       await click("#sheet #cam"); await until(`document.querySelector("#pw-buy")`, "the Pro page"); await sleep(1200); await shot(`pro-page-${mode}`);
       await js(`const p = document.querySelector("#sheet .panel"); p.scrollTo(0, p.scrollHeight)`); await shot(`pro-page-bottom-${mode}`);
       await js(`const t = document.querySelector("#sheet .timeline"); return t ? t.innerText : ""`).then((t) => console.log(t));
-    } catch (e) { failed++; console.log(`FAIL ${mode}: ${e.message}`); await shot(`stuck-${mode}`).catch(() => {}); }
+      await fresh(21); await shot(`today-night-${mode}`);
+      for (const [t, n] of [["coach", "coach"], ["progress", "progress"], ["settings", "you"]]) { await click(`#tabs [data-tab="${t}"]`); await sleep(1200); await shot(`${n}-night-${mode}`); }
+      await click('#tabs [data-tab="today"]'); await js(logMeal); await sleep(1200); await shot(`log-meal-night-${mode}`);
+    } catch (e) { failed++; console.log(`FAIL ${mode}: ${e.message}`); await raw(`stuck-${mode}`).catch(() => {}); }
   }
-} catch (e) { failed++; console.log(`FAIL: ${e.message}`); await shot("stuck").catch(() => {}); }
+} catch (e) { failed++; console.log(`FAIL: ${e.message}`); await raw("stuck").catch(() => {}); }
 try { simctl("shutdown", phone); } catch {}
+const missing = WANT.filter((n) => !took.includes(n));
+console.log(missing.length ? `MISSING ${missing.length} of ${WANT.length} pictures: ${missing.join(", ")}` : `all ${WANT.length} pictures taken, each on the right screen with the brand font`);
+if (missing.length) failed++;
 process.exit(failed ? 1 : 0);
