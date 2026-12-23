@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Codemagic step: get Sately 1.1.0 ready in App Store Connect, and send it to App Review.
+
+MODE=check  (default) reads only and prints what is ready and what is missing. Changes nothing.
+MODE=fill   writes the 1.1.0 version page (texts, What's New, 6 pictures, review notes, build). Not public.
+MODE=submit sends 1.1.0 to App Review. Only with Alejandro's own OK for that step.
+
+It refuses to run fill or submit until 1.0 is released, because Apple allows one new version at a time.
+On purpose it never touches: prices, countries, subscriptions, the reviewer's password (Google Play uses the
+same one), or a version that is already in review. Approval never publishes by itself: release stays MANUAL.
+Not possible through Apple's API: the App Privacy answers."""
+import hashlib, json, os, sys, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+VERSION = "1.1.0"
+BUILD = os.environ.get("BUILD", "2612230116").strip()
+SHOTS = os.path.join(HERE, "screenshots-1.1.0")
+RELEASED = {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}
+EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+TEXTS = ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl", "whatsNew")
+# Apple's required age rating answers (all apps, before Jan 12 2027). Sately has none of these.
+AGE_NO = ("socialMedia", "sharedLocation", "datingAndRelationships")
+AGE_OPTIONAL = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl"}  # empty is fine
+
+
+def state_of(v):
+    a = v["attributes"]
+    return a.get("appVersionState") or a.get("appStoreState")
+
+
+def run(call, listing, mode, bundle, put, sleep=time.sleep):
+    """Returns the list of things still missing. `call` is the signed App Store Connect client."""
+    assert mode in ("check", "fill", "submit"), f"unknown MODE {mode}"
+    app = next(a for a in call("GET", f"/v1/apps?filter[bundleId]={bundle}")["data"] if a["attributes"]["bundleId"] == bundle)
+    APP = app["id"]
+    vers = call("GET", f"/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS&limit=10")["data"]
+    print("MODE:", mode, "| versions:", [(v["attributes"]["versionString"], state_of(v)) for v in vers])
+    first = next((v for v in vers if v["attributes"]["versionString"] == "1.0"), None)
+    ver = next((v for v in vers if v["attributes"]["versionString"] == VERSION), None)
+    missing = []
+    if not first or state_of(first) not in RELEASED:
+        missing.append(f"version 1.0 is not released yet ({first and state_of(first)})")
+    if ver and state_of(ver) not in EDITABLE:
+        missing.append(f"version {VERSION} can't be edited ({state_of(ver)})")
+    if mode != "check" and missing:
+        sys.exit("STOPPED, nothing changed: " + "; ".join(missing))
+
+    builds = call("GET", f"/v1/builds?filter[app]={APP}&filter[preReleaseVersion.version]={VERSION}&filter[version]={BUILD}&limit=5")["data"]
+    build = next((b for b in builds if b["attributes"]["processingState"] == "VALID" and not b["attributes"].get("expired")), None)
+    if not build:
+        missing.append(f"build {BUILD} is not ready to use")
+        if mode != "check":
+            sys.exit(f"STOPPED, nothing changed: build {BUILD} is not ready to use")
+
+    if mode == "fill" and not ver:
+        ver = call("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
+              "attributes": {"platform": "IOS", "versionString": VERSION, "releaseType": "MANUAL", "copyright": listing["copyright"]},
+              "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]
+        print("OK   version page created")
+    if not ver:
+        missing.append(f"version {VERSION} page (made by MODE=fill)")
+        return missing
+    VER = ver["id"]
+    loc = next((l for l in call("GET", f"/v1/appStoreVersions/{VER}/appStoreVersionLocalizations")["data"]
+                if l["attributes"]["locale"] == listing["locale"]), None)
+    infos = call("GET", f"/v1/apps/{APP}/appInfos")["data"]
+    info = next((i for i in infos if (i["attributes"].get("state") or i["attributes"].get("appStoreState")) in EDITABLE), None)
+
+    if mode == "fill":
+        if not loc or not info:
+            sys.exit("STOPPED: Apple made no editable page for " + VERSION)
+        call("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions", "id": VER,
+             "attributes": {"releaseType": "MANUAL", "copyright": listing["copyright"]}}})
+        call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"],
+             "attributes": {k: listing[k] for k in TEXTS}}})
+        il = next(l for l in call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations")["data"] if l["attributes"]["locale"] == listing["locale"])
+        call("PATCH", f"/v1/appInfoLocalizations/{il['id']}", {"data": {"type": "appInfoLocalizations", "id": il["id"],
+             "attributes": {k: listing[k] for k in ("name", "subtitle", "privacyPolicyUrl")}}})
+        print("OK   texts and What's New")
+        call("PATCH", f"/v1/appStoreVersions/{VER}/relationships/build", {"data": {"type": "builds", "id": build["id"]}})
+        print("OK   build", BUILD)
+        ar = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")["data"]
+        ans = {k: False for k in AGE_NO if k in ar["attributes"] and ar["attributes"][k] is None}
+        if ans:
+            call("PATCH", f"/v1/ageRatingDeclarations/{ar['id']}", {"data": {"type": "ageRatingDeclarations", "id": ar["id"], "attributes": ans}})
+        print("OK   age rating:", f"answered no to {sorted(ans)}" if ans else "nothing new to answer")
+        sets = call("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"]
+        s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == "APP_IPHONE_67"), None)
+        if s:
+            for old in call("GET", f"/v1/appScreenshotSets/{s['id']}/appScreenshots")["data"]:
+                call("DELETE", f"/v1/appScreenshots/{old['id']}")
+        else:
+            s = call("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": "APP_IPHONE_67"},
+                 "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"]}}}}})["data"]
+        for f in sorted(x for x in os.listdir(SHOTS) if x.endswith(".png")):
+            put(call, s["id"], os.path.join(SHOTS, f))
+        sleep(20)
+        print("OK   pictures sent")
+        loc = next(l for l in call("GET", f"/v1/appStoreVersions/{VER}/appStoreVersionLocalizations")["data"] if l["attributes"]["locale"] == listing["locale"])
+
+    # Review sign-in: the account from 1.0 stays, with its password. Only the notes change.
+    det = call("GET", f"/v1/appStoreVersions/{VER}/appStoreReviewDetail", ok=(200, 404)).get("data")
+    if mode == "fill" and det:
+        det = call("PATCH", f"/v1/appStoreReviewDetails/{det['id']}", {"data": {"type": "appStoreReviewDetails", "id": det["id"],
+                   "attributes": {"notes": listing["reviewNotesDemo"]}}})["data"]
+        print("OK   review notes")
+
+    # What is really on the page now.
+    la = loc["attributes"] if loc else {}
+    missing += [f"text: {k}" for k in TEXTS if (la.get(k) or "").strip() != listing[k].strip()]
+    a = det["attributes"] if det else {}
+    if not (a.get("demoAccountRequired") and a.get("demoAccountName") and a.get("demoAccountPassword")):
+        missing.append("reviewer sign-in: did not carry over from 1.0; it needs the account and password on the page")
+    if a.get("notes") != listing["reviewNotesDemo"]:
+        missing.append("review notes")
+    got = call("GET", f"/v1/appStoreVersions/{VER}/build", ok=(200, 404)).get("data")
+    if not got or not build or got["id"] != build["id"]:
+        missing.append(f"build {BUILD} on the page")
+    sets = call("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"] if loc else []
+    s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == "APP_IPHONE_67"), None)
+    shots = call("GET", f"/v1/appScreenshotSets/{s['id']}/appScreenshots")["data"] if s else []
+    want = sorted(hashlib.md5(open(os.path.join(SHOTS, f), "rb").read()).hexdigest() for f in os.listdir(SHOTS) if f.endswith(".png"))
+    ok = sorted(x["attributes"].get("sourceFileChecksum") or "" for x in shots
+                if (x["attributes"].get("assetDeliveryState") or {}).get("state") == "COMPLETE")
+    if ok != want:
+        missing.append(f"pictures: {len(ok)} finished on the page, {len(want)} wanted")
+    if info:
+        age = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")["data"]["attributes"]
+        blank = [k for k, v in age.items() if v is None and k not in AGE_OPTIONAL]
+        if blank:
+            missing.append(f"age rating answers: {blank}")
+
+    if mode == "submit":
+        if missing:
+            sys.exit("NOT SENT, still missing: " + "; ".join(missing))
+        rs = (call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW")["data"] or [None])[0]
+        rs = rs or call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+                        "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]
+        if not call("GET", f"/v1/reviewSubmissions/{rs['id']}/items")["data"]:
+            call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
+                 "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": rs["id"]}},
+                 "appStoreVersion": {"data": {"type": "appStoreVersions", "id": VER}}}}})
+        call("PATCH", f"/v1/reviewSubmissions/{rs['id']}", {"data": {"type": "reviewSubmissions", "id": rs["id"], "attributes": {"submitted": True}}})
+        print("SENT to App Review:", VERSION, "build", BUILD)
+    return missing
+
+
+def main():
+    import requests
+    # The signed client from push-listing.py, without running any of its listing steps.
+    src = open(os.path.join(HERE, "push-listing.py")).read()
+    ns = {"__file__": os.path.join(HERE, "push-listing.py")}
+    exec(compile(src.split('app = call("GET"')[0], "push-listing-head", "exec"), ns)
+
+    def put(call, sid, path):
+        data = open(path, "rb").read()
+        res = call("POST", "/v1/appScreenshots", {"data": {"type": "appScreenshots", "attributes": {"fileName": os.path.basename(path), "fileSize": len(data)},
+              "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": sid}}}}})["data"]
+        for op in res["attributes"]["uploadOperations"]:
+            r = requests.request(op["method"], op["url"], data=data[op["offset"]:op["offset"] + op["length"]],
+                                 headers={h["name"]: h["value"] for h in op["requestHeaders"]}, timeout=120)
+            r.raise_for_status()
+        call("PATCH", f"/v1/appScreenshots/{res['id']}", {"data": {"type": "appScreenshots", "id": res["id"],
+             "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+
+    listing = json.load(open(os.path.join(HERE, "listing-1.1.0.json")))
+    missing = run(ns["call"], listing, os.environ.get("MODE", "check").strip() or "check", ns["BUNDLE"], put)
+    print("\n===== Sately 1.1.0 =====\n" + ("\n".join("MISSING  " + m for m in missing) or "Everything Apple's API can show is ready."))
+    print("By hand on the website: App Privacy, add Crash Data (App Functionality, not linked, no tracking).")
+
+
+if __name__ == "__main__":
+    main()

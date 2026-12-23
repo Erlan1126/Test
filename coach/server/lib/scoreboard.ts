@@ -1,4 +1,5 @@
 // One flat line of headline numbers for the team scoreboard (aggregates only: no emails, ids or health values).
+import { spend } from "./ai.ts";
 import { q } from "./db.ts";
 import { firstMeal24h, proCounts } from "./people.ts";
 
@@ -33,6 +34,8 @@ export async function scoreboard() {
             coalesce(round(sum(cost_usd)::numeric, 2), 0)::float as d30,
             count(distinct user_id)::int as people
        from ai_calls where created_at > now() - interval '30 days'`);
+  const month = await spend(); // the same numbers the spending limits use (UTC month)
+  const cents = (n: number) => Math.round(100 * n) / 100;
   // Landing page waitlist by the form it came from. Our own test addresses (@erlanandco.com) are left out.
   const wl = await q<{ source: string; n: number; n7: number }>(
     `select source, count(*)::int as n, count(*) filter (where created_at > now() - interval '7 days')::int as n7
@@ -48,6 +51,7 @@ export async function scoreboard() {
     d1_pct: pct(ret.d1, ret.d1_base), d1_people: ret.d1_base, d7_pct: pct(ret.d7, ret.d7_base), d7_people: ret.d7_base,
     funnel_30d, ai_usd_today: ai.today, ai_usd_7d: ai.d7, ai_usd_30d: ai.d30, ai_people_30d: ai.people,
     ai_usd_per_person_30d: ai.people ? Math.round((100 * ai.d30) / ai.people) / 100 : null,
+    ai_usd_month: cents(month.totalMonth), ai_usd_month_free: cents(month.freeMonth),
     waitlist_total: sum("n"), waitlist_7d: sum("n7"), waitlist_by_source,
   };
 }

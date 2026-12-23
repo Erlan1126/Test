@@ -66,3 +66,8 @@ test("privacy policy covers everything the app collects and where it goes (5.1.1
   const missing = Object.entries(need).filter(([, re]) => !re.test(privacy)).map(([k]) => k);
   assert.deepEqual(missing, [], `privacy policy doesn't mention: ${missing.join(", ")}`);
 });
+
+test("privacy manifest names crash reports while the app sends them (Sentry)", () => {
+  if (!/sentryDsn: "https/.test(read("app/www/config.js"))) return;
+  assert.match(read("app/ios/App/App/PrivacyInfo.xcprivacy"), /NSPrivacyCollectedDataTypeCrashData/);
+});

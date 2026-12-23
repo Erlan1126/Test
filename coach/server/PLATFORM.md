@@ -9,7 +9,7 @@ Owned by the Platform & AI team. Plain-language runbook.
 | Login | Per 15 min: 10 tries per email from one network, 30 per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
 | Signup | 10 accounts per network per hour | Each account gets free AI checks |
 | AI per person | 60 calls a day (`AI_CALLS_PER_USER_DAY`) | A stolen token or script can't drain the budget |
-| AI for free use | Pauses at $15 of AI in a UTC day (`AI_DAILY_BUDGET_USD`) or at 80% of the monthly limit (`AI_MONTHLY_BUDGET_USD`, $180 by default) | A cost ceiling for people who don't pay; the last 20% is kept for people who do |
+| AI for free use | Pauses at $15 of free use in a UTC day (`AI_DAILY_BUDGET_USD`), at $144 of free use in a UTC month (`AI_FREE_MONTHLY_BUDGET_USD`), or when everyone together reaches 80% of the monthly limit (`AI_MONTHLY_BUDGET_USD`, $180 by default) | A cost ceiling for people who don't pay. The first two count only free use and our own jobs (`ai_calls.paying` is saved with each call), so more paying users never switch free use off; the last 20% is kept for people who pay |
 | AI for paying users | Never paused by us; each person is still held to 60 calls a day | His decision, Dec 21 2026. The real ceiling is the Anthropic account: its credit balance and its monthly spend limit ($500 on the Start tier) stop every request, paying users included. Keep `AI_MONTHLY_BUDGET_USD` no higher than what that account can spend |
 | Analytics | 600 events per phone per day | Junk can't fill the database |
 
@@ -94,7 +94,7 @@ Tables backed up: users, meals, logs, feedback, ai_calls, events, coach_prefs, i
 ## Alerts
 
 `/api/health` answers yes/no for database, AI error rate (over a third failing in 2 hours) and AI spend
-(past 80% of the daily cap). `.github/workflows/sately-health.yml` checks it every 2 hours and opens a
+(past 70% of the daily, free monthly or total monthly limit). `.github/workflows/sately-health.yml` checks it every 2 hours and opens a
 GitHub issue assigned to the owner when it fails, closing it when healthy again. Runs once merged to the
 default branch.
 
@@ -106,4 +106,4 @@ only uses `PREVIEW_DATABASE_URL`.
 ## Vercel settings this needs (production)
 
 `ADMIN_TOKEN`, `CRON_SECRET`, `BACKUP_KEY` (32 random bytes, base64), a private Blob store connected to
-the project. Optional: `AI_MODEL`, `AI_DAILY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, `AI_CALLS_PER_USER_DAY`.
+the project. Optional: `AI_MODEL`, `AI_DAILY_BUDGET_USD`, `AI_FREE_MONTHLY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, `AI_CALLS_PER_USER_DAY`.
