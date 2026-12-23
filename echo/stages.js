@@ -388,8 +388,9 @@ function showRushCard(won) {
 const STAGE_LEARN = { fork: 6, gold: 4, springs: 5, crumble: 7, rings: 12, wires: 13, powers: 15, letters: 15, drift: 16, drones: 18 };
 const stageTeaches = (R, k) => !R.stageInfo || R.stageInfo.daily || R.stageInfo.n >= (STAGE_LEARN[k] || 1);
 const STAGE_NEW = {
+  2: ["Up we go", "The lanterns climb here."],
   3: ["Let go on the way up", "When the dots turn gold, you fly furthest."], 4: ["There’s a way over the top", "Gold lanterns up high lead to a trail of sparks."],
-  5: ["Sprung lanterns", "They throw you upward when you let go."], 6: ["Two ways on", "Grab while you rise for the high lantern. Wait until you fall for the low one."], 7: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 8: ["The street hurts now", "Stay up. Every touch dims your light."],
+  5: ["Sprung lanterns", "They throw you upward when you let go."], 6: ["Two ways on", "Grab while you rise for the high lantern. Wait until you fall for the low one."], 7: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 8: ["The street hurts now", "Stay up. Every touch dims your light."], 9: ["High, then low", "Every lantern changes height."],
   11: ["The lanterns sway here", "Time your grab."], 12: ["Fly through the hoops", "Each one gives you a push."], 13: ["Mind the live wires", "They spark between the rooftops."], 15: ["Two things to find", "One draws sparks to you, the other takes a hit."],
   16: ["These ones drift", "Wait for them to come to you."], 18: ["Night birds", "Swing over them, or under."], 22: ["The wind is up", "It pushes you sideways."], 21: ["That’s the harbour below", "The water slows you down."], 31: ["Bright pads on the rooftops", "Land on one and it throws you high."],
   41: ["Glowing treetops", "Grab one for a low, fast swing."], 51: ["Warm air between the towers", "It lifts you as you pass."] };

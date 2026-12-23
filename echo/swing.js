@@ -121,12 +121,20 @@ const BOSSES = [
 // boost ring; a good release or the air dash), a run of springs, or a course of boost rings. Fixed per
 // stage (from its seed); the first stretch is always calm.
 const SECTIONS = ["flow", "climb", "dive", "zigzag", "gap", "springs", "rings"];
+// A stage has one idea of its own: you meet it early, get a rest, get more of it, then a twist (a second idea),
+// and one long swing home (see the final lantern in swingGen). The daily stage stays a mix.
+const SHAPES = { 1: ["flow", "climb"], 2: ["climb", "dive"], 3: ["dive", "climb"], 4: ["climb", "gap"], 5: ["springs", "dive"], 6: ["forks", "dive"], 7: ["torn", "climb"], 8: ["gap", "zigzag"], 9: ["zigzag", "torn"], 10: ["springs", "gap"], 12: ["rings", "dive"], 16: ["drifters", "climb"] };
+const SHAPE_CYCLE = ["climb", "rings", "zigzag", "springs", "dive", "drifters", "gap", "forks", "torn"];
+function stageShape(R) {
+  const I = R.stageInfo; if (!I || I.daily) return null;
+  const n = I.n, at = k => SHAPE_CYCLE[k % 9]; let s = SHAPES[n] || [at(n * 2), at(n * 2 + 3 + n % 3)];
+  return n < 16 ? s.map(k => k === "drifters" ? "forks" : k === "rings" && n < 12 ? "climb" : k) : s;
+}
 function swingSection(R, x) {
   if (!R.stageLen) return x > 200 ? SECTIONS[Math.floor(x / 110) % SECTIONS.length] : "flow";
   const i = Math.floor(x / 110); if (i < 1 || x > R.stageLen - 30) return "flow";
-  const r = seeded(R.stageInfo.seed * 31 + i * 977)(), early = R.stageInfo.n < 4 && !R.stageInfo.daily;
-  const pool = early ? ["flow", "climb", "rings", "dive"] : SECTIONS;
-  const sec = pool[Math.floor(r * pool.length)];
+  const sh = stageShape(R), f = i / Math.floor(R.stageLen / 110);
+  const sec = sh ? (f <= 0.34 ? sh[0] : f < 0.5 ? "flow" : f < 0.75 ? sh[0] : sh[1]) : SECTIONS[Math.floor(seeded(R.stageInfo.seed * 31 + i * 977)() * SECTIONS.length)];
   return sec === "rings" && !stageTeaches(R, "rings") ? "flow" : sec === "springs" && !stageTeaches(R, "springs") ? "flow" : sec;
 }
 // ---------- Making the skyline ahead ----------
@@ -149,11 +157,15 @@ function swingGen(R, toX) {
       // Stages are built from short sections, each with its own shape (see swingSection).
       const pl = R.lastA, p = { x: pl.bx ?? pl.x, y: pl.by ?? pl.y }; R.gN = (R.gN || 0) + 1; const sec = swingSection(R, p.x + 10), gapK = sec === "gap" && (R.gN % 2) ? 6 : 0;
       const plan = roofPlan(R).find(q => !q.done && p.x >= q.at);
-      const ax = plan ? p.x + 62 : p.x + 9 + r() * 5 + hard * (R.stageLen ? 5 : 3) + gapK, ath = runnerTheme(ax);
+      let ax = plan ? p.x + 62 : p.x + 9 + r() * 5 + hard * (R.stageLen ? 5 : 3) + gapK, ath = runnerTheme(ax);
       let ay = Math.max(28, Math.min(45, p.y + (r() - 0.5) * 8));
-      if (sec === "climb") ay = Math.min(46, p.y + 2.5 + r() * 1.5); else if (sec === "dive") ay = 28 + r() * 2.5; else if (sec === "zigzag") ay = p.y > 37 ? 30 + r() * 1.5 : 43 + r() * 1.5;
+      // The last stretch: the lantern before the last sits at a set spot, then one high lantern on a long line swings her home.
+      const FA = R.stageInfo ? R.stageLen - 20 : 0, last = FA && !plan && p.x > FA - 1 && p.x < FA + 1, fin = FA && !plan && p.x > FA - 25 && p.x < FA - 23, left = FA - 24 - p.x;
+      if (FA && !plan) { if (fin) ax = FA; else if (last) ax = FA + 26; else if (left > 0 && left <= 21) ax = FA - 24; else if (left > 21 && left < 36) ax = Math.min(ax, p.x + left / 2 + 1.5); }
+      if (sec === "climb") ay = Math.min(46, p.y + 2.5 + r() * 1.5); else if (sec === "dive") ay = 28 + r() * 2.5; else if (sec === "zigzag") ay = p.y > 37 ? 33 + r() * 1.5 : 43 + r() * 1.5;
       // A roof run: no lanterns for a while, one long roof to land on, sparks along it, and a jump off the end.
       if (plan) { ay = Math.min(40, p.y + 2, Math.max(32, ay)); Object.assign(plan, { done: true, x0: p.x + 9, x1: ax - 8, h: Math.min(p.y, ay) - 15 }); for (let q = 0; q < 6; q++) { R.motes.push({ x: plan.x0 + 16 + q * 4.4, y: plan.h + 1.4, line: -4, v: 2 }); R.motesTotal++; } }
+      if (fin) ay = 46; else if (FA && !plan && ax === FA - 24) ay = Math.max(34, Math.min(40, ay));
       const a = { x: ax, y: ay, kind: ath.anchor, id: R.gN, ph: r() * 6, sec };   // id from the generator's own count: fixed per course
       // Special anchors: gold (bonus), crumbling (let go quickly), drifting (moves), spring (launches you).
       const roll = r();
@@ -165,12 +177,16 @@ function swingGen(R, toX) {
       if (a.type && !stageTeaches(R, a.type === "spring" ? "springs" : a.type)) a.type = "";   // not taught yet on this stage
       // Torn lanterns are the lesson of stages 7 to 10, so there are always some (no random draw: the course stays fixed).
       if (R.stageInfo && !R.stageInfo.daily && R.stageInfo.n >= 7 && R.stageInfo.n <= 10 && !a.type && ax > 80 && a.id % 4 === 0) a.type = "crumble";
+      if (R.stageInfo && !plan && ax > 60 && !a.type && (sec === "torn" || sec === "drifters") && a.id % 2) a.type = sec === "torn" ? "crumble" : "drift";
+      if (fin || (FA && ax === FA - 24)) a.type = ""; if (fin) a.final = true;
       if (a.type === "drift") a.bx = ax;
       if (ath.anchor === "lantern" && !a.type) { a.sway = true; a.bx = ax; a.by = a.y; }
       if ((R.outage || R.glitch) && !a.type && ax > 40 && a.id % (R.glitch ? 2 : 3) === 0) a.flicker = true;   // (no random draw: the course stays the same)
       R.anchors.push(a); R.lastA = a; if (plan) continue;
+      // Sparks along the long last arc, down through the bottom and up toward the window.
+      if (fin) { for (let q = 0; q < 6; q++) { const g = -0.5 + q * 0.26; R.motes.push({ x: ax + Math.sin(g) * 20, y: ay - Math.cos(g) * 20, line: -5, v: 2 }); R.motesTotal++; } continue; }
       // A fork: a second lantern low under this one, with sparks on its faster, lower line. (No random draw: the course stays fixed.)
-      if (R.stageInfo && stageTeaches(R, "fork") && ax > 60 && ax < R.stageLen - 40 && !a.type && sec !== "climb" && a.id % 5 < 3) {
+      if (R.stageInfo && stageTeaches(R, "fork") && ax > 60 && ax < R.stageLen - 40 && !a.type && sec !== "climb" && (sec === "forks" || a.id % 5 < 3)) {
         const lo = { x: ax + 2, y: Math.max(23, ay - SWING.FORK), kind: ath.anchor, id: a.id + 7000, ph: a.ph + 2, type: "", fork: a.id, low: true }; a.fork = a.id; R.anchors.push(lo);
         for (let q = 0; q < 3; q++) { R.motes.push({ x: ax + 3 + q * 4, y: lo.y - 12 + Math.abs(q - 0.6) * 2.4, line: -3, v: 2 }); R.motesTotal++; }
       }
@@ -190,11 +206,11 @@ function swingGen(R, toX) {
       if (ax > 120 && r() < 0.07) { const kinds = Object.keys(RUNNER_POWERS).filter(k => !(R.stageLen && k === "comet")); const kind = kinds[Math.floor(r() * kinds.length)]; if (stageTeaches(R, "powers")) R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 12, kind }); }
       else if (!R.attract && !R.tut && !R.free && !R.letterOut && ax > 160 && r() < 0.06 && stageTeaches(R, "letters")) { const h = huntState(); if (h.got.length < HUNT.length) { R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 11, kind: "letter", ch: HUNT[h.got.length] }); R.letterOut = true; } }
       // Drones patrol between some anchors later on.
-      if ((R.stageLen ? hard > 0.1 && ax > 70 : ax > 260) && r() < (0.06 + hard * 0.12) * (R.stageInfo && (R.stageInfo.boss || R.stageInfo.n === 18) ? 0.5 : 1) && stageTeaches(R, "drones")) R.haz.push({ kind: "drone", x: (p.x + a.x) / 2 + (r() - 0.5) * 3, y0: (p.y + a.y) / 2 - 6 - r() * 6, amp: 2.5 + r() * 3, ph: r() * 6 });
+      if ((R.stageLen ? hard > 0.1 && ax > 70 : ax > 260) && r() < (0.06 + hard * 0.12) * (R.stageInfo && (R.stageInfo.boss || R.stageInfo.n === 18) ? 0.5 : 1) && stageTeaches(R, "drones") && sec !== "climb") R.haz.push({ kind: "drone", x: (p.x + a.x) / 2 + (r() - 0.5) * 3, y0: (p.y + a.y) / 2 - 6 - r() * 6, amp: 2.5 + r() * 3, ph: r() * 6 });
     }
     // One building (or a tree in the park), never so tall that it blocks the anchors.
     const gap = (th.water ? 6 : 3) + r() * (th.water ? 10 : 7) + (r() < 0.12 ? 8 : 0), w = 9 + r() * 10, x0 = R.genX + gap, x1 = x0 + w;
-    let maxH = 60; for (const a of R.anchors) if (a.x > x0 - 5 && a.x < x1 + 5) maxH = Math.min(maxH, a.y - 14);
+    let maxH = 60; for (const a of R.anchors) if (a.final && a.x > x0 - 26 && a.x < x1 + 26) maxH = Math.min(maxH, a.y - 30); else if (a.x > x0 - 5 && a.x < x1 + 5) maxH = Math.min(maxH, a.y - 14);
     if (x0 < 45) maxH = Math.min(maxH, 15);   // the opening swing always has room
     const tall = (th.low ? 9 : 14) + r() * (th.low ? 12 : 26) + hard * 8;
     // The long roof of a roof run takes its own plot; whatever would stand in its way is cut short or left out.
@@ -415,7 +431,7 @@ function runnerUpdate(dt) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // Holding pulls you in. A shorter rope spins faster (angular momentum is kept), so reeling in
       // at the bottom of a swing is how you gain speed. No other forces: just gravity and the rope.
-      if (R.caught && R.hold && R.tethT > 0.12 && R.L > SWING.LMIN) {
+      if (R.caught && R.hold && R.tethT > 0.12 && R.L > (R.teth.final ? 20 : SWING.LMIN)) {
         const L2 = Math.max(SWING.LMIN, R.L - (SWING.PULL + Math.max(0, R.L - SWING.ROPE) * SWING.HAUL) * h), k = R.L / L2;
         if (d > L2) { const rv = R.vx * dx / d + R.vy * dy / d; R.vx = (R.vx - rv * dx / d) * k + rv * dx / d; R.vy = (R.vy - rv * dy / d) * k + rv * dy / d; }
         R.reelAcc = (R.reelAcc || 0) + (R.L - L2); R.L = L2;

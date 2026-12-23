@@ -671,6 +671,14 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
           if (!b || b.x1 - b.x0 < 40 || over.length || k.x1 > R.stageLen || !next || Math.hypot(next.x - k.x1, next.y - k.h) > swingReach(R) || R.blds.some(z => z !== b && z.x0 < b.x1 && z.x1 > b.x0)) bad.push(`${n}: ${JSON.stringify([!!b, over.length, next && next.x - k.x1, next && next.y - k.h, k.x1 / R.stageLen])}`); } }
       window.requestAnimationFrame = raf; run = null; return bad; });
     check("every stage from 4 on has its roof run: long, clear, inside the stage, with a lantern in reach at the end", roofs.length === 0, roofs.join(" | "));
+    // Every stage has an idea of its own, a rest, a twist, and one long swing home.
+    const shapes = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; stageSave().unlocked = 60; const bad = [], seen = [];
+      for (let n = 1; n <= 60; n++) { run = null; startStage(n); const R = run; swingGen(R, R.stageLen + 60); const sh = stageShape(R), f = R.anchors.filter(a => a.final)[0], main = R.anchors.filter(a => !a.low && !a.tree && a.id < 5000).sort((x, y) => x.x - y.x), i = main.indexOf(f), prev = main[i - 1], next = main[i + 1];
+        seen.push(sh.join("+")); const secs = new Set(main.map(a => a.sec)), gaps = main.slice(1).map((a, k) => a.x - main[k].x).filter(g => g < 45);
+        const under = f && R.blds.filter(b => b.x1 > f.x - 20 && b.x0 < f.x + 18 && b.h > f.y - 24);
+        if (!f || Math.abs(R.stageLen - 20 - f.x) > 1 || !prev || f.x - prev.x > 25 || f.x - prev.x < 20 || !next || next.x < R.stageLen + 3 || (under.length && !under.every(b => b.run)) || Math.max(...gaps) > 32 || (sh[0] !== "flow" && !secs.has(sh[0]))) bad.push(`${n}: ${JSON.stringify([sh, f && f.x - R.stageLen, prev && f && f.x - prev.x, next && next.x - R.stageLen, under && under.map(b => b.h), Math.max(...gaps)])}`); }
+      window.requestAnimationFrame = raf; run = null; return { bad, first: new Set(seen.slice(0, 10)).size, twins: seen.filter((s, i) => i && s === seen[i - 1]).length }; });
+    check("every stage has its own idea and ends on one long swing home", shapes.bad.length === 0 && shapes.first === 10 && shapes.twins === 0, shapes.bad.join(" | ") + ` ${shapes.first} ${shapes.twins}`);
     check("the line goes tight with a stretch, not a snap: at most one grab in six jolts her", feel.grabs > 60 && feel.snaps / feel.grabs < 1 / 6, JSON.stringify([feel.snaps, feel.grabs]));
     check("the line never drags you faster than you are really flying, and a grab never freezes the game", feel.tow < 5 && feel.freeze === 0, JSON.stringify([feel.tow, feel.freeze]));
     // Calm mode: hits and the dark take nothing, a lit window is one star without a best time, and it still has to be played.
