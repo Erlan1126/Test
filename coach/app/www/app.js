@@ -1203,7 +1203,7 @@ function setup(step = 1, draft = {}) {
     html = `<h1>Your protein goal</h1>
     <div class="card result"><div class="num">${sug}<small>g a day</small></div>
     <p class="small muted">${d.goalWeight ? `1.4 g per kg of your ${esc(W(d.goalWeight))} ${WU()} goal, about ${proteinPerMeal(sug)} g a meal.` : "A practical starting point."}</p>
-    <p class="small muted">On GLP-1 medicines up to a quarter of weight lost can be muscle. Protein and strength work help keep it.</p>
+    <p class="small muted">On GLP-1 medicines up to a quarter of weight lost can be muscle. Protein and strength work help keep it.${sourceLink(GLP1_SOURCE)}</p>
     <button class="link small" type="button" id="how">How this is calculated</button></div>
     <form id="s"><label for="proteinGoal">Daily protein (grams)</label><input id="proteinGoal" name="proteinGoal" type="number" inputmode="numeric" min="20" max="300" value="${d.pgSet && d.proteinGoal ? d.proteinGoal : sug}" aria-describedby="phelp">
     <p class="small muted" id="phelp">Your doctor or dietitian may suggest a different number. Use theirs.</p>
@@ -1507,6 +1507,10 @@ const SUGGEST = [["utensils", "Ideas for 30 g protein"], ["message", "Log a meal
 /** Where health advice comes from (Apple 1.4.1): the server attaches these from its checked list; the AI never writes a link. */
 const cleanSources = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.title && /^https:\/\//i.test(String(x.url || ""))).slice(0, 3)
   .map((x) => ({ id: String(x.id || ""), title: String(x.title), publisher: String(x.publisher || ""), url: String(x.url) }));
+/** The advisory behind the app's own fixed lines about protein, muscle, portions and strength (the server sends sources for the rest). */
+const GLP1_SOURCE = [{ title: "Nutritional priorities to support GLP-1 therapy for obesity", publisher: "ACLM, ASN, OMA and The Obesity Society, 2025", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/" }];
+/** One short "Source" link for a single line of advice on Today; the full list is in the meal's own sheet. */
+const sourceLink = (list) => cleanSources(list).slice(0, 1).map((x) => ` <a class="src" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Source: ${esc(x.title)}">Source</a>`).join("");
 const sourcesHtml = (list) => { const l = cleanSources(list); return l.length ? `<div class="sources"><b>${l.length === 1 ? "Source" : "Sources"}</b><ul>${l.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener"><u>${esc(x.title)}</u>${x.publisher ? `<span>${esc(x.publisher)}</span>` : ""}</a></li>`).join("")}</ul></div>` : ""; };
 function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble me">${esc(m.text)}</div>`;
@@ -1801,7 +1805,7 @@ async function today(opts) {
   // Today's check-in wins over the server's symptom-based phase: "Fine" after a queasy morning means no gentle line.
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
   const planShown = isToday && phase && phase !== "steady" && !gentle && !(focus && ["shot", "gentle", "rough"].includes(focus.key));
-  const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}${cleanSources(plan.sources).slice(0, 1).map((x) => ` <a href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Source: ${esc(x.title)}">Source</a>`).join("")}</span></p>` : "";
+  const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}${sourceLink(plan.sources)}</span></p>` : "";
   const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? (phase === "gentle" ? "<small>small 15–20 g bites</small>" : `<small>${Math.round(plan.max_protein_per_meal)} g a meal today</small>`) : "";
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
   // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
@@ -2122,7 +2126,7 @@ async function toggleStrengthNow(logs) {
   if (counted.length) {
     // Each session has its own Remove, so taking one off never deletes the others (Codex #6).
     const panel = openSheet(`<div class="log-strength"><h1>Strength done</h1>
-      <p class="muted">Each session helps keep muscle while the weight comes off.</p>
+      <p class="muted">Each session helps keep muscle while the weight comes off.${sourceLink(GLP1_SOURCE)}</p>
       <div class="list">${counted.map((l, i) => `<div class="row-item"><span class="grow1">${esc(strengthText(l))}</span><button class="link danger" data-sdel="${i}" aria-label="Remove session: ${esc(strengthText(l))}">Remove</button></div>`).join("")}</div>
       <div class="actions"><button class="ghost" id="s-more">Log another session</button></div></div>`, "Close");
     panel.querySelectorAll("[data-sdel]").forEach((b) => (b.onclick = guard(async () => {
@@ -2141,7 +2145,7 @@ async function saveStrength(body, replace = []) {
 function strengthSheet(marked) {
   const last = state.prefs.strengthLast || {};
   const panel = openSheet(`<div class="log-strength"><h1>Log strength</h1>
-    <p class="muted">${marked.length ? "You marked a session. Add what you did so it counts." : "Strength work helps keep muscle. Two sessions a week is the target."}</p>
+    <p class="muted">${marked.length ? "You marked a session. Add what you did so it counts." : "Strength work helps keep muscle. Two sessions a week is the target."}${sourceLink(GLP1_SOURCE)}</p>
     <div id="s-health"></div>
     <label id="stype-l">Type</label>${chips("stype", STR_TYPES.map((t) => [t, t]), "")}
     <label id="smin-l">Minutes</label>${chips("smin", STR_MIN.map((m) => [m, m === 60 ? "60+" : String(m)]), last.min || "")}
@@ -2307,7 +2311,7 @@ const MILESTONE_LINE = {
   "streak-3": "Three days in a row at your protein goal.",
   "streak-7": "Seven days in a row at your protein goal. That helps you keep muscle.",
   "strong-2": "Two strength sessions in one week. Muscle is what keeps the results.",
-  "water-5": "Five days at your water goal. It helps with nausea and constipation.",
+  "water-5": "Five days at your water goal. It helps prevent constipation.",
   "weigh-4": "Four weigh-ins. Your trend line is taking shape on Progress.",
 };
 const milestoneIcon = (id, icon) => (id === "first-shot" && pill() ? "pill" : icon);
@@ -2472,7 +2476,7 @@ async function afterShotChange() {
 const mealRow = (m) => `<div class="meal${state.revealId != null && String(m.id) === String(state.revealId) ? " revealed" : ""}"><div><div class="n">${esc(m.name)}</div>
   <div class="m"><b>${state.prefs?.ranges?.[m.id] ? `${state.prefs.ranges[m.id][0]} to ${state.prefs.ranges[m.id][1]}` : Math.round(m.protein_g)} g protein</b> · ${Math.round(m.fiber_g)} g fiber · ${m.calories} cal${String(m.id).startsWith("local-") ? ` · <span class="waiting">Syncing</span>` : ""}</div>
   ${sourceLabel(m.source) ? `<span class="source">${esc(sourceLabel(m.source))}</span>` : ""}
-  ${m.tip ? `<div class="tip">${esc(m.tip)}</div>` : ""}</div><button class="link small" data-meal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button></div>`;
+  ${m.tip ? `<div class="tip">${esc(m.tip)}${sourceLink(m.sources)}</div>` : ""}</div><button class="link small" data-meal="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">Edit</button></div>`;
 
 async function addLog(body, msg) {
   try { const r = await send("/logs", { day: state.day, ...body }); tap(); saved(r, msg); today(); } catch (e) { if (!e.quiet) fail(e.message); }
@@ -2762,7 +2766,7 @@ function productSheet(panel, prod, code, source) {
   // The numbers part of the sheet: redrawn alone while typing an amount, so the field and keyboard never move.
   const numsHtml = (f, lab, notes) => `<div class="card"><div class="stats"><div><b>${f.missing.includes("protein_g") ? "–" : `${f.protein_g} g`}</b><span>Protein</span></div><div><b>${f.missing.includes("fiber_g") ? "–" : `${f.fiber_g} g`}</b><span>Fiber</span></div><div><b>${f.missing.includes("calories") ? "–" : f.calories}</b><span>Calories</span></div></div>
       ${lab && lab.missing.length < 4 ? `<dl class="label-rows">${[["fat_g", "Fat", " g"], ["carbs_g", "Carbs", " g"], ["sugars_g", "Sugar", " g"], ["sodium_mg", "Sodium", " mg"]].map(([k, t, u]) => `<div><dt>${t}</dt><dd>${lab[k] == null ? "–" : `${lab[k]}${u}`}</dd></div>`).join("")}</dl>` : ""}
-      ${notes.heavy ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(notes.heavy)}</p>` : ""}</div>
+      ${notes.heavy ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(notes.heavy)}${sourceLink(GLP1_SOURCE)}</p>` : ""}</div>
       ${notes.tip ? `<p class="hint">${ic("info")}<span>${esc(notes.tip)}</span></p>` : ""}
       ${f.missing.length ? `<p class="hint">${ic("info")}<span>The label data is missing ${f.missing.map((k) => ({ protein_g: "protein", fiber_g: "fiber", calories: "calories" })[k]).join(" and ")}. It logs as 0. Check the package, or describe the meal instead.</span></p>` : ""}`;
   const draw = () => {

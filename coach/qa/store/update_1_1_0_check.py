@@ -49,8 +49,8 @@ class Fake:
         s.shots.append({"id": path, "attributes": {"assetDeliveryState": {"state": "COMPLETE"}, "sourceFileChecksum": hashlib.md5(open(path, "rb").read()).hexdigest()}})
 
 
-def go(f, mode):
-    try: return u.run(f, L, mode, "b", f.put, sleep=lambda n: None)
+def go(f, mode, asks=True):
+    try: return u.run(f, L, mode, "b", f.put, sleep=lambda n: None, ask_again=lambda: asks)
     except SystemExit as e: return str(e.code)
 
 
@@ -82,6 +82,7 @@ r = go(f, "submit"); assert "NOT SENT" in r or "STOPPED" in r or isinstance(r, l
 m = go(f, "fill"); assert m == [], m
 assert len(f.v) == 1 and f.v[0]["attributes"]["versionString"] == "1.1.0" and not any(p == "/v1/appStoreVersions" for _, p, _ in f.writes) and not sent(f)
 assert go(f, "fill") == []  # running it twice is safe
+r = go(f, "submit", asks=False); assert "NOT SENT" in r and not sent(f), r  # the reviewer must meet the AI question
 assert go(f, "submit") == [] and sent(f)
 w = [(m, p, a) for m, p, a in f.writes if "eviewSubmission" in p]
 assert w == [("PATCH", "/v1/reviewSubmissionItems/app", {"resolved": True}), ("PATCH", "/v1/reviewSubmissions/old", {"submitted": True})], w
