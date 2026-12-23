@@ -44,6 +44,13 @@ Every TestFlight build costs money, so a build goes out only as a big, researche
 - Before his go, he gets one written list of everything in the batch and is asked what else belongs in it.
 - QA sends PASS for a build only when that list is his pick, the full gate is green on the exact commit, and the real-phone items from the last pass are covered.
 
+## What Apple rejected in 1.0 (Dec 23): part of every gate run
+
+`e2e/sately6-apple-review.spec.ts` repeats the reviewer's steps on an 11-inch iPad size, the small iPhone-shaped window and
+an iPhone size. The builds are blocked while it is red, because it runs in "Sately release gate". A new way into the AI is
+added to `WAYS` in that file, and new health advice needs a source in `coach/server/lib/sources.ts`.
+Pictures for the reviewer: `QA_EVIDENCE=<folder> npx playwright test --project=journeys e2e/sately6-apple-review.spec.ts`.
+
 ## Before any paid iPhone build: the keyboard and sheets check
 
 Start the workflow "Sately keyboard check" by hand on the exact release commit (free macOS runner). It runs the real app
