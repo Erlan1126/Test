@@ -1507,7 +1507,7 @@ const SUGGEST = [["utensils", "Ideas for 30 g protein"], ["message", "Log a meal
 /** Where health advice comes from (Apple 1.4.1): the server attaches these from its checked list; the AI never writes a link. */
 const cleanSources = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.title && /^https:\/\//i.test(String(x.url || ""))).slice(0, 3)
   .map((x) => ({ id: String(x.id || ""), title: String(x.title), publisher: String(x.publisher || ""), url: String(x.url) }));
-const sourcesHtml = (list) => { const l = cleanSources(list); return l.length ? `<div class="sources"><b>${l.length === 1 ? "Source" : "Sources"}</b><ul>${l.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.publisher ? `<span>${esc(x.publisher)}</span>` : ""}</li>`).join("")}</ul></div>` : ""; };
+const sourcesHtml = (list) => { const l = cleanSources(list); return l.length ? `<div class="sources"><b>${l.length === 1 ? "Source" : "Sources"}</b><ul>${l.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener"><u>${esc(x.title)}</u>${x.publisher ? `<span>${esc(x.publisher)}</span>` : ""}</a></li>`).join("")}</ul></div>` : ""; };
 function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble me">${esc(m.text)}</div>`;
   if (m.role === "note") {
@@ -2560,7 +2560,7 @@ const AI_SENT = [["Meal checks", "the photo or words you choose. For a label, on
   ["Coach", "your message and recent Coach messages, first name, medicine name, goals, today's meals, your plan for the day, protein and number of meals for the last 7 days, food preferences and your note"],
   ["Meal ideas", "protein and fiber left today, today's side effects, your plan for the day, food preferences, your note and what you type"],
   ["Monday note", "for each day of your week: number of meals, protein, fiber, water, side effects, strength sessions and if it was a shot day. Also goals, medicine name, food preferences and your note"]];
-const AI_NEVER = ["Your email, password and last name", "Your weight and dose amounts", "Your progress photos and Apple Health data"];
+const AI_NEVER = ["Your email, password and last name", "Your weight and dose amounts", `Your progress photos and ${OS.health} data`];
 const aiWhatList = () => `<p class="consent-lede">AI features send the data below to <b>Anthropic</b>, the company that makes Claude, the AI ${BRAND} uses. No other AI company gets it.</p>
   <section class="consent-group"><h2>What is sent</h2><ul>${AI_SENT.map(([k, t]) => `<li>${ic("check", "sm")}<span><b>${k}:</b> ${t}</span></li>`).join("")}</ul></section>
   <section class="consent-group"><h2>Never sent, unless you type it</h2><ul>${AI_NEVER.map((t) => `<li>${ic("x", "sm")}<span>${t}</span></li>`).join("")}</ul></section>

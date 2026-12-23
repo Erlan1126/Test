@@ -5,7 +5,11 @@ MODE=check  (default) reads only and prints what is ready and what is missing. C
 MODE=fill   writes the 1.1.0 version page (texts, What's New, 6 pictures, review notes, build). Not public.
 MODE=submit sends 1.1.0 to App Review. Only with Alejandro's own OK for that step.
 
-It refuses to run fill or submit until 1.0 is released, because Apple allows one new version at a time.
+Two ways in, because Apple allows one new version at a time:
+- 1.0 was REJECTED (Dec 23 2026) and never released: fill turns that same page into 1.1.0, and submit sends the same
+  submission again. Nothing in it is ever removed. A first version has no What's New, so that text is left out.
+- 1.0 is released: fill makes a new 1.1.0 page.
+In any other state (waiting, in review, approved but held) it refuses.
 On purpose it never touches: prices, countries, subscriptions, the reviewer's password (Google Play uses the
 same one), or a version that is already in review. Approval never publishes by itself: release stays MANUAL.
 Not possible through Apple's API: the App Privacy answers."""
@@ -13,7 +17,8 @@ import hashlib, json, os, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERSION = "1.1.0"
-BUILD = os.environ.get("BUILD", "2612230116").strip()
+BUILD = os.environ.get("BUILD", "").strip()  # always named: the old builds carry the old name and what Apple rejected
+FIRST_FIXED = 2612230117
 SHOTS = os.path.join(HERE, "screenshots-1.1.0")
 RELEASED = {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
@@ -38,13 +43,23 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep):
     first = next((v for v in vers if v["attributes"]["versionString"] == "1.0"), None)
     ver = next((v for v in vers if v["attributes"]["versionString"] == VERSION), None)
     missing = []
-    if not first or state_of(first) not in RELEASED:
+    # The rejected 1.0 page becomes 1.1.0. After fill it is the only version, named 1.1.0.
+    redo = first if first and not ver and state_of(first) == "REJECTED" else None
+    never_out = not any(state_of(v) in RELEASED or state_of(v) == "REPLACED_WITH_NEW_VERSION" for v in vers)
+    texts = tuple(k for k in TEXTS if not (never_out and k == "whatsNew"))
+    if redo:
+        print("The rejected 1.0 page will be used for", VERSION)
+    elif not first and ver:
+        pass  # already turned into 1.1.0
+    elif not first or state_of(first) not in RELEASED:
         missing.append(f"version 1.0 is not released yet ({first and state_of(first)})")
     if ver and state_of(ver) not in EDITABLE:
         missing.append(f"version {VERSION} can't be edited ({state_of(ver)})")
     if mode != "check" and missing:
         sys.exit("STOPPED, nothing changed: " + "; ".join(missing))
 
+    if mode != "check" and (not BUILD.isdigit() or int(BUILD) < FIRST_FIXED):
+        sys.exit(f"STOPPED, nothing changed: build '{BUILD}' has not got the fixes Apple asked for; set BUILD to the new one")
     builds = call("GET", f"/v1/builds?filter[app]={APP}&filter[preReleaseVersion.version]={VERSION}&filter[version]={BUILD}&limit=5")["data"]
     build = next((b for b in builds if b["attributes"]["processingState"] == "VALID" and not b["attributes"].get("expired")), None)
     if not build:
@@ -52,6 +67,10 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep):
         if mode != "check":
             sys.exit(f"STOPPED, nothing changed: build {BUILD} is not ready to use")
 
+    if mode == "fill" and redo:
+        ver = call("PATCH", f"/v1/appStoreVersions/{redo['id']}", {"data": {"type": "appStoreVersions", "id": redo["id"],
+              "attributes": {"versionString": VERSION, "releaseType": "MANUAL"}}})["data"]
+        print("OK   the rejected page is now", VERSION)
     if mode == "fill" and not ver:
         ver = call("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
               "attributes": {"platform": "IOS", "versionString": VERSION, "releaseType": "MANUAL", "copyright": listing["copyright"]},
@@ -72,7 +91,7 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep):
         call("PATCH", f"/v1/appStoreVersions/{VER}", {"data": {"type": "appStoreVersions", "id": VER,
              "attributes": {"releaseType": "MANUAL", "copyright": listing["copyright"]}}})
         call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"],
-             "attributes": {k: listing[k] for k in TEXTS}}})
+             "attributes": {k: listing[k] for k in texts}}})
         il = next(l for l in call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations")["data"] if l["attributes"]["locale"] == listing["locale"])
         call("PATCH", f"/v1/appInfoLocalizations/{il['id']}", {"data": {"type": "appInfoLocalizations", "id": il["id"],
              "attributes": {k: listing[k] for k in ("name", "subtitle", "privacyPolicyUrl")}}})
@@ -107,7 +126,7 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep):
 
     # What is really on the page now.
     la = loc["attributes"] if loc else {}
-    missing += [f"text: {k}" for k in TEXTS if (la.get(k) or "").strip() != listing[k].strip()]
+    missing += [f"text: {k}" for k in texts if (la.get(k) or "").strip() != listing[k].strip()]
     a = det["attributes"] if det else {}
     if not (a.get("demoAccountRequired") and a.get("demoAccountName") and a.get("demoAccountPassword")):
         missing.append("reviewer sign-in: did not carry over from 1.0; it needs the account and password on the page")
@@ -133,10 +152,14 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep):
     if mode == "submit":
         if missing:
             sys.exit("NOT SENT, still missing: " + "; ".join(missing))
-        rs = (call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW")["data"] or [None])[0]
+        rs = (call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES")["data"] or [None])[0]
         rs = rs or call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
                         "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]
-        if not call("GET", f"/v1/reviewSubmissions/{rs['id']}/items")["data"]:
+        items = call("GET", f"/v1/reviewSubmissions/{rs['id']}/items")["data"]
+        for it in items:  # sent again after a rejection: say it is fixed, never remove anything
+            if it.get("attributes", {}).get("state") == "REJECTED":
+                call("PATCH", f"/v1/reviewSubmissionItems/{it['id']}", {"data": {"type": "reviewSubmissionItems", "id": it["id"], "attributes": {"resolved": True}}})
+        if not items:
             call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
                  "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": rs["id"]}},
                  "appStoreVersion": {"data": {"type": "appStoreVersions", "id": VER}}}}})
