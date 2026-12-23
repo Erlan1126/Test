@@ -118,3 +118,18 @@ for (const colorScheme of ["dark", "light"] as const) test.describe(`Samsung siz
     }
   });
 });
+
+// Dec 23 hunt: a small pop-up covers the tab bar fully, whatever the phone leaves free at the bottom (Android gestures 24, iPhone 34, buttons 48).
+test("no slice of the tab bar shows under a small pop-up (L78)", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.locator('#tabs [data-tab="settings"]').click();
+  await page.locator("#screen").getByRole("button", { name: /^units/i }).click();
+  await expect(page.locator("#sheet .panel")).toBeVisible();
+  for (const safe of [0, 24, 34, 48]) {
+    const gap = await page.evaluate(async (s) => {
+      document.documentElement.style.setProperty("--safe-bottom", `${s}px`); await new Promise((r) => setTimeout(r, 500));
+      return document.querySelector("#tabs")!.getBoundingClientRect().bottom - document.querySelector("#sheet .panel")!.getBoundingClientRect().bottom;
+    }, safe);
+    expect.soft(gap, `${safe} px free at the bottom`).toBeLessThanOrEqual(0);
+  }
+});
