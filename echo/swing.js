@@ -89,7 +89,7 @@ function runnerStart(R) {
     const nw = !R.attract && STAGE_NEW[R.stageInfo.n];
     R.banner = R.tut ? 0 : 2.6;   // the very first stage teaches first; its title card would cover the lesson
     if (nw && !R.tut) runMsg(nw[0], nw[1], 3, true);
-    if (R.outage && !R.attract && !R.tut) runMsg("⚡ Outage week", "Some lights flicker out · every light counts double", 2.6, true);
+    if (R.outage && !R.attract && !R.tut) runMsg("This district flickers tonight", "Some lanterns go out for a moment. Time your grab.", 2.6, true);
     if (R.stageInfo.boss) { R.ev = { kind: "heart", t: 1e9, hits: 0 }; R.hearted = { all: true }; for (const f of [0.3, 0.6, 0.85]) R.ups.push({ x: R.stageInfo.len * f, y: 26 + runR() * 6, kind: "shard" });
       // Each district's boss has its own twist.
       R.bossK = Math.min(5, Math.floor((R.stageInfo.n - 1) / 10)); if (R.bossK === 3) R.glitch = true;
@@ -101,7 +101,7 @@ function runnerStart(R) {
   R.teth = a0; R.L = Math.hypot(R.px - a0.x, R.py - a0.y); R.hold = true;
   if (R.tut) R.tut = 1;
   if (!R.stageInfo && !R.attract) { const nb0 = ((save.run || {}).night || {}); R.weekBest = nb0.week === weekNumber() ? nb0.best || 0 : 0; }
-  if (R.free) runMsg("Free swing", "No dark, no hearts, no score · Pause to leave", 2.8, true);
+  if (R.free) runMsg("Free swing", "Nothing is chasing you. Pause to leave.", 2.8, true);
   else if (!R.stageInfo && !R.attract && !R.tut) { const nb = ((save.run || {}).night || {}); runMsg("Night shift", `Light as many windows as you can${nb.week === weekNumber() && nb.best ? ` · this week's best: ${nb.best}` : ""}`, 2.6, true); }
 }
 
@@ -255,7 +255,7 @@ function swingHold(down) {
       // On a rooftop with nothing in reach: jump. Keep holding and you grab the ringed light as soon as it's in reach.
       if (R.roof) { R.roof = null; R.py += 0.1; R.vy = 16; R.vx = Math.max(R.vx, 12); R.dust = { x: R.px, y: R.py, t: 0, k: 0.8 }; R.jumpT = 0.3; if (!R.attract) { sfx.jump(); buzz(6); } }
       // In the air with nothing in reach: an air dash, forward and up (one per grab). Keep holding to grab.
-      else if (R.dashes > 0) { R.dashes--; R.dashT = 0.35; R.vy = Math.max(R.vy, 13); R.vx = Math.min(SWING.MAXV, Math.max(R.vx, 10) + 3); R.spinV = 0; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null }); if (!R.attract) { sfx.whoosh(18); buzz(6); if (!R.dashTip && !R.tut && tipOnce("dash")) { R.dashTip = true; runMsg("Air dash!", "Tap in the air when nothing's in reach", 1.6); } } }
+      else if (R.dashes > 0) { R.dashes--; R.dashT = 0.35; R.vy = Math.max(R.vy, 13); R.vx = Math.min(SWING.MAXV, Math.max(R.vx, 10) + 3); R.spinV = 0; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null }); if (!R.attract) { sfx.whoosh(18); buzz(6); if (!R.dashTip && !R.tut && tipOnce("dash")) { R.dashTip = true; runMsg("One more push", "Tap in the air when nothing is in reach", 1.6); } } }
       else R.grabBuf = 0.25;
     }
     return;
@@ -277,7 +277,7 @@ function swingHold(down) {
     swingFx(R, "perfect", R.px, R.py + 1); R.perfT = 0.45; const big = !R.pChain || (R.pChain + 1) % 5 === 0; if (big) R.slowT = Math.max(R.slowT, 0.18); swingFlow(R, 0.17); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffffff, big: true });
     if (!R.attract) buzz(15);
     R.combo++; R.comboT = 2; R.comboBest = Math.max(R.comboBest, R.combo);
-    R.pChain = (R.pChain || 0) + 1; R.pChainBest = Math.max(R.pChainBest || 0, R.pChain); if (!R.attract && (R.pChain === 6 || R.pChain === 10)) { runMsg(R.pChain === 6 ? "On fire!" : "Unstoppable!", R.pChain === 6 ? "Perfect ×6 · keep the chain going" : "Perfect ×10 · you're blazing", 1.2, true); sfx.power(); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: R.pChain === 6 ? 0xff8046 : 0xbef0ff, big: true }); } if (!R.attract) { progressEvent("perfect"); progressEvent("pchain", R.pChain); }
+    R.pChain = (R.pChain || 0) + 1; R.pChainBest = Math.max(R.pChainBest || 0, R.pChain); if (!R.attract && (R.pChain === 6 || R.pChain === 10)) {  sfx.power(); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: R.pChain === 6 ? 0xff8046 : 0xbef0ff, big: true }); } if (!R.attract) { progressEvent("perfect"); progressEvent("pchain", R.pChain); }
     if (!R.attract) { runBonus(R.pChain >= 3 ? `+${1 + R.pChain} ✦` : R.pChain > 1 ? `Perfect ×${R.pChain}! +${1 + R.pChain} ✦` : "Perfect! +2 ✦", 0, R.dist + 2, R.x); R.lights += 1 + R.pChain; sfx.perfect(R.pChain); runMission("trail", R.perfects); }
   } else if (R.vx > 1.5 && ang > pwLo - 12 && ang < pwHi + 12 && spd > pwV - 3) {
     R.vx *= 1.04; R.vy *= 1.04; R.spinV = 6; R.pChain = 0; R.lights += 1; swingFlow(R, 0.06);
@@ -289,7 +289,7 @@ function swingHold(down) {
 function runnerTutStep() {
   const R = run;
   R.tut++; R.slow = 1; R.tutText = "";
-  if (R.tut > 3) { R.tut = 0; const s = runSave(); s.tutDone = true; persist(); runMsg("You've got it!", "The ringed light is always the one you'll grab", 2.6, true); }
+  if (R.tut > 3) { R.tut = 0; const s = runSave(); s.tutDone = true; persist(); runMsg("That’s all of it", "The ringed lantern is always the one you’ll grab.", 2.6, true); }
 }
 // The Flow bar lives in the page (not the canvas), touched only when it changes.
 const flowEls = {};
@@ -309,7 +309,7 @@ function swingFlow(R, k) {
   R.flow = Math.min(1, R.flow + k);
   if (R.flow >= 1) {
     R.od = 6; R.flow = 1; R.darkX -= 20; R.odN = (R.odN || 0) + 1; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffd25a, big: true });
-    if (!R.attract) { runMsg("OVERDRIVE!", "Double lights · the dark falls back", 2, true); sfx.power(); buzz([20, 30, 20]); swingFx(R, "od", R.px, R.py + 1); }
+    if (!R.attract) { runMsg("The dark falls back", "", 2, true); sfx.power(); buzz([20, 30, 20]); swingFx(R, "od", R.px, R.py + 1); }
   }
 }
 // A dash: swipe forward in the air. One charge, back when you grab an anchor.
@@ -329,7 +329,7 @@ function swingHit(R, why) { R.hurtT = R.t;
   // Free swing: nothing can hurt you. A bump still shows, so you learn what to avoid.
   if (R.free) { R.inv = 1; R.combo = 0; R.shake = 0.4; if (why) runMsg(why === "Keep off the street!" ? "Bounce!" : why, "No hearts in Free swing", 1.1); swingFx(R, "hit", R.px, R.py + 1); sfx.land(); return; }
   R.combo = 0; R.shake = 0.7; R.flow = Math.max(0, R.flow - 0.5); R.hitsTaken = (R.hitsTaken || 0) + 1; R.lastWhy = why;
-  if (R.power && R.power.kind === "shield") { R.power = null; R.inv = 1; R.flash = -0.6; runMsg("Shield!", "", 1.2); sfx.gate(); return; }
+  if (R.power && R.power.kind === "shield") { R.power = null; R.inv = 1; R.flash = -0.6; runMsg("That one didn’t reach you", "", 1.2); sfx.gate(); return; }
   if (why) runMsg(why, "", 1.4);
   swingFx(R, "hit", R.px, R.py + 1);
   runHit();
@@ -356,7 +356,7 @@ function runnerUpdate(dt) {
   if (R.hold && !R.teth) { if (swingAttach(R)) R.grabBuf = 0; else if (R.grabBuf > 0 && (R.grabBuf -= dt) <= 0) { R.grabBuf = 0; R.fizzle = 0.35; } }
   // Anchors that move, and anchors that crumble under you.
   for (const a of R.anchors) { if (a.flicker) a.off = a !== R.teth && Math.sin(R.t * 2.1 + a.ph * 3) < -0.35; if (a.type === "drift") a.x = a.bx + Math.sin(R.t * 0.9 + a.ph) * 3.2; else if (a.sway && a !== R.teth) { const w = Math.sin(R.t * 1.3 + a.ph) * 0.35; a.x = a.bx + Math.sin(w) * 4; a.y = a.by + (1 - Math.cos(w)) * 4; } }
-  if (R.teth) { R.tethT += dt; if (R.teth.type === "crumble" && R.tethT > 1.9) { const a = R.teth; a.broken = true; R.teth = null; R.hold = false; R.bursts.push({ x: a.x, y: a.y, t: 0, c: 0xff6a3d, big: true }); if (!R.attract) { if (tipOnce("crumble")) runMsg("It crumbled!", "Let go of orange anchors quickly", 1.4); sfx.bump(); } } }
+  if (R.teth) { R.tethT += dt; if (R.teth.type === "crumble" && R.tethT > 1.9) { const a = R.teth; a.broken = true; R.teth = null; R.hold = false; R.bursts.push({ x: a.x, y: a.y, t: 0, c: 0xff6a3d, big: true }); if (!R.attract) { if (tipOnce("crumble")) runMsg("It tore", "Let go of torn lanterns quickly.", 1.4); sfx.bump(); } } }
   // Flow fades slowly; Overdrive runs down.
   if (R.od > 0) { R.od -= dt; R.darkX = Math.min(R.darkX, R.px - 35); if (R.od <= 0) { R.od = 0; R.flow = 0; } } else R.flow = Math.max(0, R.flow - dt * 0.045);
   R.perfT = Math.max(0, R.perfT - dt); R.dashT = Math.max(0, R.dashT - dt); if (R.teth) R.streetT = 0; R.streetT = Math.max(0, (R.streetT || 0) - dt);
@@ -411,7 +411,7 @@ function runnerUpdate(dt) {
       } else if (ox < b.x0) {
         // Wall run: up the wall and over the top.
         R.px = b.x0 - 0.35; R.vx = Math.max(3, R.vx * 0.3); R.vy = Math.max(R.vy, 15); R.teth = null; R.shake = 0.25; R.wallT = 0.4;
-        if (!R.attract && !R.wallMsg && tipOnce("wall")) { R.wallMsg = true; runMsg("Wall run!", "", 0.9); }
+        if (!R.attract && !R.wallMsg && tipOnce("wall")) { R.wallMsg = true;  }
       }
       else { R.py = b.h; R.vy = Math.max(R.vy, 0); R.roof = b; }
     }
@@ -422,11 +422,11 @@ function runnerUpdate(dt) {
       // drags your speed down and costs Flow; you bob back up.
       R.py = (R.tide || 0) + 0.4; R.vy = 17; R.vx = Math.max(6, R.vx * 0.55); R.teth = null; R.flow = Math.max(0, R.flow - 0.35); R.combo = 0; R.pChain = 0;
       R.splash = { x: R.px, y: R.tide || 0, t: 0 }; R.shake = 0.35; R.bursts.push({ x: R.px, y: (R.tide || 0) + 0.5, t: 0, c: 0x7fd8ff, big: true });
-      if (!R.wetMsg && tipOnce("splash")) { R.wetMsg = true; runMsg("Splash!", "The water slows you down. Stay up high", 1.4); } sfx.land(); buzz(10);
+      if (!R.wetMsg && tipOnce("splash")) { R.wetMsg = true; runMsg("The water slows you", "Stay up high.", 1.4); } sfx.land(); buzz(10);
     }
     else if (R.py < 0.4) {
       R.py = 0.4; R.vy = 21.5; R.vx = Math.max(R.vx, 10); R.teth = null; R.flow = Math.max(0, R.flow - 0.3);
-      if (R.streetT > 0 || (R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 5))) swingHit(R, "Keep off the street!"); else if (!R.attract) { runMsg("Bounce!", "Grab a light before you land again", 1.2); sfx.land(); }
+      if (R.streetT > 0 || (R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 5))) swingHit(R, "Keep off the street!"); else if (!R.attract) { runMsg("Grab a light before you land again", "", 1.2); sfx.land(); }
       R.streetT = 4;
     }
   }
@@ -451,9 +451,9 @@ function runnerUpdate(dt) {
       if (sp >= 1 && sp <= 4 && sp > (R.splitN || 0)) { R.splitN = sp; const gt = stageGhostTimeAt(R.ghostTrace, sp * R.stageLen / 5);
         if (gt != null) { const d = R.stageT - gt; R.split = { d, t: R.t, n: sp }; if (d < 0) { sfx.star(Math.min(2, sp - 1)); buzz(8); } } } }
     // Passing your best: the moment you go further than ever on this stage.
-    if (!R.passedBest && !R.attract && !R.cpUsed && !R.stageInfo.daily && !R.cleared) { const bp = ((stageSave().pct || {})[R.stage] || 0); if (bp >= 10 && R.px / R.stageLen * 100 > bp) { R.passedBest = true; R.bestFlash = 1; runMsg("New best!", `Further than ever: past ${bp}%`, 1.3, true); sfx.star(1); buzz(15); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xff9ac8, big: true }); } }
+    if (!R.passedBest && !R.attract && !R.cpUsed && !R.stageInfo.daily && !R.cleared) { const bp = ((stageSave().pct || {})[R.stage] || 0); if (bp >= 10 && R.px / R.stageLen * 100 > bp) { R.passedBest = true; R.bestFlash = 1; runMsg("Further than ever", "", 1.3, true); sfx.star(1); buzz(15); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xff9ac8, big: true }); } }
     // The halfway lantern on long stages: fall after it and you can start again from here.
-    if (!R.cp && !R.attract && !R.rush && !R.stageInfo.daily && R.stageLen >= 800 && R.px > R.stageLen * 0.5 && !R.over) { R.cp = { x: R.stageLen * 0.5, t: R.stageT }; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0x8be9ff, big: true }); runMsg("Halfway!", "Fall now and you can start again from here", 1.6, true); sfx.clear(); }
+    if (!R.cp && !R.attract && !R.rush && !R.stageInfo.daily && R.stageLen >= 800 && R.px > R.stageLen * 0.5 && !R.over) { R.cp = { x: R.stageLen * 0.5, t: R.stageT }; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0x8be9ff, big: true }); runMsg("Halfway", "If you fall now, you can start again from here.", 1.6, true); sfx.clear(); }
     if (!R.cleared && !R.attract && R.pChain >= 3 && (!R.shotAt || R.t - R.shotAt > 4)) R.wantShot = true;
   }
   R.dist = Math.max(R.dist, Math.max(0, R.px) * RUN.M);
@@ -471,7 +471,7 @@ function runnerUpdate(dt) {
   if (R.px < R.darkX + 1 && !R.attract && !R.cleared && !R.free) { R.darkX = R.px - 38; swingHit(R, "The dark caught you!"); R.vx = Math.max(R.vx, 16); R.vy = Math.max(R.vy, 10); }
   // Buildings light back up as you pass.
   for (const b of R.blds) if (b.litT >= 0) b.litT += dt;
-  for (const b of R.blds) if (b.litT < 0 && R.px > b.x0 - 3) { b.litT = 0; R.lit++; if (!R.stageInfo && !R.attract && R.weekBest > 0 && R.lit === R.weekBest + 1) { runMsg("New week best!", `${R.lit} windows and counting`, 1.6, true); sfx.star(2); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffd25a, big: true }); } if (!R.attract) { runMission("free", R.lit); progressEvent("free"); if (!b.tree) sfx.wake(R.lit); } }
+  for (const b of R.blds) if (b.litT < 0 && R.px > b.x0 - 3) { b.litT = 0; R.lit++; if (!R.stageInfo && !R.attract && R.weekBest > 0 && R.lit === R.weekBest + 1) { runMsg("Your best this week", "", 1.6, true); sfx.star(2); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffd25a, big: true }); } if (!R.attract) { runMission("free", R.lit); progressEvent("free"); if (!b.tree) sfx.wake(R.lit); } }
   // Lights.
   const mag = R.power && R.power.kind === "magnet";
   for (const c of R.motes) {
@@ -501,12 +501,12 @@ function runnerUpdate(dt) {
     if (u.kind === "letter") {
       R.letterOut = false; if (R.attract) continue;
       const hs = huntState(); hs.got += u.ch; persist(); sfx.unlock();
-      if (hs.got.length >= HUNT.length) { save.glow = (save.glow || 0) + 250; persist(); runMsg("LUMEN complete! +250 ✦", "Come back tomorrow for a new hunt", 2.6, true); }
-      else runMsg(`Letter ${u.ch}!`, `${hs.got}${"·".repeat(HUNT.length - hs.got.length)}  find LUMEN today`, 2, true);
+      if (hs.got.length >= HUNT.length) { save.glow = (save.glow || 0) + 250; persist(); runMsg("You found all of LUMEN", "There are new letters tomorrow.", 2.6, true); }
+      else runMsg(`The letter ${u.ch}`, `${hs.got}${"·".repeat(HUNT.length - hs.got.length)}  find LUMEN today`, 2, true);
       continue;
     }
     R.power = { kind: u.kind, t: RUNNER_POWERS[u.kind].dur * (1 + runUpg("song") * 0.2) }; R.happy = 1;
-    if (!R.attract) { sfx.power(); buzz(15); swingFx(R, "power", u.x, u.y); runMsg(RUNNER_POWERS[u.kind].name + "!", { magnet: "Lights fly to you", shield: "One hit is on us", comet: "Blaze across the sky" }[u.kind], 1.6, true); }
+    if (!R.attract) { sfx.power(); buzz(15); swingFx(R, "power", u.x, u.y); runMsg(RUNNER_POWERS[u.kind].name, { magnet: "Lights fly to you", shield: "It takes one hit for you", comet: "Blaze across the sky" }[u.kind], 1.6, true); }
   }
   // Boost rings.
   for (const b of R.boosts) if (!b.got && Math.hypot(b.x - R.px, b.y - R.py - 0.9) < b.r + 0.4) {
@@ -540,16 +540,16 @@ function runnerUpdate(dt) {
   }
   // The first run teaches by doing: let go, then hold.
   // Lesson 1: wait for the swing to come up, then let go (time slows right at that moment, and only then).
-  if (R.tut === 1) { const a = R.teth; if (a && R.px > a.x + 1 && R.vy > 1) { R.slow = 0.35; R.tutText = save.settings.tapMode || !(touchDown || R.kHold) ? "Tap now!" : "Let go now!"; R.tutNow = true;   /* no finger down yet (the first run starts on the rope): a tap is what lets go */ } else { R.slow = 1; R.tutText = a ? "Wait for the swing up…" : ""; R.tutNow = false; } }
+  if (R.tut === 1) { const a = R.teth; if (a && R.px > a.x + 1 && R.vy > 1) { R.slow = 0.35; R.tutText = save.settings.tapMode || !(touchDown || R.kHold) ? "Tap now" : "Let go now"; R.tutNow = true;   /* no finger down yet (the first run starts on the rope): a tap is what lets go */ } else { R.slow = 1; R.tutText = a ? "Wait for the swing up" : ""; R.tutNow = false; } }
   // Lesson 2: hold to grab the ringed light (slows while you fall, so there is time to read it).
   else if (R.tut === 2) { R.tutText = R.teth ? "" : save.settings.tapMode ? "Tap to grab the ringed light" : "Hold to grab the ringed light"; R.slow = !R.teth && R.vy < 0 ? 0.45 : 1; }
   // Lesson 3: keep holding to reel in (the rope shortens, you speed up), then let go.
-  else if (R.tut === 3) { R.slow = 1; R.tutText = R.teth ? (R.L > SWING.LMIN + 1 ? (save.settings.tapMode ? "Stay on to reel in" : "Keep holding to reel in") : save.settings.tapMode ? "Tap to let go as you swing up!" : "Let go as you swing up!") : ""; }
+  else if (R.tut === 3) { R.slow = 1; R.tutText = R.teth ? (R.L > SWING.LMIN + 1 ? (save.settings.tapMode ? "Stay on to reel in" : "Keep holding to reel in") : save.settings.tapMode ? "Tap to let go as you swing up" : "Let go as you swing up") : ""; }
   else { R.slow = R.slowT > 0 ? 0.55 : 1; }
   R.slowT = Math.max(0, R.slowT - dt * 2);
   // Events: a light shower, a surge of darkness.
   if (!R.attract && !R.tut) {
-    if (!R.ev && m > R.nextEv && m % RUN.BIOME_M < RUN.BIOME_M - 130) { const kind = (R.evN = (R.evN || 0) + 1) % 2 ? "shower" : "surge"; R.ev = { kind, t: kind === "shower" ? 8 : 10 }; runMsg(...(kind === "shower" ? ["Light shower!", "Catch them as they fall"] : ["The dark surges!", "Swing faster!"]), 2.2, true); sfx.power(); }
+    if (!R.ev && m > R.nextEv && m % RUN.BIOME_M < RUN.BIOME_M - 130) { const kind = (R.evN = (R.evN || 0) + 1) % 2 ? "shower" : "surge"; R.ev = { kind, t: kind === "shower" ? 8 : 10 }; runMsg(...(kind === "shower" ? ["A shower of sparks", "Catch them as they fall."] : ["The dark surges", "Swing faster."]), 2.2, true); sfx.power(); }
     if (R.ev) {
       R.ev.t -= dt;
       if (R.ev.kind === "shower" && Math.random() < dt * 9) R.motes.push({ x: R.px + 8 + Math.random() * 22, y: R.py + 10 + Math.random() * 8, fall: 4 + Math.random() * 3, line: -1 });
@@ -571,10 +571,10 @@ function runnerUpdate(dt) {
     // Three shards ahead, always: on swing arcs where there are anchors, at a reachable height otherwise.
     const ahead = R.anchors.filter(a => a.x > R.px + 8).slice(0, 7);
     for (let q = 0; q < 3; q++) { const a = ahead[q * 2], b2 = ahead[q * 2 + 1]; R.ups.push(a && b2 ? { x: (a.x + b2.x) / 2, y: (a.y + b2.y) / 2 - 10, kind: "shard" } : { x: R.px + 24 + q * 26, y: 24 + runR() * 6, kind: "shard" }); }
-    runMsg("The Heart of the Dark!", "Grab its 3 shards to break it", 2.6, true); sfx.power(); buzz([30, 40, 30]);
+    runMsg("The heart of the dark", "Grab its three shards to break it.", 2.6, true); sfx.power(); buzz([30, 40, 30]);
   }
   if (!R.attract) runMission("dist", Math.floor(m));
-  if (!R.stageLen && m >= R.nextMile) { R.nextMile += 500; R.fireworks.push({ t: 0, seed: Math.random() }); if (!R.attract) { runMsg(`${Math.floor(m)} m!`, "The city glows for you", 1.8, true); sfx.unlock(); } }
+  if (!R.stageLen && m >= R.nextMile) { R.nextMile += 500; R.fireworks.push({ t: 0, seed: Math.random() }); if (!R.attract) { runMsg(`${Math.floor(m)} metres`, "", 1.8, true); sfx.unlock(); } }
   for (const f of R.fireworks) f.t += dt; R.fireworks = R.fireworks.filter(f => f.t < 3);
   if (!R.attract) { const boss = R.stageInfo && R.stageInfo.boss || (R.ev && R.ev.kind === "heart"); music.intensity = boss ? 1 : Math.min(1, (R.v - 10) / 22); music.layers = (R.pChain || 0) >= 6 ? 4 : (R.pChain || 0) >= 3 || R.combo >= 12 || R.od > 0 || boss ? 3 : 2; }
   if (!R.attract) swingFlowHud(R);

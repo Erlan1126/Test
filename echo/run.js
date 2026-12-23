@@ -85,7 +85,6 @@ function runMission(kind, value) {
     const def = RUN.missions[m.k];
     if (def.kind !== kind || m.done || value < m.goal) continue;
     m.done = true; r.mult = Math.min(10, r.mult + 1); run.mult = r.mult;
-    runMsg("Mission done!", `${run.stageInfo ? "Night shift score" : "Score multiplier"} ×${r.mult}`, 2.2, true); sfx.unlock(); buzz([10, 30, 10]);
     // A new, a little harder, mission takes its place.
     const k = Math.floor(Math.random() * RUN.missions.length);
     Object.assign(m, { k, goal: Math.round(RUN.missions[k].goal * (1 + 0.5 * (r.mult - 1))), done: false });
@@ -167,6 +166,7 @@ function runHud() {
     if (wake) run.flowSince = null; else if (run.flowSince == null) run.flowSince = run.t;
     const quiet = run.flowSince != null && run.t - run.flowSince > 1.5;
     set("quiet", quiet, v => { const h = document.querySelector("#runScreen .run-hud"); if (h) h.classList.toggle("quiet", v); }); }
+  set("night", !run.stageInfo && !run.free, v => document.querySelector("#runScreen .run-hud").classList.toggle("night", v));
   if (run.stageInfo) {
     // The clock, green while you're under par.
     const tm = (run.stageT || 0).toFixed(1), par = run.stageInfo.par, cls = run.stageT <= par ? "under" : "over";
@@ -191,7 +191,7 @@ function runHud() {
   } else if (run.free) { set("tm", `${runMetres().toLocaleString()} m`, v => { $("runScore").textContent = v; }); set("tcls", "free", () => { $("runScore").className = "score"; $("runStars").hidden = true; }); }
   else {
     // The Night shift: windows lit is the score; this week's best underneath.
-    set("tm", `${run.lit || 0}/${run.weekBest || 0}`, () => { $("runScore").innerHTML = `${run.lit || 0}<small>windows · week best ${Math.max(run.weekBest || 0, run.lit || 0)}</small>`; });
+    set("tm", `${run.lit || 0}/${run.weekBest || 0}`, () => { $("runScore").innerHTML = `${run.lit || 0}<small>windows, your best this week is ${Math.max(run.weekBest || 0, run.lit || 0)}</small>`; });
     set("tcls", "", () => { $("runScore").className = "score"; $("runStars").hidden = true; });
   }
   set("li", run.lights, v => { const el = $("runLights"); el.textContent = `✦ ${v}`; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); });
@@ -248,7 +248,7 @@ function runContinue() {
   let cost = continueCost();
   const fromRun = Math.min(run.lights, cost); run.lights -= fromRun; cost -= fromRun; save.glow = Math.max(0, (save.glow || 0) - cost);
   run.continues++; run.hearts = 1; run.inv = 2.5; run.paused = false; run.last = 0;
-  $("runContinue").hidden = true; sfx.gate(); runMsg("Keep going!", "", 1.4, true); runHud();
+  $("runContinue").hidden = true; sfx.gate(); runMsg("Keep going", "", 1.4, true); runHud();
 }
 document.getElementById("runContinueGo").addEventListener("click", e => { e.stopPropagation(); runContinue(); });
 document.getElementById("runContinueNo").addEventListener("click", e => { e.stopPropagation(); runDecline(); });
@@ -285,82 +285,55 @@ const stageSky = si => 7 - (si.daily ? [6, 5, 4, 7, 3][dayNumber() % 5] : si.n =
 
 function runDraw(ctx, W, H) {
   const R = run;
-  // Text and rings are sized to the phone in portrait; on a wide screen (landscape, a computer) they
-  // follow the height instead, so they never fill the view.
-  const U = Math.min(W, Math.max(H * 0.56, 300)), top = Math.max(H * 0.26, 152);   // (top: under the HUD)
-  const TS = save.settings.bigText ? 1.22 : 1;   // Larger text (Settings > Accessibility)
-  // Each district has its own sky and colours; in the Night shift they blend into the next.
-  const m = R.dist / RUN.M, b = R.stageInfo ? stageSky(R.stageInfo) : R.forceSky != null ? R.forceSky : Math.floor(m / RUN.BIOME_M), f = R.stageInfo ? 0 : Math.max(0, (m % RUN.BIOME_M - (RUN.BIOME_M - 60)) / 60);
-  const w1 = runWorld(7 - (b % 8)), w2 = runWorld(7 - ((b + 1) % 8)), mixW = k => mixC(w1[k], w2[k], f);
-  const night = w1.night + (w2.night - w1.night) * f, tower = mixW("tower"), winC = mixW("win"), neon = mixW("neon"), neon2 = mixC(w1.neon2 || w1.neon, w2.neon2 || w2.neon, f);
-  const pal = { night, tower, winC, neon, neon2, rain: f < 0.5 ? w1.rain : w2.rain, sky: [mixC(w1.sky[0], w2.sky[0], f), mixC(w1.sky[1], w2.sky[1], f), mixC(w1.sky[2], w2.sky[2], f)] };
-  if (R.ev && R.ev.kind === "blackout") Object.assign(pal, { night: 1, blackout: true, sky: [[3, 4, 9], [7, 9, 16], [12, 14, 24]] });
-  const P2 = SW2D.draw(ctx, W, H, pal), pxU = SW2D.pxU;
-  if (!P2) { ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H); return; }
-  // Touched: a flash of violet.
-  if (R.flash > 0 && !(save.settings && save.settings.calm)) { ctx.fillStyle = `rgba(120,40,160,${R.flash * 0.3})`; ctx.fillRect(0, 0, W, H); }
-  if (R.flash < 0) { if (!(save.settings && save.settings.calm)) { ctx.fillStyle = `rgba(255,230,170,${-R.flash * 0.35})`; ctx.fillRect(0, 0, W, H); } R.flash = Math.min(0, R.flash + 0.03); }
-
-  // One message at a time in the middle, sliding in and fading out.
-  const msg = R.paused ? null : R.msgs[0];   // a paused picture shows only the pause card
-  if (msg && !R.banner) {
-    const age = msg.dur - msg.t, y = Math.max(H * 0.19, 160) + ($("toasts") && $("toasts").childElementCount ? 52 : 0) + Math.max(0, 0.2 - age) * 40;   // under a toast, not behind it
-    ctx.globalAlpha = Math.min(1, msg.t * 2.5, age * 5); ctx.textAlign = "center";
-    ctx.font = `700 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`;
-    const t1 = msg.text, t2 = msg.sub || "", w1 = ctx.measureText(t1).width; ctx.font = `500 ${Math.round(U * 0.034 * TS)}px Inter, system-ui, sans-serif`; const w2 = ctx.measureText(t2).width;
-    const pw = Math.max(w1, w2) + U * 0.1, ph = (t2 ? U * 0.15 : U * 0.1) * TS;
-    ctx.fillStyle = "rgba(14,16,24,0.72)"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(W / 2 - pw / 2, y - ph / 2, pw, ph, ph / 2); else ctx.rect(W / 2 - pw / 2, y - ph / 2, pw, ph); ctx.fill();
-    ctx.strokeStyle = msg.gold ? "rgba(255,217,138,0.5)" : "rgba(255,255,255,0.12)"; ctx.lineWidth = 1; ctx.stroke();
-    ctx.font = `700 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = msg.gold ? "#ffd98a" : "#ffffff"; ctx.fillText(t1, W / 2, y + (t2 ? -U * 0.008 : U * 0.014) * TS);
-    if (t2) { ctx.font = `500 ${Math.round(U * 0.034 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText(t2, W / 2, y + U * 0.045 * TS); }
-    ctx.globalAlpha = 1;
-  }
-  // The first run teaches by doing.
-  if (R.tutText) {
-    const cx = W / 2, cy = H * 0.78, rr = U * 0.07, held = R.hold || !!R.teth, pulse = 1 + 0.12 * Math.sin(R.t * 6);
-    ctx.strokeStyle = "rgba(191,244,255,0.9)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, Math.PI * 2); ctx.stroke();
-    if (held) { ctx.fillStyle = "rgba(191,244,255,0.35)"; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = "#eaf6ff"; ctx.beginPath(); ctx.arc(cx, cy, rr * 0.28, 0, Math.PI * 2); ctx.fill();
-  }
-  /* The lesson's words on a dark pill so they read over any skyline; the "now!" moment turns gold and pulses. */
-  if (R.tutText && !R.paused) { const now = R.tut === 1 && R.tutNow, fs = Math.round(U * (now ? 0.075 : 0.058) * TS * (now ? 1 + 0.06 * Math.sin(R.t * 12) : 1));
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`; const tw = ctx.measureText(R.tutText).width, ph = fs * 1.7, pw = tw + fs * 1.6, py = H * 0.86;
-    ctx.fillStyle = "rgba(6,10,20,0.72)"; ctx.beginPath(); ctx.roundRect(W / 2 - pw / 2, py - ph / 2, pw, ph, ph / 2); ctx.fill();
-    if (now) { ctx.strokeStyle = "rgba(255,214,110,0.9)"; ctx.lineWidth = 2; ctx.stroke(); }
-    ctx.fillStyle = now ? "#ffd66e" : "#eaf6ff"; ctx.fillText(R.tutText, W / 2, py + fs * 0.04); ctx.textBaseline = "alphabetic"; }
-  // Speed: streaks rushing out from the middle when the runner is flying.
+  const U = Math.min(W, Math.max(H * 0.56, 300));   // for the few things sized to the screen
+  const TS = save.settings.bigText ? 1.18 : 1;   // Larger text (Settings)
   const calmFx = !!(save.settings && save.settings.calm);
-  if (R.od > 0 && (R.v || 0) > 16 && !R.over && !R.attract && !calmFx) {
-    const k = Math.min(1, ((R.v || 0) - 16) / 12) * (R.power && R.power.kind === "jet" ? 1.4 : 1), cx = W / 2, cy = H * 0.42;
-    ctx.strokeStyle = `rgba(255,255,255,${0.09 * k})`; ctx.lineWidth = 1.5;
-    for (let q = 0; q < 12; q++) { const r = seeded(q * 31 + Math.floor(R.t * 5)), a = r() * Math.PI * 2, d0 = W * (0.35 + r() * 0.3), d1 = d0 + W * (0.1 + k * 0.25); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0 * 1.4); ctx.lineTo(cx + Math.cos(a) * d1, cy + Math.sin(a) * d1 * 1.4); ctx.stroke(); }
+  const m = R.dist / RUN.M, b = R.stageInfo ? stageSky(R.stageInfo) : Math.floor(m / RUN.BIOME_M);
+  const pal = { rain: runWorld(7 - (b % 8)).rain, blackout: !!(R.ev && R.ev.kind === "blackout") };
+  const P2 = SW2D.draw(ctx, W, H, pal), pxU = SW2D.pxU;
+  if (!P2) { ctx.fillStyle = "#081226"; ctx.fillRect(0, 0, W, H); return; }
+  // Touched: the light dips for a moment. Something good: it warms.
+  if (R.flash > 0 && !calmFx) { ctx.fillStyle = `rgba(4,9,22,${Math.min(0.55, R.flash * 0.5)})`; ctx.fillRect(0, 0, W, H); }
+  if (R.flash < 0) { if (!calmFx) { const q = P2(R.x, R.dist); LOOK.shine(ctx, q[0], q[1], U * 0.7, "255,196,120", Math.min(0.5, -R.flash * 0.7)); } R.flash = Math.min(0, R.flash + 0.03); }
+
+  // The game speaks in one place, top left, one thing at a time: a line, and a smaller one under it.
+  const speak = (small, big, sub, a, rise) => {
+    if (a <= 0.01) return; const x = W > 700 ? Math.max(24, W / 2 - 460) : 24, mw = Math.min(W - 48, 430), y0 = Math.max(H * 0.135, 92) + ($("toasts").childElementCount ? 44 : 0) + rise; let y = y0;
+    const lines = (t, font) => { ctx.font = font; const out = []; let l = ""; for (const w of t.split(" ")) { const n = l ? l + " " + w : w; if (ctx.measureText(n).width > mw && l) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; };
+    ctx.save(); ctx.globalAlpha = a; ctx.textAlign = "left"; const F = (px, wt) => LOOK.font(Math.round(px * TS), wt), L2 = lines(big, F(27, 400)), L3 = sub ? lines(sub, F(17, 400)) : [];
+    const h = (small ? 26 : 0) + L2.length * 32 * TS + L3.length * 23 * TS + 40, g = LOOK.lg(ctx, 0, y0 - 78, 0, y0 + h + 40, [[0, "rgba(6,14,30,0)"], [0.3, "rgba(6,14,30,.5)"], [0.68, "rgba(6,14,30,.5)"], [1, "rgba(6,14,30,0)"]]); ctx.fillStyle = g; ctx.fillRect(0, y0 - 78, W, h + 118);
+    if (small) { ctx.font = F(16); ctx.fillStyle = "rgba(214,226,238,.88)"; ctx.fillText(small, x, y); y += 31 * TS; }
+    ctx.fillStyle = "#FFF3DE"; ctx.font = F(27, 400); for (const l of L2) { ctx.fillText(l, x, y); y += 32 * TS; } ctx.fillStyle = "rgba(255,232,202,.94)"; ctx.font = F(17, 400); y -= 5; for (const l of L3) { ctx.fillText(l, x, y); y += 23 * TS; } ctx.restore();
+  };
+  const msg = R.paused ? null : R.msgs[0];   // a paused picture shows only the pause card
+  if (msg && !(R.banner > 0)) { const age = msg.dur - msg.t; speak("", msg.text, msg.sub || "", Math.min(1, msg.t * 2.5, age * 5), Math.max(0, 0.2 - age) * 40); }
+  // The first run teaches by doing: where to press, and when.
+  if (R.tutText && !R.paused) {
+    const cx = W / 2, cy = H * 0.76, rr = 27, held = R.hold || !!R.teth, now = R.tut === 1 && R.tutNow, pulse = calmFx ? 1 : 1 + 0.1 * Math.sin(R.t * (now ? 11 : 5));
+    ctx.fillStyle = LOOK.lg(ctx, 0, H * 0.66, 0, H, [[0, "rgba(6,14,30,0)"], [0.4, "rgba(6,14,30,.6)"], [1, "rgba(6,14,30,.8)"]]); ctx.fillRect(0, H * 0.66, W, H * 0.34);
+    ctx.strokeStyle = now ? "#FFD08A" : "rgba(255,243,222,.9)"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, 7); ctx.stroke(); LOOK.shine(ctx, cx, cy, 60, "255,200,130", now ? 0.7 : 0.35);
+    ctx.fillStyle = now ? "#FFD08A" : "#FFF3DE"; ctx.beginPath(); ctx.arc(cx, cy, held ? 13 : 5, 0, 7); ctx.fill();
+    ctx.textAlign = "center"; ctx.font = LOOK.font(Math.round((now ? 29 : 25) * TS), 400); ctx.fillStyle = now ? "#FFD9A0" : "#FFF3DE"; ctx.fillText(R.tutText, cx, H * 0.86, W - 40);
   }
   // The swing: an arrow to the next anchor when it's off screen, and the darkness creeping in.
   if (!R.attract && !R.over) {
-    // A Perfect: a white flash and a ring around the figure.
-    if (R.perfT > 0 && !calmFx) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); if (!R.pChain || R.pChain === 1 || R.pChain % 5 === 0) { ctx.fillStyle = `rgba(255,255,255,${0.12 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.05 + k * 0.3), 0, Math.PI * 2); ctx.stroke(); }
-    if (R.od > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, "rgba(255,190,60,0)"); g.addColorStop(1, `rgba(255,190,60,${0.18 + 0.06 * Math.sin(R.t * 8)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    if (R.scrDark != null && R.scrDark > -W * 0.6) { const k = Math.max(0, Math.min(1, (R.scrDark + W * 0.6) / (W * 0.8))), g = ctx.createLinearGradient(0, 0, W * (0.15 + 0.35 * k), 0); g.addColorStop(0, `rgba(10,3,24,${0.85 * k})`); g.addColorStop(1, "rgba(10,3,24,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    // A perfect release: one warm ring around the figure.
+    if (R.perfT > 0 && !calmFx) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); ctx.strokeStyle = `rgba(255,214,150,${0.8 * (1 - k) * (1 - k)})`; ctx.lineWidth = 2.2 * (1 - k) + 0.4; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.06 + k * 0.24), 0, 7); ctx.stroke(); }
+    if (R.od > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, "rgba(255,176,96,0)"); g.addColorStop(1, `rgba(255,176,96,${0.1 + (calmFx ? 0 : 0.03 * Math.sin(R.t * 5))})`); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = "source-over"; }
+    if (R.scrDark != null && R.scrDark > -W * 0.6) { const k = Math.max(0, Math.min(1, (R.scrDark + W * 0.6) / (W * 0.8))), g = ctx.createLinearGradient(0, 0, W * (0.15 + 0.35 * k), 0); g.addColorStop(0, `rgba(4,9,22,${0.85 * k})`); g.addColorStop(1, "rgba(4,9,22,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     const a = R.scrAim;
     if (a && (a[0] < 16 || a[0] > W - 16 || a[1] < 16 || a[1] > H - 16)) {
       const cx = Math.max(22, Math.min(W - 22, a[0])), cy = Math.max(70, Math.min(H - 90, a[1])), ang = Math.atan2(a[1] - cy, a[0] - cx) || -Math.PI / 4;
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(R.t * 8); ctx.fillStyle = "#bff4ff";
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(R.t * 8); ctx.fillStyle = "#FFF3DE";
       ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, -8); ctx.lineTo(-3, 0); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1;
     }
   }
-  // Floating "+3" when a shadow is sung free.
-  ctx.textAlign = "center";
-  for (const p of R.attract ? [] : R.pops || []) { const k = p.t / 1.2; ctx.globalAlpha = 1 - k; ctx.fillStyle = "#ffe2a0"; ctx.font = `600 ${Math.round(U * 0.045 * TS)}px Inter, system-ui, sans-serif`; const q = P2(p.x, p.at); ctx.fillText(p.text, q[0], q[1] - k * 40 * pxU); }
-  ctx.globalAlpha = 1;
-  // The world's name as you enter it; mission messages.
+  // Where you are and who is waiting, as a run starts.
   if (R.banner > 0 && !R.attract && !R.paused) {   // never under the pause menu
-    ctx.globalAlpha = Math.min(1, R.banner, (3 - R.banner) * 2); ctx.textAlign = "center";
-    ctx.font = `600 ${Math.round(U * 0.03 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText((R.stageInfo ? (!R.stageInfo.daily ? stageChapter(R.stageInfo.n) : runnerTheme(0).name).toUpperCase() : runWorld(7 - (R.biome % 8)).name.toUpperCase()).split("").join(String.fromCharCode(8202)), W / 2, top);
-    ctx.font = `700 ${Math.round(U * 0.07 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffffff"; ctx.fillText(R.stageInfo ? (R.stageInfo.daily ? "Daily stage" : R.stageInfo.boss ? `Boss · Stage ${R.stageInfo.n}` : `Stage ${R.stageInfo.n}`) : runnerTheme(R.biome * RUN.BIOME_M).name, W / 2, top + U * 0.08);
-    if (R.stageInfo) { ctx.font = `600 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffd98a"; ctx.fillText(`${stageWaiting(R.stageInfo.n)} in the dark`, W / 2, top + U * 0.15); if (R.attempt > 1) { ctx.font = `700 ${Math.round(U * 0.036 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.fillText(`Attempt ${R.attempt}${R.extraHeart ? " · +1 heart, the dark is slower" : R.assist ? " · the dark is slower" : ""}`, W / 2, top + U * 0.22); } }
-    ctx.globalAlpha = 1;
+    const a = Math.min(1, R.banner, (3 - R.banner) * 2), si = R.stageInfo;
+    if (si) speak(si.daily ? "Today" : si.boss ? `${stageChapter(si.n)}, the last window` : stageChapter(si.n), SCENES.dark(si.n), R.attempt > 1 && (R.extraHeart || R.assist) ? "The dark is slower this time." : "", a, 0);
+    else speak("", runnerTheme(R.biome * RUN.BIOME_M).name, "", a, 0);
   }
-
 }
 
 // Frame pacing: an FPS counter (Settings) and, in the 2D view, a resolution that adapts to the phone.
@@ -438,13 +411,13 @@ function runLoop(now) {
 function runPauseInfo() {
   runQuitReset();
   const R = run, who = $("pzWho"), ul = $("pzGoals"); if (!who || !ul) return;
-  if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the ringed light · stay on to reel in · tap again to fly" : "Hold to grab the ringed light · keep holding to reel in · let go to fly";
+  if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the ringed light. Stay on to reel in. Tap again to fly." : "Hold to grab the ringed light. Keep holding to reel in. Let go to fly.";
   if (!R || !R.stageInfo) { who.textContent = ""; ul.innerHTML = ""; return; }
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
-  who.textContent = `${stageWaiting(R.stageInfo.n)} · ${pct}% of the way`;
+  who.textContent = `${stageWaiting(R.stageInfo.n)}. You’re ${pct}% of the way.`;
   const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}${now.length > 8 ? " long" : ""}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
-  ul.innerHTML = g("★", "Reach their home", `${pct}%`, false) + g("★★", "Catch 40% of the lights", `${Math.round(share * 100)}%`, share >= 0.4) +
-    g("★★★", `70% lights · no hits · ${par.toFixed(1)}\u00a0s`, `${Math.round(share * 100)}% · ${R.hitsTaken || 0}\u00a0hit${R.hitsTaken === 1 ? "" : "s"} · ${(R.stageT || 0).toFixed(1)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
+  ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Catch 40% of the sparks", `${Math.round(share * 100)}%`, share >= 0.4) +
+    g("★★★", `70% of them, no hits, under ${par.toFixed(1)}\u00a0s`, `${Math.round(share * 100)}%, ${R.hitsTaken || 0}\u00a0hit${R.hitsTaken === 1 ? "" : "s"}, ${(R.stageT || 0).toFixed(1)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
 }
 document.getElementById("runPauseBtn").addEventListener("click", e => { e.stopPropagation(); if (!run || run.over || run.paused || run.cleared || !$("runContinue").hidden) return; run.paused = true; runPauseInfo(); $("runPause").hidden = false; musicStop(); });
 document.getElementById("runResume").addEventListener("click", () => { run.paused = false; run.hold = false; run.grabBuf = 0; run.last = 0; $("runPause").hidden = true; musicStart(4242, 2); });
@@ -463,32 +436,17 @@ document.getElementById("runShopList").addEventListener("click", e => {
   if (!b) return;
   if (runBuy(b.dataset.run)) runShop();
 });
-// ---------- The title: a run that plays itself ----------
-let titleRun = null, titleRaf = 0;
-function startTitleRun() {
-  // The city behind the home screen is the district you're up to.
-  const nx = typeof stageNext === "function" ? stageNext() : 1, dk = Math.min(5, Math.floor((nx - 1) / 10));
-  if (titleRun && (titleRun.forceKey !== dk || titleRun.forceSky !== stageSky({ n: nx, daily: false }))) titleRun = null;
-  if (!titleRun) { const keep = run; titleRun = startRun({ attract: true }); titleRun.forceKey = dk; titleRun.forceTheme = Math.min(4, dk); titleRun.forceSky = stageSky({ n: nx, daily: false }); titleRun.anchors.length = 0; titleRun.blds.length = 0; titleRun.motes.length = 0; titleRun.genX = titleRun.px - 60; { const a0 = { x: titleRun.px + 2, y: 40, kind: "lamp", id: 0 }; titleRun.anchors.push(a0); titleRun.lastA = a0; titleRun.teth = a0; } run = keep; }
-  if (!titleRaf) titleRaf = requestAnimationFrame(titleLoop);
-}
+// ---------- The title: a rooftop, the last light, and the next dark window ----------
+let titleRaf = 0;
+function startTitle() { if (!titleRaf) titleRaf = requestAnimationFrame(titleLoop); }
 function titleLoop(now) {
-  titleRaf = 0;
-  if (screen !== "title" || !titleRun) return;
-  const c0 = $("titleCanvas"), c = smoothCanvas(c0, true), d = Math.min(pace.d2, window.devicePixelRatio || 1), W = c0.clientWidth, H = c0.clientHeight;
-  paceTick((now - (pace.last || now)) / 1000); pace.last = now;
-  if (W && c.width !== Math.round(W * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
-  const keep = run; run = titleRun;
-  const dt = Math.min(0.05, (now - (titleRun.last || now)) / 1000); titleRun.last = now;
-  // It swings by itself.
-  try {
-    runnerAuto(); titleRun.inv = Math.max(titleRun.inv, 0);
-    runUpdate(dt);
-    if (titleRun.dist > 60000) { titleRun = null; run = keep; startTitleRun(); return; }
-    const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
-    if (W) runDraw(ctx, W, H);
-  } catch (e) { diag.report(e, "caught"); }
-  finally { if (run === titleRun) run = keep; }   // the real run is always given back
+  titleRaf = 0; if (screen !== "title") return;
+  const c = $("titleCanvas"), d = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight, n = stageNext(), lit = homesLit();
+  if (W && H && $("opening").hidden && $("sheet").hidden) {   // (rests while something covers it)
+    const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
+    try { SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N }); } catch (e) { diag.report(e, "caught"); return; }
+  }
   titleRaf = requestAnimationFrame(titleLoop);
 }
 // Tapping the city behind the title plays (a challenge link starts the friend's run).

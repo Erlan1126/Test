@@ -187,7 +187,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       save.run.tutDone = 1; startRun(); { const c = document.getElementById("runCanvas"), cx = c.getContext("2d"); for (let q = 0; q < 30; q++) { run.inv = 1; runnerAuto(); runUpdate(1 / 60); runDraw(cx, c.clientWidth || 390, c.clientHeight || 844); } }
       out.theSwingIsDrawnWithoutWebgl = run.scrAim !== undefined && !window.THREE;
       run = null;
-      showTitle(); out.theTitleSwingsByItself = !!titleRun && titleRun.mode3 === true;
+      showTitle(); out.theTitleDrawsItsPicture = !!titleRaf && $("heroWho").textContent === (homesLit() >= STAGES_N ? "Every window is lit." : SCENES.dark(stageNext()));
       return out;
     });
     for (const [k, v] of Object.entries(r)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
@@ -254,13 +254,13 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const pr = k => save.dm.list.find(m => DM_POOL[m.i].k === k).prog; out.missionsCountWhatYouDo = pr("home") === 1 && pr("perfect") > 0 && pr("pchain") > 0 && pr("lights") > 0 && pr("free") > 0 && pr("stars") >= 1; }
       startStage(3); { const R = run; R.teth = null; R.hold = false; R.roof = null; R.blds.length = 0; R.inv = 2; R.px = 100; R.py = 30; R.vx = 10; R.vy = 0; const tt = 0.5; R.haz = [{ kind: "drone", x: 105, y0: 30 + 0.9 - SWING.G * tt * tt / 2, amp: 0, ph: 0 }]; runUpdate(1 / 60); runUpdate(1 / 60); out.aDroneOnYourPathWarnsYou = R.haz[0].warn > 0; }
       { const S = stageSave(); const a0 = (S.att && S.att[7]) || 0; startStage(7); startStage(7); out.attemptsCountEachTry = S.att[7] === a0 + 2 && run.attempt === a0 + 2;
-        const R = run; R.teth = null; R.px = R.stageLen * 0.4; R.inv = 0; R.hearts = 1; delete (S.pct || {})[7]; swingHit(R, "Drone!"); showStageCard(false); out.theFailCardTipFitsWhatHitYou = /Drones patrol/.test($("stNote").textContent); out.failingRecordsYourBestPercent = R.failPct === 40 && R.newBestPct === true && S.pct[7] === 40; }
+        const R = run; R.teth = null; R.px = R.stageLen * 0.4; R.inv = 0; R.hearts = 1; delete (S.pct || {})[7]; swingHit(R, "Drone!"); showStageCard(false); out.theFailCardTipFitsWhatHitYou = /night birds/.test($("stPerson").textContent); out.failingRecordsYourBestPercent = R.failPct === 40 && R.newBestPct === true && S.pct[7] === 40; }
       startStage(8); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); out.youLandOnTheirRoofAtTheEnd = R.cleared && R.roof && R.roof.home && Math.abs(R.py - 17) < 0.01 && Math.abs(R.px - (R.stageLen + 6.5)) < 0.01; }
       startStage(9); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60); const early = (swingHold(true), swingHold(false), $("stageCard").hidden); for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); out.aTapAfterLandingSkipsToResults = early && !$("stageCard").hidden && !R.cardTO; $("stageCard").hidden = true; }
-      startStage(10); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.pChainBest = 5; R.nearN = 2; R.odN = 1; R.hitsTaken = 0; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); const t = $("stBadges").textContent; out.theResultsShowYourHighlights = /chain ×5/.test(t) && /2 close calls/.test(t) && /Overdrive/.test(t) && /No hits/.test(t); $("stageCard").hidden = true; }
+      startStage(10); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.pChainBest = 5; R.nearN = 2; R.odN = 1; R.hitsTaken = 0; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false); const t = $("stageCard").querySelector(".copy").innerText; out.theResultsAreAPictureNotAScoreboard = !$("stageCard").hidden && !/[0-9★✦×]/.test(t) && $("stTitle").textContent === SCENES.homeLine(10); $("stageCard").hidden = true; }
       startStage(8); { const R = run, z = R.haz.find(h => h.kind === "wire"); if (!z) out.skimmingAWireIsACloseCall = false; else { R.teth = null; R.inv = 0; R.hearts = 3; const l0 = R.lights; R.px = z.x0 + 0.2; R.py = z.y + 0.9; R.vx = 12; R.vy = 0; for (let q = 0; q < 200 && R.px < z.x1 + 0.5; q++) { R.py = z.y + 0.9; R.vy = 0; runUpdate(1 / 60); } out.skimmingAWireIsACloseCall = z.near === true && !z.hit && R.hearts === 3; } }
       startStage(9); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 60 * 6; q++) runUpdate(1 / 60); out.theDarkStaysBackAfterYouWin = R.px - R.darkX > 20; const l0 = R.lights; swingHold(true); swingHold(false); for (let q = 0; q < 5; q++) runUpdate(1 / 60); out.tapsDoNothingAfterTheFinish = !R.teth && R.lights === l0 && R.roof && R.roof.home; }
-      { const S = stageSave(); S.pct = S.pct || {}; S.pct[11] = 30; startStage(11); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen * 0.31; R.py = 30; runUpdate(1 / 60); out.passingYourBestCelebrates = R.passedBest === true && R.msgs.some(m => m.text === "New best!"); }
+      { const S = stageSave(); S.pct = S.pct || {}; S.pct[11] = 30; startStage(11); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen * 0.31; R.py = 30; runUpdate(1 / 60); out.passingYourBestCelebrates = R.passedBest === true && R.msgs.some(m => m.text === "Further than ever"); }
       { startStage(20); let R = run; const sh = R.ups.find(u => u.kind === "shard"); runUpdate(1 / 60); const x1 = sh.x; for (let q = 0; q < 30; q++) runUpdate(1 / 60); const drift = sh.x !== x1;
         startStage(30); R = run; R.stageT = 30; runUpdate(1 / 60); const tide = R.tide > 5; startStage(40); const glitch = run.glitch && run.anchors.some(a => a.flicker);
         out.everyBossHasItsOwnTwist = drift && tide && glitch && BOSSES.length === 6 && run.bossK === 3; }
@@ -292,14 +292,14 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     // The people: every stage has someone waiting; clearing it brings them light.
     {
       const pr = await page.evaluate(async () => {
-        const o = {}; o.sixtyPeople = STAGE_PEOPLE.length === STAGES_N && STAGE_PEOPLE.every(p => p[0] && p[1]) && Array.from({ length: STAGES_N }, (_, i) => stageThanks(i + 1)).every(x => typeof x === "string" && x.length > 2);
+        const o = {}; o.sixtyPeople = STAGE_PEOPLE.length === STAGES_N && STAGE_PEOPLE.every(p => p[0] && p[1]);
         stageSave().unlocked = 60; startStage(4); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60); o.teleportClears = R.cleared === true;
         await new Promise(r => setTimeout(r, 2100));
-        o.theCardNamesWhoYouReached = $("stPerson").textContent.toLowerCase().includes(stagePerson(4)[0].toLowerCase()) && !$("stPerson").hidden;
-        { startStage(5); const C = run; C.teth = null; C.hold = false; C.inv = 9; C.px = C.stageLen + 0.5; C.py = 30; for (let q = 0; q < 60 && !C.cleared; q++) runUpdate(1 / 60); await new Promise(r => setTimeout(r, 2300)); R.stageTime = C.stageTime; R.motesGot = C.motesGot; R.motesTotal = C.motesTotal; R.perfects = C.perfects; R.cleared2 = C.cleared; }
-        o.theCardCountsUpTheRealNumbers = R.cleared2 && $("stTime").textContent === R.stageTime.toFixed(1) && $("stLights").textContent === `${R.motesGot}/${R.motesTotal}` && $("stPerf").textContent === String(R.perfects);
+        o.theCardNamesWhoYouReached = $("stTitle").textContent.replace(/\u00a0/g, " ").includes(stagePerson(4)[0]) && $("stPerson").textContent === SCENES.says(4); o.everyoneHasSomethingToSay = STAGE_SAYS.length === STAGES_N && STAGE_SAYS.every(x => x.length > 5 && x.length < 60);
+        { startStage(5); const C = run; C.routeAll = [{ x: 0, y: 20 }, { x: 20, y: 26 }, { x: 40, y: 22 }, { x: 60, y: 28 }]; C.teth = null; C.hold = false; C.inv = 9; C.px = C.stageLen + 0.5; C.py = 30; for (let q = 0; q < 60 && !C.cleared; q++) runUpdate(1 / 60); await new Promise(r => setTimeout(r, 2300)); R.stageTime = C.stageTime; R.motesGot = C.motesGot; R.motesTotal = C.motesTotal; R.perfects = C.perfects; R.cleared2 = C.cleared; }
+        o.theSkyTellsYourRealTimeAndLanterns = R.cleared2 && !$("stSky").hidden && $("skyNote").textContent.includes(`${R.stageTime.toFixed(1)} seconds`) && $("skyCount").textContent === "Four lanterns, one night"; $("stSky").click(); o.yourSkyOpensAndGoesBack = $("stageCard").dataset.view === "sky"; $("skyBack").click(); o.yourSkyOpensAndGoesBack = o.yourSkyOpensAndGoesBack && $("stageCard").dataset.view === "window";
         o.homesLitCountsClearedStages = homesLit() >= 1;
-        run = null; showTitle(); o.homeShowsHomesRelit = $("homeBest").textContent === String(homesLit()) && $("tileCity").textContent.includes("/60");
+        run = null; showTitle(); o.homeShowsHomesRelit = $("heroLine").textContent.startsWith(homesLit() === 1 ? "One window" : `${homesLit()} windows`) && !$("stagesBtn").hidden;
         o.dailyHasANamedNeighbour = stagePerson(0)[0] && stagePerson(0)[0] !== "A stranger";
         return o;
       });
@@ -336,9 +336,9 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
           o.yourGhostShowsOnTheJourneyBar = !$("jGhost").hidden && parseFloat($("jGhost").style.left) > 0;
           o.ghostTimeAtADistance = Math.abs(stageGhostTimeAt([[0, 0], [1, 0], [3, 0]], 2) - 0.25) < 1e-9 && stageGhostAt([[4, 30], [6, 30]], 0.1)[0] === 4 && stageGhostAt([[4, 30], [6, 30]], 0.15)[0] === 5 && stageGhostTimeAt([[0, 0], [1, 0]], 5) === null; }
         startStage(7, { race: { n: 7, time: 99, trace: [[0, 30], [1, 30], [2, 30]] } }); { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 70; q++) runUpdate(1 / 60); swingHold(true); swingHold(false);
-          o.theCardSaysHowMuchYouBeatYourFriendBy = /faster than your friend/.test($("stBadges").textContent) && $("jGhost").hidden; $("stageCard").hidden = true; }
+          o.theCardSaysHowMuchYouBeatYourFriendBy = /^You beat your friend by [\d.]+ seconds/.test($("stNote").textContent) && $("jGhost").hidden; $("stageCard").hidden = true; }
         { const S = stageSave(), keep = S.best[4]; S.best[4] = { stars: 2, time: 33 }; mapPick = 4; const won = stagesHtml(); delete S.best[4]; const dark = stagesHtml(); if (keep) S.best[4] = keep; mapPick = null;
-          o.theCityMapShowsTheirLitWindowAndWhatTheySaid = /class="pw lit"/.test(won) && won.includes(stageThanks(4)) && /class="pw "/.test(dark) && !dark.includes(stageThanks(4)); }
+          o.theCityMapShowsTheirLitWindowAndWhatTheySaid = /class="pw lit"/.test(won) && won.includes(SCENES.says(4)) && /class="pw "/.test(dark) && !dark.includes(SCENES.says(4)); }
         o.dailyLinksSayWhichDay = stageLink(0, 10, [[0, 0], [1, 1]]).includes(`&d=${dayNumber()}`) && !stageLink(5, 10, [[0, 0], [1, 1]]).includes("&d=");
         run = null; showTitle(); return o;
       });
@@ -356,7 +356,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         await new Promise(r => setTimeout(r, 1900)); const R2 = run;
         o.beatingABossGivesOneHeartBack = R2 !== R && R2.stage === 20 && R2.hearts === 2 && R2.rush.i === 1;
         R2.inv = 0; R2.hearts = 1; swingHit(R2, "Drone!"); await new Promise(r => setTimeout(r, 900));
-        o.losingShowsTheBossRushCard = !$("stageCard").hidden && $("stTitle").textContent === "Boss rush" && $("stBadge").textContent === "1 of 2" && $("stNext").dataset.go === "rush";
+        o.losingShowsTheBossRushCard = !$("stageCard").hidden && /stopped you\.$/.test($("stTitle").textContent) && /^1 of 2 beaten/.test($("stPerson").textContent) && $("stNext").dataset.go === "rush";
         o.bossRushLeavesStageRecordsAlone = JSON.stringify(S.best) === best && JSON.stringify(S.att || {}) === att && !(S.fails || {})[20];
         $("stNext").click(); o.againStartsANewRush = run && run.rush && run.rush.i === 0 && run.stage === 10 && $("stageCard").hidden;
         run = null; showTitle(); return o;
@@ -370,15 +370,15 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         startStage(6); { const R = run; R.split = { d: 1, t: R.t, n: 1 }; runHud(); const shown = !$("runSplit").hidden; R.over = 0.001; runHud(); o.theSplitChipGoesWhenYouFail = shown && $("runSplit").hidden; }
         S.fails = S.fails || {}; const f5 = S.fails[5]; S.fails[5] = 3; runHud.c = null; startStage(5); runHud(); o.anExtraHeartDoesntPopInAtTheStart = run.extraHeart === true && !/back|broke/.test($("runHearts").innerHTML); if (f5) S.fails[5] = f5; else delete S.fails[5];
         const b10 = S.best[10], b20 = S.best[20], b30 = S.best[30], a20 = (S.att || {})[20]; delete S.best[10]; S.best[20] = { stars: 1, time: 45 }; S.best[30] = { stars: 1, time: 50 }; S.att = S.att || {}; S.att[20] = 9;
-        $("stBadges").innerHTML = "<span>left over</span>"; startRush(); { const R = run; o.aBossRushSaysNoAttempt = R.rush && R.stage === 20 && R.stageLen >= 800 && R.attempt === 0;
+        $("stNote").textContent = "left over"; startRush(); { const R = run; o.aBossRushSaysNoAttempt = R.rush && R.stage === 20 && R.stageLen >= 800 && R.attempt === 0;
           R.teth = null; R.hold = false; R.px = R.stageLen * 0.6; R.py = 30; R.inv = 9; runUpdate(1 / 60); o.noHalfwayLanternInABossRush = R.px > R.stageLen * 0.5 && !R.cp;
-          showRushCard(false); o.theBossRushCardHasNoLeftOverBadges = $("stBadges").innerHTML === ""; $("stageCard").hidden = true; }
+          showRushCard(false); o.theBossRushCardHasNothingLeftOver = !/left over/.test($("stageCard").textContent) && $("stSky").hidden; $("stageCard").hidden = true; }
         startRush(); { const R = run; Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60);
           await new Promise(r => setTimeout(r, 2000)); o.theNextRushBossWaitsPausedInTheBackground = run !== R && run.rush && run.paused === true && !$("runPause").hidden; delete document.hidden; $("runPause").hidden = true; }
         if (b10) S.best[10] = b10; if (b20) S.best[20] = b20; else delete S.best[20]; if (b30) S.best[30] = b30; else delete S.best[30]; if (a20) S.att[20] = a20; else delete S.att[20];
         { const near = () => { run.dist = 650 * RUN.M; run.inv = 9; runUpdate(1 / 60); return run.ev; }; startRun({}); const normal = !!near(); startRun({ free: true }); o.freeSwingHasNoHeartOfTheDark = normal && run.free && !near(); }
         { const r0 = runSave(), td = r0.tutDone; r0.tutDone = false; startStage(1); const R = run; let seen = ""; for (let q = 0; q < 600 && R.tut === 1; q++) { runUpdate(1 / 60); if (R.tutNow) { seen = R.tutText; break; } }
-          o.theFirstLessonSaysTapWhenNoFingerIsDown = R.tut === 1 && seen === "Tap now!"; r0.tutDone = td; }
+          o.theFirstLessonSaysTapWhenNoFingerIsDown = R.tut === 1 && seen === "Tap now"; r0.tutDone = td; }
         run = null; showTitle(); return o;
       });
       for (const [k, v] of Object.entries(a6)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
@@ -390,9 +390,9 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const said = [], ft = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { said.push(String(t)); return ft.call(this, t, ...a); };
         const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-        startStage(2); await frame(); const titleWhilePlaying = said.some(t => /in the dark/.test(t));
+        startStage(2); await frame(); const titleWhilePlaying = said.some(t => /window|dark/.test(t));
         $("runPauseBtn").click(); run.drawnPaused = false; said.length = 0; await frame();
-        o.theStageTitleHidesBehindThePauseMenu = titleWhilePlaying && run.paused && !said.some(t => /in the dark/.test(t));
+        o.theStageTitleHidesBehindThePauseMenu = titleWhilePlaying && run.paused && !said.some(t => /window|is dark/.test(t));
         CanvasRenderingContext2D.prototype.fillText = ft;
         const lines = [...$("pzGoals").querySelectorAll("span")].map(s => Math.round(s.getBoundingClientRect().height / parseFloat(getComputedStyle(s).lineHeight === "normal" ? 20 : getComputedStyle(s).lineHeight)));
         o.eachPauseGoalFitsOnOneLine = lines.length === 3 && lines.every(n => n <= 1);
@@ -402,10 +402,10 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const pb = $("runPauseBtn").getBoundingClientRect(); startStage(2); await frame(); const pb2 = $("runPauseBtn").getBoundingClientRect();
         o.thePauseButtonIsABigEnoughTarget = pb2.width >= 44 && pb2.height >= 44;
         { const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 5; q++) runUpdate(1 / 60);
-          await new Promise(r => setTimeout(r, 4200)); const ct = $("stageCard").getBoundingClientRect().top, wb = R.winBox;
-          o.theLitWindowStaysAboveTheResultsCard = !$("stageCard").hidden && !!wb && wb.y1 <= ct - 4 && wb.y0 > 120;
-          toast("Award · <b>Test</b> · +1 lights"); await new Promise(r => setTimeout(r, 300)); const tb = $("toasts").lastElementChild && $("toasts").lastElementChild.getBoundingClientRect(), bb = R.bubbleBox;
-          o.anAwardDoesntCoverTheirThankYou = !!tb && !!bb && tb.height > 0 && (tb.bottom <= bb.y0 || tb.top >= bb.y1); }
+          await new Promise(r => setTimeout(r, 4200)); const ct = $("stTitle").getBoundingClientRect().top;
+          o.theLitWindowStaysAboveItsWords = !$("stageCard").hidden && SCENES.SILL * innerHeight / 852 <= ct;
+          toast("Award · <b>Test</b> · +1 lights"); await new Promise(r => setTimeout(r, 300)); const tb = $("toasts").lastElementChild && $("toasts").lastElementChild.getBoundingClientRect(), bb = $("stTitle").getBoundingClientRect();
+          o.anAwardDoesntCoverTheirThankYou = !!tb && tb.height > 0 && tb.bottom <= bb.top; }
         $("stageCard").hidden = false; $("stRetry").hidden = false; const rt = $("stRetry").getBoundingClientRect(); o.retryIsABigEnoughTarget = rt.height >= 44 && rt.width >= 88; $("stageCard").hidden = true;
         run = null; showTitle(); return o;
       });
@@ -416,9 +416,9 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const o = {}; startStage(2); const R = run; await new Promise(r => setTimeout(r, 300));
         R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; for (let q = 0; q < 5; q++) runUpdate(1 / 60);
         await new Promise(r => setTimeout(r, 4200)); toast("Award · <b>Test</b> · +1 lights"); await new Promise(r => setTimeout(r, 300));
-        const ct = $("stageCard").getBoundingClientRect().top, wb = R.winBox, bb = R.bubbleBox, tb = $("toasts").lastElementChild.getBoundingClientRect();
-        o.onAShortPhoneTheWindowShowsAboveTheCard = !$("stageCard").hidden && !!wb && wb.y1 <= ct - 4 && wb.y0 >= 0;
-        o.onAShortPhoneTheThankYouShowsUnderTheAward = !!bb && bb.y0 >= tb.bottom && bb.y1 <= wb.y0;
+        const ct = $("stTitle").getBoundingClientRect().top, tb = $("toasts").lastElementChild.getBoundingClientRect();
+        o.onAShortPhoneTheWindowShowsAboveItsWords = !$("stageCard").hidden && SCENES.SILL * innerHeight / 852 <= ct && document.querySelector("#stageCard .links").getBoundingClientRect().bottom <= innerHeight;
+        o.onAShortPhoneTheThankYouShowsUnderTheAward = tb.bottom <= ct;
         run = null; showTitle(); return o;
       });
       for (const [k, v] of Object.entries(se)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
@@ -431,7 +431,6 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       const f = await page.evaluate(async () => {
         const o = {}; stageSave().unlocked = 60; save.chapSeen = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }; $("stageCard").hidden = true; startStage(60); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60);
         R.perfects = 7; await new Promise(r => setTimeout(r, 2800));
-        o.theResultsNumbersCountUp = $("stPerf").textContent === "7";
         o.clearingStageSixtyOffersTheDawn = $("stNext").textContent === "Watch the dawn";
         $("stNext").click(); o.theFinalePlays = !$("finale").hidden && $("fnCredits").textContent.includes("Mara") && $("fnCredits").textContent.includes("The whole city");
         $("fnSkip").click(); o.thenBackToTheCity = $("finale").hidden && !$("sheet").hidden && !!save.finaleSeen;
@@ -453,8 +452,8 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     const s = await page.evaluate(() => {
       const out = {}, on = id => document.getElementById(id).classList.contains("on");
       save.run = null; runSave(); save.run.tutDone = 1; save.glow = 600; showTitle();
-      out.homeShowsTheNextStage = on("titleScreen") && $("heroWho").textContent === stageWaiting(1) && $("playLabel").textContent === "Bring the light" && $("homeBest").textContent === "0";
-      out.theTitleSwingsBehindTheHome = !!titleRun && titleRun.attract && titleRun.mode3;
+      out.homeShowsTheNextStage = on("titleScreen") && $("heroWho").textContent === "Mara’s window is dark." && $("playLabel").textContent === "Bring it to her" && $("stagesBtn").hidden;
+      out.theHomeNeverSpeaksOfTheShop = !/shop|lights|coins|level|✦|★/i.test($("titleScreen").innerText);
       out.theNightShiftWaitsForDowntown = $("hardBtn").classList.contains("locked");
       // The tab bar and the sheets.
       $("levelsBtn").click(); out.theLockerOpensWithItsPreview = !$("sheet").hidden && !!document.getElementById("lkCanvas") && document.querySelectorAll("#shopList .lk-tile").length > 10;
@@ -516,7 +515,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       const { page: p2, errors: e2 } = await openGame(browser, size);
       const wide = await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
       check(`no sideways scrolling at ${size.width}×${size.height}`, wide);
-      check(`the top bar fits at ${size.width}×${size.height} with big numbers`, await p2.evaluate(() => { save.glow = 123456; save.run = save.run || {}; save.run.xp = 1e6; renderTitle(); const wm = document.querySelector(".home-top .wordmark"); return $("settingsBtn").getBoundingClientRect().right <= innerWidth && wm.scrollWidth <= wm.clientWidth + 1; }));
+      check(`the top bar fits at ${size.width}×${size.height} with big numbers`, await p2.evaluate(() => { save.glow = 123456; save.run = save.run || {}; save.run.xp = 1e6; renderTitle(); const wm = document.querySelector("#titleScreen .wordmark"); return $("settingsBtn").getBoundingClientRect().right <= innerWidth && wm.scrollWidth <= wm.clientWidth + 1; }));
       check(`no page errors at ${size.width}×${size.height}`, e2.length === 0, e2[0]);
       await p2.close();
     }
@@ -526,7 +525,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       check("stage text stays readable, not huge, on a wide screen", big > 20 && big < 45, `${big}px`);
       const pr = await p4.goto(URL.replace("echo.html", "lumen-rush-privacy.html")); check("the privacy policy page is there", pr.ok() && /collect/i.test(await p4.textContent("main"))); await p4.close(); }
     check("nothing loads from other sites (the font comes with the game)", requests.length === 0, requests[0]);
-    check("the game's own font is used", await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('700 16px "Inter"') && [...document.fonts].some(f => f.family.replace(/"/g, "") === "Inter" && f.status === "loaded"); }));
+    check("the game's own font is used", await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('500 16px "Jost"') && [...document.fonts].some(f => f.family.replace(/"/g, "") === "Jost" && f.status === "loaded"); }));
     // Reduce motion starts on when the phone asks for less motion.
     { const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }); const p3 = await ctx.newPage(); await p3.goto(URL); await p3.evaluate(() => localStorage.clear()); await p3.reload();
       check("reduce motion follows the phone's setting", await p3.evaluate(() => save.settings.calm === true)); await ctx.close(); }

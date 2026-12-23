@@ -1,7 +1,7 @@
 // Offline support for Skyrise and Lumen Rush. Pages load from the network first so updates show up
 // right away, and fall back to the saved copy when there is no connection. Both games' files
 // are saved when the service worker installs, so they work offline after the first visit.
-const CACHE = "games-v85";
+const CACHE = "games-v86";
 const CORE = [
   "./",
   "index.html",
@@ -21,13 +21,15 @@ const CORE = [
   "echo/save.js",
   "echo/audio.js",
   "echo/city.js",
+  "echo/look.js",
+  "echo/scenes.js",
   "echo/run.js",
   "echo/swing.js",
   "echo/swing2d.js",
   "echo/stages.js",
   "echo/progress.js",
   "echo/ui.js",
-  "echo/fonts/inter-latin.woff2",
+  "echo/fonts/jost.woff2",
 ];
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 

@@ -68,9 +68,9 @@ function progressEvent(k, v = 1) {
     const def = DM_POOL[m.i];
     if (def.k !== k || m.done) continue;
     m.prog = def.max ? Math.max(m.prog, v) : m.prog + v;
-    if (m.prog >= def.goal) { m.done = true; gain(DM_REWARD); if (run && !run.over) runMsg("Daily mission done!", `+${DM_REWARD} ✦`, 2, true); }
+    if (m.prog >= def.goal) { m.done = true; gain(DM_REWARD); }
   }
-  if (!dm.all && dm.list.every(m => m.done)) { dm.all = true; gain(DM_ALL); if (run && !run.over) runMsg("All daily missions!", `+${DM_ALL} ✦`, 2.4, true); }
+  if (!dm.all && dm.list.every(m => m.done)) { dm.all = true; gain(DM_ALL); }
   save.prog = save.prog || {};
   if (["free", "boss", "near", "fork", "runs", "home", "perfect", "daily", "lights"].includes(k)) save.prog[k] = (save.prog[k] || 0) + v;
   if (["combo", "dist", "pchain", "nightlit", "stars"].includes(k)) save.prog[k] = Math.max(save.prog[k] || 0, v);
@@ -79,7 +79,7 @@ function progressEvent(k, v = 1) {
 // ---------- The weekly event ----------
 const WEEK_EVENTS = [
   { id: "gold", name: "Golden Week", text: "Every light counts double" },
-  { id: "frost", name: "Gold Rush Week", text: "Gold anchors everywhere" },
+  { id: "frost", name: "Gold Rush Week", text: "Gold lanterns everywhere" },
   { id: "shadow", name: "Dark Week", text: "The dark is faster, ×1.5 score" },
   { id: "rush", name: "Overdrive Week", text: "Flow fills twice as fast" },
   { id: "spring", name: "Bounce Week", text: "Springy lights fling you up" },
@@ -111,7 +111,7 @@ const RUN_ACHS = [
 function checkAchievements() {
   save.runAch = save.runAch || {};
   const fresh = RUN_ACHS.filter(a => !save.runAch[a.id] && a.test());
-  for (const a of fresh) { save.runAch[a.id] = 1; gain(a.r); toast(`Award · <b>${a.name}</b> · +${a.r} lights`, true); }
+  for (const a of fresh) { save.runAch[a.id] = 1; gain(a.r); }
   if (fresh.length) persist();
   return fresh;
 }
@@ -128,7 +128,6 @@ function seasonGain(xp) {
   const se = seasonState(); se.xp += xp;
   const n = seasonTier(se.xp).n; let paid = 0;
   while (se.paid < n) { se.paid++; const r = seasonReward(se.paid); gain(r); paid += r; }
-  if (paid) toast(`Season tier ${n} · <b>+${paid}</b> lights`, true);
   return paid;
 }
 
@@ -139,30 +138,13 @@ const challengeFrom = (() => {
 })();
 function challengeLink(seed, score) { return `${location.origin}${location.pathname}?ch=${seed}.${score}`; }
 async function shareRun(score, metres, combo, seed) {
-  // Night shift shares the constellation your run drew, like a stage does; the old card is the fallback.
-  const card = typeof constellationCard === "function" && run ? constellationCard(run) : null;
-  if (card) { const g = card.getContext("2d"), gr = g.createLinearGradient(0, 860, 0, 1280); gr.addColorStop(0, "rgba(6,7,11,0)"); gr.addColorStop(1, "rgba(6,7,11,0.92)"); g.fillStyle = gr; g.fillRect(0, 860, 720, 420);
-    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "800 64px Inter, system-ui, sans-serif"; g.fillText("Night shift", 360, 1060);
-    g.fillStyle = "#ffd98a"; g.font = "700 52px Inter, system-ui, sans-serif"; g.fillText(`${score.toLocaleString()}  ·  ${metres} m`, 360, 1140);
-    g.fillStyle = "rgba(255,255,255,0.75)"; g.font = "italic 500 28px Inter, system-ui, sans-serif"; g.fillText("Can you light more of the city?", 360, 1188);
-    g.fillStyle = "#8be9ff"; g.font = "800 34px Inter, system-ui, sans-serif"; g.fillText("LUMEN RUSH", 360, 1240); }
-  const c = card || document.createElement("canvas"); if (!card) { c.width = 720; c.height = 900; }
-  if (!card) { const g = c.getContext("2d"), bg = g.createLinearGradient(0, 0, 0, 900);
-  bg.addColorStop(0, "#070a1c"); bg.addColorStop(0.6, "#1a1438"); bg.addColorStop(1, "#05060e"); g.fillStyle = bg; g.fillRect(0, 0, 720, 900);
-  const glowAt = (x, y, r, rgb) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rgb},0.9)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); };
-  for (let q = 0; q < 40; q++) glowAt(Math.random() * 720, Math.random() * 900, 6, "255,215,130");
-  glowAt(360, 560, 160, "150,235,255");
-  g.fillStyle = "#fff"; g.beginPath(); g.arc(360, 560, 46, 0, Math.PI * 2); g.fill();
-  g.textAlign = "center"; g.fillStyle = "#eef8ff"; g.font = "800 60px Inter, system-ui, sans-serif"; g.fillText("LUMEN RUSH", 360, 120);
-  g.font = "800 110px Inter, system-ui, sans-serif"; g.fillText(score.toLocaleString(), 360, 300);
-  g.font = "600 34px Inter, system-ui, sans-serif"; g.fillStyle = "#ffd98a"; g.fillText(`${metres} m  ·  ${combo} combo`, 360, 370);
-  g.font = "italic 500 34px Inter, system-ui, sans-serif"; g.fillStyle = "#c8d6ee"; g.fillText("Can you light more of the city?", 360, 780); }
-  const url = challengeLink(seed, score), text = `I scored ${score.toLocaleString()} in Lumen Rush (${metres} m). Run my street and beat me: ${url}`;
+  const c = constellationCard(run) || (() => { const e = document.createElement("canvas"); e.width = 720; e.height = 1280; const x = e.getContext("2d"); SCENES.city(x, 720, 1280, { d: 0, warm: true }); return e; })();
+  const url = challengeLink(seed, score), text = `I scored ${score.toLocaleString()} in Lumen Rush (${metres} m). Swing my street and beat me: ${url}`;
   try {
     const blob = await new Promise(res => c.toBlob(res, "image/png"));
     const file = new File([blob], "lumen-rush.png", { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     if (navigator.share) { await navigator.share({ text }); return; }
   } catch (e) { if (e && e.name === "AbortError") return; }
-  try { await navigator.clipboard.writeText(text); toast("Challenge link copied! Paste it to a friend"); } catch (e) { toast(text); }
+  try { await navigator.clipboard.writeText(text); toast("Link copied. Paste it to a friend"); } catch (e) { toast(text); }
 }
