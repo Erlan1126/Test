@@ -115,3 +115,56 @@ test.describe("without Pro on the smallest iPhone", () => {
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/coach-se.png` });
   });
 });
+
+// Real-phone passes of Dec 22, for the build after 1.1.0.
+test("Coach is told a meal was undone, with its numbers, on the next message", async ({ app: page }) => {
+  const sent: any[] = [];
+  await page.route("**/api/coach", async (r) => { if (r.request().method() === "POST") sent.push(r.request().postDataJSON()); await r.continue(); });
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page);
+  await openCoach(page);
+  await page.locator("#cmsg").fill("I had a turkey sandwich"); await page.locator("#csend").click();
+  await UI.allowAi(page).click();
+  const row = page.locator(".logged").last(); await row.getByRole("button", { name: "Undo" }).click({ timeout: 15_000 });
+  await expect(row).toContainText("Removed");
+  await page.locator("#cmsg").fill("Did you save my sandwich?"); await page.locator("#csend").click();
+  await expect.poll(() => sent.length, { timeout: 15_000 }).toBe(2);
+  const turn = sent[1].history.find((t: any) => t.role === "coach");
+  expect(turn.meal).toMatchObject({ undone: true });
+  expect(turn.meal.protein_g).toBeGreaterThan(0);
+  await expect(page.locator(".bubble.ai:not(.typing):not(.note)")).toHaveCount(2, { timeout: 15_000 }); // the server takes it and answers
+});
+
+test("Edit meal: a drag that starts on another field puts the keyboard away, one inside the same field does not", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await logMilk(page);
+  await page.locator("[data-meal]").first().click();
+  const drag = (sel: string) => page.evaluate((s) => {
+    const el = document.querySelector(s)!, r = el.getBoundingClientRect();
+    const fire = (type: string, dy: number) => { const e = new Event(type, { bubbles: true }); Object.defineProperty(e, "touches", { value: [{ clientX: r.left + 40, clientY: r.top + 10 + dy }] }); el.dispatchEvent(e); };
+    fire("touchstart", 0); fire("touchmove", 70);
+  }, sel);
+  const at = () => page.evaluate(() => document.activeElement?.id);
+  await page.locator("#mn").focus();
+  await page.evaluate(() => (window as any).__qa.keyboardShow(300));
+  await drag("#mn"); expect(await at()).toBe("mn");
+  await drag("#mt"); expect(await at()).not.toBe("mn");
+  await expect(page.locator("html")).not.toHaveAttribute("data-kb", "");
+  await expect(UI.sheet(page)).toBeVisible();
+});
+
+test("Share my week links to sately.app", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  const status = await page.evaluate(async () => { // a goal day, so Progress offers the card
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const r = await fetch((window as any).APP_CONFIG.api + "/meals", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${localStorage.getItem("CapacitorStorage.token")}` },
+      body: JSON.stringify({ day, quick: { name: "Steak and eggs", protein_g: 190, fiber_g: 4, calories: 1100 } }) });
+    return r.status;
+  });
+  expect(status).toBeLessThan(300);
+  await page.reload(); await expect(UI.tabToday(page)).toBeVisible();
+  await UI.tabProgress(page).click();
+  await page.locator("#screen #share-week").click();
+  await page.locator("#sw-share").click();
+  const text = () => page.evaluate(() => (window as any).__qa.calls.find((c: any) => c.plugin === "Share" && c.method === "share")?.args?.text || "");
+  await expect.poll(text).toContain("https://sately.app/?src=share");
+});

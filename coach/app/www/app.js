@@ -1410,10 +1410,12 @@ function kbDown() {
   if (isField(f)) f.blur();
   try { P.Keyboard?.hide?.()?.catch?.(() => {}); } catch {}
 }
+// Inside the field being typed in, a drag moves the caret; on any other field it is a scroll like anywhere else
+// (iPhone pass, Dec 22: "Time you ate it" kept the keyboard up). A slider keeps its own drag.
 let kbDrag = null;
 document.addEventListener("touchstart", (e) => {
   const t = e.touches?.[0];
-  kbDrag = t && isField(document.activeElement) && !e.target.closest?.("input, textarea, select") ? { x: t.clientX, y: t.clientY } : null;
+  kbDrag = t && isField(document.activeElement) && !document.activeElement.contains(e.target) && !e.target.closest?.("input[type=range]") ? { x: t.clientX, y: t.clientY } : null;
 }, { passive: true });
 document.addEventListener("touchmove", (e) => {
   const t = e.touches?.[0];
@@ -3760,7 +3762,7 @@ function shareWeek(days, g) {
     try {
       if (P.Filesystem && P.Share && !DEMO) {
         const f = await P.Filesystem.writeFile({ path: name, data: data.split(",")[1], directory: "CACHE" });
-        await P.Share.share({ files: [f.uri], text: "My week with Sately https://sately.vercel.app/?src=share", dialogTitle: "Share your week" });
+        await P.Share.share({ files: [f.uri], text: "My week with Sately https://sately.app/?src=share", dialogTitle: "Share your week" });
       } else {
         const a = Object.assign(document.createElement("a"), { href: data, download: name });
         document.body.append(a); a.click(); a.remove(); toast("Image saved", "check");

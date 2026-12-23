@@ -78,10 +78,10 @@ export async function resetReviewAccount(password: string | null, today = review
   let created = false;
   if (!u && !password) return null;
   if (!u) {
-    [u] = await q<{ id: string }>("insert into users (email, password_hash) values ($1, $2) returning id", [email, hashPassword(password!)]);
+    [u] = await q<{ id: string }>("insert into users (email, password_hash) values ($1, $2) returning id", [email, await hashPassword(password!)]);
     created = true;
   } else if (password) {
-    await q("update users set password_hash = $2 where id = $1", [u.id, hashPassword(password)]);
+    await q("update users set password_hash = $2 where id = $1", [u.id, await hashPassword(password)]);
     await q("delete from sessions where user_id = $1", [u.id]);
   }
   await q(

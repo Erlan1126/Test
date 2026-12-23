@@ -1028,9 +1028,10 @@ export function sourceLabel(src) {
 export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.length > 0;
 /** The last turns the server gets as context: user and coach text only, newest last, no notes or states. */
 export function chatHistory(msgs, n = 12) {
-  // A coach answer that logged a meal carries it (unless it was undone), so the AI sees its own logs as logs.
+  // A coach answer that logged a meal carries it so the AI sees its own logs as logs. After Undo it
+  // goes along marked undone, so the coach says it was removed, not that it was never saved (iPhone pass, Dec 22).
   return (msgs || []).filter((m) => (m.role === "user" || m.role === "coach") && m.text).slice(-n).map((m) => ({ role: m.role, text: String(m.text).slice(0, 1200),
-    ...(m.role === "coach" && m.meal && !m.meal.undone ? { meal: { name: String(m.meal.name || "Meal").slice(0, 120), protein_g: Math.max(0, Number(m.meal.protein_g) || 0), fiber_g: Math.max(0, Number(m.meal.fiber_g) || 0), calories: Math.max(0, Number(m.meal.calories) || 0) } } : {}) }));
+    ...(m.role === "coach" && m.meal ? { meal: { name: String(m.meal.name || "Meal").slice(0, 120), protein_g: Math.max(0, Number(m.meal.protein_g) || 0), fiber_g: Math.max(0, Number(m.meal.fiber_g) || 0), calories: Math.max(0, Number(m.meal.calories) || 0), ...(m.meal.undone ? { undone: true } : {}) } } : {}) }));
 }
 
 /** A food name as it reads after "Likes" or "Skips" on the You tags: "Salmon" -> "salmon", "Spicy food" ->
