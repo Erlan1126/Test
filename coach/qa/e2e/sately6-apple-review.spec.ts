@@ -133,7 +133,10 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await shot(page, `${size}-1-question`);
       expect(await layoutIssues(page)).toEqual([]);
       expect(await a11yIssues(page)).toEqual([]);
-      await UI.allowAi(page).scrollIntoViewIfNeeded();
+      // The buttons stay in place, so the list is what scrolls: its last lines must be reachable too.
+      const last = UI.sheet(page).getByText(/turn this off anytime|turn it off anytime/i).last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 1 });
       await shot(page, `${size}-2-question-end`);
       await noThanks(page).click();
       await closed(page);
