@@ -312,3 +312,19 @@ test("if the yes can't be saved, the question stays with an error and nothing is
   await expect(UI.allowAi(page)).toBeVisible();
   await ai.nothing("the yes was not saved");
 });
+
+test("advice the AI can't back with a source is replaced by the doctor line", async ({ app: page }) => {
+  const ai = await ready(page); await openTab(page, "coach");
+  await page.locator("#cmsg").fill("qa-no-source"); await page.locator("#csend").click();
+  await UI.allowAi(page).click();
+  await expect(page.locator(".bubble.ai").last()).toHaveText(/^\s*That's one for your doctor or a dietitian\./, { timeout: 15_000 });
+  expect(await ai.calls(), "it was asked once more, no further").toBe(2);
+});
+
+test("advice that gets its source on the second try shows it", async ({ app: page }) => {
+  await ready(page); await openTab(page, "coach");
+  await page.locator("#cmsg").fill("qa-late-source"); await page.locator("#csend").click();
+  await UI.allowAi(page).click();
+  await expect(page.locator(".bubble.ai").last()).toBeVisible({ timeout: 15_000 });
+  await checkSources(page, page.locator("#screen .sources").last(), []);
+});
