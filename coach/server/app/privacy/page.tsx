@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main className="wrap">
       <h1>{BRAND} privacy policy</h1>
-      <p className="muted">Last updated December 22, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 23, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>What we keep</h2>
       <ul>
         <li>Your email, a scrambled (hashed) password and the name you enter.</li>
@@ -42,7 +42,7 @@ export default function Privacy() {
       <h2>What we never do</h2>
       <p>We do not sell your data, show ads, or share your health logs with anyone. We use no advertising or cross-app tracking in the app, and we never use your data to track you across other companies' apps or websites.</p>
       <h2>Subscriptions</h2>
-      <p>Apple handles payment on iPhone, and Google Play on Android. RevenueCat tells us whether your subscription is active, and whether it is a trial, using a random user ID. We never see your card.</p>
+      <p>Apple handles payment on iPhone, and Google Play on Android. RevenueCat tells us whether your subscription is active, whether it is a trial, and when it started, ended, was cancelled or refunded, using a random user ID. We never see your card.</p>
       <h2>Password reset emails</h2>
       <p>If you ask to reset your password, we send a one-time code to your email through our email provider, Resend. It receives only your email address and the code. The code works for 30 minutes and we keep only a scrambled copy of it.</p>
       <h2>Security and backups</h2>

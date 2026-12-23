@@ -187,6 +187,14 @@ alter table users add column if not exists review_access boolean not null defaul
 alter table users add column if not exists subscription_kind text;
 alter table users add column if not exists subscription_expires_at timestamptz;
 
+-- Real store purchases only (never sandbox, granted or family shared), for our own numbers (subscription.ts storeHistory):
+-- first trial seen, first billed plan seen, when auto-renew was turned off (null = on), latest refund, end of the period paid for.
+alter table users add column if not exists sub_trial_at timestamptz;
+alter table users add column if not exists sub_paid_at timestamptz;
+alter table users add column if not exists sub_canceled_at timestamptz;
+alter table users add column if not exists sub_refunded_at timestamptz;
+alter table users add column if not exists sub_ends_at timestamptz;
+
 -- Free week (next update, his "go" Dec 16): new accounts get 1 free AI check a day for their first 7 days
 -- (unused days carry over inside the week) instead of 3 for life. NULL = an account from before the free week,
 -- which keeps its free_checks_left. Signup sets 0 only while env FREE_WEEK_CHECKS=1 (lib/subscription.ts

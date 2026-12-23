@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { entitlementActive, proKind } from "../lib/subscription.ts";
+import { entitlementActive, proKind, storeHistory } from "../lib/subscription.ts";
 
 const now = Date.parse("2026-12-22T00:00:00Z"), later = "2027-01-01T00:00:00Z";
 // Shape of RevenueCat's GET /v1/subscribers/{id}.
@@ -30,4 +30,20 @@ test("Google Play base plans, grants, missing details and expired plans", () => 
   assert.deepEqual(proKind(answer(null), now), { kind: null, expiresAt: later });
   assert.deepEqual(proKind(answer({}, { expires_date: "2026-12-01T00:00:00Z" }), now), { kind: null, expiresAt: null });
   assert.deepEqual(proKind({ subscriber: { entitlements: {} } }, now), { kind: null, expiresAt: null });
+});
+
+test("store history: real purchases only, trial and payment kept apart, the longest plan says if it was cancelled", () => {
+  const h = (subs: Record<string, object>) => storeHistory({ subscriber: { subscriptions: subs } });
+  const base = { store: "app_store", is_sandbox: false, ownership_type: "PURCHASED", unsubscribe_detected_at: null, refunded_at: null };
+  const trial = { ...base, period_type: "trial", purchase_date: "2026-12-01T00:00:00Z", expires_date: "2026-12-08T00:00:00Z" };
+  const paid = { ...base, period_type: "normal", purchase_date: "2026-12-08T00:00:00Z", expires_date: "2027-12-08T00:00:00Z" };
+  assert.deepEqual(h({ y: trial }), { trialAt: trial.purchase_date, paidAt: null, canceledAt: null, refundedAt: null, endsAt: trial.expires_date });
+  assert.deepEqual(h({ y: paid }), { trialAt: null, paidAt: paid.purchase_date, canceledAt: null, refundedAt: null, endsAt: paid.expires_date });
+  // Monthly cancelled because they moved to yearly: not a cancellation. A refund on either plan counts.
+  const monthly = { ...base, period_type: "normal", purchase_date: "2026-11-08T00:00:00Z", expires_date: "2026-12-08T00:00:00Z",
+    unsubscribe_detected_at: "2026-12-07T00:00:00Z", refunded_at: "2026-12-09T00:00:00Z" };
+  assert.deepEqual(h({ y: paid, m: monthly }), { trialAt: null, paidAt: monthly.purchase_date, canceledAt: null, refundedAt: monthly.refunded_at, endsAt: paid.expires_date });
+  for (const no of [{ is_sandbox: true }, { store: "promotional" }, { store: "test_store" }, { ownership_type: "FAMILY_SHARED" }]) assert.equal(h({ y: { ...paid, ...no } }), null, JSON.stringify(no));
+  assert.equal(h({}), null);
+  assert.equal(storeHistory({}), null);
 });

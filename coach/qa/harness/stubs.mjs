@@ -108,11 +108,11 @@ export function startStubs() {
     const sub = /^\/v1\/subscribers\/(.+)$/.exec(url.pathname);
     if (sub) {
       const id = decodeURIComponent(sub[1]);
-      const s = subscribed.get(id);
-      if (!s) return send(res, 200, { subscriber: { entitlements: {}, subscriptions: {} } });
-      const expires_date = new Date(Date.now() + 7 * 864e5).toISOString(), product_identifier = "sately_yearly";
+      const { expired, ...s } = subscribed.get(id) ?? {}; // expired: the plan is over, but its history stays
+      if (!subscribed.has(id)) return send(res, 200, { subscriber: { entitlements: {}, subscriptions: {} } });
+      const day = (n) => new Date(Date.now() + n * 864e5).toISOString(), expires_date = day(expired ? -1 : 7), product_identifier = "sately_yearly";
       return send(res, 200, { subscriber: { entitlements: { pro: { expires_date, product_identifier } },
-        subscriptions: { [product_identifier]: { expires_date, period_type: "normal", store: "app_store", is_sandbox: false, ownership_type: "PURCHASED", refunded_at: null, ...s } } } });
+        subscriptions: { [product_identifier]: { expires_date, purchase_date: day(-1), unsubscribe_detected_at: null, period_type: "normal", store: "app_store", is_sandbox: false, ownership_type: "PURCHASED", refunded_at: null, ...s } } } });
     }
     if (url.pathname === "/__ai/requests") return send(res, 200, aiRequests);
     if (url.pathname === "/__ai/reset") { aiRequests.length = 0; aiDelayMs = 0; return send(res, 200, { ok: true }); }
