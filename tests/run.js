@@ -656,6 +656,11 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       Math.random = rnd; window.requestAnimationFrame = raf; save.settings.gentle = gent; run = null; return out; });
     check("good timing beats quick tapping on every stage tried: faster by a seventh or more, with more stars", feel.rows.every(([, a, b]) => a.won && (!b.won || (b.s > a.s * 1.15 && a.stars > b.stars))), JSON.stringify(feel.rows));
     check("a Perfect speeds you up and gives the push back; a bad release costs speed and gives nothing", feel.good[0] > 1.1 && feel.good[1] === 1 && feel.bad[0] < 0.85 && feel.bad[1] === 0, JSON.stringify([feel.good, feel.bad]));
+    // Two ways on: the moment you press decides, and both lanterns can carry you.
+    const fork = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; stageSave().unlocked = 60;
+      const at = (n, vy) => { run = null; startStage(n); const R = run; swingGen(R, 260); const lo = R.anchors.find(a => a.low); if (!lo) return null; const hi = R.anchors.find(a => a.fork === lo.fork && !a.low); R.teth = null; R.lastLet = null; R.px = hi.x - 9; R.py = lo.y - 7; R.vx = 15; R.vy = vy; const a = swingAim(R); R.lastLet = hi; const next = swingAim(R); return [a === hi, a === lo, next !== lo]; };
+      const out = { up: at(6, 8), down: at(6, -8), before: at(5, 8) }; window.requestAnimationFrame = raf; run = null; return out; });
+    check("two ways on from stage 6: pressing while you rise takes the high lantern, while you fall the low one", !!fork.up && fork.up[0] && !!fork.down && fork.down[1] && fork.up[2] && fork.before === null, JSON.stringify(fork));
     check("the line goes tight with a stretch, not a snap: at most one grab in six jolts her", feel.grabs > 60 && feel.snaps / feel.grabs < 1 / 6, JSON.stringify([feel.snaps, feel.grabs]));
     check("the line never drags you faster than you are really flying, and a grab never freezes the game", feel.tow < 5 && feel.freeze === 0, JSON.stringify([feel.tow, feel.freeze]));
     // Calm mode: hits and the dark take nothing, a lit window is one star without a best time, and it still has to be played.

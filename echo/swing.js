@@ -71,7 +71,7 @@ const SWING_STORY = [
 const perfectWindow = R => { const h = R && R.stageInfo ? R.stageInfo.hard : 0; return [27 + h * 4, 47 - h * 3, 10 + h * 4]; };   // a narrow moment, so it means something: about one release in four for a new player
 const SWING = { G: 28, REACH: 24, MAXV: 36, CRUISE: 30, PULL: 6, HAUL: 0.6, LMIN: 5.5, ROPE: 13,
   // Timing pays. Speed above her pace fades; a Perfect raises the pace a step, a bad release takes two away.
-  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, PERFECT: 5, GOOD: 1.5, BAD: 0.72, STREET: 0.6, DARK: 7.5 };
+  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, PERFECT: 5, GOOD: 1.5, BAD: 0.72, STREET: 0.6, DARK: 7.5, FORK: 8 };
 
 function runnerStart(R) {
   Object.assign(R, {
@@ -159,6 +159,11 @@ function swingGen(R, toX) {
       if (ath.anchor === "lantern" && !a.type) { a.sway = true; a.bx = ax; a.by = a.y; }
       if ((R.outage || R.glitch) && !a.type && ax > 40 && a.id % (R.glitch ? 2 : 3) === 0) a.flicker = true;   // (no random draw: the course stays the same)
       R.anchors.push(a); R.lastA = a;
+      // A fork: a second lantern low under this one, with sparks on its faster, lower line. (No random draw: the course stays fixed.)
+      if (R.stageInfo && stageTeaches(R, "fork") && ax > 60 && ax < R.stageLen - 40 && !a.type && sec !== "climb" && a.id % 5 < 3) {
+        const lo = { x: ax + 2, y: Math.max(23, ay - SWING.FORK), kind: ath.anchor, id: a.id + 7000, ph: a.ph + 2, type: "", fork: a.id, low: true }; a.fork = a.id; R.anchors.push(lo);
+        for (let q = 0; q < 3; q++) { R.motes.push({ x: ax + 3 + q * 4, y: lo.y - 12 + Math.abs(q - 0.6) * 2.4, line: -3, v: 2 }); R.motesTotal++; }
+      }
       // A boost ring where you'd fly after letting go: through it for speed, lights and Flow.
       if (ax > 50 && (r() < (R.stageLen ? 0.22 : 0.16) || sec === "rings" || gapK || R.mod === "rings") && !(R.stageLen && ax > R.stageLen) && stageTeaches(R, "rings")) R.boosts.push({ x: p.x + (a.x - p.x) * 0.62 + 2, y: (p.y + a.y) / 2 - 3, r: 1.7 });
       // Wind stages: gusts that push you sideways.
@@ -206,13 +211,15 @@ const swingBldAt = (R, x) => R.blds.find(b => x >= b.x0 && x <= b.x1);
 function swingReach(R) { return SWING.REACH * (runnerPerk("Ember") ? 1.25 : 1) * (R.stageInfo ? 1 - R.stageInfo.hard * 0.15 : 1); }
 function swingAim(R) {
   // The nearest anchor ahead that you can reach; if none can be reached, the nearest one ahead (shown dim).
-  const reach = swingReach(R); let best = null, near = null;
+  const reach = swingReach(R), ok = []; let best = null, near = null;
   for (const a of R.anchors) {
-    if (a.broken || a.off || a === R.teth || a === R.lastLet || a.x < R.px - 1) continue;
+    if (a.broken || a.off || a === R.teth || a === R.lastLet || a.x < R.px - 1 || (a.fork && ((R.lastLet && R.lastLet.fork === a.fork) || (R.teth && R.teth.fork === a.fork)))) continue;
     if (!near || a.x < near.x) near = a;
     const d = Math.hypot(a.x - R.px, a.y - R.py);
-    if (d <= reach && d >= 1.5 && a.y > R.py + 1 && (!best || a.x < best.x)) best = a;
+    if (d <= reach && d >= 1.5 && a.y > R.py + 1) { ok.push(a); if (!best || a.x < best.x) best = a; }
   }
+  // Two ways on: press while you rise for the high lantern, once you fall for the low one.
+  if (best && best.fork) for (const a of ok) if (a.fork === best.fork && (R.vy > 0 ? a.y > best.y : a.y < best.y)) best = a;
   R.aim = best || near; R.aimOk = !!best;
   R.aimWhy = best || !near ? "" : near.y <= R.py + 1 ? "below" : "far";
   return best;
@@ -239,7 +246,7 @@ function swingAttach(R) {
   R.idle = 0; R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; R.flyT = Math.min(0.09, R.L / 260); R.caught = false; R.grabBuf = 0; R.lastLet = null;
   R.bursts.push({ x: a.x, y: a.y, t: 0, c: a.type === "gold" ? 0xffd25a : null }); swingFx(R, "grab", a.x, a.y);
   if (a.type === "gold" && !a.paid) { a.paid = true; R.lights += 5; swingFlow(R, 0.15); if (!R.attract) { runBonus("Gold! +5 ✦", 0, R.dist + 2, R.x); sfx.unlock(); } }
-  R.grabs = (R.grabs || 0) + 1; (R.route || (R.route = [])).push({ x: a.x, y: a.y, t: R.t, gold: a.type === "gold" }); if (R.route.length > 24) R.route.shift(); (R.routeAll || (R.routeAll = [])).length < 400 && R.routeAll.push({ x: a.x, y: a.y, gold: a.type === "gold" });
+  R.grabs = (R.grabs || 0) + 1; (R.route || (R.route = [])).push({ x: a.x, y: a.y, t: R.t, gold: a.type === "gold" }); if (R.route.length > 24) R.route.shift(); (R.routeAll || (R.routeAll = [])).length < 400 && R.routeAll.push({ x: a.x, y: a.y, gold: a.type === "gold", fork: !!a.fork, low: !!a.low });
   if (!R.attract) { sfx.grab(R.grabs - 1); buzz(8); }
   if (R.tut === 2) runnerTutStep();
   return true;
