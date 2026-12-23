@@ -18,12 +18,17 @@ for (const scheme of ["light", "dark"] as const) {
       await signUpAndSetup(page); await dismissPaywall(page);
       await page.locator('[data-tab="coach"]').first().click();
       await expect(page.locator(".composer")).toBeVisible();
-      const m = await page.evaluate(() => {
+      // The page gets its Coach layer one frame after the tab opens (redrawScene), so read it until it is there.
+      // Same limits as before: from 1 px above the box's lower edge to 2 px below it.
+      const gap = () => page.evaluate(() => {
         const v = getComputedStyle(document.body, "::after"), b = document.querySelector(".composer")!.getBoundingClientRect();
-        return { veilTop: innerHeight - parseFloat(v.bottom) - parseFloat(v.height), boxBottom: b.bottom };
+        return innerHeight - parseFloat(v.bottom) - parseFloat(v.height) - b.bottom;
       });
-      expect(m.veilTop).toBeGreaterThanOrEqual(m.boxBottom - 1);
-      expect(m.veilTop, "and still hides the chat between the box and the tab bar").toBeLessThanOrEqual(m.boxBottom + 2);
+      await expect.poll(gap, { message: "the fade starts at the message box's lower edge" }).toBeGreaterThanOrEqual(-1);
+      await expect.poll(gap, { message: "and still hides the chat between the box and the tab bar" }).toBeLessThanOrEqual(2);
+      const settled = await gap();
+      expect(settled).toBeGreaterThanOrEqual(-1);
+      expect(settled).toBeLessThanOrEqual(2);
     });
   });
 }
