@@ -93,8 +93,6 @@ jobs:
               echo "==PNG $k $b BEGIN=="; base64 -w 0 "$f"; echo; echo "==PNG END=="
             done
           done
-          # What was on the screen when a test failed, in words (Dec 23: one failure in about 130 runs left nothing readable to find its cause).
-          find test-results -name error-context.md | head -6 | while read -r f; do echo "==PAGE $f BEGIN=="; head -c 12000 "$f"; echo; echo "==PAGE END=="; done
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v4
