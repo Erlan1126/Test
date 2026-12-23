@@ -287,6 +287,8 @@ test("meal ideas and a meal result show sources for their advice", async ({ app:
   await UI.sheet(page).locator("#done").click(); await closed(page);
   const tip = page.locator("#screen .meal .tip").first();
   await expect(tip.getByRole("link", { name: /^source/i })).toHaveAttribute("href", /^https:/);
+  expect(SOURCES.map((x) => x.url), "on the checked list").toContain(await tip.getByRole("link", { name: /^source/i }).getAttribute("href"));
+  await tip.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await shot(page, "iphone-9-today-tip");
 });
 
@@ -327,4 +329,13 @@ test("advice that gets its source on the second try shows it", async ({ app: pag
   await UI.allowAi(page).click();
   await expect(page.locator(".bubble.ai").last()).toBeVisible({ timeout: 15_000 });
   await checkSources(page, page.locator("#screen .sources").last(), []);
+});
+
+test("a logged meal keeps its answer but loses a health claim nobody backs", async ({ app: page }) => {
+  await ready(page); await openTab(page, "coach");
+  await page.locator("#cmsg").fill("qa-log-claim"); await page.locator("#csend").click();
+  await UI.allowAi(page).click();
+  const last = page.locator(".bubble.ai").last();
+  await expect(last).toContainText(/logged/i, { timeout: 15_000 });
+  await expect(last).not.toContainText(/hair/i);
 });
