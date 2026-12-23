@@ -130,6 +130,7 @@ Lessons L4-L15, L18 and L19 were in place before 6.4, so they count from 6.4. Co
 | 1.0.1 | ad8d4b1 (bot commit over 4318bdb; built from 26fc28c) | L4, L5, L6, L7, L8, L9, L10, L11, L12, L13, L14, L15, L17, L18, L19, L20, L21, L22, L23, L24, L25, L26, L27, L28, L30, L31, L32, L33, L34, L35, L36, L37, L38, L39, L40 | none |
 | 1.1.0 | 06321e3 (c9f6a2e + server PR 137; build 2612170332) | L49, L56, L57, L58, L59, L60, L61 | none |
 | 1.1.0 batch 2 | 776a4cd (9a541aa + release notes; build 2612200044) | L56, L61, L63 | L64 (the gate missed the Coach keyboard that could not be put away; he found it in the simulator before the build) |
+| 1.1.0 with Pro | 2c1691f (build 2612230116) | L63, L72, L73, L74 | real-iPhone pass pending |
 
 ## Promoted
 
