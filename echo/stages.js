@@ -14,7 +14,7 @@ function stageInfo(n) {
   // Difficulty climbs the whole way: to 0.75 by stage 19, then slowly to the full 1 at stage 55
   // (it used to stop climbing at stage 19, so the second half of the game felt the same throughout).
   const len = Math.min(980, 400 + k * 20), hard = k <= 19 ? (k - 1) / 18 * 0.75 : Math.min(1, 0.75 + (k - 19) / 36 * 0.25);
-  return { n, daily, len, hard, boss: !daily && n % 10 === 0, wind: !daily && n >= 7 && n % 3 === 1, par: len / (21 + hard * 2), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  return { n, daily, len, hard, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (18.6 + hard * 2.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
@@ -371,13 +371,16 @@ function showRushCard(won) {
 // One new thing per early stage, so a new player learns one move at a time (bot playtest, Dec 2026:
 // stage 1 used to throw rings, springs, gold, the sky route and power-ups at you in the first 20 s).
 // Stage 1 is only hold and let go. The daily stage and the Night shift have everything.
-const STAGE_LEARN = { rings: 2, wires: 3, gold: 4, crumble: 6, drones: 8, springs: 9, drift: 12, powers: 14, letters: 14 };
+// The first district is three ideas, each seen safely, then used again, then mixed: swinging (1-3), the high
+// path and the sprung lanterns (4-6), torn lanterns (7-9), and stage 10 uses all of them. The rest waits for
+// the later districts, so each new thing gets its own turn.
+const STAGE_LEARN = { gold: 4, springs: 5, crumble: 7, rings: 12, wires: 13, powers: 15, letters: 15, drift: 16, drones: 18 };
 const stageTeaches = (R, k) => !R.stageInfo || R.stageInfo.daily || R.stageInfo.n >= (STAGE_LEARN[k] || 1);
 const STAGE_NEW = {
-  2: ["Fly through the hoops", "Each one gives you a push."], 3: ["Mind the live wires", "They spark between the rooftops."], 4: ["There’s a way over the top", "Gold lanterns up high lead to a trail of sparks."],
-  5: ["The street hurts now", "Stay up. Every touch dims your light."], 6: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 7: ["The wind is up", "It pushes you sideways."],
-  8: ["Night birds", "Swing over them, or under."], 9: ["Sprung lanterns", "They throw you upward when you let go."], 11: ["The lanterns sway here", "Time your grab."], 12: ["These ones drift", "Wait for them to come to you."],
-  14: ["Two things to find", "One draws sparks to you, the other takes a hit."], 21: ["That’s the harbour below", "The water slows you down."], 31: ["Bright pads on the rooftops", "Land on one and it throws you high."],
+  3: ["Let go on the way up", "When the dots turn gold, you fly furthest."], 4: ["There’s a way over the top", "Gold lanterns up high lead to a trail of sparks."],
+  5: ["Sprung lanterns", "They throw you upward when you let go."], 7: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 8: ["The street hurts now", "Stay up. Every touch dims your light."],
+  11: ["The lanterns sway here", "Time your grab."], 12: ["Fly through the hoops", "Each one gives you a push."], 13: ["Mind the live wires", "They spark between the rooftops."], 15: ["Two things to find", "One draws sparks to you, the other takes a hit."],
+  16: ["These ones drift", "Wait for them to come to you."], 18: ["Night birds", "Swing over them, or under."], 22: ["The wind is up", "It pushes you sideways."], 21: ["That’s the harbour below", "The water slows you down."], 31: ["Bright pads on the rooftops", "Land on one and it throws you high."],
   41: ["Glowing treetops", "Grab one for a low, fast swing."], 51: ["Warm air between the towers", "It lifts you as you pass."] };
 
 // Star rewards: stars from stages unlock looks for free.

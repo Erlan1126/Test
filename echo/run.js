@@ -317,7 +317,7 @@ function runDraw(ctx, W, H) {
   if (msg && !(R.banner > 0)) { const age = msg.dur - msg.t; speak("", msg.text, msg.sub || "", Math.min(1, msg.t * 2.5, age * 5), Math.max(0, 0.2 - age) * 40); }
   // The first run teaches by doing: where to press, and when.
   if (R.tutText && !R.paused) {
-    const cx = W / 2, cy = H * 0.76, rr = 27, held = R.hold || !!R.teth, now = R.tut === 1 && R.tutNow, pulse = calmFx ? 1 : 1 + 0.1 * Math.sin(R.t * (now ? 11 : 5));
+    const cx = W / 2, cy = H * 0.76, rr = 27, held = R.tut === 1 && !save.settings.tapMode ? !!R.tutHeld : R.hold || !!R.teth, now = R.tut === 1 && R.tutNow, pulse = calmFx ? 1 : 1 + 0.1 * Math.sin(R.t * (now ? 11 : 5));
     ctx.fillStyle = LOOK.lg(ctx, 0, H * 0.66, 0, H, [[0, "rgba(6,14,30,0)"], [0.4, "rgba(6,14,30,.6)"], [1, "rgba(6,14,30,.8)"]]); ctx.fillRect(0, H * 0.66, W, H * 0.34);
     ctx.strokeStyle = now ? "#FFD08A" : "rgba(255,243,222,.9)"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, 7); ctx.stroke(); LOOK.shine(ctx, cx, cy, 60, "255,200,130", now ? 0.7 : 0.35);
     ctx.fillStyle = now ? "#FFD08A" : "#FFF3DE"; ctx.beginPath(); ctx.arc(cx, cy, held ? 13 : 5, 0, 7); ctx.fill();
@@ -452,6 +452,8 @@ function titleLoop(now) {
     const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
     try { SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N }); } catch (e) { diag.report(e, "caught"); }
+    // A second in, and then a few times a second, a little of the next stage's city is drawn ahead.
+    if (!titleLoop.at) titleLoop.at = now + 1000; else if (now > titleLoop.at) { titleLoop.at = now + 250; try { SW2D.warm(W, n); } catch (e) { diag.report(e, "caught"); } }
   }
   titleRaf = requestAnimationFrame(titleLoop);
 }

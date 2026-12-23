@@ -24,6 +24,13 @@ const SW2D = (() => {
     if (!next || next.key !== key) next = cityJob(W, d, dark);
     next.todo.shift()(next); if (!next.todo.length) { city = next; next = null; } return city;
   }
+  // Called while the title is up: draws the next stage's city ahead of time, one image a call, so
+  // the first swing starts without a pause. True once it is ready.
+  function warm(W, n) {
+    const d = Math.min(5, Math.floor((n - 1) / 10)), key = Math.round(W) + "|" + d + "|false"; if (city && city.key === key) return maskFor(W), true;
+    if (!next || next.key !== key) next = cityJob(W, d, false);
+    next.todo.shift()(next); if (!next.todo.length) { city = next; next = null; } return false;
+  }
   function paintCity(x, C, warm, W, H, camX, camY, x1) {
     const k = H / L.REF; x.drawImage(C.sky[warm], 0, 0, W, H);
     for (let i = 0; i < 3; i++) { const c = C.st[warm][i], tw = c.tile * k, dy = (c.topY + (camY - 32) * DU * PARY[i]) * k, h = c.hh * k; let X = -((camX * DU * PARX[i] * k) % tw); if (X > 0) X -= tw; for (; X < x1; X += tw) x.drawImage(c, X, dy, tw + 0.5, h); }
@@ -310,5 +317,5 @@ const SW2D = (() => {
     { const a = R.teth ? after : R.aim; R.scrAim = a ? [X(a.x), Y(a.y)] : null; } R.scrDark = dx;
     return () => [hx, Y(R.py + 2.6)];
   }
-  return { draw, get pxU() { return 1; } };
+  return { draw, warm, get pxU() { return 1; } };
 })();
