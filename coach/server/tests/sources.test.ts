@@ -1,7 +1,7 @@
 // Health sources (App Review 1.4.1): every link comes from one checked list, under the advice it backs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatSources, ideaSources, MAX_SOURCES, mealSources, MODEL_SOURCE_IDS, safetySources, showSources, sourcesFor, SOURCES, stripLinks } from "../lib/sources.ts";
+import { backed, chatSources, makesHealthClaim, ideaSources, MAX_SOURCES, mealSources, MODEL_SOURCE_IDS, safetySources, showSources, sourcesFor, SOURCES, stripLinks } from "../lib/sources.ts";
 import { CRISIS_REPLY, DOSE_REFUSAL, EATING_REPLY, URGENT_REPLY } from "../lib/safety.ts";
 import { coachPlan } from "../lib/plan.ts";
 
@@ -66,7 +66,27 @@ test("ideas always carry the GLP-1 advisory, and every day plan note has a sourc
 });
 
 test("links the model writes are taken out, normal words and numbers stay", () => {
-  assert.equal(stripLinks("Sip water. See https://a.example.com/x?y=1 for more."), "Sip water. See for more.");
-  assert.equal(stripLinks("Read (www.fake.org/page) or cdc.gov/water."), "Read or.");
+  assert.equal(stripLinks("Sip water. See https://a.example.com/x?y=1 for more."), "Sip water.");
+  assert.equal(stripLinks("Read (www.fake.org/page) or cdc.gov/water."), "");
   for (const t of ["Aim for 1.5 cups, about 30 g.", "Eat slowly.Then rest.", "Try eggs, e.g. two."]) assert.equal(stripLinks(t), t);
+});
+
+test("a health claim with no source is caught; naming food, a question or a referral is not", () => {
+  // QA's list (Dec 23). Each either has a source by its words or is held back.
+  for (const t of ["Eat slowly and stop when you're full.", "Ginger tea and saltines settle things.", "Alcohol can hit harder on this medicine.", "Aim for 1,500 calories today.",
+    "A slow walk eases bloating.", "Prunes get things moving.", "Beans keep you regular.", "Losing a pound or two weekly is steady.", "Headaches usually mean you're low on fluids.",
+    "Low blood sugar can make you shaky.", "Hair thinning happens with fast weight loss.", "A multivitamin covers gaps."])
+    assert.ok(makesHealthClaim(t) || sourcesFor(t).length, t);
+  assert.deepEqual(ids(sourcesFor("Beans keep you regular.")), ["constipation"]);
+  assert.deepEqual(ids(sourcesFor("Losing a pound or two weekly is steady.")), ["pace"]);
+  assert.equal(backed("A multivitamin covers gaps."), "");
+  for (const t of ["Chicken soup sounds good tonight.", "How is your stomach today?", "That's one for your doctor or a dietitian.", "Side effects are one for your prescriber.", "Greek yogurt or a protein shake would close a good part of it.", "Add a side of greens for fiber."])
+    assert.equal(backed(t), t);
+  for (const t of [CRISIS_REPLY, DOSE_REFUSAL, EATING_REPLY, URGENT_REPLY]) assert.equal(backed(t), t);
+});
+
+test("a link takes its whole sentence with it", () => {
+  assert.equal(stripLinks("Sip water. Read bit.ly/abc first. Rest."), "Sip water. Rest.");
+  assert.equal(stripLinks("Sip water. See healthline.com/nausea now."), "Sip water.");
+  assert.equal(stripLinks("Eat and/or drink, 1/2 cup."), "Eat and/or drink, 1/2 cup.");
 });

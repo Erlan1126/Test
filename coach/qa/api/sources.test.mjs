@@ -45,6 +45,20 @@ test("Coach: health advice shows its source, a logged meal shows none, made-up i
   assert.doesNotMatch(b.reply, /http|www\.|\.com|\.org/);
 });
 
+test("health advice with no source: asked once more, then the doctor line", async () => {
+  const u = await user();
+  let n = (await sent()).length;
+  const gone = (await chat(u, "qa-no-source what settles my stomach?")).data;
+  assert.match(gone.reply, /one for your doctor or a dietitian/);
+  assert.deepEqual(gone.sources, []);
+  assert.equal((await sent()).length - n, 2, "asked exactly once more");
+  n = (await sent()).length;
+  const late = (await chat(u, "qa-late-source what settles my stomach?")).data;
+  assert.match(late.reply, /nausea/);
+  assert.ok(listed(late.sources).includes("nausea"));
+  assert.equal((await sent()).length - n, 2);
+});
+
 test("safety answers carry sources and never reach the AI, even before any consent", async () => {
   const u = await user(null);
   const n0 = (await sent()).length;

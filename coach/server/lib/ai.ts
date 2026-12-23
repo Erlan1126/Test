@@ -3,7 +3,7 @@ import { BRAND } from "./brand.ts";
 import { q } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { screen, fixedReply } from "./safety.ts";
-import { chatSources, MODEL_SOURCE_IDS, sourceGuide, sourceIdsFor, stripLinks, type ShownSource } from "./sources.ts";
+import { backed, chatSources, makesHealthClaim, MODEL_SOURCE_IDS, sourceGuide, sourceIdsFor, stripLinks, type ShownSource } from "./sources.ts";
 import { saneMeal, type CoachPlan, weekdayName } from "./plan.ts";
 
 // AI_MODEL lets us switch models without a code change once the coach evaluation (eval/) shows another one
@@ -182,6 +182,7 @@ const MEAL_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+const GENTLE_NOTE = "This one can feel heavy. A smaller portion may sit easier.";
 /** Estimates protein, fiber and calories from a meal photo (JPEG base64) and/or a description. */
 export async function analyzeMeal(input: { imageJpegBase64?: string; text?: string }, userId?: string, model = MODEL): Promise<MealResult> {
   const content: Anthropic.ContentBlockParam[] = [];
@@ -198,8 +199,9 @@ Look closely at the protein foods (meat, fish, eggs, dairy, tofu, beans) and the
   const fixed = safetyOverride(input.text);
   const confidence = (["high", "medium", "low"] as const).includes(r.confidence) ? r.confidence : "medium";
   return { ...r, ...saneMeal(r), name: String(r.name || "Meal").slice(0, 80),
-    tip: fixed ?? screen(stripLinks(String(r.tip || "")).slice(0, 220)),
-    gentle: r.gentle !== false, gentle_note: r.gentle === false ? screen(stripLinks(String(r.gentle_note || "")).slice(0, 200)) : "",
+    // A tip with a health claim none of our sources backs is left out (App Review 1.4.1).
+    tip: fixed ?? backed(screen(stripLinks(String(r.tip || "")).slice(0, 220))),
+    gentle: r.gentle !== false, gentle_note: r.gentle === false ? backed(screen(stripLinks(String(r.gentle_note || "")).slice(0, 200))) || GENTLE_NOTE : "",
     confidence, question: confidence === "low" ? screen(String(r.question || "").slice(0, 120)) : "" };
 }
 
@@ -347,7 +349,9 @@ export type ChatContext = {
   day?: string; plan?: CoachPlan; prefs?: Prefs | null; week?: { day: string; protein_g: number; meals: number }[];
 };
 export type ChatMeal = { name: string; protein_g: number; fiber_g: number; calories: number };
-export type ChatResult = { reply: string; action: "none" | "log" | "ask"; meal: ChatMeal | null; sources: ShownSource[] };
+export type ChatResult = { reply: string; action: "none" | "log" | "ask"; meal: ChatMeal | null; sources: ShownSource[];
+  /** For the evaluation: the first draft gave health advice with no source, and what came of it. */
+  unsourced?: "fixed" | "replaced" };
 
 const CHAT_SCHEMA = {
   type: "object",
@@ -370,6 +374,7 @@ export const NOT_LOGGED = "I haven't logged that yet. Tell me what you had and a
 const CLAIMS_LOG = /\bI(?:'ve|\u2019ve| have)?(?: just| already| went ahead and)? (?:logged|added|saved|recorded|put)\b|\b(?:it|that|this|meal|yogurt|shake)(?:'s|\u2019s| is| has been| was|'s been|\u2019s been)(?: now| already)? (?:logged|added|saved|recorded)\b|\b(?:logging|adding|saving|recording) (?:it|that|this)\b|(?:^|[.!?:,]\s+)(?:logged|added|saved|recorded)\b/i;
 const GOAL_DONE = /\b(?:reached|hit|met|passed|smashed|crushed|nailed|made)\b[^.!?]*\bgoal\b|\b(?:you(?:'re|\u2019re| are)|that(?:'s|\u2019s| is)|puts you|brings you|gets you|takes you)\b[^.!?]*\b(?:at|over|past|to)\b[^.!?]*\bgoal\b|\bgoal\b[^.!?]*\b(?:reached|met|hit|done|complete|completed|covered)\b/i;
 const NOT_YET = /\b(?:not|never|haven't|hasn't|isn't|aren't|won't|yet|still|to go|away|short|left|until|toward|towards|closer|close|will|would|could|can|might|may|help|helps|need|needs|if|once|when|almost|nearly|halfway|part of|to (?:reach|hit|meet|make|pass))\b|n\u2019t/i;
+export const NO_SOURCE = "That's one for your doctor or a dietitian. I can still help you plan a meal or log one.";
 /** Pure: true when the words say a meal was saved. */
 export const claimsLog = (reply: string) => CLAIMS_LOG.test(reply);
 /** Pure: `reply` with every sentence taken out that says a goal is reached when today's numbers say it isn't.
@@ -460,6 +465,14 @@ ${facts}`,
     out = read(await ask('(Your last draft said a meal was logged, but its action was not "log", so nothing would be saved. Either log it properly with action "log" and the meal filled in, or do not say it is logged.)'));
     if (!out.meal && claimsLog(out.reply)) out = { reply: NOT_LOGGED, action: "ask", meal: null, picked: [] };
   }
+  // Health advice with no source never reaches the screen (App Review 1.4.1): ask once more, then send them to a person.
+  let unsourced: ChatResult["unsourced"];
+  const bare = (o: typeof out) => o.action === "none" && o.reply !== CHAT_FALLBACK && makesHealthClaim(o.reply) && !chatSources(o.reply, o.picked).length;
+  if (bare(out)) {
+    unsourced = "fixed";
+    out = read(await ask("(Your last draft gave health advice with no source. Answer again: keep only advice that one of the listed sources backs, and put its id in source_ids. If none backs it, say it is one for their doctor or a dietitian.)"));
+    if (bare(out) || (!out.meal && claimsLog(out.reply))) { unsourced = "replaced"; out = { reply: NO_SOURCE, action: "none", meal: null, picked: [] }; }
+  }
   const after = { protein_g: ctx.today.protein_g + (out.meal?.protein_g || 0), fiber_g: ctx.today.fiber_g + (out.meal?.fiber_g || 0) };
   const checked = dropFalseGoals(out.reply, after, { protein_g: ctx.proteinGoal, fiber_g: ctx.fiberGoal });
   if (checked.dropped) {
@@ -469,5 +482,5 @@ ${facts}`,
   // The sources are worked out from the final words. The model's own picks count only for a plain answer: logging a
   // meal or asking about its size is not health advice.
   const { picked, ...rest } = out;
-  return { ...rest, sources: chatSources(rest.reply, rest.action === "none" && rest.reply !== CHAT_FALLBACK ? picked : []) };
+  return { ...rest, ...(unsourced && { unsourced }), sources: chatSources(rest.reply, rest.action === "none" && rest.reply !== CHAT_FALLBACK ? picked : []) };
 }

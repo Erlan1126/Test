@@ -69,12 +69,12 @@ const ADVICE = /\b(try|aim|keep|sip|drink|eat|add|have|choose|pick|go for|stick|
 const RULES: [string, RegExp[]][] = [
   ["emergency", [/\b(911|emergency|urgent care)\b/i]],
   ["nausea", [/\b(nause\w*|queas\w*|vomit\w*|throw(ing)? up|upset stomach|bland)\b/i]],
-  ["constipation", [/\bconstipat\w*|\bbacked up\b/i]],
+  ["constipation", [/\bconstipat\w*|\bbacked up\b|\b(keep|keeps|stay|stays|be) (you |things )?regular\b|\bregularity\b/i]],
   ["diarrhea", [/\bdiarrh?ea\b|\bloose stools?\b/i]],
   ["heartburn", [/\b(heartburn|reflux|gerd)\b/i]],
   ["dehydration", [/\bdehydrat\w*|\belectrolytes?\b/i]],
   ["strength", [/\b(strength|resistance|lift(ing)? weights|weight training|workouts?|exercise)\b/i, ADVICE]],
-  ["pace", [/\b(pounds?|lbs?)\b[^.!?]*\b(a|per|each) week\b/i]],
+  ["pace", [/\b(pounds?|lbs?)\b[^.!?]*\b((a|per|each|every) week|weekly)\b/i]],
   ["fiber", [/\bfib(er|re)\b/i, ADVICE]],
   ["water", [/\b(water|hydrat\w*|fluids?)\b/i, ADVICE]],
   // Smaller meals, fat, appetite, muscle and protein on these medicines: the GLP-1 advisory.
@@ -105,9 +105,24 @@ export const safetySources = (kind: FixedSafety): ShownSource[] => showSources(F
 /** A saved meal keeps only its tip, so a fixed answer saved there is known by its words. */
 const FIXED_BY_REPLY = new Map<string, FixedSafety>([[CRISIS_REPLY, "crisis"], [URGENT_REPLY, "urgent"], [EATING_REPLY, "eating"], [DOSE_REFUSAL, "dose"]]);
 
-const LINK = /\s*[([]?\b(?:https?:\/\/|www\.)[^\s)\]]+[)\]]?|\s*[([]?\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|gov|net|edu|io|health)(?:\/[^\s)\]]*)?\b[)\]]?/gi;
-/** Pure: takes out any link the model wrote. Links come only from the list above. */
-export const stripLinks = (text: string) => String(text ?? "").replace(LINK, "").replace(/\s+([.,!?])/g, "$1").trim();
+// Words that make a sentence a health claim even when no source of ours covers it. Naming a food is not one ("Chicken
+// soup sounds good tonight"); saying what it does to the body is. Sending someone to a professional never needs one.
+const BODY = /\b(symptoms?|side effects?|nause\w*|vomit\w*|constipat\w*|diarrh?ea|bloat\w*|gas(sy)?|cramps?|reflux|heartburn|headaches?|migraines?|dizz\w*|shaky|faint\w*|fatigue|tired(ness)?|energy|sleep|hair|skin|muscles?|bones?|heart|liver|kidneys?|gut|stomach|digest\w*|metabolism|appetite|cravings?|hormones?|inflammation|immune|blood (sugar|pressure)|cholesterol|dehydrat\w*|electrolytes?|vitamins?|multivitamins?|minerals?|iron|calcium|magnesium|supplements?|probiotics?|alcohol|caffeine|weight|medicines?|medication|shots?|dose|fullness|(feel(ing)?|you('|\u2019)?re|you are|until) full(er)?|eat slow\w*|chew\w*|(pounds?|lbs?) (a|per|each|every)? ?week(ly)?)\b/i;
+const EFFECT = /\b(settles?|sooth\w*|calms?|eas(e|es|ing)|reliev\w*|prevents?|reduc\w*|boosts?|improv\w*|cures?|treats?|heals?|burns?|detox\w*|regular|get things moving|good for you|healthy|healthier|unhealthy)\b/i;
+const TARGET = /\b\d[\d,]*\s*(calories|kcal)\s*(a|per|each) day\b|\b(aim|stay|keep|stick|eat)\b[^.!?]*\b\d[\d,]*\s*(calories|kcal)\b/i;
+const REFERS = /\b(doctor|dietitian|pharmacist|prescriber|care team|911|988)\b/i;
+/** Pure: true when the words make a health claim, so they may only be shown with a source. */
+export const makesHealthClaim = (text: string) => sentences(text).some((s) => !/\?\s*$/.test(s) && !REFERS.test(s) && (BODY.test(s) || EFFECT.test(s) || TARGET.test(s)));
+/** Pure: a tip or note as it may be shown: "" when it makes a health claim that no source of ours backs. */
+export const backed = (text: string) => (FIXED_BY_REPLY.has(text) || !makesHealthClaim(text) || sourceIdsFor(text).length ? text : "");
+
+const LINK = /\s*[([]?\b(?:https?:\/\/|www\.)[^\s)\]]+[)\]]?|\s*[([]?\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\/[^\s)\]]*[)\]]?|\s*[([]?\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|gov|net|edu|io|health)(?:\/[^\s)\]]*)?\b[)\]]?/gi;
+const CUT = "\u0000";
+/** Pure: takes out every sentence with a link the model wrote. Links come only from the list above. */
+export const stripLinks = (text: string) => {
+  const t = String(text ?? "").replace(LINK, (m) => ` ${CUT}${/[.!?]$/.exec(m)?.[0] ?? ""}`);
+  return t.includes(CUT) ? (t.match(/[^.!?\n]+[.!?]*\s*|\n/g) ?? []).filter((s) => !s.includes(CUT)).join("").trim() : t.trim();
+};
 
 /** Pure: sources for a meal's tip and gentle note. A note that hit a safety rule carries that answer's own sources. */
 export function mealSources(m: { tip?: unknown; gentle_note?: unknown }, note?: string): ShownSource[] {
