@@ -166,6 +166,10 @@ test("6.6 honest logging: portions, big-meal check, sources, chat history", asyn
   assert.ok(!L.chatCompact([]) && L.chatCompact([{ role: "user", text: "hi" }]));
   const h = L.chatHistory([{ role: "user", text: "a" }, { role: "note", text: "offline" }, { role: "coach", text: "b" }, { role: "user", text: "" }]);
   assert.deepEqual(h, [{ role: "user", text: "a" }, { role: "coach", text: "b" }]);
+  // A logged meal goes along as a log; after Undo it still goes along, marked, so the coach never says it wasn't saved.
+  const meal = { id: 7, name: "Turkey sandwich", protein_g: 30, fiber_g: 4, calories: 420 }, sent = { name: "Turkey sandwich", protein_g: 30, fiber_g: 4, calories: 420 };
+  assert.deepEqual(L.chatHistory([{ role: "coach", text: "Logged.", meal }]), [{ role: "coach", text: "Logged.", meal: sent }]);
+  assert.deepEqual(L.chatHistory([{ role: "coach", text: "Logged.", meal: { ...meal, undone: true } }]), [{ role: "coach", text: "Logged.", meal: { ...sent, undone: true } }]);
 });
 
 test("Open Food Facts names are tidied", async () => {
