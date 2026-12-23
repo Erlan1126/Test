@@ -45,3 +45,15 @@ test("out now: an email from the form is saved once", async () => {
   try { assert.deepEqual((await c.query("select email, source from waitlist where email = $1", [email])).rows, [{ email, source: "footer" }]); }
   finally { await c.end(); }
 });
+
+test("out now: the download button stays after someone joins the list", async () => {
+  const html = (await (await fetch(`${URL_}/?joined=1`)).text()).replace(/<script[\s\S]*?<\/script>/g, "");
+  assert.match(html, /on the list/);
+  assert.match(html, /Download on the App Store/);
+});
+
+test("two sign-ups at once with one email: one account, and the other is told to log in", async () => {
+  const body = JSON.stringify({ email: `twice-${Date.now().toString(36)}@example.com`, password: "correct horse 42", plan: 2 });
+  const r = await Promise.all([1, 2].map(() => fetch(`${URL_}/api/auth/signup`, { method: "POST", headers: { "content-type": "application/json" }, body })));
+  assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]);
+});

@@ -1,0 +1,41 @@
+// The 1.1.0 update page: the texts fit Apple's limits and say what the app does, and the script that writes and
+// sends the page can't act too early, touch prices, or change the reviewer's password.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const coach = fileURLToPath(new URL("../../", import.meta.url));
+const L = JSON.parse(readFileSync(coach + "store/listing-1.1.0.json", "utf8"));
+const app = readFileSync(coach + "app/www/app.js", "utf8"), cfg = readFileSync(coach + "app/www/config.js", "utf8");
+
+test("1.1.0 texts fit Apple's limits", () => {
+  for (const [k, max] of Object.entries({ name: 30, subtitle: 30, promotionalText: 170, keywords: 100, description: 4000, whatsNew: 4000, reviewNotesDemo: 4000 }))
+    assert.ok(L[k]?.trim() && L[k].length <= max, `${k}: ${L[k]?.length} of ${max}`);
+});
+
+test("1.1.0 texts: no medical claims, not medical advice, plans and links, same limits and prices as the app", () => {
+  const all = [L.subtitle, L.description, L.promotionalText, L.keywords, L.whatsNew].join("\n");
+  assert.doesNotMatch(all.replace(/never calculates doses/gi, ""), /\b(cures?|treats?|treatment for|prevents?|diagnos\w*|guarantee\w*|clinically proven|unlimited|dose calculator|calculates? (your )?doses?)\b/i);
+  assert.match(L.description, /not medical advice/i); assert.match(L.description, /Always follow your doctor/);
+  assert.match(L.description, /renews automatically/i); assert.match(L.description, /24 hours/);
+  assert.match(L.description, /https:\/\/sately\.app\/terms/); assert.match(L.description, /https:\/\/sately\.app\/privacy/);
+  assert.match(L.description, /up to 20 chats a day/); assert.match(app, /up to 20 chats a day/);
+  assert.match(L.description, /everything that uses AI|Everything that uses AI/);
+  assert.match(L.reviewNotesDemo, /\$12\.99 a month and \$79\.99 a year/); assert.match(cfg, /\$12\.99\/month/); assert.match(cfg, /\$79\.99\/year/);
+  // The Pro page stopped opening after setup in 1.1.0; it opens after the first logged meal (review notes said the old way).
+  for (const t of [L.subscriptionReviewNote, L.yearly.reviewNote, L.reviewNotesDemo]) { assert.doesNotMatch(t, /after setup/i); assert.match(t, /after the first logged meal/); assert.match(t, /See Pro/); }
+  assert.doesNotMatch(L.name + L.subtitle + L.keywords, /ozempic|wegovy|mounjaro|zepbound|rybelsus|foundayo/i);
+});
+
+test("the six 1.1.0 store pictures are iPhone 6.9\" size", () => {
+  for (let n = 1; n <= 6; n++) {
+    const b = readFileSync(`${coach}store/screenshots-1.1.0/sately-${n}.png`);
+    assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [1320, 2868]);
+  }
+});
+
+test("update script: waits for 1.0, never sends an unfinished page, leaves prices and the password alone", () => {
+  assert.equal(execFileSync("python3", ["-B", coach + "qa/store/update_1_1_0_check.py"]).toString().trim().split("\n").pop(), "ok");
+});

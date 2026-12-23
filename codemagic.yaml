@@ -17,6 +17,8 @@ workflows:
       node: 22
       xcode: latest
     scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
       - name: Build the game and copy it into the iPhone project
         script: |
           npm ci
@@ -38,6 +40,9 @@ workflows:
     artifacts:
       - build/ios/ipa/*.ipa
     publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.095 lumen-rush-ios
       app_store_connect:
         auth: integration
         submit_to_testflight: false
@@ -71,6 +76,8 @@ workflows:
       node: 22
       xcode: latest
     scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
       - name: QA release gate must have passed on this commit (coach/qa)
         script: bash scripts/require-qa-gate.sh
       - name: Install and copy the screens into the iPhone project
@@ -103,6 +110,9 @@ workflows:
       - build/ios/ipa/*.ipa
       - coach/app/build/ios/ipa/*.ipa
     publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.095 glp-coach-ios
       app_store_connect:
         auth: integration
         submit_to_testflight: false
@@ -124,6 +134,8 @@ workflows:
       node: 22
       java: 21
     scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
       - name: QA release gate must have passed on this commit (coach/qa)
         script: bash scripts/require-qa-gate.sh
       - name: The Android emulator check must have passed on this commit (free runner)
@@ -155,6 +167,10 @@ workflows:
     artifacts:
       - android/app/build/outputs/bundle/release/*.aab
       - coach/app/android/app/build/outputs/bundle/release/*.aab
+    publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.045 sately-android-bundle
   sately-android:
     <<: *sately_android
     name: Sately Android app → Google Play internal testing (draft)
@@ -168,6 +184,9 @@ workflows:
       vars:
         REQUIRE_PRO: "1"
     publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.045 sately-android
       google_play:
         credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
         track: internal
@@ -181,6 +200,8 @@ workflows:
       node: 22
       xcode: latest
     scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
       - name: Widget logic checks and review pictures (light and dark, every state)
         ignore_failure: true # the simulator compile below still runs; read both logs
         script: |
@@ -197,6 +218,10 @@ workflows:
     artifacts:
       - coach/app/widget-preview/*.png
       - widget-preview/*.png
+    publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.095 sately-widget-check
   sately-beta:
     name: Sately public TestFlight beta (group, public link, Beta App Review)
     max_build_duration: 45
@@ -208,10 +233,16 @@ workflows:
       groups:
         - beta_review # REVIEW_FIRST_NAME, REVIEW_LAST_NAME, REVIEW_PHONE, REVIEW_EMAIL (Codemagic app settings, secret)
     scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
       - name: Open the public beta through Apple's API (prints the link)
         script: |
           python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
           python3 testflight-beta.py
+    publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.095 sately-beta
   sately-offer-codes:
     name: Sately creator gift codes (one free year, one-time codes; run after Apple approves 1.0)
     max_build_duration: 20
@@ -220,6 +251,8 @@ workflows:
     integrations:
       app_store_connect: App Store Connect key
     scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
       - name: Make the offer code and one-time codes (printed in the log)
         script: |
           python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
@@ -227,6 +260,10 @@ workflows:
     artifacts:
       - offer-codes.txt
       - coach/store/offer-codes.txt
+    publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.095 sately-offer-codes
   sately-store-listing:
     name: Sately App Store listing (text, screenshots, age rating, price)
     max_build_duration: 15
@@ -240,10 +277,16 @@ workflows:
       groups:
         - beta_review # App Review contact for the 1.0 submission (secret, never in git)
     scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
       - name: Fill in the App Store listing through Apple's API
         script: |
           python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
           python3 push-listing.py
+    publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.095 sately-store-listing
 
   sately-submit:
     name: Sately 1.0 to App Review (dry run unless SUBMIT=1)
@@ -260,7 +303,37 @@ workflows:
       vars:
         SUBMIT: "0"
     scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
       - name: Send version 1.0 to App Review through Apple's API
         script: |
           python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
           python3 submit-review.py
+    publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.095 sately-submit
+  # Sately 1.1.0 (update). MODE "check" only reads; "fill" writes the 1.1.0 page; "submit" sends it to App Review.
+  # fill and submit need his own OK, and stop by themselves while 1.0 is not released. No trigger (L49).
+  sately-update:
+    name: Sately 1.1.0 update page and App Review (reads only unless MODE is changed)
+    max_build_duration: 15
+    instance_type: mac_mini_m2
+    working_directory: coach/store
+    integrations:
+      app_store_connect: App Store Connect key
+    environment:
+      vars:
+        MODE: "check"
+        BUILD: "2612230116"
+    scripts:
+      - name: Start the cost clock
+        script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
+      - name: Check, fill or send version 1.1.0 through Apple's API
+        script: |
+          python3 -c "import jwt, requests, cryptography" 2>/dev/null || pip3 install --quiet pyjwt requests cryptography || pip3 install --quiet --break-system-packages pyjwt requests cryptography
+          python3 update-1.1.0.py
+    publishing:
+      scripts:
+        - name: What this build cost (estimate)
+          script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" end 0.095 sately-update

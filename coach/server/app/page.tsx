@@ -48,7 +48,8 @@ function withCampaign(url: string, src: string): string {
 }
 
 function Join({ source, state }: { source: string; state: State }) {
-  if (state.live && source === "hero" && !state.joined) return <><p><a className="btn" href={state.live}>Download on the App Store</a></p><p className="fine">Free to start on iPhone.</p></>;
+  // Once the app is out, the download button stays at the top, also for someone who just joined the list.
+  if (state.live && source === "hero") return <>{state.joined && <p className="note" role="status">You&apos;re on the list. Your free protein list is below.</p>}<p><a className="btn" href={state.live}>Download on the App Store</a></p><p className="fine">Free to start on iPhone.</p></>;
   if (!state.live && state.preorder) return <p><a className="btn" href={state.preorder}>Pre-order on the App Store</a></p>;
   if (state.joined === "new") return <p className="note" role="status">You&apos;re on the list. {state.live ? <>We&apos;ll email you once, when {BRAND} is out on Android.</> : <>We&apos;ll email you once, the day {BRAND} launches.</>} Your free protein list is below.</p>;
   if (state.joined === "already") return <p className="note" role="status">You&apos;re already on the list. {state.live ? <>We&apos;ll email you when {BRAND} is out on Android.</> : <>We&apos;ll email you the day {BRAND} launches.</>} Your free protein list is below.</p>;
