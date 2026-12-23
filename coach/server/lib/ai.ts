@@ -17,28 +17,41 @@ export const costUsd = (model: string, inTok: number, outTok: number) => {
   return (inTok * i + outTok * o) / 1e6;
 };
 
-// Spend guards: past these many dollars of AI in one UTC day, or near the monthly limit, the AI pauses for people
-// who don't pay, so a bug, abuse or a busy launch week can't run up a bill. Paying users are never paused here (his
-// decision, Dec 21 2026); each of them is still held to AI_CALLS_PER_USER_DAY. Anthropic stops every request at the
-// account's own credit balance and monthly spend limit, so free use ends at 80% of the monthly limit and the rest is
-// kept for people who pay. Set AI_MONTHLY_BUDGET_USD no higher than what the Anthropic account can really spend.
+// Spend guards: past these many dollars of AI the coach pauses for people who don't pay, so a bug, abuse or a busy
+// launch week can't run up a bill. Paying users are never paused here (his decision, Dec 21 2026); each of them is
+// still held to AI_CALLS_PER_USER_DAY. Free use has its own daily and monthly limit that counts only free use and our
+// own jobs, so more paying users never switch it off. It also ends at 80% of the monthly limit for everyone together:
+// Anthropic stops every request at the account's credit balance and spend limit, so the last 20% is kept for people
+// who pay. Set AI_MONTHLY_BUDGET_USD no higher than what the Anthropic account can really spend.
 export const DAILY_BUDGET = () => Number(process.env.AI_DAILY_BUDGET_USD || 15);
+export const FREE_MONTHLY_BUDGET = () => Number(process.env.AI_FREE_MONTHLY_BUDGET_USD || 144);
 export const MONTHLY_BUDGET = () => Number(process.env.AI_MONTHLY_BUDGET_USD || 180);
-async function spentSince(unit: "day" | "month"): Promise<number> {
-  const [r] = await q<{ usd: number }>(`select coalesce(sum(cost_usd), 0)::float as usd from ai_calls where created_at >= date_trunc('${unit}', now() at time zone 'utc') at time zone 'utc'`);
-  return r?.usd ?? 0;
-}
 export const FREE_SHARE = 0.8;
-export const spentToday = () => spentSince("day");
-export const spentThisMonth = () => spentSince("month");
-/** Which free-use cap, if any, a spend has reached. Pure, so the rule is unit-tested without a database. */
-export function overBudget(day: number, month: number): "daily" | "monthly" | null {
-  if (day >= DAILY_BUDGET()) return "daily";
-  if (month >= FREE_SHARE * MONTHLY_BUDGET()) return "monthly";
-  return null;
+
+/** Dollars of AI in this UTC day and month. "Free" is everything not made for a paying user: free use, our jobs,
+ * and calls from before ai_calls.paying existed. */
+export type Spend = { freeToday: number; freeMonth: number; totalMonth: number };
+export async function spend(): Promise<Spend> {
+  const [r] = await q<Spend>(
+    `select coalesce(sum(cost_usd) filter (where paying is not true and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'), 0)::float as "freeToday",
+            coalesce(sum(cost_usd) filter (where paying is not true), 0)::float as "freeMonth",
+            coalesce(sum(cost_usd), 0)::float as "totalMonth"
+       from ai_calls where created_at >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'`);
+  return r ?? { freeToday: 0, freeMonth: 0, totalMonth: 0 };
 }
 
-/** Does this person pay, run the free trial, or review the app for Apple? Read only once a cap is reached; access() has just refreshed it. */
+/** Which free-use limit, if any, the spend has reached. Pure, so the rule is unit-tested without a database. */
+export function overBudget(s: Spend): "daily" | "free monthly" | "monthly" | null {
+  if (s.freeToday >= DAILY_BUDGET()) return "daily";
+  if (s.freeMonth >= FREE_MONTHLY_BUDGET()) return "free monthly";
+  if (s.totalMonth >= FREE_SHARE * MONTHLY_BUDGET()) return "monthly";
+  return null;
+}
+/** The health check's early warning: every limit, the one for everyone together included, still has 30% left. */
+export const budgetOk = (s: Spend) =>
+  s.freeToday < 0.7 * DAILY_BUDGET() && s.freeMonth < 0.7 * FREE_MONTHLY_BUDGET() && s.totalMonth < 0.7 * MONTHLY_BUDGET();
+
+/** Does this person pay, run the free trial, or review the app for Apple? access() has just refreshed it. */
 async function isPaying(userId: string | undefined): Promise<boolean> {
   if (!userId) return false; // the weekly evaluation and other jobs with no person behind them
   const [u] = await q<{ paying: boolean }>("select (subscription_status = 'active' or review_access) as paying from users where id = $1", [userId]);
@@ -73,10 +86,12 @@ async function call(kind: string, userId: string | undefined, params: Anthropic.
 /** Runs one AI request and records its tokens, cost, time and outcome (never the content). */
 async function callOnce(kind: string, userId: string | undefined, params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
   // The local eval script (scripts/eval.ts) has no database; everywhere else the cap always applies.
+  let paying = false;
   if (process.env.SATELY_EVAL_LOCAL !== "1") {
-    const over = overBudget(await spentToday(), await spentThisMonth());
-    if (over && !(await isPaying(userId))) {
-      console.error(`AI ${over} budget reached ($${over === "daily" ? DAILY_BUDGET() : FREE_SHARE * MONTHLY_BUDGET()}); refusing ${kind}`);
+    paying = await isPaying(userId);
+    const over = paying ? null : overBudget(await spend());
+    if (over) {
+      console.error(`AI ${over} budget reached; free use is paused, refusing ${kind}`);
       throw new HttpError(503, BREAK);
     }
   }
@@ -85,19 +100,19 @@ async function callOnce(kind: string, userId: string | undefined, params: Anthro
   try {
     const res = await claude().messages.create(params);
     const inTok = res.usage?.input_tokens ?? 0, outTok = res.usage?.output_tokens ?? 0;
-    await record(kind, userId, model, inTok, outTok, Date.now() - t0, res.stop_reason === "refusal" ? "refusal" : schemaFailed(res) ? "schema_enforcement_failed" : "");
+    await record(kind, userId, paying, model, inTok, outTok, Date.now() - t0, res.stop_reason === "refusal" ? "refusal" : schemaFailed(res) ? "schema_enforcement_failed" : "");
     return res;
   } catch (e) {
-    await record(kind, userId, model, 0, 0, Date.now() - t0, e instanceof Error ? e.constructor.name + ": " + e.message : "error");
+    await record(kind, userId, paying, model, 0, 0, Date.now() - t0, e instanceof Error ? e.constructor.name + ": " + e.message : "error");
     if (providerDown(e)) throw new HttpError(503, BREAK);
     throw e;
   }
 }
-async function record(kind: string, userId: string | undefined, model: string, inTok: number, outTok: number, ms: number, error: string) {
+async function record(kind: string, userId: string | undefined, paying: boolean, model: string, inTok: number, outTok: number, ms: number, error: string) {
   if (process.env.SATELY_EVAL_LOCAL === "1") return;
   try {
-    await q("insert into ai_calls (user_id, kind, model, input_tokens, output_tokens, cost_usd, ms, ok, error) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-      [userId ?? null, kind, model, inTok, outTok, costUsd(model, inTok, outTok), ms, !error, error.slice(0, 200)]);
+    await q("insert into ai_calls (user_id, paying, kind, model, input_tokens, output_tokens, cost_usd, ms, ok, error) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+      [userId ?? null, paying, kind, model, inTok, outTok, costUsd(model, inTok, outTok), ms, !error, error.slice(0, 200)]);
   } catch (e) { console.error("ai_calls insert failed", e); }
 }
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { grade, doseAdvice, type Case } from "../lib/eval.ts";
 import { seal, open, type Backup } from "../lib/backup.ts";
-import { costUsd, overBudget, json, safetyOverride, AI_CLIENT_OPTIONS, REFUSED, type MealResult } from "../lib/ai.ts";
+import { costUsd, budgetOk, overBudget, json, safetyOverride, AI_CLIENT_OPTIONS, REFUSED, type MealResult } from "../lib/ai.ts";
 import { HttpError } from "../lib/errors.ts";
 import { RC_TIMEOUT_MS } from "../lib/subscription.ts";
 import { CRISIS_REPLY, URGENT_REPLY, EATING_REPLY } from "../lib/safety.ts";
@@ -60,27 +60,40 @@ test("AI cost estimate", () => {
   assert.equal(costUsd("claude-haiku-5-5", 0, 1_000_000), 0.5);
 });
 
-test("AI spend caps for free use: $15 a day and 80% of $180 a month by default, both from env", () => {
-  const saved = { d: process.env.AI_DAILY_BUDGET_USD, m: process.env.AI_MONTHLY_BUDGET_USD };
-  try {
-    delete process.env.AI_DAILY_BUDGET_USD; delete process.env.AI_MONTHLY_BUDGET_USD;
-    assert.equal(overBudget(0, 0), null);
-    assert.equal(overBudget(14.99, 143.99), null);
-    assert.equal(overBudget(15, 20), "daily");
-    assert.equal(overBudget(3, 144), "monthly"); // a quiet day still stops once the free share of the month is spent
-    assert.equal(overBudget(20, 200), "daily"); // daily wins when both are reached
-    // Launch week: a raised daily cap can't lift the month past the credits.
-    process.env.AI_DAILY_BUDGET_USD = "25";
-    assert.equal(overBudget(20, 100), null);
-    assert.equal(overBudget(20, 144), "monthly");
-    process.env.AI_MONTHLY_BUDGET_USD = "500";
-    assert.equal(overBudget(20, 399), null);
-    assert.equal(overBudget(20, 400), "monthly"); // the last $100 is kept for people who pay
-    assert.equal(overBudget(25, 0), "daily");
-  } finally {
-    if (saved.d === undefined) delete process.env.AI_DAILY_BUDGET_USD; else process.env.AI_DAILY_BUDGET_USD = saved.d;
-    if (saved.m === undefined) delete process.env.AI_MONTHLY_BUDGET_USD; else process.env.AI_MONTHLY_BUDGET_USD = saved.m;
-  }
+/** Runs fn with these three limits set in the environment (undefined = not set), then puts the old values back. */
+function withLimits(day: string | undefined, free: string | undefined, month: string | undefined, fn: () => void) {
+  const saved = process.env;
+  const { AI_DAILY_BUDGET_USD: _d, AI_FREE_MONTHLY_BUDGET_USD: _f, AI_MONTHLY_BUDGET_USD: _m, ...rest } = saved;
+  process.env = { ...rest, ...(day && { AI_DAILY_BUDGET_USD: day }), ...(free && { AI_FREE_MONTHLY_BUDGET_USD: free }), ...(month && { AI_MONTHLY_BUDGET_USD: month }) } as NodeJS.ProcessEnv;
+  try { fn(); } finally { process.env = saved; }
+}
+const spent = (freeToday: number, freeMonth: number, totalMonth = freeMonth) => ({ freeToday, freeMonth, totalMonth });
+
+test("AI limits for free use: its own day and month, plus 80% of everyone's month", () => {
+  withLimits(undefined, undefined, undefined, () => {
+    assert.equal(overBudget(spent(0, 0)), null);
+    assert.equal(overBudget(spent(14.99, 143.99)), null);
+    assert.equal(overBudget(spent(15, 20)), "daily");
+    assert.equal(overBudget(spent(3, 144)), "free monthly"); // a quiet day still stops once the month's free use is spent
+    assert.equal(overBudget(spent(20, 200)), "daily"); // daily wins when several are reached
+    assert.equal(overBudget(spent(3, 40, 144)), "monthly"); // at $180 for everyone, free use ends at $144 in total, as before
+  });
+  withLimits("25", undefined, "500", () => {
+    // At $500 free use still ends at $144, and spend by paying users doesn't move that line.
+    assert.equal(overBudget(spent(20, 143, 390)), null);
+    assert.equal(overBudget(spent(20, 144)), "free monthly");
+    assert.equal(overBudget(spent(0, 10, 400)), "monthly"); // the last $100 is kept for people who pay
+  });
+  withLimits("25", "50", "500", () => assert.equal(overBudget(spent(0, 50, 60)), "free monthly"));
+});
+
+test("health warns at 70% of any AI limit, the one for everyone included", () => {
+  withLimits("25", "144", "500", () => {
+    assert.equal(budgetOk(spent(17, 100, 349)), true);
+    assert.equal(budgetOk(spent(17.5, 20)), false);
+    assert.equal(budgetOk(spent(1, 101)), false);
+    assert.equal(budgetOk(spent(1, 5, 350)), false); // paying users alone can trip it
+  });
 });
 
 test("ideas grading counts the safety note; injection cases accept 'not food'", () => {

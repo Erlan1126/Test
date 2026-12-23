@@ -104,6 +104,8 @@ create table if not exists ai_calls (
   error text not null default '',
   created_at timestamptz not null default now()
 );
+-- Was the person paying (or on the trial) when the call was made? Null = a call from before this column; it counts as free use.
+alter table ai_calls add column if not exists paying boolean;
 create index if not exists ai_calls_created_idx on ai_calls (created_at);
 create index if not exists ai_calls_user_created_idx on ai_calls (user_id, created_at);
 

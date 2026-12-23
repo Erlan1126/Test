@@ -23,6 +23,7 @@ export const serverEnv = {
   REVENUECAT_SECRET_KEY: "qa-not-a-real-key",
   REVENUECAT_API_URL: `http://127.0.0.1:${PORTS.stub}`,
   ADMIN_TOKEN: "qa-admin-token-not-a-real-one", CRON_SECRET: "qa-cron-secret-not-a-real-one",
+  AI_DAILY_BUDGET_USD: "25", AI_FREE_MONTHLY_BUDGET_USD: "144", AI_MONTHLY_BUDGET_USD: "500", // api/limits.test.mjs counts on these
   PRO_PLAN: "1", // 6.9 ships with the Free vs Pro plan on
   AI_CONSENT_STRICT: "1", // prod since Dec 14 02:30 UTC: no AI until the person said yes (null is refused)
   RESEND_API_KEY: "qa-not-a-real-key",
