@@ -185,8 +185,8 @@ function runHud() {
     { const sp = run.split && run.t - run.split.t < 2.2 && !run.cleared && !run.over ? run.split : null;
       set("split", sp ? `${sp.n}${sp.d.toFixed(1)}` : "", () => { const el = $("runSplit"); if (!el) return; el.hidden = !sp; if (!sp) return; const ahead = sp.d < 0;
         el.className = "run-split " + (ahead ? "ahead" : "behind"); el.innerHTML = `<b>${ahead ? "−" : "+"}${Math.abs(sp.d).toFixed(1)}s</b><small>${run.ghostLabel === "FRIEND" ? "vs friend" : "vs best"} · ${sp.n * 20}%</small>`; }); }
-    // Stars as you earn them: 40% of the lights, then 70% with no hits under par (dims once it's out of reach).
-    const sh = (run.motesGot || 0) / Math.max(1, run.motesTotal || 1), s2 = sh >= 0.4, s3ok = !run.hitsTaken && run.stageT <= par, s3 = sh >= 0.7 && s3ok;
+    // Stars as you earn them: half your swings well timed, then 35% of the lights with no hits under par (dims once it's out of reach).
+    const sh = (run.motesGot || 0) / Math.max(1, run.motesTotal || 1), s2 = !!run.lets && timedShare(run) >= 0.5, s3ok = !run.hitsTaken && run.stageT <= par, s3 = sh >= 0.35 && s3ok;
     $("runStars").hidden = false;   /* (a Night shift run hides them; the cached key below may not change) */
     set("stars", `${s2}${s3}${s3ok}${!!run.cleared}`, () => { const st = $("runStars"); st.hidden = false; const is = st.children; is[0].className = run.cleared ? "on" : ""; is[1].className = s2 ? "on" : ""; is[2].className = s3 ? "on" : s3ok ? "" : "lost"; });
   } else if (run.free) { set("tm", `${runMetres().toLocaleString()} m`, v => { $("runScore").textContent = v; }); set("tcls", "free", () => { $("runScore").className = "score"; $("runStars").hidden = true; }); }
@@ -369,6 +369,7 @@ function runLoop(now) {
     // A split-second freeze on a grab or a Perfect makes it land (the picture still draws).
     if (run.hitstop > 0 && !run.paused) run.hitstop -= dt; else if (!run.paused) runUpdate(dt * (run.slow || 1) * (run.attract ? 1 : save.settings.speed || 1));
     const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
+    airSound(run);
     // While paused, the picture stands still: draw it once, then rest (saves battery and heat).
     const covered = !$("stageCard").hidden; run && (run.coverT = covered ? (run.coverT || 0) + dt : 0);
     if (run && run.coverT < 1 && (!run.paused || !run.drawnPaused)) { runDraw(ctx, W, H); run.drawnPaused = run.paused; }
@@ -422,8 +423,8 @@ function runPauseInfo() {
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
   who.textContent = `${stageWaiting(R.stageInfo.n)}.`;
   const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}${now.length > 8 ? " long" : ""}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
-  ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Catch 40% of the sparks", `${Math.round(share * 100)}%`, share >= 0.4) +
-    g("★★★", `Catch 70%, unhurt, in ${Math.floor(par)} seconds`, R.hitsTaken ? "Hurt" : `${Math.floor(R.stageT || 0)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
+  ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Let go in time on half your swings", `${Math.round(timedShare(R) * 100)}%`, !!R.lets && timedShare(R) >= 0.5) +
+    g("★★★", `Catch 35% of the sparks, unhurt, in ${Math.floor(par)} seconds`, R.hitsTaken ? "Hurt" : `${Math.floor(R.stageT || 0)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
 }
 document.getElementById("runPauseBtn").addEventListener("click", e => { e.stopPropagation(); if (!run || run.over || run.paused || run.cleared || !$("runContinue").hidden) return; run.paused = true; runPauseInfo(); $("runPause").hidden = false; musicStop(); });
 document.getElementById("runResume").addEventListener("click", () => { run.paused = false; run.hold = false; run.grabBuf = 0; run.last = 0; $("runPause").hidden = true; musicStart(4242, 2); });

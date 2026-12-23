@@ -174,19 +174,19 @@ function beatTick() {
 
 const sfx = {
   coin(n = 0) { const p = [0, 2, 4, 7, 9][n % 5] + 12 * Math.min(2, Math.floor(n / 5) % 3); note(988 * Math.pow(2, p / 12), { dur: 0.13, vol: 0.07, type: "square", lowpass: 4200, attack: 0.002, echo: 0.15 }); note(1976 * Math.pow(2, p / 12), { at: 0.04, dur: 0.1, vol: 0.03, type: "triangle", echo: 0 }); },
-  jump() { noise({ filter: "highpass", freq: 900, glide: 3200, dur: 0.22, attack: 0.01, vol: 0.07 }); note(330, { dur: 0.16, vol: 0.06, type: "square", lowpass: 1600, glide: 660, attack: 0.003, echo: 0 }); },
+  jump() { noise({ filter: "highpass", freq: 900, glide: 3200, dur: 0.22, attack: 0.01, vol: 0.07 }); note(330, { dur: 0.16, vol: 0.06, type: "triangle", glide: 660, attack: 0.003, echo: 0 }); },
   land() { note(110, { dur: 0.1, vol: 0.12, glide: 60, echo: 0, attack: 0.002 }); },
-  crash() { noise({ filter: "lowpass", freq: 1800, glide: 120, dur: 0.6, attack: 0.002, vol: 0.2 }); note(90, { dur: 0.45, vol: 0.2, glide: 35, echo: 0.2, attack: 0.002 }); note(220, { at: 0.02, dur: 0.25, vol: 0.08, type: "square", lowpass: 900, glide: 80, echo: 0 }); },
-  power() { [0, 4, 7, 12, 16].forEach((d, i) => note(523 * Math.pow(2, d / 12), { at: i * 0.05, dur: 0.3, vol: 0.06, type: "square", lowpass: 3000, echo: 0.3 })); },
+  crash() { noise({ filter: "lowpass", freq: 1800, glide: 120, dur: 0.6, attack: 0.002, vol: 0.2 }); note(90, { dur: 0.45, vol: 0.2, glide: 35, echo: 0.2, attack: 0.002 }); note(220, { at: 0.02, dur: 0.25, vol: 0.08, type: "triangle", lowpass: 900, glide: 80, echo: 0 }); },
+  power() { [0, 4, 7, 12, 16].forEach((d, i) => note(523 * Math.pow(2, d / 12), { at: i * 0.05, dur: 0.4, vol: 0.075, type: "triangle", echo: 0.4 })); },
   close() { noise({ filter: "bandpass", freq: 600, glide: 2400, q: 1.2, dur: 0.3, attack: 0.02, vol: 0.12 }); },
   // A star landing on the end card: each one a step higher; the third rings longer.
   star(i = 0) { const d = [0, 4, 7][i] || 0; note(659.25 * Math.pow(2, d / 12), { dur: i === 2 ? 0.9 : 0.35, vol: 0.07, type: "triangle", echo: 0.6 }); note(1318.5 * Math.pow(2, d / 12), { at: 0.02, dur: 0.25, vol: 0.03, fm: 3, fmDepth: 0.5, echo: 0.6 }); if (i === 2) [12, 16, 19].forEach((x, k) => note(659.25 * Math.pow(2, x / 12), { at: 0.18 + k * 0.07, dur: 0.8, vol: 0.04, type: "triangle", echo: 0.8 })); },
   clear() { note(784, { dur: 0.12, vol: 0.05, type: "triangle", echo: 0.2 }); note(1175, { at: 0.06, dur: 0.16, vol: 0.05, type: "triangle", echo: 0.2 }); },
   // Letting go: a soft whoosh, fuller the faster you fly (0..1). (It used to take the speed as a pan, so every whoosh sat hard right.)
-  whoosh: (k = 0.5) => noise({ freq: 400, glide: 1200, q: 1.2, dur: 0.5, attack: 0.15, vol: 0.07 + 0.07 * Math.max(0, Math.min(1, k)), echo: 0.5 }),
+  whoosh: (k = 0.5) => noise({ freq: 400, glide: 1200, q: 1.2, dur: 0.42, attack: 0.012, vol: 0.06 + 0.07 * Math.max(0, Math.min(1, k)), echo: 0.5 }),
   // A Perfect rings the current chord of the music, a step higher with each one in a chain.
   perfect(n = 1) { if (music.on) { const up = Math.min(6, n - 1); [0, 2, 4].forEach((d, i) => note(beatHz(music.root + d + up, 2), { at: i * 0.045, dur: 0.26, vol: 0.08, type: "triangle", echo: 0.4 })); return; } const p = Math.min(14, (n - 1) * 2); [0, 4, 7].forEach((d, i) => note(784 * Math.pow(2, (d + p) / 12), { at: i * 0.045, dur: 0.22, vol: 0.08, type: "triangle", echo: 0.35 })); },
-  flip() { [0, 7, 12].forEach((d, i) => note(659 * Math.pow(2, d / 12), { at: i * 0.06, dur: 0.18, vol: 0.06, type: "square", lowpass: 3200, echo: 0.3 })); },
+  flip() { [0, 7, 12].forEach((d, i) => note(659 * Math.pow(2, d / 12), { at: i * 0.06, dur: 0.22, vol: 0.075, type: "triangle", echo: 0.35 })); },
   bump() { note(140, { dur: 0.16, vol: 0.12, glide: 70, echo: 0.2 }); },
   light() { [0, 2, 4, 7].forEach((d, i) => note(pitch(d, 1), { at: i * 0.07, dur: 0.9, vol: 0.09, fm: 3.5, fmDepth: 0.8, echo: 0.8 })); },
   fail() { [4, 3, 2, 0].forEach((d, i) => note(pitch(d, 0), { at: i * 0.18, dur: 0.7, vol: 0.09, type: "triangle" })); },
@@ -259,4 +259,21 @@ sfx.wake = (n = 0) => {
 sfx.reel = (k = 0) => note(520 + k * 520, { dur: 0.045, vol: 0.022, type: "triangle", attack: 0.004 });
 // A window lights up: a warm rising chord with a bell on top.
 sfx.home = () => { [0, 4, 7, 12, 16].forEach((d, i) => note(261.63 * Math.pow(2, d / 12), { at: i * 0.07, dur: 1.4, vol: 0.05, type: "triangle", attack: 0.01, echo: 0.9 })); note(1046.5, { at: 0.38, dur: 2, vol: 0.035, fm: 3.5, fmDepth: 0.6, echo: 1 }); };
+// Feet on a roof, louder and lower the harder you come down (0..1).
+sfx.touch = (f = 0.5) => { note(190 - 80 * f, { dur: 0.1 + 0.1 * f, vol: 0.04 + 0.1 * f, glide: 60, attack: 0.003, echo: 0.1 }); noise({ filter: "lowpass", freq: 900 + 900 * f, glide: 200, q: 0.7, dur: 0.09 + 0.1 * f, attack: 0.004, vol: 0.03 + 0.09 * f }); };
+// The line takes your weight at the bottom of a swing: a short, low creak.
+sfx.creak = (f = 0.5) => noise({ filter: "bandpass", freq: 210 + 60 * f, glide: 130, q: 9, dur: 0.22, attack: 0.03, vol: 0.05 + 0.12 * f });
+// The air: one steady stream of noise that opens up as you go faster, and falls silent when you stop.
+let air = null;
+function airSound(R) {
+  if (!AC) return;
+  const on = R && R.mode3 && !R.paused && !R.over && !R.cleared && !R.attract, k = on ? Math.max(0, Math.min(1, (Math.hypot(R.vx, R.vy) - 12) / 24)) : 0;
+  if (!air) {
+    if (!k) return;
+    if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+    src.buffer = noiseBuf; src.loop = true; f.type = "bandpass"; f.Q.value = 0.8; g.gain.value = 0; src.connect(f); f.connect(g); g.connect(sfxBus); src.start(); air = { f, g };
+  }
+  air.g.gain.setTargetAtTime(k * k * 0.16, AC.currentTime, on ? 0.09 : 0.05); air.f.frequency.setTargetAtTime(320 + 1300 * k, AC.currentTime, 0.12);
+}
 function buzz(ms) { try { if (save.settings.vibrate && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }

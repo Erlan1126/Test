@@ -2,23 +2,21 @@
 // retry. Every stage is the same course every time (a fixed seed), so you can learn it, race the
 // ghost of your best run, and send a friend a link to race yours. A daily stage, the same for
 // everyone each day. Endless stays as its own mode.
-// Stars: ★ finish · ★★ catch 40% of the lights · ★★★ catch 70% without a hit, under par time.
+// Stars: ★ finish · ★★ let go of half your swings at a Good or Perfect moment · ★★★ catch 35% of the lights without a hit, under par time.
 "use strict";
 
 const STAGES_N = 60;
 function stageInfo(n) {
   const daily = n === 0, k = daily ? 8 + (dayNumber() % 12) : n;
-  // Par (for ★★★) is set from a frame-perfect, dashing test run: about 5–13% slower than it, since a
-  // player also has to gather 70% of the lights. (It used to be faster than even that run could go
-  // after the first district, so ★★★ was out of reach.)
+  // Par (for ★★★) is about the time of a test run that lets go near the right moment every swing.
   // Difficulty climbs the whole way: to 0.75 by stage 19, then slowly to the full 1 at stage 55
   // (it used to stop climbing at stage 19, so the second half of the game felt the same throughout).
   const len = Math.min(980, 400 + k * 20), hard = k <= 19 ? (k - 1) / 18 * 0.75 : Math.min(1, 0.75 + (k - 19) / 36 * 0.25);
   // How close the dark follows: far behind while you learn, then near enough by the first finale that a
   // few bad swings in a row let it reach you. (It used to trail so far back that nobody ever saw it.)
   // The later finales bring their own faster dark, so there it starts from further away.
-  const big = !daily && n > 10 && n % 10 === 0, near = daily ? 0.6 : big ? 0 : n > 10 ? 0.7 : Math.max(0, Math.min(1, (n - 3) / 7)), leash = 60 - 34 * near, pace = 4 + hard * 6.5 + (n > 10 ? 0.6 : 1.6) * near;
-  return { n, daily, len, hard, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (18.6 + hard * 2.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  const big = !daily && n > 10 && n % 10 === 0, near = daily ? 0.6 : big ? 0 : n > 10 ? 0.7 : Math.max(0, Math.min(1, (n - 3) / 7)), leash = 60 - 34 * near, pace = 4 + hard * SWING.DARK + (n > 10 && !big ? 3 : 3.4) * near;
+  return { n, daily, len, hard, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
@@ -188,10 +186,12 @@ function startStage(n, opts = {}) {
     runMsg("From halfway", "", 1.4, true);
   }
 }
+// How many of your swings were let go at a Good or Perfect moment.
+const timedShare = R => ((R.perfects || 0) + (R.goods || 0)) / Math.max(1, R.lets || 0);
 function stageClear(R) {
   R.cleared = true; R.msgs.length = 0; R.clearAt = R.t; R.clearFrom = { x: R.px, y: R.py + 1.2 }; R.inv = 9; R.slowT = 0.6; R.fireworks.push({ t: 0, seed: Math.random() }, { t: -0.4, seed: Math.random() });
   const total = Math.max(1, R.motesTotal), share = R.motesGot / total, time = R.stageT;
-  const stars = R.cpUsed || R.gentle ? 1 : 1 + (share >= 0.4 ? 1 : 0) + (share >= 0.7 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
+  const stars = R.cpUsed || R.gentle ? 1 : 1 + (timedShare(R) >= 0.5 ? 1 : 0) + (share >= 0.35 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
   R.stageStars = stars; R.stageTime = time;
   if (R.attract) return;
   if (R.rush) { rushCleared(R); return; }

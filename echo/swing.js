@@ -69,7 +69,9 @@ const SWING_STORY = [
   ["The park's old trees still hold the light.", "Dawn is close. Don't let the Heart catch you."],
 ];
 const perfectWindow = R => { const h = R && R.stageInfo ? R.stageInfo.hard : 0; return [27 + h * 4, 47 - h * 3, 10 + h * 4]; };   // a narrow moment, so it means something: about one release in four for a new player
-const SWING = { G: 28, REACH: 24, MAXV: 36, CRUISE: 30, PULL: 6, LMIN: 5.5, ROPE: 13, YANK: 30 };
+const SWING = { G: 28, REACH: 24, MAXV: 36, CRUISE: 30, PULL: 6, HAUL: 0.6, LMIN: 5.5, ROPE: 13,
+  // Timing pays. Speed above her pace fades; a Perfect raises the pace a step, a bad release takes two away.
+  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, PERFECT: 5, GOOD: 1.5, BAD: 0.72, STREET: 0.6, DARK: 7.5 };
 
 function runnerStart(R) {
   Object.assign(R, {
@@ -219,8 +221,8 @@ function swingFindAnchor(R) { swingAim(R); return R.aimOk ? R.aim : null; }
 // ---------- Feel: sparks, shockwaves and a split-second freeze on the moments that matter ----------
 function swingFx(R, kind, x, y) {
   if (R.attract) return; const P = R.parts || (R.parts = []), add = (n, sp, col, life, size, extra) => { for (let q = 0; q < n; q++) { const a = Math.random() * Math.PI * 2, v = sp * (0.4 + Math.random() * 0.8); P.push(Object.assign({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: life * (0.7 + Math.random() * 0.6), c: col, size }, extra || {})); } };
-  if (kind === "grab") { add(10, 9, [190, 240, 255], 0.35, 0.35); P.push({ x, y, ring: true, t: 0, life: 0.3, c: [190, 240, 255], size: 2.2 }); R.hitstop = Math.max(R.hitstop || 0, 0.035); }
-  else if (kind === "perfect") { add(22, 15, [255, 214, 90], 0.6, 0.45); P.push({ x, y, ring: true, t: 0, life: 0.45, c: [255, 214, 90], size: 5 }); R.hitstop = Math.max(R.hitstop || 0, 0.06); }
+  if (kind === "grab") { add(6, 9, [190, 240, 255], 0.35, 0.35); P.push({ x, y, ring: true, t: 0, life: 0.3, c: [190, 240, 255], size: 2.2 }); }
+  else if (kind === "perfect") { add(22, 15, [255, 214, 90], 0.6, 0.45); P.push({ x, y, ring: true, t: 0, life: 0.45, c: [255, 214, 90], size: 5 }); R.hitstop = Math.max(R.hitstop || 0, 0.03); }
   else if (kind === "light") add(4, 5, [255, 220, 140], 0.45, 0.25, { home: true });
   else if (kind === "land") add(8, 6, [220, 225, 235], 0.4, 0.3, { grav: true });
   // The big moments: a shard of the Heart, the Heart breaking, Overdrive, a power-up, a hit.
@@ -234,7 +236,7 @@ function swingFx(R, kind, x, y) {
 function swingAttach(R) {
   const a = swingFindAnchor(R);
   if (!a) return false;
-  R.idle = 0; R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; R.dashes = 1; R.grabBuf = 0; R.lastLet = null;
+  R.idle = 0; R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; R.flyT = Math.min(0.09, R.L / 260); R.caught = false; R.grabBuf = 0; R.lastLet = null;
   R.bursts.push({ x: a.x, y: a.y, t: 0, c: a.type === "gold" ? 0xffd25a : null }); swingFx(R, "grab", a.x, a.y);
   if (a.type === "gold" && !a.paid) { a.paid = true; R.lights += 5; swingFlow(R, 0.15); if (!R.attract) { runBonus("Gold! +5 ✦", 0, R.dist + 2, R.x); sfx.unlock(); } }
   R.grabs = (R.grabs || 0) + 1; (R.route || (R.route = [])).push({ x: a.x, y: a.y, t: R.t, gold: a.type === "gold" }); if (R.route.length > 24) R.route.shift(); (R.routeAll || (R.routeAll = [])).length < 400 && R.routeAll.push({ x: a.x, y: a.y, gold: a.type === "gold" });
@@ -278,16 +280,17 @@ function swingHold(down) {
   const [pwLo, pwHi, pwV] = perfectWindow(R);
   if (R.vx > 2.5 && ang > pwLo && ang < pwHi && spd > pwV) {
     // The boost tapers off at high speed, so a Perfect chain feels fast without getting out of hand.
-    const k0 = runnerPerk("Volt") ? 1.2 : 1.1, k = 1 + (k0 - 1) * Math.max(0, Math.min(1, (SWING.CRUISE - spd) / 8)); R.vx *= k; R.vy *= k; R.perfects++; R.spinV = 9; R.flipT = 0.5;
+    const k = Math.min(SWING.MAXV, spd + SWING.PERFECT * (runnerPerk("Volt") ? 1.3 : 1)) / spd; R.vx *= k; R.vy *= k; R.dashes = 1; R.pace = Math.min(SWING.STEPS, (R.pace || 0) + 1); R.perfects++; R.spinV = 9; R.flipT = 0.5;
     swingFx(R, "perfect", R.px, R.py + 1); R.perfT = 0.45; const big = !R.pChain || (R.pChain + 1) % 5 === 0; if (big) R.slowT = Math.max(R.slowT, 0.18); swingFlow(R, 0.17); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffffff, big: true });
     if (!R.attract) buzz(15);
     R.combo++; R.comboT = 2; R.comboBest = Math.max(R.comboBest, R.combo);
     R.pChain = (R.pChain || 0) + 1; R.pChainBest = Math.max(R.pChainBest || 0, R.pChain); if (!R.attract && (R.pChain === 6 || R.pChain === 10)) {  sfx.power(); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: R.pChain === 6 ? 0xff8046 : 0xbef0ff, big: true }); } if (!R.attract) { progressEvent("perfect"); progressEvent("pchain", R.pChain); }
     if (!R.attract) { runBonus(R.pChain >= 3 ? `+${1 + R.pChain} ✦` : R.pChain > 1 ? `Perfect ×${R.pChain}! +${1 + R.pChain} ✦` : "Perfect! +2 ✦", 0, R.dist + 2, R.x); R.lights += 1 + R.pChain; sfx.perfect(R.pChain); runMission("trail", R.perfects); }
-  } else if (R.vx > 1.5 && ang > pwLo - 26 && ang < pwHi + 32 && spd > pwV - 3) {
-    R.vx *= 1.06; R.vy *= 1.06; R.spinV = 6; R.pChain = 0; R.lights += 1; swingFlow(R, 0.06);
+  } else if (R.vx > 1.5 && ang > pwLo - 11 && ang < pwHi + 14 && spd > pwV - 3) {
+    const k = Math.min(SWING.MAXV, spd + SWING.GOOD) / spd; R.vx *= k; R.vy *= k; R.dashes = 1; R.goods = (R.goods || 0) + 1; R.spinV = 6; R.pChain = 0; R.lights += 1; swingFlow(R, 0.06);
     if (!R.attract) { runBonus("Good +1 ✦", 0, R.dist + 2, R.x); sfx.clear(); }
-  } else { R.spinV = 4; R.pChain = 0; }
+  } else { R.spinV = 4; R.pChain = 0; R.pace = Math.max(0, (R.pace || 0) - 2); if (R.vx > 0 && was.type !== "spring") { R.vx *= SWING.BAD; R.vy *= SWING.BAD; } }
+  R.lets = (R.lets || 0) + 1;
   if (!R.attract) sfx.whoosh(Math.hypot(R.vx, R.vy) / 22);
   if (R.tut === 1 || R.tut === 3) runnerTutStep();
 }
@@ -392,10 +395,8 @@ function runnerUpdate(dt) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // Holding pulls you in. A shorter rope spins faster (angular momentum is kept), so reeling in
       // at the bottom of a swing is how you gain speed. No other forces: just gravity and the rope.
-      // A long rope pulls taut quickly to its working length (you see it reel you in).
-      if (R.L > SWING.ROPE) R.L = Math.max(SWING.ROPE, R.L - SWING.YANK * h);
-      else if (R.hold && R.tethT > 0.12 && R.L > SWING.LMIN) {
-        const L2 = Math.max(SWING.LMIN, R.L - SWING.PULL * h), k = R.L / L2;
+      if (R.caught && R.hold && R.tethT > 0.12 && R.L > SWING.LMIN) {
+        const L2 = Math.max(SWING.LMIN, R.L - (SWING.PULL + Math.max(0, R.L - SWING.ROPE) * SWING.HAUL) * h), k = R.L / L2;
         if (d > L2) { const rv = R.vx * dx / d + R.vy * dy / d; R.vx = (R.vx - rv * dx / d) * k + rv * dx / d; R.vy = (R.vy - rv * dy / d) * k + rv * dy / d; }
         R.reelAcc = (R.reelAcc || 0) + (R.L - L2); R.L = L2;
         if (R.reelAcc > 1.4) { R.reelAcc = 0; if (!R.attract) { sfx.reel(Math.max(0, Math.min(1, 1 - (R.L - SWING.LMIN) / 14))); buzz(3); } }
@@ -406,8 +407,12 @@ function runnerUpdate(dt) {
     R.px += R.vx * h; R.py += R.vy * h;
     if (R.teth) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
-      if (d > R.L) { R.px = a.x + dx / d * R.L; R.py = a.y + dy / d * R.L; const rv = (R.vx * dx + R.vy * dy) / d; if (rv > 0) { R.vx -= rv * dx / d; R.vy -= rv * dy / d; } }
+      // The line has to reach the lantern before it holds her. Then it takes her weight with a little stretch, and is firm.
+      if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); } }
+      else if ((R.catchT += h) < 0.22) { if (d > R.L) { const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, f = ((d - R.L) * 260 + Math.max(0, rv) * 16) * h; R.vx -= ux * f; R.vy -= uy * f; } if (R.catchT + h >= 0.22) R.L = Math.max(R.L, Math.hypot(R.px - a.x, R.py - a.y)); }
+      else if (d > R.L) { R.px = a.x + dx / d * R.L; R.py = a.y + dy / d * R.L; const rv = (R.vx * dx + R.vy * dy) / d; if (rv > 0) { R.vx -= rv * dx / d; R.vy -= rv * dy / d; } }
     }
+    { const top = SWING.PACE + SWING.STEP * (R.pace || 0), v = Math.hypot(R.vx, R.vy); if (v > top && !(R.od > 0) && !R.attract) { const k = 1 - Math.min(0.5, SWING.FADE * h * (v - top) / v); R.vx *= k; R.vy *= k; } }
     const sp = Math.hypot(R.vx, R.vy); if (sp > SWING.MAXV) { R.vx *= SWING.MAXV / sp; R.vy *= SWING.MAXV / sp; }
     // Rooftops and walls.
     const b = swingBldAt(R, R.px);
@@ -416,7 +421,7 @@ function runnerUpdate(dt) {
       if (oy >= b.h - 0.25 || R.roof === b) {
         if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: b.h, t: 0, k: Math.min(1, -R.vy / 20) };
         if (!R.roof && !R.attract && !R.roofTip && !R.tut && tipOnce("roof")) { R.roofTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 1.6); }
-        if (!R.roof && R.vy < -14) { R.kick = 0.4; if (!R.attract) sfx.land(); }
+        if (!R.roof && R.vy < -3) { const f = Math.min(1, -R.vy / 26); if (R.vy < -14) R.kick = 0.25 + 0.3 * f; if (!R.attract) { sfx.touch(f); if (f > 0.3) buzz(Math.round(6 + 16 * f)); } }
         if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, b.h + 0.2);
         R.py = b.h; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; R.dashes = 1;
         if (b.pad) { R.roof = null; R.vy = 24; R.vx = Math.max(R.vx, 14 * go); R.padT = 0.5; b.padHit = R.t; R.bursts.push({ x: R.px, y: b.h, t: 0, c: 0xff5ad2, big: true }); if (!R.attract) { sfx.jump(); buzz(12); if (!R.padMsg) { R.padMsg = true; runBonus("Boing! Neon pad", 0, R.dist + 2, R.x); } } }
@@ -437,11 +442,15 @@ function runnerUpdate(dt) {
       if (!R.wetMsg && tipOnce("splash")) { R.wetMsg = true; runMsg("The water slows you", "Stay up high.", 1.4); } sfx.land(); buzz(10);
     }
     else if (R.py < 0.4) {
-      R.py = 0.4; R.vy = 21.5; R.vx = Math.max(R.vx, 10 * go); R.teth = null; R.flow = Math.max(0, R.flow - 0.3);
+      const slow = !R.attract && !R.free && !R.gentle && R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 4);   // from stage 4 the street costs you your speed
+      if (slow) { R.vx *= SWING.STREET; R.pace = Math.max(0, (R.pace || 0) - 2); }
+      R.py = 0.4; R.vy = 21.5; R.vx = Math.max(R.vx, (slow ? 8 : 10) * go); R.teth = null; R.flow = Math.max(0, R.flow - 0.3);
       if (R.streetT > 0 || (R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 8))) swingHit(R, "Too close to the street"); else if (!R.attract) { runMsg("Grab a light before you land again", "", 1.2); sfx.land(); }
       R.streetT = 4;
     }
   }
+  // Passing under the lantern: the line takes your weight (once a swing).
+  if (R.teth && R.caught && R.creakN !== R.grabs && R.px >= R.teth.x && R.vx > 14) { R.creakN = R.grabs; if (!R.attract) { sfx.creak(Math.min(1, (R.vx - 14) / 18)); buzz(5); } }
   // Arrived: glide in and land on their roof (the physics hands over to a short, gentle flight).
   if (R.cleared && R.stageLen && R.clearAt != null) {
     if (!R.glide) R.glide = { x: R.px, y: R.py };

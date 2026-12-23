@@ -236,7 +236,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         const wasOn = !!R.teth; ev("pointerdown"); ev("pointerup"); const off = !R.teth; for (let q = 0; q < 90 && !R.teth; q++) { if (!R.hold && R.aimOk) { ev("pointerdown"); ev("pointerup"); } runUpdate(1 / 60); } const on = !!R.teth; save.settings.tapMode = false; return wasOn && off && on; })();
       out.leavingMidSwingPausesAndKeepsHoldOfTheLight = (() => { startStage(4); const R = run; screen = "run"; for (let q = 0; q < 30; q++) runUpdate(1 / 60); const a = R.teth; window.dispatchEvent(new Event("blur")); const ok = R.paused && !!a && R.teth === a && !$("runPause").hidden; $("runResume").click(); return ok && !R.paused && R.teth === a; })();
       out.aLongPerfectChainPopShowsJustTheLights = (() => { startStage(4); const R = run; R.pChain = 4; R.teth = { x: R.px - 3, y: R.py + 3 }; R.vx = 20; R.vy = 12; R.pops = []; swingHold(false); return R.pops.length > 0 && /^\+\d+ ✦$/.test(R.pops[R.pops.length - 1].text); })();
-      out.threeStarsNeedParTime = stageInfo(20).par > 10 && stageInfo(20).par < stageInfo(20).len / 20;
+      out.threeStarsNeedParTime = stageInfo(20).par > 10 && stageInfo(20).par < stageInfo(20).len / 18.5;
       save.settings.fps = true; save.settings.fpsBy = 2; run.paused = false; for (let q = 0; q < 40; q++) paceTick(0.016); out.theFpsCounterShows = !document.getElementById("fpsMeter").hidden; save.settings.fps = false; document.getElementById("fpsMeter").hidden = true;
       // Rings, Good releases, star rewards, wind.
       { const keep = WEEK_EVENTS.slice(), sig = () => { startStage(6); swingGen(run, 400); return run.anchors.map(a => `${a.x.toFixed(1)}:${a.type}`).join(); }; const sigs = []; for (const ev of keep) { WEEK_EVENTS.fill(ev); sigs.push(sig()); } keep.forEach((e, i) => (WEEK_EVENTS[i] = e)); out.aStageIsTheSameCourseEveryWeek = sigs.every(x => x === sigs[0]); }
@@ -636,12 +636,33 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
         for (let q = 0; q < 60 * 90 && !R.cleared && !R.over; q++) { if (/^one tap/.test(how)) { if (q === 40) swingHold(true); if (q === 70) swingHold(false); } runUpdate(1 / 60); } if (R.cleared) won.push(`${n} (${how})`); }
       window.requestAnimationFrame = raf; runSave().tutDone = true; run = null; return won; });
     check("no stage can be won without playing", idle.length === 0, idle.join(", "));
+    // The feel of the swing: good timing pays, a bad release costs, the line never tows her, and a grab never freezes the game.
+    const feel = await page.evaluate(() => {
+      const raf = window.requestAnimationFrame, rnd = Math.random, gent = save.settings.gentle; window.requestAnimationFrame = () => 0; save.settings.gentle = false; runSave().tutDone = true; stageSave().unlocked = 60; stageSave().fails = {};
+      let seed = 7; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const out = { tow: 0, freeze: 0, rows: [] };
+      const play = (n, how) => { run = null; startStage(n); clearTimeout(run.cardTO); const R = run; let t = 0, wait = 0, on = true, f = 0, grabs = R.grabs || 0;
+        for (; f < 60 * 90 && !R.cleared && !R.over && !R.failed; f++) {
+          if (how === "timed") { if (R.teth) { const a = Math.atan2(R.vy, R.vx) * 180 / Math.PI; if ((R.px > R.teth.x && R.vx > 2 && a >= 38) || (R.px > R.teth.x + 1 && R.vx < 1)) { swingHold(false); wait = 0.1; } } else { wait -= 1 / 60; if (R.hold) swingHold(false); if (wait <= 0 && ((R.aimOk && (R.vy < 1 || R.py < 16)) || R.roof)) swingHold(true); } }
+          else if ((t += 1 / 60) > (on ? 0.3 : 0.2)) { t = 0; on = !on; swingHold(on); }
+          if (R.grabs !== grabs) { grabs = R.grabs; if (R.hitstop > 0 && !R.perfT && !(R.od > 0)) out.freeze++; }
+          if (R.hitstop > 0) { R.hitstop -= 1 / 60; continue; }
+          const x = R.px, y = R.py, v0 = Math.hypot(R.vx, R.vy), held = R.teth && !R.roof; runUpdate(1 / 60 * (R.slow || 1));
+          if (held && R.teth && !R.roof && !R.cleared) out.tow = Math.max(out.tow, Math.hypot(R.px - x, R.py - y) * 60 - Math.max(v0, Math.hypot(R.vx, R.vy)));
+        } clearTimeout(R.cardTO); return { won: !!R.cleared, s: f / 60, stars: R.stageStars || 0 }; };
+      for (const n of [1, 4, 8, 12, 18, 30]) out.rows.push([n, play(n, "timed"), play(n, "tapping")]);
+      const let1 = ang => { run = null; startStage(6); const R = run, v = 22; R.teth = R.anchors[0]; R.hold = true; R.dashes = 0; R.vx = Math.cos(ang) * v; R.vy = Math.sin(ang) * v; swingHold(false); return [Math.hypot(R.vx, R.vy) / v, R.dashes]; };
+      out.good = let1(0.66); out.bad = let1(0.05);
+      Math.random = rnd; window.requestAnimationFrame = raf; save.settings.gentle = gent; run = null; return out; });
+    check("good timing beats quick tapping on every stage tried: faster by a seventh or more, with more stars", feel.rows.every(([, a, b]) => a.won && (!b.won || (b.s > a.s * 1.15 && a.stars > b.stars))), JSON.stringify(feel.rows));
+    check("a Perfect speeds you up and gives the push back; a bad release costs speed and gives nothing", feel.good[0] > 1.1 && feel.good[1] === 1 && feel.bad[0] < 0.85 && feel.bad[1] === 0, JSON.stringify([feel.good, feel.bad]));
+    check("the line never drags you faster than you are really flying, and a grab never freezes the game", feel.tow < 5 && feel.freeze === 0, JSON.stringify([feel.tow, feel.freeze]));
     // Calm mode: hits and the dark take nothing, a lit window is one star without a best time, and it still has to be played.
     const calmT = await page.evaluate(() => { const S = stageSave(), raf = window.requestAnimationFrame, out = { won: [], lost: [] }; window.requestAnimationFrame = () => 0; S.unlocked = 60; runSave().tutDone = true; save.settings.gentle = true;
       for (const n of [1, 4, 8, 10, 13, 20, 25, 33, 40, 50, 60]) for (const how of ["nothing", "holding", "one tap"]) { run = null; startStage(n); const R = run, h0 = R.hearts; R.paused = false; if (how === "holding") swingHold(true);
         for (let q = 0; q < 60 * 90 && !R.cleared && !R.over; q++) { if (how === "one tap") { if (q === 40) swingHold(true); if (q === 70) swingHold(false); } runUpdate(1 / 60); } if (R.cleared) out.won.push(`${n} (${how})`); if (R.over || R.hearts < h0) out.lost.push(`${n} (${how})`); }
       delete S.best[8]; delete S.ghosts[8]; run = null; startStage(8); run.motesGot = run.motesTotal = 20; run.stageT = 5; stageClear(run); clearTimeout(run.cardTO); out.calmBest = Object.assign({}, S.best[8]); out.ghost = !!S.ghosts[8]; out.next = S.unlocked >= 9;
-      save.settings.gentle = false; run = null; startStage(8); out.off = !run.gentle; run.motesGot = run.motesTotal = 20; run.stageT = 28; stageClear(run); clearTimeout(run.cardTO); out.realBest = Object.assign({}, S.best[8]);
+      save.settings.gentle = false; run = null; startStage(8); out.off = !run.gentle; run.motesGot = run.motesTotal = 20; run.perfects = run.lets = 4; run.stageT = 28; stageClear(run); clearTimeout(run.cardTO); out.realBest = Object.assign({}, S.best[8]);
       save.settings.gentle = true; run = null; startStage(8, { race: { trace: null, time: 30 } }); out.race = !run.gentle; save.settings.gentle = false;
       S.fails = { 8: 1 }; run = null; startStage(8); run.lastWhy = ""; showStageCard(false); out.offer1 = !$("stCalm").hidden; S.fails[8] = 2; showStageCard(false); out.offer2 = !$("stCalm").hidden; $("stCalm").click(); out.tapped = save.settings.gentle === true && run.gentle === true && $("stageCard").hidden;
       renderSettings(); $("setGentle").click(); out.toggle = save.settings.gentle === false && $("setGentle").getAttribute("aria-pressed") === "false"; S.fails = {}; window.requestAnimationFrame = raf; run = null; return out; });
