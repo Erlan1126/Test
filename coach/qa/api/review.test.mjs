@@ -45,7 +45,13 @@ test("App Review account: signs in, is Pro, has sample days, and the Coach answe
   assert.equal((await call("/admin/review-account", { token: ADMIN, body: {} })).status, 200);
   assert.equal((await call("/me", { token })).data.aiConsent, false, "a no survives the refresh");
   assert.equal((await ask()).data.code, "ai_consent");
-  // A new submission starts unanswered again.
+  // Before a submission the answer can be cleared without a new password: same sign-in, no answer.
+  assert.equal((await call("/admin/review-account", { token: ADMIN, body: { ask_ai_again: true } })).status, 200);
+  const cleared = (await call("/me", { token })).data;
+  assert.equal(cleared.aiConsent, null, "the answer is cleared and the same sign-in still works");
+  assert.equal(cleared.aiConsentVersion ?? null, null);
+  assert.equal((await ask()).data.code, "ai_consent");
+  // A new password starts unanswered again too.
   assert.equal((await call("/admin/review-account", { token: ADMIN, body: { password: `qa-${randomUUID()}` } })).status, 200);
   assert.equal((await call("/me", { token: (await call("/auth/login", { body: { email: made.data.email, password } })).data.token ?? token })).data.aiConsent ?? null, null);
   assert.equal((await call("/admin/review-account", { token: "x".repeat(29), body: {} })).status, 404);
