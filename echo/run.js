@@ -348,7 +348,7 @@ const pace = { ema: 0.016, t: 0, frames: 0, fpsT: 0, d2: 1.5 };
 function paceTick(dt) {
   if (!(dt > 0 && dt < 0.25)) return;
   pace.ema += (dt - pace.ema) * 0.06; pace.t += dt; pace.frames++; pace.fpsT += dt;
-  if (pace.fpsT >= 0.5) { if (save.settings && save.settings.fps) { const el = $("fpsMeter"); el.hidden = false; el.textContent = `${Math.round(pace.frames / pace.fpsT)} fps · ${pace.d2.toFixed(2)}x`; } pace.frames = 0; pace.fpsT = 0; }
+  if (pace.fpsT >= 0.5) { if (save.settings && save.settings.fps && save.settings.fpsBy === 2) { const el = $("fpsMeter"); el.hidden = false; el.textContent = `${Math.round(pace.frames / pace.fpsT)} fps · ${pace.d2.toFixed(2)}x`; } pace.frames = 0; pace.fpsT = 0; }
   if (pace.t > 1.2) { pace.t = 0; if (pace.ema > 0.0205 && pace.d2 > 1) pace.d2 = Math.max(1, pace.d2 - 0.25); else if (pace.ema < 0.0148 && pace.d2 < 1.5) pace.d2 = Math.min(1.5, pace.d2 + 0.25); }
 }
 function smoothCanvas(c, on) {

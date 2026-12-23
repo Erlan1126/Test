@@ -121,7 +121,7 @@ function renderSettings() {
   $("setMusic").value = st.music;
   $("setSfx").value = st.sfx;
   $("setVibrate").setAttribute("aria-pressed", String(!!st.vibrate));
-  $("setFps").setAttribute("aria-pressed", String(!!st.fps));
+  $("setFps").setAttribute("aria-pressed", String(!!st.fps && st.fpsBy === 2));
   $("setCalm").setAttribute("aria-pressed", String(!!st.calm));
   $("setTapMode").setAttribute("aria-pressed", String(!!st.tapMode));
   $("setDiag").setAttribute("aria-pressed", String(st.diag !== false));
@@ -168,7 +168,7 @@ tap("setBig", () => { save.settings.bigText = !save.settings.bigText; persist();
 tap("setSpeed", () => { const v = [1, 0.85, 0.7], i = v.indexOf(save.settings.speed || 1); save.settings.speed = v[(i + 1) % v.length]; persist(); renderSettings(); });
 function applyBigText() { document.body.classList.toggle("bigtext", !!save.settings.bigText); }
 applyBigText();
-tap("setFps", () => { save.settings.fps = !save.settings.fps; persist(); renderSettings(); $("fpsMeter").hidden = !save.settings.fps; });
+tap("setFps", () => { save.settings.fps = !(save.settings.fps && save.settings.fpsBy === 2); save.settings.fpsBy = 2; persist(); renderSettings(); $("fpsMeter").hidden = !save.settings.fps; });
 tap("copyCode", async () => {
   const code = saveCode(), box = $("saveCode");
   box.value = code;
