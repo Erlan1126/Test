@@ -55,7 +55,7 @@ test("food search without the server's key: says so and offers the barcode and a
   await expect(s).toContainText(/isn't available right now/i);
   await expect(s.locator("#f-bar")).toBeVisible();
   await s.locator("#f-lab").click();
-  await expect(sheet(page).getByRole("heading", { name: /before Sately reads your food/i })).toBeVisible();
+  await expect(sheet(page).getByRole("heading", { name: /share data with Anthropic/i })).toBeVisible();
   problems.serverErrors.length = 0; problems.errors.splice(0); // the 503 was ours
 });
 

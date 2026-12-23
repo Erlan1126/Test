@@ -6,6 +6,13 @@
   const day = (off = 0) => { const d = new Date(); d.setDate(d.getDate() + off); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
   const at = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); }; // meal times: one ring arc per meal slot
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // The same checked pages as the server's lib/sources.ts.
+  const SRC = {
+    glp1: { id: "glp1-nutrition", title: "Nutritional priorities to support GLP-1 therapy for obesity", publisher: "ACLM, ASN, OMA and The Obesity Society, 2025", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/" },
+    nausea: { id: "nausea", title: "When you have nausea and vomiting", publisher: "MedlinePlus, National Library of Medicine", url: "https://medlineplus.gov/ency/patientinstructions/000122.htm" },
+    semaglutide: { id: "semaglutide", title: "Semaglutide injection", publisher: "MedlinePlus, National Library of Medicine", url: "https://medlineplus.gov/druginfo/meds/a618008.html" },
+    tirzepatide: { id: "tirzepatide", title: "Tirzepatide injection", publisher: "MedlinePlus, National Library of Medicine", url: "https://medlineplus.gov/druginfo/meds/a622044.html" },
+  };
   let id = 100; const nid = () => "d" + ++id;
   const db = {
     me: { id: "demo-user", email: "maria@example.com", name: "Maria", medication: "Zepbound", proteinGoal: 100, fiberGoal: 25, waterGoal: 64, goalWeight: 170, medStatus: "on" },
@@ -71,10 +78,10 @@
       // Same rules as the server's lib/plan.ts: queasy or rough first, then the two days after a shot.
       const t = totals(q.day), sick = !!(t.totals.symptoms.nausea || t.totals.symptoms["no appetite"]);
       const since = db.shots[0] ? Math.round((new Date(`${q.day}T12:00:00`) - new Date(`${db.shots[0].day}T12:00:00`)) / 864e5) : null;
-      const plan = sick ? { phase: "gentle", label: "Gentle day", note: "Small, soft, protein-first bites every 2 to 3 hours. Sip water between meals, not with them.", meals_per_day: 6, max_protein_per_meal: 20 }
+      const plan = sick ? { phase: "gentle", label: "Gentle day", note: "Small, soft, protein-first bites every 2 to 3 hours. Sip water through the day.", meals_per_day: 6, max_protein_per_meal: 20 }
         : since != null && since >= 0 && since <= 2 ? { phase: "post_shot", label: "Shot days", note: "Appetite is often lowest now. Spread protein over smaller meals and keep them light.", meals_per_day: 5, max_protein_per_meal: 25 }
         : { phase: "steady", label: "Steady day", note: "A good day to hit protein with regular meals and add fiber.", meals_per_day: 3, max_protein_per_meal: 40 };
-      return { ...t, goals: goals(), plan };
+      return { ...t, goals: goals(), plan: { ...plan, sources: plan.phase === "steady" ? [] : [SRC.glp1] } };
     }
     if (route === "/insights/latest") {
       if (method === "POST") { db.noteSeen = true; return { ok: true }; }
@@ -92,10 +99,10 @@
     if (route === "/coach") {
       await wait(1200);
       const t = String(b.message || "");
-      if (/\b(dose|mg|skip my|stop my)\b/i.test(t)) return { reply: "I can't advise on your dose, timing, or stopping or switching your medicine. Your prescriber or pharmacist is the right person for that. I'm happy to help with what to eat around your shot day.", action: "none", meal: null, safety: "dose" };
+      if (/\b(dose|mg|skip my|stop my)\b/i.test(t)) return { reply: "I can't advise on your dose, timing, or stopping or switching your medicine. Your prescriber or pharmacist is the right person for that. I'm happy to help with what to eat around your shot day.", action: "none", meal: null, safety: "dose", sources: [SRC.semaglutide, SRC.tirzepatide] };
       db.chats = (db.chats || 0) + 1;
       if (db.chats > 20) { const e = new Error("That's today's coach chats. You can still log meals any way you like. Chats come back at midnight."); e.status = 429; throw e; }
-      if (/sick|queasy|nause/i.test(t)) return { reply: "Sorry you feel rough. Go small and cool: a few spoons of Greek yogurt, a protein shake in sips, or cottage cheese. Can't keep fluids down? Call your doctor.", action: "none", meal: null };
+      if (/sick|queasy|nause/i.test(t)) return { reply: "Sorry you feel rough. Go small and cool: a few spoons of Greek yogurt, a protein shake in sips, or cottage cheese. Can't keep fluids down? Call your doctor.", action: "none", meal: null, sources: [SRC.nausea, SRC.glp1] };
       if (/salmon/i.test(t)) {
         const meal = { id: nid(), day: b.day, name: "Grilled salmon, quinoa and broccoli", protein_g: 38, protein_low: 35, protein_high: 40, fiber_g: 6, calories: 540, tip: "", source: "coach" }; db.meals.push(meal);
         return { reply: "Nice choice. I logged salmon, quinoa and broccoli, about 35–40 g protein. That leaves about 20 g for today.", action: "log", meal };
@@ -104,12 +111,12 @@
         const meal = { id: nid(), day: b.day, name: "2 eggs and Greek yogurt", protein_g: 32, fiber_g: 0, calories: 300, tip: "", source: "coach" }; db.meals.push(meal);
         return { reply: "Nice start. Two eggs and a cup of Greek yogurt is about 32 g of protein, so you have about 20 g left for today.", action: "log", meal };
       }
-      return { reply: "You have about 58 g to go. Try something small and cool: cottage cheese with berries (about 14 g), or a palm-sized piece of salmon with rice (about 35–40 g).", action: "none", meal: null };
+      return { reply: "You have about 58 g to go. Try something small and cool: cottage cheese with berries (about 14 g), or a palm-sized piece of salmon with rice (about 35–40 g).", action: "none", meal: null, sources: [SRC.glp1] };
     }
     if (route === "/meals" && method === "POST") {
       useCheck(); await wait(1600);
       const m = b.image ? { ...PHOTO } : { name: (b.text || "Your meal").replace(/^./, (c) => c.toUpperCase()).slice(0, 60), protein_g: 21, fiber_g: 4, calories: 380, tip: "Solid protein. Add a vegetable for fiber.", gentle: !/fried|fries|burger|pizza/i.test(b.text || ""), gentle_note: /fried|fries|burger|pizza/i.test(b.text || "") ? "Fried and rich, which can bring on nausea on these medicines. Try it grilled, or half now and half later." : "" };
-      const meal = { id: nid(), day: b.day, gentle: true, gentle_note: "", ...m }; db.meals.push(meal); return meal;
+      const meal = { id: nid(), day: b.day, gentle: true, gentle_note: "", ...m, sources: [SRC.glp1] }; db.meals.push(meal); return meal;
     }
     if (route.startsWith("/meals/")) {
       const mid = route.slice(7);
@@ -117,7 +124,7 @@
       else Object.assign(db.meals.find((m) => String(m.id) === mid) || {}, b);
       return { ok: true };
     }
-    if (route === "/ideas") { useCheck(); await wait(1800); return { ideas: IDEAS }; }
+    if (route === "/ideas") { useCheck(); await wait(1800); return { ideas: IDEAS, sources: [SRC.glp1] }; }
     if (route === "/summary") {
       const t = totals(day());
       const n = Math.round((new Date(q.to) - new Date(q.from)) / 864e5);
