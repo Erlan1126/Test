@@ -303,7 +303,9 @@ function runDraw(ctx, W, H) {
     ctx.save(); ctx.globalAlpha = a; ctx.textAlign = "left"; const F = (px, wt) => LOOK.font(Math.round(px * TS), wt), L2 = lines(big, F(27, 400)), L3 = sub ? lines(sub, F(17, 400)) : [];
     const h = (small ? 26 : 0) + L2.length * 32 * TS + L3.length * 23 * TS + 40, g = LOOK.lg(ctx, 0, y0 - 78, 0, y0 + h + 40, [[0, "rgba(6,14,30,0)"], [0.3, "rgba(6,14,30,.5)"], [0.68, "rgba(6,14,30,.5)"], [1, "rgba(6,14,30,0)"]]); ctx.fillStyle = g; ctx.fillRect(0, y0 - 78, W, h + 118);
     if (small) { ctx.font = F(16); ctx.fillStyle = "rgba(214,226,238,.88)"; ctx.fillText(small, x, y); y += 31 * TS; }
-    ctx.fillStyle = "#FFF3DE"; ctx.font = F(27, 400); for (const l of L2) { ctx.fillText(l, x, y); y += 32 * TS; } ctx.fillStyle = "rgba(255,232,202,.94)"; ctx.font = F(17, 400); y -= 5; for (const l of L3) { ctx.fillText(l, x, y); y += 23 * TS; } ctx.restore();
+    // A dark edge under the letters, so a lantern passing behind never makes them hard to read.
+    const put = l => { ctx.strokeText(l, x, y); ctx.fillText(l, x, y); }; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(6,14,30,.45)"; ctx.lineWidth = 6;
+    ctx.fillStyle = "#FFF3DE"; ctx.font = F(27, 400); for (const l of L2) { put(l); y += 32 * TS; } ctx.fillStyle = "rgba(255,232,202,.94)"; ctx.font = F(17, 400); y -= 5; for (const l of L3) { put(l); y += 23 * TS; } ctx.restore();
   };
   const msg = R.paused ? null : R.msgs[0];   // a paused picture shows only the pause card
   if (msg && !(R.banner > 0)) { const age = msg.dur - msg.t; speak("", msg.text, msg.sub || "", Math.min(1, msg.t * 2.5, age * 5), Math.max(0, 0.2 - age) * 40); }
