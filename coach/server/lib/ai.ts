@@ -3,7 +3,7 @@ import { BRAND } from "./brand.ts";
 import { q } from "./db.ts";
 import { HttpError } from "./errors.ts";
 import { screen, fixedReply } from "./safety.ts";
-import { backed, chatSources, makesHealthClaim, MODEL_SOURCE_IDS, sourceGuide, sourceIdsFor, stripLinks, type ShownSource } from "./sources.ts";
+import { backed, chatSources, cutUnbacked, makesHealthClaim, MODEL_SOURCE_IDS, sourceGuide, sourceIdsFor, stripLinks, type ShownSource } from "./sources.ts";
 import { saneMeal, type CoachPlan, weekdayName } from "./plan.ts";
 
 // AI_MODEL lets us switch models without a code change once the coach evaluation (eval/) shows another one
@@ -472,6 +472,14 @@ ${facts}`,
     unsourced = "fixed";
     out = read(await ask("(Your last draft gave health advice with no source. Answer again: keep only advice that one of the listed sources backs, and put its id in source_ids. If none backs it, say it is one for their doctor or a dietitian.)"));
     if (bare(out) || (!out.meal && claimsLog(out.reply))) { unsourced = "replaced"; out = { reply: NO_SOURCE, action: "none", meal: null, picked: [] }; }
+  }
+  // An answer that logs a meal or asks about one keeps its point and loses only the unbacked claim.
+  if (out.action !== "none") {
+    const kept = cutUnbacked(out.reply);
+    if (kept !== out.reply.trim()) {
+      unsourced ??= "fixed";
+      out.reply = kept || (out.meal ? `I logged ${out.meal.name}, about ${Math.round(out.meal.protein_g)} g protein.` : "About how much did you have?");
+    }
   }
   const after = { protein_g: ctx.today.protein_g + (out.meal?.protein_g || 0), fiber_g: ctx.today.fiber_g + (out.meal?.fiber_g || 0) };
   const checked = dropFalseGoals(out.reply, after, { protein_g: ctx.proteinGoal, fiber_g: ctx.fiberGoal });

@@ -53,6 +53,9 @@ function fakeClaude(body) {
     // "qa-no-source" always gives advice with no source, "qa-late-source" adds it when asked again.
     else if (/qa-no-source/i.test(msg)) out = { ...out, reply: "Ginger tea and saltines settle things.", source_ids: [] };
     else if (/qa-late-source/i.test(msg)) out = /gave health advice with no source/.test(lastText) ? { ...out, reply: "Small, bland meals can help with nausea.", source_ids: ["nausea"] } : { ...out, reply: "Ginger tea and saltines settle things.", source_ids: [] };
+    // "qa-log-claim" logs a meal and "qa-ask-claim" asks about one, each with a claim no source backs.
+    else if (/qa-log-claim/i.test(msg)) out = { reply: "I logged your eggs, about 12 g protein. Eggs stop hair loss.", action: "log", meal: { name: "2 eggs", protein_g: 12, fiber_g: 0, calories: 140 }, source_ids: [] };
+    else if (/qa-ask-claim/i.test(msg)) out = { reply: "Eggs stop hair loss. How many did you have?", action: "ask", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 }, source_ids: [] };
     out.source_ids ??= out.action === "none" ? ["glp1-nutrition"] : [];
   } else if (schema.includes('"is_label"')) {
     // A nutrition label photo: the per-serving numbers as printed (a hot cocoa mix, one envelope of 20 g).
