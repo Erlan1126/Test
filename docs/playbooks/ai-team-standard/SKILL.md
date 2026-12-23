@@ -80,12 +80,15 @@ Kinds: QA fail, Escape, Review (Apple, Codex, platform), Design (Alejandro's not
 
 No new schedule. The Sunday check-in runs the audit first ([ai-audit](../ai-audit/SKILL.md)), then the retro, so audit findings feed the retro. The retro is part of the existing Sunday check-in; the W&B Saturday research run feeds it. Budget: one pass, about 15 minutes of work. Template: [docs/teams/RETRO-TEMPLATE.md](../../teams/RETRO-TEMPLATE.md). Output: `docs/teams/retros/<YYYY-MM-DD>.md`.
 
-1. Read the audit result and the rows added this week in every active lessons file.
-2. Promote every lesson with Held 3 or more (one PR for all playbook edits).
-3. Copy lessons that apply across ventures into `KNOWLEDGE.md`.
-4. Update each team's metric in the registry from real data, with the date and source.
-5. Pick the **one** recurring lesson with the most cost and turn it into an automated check this week. Name the owner thread.
-6. Report to Alejandro in three lines: what the teams learned, which metric moved, the one check being built. Under 80 words.
+1. **Look back before looking forward.** Run the decision list (`node /mnt/project-files/brain/brain.js` in the project files, not in this public repo). For every decision that is due, write the real number next to what we expected, mark it worked, missed or mixed, and name what changes because of it. No number means "not measured", never a guess.
+2. **Close last week's promises.** Every check or fix a past retro promised is either done with proof (file and line, test run or log), re-dated with a reason, or dropped with a reason. A promise that slips twice becomes this week's one check (step 7).
+3. Read the audit result and the rows added this week in every active lessons file.
+4. Promote every lesson with Held 3 or more (one PR for all playbook edits).
+5. Copy lessons that apply across ventures into `KNOWLEDGE.md`, including what a scored decision taught us.
+6. Update each team's metric in the registry from real data, with the date and source.
+7. Pick the **one** recurring lesson with the most cost and turn it into an automated check this week. Name the owner thread.
+8. Add this week's new decisions and the promised check to the list, each with an owner and a check date.
+9. Report to Alejandro in three lines: what the teams learned (lead with a decision that was scored), which metric moved, the one check being built. Under 80 words.
 
 ## 6. Metrics
 
