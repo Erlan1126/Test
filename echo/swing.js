@@ -175,7 +175,7 @@ function swingGen(R, toX) {
       if (ax > 120 && r() < 0.07) { const kinds = Object.keys(RUNNER_POWERS).filter(k => !(R.stageLen && k === "comet")); const kind = kinds[Math.floor(r() * kinds.length)]; if (stageTeaches(R, "powers")) R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 12, kind }); }
       else if (!R.attract && !R.tut && !R.free && !R.letterOut && ax > 160 && r() < 0.06 && stageTeaches(R, "letters")) { const h = huntState(); if (h.got.length < HUNT.length) { R.ups.push({ x: (p.x + a.x) / 2, y: (p.y + a.y) / 2 - 11, kind: "letter", ch: HUNT[h.got.length] }); R.letterOut = true; } }
       // Drones patrol between some anchors later on.
-      if ((R.stageLen ? hard > 0.1 && ax > 70 : ax > 260) && r() < (0.06 + hard * 0.12) * (R.stageInfo && R.stageInfo.boss ? 0.5 : 1) && stageTeaches(R, "drones")) R.haz.push({ kind: "drone", x: (p.x + a.x) / 2 + (r() - 0.5) * 3, y0: (p.y + a.y) / 2 - 6 - r() * 6, amp: 2.5 + r() * 3, ph: r() * 6 });
+      if ((R.stageLen ? hard > 0.1 && ax > 70 : ax > 260) && r() < (0.06 + hard * 0.12) * (R.stageInfo && (R.stageInfo.boss || R.stageInfo.n === 18) ? 0.5 : 1) && stageTeaches(R, "drones")) R.haz.push({ kind: "drone", x: (p.x + a.x) / 2 + (r() - 0.5) * 3, y0: (p.y + a.y) / 2 - 6 - r() * 6, amp: 2.5 + r() * 3, ph: r() * 6 });
     }
     // One building (or a tree in the park), never so tall that it blocks the anchors.
     const gap = (th.water ? 6 : 3) + r() * (th.water ? 10 : 7) + (r() < 0.12 ? 8 : 0), w = 9 + r() * 10, x0 = R.genX + gap, x1 = x0 + w;
@@ -408,8 +408,9 @@ function runnerUpdate(dt) {
     if (R.teth) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // The line has to reach the lantern before it holds her. Then it takes her weight with a little stretch, and is firm.
+      // (Slack line starts the stretch over, so it never goes tight with a snap.)
       if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); } }
-      else if ((R.catchT += h) < 0.22) { if (d > R.L) { const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, f = ((d - R.L) * 260 + Math.max(0, rv) * 16) * h; R.vx -= ux * f; R.vy -= uy * f; } if (R.catchT + h >= 0.22) R.L = Math.max(R.L, Math.hypot(R.px - a.x, R.py - a.y)); }
+      else if ((R.catchT = d < R.L - 0.3 ? 0 : R.catchT + h) < 0.22) { if (d > R.L) { const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, f = ((d - R.L) * 260 + Math.max(0, rv) * 16) * h; R.vx -= ux * f; R.vy -= uy * f; } if (R.catchT + h >= 0.22) R.L = Math.max(R.L, Math.hypot(R.px - a.x, R.py - a.y)); }
       else if (d > R.L) { R.px = a.x + dx / d * R.L; R.py = a.y + dy / d * R.L; const rv = (R.vx * dx + R.vy * dy) / d; if (rv > 0) { R.vx -= rv * dx / d; R.vy -= rv * dy / d; } }
     }
     { const top = SWING.PACE + SWING.STEP * (R.pace || 0), v = Math.hypot(R.vx, R.vy); if (v > top && !(R.od > 0) && !R.attract) { const k = 1 - Math.min(0.5, SWING.FADE * h * (v - top) / v); R.vx *= k; R.vy *= k; } }

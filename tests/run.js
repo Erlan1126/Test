@@ -640,22 +640,23 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     const feel = await page.evaluate(() => {
       const raf = window.requestAnimationFrame, rnd = Math.random, gent = save.settings.gentle; window.requestAnimationFrame = () => 0; save.settings.gentle = false; runSave().tutDone = true; stageSave().unlocked = 60; stageSave().fails = {};
       let seed = 7; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      const out = { tow: 0, freeze: 0, rows: [] };
+      const out = { tow: 0, freeze: 0, snaps: 0, grabs: 0, rows: [] };
       const play = (n, how) => { run = null; startStage(n); clearTimeout(run.cardTO); const R = run; let t = 0, wait = 0, on = true, f = 0, grabs = R.grabs || 0;
         for (; f < 60 * 90 && !R.cleared && !R.over && !R.failed; f++) {
           if (how === "timed") { if (R.teth) { const a = Math.atan2(R.vy, R.vx) * 180 / Math.PI; if ((R.px > R.teth.x && R.vx > 2 && a >= 38) || (R.px > R.teth.x + 1 && R.vx < 1)) { swingHold(false); wait = 0.1; } } else { wait -= 1 / 60; if (R.hold) swingHold(false); if (wait <= 0 && ((R.aimOk && (R.vy < 1 || R.py < 16)) || R.roof)) swingHold(true); } }
           else if ((t += 1 / 60) > (on ? 0.3 : 0.2)) { t = 0; on = !on; swingHold(on); }
           if (R.grabs !== grabs) { grabs = R.grabs; if (R.hitstop > 0 && !R.perfT && !(R.od > 0)) out.freeze++; }
           if (R.hitstop > 0) { R.hitstop -= 1 / 60; continue; }
-          const x = R.px, y = R.py, v0 = Math.hypot(R.vx, R.vy), held = R.teth && !R.roof; runUpdate(1 / 60 * (R.slow || 1));
+          const x = R.px, y = R.py, v0 = Math.hypot(R.vx, R.vy), held = R.teth && !R.roof, vx0 = R.vx, vy0 = R.vy, line = R.teth; runUpdate(1 / 60 * (R.slow || 1)); if (how === "timed" && held && R.teth === line && !R.roof && Math.hypot(R.vx - vx0, R.vy - vy0) > 8) out.snaps++;
           if (held && R.teth && !R.roof && !R.cleared) out.tow = Math.max(out.tow, Math.hypot(R.px - x, R.py - y) * 60 - Math.max(v0, Math.hypot(R.vx, R.vy)));
-        } clearTimeout(R.cardTO); return { won: !!R.cleared, s: f / 60, stars: R.stageStars || 0 }; };
+        } clearTimeout(R.cardTO); if (how === "timed") out.grabs += R.grabs || 0; return { won: !!R.cleared, s: f / 60, stars: R.stageStars || 0 }; };
       for (const n of [1, 4, 8, 12, 18, 30]) out.rows.push([n, play(n, "timed"), play(n, "tapping")]);
       const let1 = ang => { run = null; startStage(6); const R = run, v = 22; R.teth = R.anchors[0]; R.hold = true; R.dashes = 0; R.vx = Math.cos(ang) * v; R.vy = Math.sin(ang) * v; swingHold(false); return [Math.hypot(R.vx, R.vy) / v, R.dashes]; };
       out.good = let1(0.66); out.bad = let1(0.05);
       Math.random = rnd; window.requestAnimationFrame = raf; save.settings.gentle = gent; run = null; return out; });
     check("good timing beats quick tapping on every stage tried: faster by a seventh or more, with more stars", feel.rows.every(([, a, b]) => a.won && (!b.won || (b.s > a.s * 1.15 && a.stars > b.stars))), JSON.stringify(feel.rows));
     check("a Perfect speeds you up and gives the push back; a bad release costs speed and gives nothing", feel.good[0] > 1.1 && feel.good[1] === 1 && feel.bad[0] < 0.85 && feel.bad[1] === 0, JSON.stringify([feel.good, feel.bad]));
+    check("the line goes tight with a stretch, not a snap: at most one grab in six jolts her", feel.grabs > 60 && feel.snaps / feel.grabs < 1 / 6, JSON.stringify([feel.snaps, feel.grabs]));
     check("the line never drags you faster than you are really flying, and a grab never freezes the game", feel.tow < 5 && feel.freeze === 0, JSON.stringify([feel.tow, feel.freeze]));
     // Calm mode: hits and the dark take nothing, a lit window is one star without a best time, and it still has to be played.
     const calmT = await page.evaluate(() => { const S = stageSave(), raf = window.requestAnimationFrame, out = { won: [], lost: [] }; window.requestAnimationFrame = () => 0; S.unlocked = 60; runSave().tutDone = true; save.settings.gentle = true;
