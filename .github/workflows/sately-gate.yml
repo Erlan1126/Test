@@ -73,6 +73,14 @@ jobs:
           gh workflow run sately-gate.yml --ref "${GITHUB_REF_NAME}"
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Print what was on screen in each failed test
+        if: failure()
+        working-directory: coach/qa
+        run: |
+          # The page as text at the moment of the failure, so a one-off failure can be explained from the log alone.
+          for f in $(find test-results -name error-context.md 2>/dev/null | head -5); do
+            echo "==== $f"; head -c 6000 "$f"; echo
+          done
       - name: Print screenshot diffs into the log (artifacts can't be opened from the QA container)
         if: failure()
         working-directory: coach/qa
