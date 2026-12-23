@@ -29,8 +29,8 @@ const HERO = (() => {
       // A lantern she can catch: the free hand is already going up to it, and she looks where she is going.
       const r = o.reach || 0; if (r) { const to = o.aim - o.rot, d = clamp(to, -0.62, 0.62), s = Math.sin(p.lean) * SHOULDER, c = -Math.cos(p.lean) * SHOULDER; p.gx = mix(p.gx, s + Math.sin(d) * 24.6, r); p.gy = mix(p.gy, c - Math.cos(d) * 24.6, r); p.look = mix(p.look, clamp((to - 1.5) * 0.45, -0.5, 0.1), r); p.eb = mix(p.eb, -1, r); }
       return p; },
-    // A hard landing goes into a roll: chin in, knees up, the light held close.
-    roll: () => ({ lean: 1.2, look: 0.75, gx: 13, gy: 3, lx: 12, ly: 4, nx: 3.4, ny: 5.4, fx: 1, fy: 6.4, tn: 0.9, tf: 1, eb: 1, seat: 1 }),
+    // A hard landing goes into a roll: down over the front foot, round as a ball (drawBall), and up again off one foot.
+    roll: o => o.up ? { lean: 0.95, look: -0.1, gx: 10, gy: 2, lx: 17, ly: -7, nx: 11, ny: 23, fx: -13, fy: 20.5, tn: 0, tf: 1, dy: 11, eb: 1 } : { lean: 1.15, look: 0.35, gx: 17, gy: 6, lx: 9, ly: -3, nx: 8, ny: 22.6, fx: -8, fy: 21, tn: 0, tf: 0.9, dy: 10, eb: 1, open: 1 },
     // Standing still on a roof: she shifts her weight, and holds the light up to look for the next lantern.
     stand: o => ({ lean: 0.04 + 0.015 * Math.sin(o.t * 1.7), look: -0.12 + 0.08 * Math.sin(o.t * 0.9), gx: 3 + 0.4 * Math.sin(o.t * 1.7), gy: 7, lx: 18, ly: -20 - 0.5 * Math.sin(o.t * 1.7), nx: 4, ny: 23.2, fx: -3.6, fy: 23.2, dy: 0.25 * Math.sin(o.t * 1.7), eb: 0.6 }),
     run: o => { if (o.vx < 6) { const k = ease(o.vx / 6); if (k < 0.02) return WANT.stand(o); return lerp(WANT.stand(o), WANT.run({ ...o, vx: 9 }), k); }
@@ -56,14 +56,14 @@ const HERO = (() => {
   // o: { mode, t, vx, vy (metres a second, up is plus), rot, angle, reel, calm }
   function step(S, dt, o) {
     dt = clamp(dt, 0, 0.05); S.t += dt; S.air = o.mode === "fly" ? (S.air || 0) + dt : 0; const vx = o.vx || 0, vy = o.vy || 0, rot = o.rot || 0; S.ph += dt * clamp(vx * 1.05, 5, 16.5);
-    const want = { ...base, ...WANT[o.mode]({ t: o.t || 0, vx: Math.abs(vx), vy, angle: o.angle || 0, rot, reel: o.reel, ph: S.ph, air: S.air, calm: o.calm, fling: ease(S.fl || 0) * clamp(Math.hypot(vx, vy) / 24, 0.4, 1), reach: S.re, aim: o.aim || 0 }) };
+    const want = { ...base, ...WANT[o.mode]({ t: o.t || 0, vx: Math.abs(vx), vy, angle: o.angle || 0, rot, reel: o.reel, ph: S.ph, air: S.air, calm: o.calm, up: o.up, fling: ease(S.fl || 0) * clamp(Math.hypot(vx, vy) / 24, 0.4, 1), reach: S.re, aim: o.aim || 0 }) };
     // A near miss: she pulls in, knees up and the light against her, then opens out again.
     const fl = o.calm ? 0 : o.flinch || 0; if (fl && o.mode !== "run") { want.ny = mix(want.ny, 7, fl); want.fy = mix(want.fy, 9, fl); want.nx = mix(want.nx, 7, fl); want.fx = mix(want.fx, 2, fl); want.lean += 0.5 * fl; want.look = mix(want.look, 0.5, fl); want.lx = mix(want.lx, 11, fl); want.ly = mix(want.ly, -5, fl); if (o.mode === "fly") { want.gx = mix(want.gx, 9, fl); want.gy = mix(want.gy, -25, fl); } }
     if (!S.p) { S.p = { ...want, hemF: 0.2, hemB: -0.35, lamp: 0 }; for (const k in S.p) S.v[k] = 0; }
     const landed = (o.mode === "run" || o.mode === "roll") && (S.mode === "fly" || S.mode === "swing"); const fall = Math.max(clamp(-(S.vy || 0), 0, 26), clamp(-vy, 0, 26)); if (landed) { S.v.dy = 60 + 9.5 * fall; S.v.lean += 1.6 + fall * 0.12; S.v.lamp += 3 + fall * 0.25; S.v.look += fall * 0.12; } S.vy = vy; if (o.mode === "fly" && S.mode === "swing") S.fl = 1; S.fl = o.mode === "fly" ? Math.max(0, (S.fl || 0) - dt / 0.4) : 0; S.mode = o.mode;
     S.re = o.mode === "fly" ? (S.re || 0) + ((o.near ? 1 : 0) - (S.re || 0)) * Math.min(1, dt * 14) : 0;
     if (o.mode === "swing" && S.was !== "swing") { S.p.gx = mix(S.p.gx, want.gx, 0.9); S.p.gy = mix(S.p.gy, want.gy, 0.9); S.v.gx = S.v.gy = 0; }   // the catch: the arm is up at once, never across her face
-    S.was = o.mode;
+    S.was = o.mode; S.ball = o.ball || null; if (S.ball) { S.p = { ...S.p, ...base, ...WANT.roll({ up: 1 }) }; for (const k in base) S.v[k] = 0; }   // she comes out of the ball already on one foot
     if (o.mode === "swing") { S.p.open = 0; S.v.open = 0; }   // a hand on the line is a closed hand, from the first moment
     // The air: gravity and the wind of moving, as seen from the tilted body.
     const wx = -vx * 0.05, wy = 1 + vy * 0.03, an = Math.atan2(wx, Math.max(0.12, wy)), air = an + rot, gust = o.calm ? 0 : Math.sin(S.t * 2.1) * 0.05 + Math.sin(S.t * 5.3) * 0.02 + Math.sin(S.t * 13) * 0.045 * clamp(Math.hypot(vx, vy) / 20);
@@ -125,10 +125,28 @@ const HERO = (() => {
   const chain = (A, a, len, w, turn) => { const P = [[a[0], a[1], w[0]]]; let [X, Y] = a; A.forEach((an, i) => { X += Math.sin(an + turn) * len; Y += Math.cos(an + turn) * len; P.push([X, Y, w[i + 1]]); }); return P; };
 
   // Where the hand, the neck and the light are on the screen.
-  function place(S, px, py, s, rot = 0, flip = false) { const j = joints(S.p), at = (X, Y) => LOOK.at(px, py, s, rot, [X, Y + S.p.dy], flip), la = S.p.lamp + rot * (flip ? -1 : 1); S.hand = at(j.hn[0], j.hn[1] - 1.4); S.neck = at(j.neck[0] - 1.4, j.neck[1] + 0.4); S.lamp = at(j.hf[0] + 2.1 + Math.sin(la) * 7, j.hf[1] + 1 + Math.cos(la) * 7); return S; }
+  function place(S, px, py, s, rot = 0, flip = false) { if (S.ball) { S.neck = LOOK.at(px, py, s, rot, [-1.6, -9.6], flip); S.hand = LOOK.at(px, py, s, rot, [11, 4], flip); S.lamp = LOOK.at(px, py, s, rot, [4.5, -0.5], flip); return S; } const j = joints(S.p), at = (X, Y) => LOOK.at(px, py, s, rot, [X, Y + S.p.dy], flip), la = S.p.lamp + rot * (flip ? -1 : 1); S.hand = at(j.hn[0], j.hn[1] - 1.4); S.neck = at(j.neck[0] - 1.4, j.neck[1] + 0.4); S.lamp = at(j.hf[0] + 2.1 + Math.sin(la) * 7, j.hf[1] + 1 + Math.cos(la) * 7); return S; }
+
+  // Rolled up small: brow on her knees, boots tight in, the coat round her back and the light held inside. px, py is the
+  // middle of the ball; low(turn) is how far below it she reaches, so that some part of her always touches the roof.
+  const BACK = D("M4.4 -9.8 C1.4 -12.6 -3.6 -12.4 -7.4 -9.2 C-11.6 -5.6 -13 0.6 -11 5.6 C-9.8 8.8 -7.6 11 -4.6 12 C-2.8 12.6 -0.4 12.4 1 11.4 C2.6 10 1.6 7.6 0.8 5.4 C-0.2 2.4 0.4 -1.2 2.2 -3.4 C4 -5.6 5.8 -8 4.4 -9.8 Z"), SKIRT = D("M-10.6 6 C-9.6 9.4 -6.6 12.6 -2.6 13.4 C1.4 14 5.6 12.8 8.2 10.6 C7.4 8.6 6 7.6 4.6 7 C1.6 8.6 -4 8 -10.6 6 Z"), LINING = D("M8.4 10.9 C7.6 8.8 6.2 7.6 4.6 7 C5.2 9 5 11 4 12.9 Z");
+  const EDGE = [[4, -11.4], [-3.4, -11.8], [-9.6, -7.2], [-12.2, 0], [-10.8, 6.4], [-6.4, 11.8], [0, 13.6], [6, 12.8], [13, 13.4], [5, 13.4], [13.6, 6], [14, 0], [13.4, -5], [10.4, -10]], low = a => Math.max(...EDGE.map(p => p[0] * Math.sin(a) + p[1] * Math.cos(a)));
+  function drawBall(x, S, px, py, s, rot, flip) {
+    x.save(); x.translate(px, py); x.rotate(rot); x.scale(flip ? -s : s, s); x.lineJoin = x.lineCap = "round"; LX = 7; LY = 0; const rim = "rgba(240,168,112,.8)", nk = [1.6, -7.8];
+    tube(x, [[-3, 7.6, 3.4], [4, 2.6, 3], [10, -1.6, 2.4], [8, 4.4, 2.1], [5.4, 8.6, 1.6]], "#262a4c", null); boot(x, [5.4, 8.8], 0.1, true);
+    put(x, 4.4, -5.6, 0, lantern);
+    put(x, nk[0], nk[1], 1.72, x => head(x, S), HEAD * 0.96);
+    x.fillStyle = lg(x, 7, 0, -12, 3, [[0, COAT[1]], [0.4, COAT[0]], [1, COAT[2]]]); x.fill(BACK);
+    tube(x, [[-1.6, 8.8, 3.6], [4.6, 3.8, 3.1], [10.8, -0.6, 2.5], [9.2, 5, 2.2], [7.4, 9, 1.7]], lg(x, 12, 0, -4, 14, [[0, "#565880"], [0.5, "#35385c"], [1, "#22264a"]]), rim); boot(x, [7.2, 9.2], 0.16, false);
+    x.fillStyle = "#8c4f48"; x.fill(LINING); x.fillStyle = lg(x, 8, 6, -11, 8, [[0, COAT[1]], [0.4, COAT[0]], [1, COAT[2]]]); x.fill(SKIRT); x.strokeStyle = SEAM; x.lineWidth = 0.4; x.stroke(D("M-10.6 6 C-4 8 1.6 8.6 4.6 7 M-8.8 -7.6 C-5.6 -4.4 -4 0.6 -4.4 6.6 M-2.4 9 C-2.6 10.6 -3 12 -3.8 13"));
+    x.fillStyle = "#8d5a48"; for (const b of [[-3, 7.1], [-6.6, 6.4]]) { x.beginPath(); x.arc(b[0], b[1], 0.5, 0, 7); x.fill(); }
+    tube(x, [[-3.2, -5.4, 3.7], [-0.6, 0.4, 3.1], [2, 3.4, 2.6], [6, 3.8, 2.1], [10, 3.6, 1.5]], lit(x, COAT), null); x.strokeStyle = SEAM; x.lineWidth = 0.36; x.stroke(D("M-6.6 -4.4 C-6 -1.6 -3.6 1.6 -1.2 3.8 C1.4 6 6 6 9.4 5.2 M-0.8 -2.8 C0.6 -0.2 2 0.8 5 1.6")); put(x, 11, 3.5, 1.5, x => { x.fillStyle = SKIN[0]; x.fill(FIST); x.strokeStyle = SKIN[2]; x.lineWidth = 0.22; x.stroke(KNUCKLE); });
+    put(x, nk[0] - 0.4, nk[1] - 0.4, 1.2, x => { x.fillStyle = lg(x, 5, 1, -5, -1, [[0, "#ffdb98"], [0.5, "#f3a04e"], [1, "#cc5f3a"]]); x.beginPath(); x.ellipse(0, 0.4, 4.2, 2.1, 0.1, 0, 7); x.fill(); });
+    x.restore(); return S;
+  }
 
   // rot turns the whole body; flip looks left. o.tail draws her scarf too (the swing view draws its own).
-  function draw(x, S, px, py, s, rot = 0, flip = false, o = {}) {
+  function draw(x, S, px, py, s, rot = 0, flip = false, o = {}) { if (S.ball) return drawBall(x, S, px, py, s, rot, flip);
     const p = S.p, j = joints(p), f = flip ? -1 : 1, down = rot * f; x.save(); x.translate(px, py); x.rotate(rot); x.scale(s * f, s); x.translate(0, p.dy); x.lineJoin = "round";
     const la = p.lamp + down, lampAt = [j.hf[0] + 2.1, j.hf[1] + 1]; LX = lampAt[0] + Math.sin(la) * 7; LY = lampAt[1] + Math.cos(la) * 7; const on = j.on, coat = lit(x, COAT), rim = "rgba(240,168,112,.8)";
     // The coat's hem: where the front and back edges end.
@@ -162,5 +180,5 @@ const HERO = (() => {
   function faded(x, S, px, py, s, rot, flip, o, a) { const m = x.getTransform().a || 1, z = Math.ceil(70 * s * m) * 2; if (!pad) pad = document.createElement("canvas"); if (pad.width < z) pad.width = pad.height = z; const y = pad.getContext("2d"); y.setTransform(1, 0, 0, 1, 0, 0); y.clearRect(0, 0, pad.width, pad.height); y.setTransform(m, 0, 0, m, z / 2 - px * m, z / 2 - py * m); draw(y, S, px, py, s, rot, flip, o); const ga = x.globalAlpha; x.globalAlpha = ga * a; x.drawImage(pad, 0, 0, z, z, px - z / 2 / m, py - z / 2 / m, z / m, z / m); x.globalAlpha = ga; }
   // One still moment, for the icon and the ghost.
   function still(mode, o = {}) { const S = make(), v = { t: 0.6, vx: 12, vy: 4, ...o, mode, calm: true }; for (let i = 0; i < 160; i++) step(S, 0.02, v); S.blinkAt = S.t + 1e9; return S; }
-  return { FOOT, make, step, place, draw, faded, still, joints };
+  return { FOOT, low, make, step, place, draw, faded, still, joints };
 })();

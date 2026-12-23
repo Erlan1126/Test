@@ -453,7 +453,7 @@ function runnerUpdate(dt) {
         if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: b.h, t: 0, k: Math.min(1, -R.vy / 20) };
         if (!R.roof && !R.attract && !R.roofTip && !R.tut && tipOnce("roof")) { R.roofTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 1.6); }
         if (!R.roof && R.vy < -3) { const f = Math.min(1, -R.vy / 26); if (R.vy < -14) R.kick = 0.25 + 0.3 * f; if (!R.attract) { sfx.touch(f); if (f > 0.3) buzz(Math.round(6 + 16 * f)); } }
-        if (!R.roof && R.vy < -13 && R.vx > 10 && !b.pad && !b.tree && b.x1 - R.px > R.vx * 0.5) { R.rollT = 0.5; R.rollNew = true; }   // a hard landing with room ahead: she rolls out of it (a picture only: her speed is the same)
+        if (!R.roof && R.vy < -13 && R.vx > 10 && !b.pad && !b.tree && b.x1 - R.px > R.vx * 0.5) { R.rollT = 0.56; R.rollNew = true; }   // a hard landing with room ahead: she rolls out of it (a picture only: her speed is the same)
         if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, b.h + 0.2);
         R.py = b.h; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; R.dashes = 1;
         if (b.pad) { R.roof = null; R.vy = 24; R.vx = Math.max(R.vx, 14 * go); R.padT = 0.5; b.padHit = R.t; R.bursts.push({ x: R.px, y: b.h, t: 0, c: 0xff5ad2, big: true }); if (!R.attract) { sfx.jump(); buzz(12); if (!R.padMsg) { R.padMsg = true; runBonus("Boing! Neon pad", 0, R.dist + 2, R.x); } } }
