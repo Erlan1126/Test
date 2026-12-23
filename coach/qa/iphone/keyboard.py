@@ -6,6 +6,9 @@ the page through ios_webkit_debug_proxy (where a field or Save is, how much the 
 with real HID touches through idb, the way a finger does. For Weigh in and Edit plan it opens the
 sheet, taps a field so the keyboard comes up, then taps Save where Save is on screen. If the keyboard covered Save,
 that tap lands on a key and the sheet stays open: the check fails. It also fails when the keyboard never came up.
+It then does the same in Coach (the box sits right above the keyboard, typing and Send work, a tap and a drag put the
+keyboard away), and walks every tab and the main sheets: each opens, its close button is really reachable, a finger tap
+closes it, and dragging the dimmed part does not move the page (promises T1 and T2, Dec 20). Paid builds need this run.
 Screenshots go to $OUT and a contact sheet is printed as base64 into the log.
 
 Usage: keyboard.py UDID OUTDIR
@@ -145,6 +148,155 @@ def check(page, name, open_sheet, field_css, save_css, saved):
         print("  ok: Save was above the keyboard and answered the tap", flush=True)
 
 
+def wait(page, expr, secs=8):
+    end = time.time() + secs
+    while time.time() < end:
+        if page.js(expr):
+            return True
+        time.sleep(0.4)
+    return False
+
+
+def centre(page, css):
+    """Bring a control to the middle first: "nearest" can leave it under the tab bar, where the tap would hit a tab."""
+    page.js("document.querySelector(%s)?.scrollIntoView({block: 'center'})" % json.dumps(css))
+    time.sleep(0.6)
+
+
+def keyboard_up(page):
+    for _ in range(12):
+        v = page.js(VIEW)
+        if v["vh"] < v["inner"] - 120:
+            return v
+        time.sleep(0.5)
+    return None
+
+
+def keyboard_gone(page):
+    for _ in range(12):
+        v = page.js(VIEW)
+        if v["vh"] >= v["inner"] - 120:
+            return True
+        time.sleep(0.4)
+    return False
+
+
+def coach(page):
+    """Coach with the real keyboard. It could not be put away at all once (L64), and the box has jumped before."""
+    print("Coach", flush=True)
+    before = len(problems)
+    tap(page, '#tabs [data-tab="coach"]', "Coach tab")
+    tap(page, "#cmsg", "message box")
+    v = keyboard_up(page)
+    shot("coach-1-keyboard")
+    if not v:
+        problems.append("Coach: the on-screen keyboard did not come up, so it was not checked")
+        return
+    time.sleep(0.6)
+    b = page.js("(() => { const r = document.querySelector('.composer').getBoundingClientRect(), vv = visualViewport; return { top: r.top - vv.offsetTop, bottom: r.bottom - vv.offsetTop }; })()")
+    gap = v["vh"] - b["bottom"]
+    print(f"  keyboard up: visible {v['vh']:.0f} of {v['inner']:.0f} pt; box {b['top']:.0f}-{b['bottom']:.0f} pt, {gap:.0f} pt above the keyboard", flush=True)
+    if gap < -1 or b["top"] < 0:
+        problems.append(f"Coach: the message box is under the keyboard ({gap:.0f} pt)")
+    elif gap > 30:
+        problems.append(f"Coach: the message box floats {gap:.0f} pt above the keyboard (8 expected)")
+    idb("ui", "text", "What should I eat")
+    if not wait(page, "document.querySelector('#cmsg').value.includes('should I eat')"):
+        typed = page.js("document.querySelector('#cmsg').value")
+        problems.append(f"Coach: typed text did not reach the box ({typed!r})")
+        return
+    tap(page, "#csend", "Send")
+    # The first message asks for the AI permission.
+    if wait(page, "(() => { const b = [...document.querySelectorAll('#sheet:not([hidden]) button')].find((x) => /allow ai/i.test(x.textContent)); if (b) b.id = 'qa-allow'; return !!b; })()", 4):
+        shot("coach-2-permission")
+        tap(page, "#qa-allow", "Allow AI")
+    if not wait(page, "!!document.querySelector('.chat .bubble.ai') && !document.querySelector('.chat .typing')", 30):
+        shot("coach-3-no-answer")
+        problems.append("Coach: no answer appeared after Send")
+        return
+    time.sleep(1)
+    shot("coach-3-answer")
+    for how in ("tap", "drag"):
+        tap(page, "#cmsg", "message box")
+        v = keyboard_up(page)
+        if not v:
+            problems.append(f"Coach: the keyboard did not come back before the {how}")
+            continue
+        r = page.js("(() => { const b = [...document.querySelectorAll('.chat .bubble')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 90).pop(); return b && { x: b.left + b.width / 2, y: Math.max(b.top, 90) + 8 }; })()")
+        x, y = round(r["x"]), round(min(r["y"], v["vh"] - 120))
+        if how == "tap":
+            idb("ui", "tap", str(x), str(y))
+        else:
+            idb("ui", "swipe", "--duration", "0.4", str(x), str(y), str(x), str(y + 70))
+        if keyboard_gone(page):
+            print(f"  ok: a {how} on the chat put the keyboard away", flush=True)
+        else:
+            shot(f"coach-4-stuck-{how}")
+            problems.append(f"Coach: a {how} on the chat did not put the keyboard away")
+    if len(problems) == before:
+        checked.append("Coach")
+
+
+CLOSE = "#sheet .sheet-bar [data-close], #sheet .panel > [data-close]"
+
+
+def sheet(page, name, *steps):
+    before = len(problems)
+    for css in steps:
+        if css != "#fab-log":
+            centre(page, css)
+        tap(page, css, f"{name}: {css}")
+    if not wait(page, '!document.getElementById("sheet").hidden && !!document.querySelector("#sheet h1")'):
+        problems.append(f"{name}: the sheet did not open")
+        shot(f"sheet-{name.lower().replace(' ', '-')}")
+        return
+    time.sleep(0.8)
+    shot(f"sheet-{name.lower().replace(' ', '-')}")
+    g = page.js("(() => { const p = document.querySelector('#sheet .panel').getBoundingClientRect(); return { top: p.top, y: scrollY, w: innerWidth, room: document.documentElement.scrollHeight - innerHeight - scrollY }; })()")
+    if g["top"] > 60 and g["room"] > 60:  # some of the page shows behind, and it could scroll
+        a, b = round(g["top"] - 8), 24
+        idb("ui", "swipe", "--duration", "0.4", str(round(g["w"] / 2)), str(a), str(round(g["w"] / 2)), str(b))
+        time.sleep(0.8)
+        if abs(page.js("scrollY") - g["y"]) > 1:
+            problems.append(f"{name}: dragging the dimmed part moved the page behind the sheet")
+        else:
+            print("  ok: the page behind stays still", flush=True)
+    r = page.js(RECT % json.dumps(CLOSE))
+    reach = page.js("(() => { const e = document.querySelector(%s); if (!e) return false; const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); })()" % json.dumps(CLOSE))
+    if not r or not reach:
+        problems.append(f"{name}: the close button is missing or covered")
+        page.js('document.querySelector("#sheet [data-close]")?.click()')
+        time.sleep(1)
+        return
+    tap(page, CLOSE, f"{name}: close")
+    if not wait(page, 'document.getElementById("sheet").hidden', 4):
+        problems.append(f"{name}: a tap on the close button did not close it")
+        page.js('document.querySelector("#sheet [data-close]")?.click()')
+        time.sleep(1)
+    if len(problems) == before:
+        checked.append(name)
+
+
+def tabs_and_sheets(page):
+    for tab, name, sheets in (
+        ("progress", "Progress", [("Progress weigh in", "#screen #weigh")]),
+        ("settings", "You", [("Plan", "#screen #plan"), ("Account", "#screen #acct"), ("Help", "#screen #help")]),
+        ("coach", "Coach tab", []),
+        ("today", "Today", [("Log shot", "#screen #shot"), ("Today weigh in", "#screen #weigh"), ("Log a meal", "#fab-log"), ("Search foods", "#fab-log", "#sheet #find")]),
+    ):
+        print(name, flush=True)
+        tap(page, f'#tabs [data-tab="{tab}"]', f"{name} tab")
+        if not wait(page, f"""document.querySelector('#tabs [data-tab="{tab}"]').hasAttribute("aria-current") && document.querySelector("#screen").innerText.trim().length > 20"""):
+            problems.append(f"{name}: a tap on the tab did not open it")
+            shot(f"tab-{tab}")
+            continue
+        time.sleep(1)
+        shot(f"tab-{tab}")
+        checked.append(name)
+        for s in sheets:
+            sheet(page, *s)
+
+
 try:
     page = Page()
     for _ in range(20):
@@ -158,6 +310,8 @@ try:
     # Edit plan (tall form, the field low in the sheet): Save in the bar closes it.
     check(page, "Edit plan", lambda: (tap(page, '#tabs [data-tab="settings"]', "You tab"), tap(page, "#screen #plan", "Edit plan")),
           "#sheet #proteinGoal", "#sheet .sheet-bar .ok, #sheet button[type=submit]", lambda a: not a["sheet"])
+    coach(page)
+    tabs_and_sheets(page)
 except Exception as e:  # noqa: BLE001
     problems.append(f"could not finish: {e}")
     shot("error")
@@ -169,11 +323,12 @@ try:
         ims = [Image.open(os.path.join(OUT, p)).convert("RGB") for p in pics]
         w = 240
         ims = [i.resize((w, round(i.height * w / i.width))) for i in ims]
-        sheet = Image.new("RGB", (w * len(ims) + 8 * (len(ims) - 1), max(i.height for i in ims)), "white")
+        cols, h = 6, max(i.height for i in ims)
+        grid = Image.new("RGB", (cols * (w + 8), ((len(ims) - 1) // cols + 1) * (h + 8)), "white")
         for k, i in enumerate(ims):
-            sheet.paste(i, (k * (w + 8), 0))
+            grid.paste(i, (k % cols * (w + 8), k // cols * (h + 8)))
         sp = os.path.join(OUT, "keyboard-sheet.jpg")
-        sheet.save(sp, quality=70)
+        grid.save(sp, quality=70)
         print("==SHEET keyboard BEGIN==\n" + base64.b64encode(open(sp, "rb").read()).decode() + "\n==SHEET keyboard END==")
         print("pictures: " + ", ".join(pics))
 except Exception as e:  # noqa: BLE001
@@ -183,4 +338,4 @@ print(f"\nkeyboard check: checked {checked}")
 if problems:
     print("FAILED:\n- " + "\n- ".join(problems))
     sys.exit(1)
-print("keyboard check passed: Save stays above the keyboard on Weigh in and Edit plan")
+print("passed: Save stays above the keyboard, Coach works with the real keyboard, every tab and sheet opens and closes by touch")

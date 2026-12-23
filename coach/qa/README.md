@@ -43,6 +43,14 @@ Every TestFlight build costs money, so a build goes out only as a big, researche
 - Before his go, he gets one written list of everything in the batch and is asked what else belongs in it.
 - QA sends PASS for a build only when that list is his pick, the full gate is green on the exact commit, and the real-phone items from the last pass are covered.
 
+## Before any paid iPhone build: the keyboard and sheets check
+
+Start the workflow "Sately keyboard check" by hand on the exact release commit (free macOS runner). It runs the real app
+on an iPhone SE simulator with the real on-screen keyboard: Save on Weigh in and Edit plan, Coach (the message box sits
+right above the keyboard, typing and Send work, a tap and a drag put the keyboard away), then every tab and the main
+sheets, opened and closed by touch. `codemagic.yaml` refuses to build the iPhone app unless the job "Sately iPhone
+keyboard and sheets check" passed on that commit. The pictures are kept with the run.
+
 ## After every TestFlight build: real-phone pass (his rule, Dec 17)
 
 Before Alejandro is told a build is ready, the build gets a pass on a real iPhone. The coordinator

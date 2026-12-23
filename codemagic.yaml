@@ -73,6 +73,8 @@ workflows:
     scripts:
       - name: QA release gate must have passed on this commit (coach/qa)
         script: bash scripts/require-qa-gate.sh
+      - name: The iPhone keyboard, tabs and sheets check must have passed on this commit (free runner)
+        script: bash scripts/require-qa-gate.sh "Sately iPhone keyboard and sheets check" 10
       - name: Install and copy the screens into the iPhone project
         script: |
           npm ci

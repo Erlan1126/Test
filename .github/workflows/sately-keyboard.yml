@@ -1,7 +1,8 @@
 name: Sately keyboard check
 # 1.0.1 audit U8: the real app in the iOS Simulator with the real on-screen keyboard. Taps Save with the keyboard
-# open on Weigh in and Edit plan; fails if the keyboard covers Save. Local server only.
-# Run by QA on a release candidate (dispatch) and on changes to the check itself.
+# open on Weigh in and Edit plan; fails if the keyboard covers Save. Then Coach with the real keyboard, and every tab
+# and main sheet opened and closed by touch. Local server only.
+# QA starts it by hand on the release commit: the paid iPhone build refuses to start without it (codemagic.yaml).
 on:
   workflow_dispatch:
   push:
@@ -14,6 +15,7 @@ permissions:
   contents: read
 jobs:
   keyboard:
+    name: Sately iPhone keyboard and sheets check
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -56,3 +58,6 @@ jobs:
       - name: Logs
         if: failure()
         run: tail -40 "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/stubs.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sately-keyboard-and-sheets, path: keyboard/*.png, if-no-files-found: ignore }
