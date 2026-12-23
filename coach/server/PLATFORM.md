@@ -73,6 +73,14 @@ AI cost today/7/30 days and AI users. Aggregates only. The team dashboard reads 
   shared, refunded) and `pro_unknown_total` are apart (`users.subscription_kind`, lib/subscription.ts `proKind`).
   All four still have full Pro. Before counting, the job re-asks RevenueCat about active people last checked over 5
   hours ago. `trials_total` is every trial ever started, from the app's own event.
+- `payers_logging_7d` is the launch goal: billed now, with a saved meal in the last 7 days.
+- Trials and payers over time come from real store purchases (`users.sub_*`, lib/subscription.ts `storeHistory`), kept
+  from the day this went live. `trial_to_paid_pct` is of trials that are over; `payers_canceled_total` paid once and
+  have auto-renew off; `refund_pct` is refunded people of `paid_ever_total`. People whose plan ended are re-asked once
+  a day for 120 days. `trials_total` (the app's event) can be higher: it includes test purchases.
+- `ai_usd_per_payer_month` is payers' AI cost since they paid (last 30 days), scaled to a full month; empty under 7 paid days.
+- `return_72h_pct`: logged or opened the app 24 to 72 hours after signup. `return_72h_logged_pct` and `d7_logged_pct`
+  count only what people log themselves, not entries read from Apple Health.
 - `first_meal_24h_pct` counts people with a saved meal in their first 24 hours (`meals` table, not the event), of
   `first_meal_24h_people`: signed up in the last 30 days and past their first 24 hours.
 - Apple's review account and `@erlanandco.com` accounts are left out of these. Same numbers in `/api/admin/metrics`.

@@ -19,7 +19,7 @@ export function entitlementActive(subscriber: unknown, now = Date.now()): boolea
 
 /** How someone has Pro. Only for our own numbers (lib/scoreboard.ts): every kind gets the same access. */
 export type ProKind = "paid" | "trial" | "test" | "gift";
-type RcSubscription = { period_type?: string; store?: string; is_sandbox?: boolean; ownership_type?: string; refunded_at?: string | null };
+type RcSubscription = { purchase_date?: string; expires_date?: string | null; unsubscribe_detected_at?: string | null; period_type?: string; store?: string; is_sandbox?: boolean; ownership_type?: string; refunded_at?: string | null };
 type RcSubscriber = { subscriber?: {
   entitlements?: Record<string, { expires_date: string | null; product_identifier?: string; product_plan_identifier?: string | null }>;
   subscriptions?: Record<string, RcSubscription>;
@@ -50,6 +50,29 @@ export function proKind(answer: unknown, now = Date.now()): { kind: ProKind | nu
   return { kind: null, expiresAt };
 }
 
+export type StoreHistory = { trialAt: string | null; paidAt: string | null; canceledAt: string | null; refundedAt: string | null; endsAt: string | null };
+/**
+ * Pure: what the store says about this person's own purchases, active or over. Null when there are none that count
+ * (sandbox, granted and family-shared plans never do). RevenueCat shows only the latest period of each product, so
+ * the first trial and first payment are kept in our table once seen (saveStatus).
+ */
+export function storeHistory(answer: unknown): StoreHistory | null {
+  const subs = Object.values((answer as RcSubscriber)?.subscriber?.subscriptions ?? {})
+    .filter((s) => s && !s.is_sandbox && !["test_store", "promotional"].includes(s.store ?? "") && s.ownership_type !== "FAMILY_SHARED");
+  if (!subs.length) return null;
+  const at = (d?: string | null) => (d ? Date.parse(d) : 0);
+  const first = (types: string[]) => subs.filter((s) => types.includes(s.period_type ?? "") && s.purchase_date)
+    .sort((a, b) => at(a.purchase_date) - at(b.purchase_date))[0]?.purchase_date ?? null;
+  // Someone who moved from monthly to yearly has both: only the plan that runs longest says if they cancelled.
+  const latest = subs.reduce((a, b) => (at(b.expires_date) > at(a.expires_date) ? b : a));
+  return {
+    trialAt: first(["trial"]), paidAt: first(["normal", "intro", "prepaid"]),
+    canceledAt: latest.unsubscribe_detected_at ?? null,
+    refundedAt: subs.map((s) => s.refunded_at ?? null).sort((a, b) => at(b) - at(a))[0],
+    endsAt: latest.expires_date ?? null,
+  };
+}
+
 async function fetchSubscriber(userId: string): Promise<unknown> {
   // REVENUECAT_API_URL is only set by the QA gate (coach/qa), which points it at a local stand-in.
   const base = process.env.REVENUECAT_API_URL || "https://api.revenuecat.com";
@@ -62,11 +85,26 @@ async function fetchSubscriber(userId: string): Promise<unknown> {
   return res.json();
 }
 
-async function saveStatus(userId: string, answer: unknown): Promise<boolean> {
+/** Whose status the scheduled refresh asks about again. Also checked when its answer is saved, see saveStatus. */
+const DUE = `not review_access and (
+  (subscription_status = 'active' and (subscription_checked_at is null or subscription_checked_at < now() - interval '5 hours'))
+  or (subscription_status <> 'active' and sub_ends_at > now() - interval '120 days' and subscription_checked_at < now() - interval '20 hours'))`;
+
+/**
+ * `onlyIfDue` is for the scheduled refresh: when the person bought or opened the app while its question was on the
+ * way, a newer answer is already saved, and this older one must not switch their Pro off.
+ */
+async function saveStatus(userId: string, answer: unknown, onlyIfDue = false): Promise<boolean> {
   const active = entitlementActive(answer);
   const { kind, expiresAt } = proKind(answer);
-  await q(`update users set subscription_status = $2, subscription_kind = $3, subscription_expires_at = $4, subscription_checked_at = now() where id = $1`,
-    [userId, active ? "active" : "none", kind, expiresAt]);
+  const saved = await q(`update users set subscription_status = $2, subscription_kind = $3, subscription_expires_at = $4, subscription_checked_at = now()
+                          where id = $1${onlyIfDue ? ` and ${DUE}` : ""} returning id`, [userId, active ? "active" : "none", kind, expiresAt]);
+  if (!saved.length) return active;
+  try { // our own numbers must never get in the way of someone's Pro
+    const h = storeHistory(answer);
+    if (h) await q(`update users set sub_trial_at = coalesce(sub_trial_at, $2), sub_paid_at = coalesce(sub_paid_at, $3), sub_canceled_at = $4,
+                    sub_refunded_at = coalesce($5, sub_refunded_at), sub_ends_at = $6 where id = $1`, [userId, h.trialAt, h.paidAt, h.canceledAt, h.refundedAt, h.endsAt]);
+  } catch (e) { console.error("store history", e); }
   return active;
 }
 
@@ -74,17 +112,17 @@ async function saveStatus(userId: string, answer: unknown): Promise<boolean> {
  * The status is otherwise only refreshed when someone opens the app, so a trial that ended or turned into a paid
  * plan would keep its old label. Runs before the scoreboard counts: re-asks about people marked active whose
  * status is over 5 hours old, oldest first. Whoever is left over is picked up by the next run.
+ * People whose trial or plan ended are asked about once a day for 120 days: a late payment or a refund can still come.
  */
 export async function refreshActiveSubscriptions(limit = 200, budgetMs = 40_000): Promise<{ checked: number; failed: number }> {
   const out = { checked: 0, failed: 0 };
   if (!subscriptionsEnabled()) return out;
   const due = await q<{ id: string }>(
-    `select id from users where subscription_status = 'active' and not review_access
-        and (subscription_checked_at is null or subscription_checked_at < now() - interval '5 hours')
-      order by subscription_checked_at nulls first limit $1`, [limit]);
+    `select id from users where ${DUE}
+      order by (subscription_status = 'active') desc, subscription_checked_at nulls first limit $1`, [limit]);
   const stopAt = Date.now() + budgetMs;
   for (let i = 0; i < due.length && Date.now() < stopAt; i += 10) {
-    const done = await Promise.allSettled(due.slice(i, i + 10).map((u) => fetchSubscriber(u.id).then((a) => saveStatus(u.id, a))));
+    const done = await Promise.allSettled(due.slice(i, i + 10).map((u) => fetchSubscriber(u.id).then((a) => saveStatus(u.id, a, true))));
     for (const r of done) if (r.status === "fulfilled") out.checked++; else { out.failed++; console.error(r.reason); }
   }
   return out;
