@@ -106,14 +106,14 @@
   .pw { flex: none; width: 58px; height: 58px; } .pw-glass { fill: #0a1628; } .pw.lit .pw-glass { fill: #ffcf8a; } .pw-bar { stroke: #264668; stroke-width: 1.4; } .pw-frame { fill: none; stroke: #264668; stroke-width: 2; } .pw.lit .pw-bar, .pw.lit .pw-frame { stroke: #6d4550; }
   #shopList li.district { display: block; padding: 18px 0 0; border: 0; } #shopList li.shut { opacity: 0.45; } .dist-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; } .dist-head b { font-size: 20px; font-weight: 400; color: var(--cream); } .dist-head span { font-size: 15px; color: var(--mut); } .dist-head .out-badge { font-size: 15px; }
   .skyline { display: flex; align-items: flex-end; gap: 3px; height: 104px; border-bottom: 1px solid var(--line); }
-  .bld { position: relative; flex: 1; min-width: 0; background: linear-gradient(#1b3557, #12253f); transition: background 0.3s; } .bld i { position: absolute; left: 50%; width: 7px; height: 10px; margin-left: -3.5px; top: 9px; background: #0a1628; } .bld i:nth-child(2) { top: 25px; opacity: 0.6; }
+  .bld { position: relative; flex: 1; min-width: 0; background: linear-gradient(#1b3557, #12253f); transition: background 0.3s; } .bld i { position: absolute; left: 50%; width: 7px; height: 10px; margin-left: -3.5px; top: 9px; background: #0a1628; } .bld i:nth-child(2) { top: 25px; opacity: 0.6; } .bld.low i:nth-child(2) { display: none; }
   .bld small { position: absolute; left: 0; right: 0; bottom: 4px; margin: 0; text-align: center; font-size: 12px; color: rgba(214, 226, 238, 0.72); } .bld.lit { background: linear-gradient(#8d4b52, #5a3048); } .bld.lit i { background: #ffd592; } .bld.lit small { color: #ffe3b8; }
   .bld.next i:first-child { box-shadow: 0 0 0 1.2px #ffdca0; } .bld.sel { box-shadow: inset 0 0 0 2px var(--lamp); } .bld.lock { opacity: 0.5; } .bld.fresh { animation: freshBld 1.4s ease-out 2; } @keyframes freshBld { 40% { filter: brightness(1.5); } }
 
   /* Settings */
   #settingsScreen { background: rgb(10, 20, 41); justify-content: center; }
   .panel { width: min(560px, 100%); display: flex; flex-direction: column; padding: calc(max(var(--top), 26px) + 14px) var(--side) calc(18px + var(--bottom)); } .panel h2 { font-size: 34px; font-weight: 300; color: var(--cream); }
-  .scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 10px calc(-1 * var(--side)) 16px; padding: 0 var(--side); overscroll-behavior: contain; touch-action: pan-y; }
+  .scroll { -webkit-mask-image: linear-gradient(#000 calc(100% - 36px), transparent); mask-image: linear-gradient(#000 calc(100% - 36px), transparent); flex: 1; min-height: 0; overflow-y: auto; margin: 10px calc(-1 * var(--side)) 16px; padding: 0 var(--side); overscroll-behavior: contain; touch-action: pan-y; }
   .set-group { padding: 18px 0 4px; } .set-group h3 { margin-bottom: 4px; font-size: 20px; color: var(--cream); }
   .set { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 17px; } .set small, .backup small { display: block; margin-top: 1px; font-size: 15px; line-height: 1.35; color: var(--mut); }
   .set input[type=range] { width: 48%; height: 44px; accent-color: var(--amber); }
@@ -128,7 +128,7 @@
   /* The opening, a new district, and the dawn: pictures with a few words. */
   .film { position: fixed; inset: 0; z-index: 60; background: var(--night); overflow: hidden; animation: fadeIn 0.5s ease both; } .film .copy .big { font-size: 30px; line-height: 1.2; min-height: 2.4em; display: flex; flex-direction: column; justify-content: flex-end; transition: opacity 0.4s; } .film .out { opacity: 0; } .film .copy { min-height: 150px; }
   .film .slot { min-height: 76px; } .film .primary { animation: rise 0.6s ease both; }
-  .fn-credits { position: absolute; left: var(--side); right: var(--side); top: 100%; max-width: 440px; text-align: left; } .fn-credits.roll { animation: roll 80s linear forwards; } @keyframes roll { to { transform: translateY(calc(-100% - 100vh)); } } .fn-credits h3 { margin: 40px 0 24px; font-size: 26px; font-weight: 300; } .fn-credits p { margin-bottom: 18px; color: #2a1830; } .fn-credits h3 { color: #2a1830; } .fn-credits b { display: block; font-size: 18px; font-weight: 500; } .fn-credits span { font-size: 16px; }
+  .fn-roll { position: absolute; left: var(--side); right: var(--side); top: 0; bottom: calc(var(--foot) + 84px); overflow: hidden; -webkit-mask-image: linear-gradient(transparent 60px, #000 150px, #000 calc(100% - 70px), transparent); mask-image: linear-gradient(transparent 60px, #000 150px, #000 calc(100% - 70px), transparent); pointer-events: none; } .fn-credits { position: absolute; left: 0; right: 0; top: 100%; max-width: 440px; text-align: left; } .fn-credits.roll { animation: roll 80s linear forwards; } @keyframes roll { to { transform: translateY(calc(-100% - 100vh)); } } .fn-credits h3 { margin: 40px 0 24px; font-size: 26px; font-weight: 300; } .fn-credits p { margin-bottom: 18px; color: #2a1830; } .fn-credits h3 { color: #2a1830; } .fn-credits b { display: block; font-size: 18px; font-weight: 500; } .fn-credits span { font-size: 16px; }
 
   /* Short messages */
   #toasts { position: fixed; top: calc(max(var(--top), 20px) + 10px); left: 16px; right: 16px; z-index: 70; display: flex; flex-direction: column; align-items: center; pointer-events: none; } .toast { max-width: 440px; padding: 12px 20px; border-radius: 22px; background: rgba(8, 18, 38, 0.95); border: 1px solid var(--line); font-size: 16px; line-height: 1.35; animation: toast 2.6s ease forwards; } .toast b { font-weight: 500; color: var(--lamp); } @keyframes toast { 0% { opacity: 0; transform: translateY(-8px); } 10%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
@@ -153,7 +153,7 @@
 
 <div class="film" id="finale" hidden>
   <canvas class="fill" id="finaleCanvas" aria-hidden="true"></canvas>
-  <div class="fn-credits" id="fnCredits"></div>
+  <div class="fn-roll"><div class="fn-credits" id="fnCredits"></div></div>
   <div class="bar"><button class="link" id="fnSkip">Skip</button></div>
   <div class="copy"><p class="big" id="fnCap"></p><div class="slot"><button class="primary" id="fnGo" hidden>Back to the city</button></div></div>
 </div>

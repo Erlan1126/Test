@@ -321,7 +321,7 @@ function runDraw(ctx, W, H) {
     if (R.perfT > 0 && !calmFx) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); ctx.strokeStyle = `rgba(255,214,150,${0.8 * (1 - k) * (1 - k)})`; ctx.lineWidth = 2.2 * (1 - k) + 0.4; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.06 + k * 0.24), 0, 7); ctx.stroke(); }
     if (R.od > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, "rgba(255,176,96,0)"); g.addColorStop(1, `rgba(255,176,96,${0.1 + (calmFx ? 0 : 0.03 * Math.sin(R.t * 5))})`); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = "source-over"; }
     if (R.scrDark != null && R.scrDark > -W * 0.6) { const k = Math.max(0, Math.min(1, (R.scrDark + W * 0.6) / (W * 0.8))), g = ctx.createLinearGradient(0, 0, W * (0.15 + 0.35 * k), 0); g.addColorStop(0, `rgba(4,9,22,${0.85 * k})`); g.addColorStop(1, "rgba(4,9,22,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    const a = R.scrAim;
+    const a = R.cleared ? null : R.scrAim;
     if (a && (a[0] < 16 || a[0] > W - 16 || a[1] < 16 || a[1] > H - 16)) {
       const cx = Math.max(22, Math.min(W - 22, a[0])), cy = Math.max(70, Math.min(H - 90, a[1])), ang = Math.atan2(a[1] - cy, a[0] - cx) || -Math.PI / 4;
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(R.t * 8); ctx.fillStyle = "#FFF3DE";
@@ -363,11 +363,10 @@ function runLoop(now) {
     if (run.hitstop > 0 && !run.paused) run.hitstop -= dt; else if (!run.paused) runUpdate(dt * (run.slow || 1) * (run.attract ? 1 : save.settings.speed || 1));
     const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
     // While paused, the picture stands still: draw it once, then rest (saves battery and heat).
-    if (run && (!run.paused || !run.drawnPaused)) { runDraw(ctx, W, H); run.drawnPaused = run.paused; }
+    const covered = !$("stageCard").hidden; run && (run.coverT = covered ? (run.coverT || 0) + dt : 0);
+    if (run && run.coverT < 1 && (!run.paused || !run.drawnPaused)) { runDraw(ctx, W, H); run.drawnPaused = run.paused; }
   } catch (e) { diag.report(e, "caught"); }
   if (!run) { runLoop.on = false; return; }
-  // The best moment of the run, kept as a picture to share.
-  if (run && run.wantShot) { run.wantShot = false; try { run.moment = c.toDataURL("image/jpeg", 0.72); } catch (e) {} run.shotAt = run.t; }
   requestAnimationFrame(runLoop);
 }
 
@@ -414,10 +413,10 @@ function runPauseInfo() {
   if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the ringed light. Stay on to reel in. Tap again to fly." : "Hold to grab the ringed light. Keep holding to reel in. Let go to fly.";
   if (!R || !R.stageInfo) { who.textContent = ""; ul.innerHTML = ""; return; }
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
-  who.textContent = `${stageWaiting(R.stageInfo.n)}. You’re ${pct}% of the way.`;
+  who.textContent = `${stageWaiting(R.stageInfo.n)}.`;
   const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}${now.length > 8 ? " long" : ""}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
   ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Catch 40% of the sparks", `${Math.round(share * 100)}%`, share >= 0.4) +
-    g("★★★", `70% of them, no hits, under ${par.toFixed(1)}\u00a0s`, `${Math.round(share * 100)}%, ${R.hitsTaken || 0}\u00a0hit${R.hitsTaken === 1 ? "" : "s"}, ${(R.stageT || 0).toFixed(1)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
+    g("★★★", `Catch 70%, unhurt, in ${Math.floor(par)} seconds`, R.hitsTaken ? "Hurt" : `${Math.floor(R.stageT || 0)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
 }
 document.getElementById("runPauseBtn").addEventListener("click", e => { e.stopPropagation(); if (!run || run.over || run.paused || run.cleared || !$("runContinue").hidden) return; run.paused = true; runPauseInfo(); $("runPause").hidden = false; musicStop(); });
 document.getElementById("runResume").addEventListener("click", () => { run.paused = false; run.hold = false; run.grabBuf = 0; run.last = 0; $("runPause").hidden = true; musicStart(4242, 2); });
@@ -440,12 +439,12 @@ document.getElementById("runShopList").addEventListener("click", e => {
 let titleRaf = 0;
 function startTitle() { if (!titleRaf) titleRaf = requestAnimationFrame(titleLoop); }
 function titleLoop(now) {
-  titleRaf = 0; if (screen !== "title") return;
+  titleRaf = 0; if (screen !== "title") { SCENES.rest($("titleCanvas")); return; }
   const c = $("titleCanvas"), d = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight, n = stageNext(), lit = homesLit();
-  if (W && H && $("opening").hidden && $("sheet").hidden) {   // (rests while something covers it)
+  if (W && H && ["opening", "sheet", "chapIntro", "finale"].every(i => $(i).hidden)) {   // (rests while something covers it)
     const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
-    try { SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N }); } catch (e) { diag.report(e, "caught"); return; }
+    try { SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N }); } catch (e) { diag.report(e, "caught"); }
   }
   titleRaf = requestAnimationFrame(titleLoop);
 }

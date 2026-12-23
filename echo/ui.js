@@ -67,7 +67,7 @@ function renderTitle() {
   if (stageRace && !stageRace.done) { $("playLabel").textContent = "Race your friend"; $("heroLine").textContent = `Your friend took ${stageRace.time.toFixed(1)} seconds.`; }
   else if (challengeFrom) { $("playLabel").textContent = "Swing their street"; $("heroLine").textContent = `Your friend scored ${challengeFrom.score.toLocaleString()}.`; }
   // The daily gift waits on the Today tab (its dot); nothing pops up over Play.
-  $("stagesBtn").hidden = !homesLit(); startTitle();
+  $("stagesBtn").hidden = !homesLit() && !endlessOpen() && stageSave().unlocked < 2; startTitle();
 }
 
 const tap = (id, fn) => $(id).addEventListener("click", e => { e.stopPropagation(); audio(); fn(e); });
@@ -77,7 +77,9 @@ function playNow(opts = {}) {
   $("titleScreen").classList.add("launch");
   setTimeout(() => startRun(opts), 230);
 }
-tap("playBtn", () => { if (stageRace && !stageRace.done) { stageRace.done = true; $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageRace.n, { race: stageRace }); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); return; } if (!save.opening && !(stageSave().best[1] && stageSave().best[1].stars)) { playOpening(() => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(1), 200); }); return; } $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageNext()); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); });
+tap("playBtn", () => { if (stageRace && !stageRace.done) { stageRace.done = true; $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageRace.n, { race: stageRace }); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); return; }
+  if (challengeFrom) { playNow({ challenge: challengeFrom }); return; }
+  if (!save.opening && !(stageSave().best[1] && stageSave().best[1].stars)) { playOpening(() => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(1), 200); }); return; } $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageNext()); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); });
 tap("stagesBtn", () => openSheet("stages"));
 tap("dailyRunBtn", () => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(0), 200); });
 // The Night shift (endless) opens once Downtown is finished: the story comes first.

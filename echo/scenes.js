@@ -46,7 +46,7 @@ const SCENES = (() => {
   }
 
   // ---------- Copy ----------
-  const tie = w => w.replace(/ /g, "\u00a0"), own = who => tie(who) + (/s$/.test(who) ? "’" : "’s");
+  const tie = w => w.replace(/ /g, "\u00a0"), own = who => tie(who) + "’s";
   // "Mara’s window is dark." / "The twins are still in the dark."
   const dark = (n, still) => { const who = stagePerson(n)[0]; return isGroup(who) ? `${stageWaiting(n).replace(/ waiting$/, "")} ${still ? "still " : ""}in the dark.` : `${own(who)} window is ${still ? "still " : ""}dark.`; };
   const them = n => { const [who, line] = stagePerson(n), a = /\b(she|her)\b/i.exec(line), b = /\b(he|his|him)\b/i.exec(line); return isGroup(who) ? "them" : a && (!b || a.index < b.index) ? "her" : b ? "him" : "them"; };
@@ -55,14 +55,15 @@ const SCENES = (() => {
   const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"], count = k => `${NUM[k] || k} lantern${k === 1 ? "" : "s"}, one night`;
 
   // A scene is three layers: the painting, what moves, and the shade the words sit on.
-  let shot = null;
-  function scene(key, make) { if (!shot || shot.key !== key) { shot = make(); shot.key = key; } return shot; }
+  // Each canvas keeps its own painted scene, so two on screen never repaint each other; it is let go when that canvas rests.
+  const shots = new WeakMap(), rest = c => { if (shots.delete(c)) c.width = c.height = 0; };
+  function scene(c, key, make) { let shot = shots.get(c); if (!shot || shot.key !== key) { shot = make(); shot.key = key; shots.set(c, shot); } return shot; }
   const put = (x, c, w) => x.drawImage(c, 0, 0, w, REF);
   const flutter = (t, calm) => (i, a) => calm ? 0 : Math.sin(t * 2.6 - i * 1.15) * a + Math.sin(t * 1.1 + i) * a * 0.4;
 
   // ---------- Home: a rooftop, the last light, and one dark window ----------
   // lit is how much of the city you have relit (0 to 1): it turns warm from the left.
-  const RY = 560, WIN = [262, 486];
+  const RY = 560, WIN = [287, 490];
   function homeSet(w, d, lit, q) {
     const o = { clear: [190, 70, 200] }, dy = [20, 10, 60], [near, x] = layer(w, q), cold = L.still(w, false, d, q, dy, [0, 1, 2], o), warm = L.still(w, true, d, q, dy, [0, 1, 2], o);
     x.fillStyle = "#081429"; x.fillRect(0, RY, 238, REF); x.fillRect(-4, RY - 5, 250, 8); L.tank(x, 46, RY - 5, 2.1);
@@ -75,7 +76,7 @@ const SCENES = (() => {
   }
   // o: { t, calm, d, lit, seam, me, glint } (me and glint fade the figure and the window in, for the opening)
   function drawHome(x, W, H, o) {
-    const { k, w } = fit(W, H), q = Math.min(2, (x.getTransform().a || 1) * k * 1.0), d = o.d || 0, S = scene(["home", Math.round(w), d, q.toFixed(2)].join(), () => homeSet(w, d, 0, q)), t = o.t || 0, f = flutter(t, o.calm), me = o.me ?? 1;
+    const { k, w } = fit(W, H), q = Math.min(2, (x.getTransform().a || 1) * k * 1.0), d = o.d || 0, S = scene(x.canvas, ["home", Math.round(w), d, q.toFixed(2)].join(), () => homeSet(w, d, 0, q)), t = o.t || 0, f = flutter(t, o.calm), me = o.me ?? 1;
     x.save(); x.scale(k, k); const seam = o.seam ?? (o.lit > 0 ? (o.lit >= 1 ? w + 200 : w * o.lit) : -200), sk = seam <= -150 ? "cold" : seam >= w + 150 ? "warm" : seam.toFixed(1);
     // A still seam is composed once; only the opening moves it.
     if (o.seam != null) seamed(x, w, S.cold, S.warm, seam, q, S); else { if (S.sk !== sk) { S.sk = sk; S.back = layer(w, q); seamed(S.back[1], w, S.cold, S.warm, seam, q, S); } put(x, S.back[0], w); }
@@ -83,7 +84,7 @@ const SCENES = (() => {
     put(x, S.near, w);
     if (me > 0) {
       shine(x, fx, fy - 14, 72, "255,214,150", 0.55 * me * br); x.save(); x.globalAlpha = me; x.globalCompositeOperation = "screen"; x.fillStyle = lg(x, 60, 0, 246, 0, [[0, "rgba(255,170,90,0)"], [1, "rgba(255,190,110,.75)"]]); x.fillRect(60, RY - 5, 186, 1.6); x.restore();
-      x.globalAlpha = me; L.scarf(x, [[213, RY - 35], [197, RY - 38 + f(1, 1.5)], [179, RY - 33 + f(2, 3)], [161, RY - 35 + f(3, 5)], [141, RY - 30 + f(4, 7)]], 3.2, [[0, "#ffd595"], [1, "rgba(243,140,80,.15)"]]); L.figure(x, L.pose.sit(7), fx, fy + 1, 1.5); x.globalAlpha = 1;
+      x.globalAlpha = me; L.scarf(x, [[213, RY - 35], [197, RY - 38 + f(1, 1.5)], [179, RY - 33 + f(2, 3)], [161, RY - 35 + f(3, 5)], [141, RY - 30 + f(4, 7)]], 3.2, [[0, "#ffd595"], [1, "rgba(243,140,80,.15)"]]); L.figure(x, L.pose.sit(7), fx, fy + 1, 1.5); L.collar(x, L.at(fx, fy + 1, 1.5, 0, L.pose.sit(7).neck), 0, 1.5); x.save(); x.beginPath(); x.rect(0, RY + 3, 238, 150); x.clip(); shine(x, fx, RY, 120, "255,160,84", 0.34 * br); x.restore(); x.globalAlpha = 1;
     }
     const gl = (o.glint ?? 1) * (o.calm ? 0.9 : 0.78 + 0.22 * Math.sin(t * 1.9)); if (gl > 0) { x.save(); x.translate(...WIN); x.fillStyle = o.done ? "#ffdf9e" : "#081429"; x.fillRect(-4, -6, 8, 12); x.strokeStyle = `rgba(255,220,160,${gl})`; x.lineWidth = 1.1; x.strokeRect(-4, -6, 8, 12); x.restore(); shine(x, ...WIN, 24, "255,214,150", 0.4 * gl); }
     x.restore();
@@ -102,7 +103,7 @@ const SCENES = (() => {
     // Their room, a different one for each stage.
     const ink = won ? "rgba(180,96,60,.35)" : "rgba(90,130,165,.12)", pale = won ? "rgba(255,226,172,.6)" : "rgba(90,130,165,.1)", room = n % 4; x.fillStyle = ink;
     if (room === 1) { x.fillRect(wx + 126, WY + 60, 44, 56); x.fillStyle = pale; x.fillRect(wx + 131, WY + 65, 34, 46); x.fillStyle = ink; x.fillRect(wx + 110, WY + 176, 100, 4); [[118, 24], [126, 30], [133, 22], [140, 28], [172, 18]].forEach(([a, h]) => x.fillRect(wx + a, WY + 176 - h, 6, h)); }
-    else if (room === 2) { for (const Y of [96, 146, 196]) { x.fillRect(wx + 112, WY + Y, 100, 4); for (let a = 118; a < 196; a += 7 + r() * 5) x.fillRect(wx + a, WY + Y - 16 - r() * 16, 5.4, 34); } }
+    else if (room === 2) { for (const Y of [96, 146, 196]) { x.fillRect(wx + 112, WY + Y, 100, 4); for (let a = 118; a < 196; a += 7 + r() * 5) { const h = 18 + r() * 15; x.fillRect(wx + a, WY + Y - h, 5.4, h); } } }
     else if (room === 3) { x.beginPath(); x.moveTo(wx + 148, WY); x.lineTo(wx + 149.4, WY); x.lineTo(wx + 149.4, WY + 62); x.lineTo(wx + 148, WY + 62); x.fill(); x.beginPath(); x.moveTo(wx + 122, WY + 84); x.quadraticCurveTo(wx + 148, WY + 40, wx + 175, WY + 84); x.fill(); x.fillRect(wx + 118, WY + 190, 100, 5); x.fillRect(wx + 158, WY + 168, 18, 22); }
     else { x.beginPath(); x.arc(wx + 154, WY + 92, 25, 0, 7); x.fill(); x.fillStyle = pale; x.beginPath(); x.arc(wx + 154, WY + 92, 20, 0, 7); x.fill(); x.strokeStyle = ink; x.lineWidth = 2.4; x.beginPath(); x.moveTo(wx + 154, WY + 92); x.lineTo(wx + 154, WY + 78); x.moveTo(wx + 154, WY + 92); x.lineTo(wx + 164, WY + 97); x.stroke(); }
     if (won) shine(x, wx + 46, WY + 74, 130, "255,246,214", 0.85);
@@ -116,12 +117,12 @@ const SCENES = (() => {
     // On the sill: herbs, a cat, or a jar.
     const pot = won ? "#5a3040" : "#152a47", leaf = won ? "#3b2636" : "#0f2039", thing = n % 3, by = WY + WH; x.fillStyle = pot;
     if (thing === 1) { x.fillRect(wx + 4, by - 14, 30, 16); x.strokeStyle = leaf; x.lineWidth = 1.6; for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(wx + 8 + i * 2.8, by - 13); x.quadraticCurveTo(wx + 6 + i * 3, by - 30, wx - 2 + i * 5.2, by - 30 - r() * 16); x.stroke(); } }
-    else if (thing === 2) x.drawImage(L.melt(70, 60, q * 1.2, 1.2, leaf, g => { P(g, c => { c.moveTo(14, 60); c.bezierCurveTo(8, 38, 18, 26, 30, 24); c.lineTo(44, 60); }); oval(g, 34, 20, 9.5, 8.6); P(g, c => { c.moveTo(26, 16); c.lineTo(27, 5); c.lineTo(34, 12); c.lineTo(41, 6); c.lineTo(42, 17); }); L.limb(g, [[16, 55, 3.4], [6, 54, 3], [3, 47, 2.6], [7, 41, 2.2]]); }), wx - 10, by - 57, 70, 60);
-    else { x.beginPath(); x.roundRect(wx + 8, by - 24, 20, 26, 4); x.fill(); x.strokeStyle = leaf; x.lineWidth = 1.5; for (const [a, h] of [[-9, 30], [0, 40], [9, 32]]) { x.beginPath(); x.moveTo(wx + 18, by - 22); x.quadraticCurveTo(wx + 18 + a * 0.3, by - 22 - h * 0.6, wx + 18 + a, by - 22 - h); x.stroke(); x.fillStyle = won ? "#c9665a" : "#27476b"; oval(x, wx + 18 + a, by - 24 - h, 4.6, 4.2); } }
+    else if (thing === 2) x.drawImage(L.melt(70, 60, q * 1.2, 1.2, won ? leaf : "#1f3d60", g => { P(g, c => { c.moveTo(14, 60); c.bezierCurveTo(8, 38, 18, 26, 30, 24); c.lineTo(44, 60); }); oval(g, 34, 20, 9.5, 8.6); P(g, c => { c.moveTo(26, 16); c.lineTo(27, 5); c.lineTo(34, 12); c.lineTo(41, 6); c.lineTo(42, 17); }); L.limb(g, [[16, 55, 3.4], [6, 54, 3], [3, 47, 2.6], [7, 41, 2.2]]); }), wx - 10, by - 57, 70, 60);
+    else { x.beginPath(); L.box(x, wx + 8, by - 24, 20, 26, 4); x.fill(); x.strokeStyle = leaf; x.lineWidth = 1.5; for (const [a, h] of [[-9, 30], [0, 40], [9, 32]]) { x.beginPath(); x.moveTo(wx + 18, by - 22); x.quadraticCurveTo(wx + 18 + a * 0.3, by - 22 - h * 0.6, wx + 18 + a, by - 22 - h); x.stroke(); x.fillStyle = won ? "#c9665a" : "#27476b"; oval(x, wx + 18 + a, by - 24 - h, 4.6, 4.2); } }
     L.grain(x, 0, 0, 0.09); const c = won ? "20,16,38" : "8,18,38"; y.fillStyle = lg(y, 0, 560, 0, REF, [[0, `rgba(${c},0)`], [0.4, `rgba(${c},.84)`], [1, `rgb(${c})`]]); y.fillRect(0, 560, w, REF); return { b, front, wx };
   }
   function drawWindow(x, W, H, o) {
-    const { k, w } = fit(W, H), q = Math.min(3, (x.getTransform().a || 1) * k), S = scene(["window", Math.round(w), o.n, o.won, q.toFixed(2)].join(), () => windowSet(w, o.n, o.won, q)), t = o.t || 0, f = flutter(t, o.calm); x.save(); x.scale(k, k); put(x, S.b, w);
+    const { k, w } = fit(W, H), q = Math.min(3, (x.getTransform().a || 1) * k), S = scene(x.canvas, ["window", Math.round(w), o.n, o.won, q.toFixed(2)].join(), () => windowSet(w, o.n, o.won, q)), t = o.t || 0, f = flutter(t, o.calm); x.save(); x.scale(k, k); put(x, S.b, w);
     if (o.won) { const z = 2.9, c = S.wx + WW - 8, y = WY + WH + 4, K = L.pose.kneel(9), nk = L.at(c, y, z, 0, K.neck, true), br = o.calm ? 1 : 0.95 + 0.05 * Math.sin(t * 1.7); shine(x, c - 10, y - 60, 200, "255,196,120", 0.5 * br); shine(x, S.wx + 147, y - 106, 36, "255,250,226", 0.9 * br);
       L.scarf(x, [[nk[0] + 4, nk[1]], [nk[0] + 28, nk[1] - 5 + f(1, 2)], [nk[0] + 50, nk[1] + 6 + f(2, 5)], [nk[0] + 74, nk[1] + 4 + f(3, 8)], [nk[0] + 112, nk[1] + 20 + f(4, 12)]], 5.6, [[0, "#F7B468"], [0.5, "#f3a35e"], [1, "rgba(243,150,90,.12)"]]); L.figure(x, K, c, y, z, 0, true); }
     put(x, S.front, w); x.restore();
@@ -129,9 +130,9 @@ const SCENES = (() => {
 
   // ---------- The constellation: your real route, hung along a gentle curve that ends at their window ----------
   function skyPoints(pts, w, top = 150) {   // top: how far down the words reach
-    const e = [w - 131, 556], S = [[34, 372], [w * 0.24, 262], [w * 0.56, 186], [w - 50, 250], [w - 74, 400], e], ys = pts.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), mid = (lo + hi) / 2, x0 = pts[0].x, x1 = pts[pts.length - 1].x, amp = 54 / Math.max(6, (hi - lo) / 2);
+    const e = [w - 131, 556], S = [[52, 372], [w * 0.24, 262], [w * 0.56, 186], [w - 50, 250], [w - 74, 400], e], ys = pts.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys), mid = (lo + hi) / 2, x0 = pts[0].x, x1 = pts[pts.length - 1].x, amp = 34 / Math.max(6, (hi - lo) / 2);
     const at = u => { const m = S.length - 1, v = clamp(u) * m, i = Math.min(m - 1, Math.floor(v)), f = v - i, g = j => S[clamp(j, 0, m)], a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2); return [0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * f + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * f * f + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * f * f * f)); };
-    const out = pts.map(p => { const u = (p.x - x0) / Math.max(1, x1 - x0) * 0.93, a = at(u), b = at(u + 0.01), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, h = (p.y - mid) * amp; return [clamp(a[0] + (b[1] - a[1]) / l * h, 22, w - 22), clamp(a[1] - (b[0] - a[0]) / l * h, 150, 540), p.gold ? 1.8 : 0.8 + ((p.x * 7.3) % 1) * 0.55]; });
+    const keep = Math.max(1, Math.ceil(pts.length / 11)), out = pts.map((p, i) => { const u = (p.x - x0) / Math.max(1, x1 - x0) * 0.93, a = at(u), b = at(u + 0.01), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, h = (p.y - mid) * amp; return [clamp(a[0] + (b[1] - a[1]) / l * h, 16, w - 16), clamp(a[1] - (b[0] - a[0]) / l * h, 150, 540), i % keep ? 0 : p.gold ? 1.8 : 0.95 + ((p.x * 7.3) % 1) * 0.6]; });
     if (top > 150) { const y0 = Math.min(...out.map(p => p[1])), k = (e[1] - Math.max(y0, top)) / (e[1] - y0); for (const p of out) p[1] = e[1] - (e[1] - p[1]) * k; }
     out.push([...e, 1]); return out;
   }
@@ -140,12 +141,12 @@ const SCENES = (() => {
     x.fillStyle = lg(x, 0, 0, 0, REF * 0.62, [[0, "#0c1430"], [0.55, "rgba(24,24,58,.85)"], [1, "rgba(74,47,82,0)"]]); x.fillRect(0, 0, w, REF * 0.62);
     const r = seeded(77); for (let i = 0; i < 150 * w / 393; i++) { const y = r() * REF * 0.5, a = (0.1 + 0.5 * r()) * (1 - y / (REF * 0.52)), sx = r() * w, sr = 0.3 + r() * 0.7; if (sx < 290 && y > 50 && y < 135) continue; x.fillStyle = `rgba(230,236,255,${a})`; x.beginPath(); x.arc(sx, y, sr, 0, 7); x.fill(); }
     const A = skyPoints(pts, w, top), e = A[A.length - 1]; x.save(); x.globalCompositeOperation = "multiply"; x.fillStyle = lg(x, 0, 520, 0, 720, [[0, "#8a5468"], [1, "rgba(200,150,150,0)"]]); x.fillRect(e[0] - 21, 525, 42, 195); x.restore();
-    x.save(); x.shadowColor = "rgba(255,196,120,.9)"; x.shadowBlur = 14 * q; x.strokeStyle = "rgba(255,226,176,.85)"; x.lineWidth = 1.15; x.beginPath(); A.forEach((p, i) => i ? x.quadraticCurveTo((p[0] + A[i - 1][0]) / 2, (p[1] + A[i - 1][1]) / 2 + Math.min(26, Math.hypot(p[0] - A[i - 1][0], p[1] - A[i - 1][1]) * 0.24), p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); x.restore();
-    A.forEach((p, i) => { if (i === A.length - 1) return; shine(x, p[0], p[1], 24 * p[2], "255,196,120", 0.6); x.fillStyle = "#FFF4DC"; x.beginPath(); x.arc(p[0], p[1], 2.3 * p[2], 0, 7); x.fill(); });
+    x.save(); x.shadowColor = "rgba(255,196,120,.9)"; x.shadowBlur = 7 * q; x.strokeStyle = "rgba(255,226,176,.85)"; x.lineWidth = 1.15; x.beginPath(); A.forEach((p, i) => i ? x.quadraticCurveTo((p[0] + A[i - 1][0]) / 2, (p[1] + A[i - 1][1]) / 2 + Math.min(26, Math.hypot(p[0] - A[i - 1][0], p[1] - A[i - 1][1]) * 0.24), p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); x.restore();
+    A.forEach((p, i) => { if (i === A.length - 1) return; if (!p[2]) { x.fillStyle = "rgba(255,236,200,.7)"; x.beginPath(); x.arc(p[0], p[1], 1, 0, 7); x.fill(); return; } shine(x, p[0], p[1], 20 * p[2], "255,196,120", 0.5); x.fillStyle = "#FFF4DC"; x.beginPath(); x.arc(p[0], p[1], 2.3 * p[2], 0, 7); x.fill(); });
     x.fillStyle = "#FFF6DE"; x.fillRect(e[0] - 3.4, e[1] - 5, 6.8, 10); shine(x, e[0], e[1], 70, "255,226,170", 0.75);
     x.fillStyle = lg(x, 0, 600, 0, REF, [[0, "rgba(36,18,40,0)"], [0.5, "rgba(36,18,40,.72)"], [1, "#1c1026"]]); x.fillRect(0, 600, w, REF); L.grain(x, 0, 0, 0.09); return { b, A };
   }
-  function drawSky(x, W, H, o) { const { k, w } = fit(W, H), q = Math.min(3, (x.getTransform().a || 1) * k), S = scene(["sky", Math.round(w), o.n, o.pts.length, o.pts[0].x, q.toFixed(2)].join(), () => skySet(w, o.n, o.pts, q, Math.min(330, 176 / k))), t = o.t || 0; x.save(); x.scale(k, k); put(x, S.b, w); if (!o.calm) S.A.forEach((p, i) => shine(x, p[0], p[1], 20 * p[2], "255,230,180", 0.3 * Math.max(0, Math.sin(t * 1.4 + i * 1.9)))); x.restore(); }
+  function drawSky(x, W, H, o) { const { k, w } = fit(W, H), q = Math.min(3, (x.getTransform().a || 1) * k), S = scene(x.canvas, ["sky", Math.round(w), o.n, o.pts.length, o.pts[0].x, q.toFixed(2)].join(), () => skySet(w, o.n, o.pts, q, Math.min(330, 176 / k))), t = o.t || 0; x.save(); x.scale(k, k); put(x, S.b, w); if (!o.calm) S.A.forEach((p, i) => p[2] && shine(x, p[0], p[1], 20 * p[2], "255,230,180", 0.3 * Math.max(0, Math.sin(t * 1.4 + i * 1.9)))); x.restore(); }
   // The same picture to share, with its words on it.
   function skyCard(pts, n, W, H) {
     const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), { k, w } = fit(W, H), S = skySet(w, n, pts, Math.max(1.5, k)); x.scale(k, k); put(x, S.b, w); x.textAlign = "left";
@@ -153,9 +154,9 @@ const SCENES = (() => {
     x.fillStyle = "#FFF3DE"; x.font = L.font(26, 300); x.fillText("Lumen Rush", 32, 800); return c;
   }
   // A district seen for the first time.
-  function drawCity(x, W, H, o) { const { k, w } = fit(W, H), q = Math.min(2, (x.getTransform().a || 1) * k), S = scene(["city", Math.round(w), o.d, o.warm, q.toFixed(2)].join(), () => { const b = L.still(w, !!o.warm, o.d, q, [0, 0, 20], [0, 1, 2], {}), y = b.getContext("2d"), c = o.warm ? "36,18,40" : "8,18,38"; y.fillStyle = lg(y, 0, 500, 0, REF, [[0, `rgba(${c},0)`], [0.45, `rgba(${c},.85)`], [1, `rgb(${c})`]]); y.fillRect(0, 500, w, REF); return { b }; }); x.save(); x.scale(k, k); put(x, S.b, w); x.restore(); }
+  function drawCity(x, W, H, o) { const { k, w } = fit(W, H), q = Math.min(2, (x.getTransform().a || 1) * k), S = scene(x.canvas, ["city", Math.round(w), o.d, o.warm, q.toFixed(2)].join(), () => { const b = L.still(w, !!o.warm, o.d, q, [0, 0, 20], [0, 1, 2], {}), y = b.getContext("2d"), c = o.warm ? "36,18,40" : "8,18,38"; y.fillStyle = lg(y, 0, 500, 0, REF, [[0, `rgba(${c},0)`], [0.45, `rgba(${c},.85)`], [1, `rgb(${c})`]]); y.fillRect(0, 500, w, REF); return { b }; }); x.save(); x.scale(k, k); put(x, S.b, w); x.restore(); }
 
   // Keeps one canvas sized to the screen and drawn while it is showing.
-  function live(c, draw, on) { const t0 = performance.now(); const f = now => { if (!on()) return; const d = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (W && H) { const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); try { draw(x, W, H, (now - t0) / 1000); } catch (e) { diag.report(e, "caught"); return; } } requestAnimationFrame(f); }; f(t0); }
-  return { SILL: WY + WH + 16, people, home: drawHome, window: drawWindow, sky: drawSky, skyCard, city: drawCity, live, dark, them, homeLine: home, says, count };
+  function live(c, draw, on) { const t0 = performance.now(); const f = now => { if (!on()) { rest(c); return; } const d = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (W && H) { const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); try { draw(x, W, H, (now - t0) / 1000); } catch (e) { diag.report(e, "caught"); } } requestAnimationFrame(f); }; f(t0); }
+  return { SILL: WY + WH + 16, people, home: drawHome, window: drawWindow, sky: drawSky, skyCard, city: drawCity, live, rest, dark, them, homeLine: home, says, count };
 })();

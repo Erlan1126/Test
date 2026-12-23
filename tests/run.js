@@ -533,6 +533,33 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     await page.close();
   }
 
+  section("Lumen Rush: the pictures");
+  {
+    const errs = [];
+    const open = async (q = "") => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }), p = await c.newPage(); p.on("pageerror", e => errs.push(e.message)); await p.route("https://skyrise.erlanstudios.workers.dev/**", r => r.fulfill({ status: 200, body: "{}" })); await p.addInitScript(() => { delete CanvasRenderingContext2D.prototype.roundRect; delete window.Path2D.prototype.roundRect; }); await p.goto(URL + q); return p; };
+    // The game runs on iOS 15, which has no roundRect: every picture must still be drawn.
+    const p = await open();
+    const old = await p.evaluate(async () => {
+      const o = {}, wait = ms => new Promise(r => setTimeout(r, ms)), inked = (c, x, y, w, h) => { const t = document.createElement("canvas"); t.width = w; t.height = h; const g = t.getContext("2d"); g.drawImage(c, x, y, w, h, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 235 && d[i + 1] > 225 && d[i + 2] > 200) n++; return n; };
+      await wait(400); o.thePictureKeepsDrawing = !!titleRaf; o.theFigureSitsOnTheRoof = inked($("titleCanvas"), 180, 480, 70, 100) > 150;
+      runSave().tutDone = true; save.opening = 1; stageSave().unlocked = 60; startStage(3); await wait(500); { const c = smoothCanvas($("runCanvas"), true); o.theFigureSwings = inked(c, 0, 0, c.width, c.height) > 150; }
+      run.routeAll = [{ x: 0, y: 1 }, { x: 5, y: 3 }, { x: 9, y: 2 }]; run.stageTime = 9; run.stageStars = 1; run.cleared = true; showStageCard(true); await wait(500); o.theirWindowIsDrawn = inked($("stScene"), 0, 0, $("stScene").width, $("stScene").height) > 300;
+      // A new district opens over the home screen: neither picture may keep repainting the other.
+      showTitle(); await wait(300); const ce = document.createElement.bind(document); let made = 0; document.createElement = t => { if (t === "canvas") made++; return ce(t); };
+      stageSave().unlocked = 60; save.chapSeen = {}; startStage(11); await wait(400); made = 0; await wait(700); o.aNewDistrictIsPaintedOnce = !$("chapIntro").hidden && made === 0; $("chapIntro").hidden = true; await wait(100); o.restingPicturesAreLetGo = $("chapCanvas").width === 0;
+      o.noDrawingErrors = diag.log().length === 0; return o;
+    });
+    for (const [k, v] of Object.entries(old)) check(k.replace(/([A-Z])/g, " $1").toLowerCase(), v);
+    await p.context().close();
+    const c = await open("?ch=777.1200");
+    check("a friend's street starts from the button", await c.evaluate(async () => { $("playBtn").click(); await new Promise(r => setTimeout(r, 500)); return !!run && !run.stageInfo && run.seed === 777; }));
+    await c.context().close();
+    const n = await open();
+    check("a night shift player always finds the city map", await n.evaluate(() => { runSave().best = 40; showTitle(); const seen = !$("stagesBtn").hidden; $("stagesBtn").click(); return seen && !!document.querySelector("#shopList [data-night]"); }));
+    await n.context().close();
+    check("no page errors in the pictures", errs.length === 0, errs[0]);
+  }
+
   section("Lumen Rush: days, clocks and broken saves");
   {
     // A player in New York who plays at 6 pm one day and 8 pm the next has played two days

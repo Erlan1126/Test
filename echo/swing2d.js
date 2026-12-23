@@ -178,11 +178,11 @@ const SW2D = (() => {
     for (const u of R.ups) {
       const x = X(u.x), y = Y(u.y + Math.sin(t * 2.4) * 0.2); if (x < -40 || x > W + 40) continue;
       if (u.kind === "shard" && R.bossK === 4) { const v = clamp((28 - Math.abs(u.x - R.px)) / 14); if (v <= 0.02) continue; ctx.globalAlpha = v; }
-      const rr = 0.72 * s, c = u.kind === "shard" ? "216,190,255" : CREAM; shine(ctx, x, y, 2.2 * s, c, 0.6); ctx.fillStyle = "rgba(20,18,42,.72)"; ctx.beginPath(); ctx.arc(x, y, rr, 0, 7); ctx.fill(); ctx.strokeStyle = `rgba(${c},.95)`; ctx.lineWidth = 1.5; ctx.stroke();
-      if (u.kind === "letter") { ctx.fillStyle = "#FFF3DE"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = L.font(Math.round(0.86 * s), 500); ctx.fillText(u.ch, x, y + 1); ctx.textBaseline = "alphabetic"; } else sign(ctx, u.kind, x, y, rr * 1.35, `rgba(${c},1)`); ctx.globalAlpha = 1;
+      const rr = 0.72 * s, c = u.kind === "shard" ? "216,190,255" : CREAM; shine(ctx, x, y, 2.4 * s, c, 0.75);
+      if (u.kind === "letter") { ctx.fillStyle = "#FFF3DE"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = L.font(Math.round(0.86 * s), 500); ctx.fillText(u.ch, x, y + 1); ctx.textBaseline = "alphabetic"; } else sign(ctx, u.kind, x, y, rr * 2.1, `rgba(${c},1)`); ctx.globalAlpha = 1;
     }
     // Hoops of moving air: fly through for speed.
-    for (const b of R.boosts) { const x = X(b.x), y = Y(b.y); if (x < -60 || x > W + 60) continue; const k = b.got ? 1 - b.t / 0.6 : 1, rr = b.r * s * (b.got ? 1 + b.t * 1.6 : 1); if (k <= 0) continue; ctx.globalAlpha = k; shine(ctx, x, y, rr * 1.7, "190,220,238", 0.35); for (let i = 0; i < 3; i++) { const o = i * 0.17 * s; ctx.strokeStyle = `rgba(226,240,248,${0.95 - i * 0.3})`; ctx.lineWidth = 2 - i * 0.5; ctx.beginPath(); ctx.ellipse(x - o * 1.6, y, rr * 0.4, rr * (1 - i * 0.09), 0, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; }
+    for (const b of R.boosts) { const x = X(b.x), y = Y(b.y); if (x < -60 || x > W + 60) continue; const k = b.got ? 1 - b.t / 0.6 : 1, rr = b.r * s * (b.got ? 1 + b.t * 1.6 : 1); if (k <= 0) continue; ctx.globalAlpha = k; shine(ctx, x, y, rr * 1.8, "255,190,110", 0.5); ctx.strokeStyle = "rgba(255,186,110,.5)"; ctx.lineWidth = 6 * du; ctx.beginPath(); ctx.ellipse(x, y, rr * 0.36, rr, 0, 0, 7); ctx.stroke(); ctx.strokeStyle = "#FFF1D4"; ctx.lineWidth = 2.6 * du; ctx.stroke(); ctx.globalAlpha = 1; }
 
     if (!R.teth) R.pNow = false;
     // A splash in the harbour, and dust from a landing.
@@ -218,8 +218,8 @@ const SW2D = (() => {
     const inAir = !R.teth && !R.roof; air += ((inAir ? 1 : 0) - air) * ease(inAir ? 6 : 14);
     let want, im, flip = 0; const fs = 1.95 * du, ph = R.phase || 0;
     if (R.teth) want = clamp(Math.atan2(X(R.teth.x) - hx, body - Y(R.teth.y)) * 1 + 0.02, -1.1, 1.1) - 0.2; else if (R.roof) want = 0; else want = -0.12 + 0.42 * clamp(-R.vy / 24, -1, 1);
-    rot += (want - rot) * ease(R.teth ? 16 : 7); const fk = R.flipT > 0 ? 1 - R.flipT / 0.5 : 1; if (R.flipT > 0) flip = Math.PI * 2 * smooth(fk); if (R.over) flip += t * 5;
-    im = R.roof && R.roof.home || R.cleared && R.roof ? L.pose.wave(Math.sin(t * 5)) : R.roof ? L.pose.run(ph) : R.flipT > 0 && fk > 0.12 && fk < 0.86 ? L.pose.tuck() : L.pose.air(air);
+    rot += (want - rot) * ease(R.teth ? 16 : 7); const fk = R.flipT > 0 ? 1 - R.flipT / 0.5 : 1; if (R.flipT > 0 && !R.teth) flip = Math.PI * 2 * smooth(fk); if (R.over) flip += t * 5;
+    im = R.roof && R.roof.home || R.cleared && R.roof ? L.pose.wave(Math.sin(t * 5)) : R.roof ? L.pose.run(ph) : L.pose.air(R.teth ? 0 : air);
     // Hips go where the body's middle (13 above them) sits a little over the feet.
     const rr = rot + flip, mid = R.roof ? [hx, Y(R.py) - 20 * fs - 13 * fs] : [hx, body], hip = [mid[0] - Math.sin(rr) * 13 * fs, mid[1] + Math.cos(rr) * 13 * fs], neck = L.at(hip[0], hip[1], fs, rr, im.neck), hand = L.at(hip[0], hip[1], fs, rr, im.hand);
     const blink = !R.cleared && R.inv > 0.3 && Math.floor(R.inv * 9) % 2, show = !R.shatter, chain = R.cleared ? 0 : R.pChain || 0, hotk = clamp((chain - 2) / 5), gone = R.cleared && t - (R.clearAt || 0) > 0.05 ? 0.45 : 1;
@@ -230,13 +230,13 @@ const SW2D = (() => {
       // The arc you have just flown.
       ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.lineCap = "round"; for (let i = 2; i < Math.min(hist.length - 1, 46); i++) { const a = hist[i], b = hist[i + 1], u = (t - a[2]) / 0.75; if (u > 1) break; ctx.strokeStyle = `rgba(255,196,120,${(0.3 + hotk * 0.3) * Math.min(1, i / 6) * (1 - u) ** 1.4})`; ctx.lineWidth = (3.2 * (1 - u) + 0.4) * du * (1 + hotk); ctx.beginPath(); ctx.moveTo(X(a[0]), Y(a[1] - 1.4)); ctx.lineTo(X(b[0]), Y(b[1] - 1.4)); ctx.stroke(); } ctx.restore();
       // The scarf follows where your neck has been.
-      const back = u => { for (let i = 1; i < hist.length; i++) if (t - hist[i][2] >= u) return hist[i]; return hist[hist.length - 1]; }, pts = [neck], n0 = hist[0]; const reach = 0.38 + 0.62 * lifeS; for (let i = 1; i <= 5; i++) { const v = back(i * 0.05 * reach), wv = calm ? 0 : 1; pts.push([mix(neck[0] - i * 13 * reach * du, neck[0] + (v[0] - n0[0]) * s, 0.72), neck[1] - (v[1] - n0[1]) * s * 0.9 + (i * 1.7 + Math.sin(t * 10 - i * 1.3) * i * 1.1 * wv) * du]); }
+      const back = u => { for (let i = 1; i < hist.length; i++) if (t - hist[i][2] >= u) return hist[i]; return hist[hist.length - 1]; }, pts = [neck], n0 = hist[0]; const reach = 0.38 + 0.62 * lifeS; for (let i = 1; i <= 5; i++) { const v = back(i * 0.05 * reach), wv = calm ? 0 : 1; const dx = mix(-i * 13 * reach * du, (v[0] - n0[0]) * s, 0.72), dy = -(v[1] - n0[1]) * s * 0.9, far = Math.min(1, i * 21 * du / Math.max(1, Math.hypot(dx, dy))); pts.push([neck[0] + dx * far, neck[1] + dy * far + (i * 1.7 + Math.sin(t * 10 - i * 1.3) * i * 1.1 * wv) * du]); }
       L.scarf(ctx, pts, (4.3 + hotk * 1.6) * du, [[0, "#ffe0a8"], [0.5, hotk > 0.5 ? "#ffc070" : "#f7ae66"], [1, "rgba(236,120,80,.1)"]]);
     }
     if (R.teth) { const fo = clamp((R.tethT || 0) / 0.08), ax = mix(hand[0], X(R.teth.x), fo), ay = mix(hand[1], Y(R.teth.y) + 8 * LS, fo), reel = R.hold && R.tethT > 0.12 && R.L > SWING.LMIN + 0.05; ctx.strokeStyle = "rgba(255,190,110,.28)"; ctx.lineWidth = (reel ? 6 : 4) * du; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); ctx.lineTo(ax, ay); ctx.stroke(); ctx.strokeStyle = "#FFF4DE"; ctx.lineWidth = Math.max(1.4, 1.7 * du); ctx.stroke(); if (reel && !calm) { const u = 1 - (t * 2.6) % 1; shine(ctx, mix(ax, hand[0], 1 - u), mix(ay, hand[1], 1 - u), 12 * du, CREAM, 0.8 * Math.sin(u * Math.PI)); } }
     if (R.snap && !R.teth) { const k = R.snap.t / 0.16; if (k < 1) { const ax = X(R.snap.x), ay = Y(R.snap.y); ctx.strokeStyle = `rgba(255,244,222,${1 - k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); ctx.quadraticCurveTo(mix(hand[0], ax, 0.5 * (1 - k)) - 10, mix(hand[1], ay, 0.5 * (1 - k)) + 16, mix(hand[0], ax, 1 - k), mix(hand[1], ay, 1 - k)); ctx.stroke(); } }
     if (R.shatter) for (const p of R.shatter) { const x = X(p.x), y = Y(p.y); shine(ctx, x, y, 0.8 * s, "255,200,130", 0.8); ctx.fillStyle = "#FFF4DE"; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill(); }
-    if (show) { ctx.globalAlpha = blink ? 0.35 : 1; L.figure(ctx, im, hip[0], hip[1], fs, rr); ctx.globalAlpha = 1; if (R.power && R.power.kind === "shield") { ctx.strokeStyle = "rgba(255,236,200,.7)"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(hx, body, 2.5 * s, 0, 7); ctx.stroke(); } }
+    if (show) { ctx.globalAlpha = blink ? 0.35 : 1; L.figure(ctx, im, hip[0], hip[1], fs, rr); L.collar(ctx, neck, rr, fs); ctx.globalAlpha = 1; if (R.power && R.power.kind === "shield") { ctx.strokeStyle = "rgba(255,236,200,.7)"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(hx, body, 2.5 * s, 0, 7); ctx.stroke(); } }
     // Small sparks (moved and faded by real time); the ones you catch fly to you.
     if (R.parts && R.parts.length) { const A = R.parts; for (let i = A.length - 1; i >= 0; i--) { const p = A[i]; p.t += fdt; if (p.t >= p.life) { A.splice(i, 1); continue; } const k = p.t / p.life; if (p.ring) { shine(ctx, X(p.x), Y(p.y), (0.8 + k * p.size * 1.3) * s, "255,214,150", 0.55 * (1 - k) * (1 - k)); continue; } if (p.home) { const e = Math.min(1, k * k * 1.6) * 0.35; p.x += (R.px - p.x) * e; p.y += (R.py + 1.3 - p.y) * e; } else { p.x += p.vx * fdt; p.y += p.vy * fdt; p.vx *= 0.9; p.vy *= 0.9; if (p.grav) p.vy -= 20 * fdt; } const x = X(p.x), y = Y(p.y), z = p.size * s * (1 - k * 0.6); shine(ctx, x, y, z * 1.1, "255,204,130", 1 - k); } }
     // A short chain of perfect releases, counted quietly beside you.
@@ -262,6 +262,8 @@ const SW2D = (() => {
     for (const f of R.fireworks) { const r = seeded(Math.floor(f.seed * 1e6)); for (let i = 0; i < 9; i++) { const x = W * r() + Math.sin(f.t * 0.9 + i) * 10, y = H * (0.75 + r() * 0.4) - f.t * (110 + r() * 80), a = clamp(f.t * 2) * clamp((2.6 - f.t) * 1.4); if (a <= 0) continue; ctx.globalAlpha = a; L.lantern(ctx, x, y, LS * (0.7 + r() * 0.5), 1, "drift"); ctx.globalAlpha = 1; } }
     // The street is close and nothing is in reach: a warm red breath from below.
     if (R.danger > 0.01 && !R.attract) { ctx.fillStyle = L.lg(ctx, 0, H, 0, H * 0.74, [[0, `rgba(226,92,74,${0.42 * R.danger})`], [1, "rgba(226,92,74,0)"]]); ctx.fillRect(0, H * 0.74, W, H * 0.26); }
+    // On the line, with the next lantern out of view: a small light at the edge says how high it is.
+    if (R.teth && !R.attract && !R.cleared) { let nx = null; for (const a of R.anchors) if (!a.broken && a.x > R.teth.x + 3 && a.x > R.px && (!nx || a.x < nx.x)) nx = a; if (nx && X(nx.x) > W - 4) { const y = clamp(Y(nx.y), 96, H - 120), k = clamp((X(nx.x) - W + 4) / 30) * 0.9; ctx.globalAlpha = k; L.lantern(ctx, W - 15, y - 10 * LS, LS * 0.72, 0.25, nx.type === "gold" ? "gold" : "paper"); ctx.globalAlpha = 1; } }
     R.scrAim = aim ? [X(aim.x), Y(aim.y)] : null; R.scrDark = dx;
     return () => [hx, Y(R.py + 2.6)];
   }

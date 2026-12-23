@@ -157,7 +157,7 @@ function startStage(n, opts = {}) {
   const own = !info.daily && S.ghosts[n] && S.ghosts[n].v === 3 ? ghostDecode(S.ghosts[n].g) : info.daily && save.dailyStage && save.dailyStage.day === dayNumber() && save.dailyStage.g ? ghostDecode(save.dailyStage.g) : null;
   const race = opts.race || null;
   // Arriving in a new district: its chapter card first.
-  { const c = Math.floor((n - 1) / 10); if (!info.daily && !opts.cp && !opts.chapOk && !opts.rush && n % 10 === 1 && n > 1 && !((save.chapSeen || {})[c])) { showChapterIntro(c, () => startStage(n, Object.assign({}, opts, { chapOk: true }))); return; } }
+  { const c = Math.floor((n - 1) / 10); if (!info.daily && !opts.cp && !opts.chapOk && !opts.rush && n % 10 === 1 && n > 1 && !((save.chapSeen || {})[c])) { $("stageCard").hidden = true; showChapterIntro(c, () => startStage(n, Object.assign({}, opts, { chapOk: true }))); return; } }
   // Attempts, like a level counter in a rhythm game: every try counts.
   if (!info.daily && !opts.race && !opts.rush) { S.att = S.att || {}; S.att[n] = (S.att[n] || 0) + 1; persist(); }
   $("stageCard").hidden = true;
@@ -214,7 +214,6 @@ function stageClear(R) {
   // The whole district lit: a reward to wear.
   if (!info.daily) grantChapterRewards(true);
   progressEvent("dist", Math.floor(R.px)); progressEvent("home"); progressEvent("stars", stars); if (info.daily) progressEvent("daily"); persist(); checkAchievements();
-  R.wantShotAt = R.t + 1.3;   // the picture to share: their window lit, them waving
   sfx.unlock(); buzz([20, 40, 20]);
   if (!info.daily && n % 10 === 0) runMsg(`${stageChapter(n)} is lit again`, n === STAGES_N ? "Dawn has come back to the city" : `On to ${stageChapter(n + 1)}`, 2.6, true);
   else { /* the picture says it: their window is lit */ }
@@ -307,7 +306,7 @@ function stagesHtml() {
     h += `<li class="district ${got === 10 ? "full" : ""} ${open ? "" : "shut"} ${c === outageDistrict() ? "outage" : ""}"><div class="dist-head"><b>${STAGE_CHAPTERS[c]}${c === outageDistrict() && open ? ` <em class="out-badge">flickering this week</em>` : ""}</b><span>${open ? `${got} of 10` : "Locked"}</span></div><div class="skyline">`;
     for (let n = c * 10 + 1; n <= c * 10 + 10; n++) {
       const b = S.best[n], locked = n > S.unlocked, r = seeded(n * 131)(), ht = n % 10 === 0 ? 100 : 46 + Math.round(r * 40);
-      h += `<button class="bld${b && b.stars ? " lit" : ""}${locked ? " lock" : ""}${n === nx && !locked ? " next" : ""}${n === mapPick ? " sel" : ""}${n % 10 === 0 ? " boss" : ""}${n === save.newLit ? " fresh" : ""}" style="height:${ht}%" data-pick="${n}" ${locked ? "disabled" : ""} aria-label="Stage ${n}"><i></i><i></i><small>${n}</small></button>`;
+      h += `<button class="bld${b && b.stars ? " lit" : ""}${locked ? " lock" : ""}${n === nx && !locked ? " next" : ""}${n === mapPick ? " sel" : ""}${n % 10 === 0 ? " boss" : ht < 62 ? " low" : ""}${n === save.newLit ? " fresh" : ""}" style="height:${ht}%" data-pick="${n}" ${locked ? "disabled" : ""} aria-label="Stage ${n}"><i></i><i></i><small>${n}</small></button>`;
     }
     h += `</div></li>`;
   }
@@ -424,7 +423,7 @@ function playOpening(done) {
 function playFinale(done) {
   const el = $("finale"), c = $("finaleCanvas"), cap = $("fnCap"), cr = $("fnCredits"), go = $("fnGo");
   if (!el || !c) { done(); return; } if (!el.hidden) return;
-  el.hidden = false; go.hidden = true; cr.innerHTML = ""; cr.classList.remove("roll"); save.finaleSeen = 1; persist();
+  el.hidden = false; go.hidden = true; $("fnSkip").hidden = false; cr.innerHTML = ""; cr.classList.remove("roll"); save.finaleSeen = 1; persist();
   if (typeof musicStop === "function") musicStop(); if (typeof sfx !== "undefined" && sfx.unlock) sfx.unlock();
   const t0 = performance.now(); let ended = false, lastCap = -1;
   const caps = ["Every window is lit.", "The Hush is gone.", "Dawn."];
@@ -435,7 +434,7 @@ function playFinale(done) {
   $("fnSkip").onclick = e => { e.stopPropagation(); finish(); };
   SCENES.live(c, (x, W, H) => {
     const t = (performance.now() - t0) / 1000, at = t < 4 ? 0 : t < 7 ? 1 : 2, sun = LOOK.ease((t - 4) / 7);
-    if (at !== lastCap) { const first = lastCap < 0; lastCap = at; cap.classList.add("out"); setTimeout(() => { cap.textContent = caps[at]; cap.classList.remove("out"); }, first ? 0 : 300); if (at === 2) setTimeout(() => { cr.classList.add("roll"); cap.classList.add("out"); go.hidden = false; }, 3200); }
+    if (at !== lastCap) { const first = lastCap < 0; lastCap = at; cap.classList.add("out"); setTimeout(() => { cap.textContent = caps[at]; cap.classList.remove("out"); }, first ? 0 : 300); if (at === 2) setTimeout(() => { cr.classList.add("roll"); cap.classList.add("out"); $("fnSkip").hidden = true; go.hidden = false; }, 3200); }
     // The lit city from its rooftops, and the sun coming up behind it.
     SCENES.city(x, W, H, { d: 5, warm: true }); x.globalCompositeOperation = "screen"; x.fillStyle = LOOK.lg(x, 0, 0, 0, H, [[0, `rgba(120,150,205,${0.75 * sun})`], [0.5, `rgba(255,190,150,${0.7 * sun})`], [1, `rgba(255,214,170,${0.62 * sun})`]]); x.fillRect(0, 0, W, H); x.globalCompositeOperation = "source-over";
     if (sun > 0) { const y = H * (0.66 - 0.26 * sun); LOOK.shine(x, W * 0.6, y, W * 0.95, "255,226,170", 0.9 * sun); LOOK.shine(x, W * 0.6, y, W * 0.2, "255,250,232", sun); }
