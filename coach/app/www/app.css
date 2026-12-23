@@ -771,7 +771,7 @@ html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 @media (prefers-color-scheme:light){.sky[data-tod=night]::before{opacity:0}.sky[data-tod=night] .sun{background:#9C8FA8}}
 /* iOS 26/27 sheets: partial sheets float inset with large corners (Apple HIG, Liquid Glass) */
 @media (min-width:0){
-  .sheet>.panel{width:calc(100% - 16px);margin:0 8px calc(8px + var(--safe-bottom) * .5);border-radius:34px;
+  .sheet>.panel{width:calc(100% - 16px);margin:0 8px min(calc(8px + var(--safe-bottom) * .5),calc(var(--bar-bottom) - 2px));border-radius:34px;
     padding-bottom:calc(var(--safe-bottom) * .5 + var(--s5));box-shadow:0 10px 40px rgba(0,0,0,.18)}
   .sheet>.panel.full,.sheet>.panel:has(.player){width:100%;margin:0;border-radius:var(--r-xl) var(--r-xl) 0 0}
 }
@@ -2466,7 +2466,11 @@ body::before{height:calc(var(--safe-top) + 16px);background:linear-gradient(180d
 
 /* 70. Android (emulator pass Dec 20, finding 5): Android draws its own bar above the page, so the iPhone glass strip
    under the clock is not used there; on Android it showed as a hard-edged pale band across headings. */
-html.android body::before{display:none}
+/* Corrected Dec 23 (his Samsung photo, L78): that is only true for an old WebView (the emulator's 133). From WebView 140 the page
+   runs under the clock, and rows ended up behind the time and battery. Android gets a painted strip in the water's own first
+   colour, no blur, that melts below the clock. An old WebView reports no space there, so the strip has no height. */
+html.android body::before{height:calc(var(--safe-top)*1.35);box-shadow:none;-webkit-mask-image:none;mask-image:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--sk2),var(--shade) 9%) 74%,transparent)}
 /* 70b. Android re-check Dec 21 (r8): with Android's own bar above the page the sky of Coach, Progress and You is short
    and its pale bottom met the water in a hard line that read as a strip (on Coach right under the moon). On Android the
    sky fades into the water's first colour, so the horizon is a soft blend, not an edge. */
@@ -2489,11 +2493,16 @@ html.android #toast{background:color-mix(in srgb,var(--surface) 95%,transparent)
 /* 70e. Android re-check 3 (Dec 21): the live bisect on the emulator (WebView 133) cleared the stale copies only with plain
    fills. On Android, cards and sheets drop their gradient sheen; app.js rewrites color-mix() fills as rgba(). */
 html.android :is(#screen,#sheet) :is(.card,.y-card,.pro-strip,.you-hero,.suggest button,.bubble,.nu-card,.nu-check,.tile,.list,details,.hero-ring,.meet,section,.panel){background-image:none!important}
-/* 70f. Android re-check 5 (Dec 21, L71): the WebView kept stale copies in the see-through gap under the last card and above the tab bar.
-   On Android the page footer (note + wordmark) is a solid page-colored block that runs edge to edge and down under the tab bar. */
-html.android #screen>.foot-note{background:var(--bg);margin:0 calc(-1*var(--gutter));padding:var(--s4) var(--gutter) 0}
-html.android #screen>.tab-foot:last-child,html.android.tab-art #screen>.tab-foot:last-child{background:var(--bg);margin:0 calc(-1*var(--gutter)) calc(-1*(var(--bar-bottom) - 6px + var(--tabbar) + var(--s8)));padding:var(--s6) var(--gutter) calc(var(--s2) + var(--bar-bottom) - 6px + var(--tabbar) + var(--s8))}
-html.android.tab-art #screen>.tab-foot:last-child{padding-bottom:calc(var(--s2) + 150px + var(--bar-bottom) - 6px + var(--tabbar) + var(--s8))}
+/* 70f. Android re-check 5 (Dec 21, L71): an older WebView (133) kept stale copies in the see-through gap under the last card, so
+   on Android the page footer (note + wordmark) stays a painted block, edge to edge and down under the tab bar. It was painted in
+   the page colour, which read as a black (light mode: cream) box on the sea (his Samsung photo, Dec 23, L78). It now has the
+   sea's own colour at that height, the same one the fade behind the tab bar uses, and eases in at its top edge. */
+html.android #screen{--foot-sea:color-mix(in srgb,var(--sk1) 80%,var(--bg))}
+@media (prefers-color-scheme:dark){html.android #screen{--foot-sea:color-mix(in srgb,var(--sk2) 50%,var(--bg))}}
+html.android #screen>.foot-note{background:linear-gradient(180deg,transparent,var(--foot-sea) 28px);margin:0 calc(-1*var(--gutter));padding:var(--s4) var(--gutter) 0}
+html.android #screen>.tab-foot:last-child,html.android.tab-art #screen>.tab-foot:last-child{background:linear-gradient(180deg,transparent,var(--foot-sea) 28px);margin:0 calc(-1*var(--gutter)) calc(-1*(var(--bar-bottom) - 6px + var(--tabbar) + var(--s8)));padding:var(--s6) var(--gutter) calc(var(--s2) + var(--bar-bottom) - 6px + var(--tabbar) + var(--s8))}
+html.android #screen>.foot-note+.tab-foot:last-child{background:var(--foot-sea)}
+/* The iPhone keeps 150px of beach under the logo here; Android paints over it, so there it was only empty space. */
 html.android #screen>:has(+ .foot-note){margin-bottom:0}
 
 /* 72. Pro plan 2 (Dec 21): the "part of Pro" line on Coach steps aside while the keyboard is up, so the suggestions keep their room. */
@@ -2599,3 +2608,13 @@ html.card-sun .ring:has(.ring-legend):has(~.plan-line:not([data-phase=steady])){
   html:not(.kb-coach) #screen:has(.coach-pro) .coach-top .presence{width:48px;height:48px}
   html:not(.kb-coach) #screen:has(.coach-pro) .coach-top h1{margin-top:var(--s2)}
   html:not(.kb-coach) #screen .coach-pro{margin-bottom:12px}}
+
+/* 78. His Samsung photo (Dec 23), a 360 px wide screen: "Log shot" broke onto two lines, and the two tiles' words sat at
+   different heights because only Strength has a bar under them. An overdue shot card no longer fills today as day 1. */
+.weekhead>button{white-space:nowrap;flex:none}
+html[data-big-type] .weekhead>button{flex:0 1 auto;white-space:normal}
+.week.wait .now span{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink-3)}
+.duo:has(.mini) .tile:not(:has(.mini))::after{content:"";height:4px;margin-top:var(--s2)}
+/* Same day, every pop-up opened at that size: a small floating sheet sat up to 8 px above the bottom of the tab bar, so a slice of
+   the bar showed under it (margin above, now never higher than the bar). The two Progress photo rows start at the left like every list. */
+.sheet .list>button>span:only-of-type{flex:1;text-align:left}

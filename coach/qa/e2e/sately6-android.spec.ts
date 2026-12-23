@@ -1,7 +1,7 @@
 // Sately for Android / Google Play (his yes, Dec 19 2026). The same screens run on both phones; these tests run them
 // as Android and check that nothing reads like an iPhone: no Apple sign-in, no Apple code sheet, Google Play wording
 // and links, Health Connect held back until Google approves it, and a back button that never dead-ends.
-import { test, expect, signUpAndSetup, dismissPaywall, openPro } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, openPro, SERVER } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
@@ -67,4 +67,69 @@ test("iPhone is unchanged: Apple sign-in is offered and no back-button listener 
   await expect(page.locator("#apple")).toBeVisible();
   const listeners = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.plugin === "App").length);
   expect(listeners).toBe(0);
+});
+
+// His Samsung (photo, Dec 23 2026, L78): 360 px wide, dark, and a new web view that runs the page under the clock. The gate had
+// no phone like it (360 px, room under the clock), so four faults reached him. Every tab, scrolled to its end, light and dark.
+for (const colorScheme of ["dark", "light"] as const) test.describe(`Samsung size, ${colorScheme}`, () => {
+  test.use({ qa: { platform: "android" }, viewport: { width: 360, height: 780 }, colorScheme, reducedMotion: "reduce" });
+  // Colours of the screen as drawn, one row per CSS pixel: at the left edge (outside every card) and across the clock's strip.
+  const look = async (page: Page) => {
+    const png = (await page.screenshot({ scale: "css" })).toString("base64");
+    return page.evaluate(async (b64) => {
+      const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
+      const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+      const x = c.getContext("2d")!; x.drawImage(img, 0, 0);
+      const at = (px: number, py: number) => [...x.getImageData(px, py, 1, 1).data].slice(0, 3);
+      return { edge: Array.from({ length: img.height }, (_, y) => at(3, y)), strip: Array.from({ length: 30 }, (_, y) => Array.from({ length: 36 }, (_, i) => at(i * 10, y))) };
+    }, png);
+  };
+  const gap = (a: number[], b: number[]) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
+
+  test("no box behind the logo, nothing under the clock, and Today's cards line up", async ({ app: page }) => {
+    await page.addInitScript(() => { const set = () => document.documentElement.style.setProperty("--safe-area-inset-top", "36px"); // what Capacitor sets on such a phone
+      if (document.documentElement) set(); addEventListener("DOMContentLoaded", set); });
+    await signUpAndSetup(page); await dismissPaywall(page);
+    const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
+    const day = new Date(Date.now() - 8 * 864e5).toLocaleDateString("en-CA");
+    const r = await fetch(`${SERVER}/api/logs`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ day, kind: "shot", label: "Belly, left" }) });
+    expect(r.ok).toBe(true);
+    await page.reload();
+    await expect(page.getByText("8 days since your last shot")).toBeVisible();
+
+    const button = page.locator("#shot"), lines = await button.evaluate((b) => { const g = document.createRange(); g.selectNodeContents(b); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; });
+    expect.soft(lines, "Log shot fits on one line").toBe(1);
+    const tops = await page.locator(".duo .tile > b:not(.big-num)").evaluateAll((l) => l.map((b) => b.getBoundingClientRect().top));
+    expect.soft(Math.abs(tops[0] - tops[1]), "Strength and Weigh in sit at the same height").toBeLessThan(1.5);
+    await expect.soft(page.locator(".week .now span"), "an overdue card does not fill today as day 1").toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+    for (const t of ["today", "progress", "settings"]) {
+      await tab(page, t).click();
+      await expect(page.locator(t === "settings" ? ".you-foot" : ".tab-foot")).toBeAttached();
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => window.scrollTo(0, 1e6));
+      await expect(page.locator("html")).toHaveClass(/scrolled/);
+      await page.waitForTimeout(900); // the sky dissolves into water
+      const { edge, strip } = await look(page);
+      const step = edge.map((c, y) => (y > 60 ? gap(c, edge[y - 1]) : 0)), worst = Math.max(...step);
+      expect.soft(worst, `${t}: the background changes in one hard step at y=${step.indexOf(worst)}`).toBeLessThanOrEqual(6);
+      const rows = strip.map((row) => Math.max(...row.map((c) => gap(c, row[0]))));
+      expect.soft(Math.max(...rows), `${t}: something shows through behind the clock`).toBeLessThanOrEqual(6);
+    }
+  });
+});
+
+// Dec 23 hunt: a small pop-up covers the tab bar fully, whatever the phone leaves free at the bottom (Android gestures 24, iPhone 34, buttons 48).
+test("no slice of the tab bar shows under a small pop-up (L78)", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.locator('#tabs [data-tab="settings"]').click();
+  await page.locator("#screen").getByRole("button", { name: /^units/i }).click();
+  await expect(page.locator("#sheet .panel")).toBeVisible();
+  for (const safe of [0, 24, 34, 48]) {
+    const gap = await page.evaluate(async (s) => {
+      document.documentElement.style.setProperty("--safe-bottom", `${s}px`); await new Promise((r) => setTimeout(r, 500));
+      return document.querySelector("#tabs")!.getBoundingClientRect().bottom - document.querySelector("#sheet .panel")!.getBoundingClientRect().bottom;
+    }, safe);
+    expect.soft(gap, `${safe} px free at the bottom`).toBeLessThanOrEqual(0);
+  }
 });

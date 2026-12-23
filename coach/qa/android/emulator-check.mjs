@@ -7,7 +7,7 @@
 // account on that local server only and checks the Android findings of Dec 20 (L69, L70), all blocking:
 // the phone's Back on setup step 2 goes to step 1 and keeps the app open; turning on reminders stays in Sately
 // (no exact-alarm settings page); with the keyboard up, "Check it" (Describe a meal), "Look it up" (Type the
-// barcode) and the Coach box with the text above it stay on screen.
+// barcode) and the Coach box with the text above it stay on screen; You and Progress scrolled to the end are clean.
 // Usage: node emulator-check.mjs [out-dir]
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -271,6 +271,30 @@ if (API) {
   await until("Coach did not answer (test server stand-in)", `document.querySelectorAll('#screen .chat > *').length >= ${before} + 2`, 30000);
   await sleep(1500);
   await typeIn("Coach", "#cmsg", [["the Coach box", "#cmsg"], ["the latest Coach message", "#screen .chat > :last-child"]], "7-coach-keyboard");
+  // L71 and L78: scroll You and Progress to the end with a finger. The space between the logo and the tab bar must be plain water:
+  // no stale copies of rows (WebView 133), no box in another colour (his Samsung photo, Dec 23). Pictures go in the log as text,
+  // because artifacts can't be opened from the cloud sessions.
+  // Not Today: swiping its moving sea hangs an emulator without a GPU (adb timed out, Dec 23); sately6-android.spec.ts covers its end.
+  for (const t of ["settings", "progress"]) {
+    stage = `scroll ${t} to the end`;
+    await click(`#tabs [data-tab="${t}"]`); await sleep(2500);
+    for (let i = 0; i < 3; i++) { adb("shell", "input", "swipe", "540", "1700", "540", "500", "250"); await sleep(400); }
+    for (let i = 0; i < 2; i++) { adb("shell", "input", "swipe", "540", "700", "540", "1700", "250"); await sleep(400); }
+    for (let i = 0; i < 12; i++) { adb("shell", "input", "swipe", "540", "1700", "540", "500", "200"); await sleep(300); }
+    await sleep(2000);
+    if (!(await js(`scrollY + innerHeight >= document.documentElement.scrollHeight - 3`))) fail(`${t} did not scroll to its end`);
+    const png = adbRaw("exec-out", "screencap", "-p"); writeFileSync(`${out}/8-${t}-end.png`, png);
+    const r = await js(`(async()=>{const img=new Image(); img.src="data:image/png;base64,${png.toString("base64")}"; await img.decode();
+      const k=devicePixelRatio, c=document.createElement("canvas"); c.width=img.width; c.height=img.height; const x=c.getContext("2d"); x.drawImage(img,0,0);
+      const s=document.createElement("canvas"); s.width=360; s.height=Math.round(360*img.height/img.width); s.getContext("2d").drawImage(img,0,0,s.width,s.height);
+      const foot=document.querySelector(".tab-foot .wordmark, .you-foot"), bar=document.querySelector("#tabs");
+      const pad=${Number((adb("shell", "dumpsys", "window", "displays").match(/statusBars[^\n]*?frame=\[0,0\]\[\d+,(\d+)\]/) || [])[1] || 0)}, inner=innerHeight*k, top0=inner+pad<=img.height+2?pad:0;
+      const a=Math.round(foot.getBoundingClientRect().bottom*k+top0)+10, b=Math.round(bar.getBoundingClientRect().top*k+top0)-60; let worst=0, at=0;
+      for(let y=a;y<b;y+=2){const d=x.getImageData(0,y,img.width,1).data; for(let i=0;i<img.width;i+=3) for(let j=0;j<3;j++){const g=Math.abs(d[i*4+j]-d[j]); if(g>worst){worst=g;at=y}}}
+      return {a,b,worst,at,top0,ua:navigator.userAgent.match(/Chrome.\d+/)?.[0],jpg:s.toDataURL("image/jpeg",.7).split(",")[1]};})()`);
+    console.log(`${t} end: ${JSON.stringify({ ...r, jpg: undefined })}\n==JPG ${t}-end BEGIN==\n${r.jpg.match(/.{1,3000}/g).join("\n")}\n==JPG END==`);
+    if (r.b - r.a > 20 && r.worst > 14) fail(`${t}: something is drawn between the logo and the tab bar (row ${r.at}, difference ${r.worst})`);
+  }
   if (outside.length) console.log(`refused requests that would have left the phone: ${[...new Set(outside)].join(", ")}`);
   console.log("Android findings checks passed: Back steps back, reminders stay in Sately, keyboard leaves Check it, Look it up and the Coach box on screen.");
 }
