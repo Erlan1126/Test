@@ -130,6 +130,13 @@ function swingSection(R, x) {
   return sec === "rings" && !stageTeaches(R, "rings") ? "flow" : sec === "springs" && !stageTeaches(R, "springs") ? "flow" : sec;
 }
 // ---------- Making the skyline ahead ----------
+// Where a stage's roof runs are: one from stage 4 on, two from stage 16 (its finales keep to one). Fixed per stage.
+function roofPlan(R) {
+  if (R.roofRuns) return R.roofRuns;
+  const I = R.stageInfo; if (!I || I.daily || I.n < 4) return (R.roofRuns = []);
+  const k = seeded(I.seed * 17 + 5)(), at = [0.36 + 0.16 * k]; if (I.n >= 16 && !I.boss) at.push(0.7 + 0.08 * k);
+  return (R.roofRuns = at.map(q => ({ at: q * I.len, done: false })));
+}
 function swingGen(R, toX) {
   const r = runR;
   while (R.genX < toX) {
@@ -141,15 +148,18 @@ function swingGen(R, toX) {
     while (baseX(R.lastA) < R.genX + 70 && !(R.stageLen && baseX(R.lastA) > R.stageLen + 40)) {
       // Stages are built from short sections, each with its own shape (see swingSection).
       const pl = R.lastA, p = { x: pl.bx ?? pl.x, y: pl.by ?? pl.y }; R.gN = (R.gN || 0) + 1; const sec = swingSection(R, p.x + 10), gapK = sec === "gap" && (R.gN % 2) ? 6 : 0;
-      const ax = p.x + 9 + r() * 5 + hard * (R.stageLen ? 5 : 3) + gapK, ath = runnerTheme(ax);
+      const plan = roofPlan(R).find(q => !q.done && p.x >= q.at);
+      const ax = plan ? p.x + 62 : p.x + 9 + r() * 5 + hard * (R.stageLen ? 5 : 3) + gapK, ath = runnerTheme(ax);
       let ay = Math.max(28, Math.min(45, p.y + (r() - 0.5) * 8));
       if (sec === "climb") ay = Math.min(46, p.y + 2.5 + r() * 1.5); else if (sec === "dive") ay = 28 + r() * 2.5; else if (sec === "zigzag") ay = p.y > 37 ? 30 + r() * 1.5 : 43 + r() * 1.5;
+      // A roof run: no lanterns for a while, one long roof to land on, sparks along it, and a jump off the end.
+      if (plan) { ay = Math.min(40, p.y + 2, Math.max(32, ay)); Object.assign(plan, { done: true, x0: p.x + 9, x1: ax - 8, h: Math.min(p.y, ay) - 15 }); for (let q = 0; q < 6; q++) { R.motes.push({ x: plan.x0 + 16 + q * 4.4, y: plan.h + 1.4, line: -4, v: 2 }); R.motesTotal++; } }
       const a = { x: ax, y: ay, kind: ath.anchor, id: R.gN, ph: r() * 6, sec };   // id from the generator's own count: fixed per course
       // Special anchors: gold (bonus), crumbling (let go quickly), drifting (moves), spring (launches you).
       const roll = r();
       const wk = R.stageLen ? "" : weekEvent().id, goldK = wk === "frost" ? 3 : 1;   // stages keep the same course every week (ghosts must match); weekly anchor events are for the Night shift
       const dK = R.stageLen ? hard : null;
-      a.type = ax < 60 ? "" : roll < 0.07 * goldK ? "gold" : roll < 0.07 + ((dK != null ? stageTeaches(R, "crumble") : ax > 300) ? 0.08 + (dK || 0) * 0.1 : 0) ? "crumble" : roll < 0.18 + ((dK != null ? stageTeaches(R, "drift") : ax > 500) ? 0.08 + (dK || 0) * 0.1 : 0) ? "drift" : roll < 0.27 + (wk === "spring" ? 0.25 : 0) ? "spring" : "";
+      a.type = plan || ax < 60 ? "" : roll < 0.07 * goldK ? "gold" : roll < 0.07 + ((dK != null ? stageTeaches(R, "crumble") : ax > 300) ? 0.08 + (dK || 0) * 0.1 : 0) ? "crumble" : roll < 0.18 + ((dK != null ? stageTeaches(R, "drift") : ax > 500) ? 0.08 + (dK || 0) * 0.1 : 0) ? "drift" : roll < 0.27 + (wk === "spring" ? 0.25 : 0) ? "spring" : "";
       if (R.mod === "spring" && ax > 60 && !a.type && (a.id % 2 === 0)) a.type = "spring"; else if (R.mod === "gold" && ax > 60 && !a.type && (a.id % 3 === 0)) a.type = "gold";
       if (sec === "springs" && ax > 60) a.type = "spring"; else if ((sec === "zigzag" || sec === "climb") && a.type === "crumble") a.type = "";
       if (a.type && !stageTeaches(R, a.type === "spring" ? "springs" : a.type)) a.type = "";   // not taught yet on this stage
@@ -158,7 +168,7 @@ function swingGen(R, toX) {
       if (a.type === "drift") a.bx = ax;
       if (ath.anchor === "lantern" && !a.type) { a.sway = true; a.bx = ax; a.by = a.y; }
       if ((R.outage || R.glitch) && !a.type && ax > 40 && a.id % (R.glitch ? 2 : 3) === 0) a.flicker = true;   // (no random draw: the course stays the same)
-      R.anchors.push(a); R.lastA = a;
+      R.anchors.push(a); R.lastA = a; if (plan) continue;
       // A fork: a second lantern low under this one, with sparks on its faster, lower line. (No random draw: the course stays fixed.)
       if (R.stageInfo && stageTeaches(R, "fork") && ax > 60 && ax < R.stageLen - 40 && !a.type && sec !== "climb" && a.id % 5 < 3) {
         const lo = { x: ax + 2, y: Math.max(23, ay - SWING.FORK), kind: ath.anchor, id: a.id + 7000, ph: a.ph + 2, type: "", fork: a.id, low: true }; a.fork = a.id; R.anchors.push(lo);
@@ -187,6 +197,9 @@ function swingGen(R, toX) {
     let maxH = 60; for (const a of R.anchors) if (a.x > x0 - 5 && a.x < x1 + 5) maxH = Math.min(maxH, a.y - 14);
     if (x0 < 45) maxH = Math.min(maxH, 15);   // the opening swing always has room
     const tall = (th.low ? 9 : 14) + r() * (th.low ? 12 : 26) + hard * 8;
+    // The long roof of a roof run takes its own plot; whatever would stand in its way is cut short or left out.
+    const run1 = roofPlan(R).find(q => q.done && !q.built && x1 > q.x0 - 3);
+    if (run1) { run1.built = true; R.blds.push({ x0: run1.x0, x1: run1.x1, h: run1.h, style: th.fac[0], litT: -1, n: R.blds.length, seed: r(), run: true, kind: "office", dist: R.stageInfo ? Math.min(5, Math.floor((R.stageInfo.n - 1) / 10)) : 0 }); R.genX = run1.x1; continue; }
     const tree = th.park && r() < 0.5, pad = th.neon > 0.8 && r() < 0.35;
     const b = { x0, x1: tree ? x0 + 5.5 + r() * 2 : x1, h: Math.max(7, Math.min(maxH, tree ? 12 + r() * 8 : tall)), style: th.fac[Math.floor(r() * th.fac.length)], litT: -1, n: R.blds.length, tree, seed: r() };
     // Leave the plot past the finish free for the home of the person who's waiting.
@@ -198,7 +211,7 @@ function swingGen(R, toX) {
     if (R.stageInfo && R.stageInfo.tower && b.x0 > 40 && b.x0 < R.stageLen && r() < 0.35) R.updrafts.push({ x0: b.x1 + 0.5, x1: b.x1 + 6, f: 34 });
     // A live wire between two rooftops of a similar height.
     const prev = R.blds[R.blds.length - 1];
-    if (prev && (R.stageLen ? hard > 0.04 && x0 > 50 && x0 < R.stageLen : x0 > 250) && r() < 0.14 + hard * 0.22 && stageTeaches(R, "wires") && !tree && !prev.tree && Math.abs(prev.h - b.h) < 5 && gap < 9) R.haz.push({ kind: "wire", x0: prev.x1 - 0.4, x1: x0 + 0.4, y: Math.min(prev.h, b.h) + 2.4 });
+    if (prev && (R.stageLen ? hard > 0.04 && x0 > 50 && x0 < R.stageLen : x0 > 250) && r() < 0.14 + hard * 0.22 && stageTeaches(R, "wires") && !tree && !prev.tree && !prev.run && Math.abs(prev.h - b.h) < 5 && gap < 9) R.haz.push({ kind: "wire", x0: prev.x1 - 0.4, x1: x0 + 0.4, y: Math.min(prev.h, b.h) + 2.4 });
     R.blds.push(b); R.genX = b.x1;
   }
 }
@@ -389,7 +402,7 @@ function runnerUpdate(dt) {
   const comet = R.power && R.power.kind === "comet";
   // Rooftops and the street help you recover, but they never carry you home: with no touch for a while
   // and no line in hand, you slow to a stop and the dark catches up.
-  if (R.teth || R.attract || R.cleared) R.idle = 0; else R.idle = (R.idle || 0) + dt;
+  if (R.teth || R.attract || R.cleared) R.idle = 0; else R.idle = (R.idle || 0) + (R.roof && R.roof.run ? 0 : dt);
   const go = Math.max(0, Math.min(1, 1 - (R.idle - 2.2) / 1.6));
   if (R.roof && go < 0.6 && !R.idleTip && !R.over) { R.idleTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 2.4); } if (go === 1) R.idleTip = false;
   // Physics in small steps: gravity, the tether (a pendulum), rooftops, walls and the street.
@@ -440,7 +453,7 @@ function runnerUpdate(dt) {
       }
       else { R.py = b.h; R.vy = Math.max(R.vy, 0); R.roof = b; }
     }
-    if (R.roof) { R.py = R.roof.h; R.vx = Math.max(R.vx * (1 - (0.15 + 2.6 * (1 - go)) * h), 9 * go); }
+    if (R.roof) { R.py = R.roof.h; R.vx = Math.max(R.vx * (1 - ((R.roof.run ? 0.06 : 0.15) + 2.6 * (1 - go)) * h), (R.roof.run ? 15 : 9) * go); }
     // The street.
     if (R.py < (R.tide || 0) + 0.4 && runnerTheme(R.px).water && !R.attract) {
       // The harbour: you splash into the water instead of hitting the street. No heart lost, but it
