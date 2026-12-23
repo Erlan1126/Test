@@ -271,6 +271,11 @@ test("meal ideas and a meal result show sources for their advice", async ({ app:
   await expect(UI.sheet(page).locator("#done")).toBeVisible({ timeout: 15_000 });
   await checkSources(page, UI.sheet(page).locator(".sources"), ["glp1-nutrition"]);
   await shot(page, "iphone-8-meal-result");
+  // The same tip on Today keeps a link to where it comes from.
+  await UI.sheet(page).locator("#done").click(); await closed(page);
+  const tip = page.locator("#screen .meal .tip").first();
+  await expect(tip.getByRole("link", { name: /^source/i })).toHaveAttribute("href", /^https:/);
+  await shot(page, "iphone-9-today-tip");
 });
 
 // Coding, Dec 23: the wording changed, so a yes to the old wording (no version) is not a yes to the new one.

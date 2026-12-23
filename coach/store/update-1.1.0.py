@@ -33,7 +33,7 @@ def state_of(v):
     return a.get("appVersionState") or a.get("appStoreState")
 
 
-def run(call, listing, mode, bundle, put, sleep=time.sleep):
+def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None):
     """Returns the list of things still missing. `call` is the signed App Store Connect client."""
     assert mode in ("check", "fill", "submit"), f"unknown MODE {mode}"
     app = next(a for a in call("GET", f"/v1/apps?filter[bundleId]={bundle}")["data"] if a["attributes"]["bundleId"] == bundle)
@@ -152,6 +152,10 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep):
     if mode == "submit":
         if missing:
             sys.exit("NOT SENT, still missing: " + "; ".join(missing))
+        # The reviewer must meet the AI question themselves: clears that account's saved answer, keeps its password.
+        if not ask_again or not ask_again():
+            sys.exit("NOT SENT: the reviewer account's AI answer could not be cleared (is the new server live?)")
+        print("OK   reviewer account will be asked about AI")
         rs = (call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES")["data"] or [None])[0]
         rs = rs or call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
                         "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]
@@ -186,8 +190,13 @@ def main():
         call("PATCH", f"/v1/appScreenshots/{res['id']}", {"data": {"type": "appScreenshots", "id": res["id"],
              "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
 
+    def ask_again():
+        base = os.environ.get("SATELY_API_ORIGIN", "https://sately.vercel.app").rstrip("/")
+        r = ns["S"].post(base + "/api/admin/review-account", json={"ask_ai_again": True}, headers={"Authorization": f"Bearer {ns['token']()}"}, timeout=60)
+        return r.ok
+
     listing = json.load(open(os.path.join(HERE, "listing-1.1.0.json")))
-    missing = run(ns["call"], listing, os.environ.get("MODE", "check").strip() or "check", ns["BUNDLE"], put)
+    missing = run(ns["call"], listing, os.environ.get("MODE", "check").strip() or "check", ns["BUNDLE"], put, ask_again=ask_again)
     print("\n===== Sately 1.1.0 =====\n" + ("\n".join("MISSING  " + m for m in missing) or "Everything Apple's API can show is ready."))
     print("By hand on the website: App Privacy, add Crash Data (App Functionality, not linked, no tracking).")
 
