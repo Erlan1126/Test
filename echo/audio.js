@@ -199,7 +199,7 @@ const sfx = {
   perfect(n = 1) { if (music.on) { const up = Math.min(6, n - 1); [0, 2, 4].forEach((d, i) => note(beatHz(music.root + d + up, 2), { at: i * 0.045, dur: 0.26, vol: 0.08, type: "triangle", echo: 0.4 })); return; } const p = Math.min(14, (n - 1) * 2); [0, 4, 7].forEach((d, i) => note(784 * Math.pow(2, (d + p) / 12), { at: i * 0.045, dur: 0.22, vol: 0.08, type: "triangle", echo: 0.35 })); },
   flip() { [0, 7, 12].forEach((d, i) => note(659 * Math.pow(2, d / 12), { at: i * 0.06, dur: 0.22, vol: 0.075, type: "triangle", echo: 0.35 })); },
   bump() { note(140, { dur: 0.16, vol: 0.12, glide: 70, echo: 0.2 }); },
-  light() { [0, 2, 4, 7].forEach((d, i) => note(pitch(d, 1), { at: i * 0.07, dur: 0.9, vol: 0.09, fm: 3.5, fmDepth: 0.8, echo: 0.8 })); },
+  light() { [0, 2, 4, 7].forEach((d, i) => note(pitch(d, 1), { at: i * 0.07, dur: 0.6, vol: 0.09, type: "triangle", echo: 0.5 })); },
   fail() { [4, 3, 2, 0].forEach((d, i) => note(pitch(d, 0), { at: i * 0.18, dur: 0.7, vol: 0.09, type: "triangle" })); },
   // A fall with another try coming right up: one soft note sinking, not a whole goodbye.
   fall() { note(pitch(2, 0), { dur: 0.5, vol: 0.08, type: "triangle", glide: pitch(0, -1), lowpass: 1400, echo: 0.5 }); },
@@ -270,8 +270,8 @@ sfx.wake = (n = 0) => {
 };
 // Reeling in: a soft tick that climbs as the rope gets shorter.
 sfx.reel = (k = 0) => note(520 + k * 520, { dur: 0.045, vol: 0.022, type: "triangle", attack: 0.004 });
-// A window lights up: a warm rising chord with a bell on top.
-sfx.home = () => { [0, 4, 7, 12, 16].forEach((d, i) => note(261.63 * Math.pow(2, d / 12), { at: i * 0.07, dur: 1.4, vol: 0.05, type: "triangle", attack: 0.01, echo: 0.9 })); note(1046.5, { at: 0.38, dur: 2, vol: 0.035, fm: 3.5, fmDepth: 0.6, echo: 1 }); };
+// A window lights up: a warm rising chord, plucked, never like church bells.
+sfx.home = () => { [0, 4, 7, 12, 16].forEach((d, i) => note(261.63 * Math.pow(2, d / 12), { at: i * 0.07, dur: 1.4, vol: 0.05, type: "triangle", attack: 0.01, echo: 0.9 })); note(1046.5, { at: 0.38, dur: 0.7, vol: 0.035, type: "triangle", echo: 0.5 }); };
 // Feet on a roof, louder and lower the harder you come down (0..1).
 sfx.touch = (f = 0.5) => { note(190 - 80 * f, { dur: 0.1 + 0.1 * f, vol: 0.04 + 0.1 * f, glide: 60, attack: 0.003, echo: 0.1 }); noise({ filter: "lowpass", freq: 900 + 900 * f, glide: 200, q: 0.7, dur: 0.09 + 0.1 * f, attack: 0.004, vol: 0.03 + 0.09 * f }); };
 // The line takes your weight at the bottom of a swing: a short, low creak.

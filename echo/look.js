@@ -41,14 +41,14 @@ const LOOK = (() => {
   const REF = 852, BELOW = 190;   // how far a strip goes on below the screen, for when the camera drops
   function layout(L) { const r = seeded(L.seed), o = []; let x = 0; while (x < L.tile) { let w = mix(L.w[0], L.w[1], r()); const h = mix(L.h[0], L.h[1], Math.pow(r(), 1.3)); if (L.tile - x - w < L.w[0]) w = L.tile - x; o.push({ x, w, top: REF - h, roof: Math.floor(r() * 6), s: Math.floor(r() * 1e6) }); x += w + (r() < 0.25 ? mix(3, 8, r()) : 0); } return o; }
   function tank(x, cx, t, q) { x.beginPath(); x.moveTo(cx - 8 * q, t - 22 * q); x.lineTo(cx, t - 31 * q); x.lineTo(cx + 8 * q, t - 22 * q); x.closePath(); x.fill(); x.fillRect(cx - 7 * q, t - 22 * q, 14 * q, 13 * q); x.fillRect(cx - 6 * q, t - 10 * q, 1.3 * q, 11 * q); x.fillRect(cx + 4.7 * q, t - 10 * q, 1.3 * q, 11 * q); x.fillRect(cx - 0.6 * q, t - 10 * q, 1.2 * q, 11 * q); }
-  function mast(x, cx, t, k) { x.fillRect(cx, t - 34 * k, 1.1 * k, 35 * k); x.fillRect(cx - 5 * k, t - 24 * k, 11 * k, k); x.fillRect(cx - 3 * k, t - 29 * k, 7 * k, 0.9 * k); }
+  function mast(x, cx, t, k) { x.fillRect(cx, t - 34 * k, 1.1 * k, 35 * k); x.fillRect(cx, t - 30 * k, 12 * k, k); for (let i = 0; i < 4; i++) x.fillRect(cx + (3 + i * 2.7) * k, t - 32.4 * k, 0.8 * k, 5.4 * k); }   // a rooftop aerial: one arm, to one side
   // Rooflines: the same six everywhere, and each district adds one of its own.
   function roof(x, b, k, d) {
     const { x: X, w, top: t } = b, f = (a, b2, c, e) => x.fillRect(a, b2, c, e);
-    if (d === 1 && b.roof % 2) { x.beginPath(); x.moveTo(X - 5 * k, t + 1); x.quadraticCurveTo(X + w * 0.28, t - w * 0.06, X + w / 2, t - w * 0.34); x.quadraticCurveTo(X + w * 0.72, t - w * 0.06, X + w + 5 * k, t + 1); x.fill(); return; }
+    if (d === 1 && b.roof % 2) { x.beginPath(); x.moveTo(X, t + 1); x.quadraticCurveTo(X + w / 2, t - w * 0.3, X + w, t + 1); x.fill(); f(X - 3 * k, t - 1.5 * k, w + 6 * k, 3 * k); return;   /* a market hall: one low curved roof */ }
     if (d === 2 && b.roof === 3) { const n = Math.max(2, Math.round(w / (17 * k))); for (let i = 0; i < n; i++) { x.beginPath(); x.moveTo(X + w * i / n, t + 1); x.lineTo(X + w * i / n, t - 9 * k); x.lineTo(X + w * (i + 1) / n, t + 1); x.fill(); } return; }
-    if (d === 4 && b.roof === 0) { x.beginPath(); x.ellipse(X + w / 2, t + 1, w * 0.42, w * 0.36, 0, Math.PI, 0); x.fill(); f(X - 1.2 * k, t - 1.5 * k, w + 2.4 * k, 3 * k); return; }
-    if (d === 5 && b.roof % 3 === 0) { x.beginPath(); x.moveTo(X + w * 0.2, t + 1); x.lineTo(X + w * 0.42, t - w * 0.5); x.lineTo(X + w * 0.5, t - w * 1.05); x.lineTo(X + w * 0.58, t - w * 0.5); x.lineTo(X + w * 0.8, t + 1); x.fill(); }
+    if (d === 4 && b.roof === 0) { x.beginPath(); x.moveTo(X + w * 0.08, t + 1); x.lineTo(X + w * 0.16, t - w * 0.2); x.lineTo(X + w * 0.84, t - w * 0.2); x.lineTo(X + w * 0.92, t + 1); x.fill(); f(X - 1.2 * k, t - 1.5 * k, w + 2.4 * k, 3 * k); return; }
+    if (d === 5 && b.roof % 3 === 0) { f(X + w * 0.14, t - w * 0.22, w * 0.72, w * 0.22 + 1); f(X + w * 0.28, t - w * 0.42, w * 0.44, w * 0.42); }
     if (b.roof === 0) { f(X + w * 0.18, t - 12 * k, w * 0.64, 13 * k); f(X + w * 0.36, t - 22 * k, w * 0.28, 12 * k); }
     if (b.roof === 1) tank(x, X + w * 0.62, t, k);
     if (b.roof === 2) { f(X + w * 0.2, t - 9 * k, 7 * k, 10 * k); f(X + w * 0.2 + 10 * k, t - 6 * k, 5 * k, 7 * k); }
@@ -71,22 +71,22 @@ const LOOK = (() => {
       if (!warm) { x.fillStyle = L.cd; x.globalAlpha = 0.35 + 0.65 * t; x.fillRect(X, y, ww, wh); x.globalAlpha = 1; continue; }
       if (q >= lit) { x.fillStyle = L.wd; x.fillRect(X, y, ww, wh); continue; }
       x.fillStyle = `rgba(${t < 0.6 ? "255,214,146" : t < 0.85 ? "255,184,104" : "255,236,200"},${L.wa})`; x.fillRect(X, y, ww, wh);
-      if (k > 1.3) { x.fillStyle = "rgba(60,28,40,.55)"; x.fillRect(X + ww / 2 - 0.35, y, 0.7, wh); x.fillRect(X, y + wh * 0.42, ww, 0.7);
+      if (k > 1.3) { x.fillStyle = "rgba(60,28,40,.55)"; x.fillRect(X, y + wh * 0.48, ww, 0.7);
         if (t > 0.93) { x.fillStyle = "rgba(50,22,34,.9)"; x.beginPath(); x.arc(X + ww * 0.45, y + wh * 0.5, 1.08 * k, 0, 7); x.fill(); x.fillRect(X + ww * 0.45 - 1.36 * k, y + wh * 0.66, 2.72 * k, wh * 0.34); } }
     }
   }
-  // Buildings you learn to know: the clock tower and the observatory everywhere, and one more per district.
+  // Buildings you learn to know: the clock tower and the radio dish everywhere, and one more per district.
   function landmarks(x, warm, d, bottom) {
     const f = (a, b, c, e) => x.fillRect(a, b, c, e), c = (warm ? ["#94504f", "#c97a5c"] : ["#2c5070", "#3f6783"]).map(v => tint(v, warm, d)), win = warm ? "rgba(255,206,136,.75)" : "rgba(12,30,56,.4)";
     x.fillStyle = lg(x, 0, 430, 0, REF, [[0, c[0]], [1, c[1]]]);
-    f(92, 452, 40, bottom); f(88, 449, 48, 4); f(95, 424, 34, 26); f(92, 421, 40, 3.5); x.beginPath(); x.moveTo(94, 421); x.bezierCurveTo(98, 398, 108, 394, 111, 376); x.lineTo(113, 376); x.bezierCurveTo(116, 394, 126, 398, 130, 421); x.fill(); f(111.4, 360, 1.2, 18);
-    for (const q of [99, 108.5, 118]) for (let y = 490; y < bottom; y += 22) { x.fillStyle = win; x.beginPath(); x.moveTo(q, y + 12); x.lineTo(q, y + 3); x.arc(q + 3.5, y + 3, 3.5, Math.PI, 0); x.lineTo(q + 7, y + 12); x.fill(); }
+    f(92, 452, 40, bottom); f(88, 449, 48, 4); f(95, 424, 34, 26); f(92, 421, 40, 3.5); f(97, 412, 30, 10); f(103, 404, 18, 9);
+    for (const q of [99, 108.5, 118]) for (let y = 490; y < bottom; y += 22) { x.fillStyle = win; x.fillRect(q, y, 7, 12); }
     x.fillStyle = warm ? "#FFE6B4" : "rgba(150,185,208,.62)"; x.beginPath(); x.arc(112, 436, 9.6, 0, 7); x.fill(); x.strokeStyle = warm ? "#7a3d44" : "#1b3a5a"; x.lineWidth = 1.3; x.lineCap = "round"; x.beginPath(); x.moveTo(112, 436); x.lineTo(112, 429.5); x.moveTo(112, 436); x.lineTo(116.4, 438.6); x.stroke(); if (warm) shine(x, 112, 436, 44, "255,206,130", 0.5);
-    x.save(); x.translate(260, 0); x.fillStyle = lg(x, 0, 470, 0, REF, [[0, c[0]], [1, c[1]]]); f(318, 520, 66, bottom); f(314, 516, 74, 5); x.beginPath(); x.arc(351, 517, 30, Math.PI, 0); x.fill(); x.save(); x.translate(351, 517); x.rotate(0.5); x.fillStyle = warm ? "#FFDFA6" : "rgba(12,30,56,.55)"; x.fillRect(-2.6, -30.4, 5.2, 22); x.restore(); for (let y = 536; y < bottom; y += 24) for (let i = 0; i < 4; i++) { x.fillStyle = win; f(326 + i * 14, y, 6.5, 12); } x.restore();
+    x.save(); x.translate(260, 0); x.fillStyle = lg(x, 0, 470, 0, REF, [[0, c[0]], [1, c[1]]]); f(318, 520, 66, bottom); f(314, 516, 74, 5); f(349, 494, 4, 24); x.save(); x.translate(351, 492); x.rotate(0.6); x.beginPath(); x.arc(0, -4, 21, 0, Math.PI); x.fill(); x.fillRect(-0.8, -22, 1.6, 20); x.fillStyle = warm ? "#FFDFA6" : "rgba(150,185,208,.5)"; x.beginPath(); x.arc(0, -23, 2.6, 0, 7); x.fill(); x.restore(); for (let y = 536; y < bottom; y += 24) for (let i = 0; i < 4; i++) { x.fillStyle = win; f(326 + i * 14, y, 6.5, 12); } x.restore();
     const g = lg(x, 0, 430, 0, REF, [[0, c[0]], [1, c[1]]]); x.fillStyle = x.strokeStyle = g;
     if (d === 2) for (const X of [330, 780]) { x.lineWidth = 4; x.beginPath(); x.moveTo(X, bottom); x.lineTo(X + 9, 452); x.lineTo(X + 18, bottom); x.moveTo(X - 46, 462); x.lineTo(X + 74, 440); x.moveTo(X + 9, 424); x.lineTo(X + 9, 456); x.stroke(); x.lineWidth = 1.4; x.beginPath(); x.moveTo(X + 9, 425); x.lineTo(X - 44, 462); x.moveTo(X + 9, 425); x.lineTo(X + 72, 440); x.moveTo(X - 38, 461); x.lineTo(X - 38, 520); x.stroke(); }
     if (d === 4) { const X = 390, Y = 500, R = 62; x.lineWidth = 3; x.beginPath(); x.arc(X, Y, R, 0, 7); x.stroke(); x.lineWidth = 1.2; x.beginPath(); x.arc(X, Y, R - 8, 0, 7); for (let q = 0; q < 12; q++) { x.moveTo(X, Y); x.lineTo(X + Math.cos(q * Math.PI / 6) * R, Y + Math.sin(q * Math.PI / 6) * R); } x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(X, Y); x.lineTo(X - 34, bottom); x.moveTo(X, Y); x.lineTo(X + 34, bottom); x.stroke(); for (let q = 0; q < 12; q++) { x.fillStyle = warm ? "#FFDFA6" : "rgba(150,185,208,.5)"; x.beginPath(); x.arc(X + Math.cos(q * Math.PI / 6) * R, Y + Math.sin(q * Math.PI / 6) * R + 3, 3.6, 0, 7); x.fill(); } }
-    if (d === 5) { const X = 400; x.beginPath(); x.moveTo(X - 24, bottom); x.lineTo(X - 15, 430); x.lineTo(X - 9, 330); x.lineTo(X, 250); x.lineTo(X + 9, 330); x.lineTo(X + 15, 430); x.lineTo(X + 24, bottom); x.fill(); x.fillStyle = win; for (let y = 350; y < bottom; y += 16) f(X - 5, y, 10, 5); }
+    if (d === 5) { const X = 400; for (const [h, y] of [[27, 440], [21, 372], [15, 318], [9, 286]]) f(X - h, y, h * 2, bottom); x.fillStyle = win; for (let y = 330; y < bottom; y += 16) for (const q of [-9, 3]) f(X + q, y, 6, 6); }
     if (d === 3) for (const [X, Y, w, h] of [[250, 520, 64, 26], [420, 470, 84, 30]]) { f(X + 8, Y + h, 3, bottom); f(X + w - 11, Y + h, 3, bottom); f(X, Y, w, h); sign(x, X + 4, Y + 4, w - 8, h - 8, warm, X); }
   }
   // One layer of the city as a strip that repeats without a seam.

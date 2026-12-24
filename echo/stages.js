@@ -39,10 +39,10 @@ const STAGE_PEOPLE = [
   ["Paco", "His fruit stall sparkles like a jewel box."], ["Yuki", "Her lanterns float up the alley, one by one."], ["Amir", "The spice smell and the light came back together."],
   ["Bea", "She counts the coins she couldn't see."], ["Little Juno", "Her goldfish is fine. She checked."], ["Mrs. Halloran", "She sings while she sweeps the stall."],
   ["Dev", "His food truck neon flickers, then holds."], ["Rosa", "Her flowers looked grey. Now they're red."], ["Kofi", "He fixed the old clock by your light."],
-  ["The market choir", "Every stall lights up, row after row."],
+  ["The market singers", "Every stall lights up, row after row."],
   ["Captain Ide", "The lighthouse is turning again."], ["Nell", "She sees her father's boat coming in."], ["Rafa", "The fish market hums awake."],
   ["Signe", "She'd been waiting at the pier all night."], ["Bo", "His dog stopped howling at the water."], ["Mila", "She can see the stars on the water again."],
-  ["Old Fenn", "He hasn't fished at night in years. He will now."], ["Pip", "His paper boat has a lamp on it now."], ["Esme", "The ferry bell rings, and she's on it."],
+  ["Old Fenn", "He hasn't fished at night in years. He will now."], ["Pip", "His paper boat has a lamp on it now."], ["Esme", "The ferry horn blows, and she's on it."],
   ["The harbour crews", "Every crane lights up like a ship's mast."],
   ["Zed", "Game over? Not tonight. High score."], ["Luz", "The dance floor remembers its colours."], ["Ravi", "His pinball machine plays its little song."],
   ["Coco", "She won the claw machine on her first try."], ["Mo and Ari", "They finish their duet in the karaoke booth."], ["Ola", "The neon cat on her sign winks again."],
@@ -54,7 +54,7 @@ const STAGE_PEOPLE = [
   ["Everyone in the park", "The whole park glows like daybreak."],
   ["The lift operator", "The tower lift rises again."], ["Ada", "Her telescope finds the moon."], ["Basil", "The radio tower calls the city back."],
   ["Iris", "She opens every window on the top floor."], ["Mateo", "His drum echoes down the stairwell."], ["Sol", "The rooftop garden blooms in light."],
-  ["Vera", "She saved the city's last lamp. She hands it to you."], ["Elio", "He rings the tower bell for dawn."], ["Anouk", "The clock face shines over every street."],
+  ["Vera", "She saved the city's last lamp. She hands it to you."], ["Elio", "He sounds the tower horn for morning."], ["Anouk", "The clock face shines over every street."],
   ["The whole city", "Dawn. Every window is lit. You did this."],
 ];
 // What each of them says to you at the window, stage by stage.
@@ -67,10 +67,10 @@ const STAGE_SAYS = [
   "The stars are back on the water.", "Forty years I’ve fished here. Never saw that.", "I put a lamp on it. Now it’s a ship.", "That’s my ferry. I can still make it.", "All cranes lit. Go on, take a bow.",
   "One more game. You’re the reason I can.", "Dance with me? Just the one song.", "Hear that tune? I fixed it myself.", "First try. I swear, first try.", "We never got to finish the last verse.",
   "The cat’s winking again. Good sign.", "It booted. It actually booted.", "Watch this. No hands.", "It’s playing our song and nobody paid.", "You just made a hundred people cheer.",
-  "The old oak remembers you.", "I asked her on this very bench.", "The fireflies thought you were one of them.", "So that’s where my bishop went.", "Look, it has a light on its tail now.",
+  "The old oak remembers you.", "I asked her on this very bench.", "The fireflies thought you were one of them.", "So that’s where my knight went.", "Look, it has a light on its tail now.",
   "The whole city is in the pond. See?", "We saved you a sandwich.", "It still turns. Slowly, but it turns.", "I planted something. Come back in spring.", "It’s midnight and it looks like morning.",
   "Going up. For the first time in weeks.", "There’s the moon. Come and look.", "This is the tower, calling everyone home.", "I’ve opened every window. Feel that?", "The stairs make a wonderful drum.",
-  "It’s blooming at night. It never does that.", "I kept one lamp back. It was always yours.", "Hold on to something. This bell is loud.", "Look down. Every street has the time again.", "Look at that. You did this.",
+  "It’s blooming at night. It never does that.", "I kept one lamp back. It was always yours.", "Hold on to something. This horn is loud.", "Look down. Every street has the time again.", "Look at that. You did this.",
 ];
 // The daily stage: a different neighbour each day, the same one for everyone.
 // Today's rule for the daily stage (the same for everyone, a different one each day).
@@ -85,7 +85,7 @@ const DAILY_MODS = [
   { id: "fast", name: "Fast night", text: "The dark is faster, every light counts double" },
 ];
 const dailyMod = () => DAILY_MODS[dayNumber() % DAILY_MODS.length];
-const DAILY_PEOPLE = [["Felix", "He'd been holding a candle for hours."], ["Hana", "Her cat finally came out from under the bed."], ["Mr. Duarte", "He reads the letter he'd been saving."], ["Priya", "She can see her plants are okay."], ["Gus", "His model train circles the window again."], ["Odette", "She plays one more song on the piano."], ["Tariq", "He finds his daughter's lost earring."], ["Lou", "The kettle's on. Stay a minute?"], ["Ayla", "She writes the last page of her diary."], ["Bram", "His telescope points at you now."], ["Cleo", "She paints the sunrise from memory."], ["Nico", "His aquarium shimmers blue again."], ["Saoirse", "She reads her grandmother's recipe."], ["Wes", "He finally finds the light switch. It works."]];
+const DAILY_PEOPLE = [["Felix", "He'd been holding a flashlight for hours."], ["Hana", "Her cat finally came out from under the bed."], ["Mr. Duarte", "He reads the letter he'd been saving."], ["Priya", "She can see her plants are okay."], ["Gus", "His model train circles the window again."], ["Odette", "She plays one more song on the piano."], ["Tariq", "He finds his daughter's lost earring."], ["Lou", "The kettle's on. Stay a minute?"], ["Ayla", "She writes the last page of her diary."], ["Bram", "His telescope points at you now."], ["Cleo", "She paints the sunrise from memory."], ["Nico", "His aquarium shimmers blue again."], ["Saoirse", "She reads her grandmother's recipe."], ["Wes", "He finally finds the light switch. It works."]];
 const stagePerson = n => n === 0 ? DAILY_PEOPLE[dayNumber() % DAILY_PEOPLE.length] : STAGE_PEOPLE[(n - 1) % STAGE_PEOPLE.length];
 const stageChapter = n => STAGE_CHAPTERS[Math.min(STAGE_CHAPTERS.length - 1, Math.floor((n - 1) / 10))];
 // A name inside a sentence: "You brought light to the twins", not "to The twins".

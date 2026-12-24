@@ -56,6 +56,14 @@ them. No other swinger is about *restoring* a place, and this frame shows that i
 3. 20 to 45 s: grabs start to make a phrase, and the route of light shows the shape you're drawing.
 4. 45 to 60 s: Mara's window lights. The camera holds on her waving, under the constellation of your route.
 
+### House rule: nothing religious
+
+Alejandro, Dec 24 2026: the game is for everybody, so nothing in it may read as religious, in any faith.
+Check every new window, building, name, line and sound for: pointed or church-like arches, steeples, spires,
+onion or temple roofs, domes, anything that makes a cross (aerials, window bars, masts), swinging bells,
+choirs, candles held like a vigil, head coverings, robes, halos and holiday costumes. The words are checked by
+`nothingReligiousInTheWords` in `tests/run.js`; the pictures are checked by eye.
+
 ## What shipped in this pass
 
 - The light front (warm behind, cold ahead, and a seam) in `echo/swing2d.js`

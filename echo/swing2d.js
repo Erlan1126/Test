@@ -52,7 +52,7 @@ const SW2D = (() => {
     [c, x] = L.canvas(w + PAD * 2, h + UP + 4, NQ); x.translate(PAD, UP); x.fillStyle = L.lg(x, 0, 0, 0, Math.min(h, 520), [[0, col[0]], [1, col[1]]]); x.fillRect(0, 0, w, h + 4);
     const r = seeded(seed + 3), f = (a, y, q, e) => x.fillRect(a, y, q, e), roll = r();
     f(-1.6 * k, -1.5 * k, w + 3.2 * k, 3.4 * k);   // the roof edge you can land on
-    if (d === 1) { x.beginPath(); x.moveTo(-9, -1); x.quadraticCurveTo(2, -4, 9, -13); x.lineTo(15, -1); x.moveTo(w + 9, -1); x.quadraticCurveTo(w - 2, -4, w - 9, -13); x.lineTo(w - 15, -1); x.fill(); }
+    if (d === 1) { x.beginPath(); x.moveTo(1, 2); x.lineTo(-9, 13); x.lineTo(-9, 17); x.lineTo(1, 14); x.moveTo(w - 1, 2); x.lineTo(w + 9, 13); x.lineTo(w + 9, 17); x.lineTo(w - 1, 14); x.fill(); }
     if (d === 2 && roll < 0.6) { const n = Math.max(2, Math.round(w / 74)); for (let q = 0; q < n; q++) { x.beginPath(); x.moveTo(w * (q + 0.12) / n, 0); x.lineTo(w * (q + 0.12) / n, -15); x.lineTo(w * (q + 0.8) / n, 0); x.fill(); } }
     else if (d === 3 && roll < 0.5) { const bw = Math.min(w * 0.7, 130), bx = (w - bw) / 2; f(bx + 10, -34, 3, 34); f(bx + bw - 13, -34, 3, 34); f(bx, -58, bw, 28); x.strokeStyle = lit ? "rgba(255,206,136,.9)" : "rgba(120,160,190,.35)"; x.lineWidth = 1.6; x.strokeRect(bx + 5, -53, bw - 10, 18); L.sign(x, bx + 5, -53, bw - 10, 18, lit, seed); x.fillStyle = col[0]; }
     else if (roll < 0.34 && w > 150) L.tank(x, w * (0.22 + r() * 0.5), 0, 1.7);
