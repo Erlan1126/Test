@@ -70,6 +70,12 @@ test("the connection drops after the server changed the email: the app asks, and
   h.next = { offline: true, then: { email: to } }; await page.locator("#c-go").click(); await expect(page.locator(".acct-ok")).toHaveText("Email changed");
 });
 
+test("a double tap: the server calls the code used, but the email is already the new one, so it says done", async ({ app: page }) => {
+  const { address, h } = await start(page, own); const to = `new-${address}`;
+  await page.locator("#c-mail").click(); await page.locator("#c-new").fill(to); await page.locator("#c-now").fill("right"); await page.locator("#c-go").click(); await page.locator("#c-code").fill("482913");
+  h.next = { status: 400, json: { code: "code_invalid", error: "That code didn't work." }, then: { email: to } }; await page.locator("#c-go").click(); await expect(page.locator(".acct-ok")).toHaveText("Email changed"); await expect(page.locator("#c-mail .sub")).toHaveText(to);
+});
+
 test("change password: a wrong one is said, the right one keeps this phone logged in", async ({ app: page }) => {
   const { h } = await start(page, own); const token = () => page.evaluate(() => localStorage.getItem("CapacitorStorage.token")), was = await token();
   await page.locator("#c-pass").click(); await page.locator("#c-now").fill("wrong-one"); await page.locator("#c-pw").fill("short"); await page.locator("#c-go").click(); await expect(page.locator("#c-pw + .err")).toHaveText("Password needs at least 8 characters."); expect(h.sent).toEqual([]);
