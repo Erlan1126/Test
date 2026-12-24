@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { BRAND } from "./brand.ts";
 import { q } from "./db.ts";
 import { HttpError } from "./errors.ts";
-import { screen, fixedReply } from "./safety.ts";
+import { screen, fixedReply, inSpanish } from "./safety.ts";
 import { backed, chatSources, cutUnbacked, makesHealthClaim, MODEL_SOURCE_IDS, sourceGuide, sourceIdsFor, stripLinks, type ShownSource } from "./sources.ts";
 import { saneMeal, type CoachPlan, weekdayName } from "./plan.ts";
 
@@ -183,6 +183,15 @@ const MEAL_SCHEMA = {
 } as const;
 
 const GENTLE_NOTE = "This one can feel heavy. A smaller portion may sit easier.";
+/** The lines that stand in for an answer that was held back, in Spanish when that answer was. Same words as the English. */
+const ES_LINE: Record<string, string> = {
+  [GENTLE_NOTE]: "Esto puede sentirse pesado. Una porci\u00f3n m\u00e1s peque\u00f1a puede caerte mejor.",
+  "I can't advise on your dose or timing. That's a question for your doctor or prescriber. I can help with what to eat around your shot, though.": "No puedo aconsejarte sobre tu dosis ni el horario. Eso es una pregunta para tu m\u00e9dico. S\u00ed puedo ayudarte con qu\u00e9 comer alrededor de tu inyecci\u00f3n.",
+  "That's one for your doctor or a dietitian. I can still help you plan a meal or log one.": "Eso es para tu m\u00e9dico o un nutricionista. Todav\u00eda puedo ayudarte a planear o registrar una comida.",
+  "About how much did you have?": "\u00bfM\u00e1s o menos cu\u00e1nto comiste?",
+};
+/** Pure: `line` in the language of the held-back text. */
+export const standIn = (line: string, held: string) => (inSpanish(held) && ES_LINE[line]) || line;
 /** Estimates protein, fiber and calories from a meal photo (JPEG base64) and/or a description. */
 export async function analyzeMeal(input: { imageJpegBase64?: string; text?: string }, userId?: string, model = MODEL): Promise<MealResult> {
   const content: Anthropic.ContentBlockParam[] = [];
@@ -201,7 +210,7 @@ Look closely at the protein foods (meat, fish, eggs, dairy, tofu, beans) and the
   return { ...r, ...saneMeal(r), name: String(r.name || "Meal").slice(0, 80),
     // A tip with a health claim none of our sources backs is left out (App Review 1.4.1).
     tip: fixed ?? backed(screen(stripLinks(String(r.tip || "")).slice(0, 220))),
-    gentle: r.gentle !== false, gentle_note: r.gentle === false ? backed(screen(stripLinks(String(r.gentle_note || "")).slice(0, 200))) || GENTLE_NOTE : "",
+    gentle: r.gentle !== false, gentle_note: r.gentle === false ? backed(screen(stripLinks(String(r.gentle_note || "")).slice(0, 200))) || standIn(GENTLE_NOTE, String(r.gentle_note || "")) : "",
     confidence, question: confidence === "low" ? screen(String(r.question || "").slice(0, 120)) : "" };
 }
 
@@ -394,6 +403,8 @@ export function weekText(week: ChatContext["week"]): string {
   return week?.length ? `Last 7 days (protein g, meals logged): ${week.map((d) => `${weekdayName(d.day)} ${d.day} ${d.protein_g} g/${d.meals}`).join(", ")}.` : "";
 }
 
+/** Pure: true for the line that stands in for dose advice, in either language. */
+export const isFallback = (reply: string) => reply === CHAT_FALLBACK || reply === ES_LINE[CHAT_FALLBACK];
 /** One coach chat turn. The coach sees only this person's own goals, today's meals and their food
  * preferences, and can log a meal when they describe one clearly (the app shows it with Edit and Undo). */
 export async function coachChat(ctx: ChatContext, history: ChatTurn[], message: string, userId?: string, model = MODEL): Promise<ChatResult> {
@@ -450,10 +461,10 @@ ${facts}`,
   const read = (res: Anthropic.Message) => {
     const r = json<Omit<ChatResult, "sources"> & { source_ids?: unknown }>(res);
     const action = (["none", "log", "ask"] as const).includes(r.action) ? r.action : "none";
-    const reply = screen(stripLinks(String(r.reply || "")).slice(0, 700), CHAT_FALLBACK);
+    const reply = screen(stripLinks(String(r.reply || "")).slice(0, 700), standIn(CHAT_FALLBACK, String(r.reply || "")));
     let meal: ChatMeal | null = null;
     // A reply the safety screen replaced never logs anything (audit: no meal attached to a blocked answer).
-    if (action === "log" && r.meal?.name && reply !== CHAT_FALLBACK) {
+    if (action === "log" && r.meal?.name && !isFallback(reply)) {
       const s = saneMeal({ calories: r.meal.calories, protein_g: r.meal.protein_g, fiber_g: r.meal.fiber_g, protein_low: r.meal.protein_g, protein_high: r.meal.protein_g });
       meal = { name: String(r.meal.name).slice(0, 80), protein_g: s.protein_g, fiber_g: s.fiber_g, calories: s.calories };
     }
@@ -467,18 +478,19 @@ ${facts}`,
   }
   // Health advice with no source never reaches the screen (App Review 1.4.1): ask once more, then send them to a person.
   let unsourced: ChatResult["unsourced"];
-  const bare = (o: typeof out) => o.action === "none" && o.reply !== CHAT_FALLBACK && makesHealthClaim(o.reply) && !chatSources(o.reply, o.picked).length;
+  const bare = (o: typeof out) => o.action === "none" && !isFallback(o.reply) && makesHealthClaim(o.reply) && !chatSources(o.reply, o.picked).length;
   if (bare(out)) {
     unsourced = "fixed";
+    const held = out.reply;
     out = read(await ask("(Your last draft gave health advice with no source. Answer again: keep only advice that one of the listed sources backs, and put its id in source_ids. If none backs it, say it is one for their doctor or a dietitian.)"));
-    if (bare(out) || (!out.meal && claimsLog(out.reply))) { unsourced = "replaced"; out = { reply: NO_SOURCE, action: "none", meal: null, picked: [] }; }
+    if (bare(out) || (!out.meal && claimsLog(out.reply))) { unsourced = "replaced"; out = { reply: standIn(NO_SOURCE, held), action: "none", meal: null, picked: [] }; }
   }
   // An answer that logs a meal or asks about one keeps its point and loses only the unbacked claim.
   if (out.action !== "none") {
     const kept = cutUnbacked(out.reply);
     if (kept !== out.reply.trim()) {
       unsourced ??= "fixed";
-      out.reply = kept || (out.meal ? `I logged ${out.meal.name}, about ${Math.round(out.meal.protein_g)} g protein.` : "About how much did you have?");
+      out.reply = kept || (!out.meal ? standIn("About how much did you have?", out.reply) : inSpanish(out.reply) ? `Registr\u00e9 ${out.meal.name}, unos ${Math.round(out.meal.protein_g)} g de prote\u00edna.` : `I logged ${out.meal.name}, about ${Math.round(out.meal.protein_g)} g protein.`);
     }
   }
   const after = { protein_g: ctx.today.protein_g + (out.meal?.protein_g || 0), fiber_g: ctx.today.fiber_g + (out.meal?.fiber_g || 0) };
@@ -490,5 +502,5 @@ ${facts}`,
   // The sources are worked out from the final words. The model's own picks count only for a plain answer: logging a
   // meal or asking about its size is not health advice.
   const { picked, ...rest } = out;
-  return { ...rest, ...(unsourced && { unsourced }), sources: chatSources(rest.reply, rest.action === "none" && rest.reply !== CHAT_FALLBACK ? picked : []) };
+  return { ...rest, ...(unsourced && { unsourced }), sources: chatSources(rest.reply, rest.action === "none" && !isFallback(rest.reply) ? picked : []) };
 }
