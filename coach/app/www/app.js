@@ -8,6 +8,7 @@ import { tagFood,
   trialReminderPlan,
 } from "./lib.js";
 import { ringSegments } from "./scene.js";
+import { safetyReply } from "./safety.js";
 
 const CFG = window.APP_CONFIG;
 const BRAND = CFG.brand; // the product name: only www/config.js spells it out (scripts/rename.mjs changes it everywhere)
@@ -1719,11 +1720,21 @@ async function askCoach(text, retryOf) {
   // Without Pro nothing reaches the AI, so there is no consent to ask for. The message still goes to our own server,
   // which answers urgent symptoms, crisis, eating and dose questions for everyone before it says "Pro".
   const locked = !isPro();
-  if (!locked && !(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
+  // Help comes first: urgent symptoms, crisis, eating and dose messages are answered here on the phone, with the server's
+  // own words, for every plan and AI setting, also offline. Nothing is sent, so there is no AI question to ask.
+  const help = safetyReply(retryOf != null ? state.chat[retryOf]?.text : text);
+  if (!help && !locked && !(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
   if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; const b = $("#cmsg"); if (b) { b.value = ""; b.dispatchEvent(new Event("input")); } }
   const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
   state.chat = state.chat.filter((m) => !(m.role === "note" && m.for === userMsg.cid));
+  if (help) {
+    const local = aiAllowed() ? {} : { local: true }; // written while AI is off: it never joins a later chat with the AI
+    Object.assign(userMsg, local);
+    state.chat.push({ role: "coach", text: help.reply, at: Date.now(), meal: null, sources: cleanSources(help.sources), ...local });
+    tap(); await saveChat(); if (state.tab === "coach") coach();
+    return;
+  }
   coachBusy = true; await saveChat(); if (state.tab === "coach") coach();
   const history = locked ? [] : chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
   try {

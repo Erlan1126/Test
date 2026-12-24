@@ -1078,7 +1078,8 @@ export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.length > 0;
 export function chatHistory(msgs, n = 12) {
   // A coach answer that logged a meal carries it so the AI sees its own logs as logs. After Undo it
   // goes along marked undone, so the coach says it was removed, not that it was never saved (iPhone pass, Dec 22).
-  return (msgs || []).filter((m) => (m.role === "user" || m.role === "coach") && m.text).slice(-n).map((m) => ({ role: m.role, text: String(m.text).slice(0, 1200),
+  // "local": a safety message answered on the phone while AI was off. It stays on the phone, also after a later yes.
+  return (msgs || []).filter((m) => (m.role === "user" || m.role === "coach") && m.text && !m.local).slice(-n).map((m) => ({ role: m.role, text: String(m.text).slice(0, 1200),
     ...(m.role === "coach" && m.meal ? { meal: { name: String(m.meal.name || "Meal").slice(0, 120), protein_g: Math.max(0, Number(m.meal.protein_g) || 0), fiber_g: Math.max(0, Number(m.meal.fiber_g) || 0), calories: Math.max(0, Number(m.meal.calories) || 0), ...(m.meal.undone ? { undone: true } : {}) } } : {}) }));
 }
 
