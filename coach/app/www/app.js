@@ -1055,7 +1055,7 @@ function androidBack() {
 if (ANDROID) plugin("App")?.addListener?.("backButton", androidBack);
 
 // ---------- sign in ----------
-// The app mark: the Golden hour bowl from the app icon (#i-mark, inlined in index.html).
+// The app mark: the seven sun rays from the app icon (#i-mark, inlined in index.html).
 const MARK = `<svg class="mark" role="img" aria-label="${BRAND}"><use href="#i-mark"/></svg>`;
 function welcome() {
   track("welcome_view");

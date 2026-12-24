@@ -2638,3 +2638,15 @@ html[data-big-type] .weekhead>button{flex:0 1 auto;white-space:normal}
   .consent-group{padding:var(--s2) var(--s3) 0}
   .consent-group li{padding:6px 0;font-size:var(--t-footnote);gap:var(--s2)}
 }
+
+/* 79 (Design, Dec 23). The Goodserving name logo is 11 letters, about 2.2 times as wide as the old one at the same height
+   (viewBox 11813 x 1970), so every place that shows it gets its own width. Same lettering, same amber sun. */
+.wordmark{aspect-ratio:5.996}
+.hero .brand-lockup{gap:14px}
+.hero .brand-lockup .mark{flex:none}
+.hero .brand-lockup .wordmark{flex:0 1 236px;width:236px;min-width:0;height:auto}
+.intro-wm{width:228px;height:38px;margin-left:-114px;top:calc(50% + 70px)}
+.tab-foot .wordmark{width:132px;height:22px}
+.you-foot .wordmark{width:132px;height:22px}
+/* the new icon (seven sun rays) in the opening: the rays grow out of their corner instead of a sun rising */
+@media (prefers-reduced-motion:no-preference){.intro-sun{transform:scale(.35);transform-origin:178px 846px}}

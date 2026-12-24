@@ -46,7 +46,9 @@ body{font-family:-apple-system,"Inter","Helvetica Neue",Arial,sans-serif;-webkit
 .store p{position:absolute;left:30px;right:30px;top:166px;font:500 17px/1.35 -apple-system,Inter,sans-serif;color:var(--p)}
 /* what needs Pro says so on the picture itself */
 .store .pro{position:absolute;left:30px;top:26px;height:32px;padding:0 14px;border-radius:16px;font:600 17px/32px -apple-system,Inter,sans-serif;color:var(--pill-t);background:var(--h)}
-.store p{text-wrap:balance}.store h1.one+p{top:124px}
+/* picture 1 leads with our own name logo */
+.store .wm{position:absolute;left:26px;top:30px;height:62px}.store .wm+h1{top:106px}.store .wm+h1.one+p{top:158px}
+.store h1,.store p{text-wrap:balance}.store h1.one+p{top:124px}
 .store .dev{position:absolute;left:50%;top:226px;width:400px;height:867px;transform:translateX(-50%);border-radius:60px;padding:9px;background:#1b1918;box-shadow:0 30px 60px rgba(20,30,50,.28),0 0 0 1px rgba(255,255,255,.25) inset}
 .store .dev img{width:100%;height:auto;border-radius:51px 51px 0 0;display:block}
 .store .isl{position:absolute;left:50%;top:21px;width:110px;height:32px;border-radius:16px;background:#000;transform:translateX(-50%)}
@@ -135,16 +137,16 @@ function reveal(f){
   return `<div class="frame"><img class="shot" src="_p/today-after-${scheme}.png"></div>`;
 }
 const ST=[
- ['Protein made simple on a GLP-1','A calm daily ring that fits a smaller appetite.','1-today'],
- ['Snap a meal, get a protein estimate','A range for each meal, and you can adjust it.','2-photo',1],
- ['An AI coach that knows your week','Ask what to eat, or just tell it what you had.','3-coach',1],
+ ['Protein made simple','For people taking GLP-1 medicines.','1-today',0,1],
  ['Reminders that follow your dose','Shot day, the night before, and each step-up.','4-stepup'],
+ ['Snap a meal, get a protein estimate','A range for each meal, and you can adjust it.','2-photo',1],
+ ['Ask Goodserving what to eat','An AI coach that knows your shot days.','3-coach',1],
  ['Progress you can see','Weight, protein streaks and goal days, in one place.','5-progress'],
  ['A clear summary for your doctor','Doses, side effects and weight on one page.','6-doctor']];
 function store(n){
-  const [h1,p,img,pro]=ST[n];
+  const [h1,p,img,pro,wm]=ST[n];
   return `<div class="store" style="${scheme==='dark'?'--h:#F4EEE8;--p:#D9D1C7;--pill-t:#1F1A17':'--h:#1F1A17;--p:#3A332E;--pill-t:#FFF9F1'}">${scene(440,956,{hz:.246,sunX:.5,sunY:.238,sunR:26,hill:false,clouds:false,col:false})}
-   ${pro?'<div class="pro">Part of Sately Pro</div>':''}<h1${h1.length<24?' class="one"':''}>${h1}</h1><p>${p}</p><div class="dev"><img src="_st/${img}-${scheme}.png"><div class="isl"></div></div></div>`;
+   ${wm?`<img class="wm" alt="Goodserving" src="../../../brand/goodserving-wordmark-small-on-${scheme}.svg">`:''}${pro?'<div class="pro">Part of Goodserving Pro</div>':''}<h1${h1.length<24?' class="one"':''}>${h1}</h1><p>${p}</p><div class="dev"><img src="_st/${img}-${scheme}.png"><div class="isl"></div></div></div>`;
 }
 const v=q.get('view');
 document.getElementById('root').innerHTML= v==='widget'?widgets(): v==='reveal'?reveal(+q.get('f')): store(+q.get('n'));
