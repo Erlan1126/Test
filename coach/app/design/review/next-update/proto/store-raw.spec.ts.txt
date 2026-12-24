@@ -47,10 +47,12 @@ for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
     // coach
     await page.locator("#tabs").getByRole("button", { name: /^(ai )?coach$/i }).click(); await expect(page.locator("#cmsg")).toBeVisible();
     const say = async (t: string) => { await page.locator("#cmsg").fill(t); await page.locator("#csend").click(); if (await page.locator("#sheet #aiyes").waitFor({ state: "visible", timeout: 800 }).then(() => true, () => false)) await page.locator("#sheet #aiyes").click(); await page.waitForTimeout(1500); };
-    const answers = [{ reply: "You have about 61 g protein to go. Grilled chicken or salmon is about 35 g, and a cup of cottage cheese later adds about 25 g. Small portions are fine.", meal: null },
-      { reply: "Good to know. On days 2 and 3 after your shot, smaller plates usually sit better. Want three gentle ideas for tomorrow?", meal: null }];
+    // one question, one answer, with the source the server attaches to this very text (sourceIdsFor in coach/server/lib/sources.ts gives glp1-nutrition)
+    const answers = [{ reply: "You have about 61 g protein to go. Grilled salmon with rice is about 35 g. Your shot is due today, so a smaller plate may sit better.", meal: null,
+      sources: JSON.parse(process.env.QA_COACH_SOURCES!) }];
     await page.route("**/api/coach", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answers.shift()) }));
-    await say("What should I have for dinner?"); await say("I get full fast after my shot");
+    await say("What should I have for dinner?");
+    await expect(page.locator(".bubble.ai .sources")).toContainText("Nutritional priorities to support GLP-1 therapy for obesity");
     await page.locator("#cmsg").blur(); const vp = page.viewportSize()!; await page.setViewportSize({ width: vp.width, height: 788 }); // the frame crops the phone: a shorter page keeps the whole message box in it
     await page.evaluate(() => scrollTo(0, 0)); await shot("3-coach"); await page.setViewportSize(vp);
     await page.unroute("**/api/coach"); await UI.tabToday(page).click();
