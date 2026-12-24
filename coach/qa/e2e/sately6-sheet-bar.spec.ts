@@ -21,7 +21,7 @@ for (const scheme of ["light", "dark"] as const) {
     test.use({ colorScheme: scheme, qa: { newAccount: true } });
     test("Pro page: nothing shows through or above the X when scrolled", async ({ app: page }) => {
       await signUpAndSetup(page); await dismissPaywall(page);
-      await page.locator("#upgrade").click();
+      await UI.seePro(page).click();
       await expect(UI.buy(page)).toBeVisible();
       const seen = [await strip(page, 60), await strip(page, 95), await strip(page, 130)];
       expect(new Set(seen).size, "the bar looks the same wherever the page is scrolled").toBe(1);
@@ -32,7 +32,7 @@ for (const scheme of ["light", "dark"] as const) {
     });
     test("Pro page: Restore purchase and Redeem a code look like a pair", async ({ app: page }) => {
       await signUpAndSetup(page); await dismissPaywall(page);
-      await page.locator("#upgrade").click();
+      await UI.seePro(page).click();
       const look = (id: string) => page.locator(id).evaluate((e) => { const c = getComputedStyle(e); return [c.fontSize, c.fontWeight, c.color].join("|"); });
       await expect(page.locator("#pw-redeem")).toBeVisible();
       expect(await look("#pw-redeem")).toBe(await look("#pw-restore"));

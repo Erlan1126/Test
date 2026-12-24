@@ -170,7 +170,7 @@ function drawBand(tab, tod) {
     <filter id="bblur" x="-2" y="-.2" width="5" height="1.4"><feGaussianBlur stdDeviation="9"/></filter></defs>
     <rect class="b-top" width="${W}" height="${hz + 1}"/>
     <g class="sk"><rect width="${W}" height="${hz}" fill="url(#bsky)"/>${cls.map((c) => cloud(...c)).join("")}${sunEl}${head}</g>
-    <rect y="${hz}" width="${W}" height="${Hb - hz}" fill="url(#bsea)"/>${rip.join("")}<g class="refl">${col}</g>${shore}</svg>`;
+    <rect y="${hz}" width="${W}" height="${Math.max(0, Hb - hz)}" fill="url(#bsea)"/>${rip.join("")}<g class="refl">${col}</g>${shore}</svg>`;
   document.body.insertAdjacentHTML("afterbegin", `<div id="scene-band" aria-hidden="true" style="height:${Hb}px">${svg}</div>`);
 }
 

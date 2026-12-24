@@ -3,7 +3,7 @@
 import { tagFood,
   esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, activityDay, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
+  BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, SETTING_KEYS, pickSettings, joinSettings, weeklyGap, stampBook, sameSetting, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey, reminderTime, isTime, minutesOf, doseReminderDays, proteinCheckDays,
   trialReminderPlan,
 } from "./lib.js";
@@ -184,7 +184,7 @@ function repeatSaved(r, key, add, fmt, path) {
   // The Undo covers the whole run of repeat taps ("24 oz added" undoes all three glasses).
   return saved(r, msg, path ? undoOf(path, lastRepeat.rs.slice()) : null);
 }
-const saved = (r, msg, undo) => (r?.local ? toast(`${msg} Saved on this phone. Syncs when you're online.`, "cloud-off", { undo }) : toast(msg, "check", { undo, swap: true }));
+const saved = (r, msg, undo) => (r?.local ? toast(state.tab === "today" ? `${msg} Saved on this phone.` : `${msg} Saved on this phone. Syncs when you're online.`, "cloud-off", { undo }) : toast(msg, "check", { undo, swap: true }));
 const cap1 = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 const longDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 const shortDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -258,9 +258,9 @@ const skeleton = (n = 4) => `<div class="skel h"></div>${Array.from({ length: n 
 const state = { offline: false, token: null, uid: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0, gen: 0 };
 // Everything kept on the phone is filed under the account it belongs to, so two people on one phone never mix.
 const K = (k) => (state.uid ? `${k}:${state.uid}` : `${k}:none`);
-const ACCOUNT_KEYS = ["prefs", "outbox", "shots", "me", "day", "note", "chat"];
+const ACCOUNT_KEYS = ["prefs", "outbox", "shots", "me", "day", "note", "chat", "settings"];
 async function useAccount(uid) {
-  state.uid = String(uid); await store.set("uid", state.uid);
+  state.uid = String(uid); settingsAt = 0; await store.set("uid", state.uid);
   // One-time move of data saved before accounts were separated.
   for (const k of ACCOUNT_KEYS) {
     const old = await store.get(k);
@@ -459,12 +459,61 @@ async function loadPrefs() {
   if (state.me?.medStatus) state.prefs.medStatus = state.me.medStatus;
   if (!state.prefs.since && state.uid) await savePrefs({ since: localDay() }); // first day on this phone; Progress starts here or at the first logged day
 }
-async function savePrefs(patch) {
+async function savePrefs(patch, { synced = false } = {}) {
+  if (patch.book && !synced) patch = { ...patch, book: stampBook(state.prefs.book, patch.book) };
   state.prefs = { ...state.prefs, ...patch }; prefsVer++;
   if (!state.uid) return;
+  if (!synced && SETTING_KEYS.some((k) => k in patch)) queueSettings();
   const key = K("prefs"), snap = state.prefs;
   const w = prefsWrite.catch(() => {}).then(() => store.put(key, snap));
   prefsWrite = w; await w;
+}
+// Row 8: the schedule, units, reminders, weight range and usual foods follow the account to a new phone. The phone stays
+// the working copy: offline, or with a server that doesn't know /settings yet, nothing here is ever felt.
+// `settings:<account>` on the phone holds what both sides last agreed on, so a change made offline is found at the next start.
+let settingsWait = null, settingsRun = null, settingsAt = 0, settingsOff = false;
+function queueSettings() { if (DEMO || settingsOff) return; clearTimeout(settingsWait); settingsWait = setTimeout(() => syncSettings(), 900); }
+async function syncSettings() {
+  if (DEMO || settingsOff || !state.token || !state.uid || state.offline) return;
+  if (settingsRun) return settingsRun.then(() => syncSettings()); // a change made during a sync gets its own turn
+  const run = settingsRun = syncSettingsNow().catch(() => {}); // no signal: the next start or change tries again
+  try { await run; } finally { settingsRun = null; }
+}
+async function syncSettingsNow() {
+  const uid = state.uid, key = K("settings"), mine = () => state.uid === uid && !!state.token;
+  let agreed = await store.json(key, null), got = null;
+  const firstTime = !agreed; // the first screen isn't drawn yet: it will show the settings by itself
+  clearTimeout(settingsWait);
+  if (!agreed || Date.now() - settingsAt > 60000) {
+    try { got = await api("/settings"); } catch (e) { if (e.status === 404) settingsOff = true; throw e; }
+    settingsAt = Date.now();
+  } else got = { rev: agreed.rev, settings: agreed.settings };
+  for (let turn = 0; turn < 4; turn++) {
+    if (!mine()) return;
+    const now = pickSettings(state.prefs), { settings, set } = joinSettings(agreed?.settings, now, got.settings);
+    const news = Object.fromEntries(SETTING_KEYS.filter((k) => !sameSetting(settings[k], now[k])).map((k) => [k, settings[k] ?? DEFAULT_PREFS[k]]));
+    // What came from the account is on this phone before anything else is sent, so a stop half-way loses nothing.
+    if (Object.keys(news).length) { await savePrefs(news, { synced: true }); settingsNews(news, firstTime); }
+    agreed = { rev: got.rev, settings: got.settings };
+    if (!mine()) return;
+    if (!Object.keys(set).length) { await store.put(key, agreed); return; }
+    try {
+      const r = await api("/settings", { method: "PUT", body: { rev: got.rev, set } });
+      got = { rev: r.rev, settings: { ...got.settings, ...Object.fromEntries(Object.entries(set).filter(([, v]) => v !== null)) } };
+      for (const k of Object.keys(set)) if (set[k] === null) delete got.settings[k];
+      agreed = got;
+      if (mine()) await store.put(key, agreed);
+    } catch (e) {
+      if (e.code !== "settings_changed") { await store.put(key, agreed); throw e; }
+      got = await api("/settings"); // another phone saved first: join again with what it saved
+    }
+  }
+}
+/** Something new came from the account: reminders follow it and the screen shows it, unless the person is busy in a sheet. */
+function settingsNews(news, quiet) {
+  if (["schedule", "reminders", "reminderTimes"].some((k) => k in news)) scheduleReminders();
+  if (quiet || !$("#sheet").hidden || $("#daypop") || !state.me) return;
+  if (state.tab === "today") today({ local: true }); else if (state.tab === "settings") settings(); else if (state.tab === "progress") render();
 }
 const pill = () => isPill(state.me?.medication);
 const stopped = () => state.prefs.medStatus === "stopped";
@@ -593,7 +642,9 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     const draw = () => {
       const x = info[pick], { p, per, days } = x;
       const trial = x.eligible && per === "year" && days > 0; // spec 18: the trial is shown for yearly only
-      const ends = trial ? new Date(`${addDays(localDay(), days)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+      const dateIn = (n) => new Date(`${addDays(localDay(), n)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      // Row 12: the charge date and the last safe day to cancel. Apple needs 24 hours, so a bare date there is two days before.
+      const ends = trial ? dateIn(days) : "", cancelBy = trial && days > 2 ? dateIn(days - (ANDROID ? 1 : 2)) : "";
       body.innerHTML = `${info.length > 1 ? `<div class="plans" role="radiogroup" aria-label="Choose a plan">${info.map((y, i) => `
           <button class="plan-opt${i === pick ? " on" : ""}" role="radio" aria-checked="${i === pick}" data-i="${i}"
             aria-label="${y.per === "year" ? "Yearly" : "Monthly"}, ${esc(y.p.priceString)} a ${y.per}${i === pick ? ", selected" : ""}">
@@ -603,14 +654,14 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
             <small>${y.per === "year" ? `About ${esc(monthly(y))} a month` : "Billed monthly"}</small>
             ${y.per === "year" && save ? `<em>Save ${save}%</em>` : ""}
           </button>`).join("")}</div>` : ""}
-        ${whyHtml || `<p class="pro-free">${ic("check")}Tracking, export and safety stay free.</p>`}
+        ${whyHtml || `<p class="pro-free">${ic("check")}<span><b>Stays free:</b> food search, barcodes, your usuals, all tracking, reminders, charts, doctor summary and export.</span></p>`}
         ${trial ? `<div class="timeline">
           <div><i class="on"></i><b>Today</b><span>Start your free trial</span></div>
           ${days > 2 && canRemind ? `<div><i></i><b>Reminder</b><span>About 2 days before your trial ends</span></div>` : ""}
-          <div><i></i><b>${esc(ends)}</b><span>${esc(p.priceString)} unless you cancel ${ANDROID ? "before then" : "24+ hours before"}.</span></div>
+          <div><i></i><b>${esc(ends)}</b><span>${cancelBy ? `${esc(p.priceString)}, unless you cancel by ${esc(cancelBy)}.` : `${esc(p.priceString)} unless you cancel ${ANDROID ? "before then" : "24+ hours before"}.`}</span></div>
         </div>` : ""}
         <div class="pw-cta"><button class="big" id="pw-buy">${trial ? `Start ${days} days free` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
-        <p class="pw-renew">${trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.`}</p></div>
+        <p class="pw-renew">${cancelBy ? `${days} days free, then ${esc(p.priceString)} a year from ${esc(ends)}.<span>Renews automatically. Cancel by ${esc(cancelBy)} and you pay nothing.</span>` : trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.${per === "month" ? " No free trial." : ""}`}</p></div>
         ${tail(trial)}`;
       body.querySelectorAll(".plan-opt").forEach((b) => b.onclick = () => { if (pick === +b.dataset.i) return; pick = +b.dataset.i; select(); draw(); body.querySelector(".plan-opt.on")?.focus(); });
       body.querySelector("#pw-buy").onclick = () => buy(x.pkg, trial ? days : 0);
@@ -745,8 +796,8 @@ async function setReminders() {
     else if (shots[0]) {
       let k = 21;
       for (const d of doseReminderDays({ last: shots[0].day, schedule: state.prefs.schedule, today, nowMin, at: minutesOf(at) }))
-        list.push(d.missed ? { id: k++, title: "Is your shot log up to date?", body: `Your last logged shot is ${shortDate(shots[0].day)}. If you took one since, add it. If you missed one, follow your label or ask your pharmacist.`, schedule: on(d.day, at) }
-          : { id: 1, title: "Dose day", body: "Your next dose is due today. Log it to see the next site.", schedule: on(d.day, at) });
+        list.push(d.missed ? { id: k++, title: "Your usual shot day", body: `Your last logged shot is ${shortDate(shots[0].day)}. If you took one since, add it. Not sure about the timing? Ask your pharmacist.`, schedule: on(d.day, at) }
+          : { id: 1, title: "Shot day", body: "Your next shot is due today. Log it to see the next site.", schedule: on(d.day, at) });
     } else if (state.prefs.since) {
       // Nothing logged yet, so there is no shot day to remind about: one nudge the day after setup and one a week in.
       [1, 7].map((n) => addDays(state.prefs.since, n)).filter((d) => d > today || (d === today && nowMin < minutesOf(at)))
@@ -1091,7 +1142,7 @@ function welcome() {
     <h1>${BRAND} makes protein simple.</h1>
     <p class="muted">A calm AI meal coach for people taking <span class="nb">GLP-1</span> medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
-      <li>${ic("search")}<span><b>Free</b>Search foods, scan barcodes, and track your protein, dose, weight and strength</span></li>
+      <li>${ic("search")}<span><b>Free</b>Food search, barcodes, and tracking for protein, shots or pills, weight and strength. No card needed.</span></li>
       <li>${ic("camera")}<span><b>With Pro</b>Photograph a meal for a protein estimate, and ask your AI coach what to eat</span></li>
     </ul>
     <div class="cta">
@@ -1280,7 +1331,12 @@ function setup(step = 1, draft = {}) {
       } catch (err) { $("#err").textContent = err.message; btn.disabled = false; }
     }
   };
-  $("#skip")?.addEventListener("click", () => (step === 2 ? setup(3, d) : finishSetup()));
+  $("#skip")?.addEventListener("click", async () => {
+    if (step === 2) return setup(3, d);
+    // "Not now" means none, also on a phone that already lets the app send them (a second account, a reinstall).
+    await savePrefs({ reminders: Object.fromEntries(Object.keys(state.prefs.reminders).map((k) => [k, false])) });
+    finishSetup();
+  });
   document.querySelectorAll("[data-wu]").forEach((b) => (b.onclick = async () => { select(); await savePrefs({ measure: { ...(state.prefs.measure || {}), w: b.dataset.wu } }); setup(2, d); }));
   $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
   // The big number follows what is typed (Android pass, Dec 21); the "1.4 g per kg" line only fits the suggestion.
@@ -1328,7 +1384,10 @@ async function loadMe() {
   }
   if (me.id != null && String(me.id) !== state.uid) await useAccount(me.id);
   state.me = me; if (!state.offline && state.uid) await store.put(K("me"), me);
-  await loadPrefs(); await rcSetup();
+  await loadPrefs();
+  // The first time on this phone the account's settings come before the first screen; after that they catch up behind it.
+  if (!state.offline && !DEMO) { const known = await store.json(K("settings"), null); if (known) syncSettings(); else await Promise.race([syncSettings(), new Promise((ok) => setTimeout(ok, 4000))]); }
+  await rcSetup();
   // A consent change that didn't reach the server last time goes first (Codex C2).
   // Only a "no" waits like this: a yes counts once the server has it (allowAi).
   if (!state.offline && state.prefs.consentPending === false) await syncConsent(false);
@@ -1553,7 +1612,7 @@ const sourcesHtml = (list) => { const l = cleanSources(list); return l.length ? 
 function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble me">${esc(m.text)}</div>`;
   if (m.role === "note") {
-    const retry = m.kind === "error" ? `<br><button class="retry" data-retry="${i}">Try again</button>` : m.kind === "pro" && isPro() ? `<br><button class="retry" data-retry="${i}">Try again</button>` : (m.kind === "limit" || m.kind === "pro") && !state.me?.access?.subscribed ? `<br><button class="retry" data-pro>See Pro</button>` : "";
+    const retry = m.kind === "error" || m.kind === "offline" ? `<br><button class="retry" data-retry="${i}">Try again</button>` : m.kind === "pro" && isPro() ? `<br><button class="retry" data-retry="${i}">Try again</button>` : (m.kind === "limit" || m.kind === "pro") && !state.me?.access?.subscribed ? `<br><button class="retry" data-pro>See Pro</button>` : "";
     return `<div class="bubble ai note"><b>${esc(m.title)}</b>${esc(m.text)}${retry}</div>`;
   }
   const meal = m.meal;
@@ -1765,7 +1824,13 @@ function dayPicker(by, goal, from) {
     $("#cal")?.setAttribute("aria-expanded", "false"); $("#cal")?.focus({ preventScroll: true });
   };
   pop.querySelector(".dp-back").onclick = pop.close;
-  pop.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); pop.close(); } };
+  pop.onkeydown = (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); pop.close(); }
+    if (e.key !== "Tab") return;
+    // Focus goes round inside the panel; everything behind it is inert.
+    const all = [...pop.querySelectorAll("button:not(:disabled)")], at = document.activeElement, [first, last] = [all[0], all[all.length - 1]];
+    if (e.shiftKey ? at === first || at === card || at === box : at === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+  };
   const mark = (d) => (d > now || !(by[d] > 0) ? "" : goal > 0 && by[d] >= goal ? "hit" : "some");
   const spoken = (d) => `${longDate(d)}${d > now ? "" : { hit: ", goal reached", some: `, ${Math.round(by[d])} g protein`, "": d in by ? ", nothing logged" : "" }[mark(d)]}`;
   const cell = (d) => `<button type="button" data-d="${d}" class="${d === state.day ? "on" : ""}${d === now ? " now" : ""} ${mark(d)}"${d > now ? " disabled" : ""}${d === state.day ? ' aria-current="date"' : ""} aria-label="${esc(spoken(d))}"><b>${+d.slice(8)}</b><i></i></button>`;
@@ -1891,10 +1956,10 @@ async function today(opts) {
   // Today's one focus (spec 07 C). The checklist's first-meal step covers the "first meal" focus.
   const pa = state.prefs.pillAt;
   const pillWaitMin = pa && pa.day === localDay() && waitToEat(state.me.medication) ? Math.max(0, Math.ceil((pa.t + 30 * 60000 - Date.now()) / 60000)) : 0;
-  const focus = focusFor({ isToday, shotDue: !pill() && !stopped() && week.due, shotLogged: t.shot, gentle, pillWaitMin, roughDay, roughDays: pattern.days, dayOfWeek: week.dayOfWeek,
+  const focus = focusFor({ isToday, shotDue: !pill() && !stopped() && week.due, shotLogged: t.shot, gapDays: weeklyGap(week.since, state.prefs.schedule), gentle, pillWaitMin, roughDay, roughDays: pattern.days, dayOfWeek: week.dayOfWeek,
     protein: t.protein_g, goal: g.protein, perMeal: proteinPerMeal(g.protein), mealsCount: meals.length, strengthWeek: strength, weekday: new Date().getDay(), hour: new Date().getHours(),
     skip: ["strength", ...(showList && !allDone ? [...(!steps[0].done ? ["first"] : []), ...(steps[1].id === "cl-shot" && !steps[1].done ? ["shot"] : [])] : [])] });
-  const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Log strength"] };
+  const ACT = { shot: ["focus-act", "Log shot"], past: ["focus-act", "Add a past shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Log strength"] };
   const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
   // Monday note (spec 11 §1): right after the focus card, while unseen or kept. Never replaces the focus card.
   const n = state.note, showNote = noteShows(n, isToday), noteFull = isPro(); // spec 18: a Pro user always sees the full note
@@ -1916,8 +1981,8 @@ async function today(opts) {
   const meetDue = isToday && !state.prefs.metCoach && (!free || firstDay);
   const noteNew = showNote && state.prefs.noteKeep !== n.week_start;
   const proAsk = !free ? "" : meetDue ? "meet" : noteNew ? "note" : sw ? "shotplan" : "quota";
-  const swCard = proAsk !== "shotplan" ? "" : `<section class="card shotplan locked" role="button" tabindex="0" data-see-pro="shotplan" aria-labelledby="sw-h"><span class="eyebrow">Shot week</span>
-      <h3 id="sw-h" aria-level="2">${esc(sw.label)}</h3><p class="small"><span>See meal ideas for today.</span>${ic("chevron-right")}</p></section>`;
+  const swCard = proAsk !== "shotplan" ? "" : `<section class="card shotplan locked" role="button" tabindex="0" data-see-pro="shotplan" aria-labelledby="sw-h sw-p"><span class="eyebrow">Shot week</span>
+      <h3 id="sw-h" aria-level="2">${esc(sw.label)}</h3><p class="small"><span id="sw-p">See meal ideas for today.</span>${ic("chevron-right")}</p></section>`;
   // Shot-aware plan line (spec 11 §2): one shot or gentle message on screen at a time.
   // Today's check-in wins over the server's symptom-based phase: "Fine" after a queasy morning means no gentle line.
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
@@ -1940,18 +2005,18 @@ async function today(opts) {
     if (book !== before) savePrefs({ book }); }
   const mine = usuals(state.prefs.book);
   // Row 5: usuals and easy protein are one row, right under Meals. A gentle day still puts the cool, easy foods first.
-  const quickEasy = easyList.map((f, i) => foodTile(`data-easy="${i}"`, f)).join(""); // never also a usual: remember() leaves these foods out
+  const quickEasy = easyList.map((f, i) => (mine.some((u) => bookKey(u.name) === bookKey(f.name)) ? "" : foodTile(`data-easy="${i}"`, f))).join(""); // a pinned one is already among the usuals
   const quickCard = `<section class="card easy usual" aria-labelledby="qa-h"><div class="weekhead"><b id="qa-h">Quick add</b><span class="small muted">One tap, no photo</span></div>
       <div class="scroller">${gentle ? quickEasy + usualTiles(mine) : usualTiles(mine) + quickEasy}</div></section>`;
   const keepCard = state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0) ? (() => {
     const m = maintainStatus(myWeights(), keepRange(ws));
-    return `<button class="card keep" id="keep" aria-label="Holding steady: open your plan"><div class="weekhead"><b>Holding steady</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${W(m.over)} ${WU()} above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
+    return `<button class="card keep" id="keep" ><div class="weekhead"><b>Holding steady</b><span class="row-end"><span class="pill ${m?.state === "above" ? "warn" : m ? "" : "neutral"}">${m ? (m.state === "in" ? "In your range" : m.state === "above" ? `${W(m.over)} ${WU()} above` : "Below range") : "Your plan"}</span>${ic("chevron-right", "sm chev")}</span></div>
       <p class="small muted">${state.prefs.medStatus === "stopped" ? "Off the medicine, protein, strength and a weekly weigh-in do the work." : state.prefs.medStatus === "tapering" ? "Tapering is the time to lock in the habits." : "You reached your goal. Now the goal is staying here."}</p></button>`;
   })() : "";
   const waiting = state.outbox.length;
   const weekly = normSchedule(state.prefs.schedule).every === 7;
   // Today names the next shot day; the sky line already counts the day of the shot week.
-  const shotTitle = isToday && !week.due ? `Next shot ${addDays(state.day, 1) === week.nextDue ? "tomorrow" : innerWidth <= 360 ? dayAbbr(week.nextDue) : longDate(week.nextDue)}` : week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : weekly ? `Day ${week.dayOfWeek} of your shot week` : `Day ${week.dayOfWeek} since your shot`;
+  const shotTitle = isToday && !week.due ? `Next shot ${addDays(state.day, 1) === week.nextDue ? "tomorrow" : innerWidth < 430 ? dayAbbr(week.nextDue) : longDate(week.nextDue)}` : week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : weekly ? `Day ${week.dayOfWeek} of your shot week` : `Day ${week.dayOfWeek} since your shot`;
   const doseCard = stopped() ? "" : pill() ? pillCard(t) : `<div class="card">
       <div class="weekhead"><b>${shotTitle}</b>
         ${t.shot ? `<button class="pill pill-btn" id="shot-edit" aria-label="Shot logged. Change or delete it">${ic("check", "sm")}Logged</button>` : `<button class="small" id="shot">Log shot</button>`}</div>
@@ -2085,7 +2150,7 @@ async function today(opts) {
     if (b.dataset.f !== feeling) setFeeling(b.dataset.f, feeling);
     else if (ck?.day === state.day && ck.f === feeling) setFeeling(null, feeling);
   }));
-  $("#focus-act")?.addEventListener("click", () => ({ shot: () => shotSheet(), meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
+  $("#focus-act")?.addEventListener("click", () => ({ shot: () => shotSheet(), past: () => shotSheet(), meal: snapMeal, strength: () => toggleStrength(logs), easy: () => screen.querySelector(".card.easy")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" }) })[focus.act]?.());
   { const ft = screen.querySelector('.focus-text[style*="opacity"]'); if (ft) requestAnimationFrame(() => requestAnimationFrame(() => { ft.style.opacity = ""; })); }
   lastFocus = focus?.text || null;
   $("#cl-close")?.addEventListener("click", () => { select(); savePrefs({ setup: { ...state.prefs.setup, hidden: true } }); $("#checklist")?.remove(); });
@@ -2532,6 +2597,7 @@ async function shotSheet(edit = null) {
   const taken = new Set(shots.map((x) => x.day)); taken.delete(when); // one shot a day: a day that has one is changed in Recent shots
   const panel = openSheet(`<h1>${edit ? `Your shot, ${esc(dayTitle(edit.day))}` : shots.length ? "Log your shot" : "Log your last shot"}</h1>${edit ? "" : `<div class="nu-dose-h"><b>When</b><span class="small muted" id="when-l">${esc(dayTitle(when))}</span></div>
     <div class="nu-doses when" role="radiogroup" aria-label="Day of the shot">${dayPick.map((d) => `<button type="button" role="radio" aria-checked="${d === when}" aria-label="${esc(dayTitle(d))}${taken.has(d) ? ", already logged" : ""}"${taken.has(d) ? " disabled" : ""} data-when="${d}"><small>${new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}</small>${+d.slice(8)}</button>`).join("")}</div>`}<p class="muted">${edit ? "Change where it went or the dose, or delete it if it was logged by mistake." : last.site ? "Pick where it went. Your last spot is marked so you can rotate." : "Pick where it went. Next time, this spot is marked so you can rotate."}</p>
+    ${!edit && when === localDay() && shots[0] && addDays(localDay(), -14) >= shots[0].day ? `<p class="small muted">Older than a week? Pick that day in the calendar on Today first.</p>` : ""}
     <p class="small muted sites-note">Left and right mean your own left and right.</p>
     <div class="sites" role="radiogroup" aria-label="Injection site">${SITES.map((s) => `<button type="button" class="site ${s === last.site ? "last" : ""}" role="radio" aria-checked="false" data-site="${s}">${s}<small>${s === last.site ? "Last shot" : ""}</small></button>`).join("")}</div>
     <div class="nu-dose-h"><b id="dose-l">Dose</b><span class="small muted">${edit ? "Optional" : lastMg ? "Same as last time" : "Optional"}</span></div>
@@ -3242,7 +3308,7 @@ function editMeal(m) {
     ma.oninput = () => { const v = +ma.value.replace(",", "."); k = v > 0 ? v / +was.amount : 0; redraw(); };
     ma.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ma.blur(); } };
   }
-  panel.querySelector("#star").onclick = async (ev) => { const b = ev.currentTarget; await savePrefs({ book: remember(state.prefs.book, m, { bump: false }) }); toggleUsual(m.name, b); };
+  panel.querySelector("#star").onclick = async (ev) => { const b = ev.currentTarget; await savePrefs({ book: remember(state.prefs.book, m, { bump: false, pin: true }) }); toggleUsual(m.name, b); };
   form?.addEventListener("submit", guard(async (e) => {
     e.preventDefault();
     if (!(k > 0) || !fits()) return;
@@ -3259,7 +3325,7 @@ function editMeal(m) {
       if (k !== 1 && known) savePrefs({ amts: { ...(state.prefs.amts || {}), [m.id]: { unit: was.unit, amount: Math.round(+was.amount * k * 100) / 100 } } });
       const fav = isStarred(state.prefs.book, m.name) || isStarred(state.prefs.book, body.name);
       const base = bookKey(name) === bookKey(m.name) ? state.prefs.book : forgetMeal(state.prefs.book, m, m.day || state.day); // renamed: the old name goes
-      await savePrefs({ book: starMeal(remember(base, body), body.name, fav) });
+      await savePrefs({ book: starMeal(remember(base, body, { pin: fav }), body.name, fav) });
       state.hist = null; closeSheet(); toast("Saved", "check"); today();
     }
     catch (err) { panel.querySelector("#err").textContent = err.message; }
@@ -3697,7 +3763,7 @@ async function exportCSV() {
   try {
     const to = localDay(), from = addDays(to, -89);
     const r = await api(`/summary?from=${from}&to=${to}`);
-    const csv = toCSV(mergeDays(r.days, state.outbox), myWeights());
+    const csv = toCSV(mergeDays(r.days, state.outbox), myWeights(), await myShots(), state.me.medication || "");
     const name = `${FILE_NAME}-${to}.csv`;
     if (P.Filesystem && P.Share && !DEMO) {
       const f = await P.Filesystem.writeFile({ path: name, data: csv, directory: "CACHE", encoding: "utf8" });
@@ -3994,7 +4060,7 @@ function settings() {
       <button class="edit" id="plan">Edit plan</button></section>
     <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>
-      ${ln("notes", "file", "Monday notes", noteDay)}</section>
+      ${ln("notes", "file", "Monday note", noteDay)}</section>
     <div class="pro-strip"><div class="grow1"><b>${esc(pro[0])}</b><span>${esc(pro[1])}</span></div><button id="sub">${a.subscribed && CFG.rcKey ? "Manage" : "See Pro"}</button></div>
     <p class="y-label">Settings</p>
     <section class="y-card y-list">${ln("rem", "bell", "Reminders", remOn ? `${remOn} on` : "Off")}${ln("units", "scale", "Units", `${WU()}, ${VU()}`)}${HEALTH_OK ? ln("hk", "heart", OS.health, pr.health ? "Connected" : "Off") : ""}${ln("ai", "shield", "AI and privacy")}${ln("acct", "person", "Account")}${ln("help", "message", "Help and feedback")}</section>
@@ -4005,7 +4071,7 @@ function settings() {
   $("#plan").onclick = planSheet;
   $("#prefs").onclick = coachMemory;
   $("#notes").onclick = notesSheet;
-  $("#sub").onclick = () => (a.subscribed && CFG.rcKey ? (location.href = OS.subs) : showPaywall());
+  $("#sub").onclick = () => (a.subscribed && CFG.rcKey ? (location.href = OS.subs) : (track("pro_tap", { from: "you" }), showPaywall()));
   $("#rem").onclick = remindersSheet;
   $("#units").onclick = unitsSheet;
   if ($("#hk")) $("#hk").onclick = healthSheet;
@@ -4070,7 +4136,7 @@ function planSheet() {
 async function notesSheet() {
   const n = await loadNote();
   openSheet(n ? `<h1>${esc(n.headline)}</h1><dl class="note-rows"><dt>Win</dt><dd>${esc(n.win || "")}</dd><dt>Watch</dt><dd>${esc(n.watch || "")}</dd><dt>This week</dt><dd>${esc(n.focus || "")}</dd></dl>${sourcesHtml(n.sources)}`
-    : `<h1>Monday notes</h1><p class="muted">Every Monday your AI coach writes a short note from your own week: one win, one thing to watch and one focus. Log a few meals and the first one arrives next Monday.</p>`, "Close", { bar: true });
+    : `<h1>Monday note</h1><p class="muted">Every Monday your AI coach writes a short note from your own week: one win, one thing to watch and one focus. Log a few meals and the first one arrives next Monday.</p>`, "Close", { bar: true });
 }
 /** A reminder with its own time. The phone's time picker opens from the time itself; the switch stays a separate target. */
 const timeRow = (key, label, on, sub) => `<div class="timerow"><label class="toggle"><span>${label}<small>${sub}</small></span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>
@@ -4089,8 +4155,15 @@ function remindersSheet() {
   const inSettings = () => toast(`Turn on notifications for ${BRAND} in ${OS.settings}.`);
   const paintOff = async () => {
     const off = await notifyOff(), box = panel.querySelector("#rem-off"); if (!box) return;
-    box.innerHTML = off ? `<div class="card rem-off"><p>Notifications are off, so no reminder will arrive.</p><button class="small" id="rem-on">Turn on</button></div>` : "";
-    box.querySelector("#rem-on")?.addEventListener("click", async () => { if (await notifyAllowed(true)) await scheduleReminders(); else inSettings(); paintOff(); if (state.tab === "settings") settings(); });
+    box.innerHTML = off ? `<div class="card rem-off"><p>Notifications are off, so no reminder will arrive. You can allow them here or in ${esc(OS.settings)}.</p><button class="small" id="rem-on">Turn on</button></div>` : "";
+    box.querySelector("#rem-on")?.addEventListener("click", async () => {
+      if (await notifyAllowed(true)) {
+        // After "Not now" in setup every switch is off: turning on brings the three usual ones back.
+        if (!Object.values(state.prefs.reminders).some(Boolean)) { await savePrefs({ reminders: { ...state.prefs.reminders, dose: true, protein: true, weigh: true } }); panel.querySelectorAll("[data-rem]").forEach((c) => (c.checked = !!state.prefs.reminders[c.dataset.rem])); }
+        await scheduleReminders();
+      } else inSettings();
+      paintOff(); if (state.tab === "settings") settings();
+    });
   };
   paintOff();
   panel.querySelectorAll("[data-rem]").forEach((c) => (c.onchange = async () => {

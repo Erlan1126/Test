@@ -312,13 +312,16 @@ export function maintainStatus(entries, range) {
 }
 
 /** A spreadsheet (CSV) of the days and weigh-ins, for the user to keep or share. */
-export function toCSV(days, weights = []) {
+export function toCSV(days, weights = [], shots = [], medication = "") {
   const w = Object.fromEntries(weights.map((e) => [e.day, e.lb]));
   const q = (v) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-  const rows = [["date", "protein_g", "fiber_g", "calories", "water_oz", "dose_logged", "strength", "weight_lb", "side_effects"]];
+  const rows = [["date", "protein_g", "fiber_g", "calories", "water_oz", "dose_logged", "strength", "weight_lb", "side_effects", "dose", "injection_site", "current_medicine"]];
+  // Dose and site come from each shot as it was logged. The medicine is the one in the plan now: older shots never stored theirs.
+  const given = (day, part) => shots.filter((s) => s.day === day).reverse().map((s) => (s.label === "pill" ? "" : parseShot(s.label)[part])).filter(Boolean).join("; ");
   for (const d of days) rows.push([d.day, Math.round(d.protein_g), Math.round(d.fiber_g), Math.round(d.calories || 0), Math.round(d.water_oz), d.shot ? "yes" : "", d.strength || 0, w[d.day] ?? d.weight ?? "",
-    Object.entries(d.symptoms || {}).map(([k, v]) => `${k} ${v}/3`).join("; ")]);
-  return rows.map((r) => r.map(q).join(",")).join("\n");
+    Object.entries(d.symptoms || {}).map(([k, v]) => `${k} ${v}/3`).join("; "),
+    given(d.day, "dose"), given(d.day, "site"), d.shot ? medication : ""]);
+  return "\ufeff" + rows.map((r) => r.map(q).join(",")).join("\n");
 }
 
 /** Half-life in days by medicine (FDA labels: semaglutide ~1 week, tirzepatide ~5 days). */
@@ -667,10 +670,11 @@ export function activityDay({ buckets = [], workouts = [], day = localDay(), isT
 
 // "Usuals": meals the person logs again and again, kept on the phone. Favorites first, then most recent.
 export const bookKey = (name = "") => String(name).trim().toLowerCase().replace(/\s+/g, " ");
-export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60 } = {}) {
-  const k = bookKey(m?.name);
-  if (!k || EASY_PROTEIN.some((f) => bookKey(f.name) === k)) return book;
-  const old = book[k];
+const isEasyFood = (k) => EASY_PROTEIN.some((f) => bookKey(f.name) === k);
+/** `pin`: the person asked for it by name, so the easy protein foods count too (QA, Dec 24: "Pinned" saved nothing). */
+export function remember(book = {}, m, { now = Date.now(), bump = true, max = 60, pin = false } = {}) {
+  const k = bookKey(m?.name), old = book[k];
+  if (!k || (isEasyFood(k) && !old && !pin)) return book;
   if (old && !bump) return book;
   const nums = { protein_g: Math.round(+m.protein_g || 0), fiber_g: Math.round(+m.fiber_g || 0), calories: Math.round(+m.calories || 0) };
   const next = { ...book, [k]: { name: String(m.name).trim().replace(/\s+/g, " ").slice(0, 80), ...nums, n: (old?.n || 0) + (bump ? 1 : 0), last: now, first: old ? old.first ?? old.last : now, fav: !!old?.fav } };
@@ -702,6 +706,7 @@ export function hideUsual(book = {}, name) {
 }
 export function starMeal(book = {}, name, fav) {
   const k = bookKey(name);
+  if (book[k] && !fav && isEasyFood(k)) { const next = { ...book }; delete next[k]; return next; } // back to its place under Quick add
   return book[k] ? { ...book, [k]: { ...book[k], fav, off: fav ? false : book[k].off } } : book;
 }
 export function usuals(book = {}, limit = 8) {
@@ -914,15 +919,22 @@ export function textPdf(title, body, opts = {}) {
 const GENTLE = ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "Bone broth, 1 cup", "2 boiled eggs"];
 export const gentleFirst = (list) => [...list].sort((a, b) => (GENTLE.includes(b.name) ? 1 : 0) - (GENTLE.includes(a.name) ? 1 : 0) || GENTLE.indexOf(a.name) - GENTLE.indexOf(b.name));
 
+/** Days without a logged weekly shot after which the words change (Platform, from the US labels). */
+const LONG_GAP = 14;
+/** The gap that counts for focusFor: weekly shots only, 0 for any other schedule. */
+export const weeklyGap = (since, schedule) => { const s = normSchedule(schedule); return since > 0 && (s.every === 7 || s.weekdays?.length === 1) ? since : 0; };
+
 /**
  * Today's one focus: the first rule that matches (spec 07, section C). Returns
- * `{ key, text, act }` where act is "shot" | "easy" | "meal" | "strength" | null.
+ * `{ key, text, act }` where act is "shot" | "past" | "easy" | "meal" | "strength" | null.
  * `skip` lists focus keys the setup checklist already covers.
  */
-export function focusFor({ isToday = true, shotDue = false, shotLogged = false, gentle = false, pillWaitMin = 0, roughDay = false, roughDays = [], dayOfWeek = 0,
+export function focusFor({ isToday = true, shotDue = false, shotLogged = false, gapDays = 0, gentle = false, pillWaitMin = 0, roughDay = false, roughDays = [], dayOfWeek = 0,
   protein = 0, goal = 0, perMeal = 30, mealsCount = 0, strengthWeek = 0, weekday = 1, hour = 12, skip = [] } = {}) {
   if (!isToday) return null;
   const list = [
+    // Row 16: a long gap is a question for the prescriber, so it is never called shot day. Nothing here says to take, skip or restart a dose.
+    [shotDue && !shotLogged && gapDays >= LONG_GAP, "gap", `No shot logged for ${gapDays} days. If you've missed any, ask your prescriber or pharmacist before the next one.`, "past"],
     [shotDue && !shotLogged, "shot", "It's shot day. Log it when it's done.", "shot"],
     // An active pill wait beats any food prompt, so the two cards never disagree (Codex #1).
     [pillWaitMin > 0, "pill", `${pillWaitMin} min until you can eat. Start with protein after.`, null],
@@ -1016,7 +1028,7 @@ export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen 
   const GOAL = `<span class="goal-line"><svg class="goal-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>Protein goal reached.</span>`;
   // A past day keeps the sky and sea of right now (Alejandro, Dec 24), with that day's result and no greeting.
   if (!isToday) return { tod, sunX, sunY, greet: "", line: goal > 0 && protein >= goal ? GOAL : !pill && weekDay > 0 ? `Day ${weekDay} of your shot week` : "" };
-  const first = String(name || "").trim().split(/\s+/)[0].slice(0, 20);
+  const first = String(name || "").trim().split(/\s+/)[0].slice(0, 40); // the sky wraps a long name; it is never cut mid-word
   const back = lastOpen > 0 && now.getTime() - lastOpen >= 20 * 3600e3;
   const hello = back ? "Welcome back" : clockTod === "dawn" ? "Good morning" : clockTod === "day" ? "Good afternoon" : "Good evening";
   const greet = first ? `${hello}, ${first}` : hello;
@@ -1168,4 +1180,84 @@ export function trialReminderPlan({ expiresAt, now = Date.now(), store = "ios" }
     title: "Your free trial ends soon",
     body: `${BRAND} Pro trial ends ${when(end)}. To keep it, do nothing. To avoid the charge, cancel ${store === "android" ? "before then" : `by ${when(cutoff)}`} in ${path}.`,
   };
+}
+
+// ---------- settings that follow the account to a new phone (row 8). The server keeps them whole (GET/PUT /settings);
+// this side decides what changed on this phone and joins it with what another phone saved. No DOM, no network. ----------
+export const SETTING_KEYS = ["schedule", "measure", "glass", "reminders", "reminderTimes", "keepRange", "book"];
+const SETTING_START = { schedule: { every: 7 }, reminders: { dose: true, protein: true, weigh: true, eve: false, after: false, month: false } };
+const sorted = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, sorted(v[k])])) : v);
+export const sameSetting = (a, b) => JSON.stringify(sorted(a) ?? null) === JSON.stringify(sorted(b) ?? null);
+const whole = (v, max) => Math.min(max, Math.max(0, Math.round(+v || 0)));
+const macros = (m) => ({ protein_g: whole(m?.protein_g, 1000), fiber_g: whole(m?.fiber_g, 1000), calories: whole(m?.calories, 20000) });
+const onlyIf = (o) => (Object.keys(o).length ? o : undefined);
+/** This phone's settings in the exact shape the server takes. Anything it would refuse is left out, so one odd value never blocks the rest. */
+export function pickSettings(p = {}) {
+  const out = {};
+  if (p.schedule) out.schedule = normSchedule(p.schedule);
+  const m = p.measure || {};
+  out.measure = onlyIf({ ...(["lb", "kg"].includes(m.w) ? { w: m.w } : {}), ...(["oz", "ml"].includes(m.v) ? { v: m.v } : {}) });
+  if ([8, 12, 16, 20].includes(p.glass)) out.glass = p.glass;
+  out.reminders = onlyIf(Object.fromEntries(Object.keys(SETTING_START.reminders).filter((k) => typeof p.reminders?.[k] === "boolean").map((k) => [k, p.reminders[k]])));
+  out.reminderTimes = onlyIf(Object.fromEntries(["dose", "protein", "weigh", "eve"].filter((k) => isTime(p.reminderTimes?.[k])).map((k) => [k, p.reminderTimes[k]])));
+  const r = p.keepRange;
+  if (r && r.low >= 70 && r.high <= 700 && r.low < r.high) out.keepRange = { low: +r.low, high: +r.high };
+  const foods = Object.values(p.book || {}).flatMap((u) => {
+    const name = String(u?.name || "").trim().slice(0, 80).trim();
+    if (!name) return [];
+    const e = { name, ...macros(u), n: whole(u.n, 1e5), last: whole(u.last, 1e14) };
+    for (const k of ["first", "at"]) if (u[k] > 0) e[k] = whole(u[k], 1e14);
+    e.fav = !!u.fav; if (u.off) e.off = true;
+    if (u.was) e.was = macros(u.was);
+    return [[bookKey(name), e]];
+  });
+  out.book = onlyIf(Object.fromEntries(foods));
+  for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
+  return out;
+}
+const touchedAt = (u) => u?.at ?? u?.last ?? 0;
+/** Marks the usual foods this edit touched, so the newest edit wins when two phones meet. */
+export function stampBook(before = {}, after = {}, now = Date.now()) {
+  let out = after;
+  for (const k of Object.keys(after)) if (after[k] !== before[k] && !sameSetting(after[k], before[k])) out = { ...out, [k]: { ...after[k], at: now } };
+  return out;
+}
+// Per food, never added up: the last touched one wins. Gone on one side stays gone, unless the other side used it since.
+function joinBooks(base = {}, mine = {}, theirs = {}, max = 60) {
+  const out = {};
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+    const a = mine[k], b = theirs[k], was = base[k];
+    const keep = a && b ? (touchedAt(b) > touchedAt(a) ? b : a) : a ? (was && sameSetting(a, was) ? null : a) : was && sameSetting(b, was) ? null : b;
+    if (keep) out[k] = keep;
+  }
+  const kept = Object.entries(out).sort(([, a], [, b]) => Number(!!b.fav) - Number(!!a.fav) || touchedAt(b) - touchedAt(a)).slice(0, max);
+  return onlyIf(Object.fromEntries(kept));
+}
+/** One value: unchanged here -> theirs; unchanged there -> mine; both changed -> this phone, or the account on a phone that never synced. */
+function joinValue(base, mine, theirs, start, first) {
+  const was = base === undefined ? start : base;
+  if (sameSetting(mine, was)) return theirs === undefined && base === undefined ? mine : theirs;
+  return first && theirs !== undefined ? theirs : mine;
+}
+/**
+ * base: what this phone and the server last agreed on (null: never). mine: pickSettings of now. theirs: the server's settings.
+ * Returns the joined settings and `set`, what the server still needs (null clears a value there).
+ */
+export function joinSettings(base, mine = {}, theirs = {}) {
+  const first = !base, b = base || {}, out = {}, set = {};
+  for (const k of SETTING_KEYS) {
+    if (k === "book") out[k] = joinBooks(b[k], mine[k], theirs[k]);
+    else if (["measure", "reminders", "reminderTimes"].includes(k)) {
+      const o = {};
+      for (const f of new Set([mine[k], theirs[k], b[k]].flatMap((x) => Object.keys(x || {})))) {
+        const v = joinValue(b[k]?.[f], mine[k]?.[f], theirs[k]?.[f], SETTING_START[k]?.[f], first);
+        if (v !== undefined) o[f] = v;
+      }
+      out[k] = onlyIf(o);
+    } else out[k] = joinValue(b[k], mine[k], theirs[k], SETTING_START[k], first);
+    if (out[k] === undefined) delete out[k];
+    // A value nobody touched yet stays off the server, so a later default still reaches the person.
+    if (!sameSetting(out[k], theirs[k]) && !(theirs[k] === undefined && sameSetting(out[k], SETTING_START[k]))) set[k] = out[k] ?? null;
+  }
+  return { settings: out, set };
 }

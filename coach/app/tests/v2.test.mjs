@@ -112,7 +112,13 @@ test("best streak counts consecutive goal days", () => {
 test("csv export", () => {
   const c = toCSV([{ day: "2026-12-10", protein_g: 90.4, fiber_g: 20, calories: 1500, water_oz: 64, shot: true, strength: 1, symptoms: { nausea: 2 } }], [{ day: "2026-12-10", lb: 200.2 }]);
   const lines = c.split("\n"); assert.equal(lines.length, 2);
-  assert.equal(lines[1], "2026-12-10,90,20,1500,64,yes,1,200.2,nausea 2/3");
+  assert.equal(lines[1], "2026-12-10,90,20,1500,64,yes,1,200.2,nausea 2/3,,,");
+  const shots = [{ day: "2026-12-10", label: "2.5 mg · Left belly" }, { day: "2026-12-03", label: "2.5 mg" }];
+  const s = toCSV([{ day: "2026-12-09", protein_g: 80, fiber_g: 9, calories: 0, water_oz: 0 }, { day: "2026-12-10", protein_g: 90, fiber_g: 20, calories: 1500, water_oz: 64, shot: true }], [], shots, "Zepbound").split("\n");
+  assert.ok(s[0].startsWith("\ufeffdate,") && s[0].endsWith("dose,injection_site,current_medicine"), "opens in Excel with accents intact");
+  assert.ok(s[1].endsWith(",,,"), "no medicine on a day without a dose");
+  assert.ok(s[2].endsWith('2.5 mg,Left belly,Zepbound'), s[2]);
+  assert.ok(toCSV([{ day: "2026-12-10", protein_g: 1, fiber_g: 1, water_oz: 1, shot: true }], [], [{ day: "2026-12-10", label: "pill" }], "Wegovy pill").endsWith(",,,Wegovy pill"));
 });
 
 import { healthImports } from "../www/lib.js";

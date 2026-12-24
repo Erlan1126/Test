@@ -1,5 +1,6 @@
 // Goodserving 6.4: the Today welcome band (spec 12). Greeting by the clock, "Welcome back" after a 20 h gap,
 // nothing on past days, never a weight, and nothing sideways on the smallest iPhone.
+import { UI } from "./ui";
 import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
 import type { Page } from "@playwright/test";
 

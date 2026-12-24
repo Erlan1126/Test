@@ -24,13 +24,13 @@ test("after the first meal: your week, then both plans with yearly picked first 
   await expect(UI.sheet(page)).toContainText(/terms of use/i);
   await expect(UI.sheet(page)).toContainText(/privacy policy/i);
   // Spec 18: honest timeline only for an eligible yearly plan; the real end date; free stays free.
-  await expect(UI.sheet(page)).toContainText(/then \$79\.99 a year\. renews automatically/i);
+  await expect(UI.sheet(page)).toContainText(/then \$79\.99 a year from .+renews automatically/i);
   await expect(UI.sheet(page)).toContainText(/today/i);
-  await expect(UI.sheet(page)).toContainText(/at least 24 hours before/i);
+  await expect(UI.sheet(page)).toContainText(/cancel by .+ and you pay nothing/i);
   const end = new Date(Date.now() + 7 * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   await expect(UI.sheet(page)).toContainText(end);
   await expect(UI.sheet(page)).not.toContainText(/nothing due today|1 week|one week/i);
-  await expect(UI.sheet(page)).toContainText(/tracking, export and safety stay free/i);
+  await expect(UI.sheet(page)).toContainText(/stays free: food search, barcodes, your usuals/i);
   await expect(UI.sheet(page)).toContainText(/coach is AI, not a medical professional/i);
   await expect(UI.planYearly(page)).toHaveAccessibleName(/yearly.*\$79\.99/i);
   await expect(UI.sheet(page).getByRole("button", { name: /continue free/i })).toBeVisible();
@@ -42,7 +42,8 @@ test("after the first meal: your week, then both plans with yearly picked first 
   await expect(UI.sheet(page)).toContainText(/\$12\.99 (per|a) month/i);
   await expect(UI.buy(page)).toHaveText(/^Subscribe for \$12\.99 a month$/);
   await expect(UI.sheet(page)).toContainText(/billed today\. renews every month/i);
-  await expect(UI.sheet(page)).not.toContainText(/7 days free|free trial|start your free trial/i);
+  await expect(UI.sheet(page)).toContainText("No free trial.");
+  await expect(UI.sheet(page)).not.toContainText(/7 days free|start your free trial/i);
   await UI.sheet(page).getByRole("button", { name: /continue free/i }).click();
   await expect(page.locator("#sheet")).toBeHidden();
 });
@@ -63,7 +64,7 @@ test("free checks run out after 3, then the paywall opens instead of the AI", as
   await signUpAndSetup(page); await dismissPaywall(page);
   await useAllFreeChecks(page);
   await expect(UI.freeChecksNote(page)).toHaveCount(0);
-  await expect(page.locator("#screen .quota")).toContainText("AI is part of Pro");
+  await expect(page.locator("#screen .meet")).toContainText("Part of Pro");
   await UI.typeMeal(page).click();
   await expect(UI.buy(page)).toBeVisible();
 });
@@ -129,7 +130,7 @@ test("smallest iPhone: the billed amount sits with the buy button and nothing co
   await openPro(page);
   await expect(UI.buy(page)).toBeVisible();
   await page.waitForTimeout(600);
-  const terms = UI.sheet(page).getByText(/then \$79\.99 a year\. renews automatically/i);
+  const terms = UI.sheet(page).getByText(/then \$79\.99 a year from .+renews automatically/i);
   await expect(terms).toBeInViewport({ ratio: 1 });
   // Both prices are really on screen, not under the sticky footer (the rest of the cards may scroll under it, Design 34d).
   for (const price of [/^\$79\.99/, /^\$12\.99/]) {

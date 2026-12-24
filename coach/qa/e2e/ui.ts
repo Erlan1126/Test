@@ -26,6 +26,8 @@ const pickDay = async (p: Page, step: number) => {
 export const UI = {
   dayBack: (p: Page) => pickDay(p, -1),
   dayOn: (p: Page) => pickDay(p, 1),
+  /** The way to the Pro page that is always there: You. Today shows one Pro prompt at a time, so which one varies. */
+  seePro: (p: Page) => ({ click: async () => { await UI.tabMe(p).click(); await p.locator("#sub").click(); } }),
   // welcome + account
   getStarted: (p: Page) => btn(p, /get started/i),
   haveAccount: (p: Page) => btn(p, /already have an account/i),

@@ -3,7 +3,7 @@ import { test, expect, signUpAndSetup, dismissPaywall, makePro } from "./fixture
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
-const usualCard = (p: Page) => p.locator(".card.usual");
+const usualCard = (p: Page) => p.locator(".card.usual").filter({ has: p.locator("[data-usual]") });
 const openCoach = async (p: Page) => { await p.locator('[data-tab="coach"]').first().click(); await expect(p.locator("#cmsg")).toBeVisible(); };
 const logMilk = async (p: Page) => {
   await UI.addMeal(p).click(); await UI.sheet(p).getByRole("button", { name: /search foods/i }).click();

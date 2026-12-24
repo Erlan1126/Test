@@ -143,7 +143,7 @@ test("six fast water taps: the screen and the server agree", async ({ app: page 
 test("server error on Today shows a way out, not a blank or stuck screen", async ({ app: page, problems }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await page.route("**/api/day?**", (r) => r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' }));
-  await page.locator("#screen").getByRole("button", { name: /previous day/i }).click();
+  await UI.dayBack(page);
   await page.waitForTimeout(1500);
   await noBlank(page);
   await expect(page.locator("#tabs")).toBeVisible();

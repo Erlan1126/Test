@@ -258,7 +258,7 @@ test.describe("logging the rest", () => {
   test("a slow Today answer never replaces the screen the person moved to", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await page.route("**/api/day?**", async (r) => { await new Promise((x) => setTimeout(x, 2500)); await r.continue().catch(() => {}); });
-    await page.locator("#screen").getByRole("button", { name: /previous day/i }).click();
+    await UI.dayBack(page);
     await UI.tabProgress(page).click();
     await page.waitForTimeout(3500);
     await expect(UI.tabProgress(page)).toHaveClass(/on/);

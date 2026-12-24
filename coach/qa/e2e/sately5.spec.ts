@@ -156,7 +156,7 @@ test.describe("dose schedule", () => {
     await UI.logShot(page).click();
     await UI.sheet(page).getByRole("radio", { name: /^2\.5\s*mg$/ }).click();
     await UI.saveShot(page).click();
-    await expect(page.locator("#screen")).toContainText(/next dose/i);
+    await expect(page.locator("#screen")).toContainText(`Next shot ${await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 3); return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); })}`);
   });
 
   test("set days: refuses no days, saves Mon and Thu", async ({ app: page }) => {

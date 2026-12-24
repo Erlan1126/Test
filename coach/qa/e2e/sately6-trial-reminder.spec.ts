@@ -63,7 +63,7 @@ test.describe(() => {
     await signUpAndSetup(page);
     await openPro(page);
     await expect(UI.sheet(page)).toContainText(/about 2 days before your trial ends/i);
-    await expect(UI.sheet(page)).toContainText(/unless you cancel before then/i);
+    await expect(UI.sheet(page)).toContainText(/unless you cancel by [A-Z][a-z]+ \d+/);
     await expect(UI.sheet(page)).not.toContainText(/24 hours/i);
     await UI.buy(page).click();
     await expect.poll(async () => (await scheduled(page)).length, { timeout: 15000 }).toBe(1);

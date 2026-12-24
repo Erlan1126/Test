@@ -145,7 +145,7 @@ test("skyBand: welcome band greeting, sun and line (spec 12)", async () => {
   assert.equal(skyBand({ now: at(9), protein: 80.4, goal: 110, anyLogged: true }).line, "<b>30 g</b> protein to go");
   assert.equal(skyBand({ now: at(9), goal: 110 }).line, '<b>110 g</b> protein to go<span class="ctx">Your first week</span>');
   assert.equal(skyBand({ now: at(9), gentle: true, weekDay: 2, protein: 10, goal: 110 }).line, "<b>100 g</b> protein to go");
-  assert.equal(skyBand({ now: at(9), name: "x".repeat(30) }).greet.length, "Good morning, ".length + 20);
+  assert.equal(skyBand({ now: at(9), name: "x".repeat(30) }).greet.length, "Good morning, ".length + 30, "a long first name is never cut");
   // Big update: a past day keeps the sky of right now, with that day's result and no greeting.
   const past = (o) => skyBand({ now: at(23), isToday: false, ...o });
   assert.deepEqual([past({}).tod, past({}).greet, past({}).line], ["night", "", ""]);
@@ -429,4 +429,78 @@ test("the night-before reminder follows its own time", async () => {
   const o = { shots: [{ day: "2026-12-18", label: "5 mg" }], schedule: { every: 7 }, reminders: { eve: true }, today: "2026-12-24", hourNow: 20, minuteNow: 15 };
   assert.deepEqual(shotNudges({ ...o, eveAt: "20:30" }).map((n) => [n.day, n.hour, n.minute]), [["2026-12-24", 20, 30]]);
   assert.deepEqual(shotNudges({ ...o, eveAt: "20:00" }), []);
+});
+
+// ---------- row 8: settings that follow the account to a new phone ----------
+import { pickSettings, joinSettings, stampBook, weeklyGap, remember, starMeal, usuals } from "../www/lib.js";
+const START = { schedule: { every: 7 }, reminders: { dose: true, protein: true, weigh: true, eve: false, after: false, month: false }, book: {} };
+const food = (name, last, more = {}) => ({ name, protein_g: 20, fiber_g: 2, calories: 200, n: 1, last, fav: false, ...more });
+
+test("settings: a phone nobody changed sends nothing, and a new phone takes what the account has", () => {
+  assert.deepEqual(joinSettings(null, pickSettings(START), {}).set, {});
+  const theirs = pickSettings({ schedule: { weekdays: [1, 4] }, measure: { w: "kg" }, glass: 12, reminders: { ...START.reminders, weigh: false }, reminderTimes: { dose: "20:30" }, keepRange: { low: 150, high: 156 }, book: { "lentil soup": food("Lentil soup", 5, { fav: true }) } });
+  const j = joinSettings(null, pickSettings(START), theirs);
+  assert.deepEqual(j.settings, theirs); assert.deepEqual(j.set, {});
+});
+
+test("settings: the first update from an older app uploads what is on the phone, never an empty copy", () => {
+  const mine = pickSettings({ ...START, schedule: { every: 10 }, glass: 16, book: { eggs: food("Eggs", 9) } });
+  const j = joinSettings(null, mine, {});
+  assert.deepEqual(j.set, { schedule: { every: 10 }, glass: 16, book: { eggs: mine.book.eggs } });
+});
+
+test("settings: two phones that changed different things both keep their change, also inside reminders", () => {
+  const base = pickSettings(START);
+  const mine = pickSettings({ ...START, reminders: { ...START.reminders, weigh: false } });
+  const theirs = pickSettings({ ...START, reminders: { ...START.reminders, eve: true }, schedule: { every: 14 }, reminderTimes: { dose: "07:15" } });
+  const j = joinSettings(base, mine, theirs);
+  assert.equal(j.settings.reminders.weigh, false); assert.equal(j.settings.reminders.eve, true);
+  assert.deepEqual(j.settings.schedule, { every: 14 }); assert.deepEqual(j.settings.reminderTimes, { dose: "07:15" });
+  assert.deepEqual(Object.keys(j.set), ["reminders"]);
+});
+
+test("settings: a value the account never had is not a change, so the other phone's choice comes through", () => {
+  const j = joinSettings({}, pickSettings(START), { schedule: { weekdays: [2] } });
+  assert.deepEqual(j.settings.schedule, { weekdays: [2] }); assert.deepEqual(j.set, {});
+});
+
+test("settings: a cleared range is cleared on the account too", () => {
+  const j = joinSettings({ keepRange: { low: 150, high: 156 } }, {}, { keepRange: { low: 150, high: 156 } });
+  assert.deepEqual(j.set, { keepRange: null });
+});
+
+test("usual foods: the last touched wins, counts are never added up, a removed one stays removed", () => {
+  const a = food("Soup", 10, { n: 4 }), b = food("Soup", 5, { n: 3, at: 20, fav: true });
+  assert.deepEqual(joinSettings(null, { book: { soup: a } }, { book: { soup: b } }).settings.book.soup, b);
+  const old = { book: { soup: a, eggs: food("Eggs", 3) } };
+  assert.deepEqual(Object.keys(joinSettings(old, { book: { soup: a } }, old).set.book), ["soup"], "deleted here");
+  assert.deepEqual(joinSettings(old, old, { book: { soup: a } }).set, {}, "deleted there");
+  const used = { ...a, n: 5, last: 40 };
+  assert.deepEqual(joinSettings(old, { book: { soup: used } }, { book: {} }).settings.book, { soup: used }, "used here since: it stays");
+});
+
+test("settings: a wrong value is left out, so it never blocks the rest", () => {
+  const p = pickSettings({ ...START, glass: 13, keepRange: { low: 160, high: 160 }, reminderTimes: { dose: "25:00", weigh: "07:30" }, measure: { w: "stone" }, book: { "": food("", 1), ok: food("Ok", 2.4, { calories: -3 }) } });
+  assert.deepEqual(Object.keys(p).sort(), ["book", "reminderTimes", "reminders", "schedule"]);
+  assert.deepEqual(p.reminderTimes, { weigh: "07:30" }); assert.equal(p.book.ok.calories, 0); assert.equal(Object.keys(p.book).length, 1);
+});
+
+test("a usual food is stamped only when it changed", () => {
+  const before = { a: food("A", 1), b: food("B", 2) }, after = { a: before.a, b: { ...before.b, fav: true } };
+  const s = stampBook(before, after, 99); assert.equal(s.a.at, undefined); assert.equal(s.b.at, 99); assert.equal(stampBook(before, before), before);
+});
+
+test("pinning an easy protein food keeps it, unpinning puts it back under Quick add", () => {
+  const shake = EASY_PROTEIN.find((f) => f.name === "Protein shake");
+  assert.deepEqual(remember({}, shake), {});
+  const pinned = starMeal(remember({}, shake, { bump: false, pin: true }), shake.name, true);
+  assert.equal(usuals(pinned)[0].name, "Protein shake"); assert.deepEqual(starMeal(pinned, shake.name, false), {});
+});
+
+test("row 16: after 14 days without a weekly shot the words point to the prescriber, and never name a dose to take", () => {
+  assert.equal(weeklyGap(24, { every: 7 }), 24); assert.equal(weeklyGap(24, { weekdays: [1] }), 24);
+  assert.equal(weeklyGap(24, { every: 14 }), 0); assert.equal(weeklyGap(24, { weekdays: [1, 4] }), 0); assert.equal(weeklyGap(null, { every: 7 }), 0);
+  assert.equal(focusFor({ shotDue: true, gapDays: 13 }).key, "shot");
+  const f = focusFor({ shotDue: true, gapDays: 24 });
+  assert.equal(f.key, "gap"); assert.match(f.text, /24 days.*prescriber or pharmacist/); assert.ok(!/take|restart|skip|shot day/i.test(f.text));
 });

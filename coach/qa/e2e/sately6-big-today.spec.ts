@@ -114,7 +114,7 @@ test("Today says the next shot day once and keeps one focus card", async ({ app:
   await start(page);
   await shot(page, "2026-12-14"); await again(page);
   const text = await page.locator("#screen").innerText();
-  expect(text.match(/next shot monday, dec 21/gi)).toHaveLength(1);
+  expect(text.match(/next shot mon, dec 21/gi)).toHaveLength(1);
   expect(text).not.toMatch(/next dose:/i);
   await expect(page.locator("#screen .card.focus")).toHaveCount(1);
   expect(text, "no health line without a source").not.toMatch(/sit easier/i);

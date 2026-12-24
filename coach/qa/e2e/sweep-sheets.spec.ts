@@ -238,7 +238,7 @@ test("the paywall and the free limit sheets (free account)", async ({ app: page 
   for (const [w, h] of [[375, 667], [393, 852], [440, 956]]) {
     await page.setViewportSize({ width: w, height: h });
     if (w === 375) await signUpAndSetup(page);
-    else { await page.reload(); await expect(UI.tabToday(page)).toBeVisible(); await page.locator("#screen").getByRole("button", { name: /see pro/i }).first().click(); }
+    else { await page.reload(); await expect(UI.tabToday(page)).toBeVisible(); await UI.seePro(page).click(); }
     if (w === 375) await openPro(page); // item 7: Pro after the first meal (your week, then the plans)
     await expect(page.locator("#sheet")).toBeVisible(); await settle(page);
     const r = await audit(page);

@@ -65,7 +65,7 @@ test.describe("a new person in 1.1.0", () => {
 
   test("Log a meal marks the AI ways as Pro; each opens the paywall with free ways first; search and barcode stay open", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
-    await expect(page.locator("#screen .quota")).toContainText("AI is part of Pro");
+    await expect(page.locator("#screen .meet")).toContainText("Part of Pro");
     const open = async () => { await page.locator('[data-tab="today"]').first().click(); await UI.addMeal(page).click(); await expect(sheet(page).getByRole("heading", { name: "Log a meal" })).toBeVisible(); };
     await open();
     for (const id of ["cam", "lib", "desc", "lab"]) await expect(sheet(page).locator(`#${id} .pro-word`)).toHaveText("Pro");
@@ -88,11 +88,12 @@ test.describe("a new person in 1.1.0", () => {
 
   test("the paywall: new prices, all of Pro named, the free trial on yearly only", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
-    await page.locator("#upgrade").click();
-    for (const t of [/About \$6\.67 a month/, /\$79\.99/, /\$12\.99/, /photo, label/i, /up to 20 chats a day/i, /meal ideas/i, /monday note/i, /tracking, export and safety stay free/i]) await expect(sheet(page)).toContainText(t);
+    await UI.seePro(page).click();
+    for (const t of [/About \$6\.67 a month/, /\$79\.99/, /\$12\.99/, /photo, label/i, /up to 20 chats a day/i, /meal ideas/i, /monday note/i, /stays free: food search, barcodes, your usuals/i]) await expect(sheet(page)).toContainText(t);
     await expect(UI.buy(page)).toHaveText(/7 days free/);
     await UI.planMonthly(page).click();
-    await expect(sheet(page)).not.toContainText(/days free|free trial/i);
+    await expect(sheet(page)).toContainText("No free trial.");
+    await expect(sheet(page)).not.toContainText(/days free|start your free trial/i);
   });
 });
 
@@ -123,9 +124,9 @@ for (const height of [667, 812, 852, 874, 956]) test(`the Pro page at ${height} 
   // The gate's own fallback letters (DejaVu) are far wider than the iPhone's, so the rule wrapped there and never would on a phone.
   // Liberation Sans is about as wide as the iPhone's font and comes with Playwright's install.
   await page.addStyleTag({ content: ':root{--font:"Liberation Sans"!important;--font-display:"Liberation Sans"!important}' });
-  expect(await page.evaluate(() => { const c = document.createElement("canvas").getContext("2d")!; c.font = '16px "Liberation Sans"'; return c.measureText("unless you cancel 24+ hours before.").width; }), "Liberation Sans is installed").toBeLessThan(265);
+  expect(await page.evaluate(() => { const c = document.createElement("canvas").getContext("2d")!; c.font = '16px "Liberation Sans"'; return c.measureText("$79.99, unless you cancel by Dec 29.").width; }), "Liberation Sans is installed").toBeLessThan(270);
   if (height > 667) await page.addStyleTag({ content: ":root{--safe-bottom:34px!important}" }); // the Home indicator
-  await page.locator("#upgrade").click();
+  await UI.seePro(page).click();
   await expect(UI.buy(page)).toBeVisible();
   await page.waitForTimeout(700);
   const look = () => page.evaluate(() => {

@@ -2680,6 +2680,8 @@ details.more+.card{margin-top:var(--s3)}
 .dp-h b{font:560 20px/1.2 "Fraunces",Georgia,serif;min-width:0}
 .dp-h .nav{display:flex;flex:none;align-items:center;gap:8px;padding:0}
 .dp-h .nav button{min-height:44px;min-width:44px;margin:0}
+html[data-big-type] .dp-h{flex-wrap:wrap}
+html[data-big-type] .dp-h b{flex:1 0 100%;overflow-wrap:anywhere}
 .dp-w,.dp-m{margin-top:8px}
 .dp-w{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;position:relative}
 .dp-w::-webkit-scrollbar,.dp-in::-webkit-scrollbar{display:none}
@@ -2729,3 +2731,26 @@ html[data-big-type] .timerow .toggle{flex:1 0 100%}
 html[data-big-type] .timebtn{width:auto;min-width:120px;margin-bottom:var(--s2)}
 .rem-off{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
 .rem-off p{margin:0}.rem-off button{flex:none}
+
+/* 81. Big update, second group (Dec 24): large text, offline, trial dates, spacing */
+.pro-free{align-items:flex-start}
+.pro-free .i{margin-top:2px}
+.pro-free b{color:var(--ink);font-weight:600}
+.pw-cta>.pw-renew{text-wrap:balance;line-height:1.4}
+.pw-renew>span{display:block;text-wrap:balance}
+/* The date steps are one line each, so the last one clears the button on a standard iPhone. */
+html:not([data-big-type]) .panel .timeline div{display:grid;grid-template-columns:70px 1fr;gap:8px;align-items:baseline;padding-bottom:12px}
+html:not([data-big-type]) .panel .timeline div:last-child{padding-bottom:0}
+html:not([data-big-type]) .panel .timeline :is(b,span){font-size:14px;line-height:1.35}
+.sheet .panel:has(.limit-why) .timeline{display:block} /* the charge date shows on every phone (Growth, row 12) */
+.card:has(#share-week)+.card,#share-week{margin-bottom:0}
+.actions:has(#share-week){margin-bottom:var(--s4)}
+/* Food names keep whole words: only a word longer than the line may break */
+.meal .n,.usual .un,.easy .scroller button{overflow-wrap:break-word;word-break:normal}
+/* The largest text: tab names stay (like Apple's own tab bar they don't grow), choices stack, the workout's buttons get a line each */
+html[data-big-type] nav#tabs button{font-size:11px;gap:2px}
+html[data-big-type] .sheet .seg.units-set{grid-auto-flow:row;grid-auto-columns:auto}
+html[data-big-type] .sheet .seg.units-set button{white-space:normal}
+html[data-big-type] .player .links{flex-direction:column;align-items:center;gap:var(--s2)}
+html[data-big-type] .panel.player>.pl{flex:1 0 auto}
+html[data-big-type] .usual .un{font-size:min(var(--t-subhead),22px)}
