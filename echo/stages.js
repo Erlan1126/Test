@@ -76,7 +76,8 @@ const STAGE_SAYS = [
 // Today's rule for the daily stage (the same for everyone, a different one each day).
 // How each person looks in their window (matching their story); others get a look from their stage number.
 const PEOPLE_LOOK = { "Mara": "bun", "Old Tomas": "hat", "Ines": "long", "The twins": "twins", "Sami": "child", "Grandma Rue": "elder", "Theo": "short", "Little Juno": "child", "Mrs. Halloran": "elder",
-  "Captain Ide": "hat", "Nell": "long", "Pip": "child", "Old Fenn": "hat", "Kit": "child", "Hugo": "elder", "Mo and Ari": "couple", "The Ellis family": "group", "Ms. Adeyemi": "elder", "June": "long", "Vera": "elder", "Elio": "child" };
+  "Captain Ide": "hat", "Nell": "long", "Pip": "child", "Old Fenn": "hat", "Kit": "child", "Hugo": "elder", "Mo and Ari": "couple", "The Ellis family": "group", "Ms. Adeyemi": "elder", "June": "long", "Vera": "elder", "Elio": "child",
+  "Hana": "bob", "Priya": "long", "Odette": "bun", "Ayla": "long", "Cleo": "curly", "Saoirse": "long", "Gus": "hat", "Mr. Duarte": "elder" };
 const DAILY_MODS = [
   { id: "moon", name: "Moon day", text: "Lighter gravity: long, floaty jumps" },
   { id: "spring", name: "Spring day", text: "Half the lanterns throw you upward" },
@@ -436,24 +437,28 @@ function playOpening(done) {
   }, () => !ended);
 }
 
-// ---------- The finale: dawn over a city where every window is lit, and everyone you reached ----------
+// ---------- The finale: morning over a city where every window is lit, and everyone you reached ----------
 function playFinale(done) {
   const el = $("finale"), c = $("finaleCanvas"), cap = $("fnCap"), cr = $("fnCredits"), go = $("fnGo");
   if (!el || !c) { done(); return; } if (!el.hidden) return;
   el.hidden = false; go.hidden = true; $("fnSkip").hidden = false; cr.innerHTML = ""; cr.classList.remove("roll"); save.finaleSeen = 1; persist();
   if (typeof musicStop === "function") musicStop(); if (typeof sfx !== "undefined" && sfx.unlock) sfx.unlock();
   const t0 = performance.now(); let ended = false, lastCap = -1;
-  const caps = ["Every window is lit.", "The Hush is gone.", "Dawn."];
+  const caps = ["Every window is lit.", "The Hush is gone.", "Good morning."];
   // Credits: everyone you brought the light to.
   cr.innerHTML = `<h3>You brought the light to</h3>` + STAGE_PEOPLE.map(([who, line], i) => `<p><b>${who}</b><span>${line}</span></p>`).join("") + `<h3>Thank you for bringing the light.</h3>`;
   const finish = () => { if (ended) return; ended = true; el.hidden = true; done(); };
   go.onclick = e => { e.stopPropagation(); finish(); };
   $("fnSkip").onclick = e => { e.stopPropagation(); finish(); };
   SCENES.live(c, (x, W, H) => {
-    const t = (performance.now() - t0) / 1000, at = t < 4 ? 0 : t < 7 ? 1 : 2, sun = LOOK.ease((t - 4) / 7);
+    const t = (performance.now() - t0) / 1000, at = t < 4 ? 0 : t < 7 ? 1 : 2, sun = 0.8 + 0.2 * LOOK.ease(t / 11), read = LOOK.ease((t - 10) / 1.6);   // it is morning already: stage 60's window saw the sun come up
     if (at !== lastCap) { const first = lastCap < 0; lastCap = at; cap.classList.add("out"); setTimeout(() => { cap.textContent = caps[at]; cap.classList.remove("out"); }, first ? 0 : 300); if (at === 2) setTimeout(() => { cr.classList.add("roll"); cap.classList.add("out"); $("fnSkip").hidden = true; go.hidden = false; }, 3200); }
     // The lit city from its rooftops, and the sun coming up behind it.
     SCENES.city(x, W, H, { d: 5, warm: true }); x.globalCompositeOperation = "screen"; x.fillStyle = LOOK.lg(x, 0, 0, 0, H, [[0, `rgba(120,150,205,${0.75 * sun})`], [0.5, `rgba(255,190,150,${0.7 * sun})`], [1, `rgba(255,214,170,${0.62 * sun})`]]); x.fillRect(0, 0, W, H); x.globalCompositeOperation = "source-over";
+    // The same clear morning sky as window 60, with no stars left in it.
+    x.fillStyle = LOOK.lg(x, 0, 0, 0, H, [[0, "rgba(140,188,226,0.96)"], [0.22, "rgba(176,206,224,0.9)"], [0.4, "rgba(255,224,170,0.62)"], [0.54, "rgba(255,206,140,0.3)"], [0.7, "rgba(255,206,170,0.3)"], [0.84, "rgba(250,210,186,0.66)"], [1, "rgba(246,212,196,0.8)"]]); x.fillRect(0, 0, W, H);
     if (sun > 0) { const y = H * (0.66 - 0.26 * sun); LOOK.shine(x, W * 0.6, y, W * 0.95, "255,226,170", 0.9 * sun); LOOK.shine(x, W * 0.6, y, W * 0.2, "255,250,232", sun); }
+    // Behind the names the city fades to morning haze.
+    if (read > 0) { x.fillStyle = `rgba(248,222,206,${0.72 * read})`; x.fillRect(0, 0, W, H); }
   }, () => !ended);
 }

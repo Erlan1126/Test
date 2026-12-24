@@ -11,7 +11,7 @@ const SCENES = (() => {
 
   // ---------- The people ----------
   const isGroup = who => /^(The (?!lift)|Everyone|Mo and Ari)/.test(who);
-  const lookOf = n => { const who = stagePerson(n)[0]; return PEOPLE_LOOK[who] || (isGroup(who) ? "group" : ["short", "long", "curly", "short", "long"][n % 5]); };
+  const lookOf = n => { const who = stagePerson(n)[0]; return WHO[who] ? "@" + who : PEOPLE_LOOK[who] || (isGroup(who) ? "group" : ["short", "long", "curly", "short", "long"][n % 5]); };
   const P = (g, f) => { g.beginPath(); f(g); g.closePath(); g.fill(); }, oval = (g, x, y, a, b, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); };
   function head(g, hair) {   // a face in profile, looking right, its middle at 0,0
     P(g, x => { x.moveTo(-8, 20); x.bezierCurveTo(-21, 11, -22, -13, -8, -20); x.bezierCurveTo(3, -25, 15, -20, 16, -9); x.lineTo(15.6, -4.5); x.bezierCurveTo(17.6, -0.5, 21.4, 2.4, 21.2, 4.2); x.bezierCurveTo(21, 5.8, 17.6, 5.6, 17, 6.2); x.bezierCurveTo(18.6, 7.6, 18.6, 9.2, 16.8, 10); x.bezierCurveTo(18.2, 12, 17.4, 14.6, 15, 17); x.bezierCurveTo(11, 20, 6, 18, 3, 22); });
@@ -38,7 +38,7 @@ const SCENES = (() => {
   }
   const REACH = [60.4, -108];
   const CAST = {
-    bun: [{ hair: "bun" }], short: [{ hair: "short", wide: 3 }], long: [{ hair: "long" }], curly: [{ hair: "curly" }], hat: [{ hair: "hat", wide: 5 }], elder: [{ s: 0.93, hair: "topbun", stoop: 1, wide: 4 }], child: [{ s: 0.62, hs: 0.86, hair: "tuft", dx: 14 }],
+    bun: [{ hair: "bun" }], bob: [{ hair: "bob" }], short: [{ hair: "short", wide: 3 }], long: [{ hair: "long" }], curly: [{ hair: "curly" }], hat: [{ hair: "hat", wide: 5 }], elder: [{ s: 0.93, hair: "topbun", stoop: 1, wide: 4 }], child: [{ s: 0.62, hs: 0.86, hair: "tuft", dx: 14 }],
     twins: [{ s: 0.6, hs: 0.84, hair: "tuft", dx: -30, still: 1 }, { s: 0.62, hs: 0.86, hair: "bun", dx: 22 }], couple: [{ hair: "short", dx: -36, wide: 3, still: 1 }, { s: 0.94, hair: "long", dx: 14 }], parent: [{ s: 0.6, hs: 0.84, hair: "tuft", dx: -44, still: 1 }, { hair: "long", dx: 8 }],
     // The first four greet you each in their own way (see WELCOME).
     mara: [{ hair: "bun", wide: 8, still: 1 }], son: [{ s: 0.6, hs: 0.84, hair: "tuft", still: 1 }], tomas: [{ s: 0.97, hs: 1, hair: "short", wide: 11, still: 1, arm: [[12, -88, 13], [30, -92, 11.5], [47, -101, 9.4], [52, -122, 7.4], [48, -146, 5.6]] }], ines: [{ s: 0.96, hs: 0.97, hair: "", wide: -6, still: 1 }],
@@ -55,8 +55,13 @@ const SCENES = (() => {
     lift: [{ hair: "short", wide: 4, still: 1 }], ada: [{ s: 0.96, hs: 0.97, hair: "bob", wide: -1, still: 1 }], basil: [{ hair: "short", wide: 6, still: 1 }], iris: [{ s: 0.97, hs: 0.97, hair: "long", wide: -3, still: 1 }], mateo: [{ hair: "curly", wide: 4, still: 1 }], sol: [{ s: 0.97, hs: 0.97, hair: "bun", wide: -2, still: 1 }], vera: [{ s: 0.92, hs: 0.96, hair: "", wide: 4, still: 1, stoop: 1 }], elio: [{ hair: "", wide: 4, still: 1 }], anouk: [{ s: 0.96, hs: 0.98, hair: "bob", wide: -3, still: 1 }],
     group: [{ s: 0.95, hair: "curly", dx: -48, still: 1 }, { s: 1.04, hair: "short", dx: -12, wide: 3, still: 1 }, { s: 0.88, hair: "bun", dx: 20 }],
   };
+  // In the dark window (and on the city map) each of them waits, one hand at the glass, with their own hair, hat and size.
+  const WHO = {}, waits = (who, key, more) => { const { still, arm, ...o } = CAST[key][0]; WHO[who] = [{ ...o, ...more }]; }, stands = (key, dx, more) => ({ ...CAST[key][0], arm: null, still: 1, dx, ...more });
+  for (const [who, key] of Object.entries({ "Mr. Okafor": "okafor", "Lena": "lena", "Theo": "theo", "Paco": "paco", "Yuki": "yuki", "Amir": "amir", "Bea": "bea", "Mrs. Halloran": "halloran", "Dev": "dev", "Rosa": "rosa", "Kofi": "kofi", "Nell": "nell", "Rafa": "rafa", "Signe": "signe", "Bo": "bo", "Mila": "mila", "Old Fenn": "fenn", "Esme": "esme", "Zed": "zed", "Luz": "luz", "Ravi": "ravi", "Coco": "coco", "Ola": "ola", "Jun": "jun", "Ike": "ike", "Wren": "wren", "Hugo": "hugo", "Tali": "tali", "Ms. Adeyemi": "adeyemi", "Noor": "noor", "Avi": "avi", "June": "june", "Ada": "ada", "Basil": "basil", "Iris": "iris", "Mateo": "mateo", "Sol": "sol" })) waits(who, key);
+  for (const [who, key, more] of [["Old Tomas", "tomas", { hair: "hat" }], ["Ines", "ines", { hair: "long" }], ["Grandma Rue", "rue", { hair: "topbun" }], ["Captain Ide", "ide", { hair: "hat" }], ["Vera", "vera", { hair: "bun" }], ["Elio", "elio", { hair: "cap" }], ["The lift operator", "lift", { hair: "cap" }], ["Anouk", "anouk", { s: 0.7, hs: 0.8, dx: 10 }], ["Sami", "son", { dx: 14 }], ["Pip", "pip", { dx: 14 }], ["Kit", "kit", { dx: 14 }], ["Little Juno", "son", { hair: "bun", dx: 14 }], ["Fifi", "son", { s: 0.8, hs: 0.9, hair: "tails", dx: 8 }]]) waits(who, key, more);
+  Object.assign(WHO, { "Mara": [stands("son", -46), { ...CAST.mara[0], still: 0 }], "The twins": [stands("son", -30), { s: 0.62, hs: 0.86, hair: "tails", dx: 22 }], "Mo and Ari": [stands("mo", -36), { hair: "curly", dx: 14 }], "The night nurses": [stands("nurse1", -40), { hair: "curly", wide: 2, dx: 10 }], "The Ellis family": [stands("wren", -46), stands("ravi", 0), { s: 0.62, hs: 0.86, hair: "messy", dx: 22 }] });
   const BX = [-96, -196, 172, 204], cast = new Map();
-  function personImg(n, col, q, wave) { const kind = typeof n === "string" ? n : lookOf(n), key = kind + col + q + (wave ?? ""); let c = cast.get(key); if (!c) { c = L.melt(BX[2], BX[3], q, 1.6, col, g => { g.translate(-BX[0], -BX[1]); for (const o of CAST[kind] || CAST.short) body(g, o.still || o.reach ? o : { ...o, reach: wave == null ? REACH : [57 + wave * 6.5, -162 + wave * wave * 1.6] }); }); cast.set(key, c); if (cast.size > 64) cast.delete(cast.keys().next().value); } return c; }
+  function personImg(n, col, q, wave) { const kind = typeof n === "string" ? n : lookOf(n), key = kind + col + q + (wave ?? ""); let c = cast.get(key); if (!c) { c = L.melt(BX[2], BX[3], q, 1.6, col, g => { g.translate(-BX[0], -BX[1]); for (const o of WHO[kind.slice(1)] || CAST[kind] || CAST.short) body(g, o.still || o.reach ? o : { ...o, reach: wave == null ? REACH : [57 + wave * 6.5, -162 + wave * wave * 1.6] }); }); cast.set(key, c); if (cast.size > 64) cast.delete(cast.keys().next().value); } return c; }
   // ---------- Welcomes: what each of the first people does when the light arrives ----------
   // Drawn live inside the window; x, y is the bottom left of the glass.
   const INK = "#43202F", folk = (g, kind, x, y, tilt = 0, col = INK) => { g.save(); g.translate(x, y); g.rotate(tilt); g.drawImage(personImg(kind, col, 3), BX[0], BX[1], BX[2], BX[3]); g.restore(); };
@@ -796,9 +801,9 @@ const SCENES = (() => {
   // ---------- Copy ----------
   const tie = w => w.replace(/ /g, "\u00a0"), own = who => tie(who) + "’s";
   // "Mara’s window is dark." / "The twins are still in the dark."
-  const dark = (n, still) => { const who = stagePerson(n)[0]; return isGroup(who) ? `${stageWaiting(n).replace(/ waiting$/, "")} ${still ? "still " : ""}in the dark.` : `${own(who)} window is ${still ? "still " : ""}dark.`; };
+  const dark = (n, still) => { const who = stagePerson(n)[0]; return n === STAGES_N ? `${still ? "The last" : "One"} window is still dark.` : isGroup(who) ? `${stageWaiting(n).replace(/ waiting$/, "")} ${still ? "still " : ""}in the dark.` : `${own(who)} window is ${still ? "still " : ""}dark.`; };
   const them = n => { const [who, line] = stagePerson(n), a = /\b(she|her)\b/i.exec(line), b = /\b(he|his|him)\b/i.exec(line); return isGroup(who) ? "them" : a && (!b || a.index < b.index) ? "her" : b ? "him" : "them"; };
-  const home = n => { const who = stagePerson(n)[0]; return /nurses/i.test(who) ? "The ward is lit." : isGroup(who) ? `${tie(who)} ${/^Everyone/.test(who) ? "is" : "are"} home.` : `${tie(who)} is home.`; };
+  const home = n => { const who = stagePerson(n)[0]; return n === STAGES_N ? "Everyone is home." : /nurses/i.test(who) ? "The ward is lit." : isGroup(who) ? `${tie(who)} ${/^Everyone/.test(who) ? "is" : "are"} home.` : `${tie(who)} is home.`; };
   const says = n => n && STAGE_SAYS[n - 1] ? `“${STAGE_SAYS[n - 1]}”` : stagePerson(n)[1];
   const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"], count = k => `${NUM[k] || k} lantern${k === 1 ? "" : "s"}, one night`;
 
@@ -870,7 +875,7 @@ const SCENES = (() => {
     if (d === 2) for (const e of [wx - 68, wx + WW + 20]) { const c = won ? [["#4f8088", "#3a6570"], ["#a9584e", "#8a4148"], ["#5d6f8f", "#465676"]][n % 3] : ["#1f3d5c", "#17304c"]; x.fillStyle = "rgba(10,8,24,.35)"; x.fillRect(e + 3, WY - 5, 48, WH + 12); x.fillStyle = c[0]; x.fillRect(e, WY - 9, 48, WH + 13); x.fillStyle = c[1]; for (const [a, h] of [[0, 138], [148, 138]]) { x.fillRect(e + 6, WY - 2 + a, 36, h); x.fillStyle = c[0]; for (let i = 0; i < 13; i++) x.fillRect(e + 6, WY + 1 + a + i * 10.6, 36, 6.6); x.fillStyle = c[1]; } if (won) { x.fillStyle = lg(x, e, 0, e + 48, 0, e < wx ? [[0, "rgba(30,12,36,.4)"], [1, "rgba(255,190,120,.14)"]] : [[0, "rgba(255,190,120,.14)"], [1, "rgba(30,12,36,.4)"]]); x.fillRect(e, WY - 9, 48, WH + 13); } }
     // The Arcade wears a neon outline round its windows, and it lights when you do.
     if (d === 3) { const c = [["255,96,156", "110,230,222"], ["255,196,90", "255,96,156"], ["110,230,222", "170,140,255"]][n % 3]; [[31, 40, 0], [40, 49, 1]].forEach(([a, h, i]) => { const f = z => { L.box(z, wx - a, WY - h, WW + a * 2, WH + h + 2, 13); }; if (won) { shine(x, i ? wx + WW + 40 : wx - 40, WY + 110, 150, c[i], 0.3); tube(x, f, c[i], 1, 2.4); } else { x.strokeStyle = "#274769"; x.lineWidth = 2.4; x.beginPath(); f(x); x.stroke(); } }); }
-    x.fillStyle = won ? "#6d4550" : "#1b3352"; x.fillRect(wx - 15, WY - 20, WW + 30, WH + 22); x.fillStyle = won ? "#8a5a58" : "#264668"; x.fillRect(wx - 22, WY - 29, WW + 44, 11); x.fillStyle = won ? "#24142a" : "#0a1830"; x.fillRect(wx - 5, WY - 5, WW + 10, WH + 8);
+    if (d !== 4) { x.fillStyle = won ? "#6d4550" : "#1b3352"; x.fillRect(wx - 15, WY - 20, WW + 30, WH + 22); x.fillStyle = won ? "#8a5a58" : "#264668"; x.fillRect(wx - 22, WY - 29, WW + 44, 11); } x.fillStyle = won ? "#24142a" : "#0a1830"; x.fillRect(wx - 5, WY - 5, WW + 10, WH + 8);
     x.save(); x.beginPath(); x.rect(wx, WY, WW, WH); x.clip();
     x.fillStyle = lg(x, 0, WY, 0, WY + WH, won ? [[0, "#ffd48f"], [0.6, "#ffc074"], [1, "#ef9a58"]] : [[0, "#0a1628"], [1, "#10233c"]]); x.fillRect(wx, WY, WW, WH);
     // Their room, a different one for each stage.
