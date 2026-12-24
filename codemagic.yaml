@@ -67,14 +67,7 @@ workflows:
     # Sately 1.1.0 second batch build: built from 776a4cd on Dec 20 UTC as 2612200044 (Codemagic build 6b2720641877e7c1ada2792f, on TestFlight 00:50 UTC; gate green 9a541aa; his go 00:20 UTC). Trigger removed (L49).
     # Builds are planned releases only (L49): the trigger goes in the release commit and comes out right after.
     # Sately 1.1.0 with Sately Pro: built from 2c1691f on Dec 23 UTC as 2612230116 (Codemagic build 6b2b204303fb6c4d7cd67ce0, on TestFlight 01:21 UTC; gate green 2c1691f; his card tap Dec 22 7:36 PM ET, "Yes, build it now"). Trigger removed (L49).
-    # Goodserving 1.1.0 (his OK Dec 23 10:21 PM ET in the project chat: one iPhone test build once the full check passes). One build; trigger removed in the next commit (L49):
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-2de2bd
-          include: true
-      cancel_previous_builds: true
+    # Goodserving 1.1.0: built from 75fdca8 on Dec 24 UTC as 2612240908 (Codemagic build 6b2ce0a398e7d42732437069; gate and keyboard check green 75fdca8; his OK Dec 23 10:21 PM ET in the project chat). Trigger removed (L49).
     integrations:
       app_store_connect: App Store Connect key
     environment:

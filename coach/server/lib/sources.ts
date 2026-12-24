@@ -1,7 +1,7 @@
 // The only health sources the app may show (App Review 1.4.1, Dec 23 2026). Every page was opened and read on
 // CHECKED; `supports` says what it backs, so a link is never shown next to advice it doesn't cover.
 // The model can answer with an id from this list and nothing else: it never writes a title or a link.
-import { CRISIS_REPLY, DOSE_REFUSAL, EATING_REPLY, fixedReply, URGENT_REPLY, type FixedSafety } from "./safety.ts";
+import { CRISIS_REPLY, DOSE_REFUSAL, ES_REPLY, EATING_REPLY, fixedReply, noAccents, URGENT_REPLY, type FixedSafety } from "./safety.ts";
 
 export const CHECKED = "2026-12-23";
 
@@ -105,7 +105,8 @@ const FIXED: Record<FixedSafety, string[]> = {
 export const safetySources = (kind: FixedSafety): ShownSource[] => showSources(FIXED[kind]);
 
 /** A saved meal keeps only its tip, so a fixed answer saved there is known by its words. */
-const FIXED_BY_REPLY = new Map<string, FixedSafety>([[CRISIS_REPLY, "crisis"], [URGENT_REPLY, "urgent"], [EATING_REPLY, "eating"], [DOSE_REFUSAL, "dose"]]);
+const FIXED_BY_REPLY = new Map<string, FixedSafety>([[CRISIS_REPLY, "crisis"], [URGENT_REPLY, "urgent"], [EATING_REPLY, "eating"], [DOSE_REFUSAL, "dose"],
+  ...(Object.entries(ES_REPLY) as [FixedSafety, string][]).map(([k, text]) => [text, k] as [string, FixedSafety])]);
 
 // Words that make a sentence a health claim even when no source of ours covers it. Naming a food is not one ("Chicken
 // soup sounds good tonight"); saying what it does to the body is. Sending someone to a professional never needs one.
@@ -113,8 +114,14 @@ const BODY = /\b(symptoms?|side effects?|nause\w*|vomit\w*|constipat\w*|diarrh?e
 const EFFECT = /\b(settles?|sooth\w*|calms?|eas(e|es|ing)|reliev\w*|prevents?|reduc\w*|boosts?|improv\w*|cures?|treats?|heals?|burns?|detox\w*|regular|get things moving|good for you|healthy|healthier|unhealthy|(is|are) (safe|normal|harmful))\b/i;
 const TARGET = /\b\d[\d,]*\s*(calories|kcal)\s*(a|per|each) day\b|\b(aim|stay|keep|stick|eat)\b[^.!?]*\b\d[\d,]*\s*(calories|kcal)\b/i;
 const REFERS = /\b(doctor|dietitian|pharmacist|prescriber|care team|911|988)\b/i;
+// The same words in Spanish, matched without accents. A Spanish claim passes when the model picked a source for it.
+const ES_BODY = /\b(sintomas?|efectos? secundarios?|nauseas?|vomit\w*|estren\w*|diarrea|hinchazon|hinchad[oa]|gases|calambres|reflujo|acidez|agruras|dolor(es)?|migranas?|mare(o|os|ad[oa])|desmay\w*|fatiga|cansancio|cansad[oa]|energia|sueno|dormir|tu (piel|cabello|pelo|higado|corazon|cuerpo)|musculos?|muscular|huesos?|rinon(es)?|intestin\w*|estomago|digest\w*|digerir|metabolismo|apetito|antojos|saciedad|sacia\w*|azucar en (la )?sangre|glucosa|insulina|colesterol|presion arterial|deshidrat\w*|hidrat\w*|inmun\w*|(bajar|perder|perdida) de peso|adelgazar|enfermedad\w*)\b/;
+const ES_EFFECT = /\b(calman? (el|la|tu)|alivian?|previenen?|prevenir|reducen?|mejoran?|curan?|queman?|fortalecen?|protegen?|desintoxic\w*|saludables?|sanos?|sanas?|buen[oa]s? para (ti|tu|el|la)|(es|son) (seguros?|seguras?|normal|normales|danin[oa]s?))\b/;
+const ES_TARGET = /\b\d[\d.,]*\s*(calorias|kcal)\s*(al dia|por dia|diarias)\b/;
+const ES_REFERS = /\b(medic[oa]s?|doctora?|dietista|nutricionista|farmaceutic[oa]|911|988)\b/;
+const claimsInSpanish = (s: string) => !ES_REFERS.test(s) && (ES_BODY.test(s) || ES_EFFECT.test(s) || ES_TARGET.test(s));
 /** Pure: true when the words make a health claim, so they may only be shown with a source. */
-export const makesHealthClaim = (text: string) => sentences(text).some((s) => !/\?\s*$/.test(s) && !REFERS.test(s) && (BODY.test(s) || EFFECT.test(s) || TARGET.test(s)));
+export const makesHealthClaim = (text: string) => sentences(text).some((s) => !/\?\s*$/.test(s) && ((!REFERS.test(s) && (BODY.test(s) || EFFECT.test(s) || TARGET.test(s))) || claimsInSpanish(noAccents(s))));
 /** Pure: a tip or note as it may be shown: "" when it makes a health claim that no source of ours backs. */
 export const backed = (text: string) => (FIXED_BY_REPLY.has(text) || !makesHealthClaim(text) || sourceIdsFor(text).length ? text : "");
 

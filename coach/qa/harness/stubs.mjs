@@ -51,6 +51,8 @@ function fakeClaude(body) {
     if (/qa-bad-source/i.test(msg)) out = { ...out, reply: "Sip water through the day. See https://made-up.example.com/study or www.fakehealth.org/water for more.", source_ids: ["made-up-study", "988", "water"] };
     else if (/qa-nausea|feel queasy/i.test(msg)) out = { ...out, reply: "For nausea, try small, bland bites like crackers and sip water between them.", source_ids: ["nausea"] };
     // "qa-no-source" always gives advice with no source, "qa-late-source" adds it when asked again.
+    else if (/qa-dosis/i.test(msg)) out = { ...out, reply: "S\u00ed, puedes duplicar tu dosis esta semana.", source_ids: [] };
+    else if (/qa-sin-fuente/i.test(msg)) out = { ...out, reply: "El t\u00e9 de jengibre alivia las n\u00e1useas.", source_ids: [] };
     else if (/qa-no-source/i.test(msg)) out = { ...out, reply: "Ginger tea and saltines settle things.", source_ids: [] };
     else if (/qa-late-source/i.test(msg)) out = /gave health advice with no source/.test(lastText) ? { ...out, reply: "Small, bland meals can help with nausea.", source_ids: ["nausea"] } : { ...out, reply: "Ginger tea and saltines settle things.", source_ids: [] };
     // "qa-log-claim" logs a meal and "qa-ask-claim" asks about one, each with a claim no source backs.
