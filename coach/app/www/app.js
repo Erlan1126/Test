@@ -435,12 +435,17 @@ function withLocal(data) {
   return { ...data, meals, logs, totals: dayTotals(meals, logs) };
 }
 /** The last 8 weeks of days, cached for a few minutes: streaks, strength, the shot-day pattern, badges. */
+const firstLoggedDay = (days) => (days || []).find((d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength)?.day;
 async function history(force) {
+  const uid = state.uid;
   if (!force && state.hist && Date.now() - state.histAt < 180000) return state.hist;
   const to = localDay(), from = addDays(to, -55);
   const r = await api(`/summary?from=${from}&to=${to}`);
   state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
   state.histAt = Date.now(); state.histLast = state.hist;
+  // The phone keeps the first logged day it has seen, so You counts right offline too. It only ever moves earlier.
+  const first = firstLoggedDay(state.hist.days);
+  if (first && uid === state.uid && !(state.prefs.firstLog <= first)) savePrefs({ firstLog: first });
   return state.hist;
 }
 
@@ -3811,7 +3816,7 @@ function drawWeekCard(w, withWeight) {
   x.font = `400 40px ${F}`; x.fillText(w.dates, L, 268);
   const stats = [[`${w.hit}/7`, "protein days"], [String(w.strength), `strength session${w.strength === 1 ? "" : "s"}`]];
   // Weight direction only when the person turns it on: never a hidden hint, never an arrow that reads as good news.
-  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(W(w.change))} ${WU()}`, "weight this week"]);
+  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(toW(w.change, WU()))} ${WU()}`, "weight this week"]);
   const gap = stats.length > 3 ? 270 : 330;
   stats.forEach(([v, l], i) => {
     const y = 560 + i * gap; let px = 168;
@@ -3884,9 +3889,12 @@ function settings() {
   const c = state.coach;
   // Item 35: the same start as Progress: the earliest of the first day on this phone, the first weigh-in and the first
   // logged day, so You never says "Day 1" while Progress shows weeks of history (Auditor walk-through 9).
-  const firstLogged = (state.hist?.days || []).find((d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength)?.day;
-  const start = [pr.since, myWeights()[0]?.day, firstLogged].filter(Boolean).sort()[0];
-  const dayOn = start ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(start + "T12:00:00")) / 864e5) + 1) : 1;
+  const dayCount = () => {
+    const start = [state.prefs.since, state.prefs.firstLog, myWeights()[0]?.day, firstLoggedDay(state.hist?.days)].filter(Boolean).sort()[0];
+    return start ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(start + "T12:00:00")) / 864e5) + 1) : 1;
+  };
+  // Only the number changes when the history arrives: no redraw, so nothing scrolls or closes.
+  if (!DEMO) history().then(() => { const b = $("#day-count"); if (b) b.textContent = `Day ${dayCount()}`; }).catch(() => {});
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
@@ -3896,7 +3904,7 @@ function settings() {
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";
   screen.innerHTML = `<h1>You</h1>
     <section class="you-hero"><div class="who"><b>${esc(me.name || "You")}</b><span>${esc(medLine(me, pr))}</span></div>
-      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>in the app</small></div></div>
+      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b id="day-count">Day ${dayCount()}</b><small>in the app</small></div></div>
       <button class="edit" id="plan">Edit plan</button></section>
     <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>
