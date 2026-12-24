@@ -142,7 +142,9 @@ function drawBand(tab, tod) {
   const head = hz < 170 ? "" : `<path class="hd" d="M0 ${up(22)} C${W * 0.07} ${up(31)} ${W * 0.15} ${up(35)} ${W * 0.24} ${up(29)} C${W * 0.31} ${up(24)} ${W * 0.38} ${up(6)} ${W * 0.5} ${hz} L0 ${hz} Z"/>`;
   const sunEl = sun.r ? (night ? `<mask id="bmoon"><rect width="${W}" height="${hz}" fill="#fff"/><circle cx="${sun.x + (sun.r - 2) * 0.5}" cy="${sun.y - (sun.r - 2) * 0.38}" r="${(sun.r - 2) * 0.82}" fill="#000"/></mask><circle class="mo" cx="${sun.x}" cy="${sun.y}" r="${sun.r - 2}" mask="url(#bmoon)"/>` : `<g class="bsun"><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#bsun)"/><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r * 2.6}" fill="url(#bhalo)"/></g>`) : "";
   const RX = tab === "coach" ? 16 : tab === "welcome" ? 10 : 14, L = tab === "coach" ? 70 : tab === "welcome" ? 26 : 300;
-  const col = `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
+  // On Welcome the headline sits right under the mark: in the dark the glow read as a smudge behind the words.
+  const smudge = tab === "welcome" && matchMedia("(prefers-color-scheme: dark)").matches;
+  const col = smudge ? "" : `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
   // Setup only: the beach at the foot of the screen. Its crest stays 20 px under the last button or line, so it never runs
   // through words; where there is less room (small phone, large text) it sits lower, and under 56 px it is left out.
   let beach = 0;

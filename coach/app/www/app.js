@@ -188,7 +188,7 @@ function repeatSaved(r, key, add, fmt, path) {
 const saved = (r, msg, undo) => (r?.local ? toast(state.tab === "today" ? `${msg} Saved on this phone.` : `${msg} Saved on this phone. Syncs when you're online.`, "cloud-off", { undo }) : toast(msg, "check", { undo, swap: true }));
 const cap1 = (s) => String(s || "").charAt(0).toUpperCase() + String(s || "").slice(1);
 const longDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
-const shortDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const shortDate = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }).replace(/ /g, "\u00a0"); // "Dec 29" never splits over two lines
 /** "Today", "Yesterday", or the weekday for the last week, else "Dec 2". */
 function dayTitle(day) {
   const l = dayLabel(day);
@@ -1163,7 +1163,7 @@ function welcome() {
     <p class="muted">A calm AI meal coach for people taking <span class="nb">GLP-1</span> medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
       <li>${ic("search")}<span><b>Free</b>Food search, barcodes, and tracking for protein, shots or pills, weight and strength. No card needed.</span></li>
-      <li>${ic("camera")}<span><b>With Pro</b>Photograph a meal for a protein estimate, and ask your AI coach what to eat</span></li>
+      <li>${ic("camera")}<span><b>With Pro</b>Photograph a meal for a protein estimate, and ask your AI coach <span class="nb">what to eat</span></span></li>
     </ul>
     <div class="cta">
       <button class="big" id="go-signup">Get started</button>
@@ -1214,7 +1214,7 @@ function authForm(mode) {
 // Password reset (audit #6, Platform PR 122): email a 6-digit code (always "sent", so no one learns which emails have
 // accounts), then the code and a new password sign you straight in. Every other session is signed out by the server.
 function resetPassword(email = "") {
-  const panel = openSheet(`<h1>Reset your password</h1><p class="lede">Enter your account email and we'll send you a 6-digit code.</p>
+  const panel = openSheet(`<h1>Reset your password</h1><p class="lede">Enter your account email and we'll send you a <span class="nb">6-digit</span> code.</p>
     <form id="rf" novalidate><label for="r-email">Email</label><input id="r-email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" value="${esc(email)}" required>
     <p class="err" id="r-err" role="alert"></p><button class="big" id="r-send">Send code</button></form>`, "Close", { bar: true });
   const q = (x) => panel.querySelector(x);
@@ -1228,7 +1228,7 @@ function resetPassword(email = "") {
   });
 }
 function resetCode(email) {
-  const panel = openSheet(`<h1>Check your email</h1><p class="lede">If ${esc(email)} has a ${BRAND} account, we sent a 6-digit code. It works for 30 minutes.</p>
+  const panel = openSheet(`<h1>Check your email</h1><p class="lede">If ${esc(email)} has a ${BRAND} account, we sent a <span class="nb">6-digit</span> code. It works for 30 minutes.</p>
     <form id="rc" novalidate><label for="r-code">Code</label><input id="r-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" required>
     <label for="r-pass">New password</label><input id="r-pass" type="password" autocomplete="new-password" minlength="8" required aria-describedby="r-help"><p class="small muted" id="r-help">At least 8 characters.</p>
     <p class="err" id="r-err" role="alert"></p><button class="big" id="r-go">Set password and log in</button>
@@ -1284,7 +1284,7 @@ function setup(step = 1, draft = {}) {
   const back = step > 1 ? `<button class="link back" id="back">${ic("chevron-left", "sm")}Back</button>` : "";
   let html = "";
   if (step === 1) html = `<h1>Which medicine are you on?</h1>
-    <p class="muted">${BRAND} adjusts to it: a weekly shot or a daily pill, and when to eat.</p>
+    <p class="muted">${BRAND} adjusts to it: a weekly shot or a daily pill, and <span class="nb">when to eat.</span></p>
     <form id="s"><label for="medication">Medicine</label>${medSelect(d.medication)}
     <label>Where are you with it?</label>${seg("medStatus", STATUS, d.medStatus)}
     <p class="err" id="err" role="alert"></p><button class="big">Continue</button></form>`;
@@ -1632,7 +1632,8 @@ const sourcesHtml = (list) => { const l = cleanSources(list); return l.length ? 
 function bubble(m, i) {
   if (m.role === "user") return `<div class="bubble me">${esc(m.text)}</div>`;
   if (m.role === "note") {
-    const retry = m.kind === "error" || m.kind === "offline" ? `<br><button class="retry" data-retry="${i}">Try again</button>` : m.kind === "pro" && isPro() ? `<br><button class="retry" data-retry="${i}">Try again</button>` : (m.kind === "limit" || m.kind === "pro") && !state.me?.access?.subscribed ? `<br><button class="retry" data-pro>See Pro</button>` : "";
+    const unsent = (x) => x.role === "note" && (x.kind === "error" || x.kind === "offline"); // Try again only on the newest unsent message
+    const retry = unsent(m) && state.chat.some((x, j) => j > i && unsent(x)) ? "" : unsent(m) ? `<br><button class="retry" data-retry="${i}">Try again</button>` : m.kind === "pro" && isPro() ? `<br><button class="retry" data-retry="${i}">Try again</button>` : (m.kind === "limit" || m.kind === "pro") && !state.me?.access?.subscribed ? `<br><button class="retry" data-pro>See Pro</button>` : "";
     return `<div class="bubble ai note"><b>${esc(m.title)}</b>${esc(m.text)}${retry}</div>`;
   }
   const meal = m.meal;
@@ -1661,7 +1662,7 @@ async function coach() {
     $("#csend").disabled = coachBusy;
   } else {
     screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}<button type="button" class="icon newchat" id="newchat" aria-label="New chat">${ic("pencil")}</button></div>`
-      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1>${locked ? "" : `<p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p>`}<p class="small muted ai-note">${BRAND}'s coach is AI, not a person or a medical professional.</p>${locked ? "" : `<button type="button" class="link small ai-what" id="ai-what">What is shared</button>`}</div>
+      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1>${locked ? "" : `<p>I'm your AI coach. I use your goals and the meals you log to help you choose <span class="nb">what to eat.</span></p>`}<p class="small muted ai-note">${BRAND}'s coach is AI, not a person or a medical professional.</p>${locked ? "" : `<button type="button" class="link small ai-what" id="ai-what">What is shared</button>`}</div>
         ${locked ? `<div class="pro-strip coach-pro"><div class="grow1"><b>Your AI coach is part of Pro</b><span>It knows your goals and meals. Up to 20 chats a day.</span></div><button type="button" data-coach-pro>See Pro</button></div>` : ""}
         <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
       + `<div class="chat" aria-live="polite">${chatHtml}</div>
@@ -2514,7 +2515,7 @@ function weighIn(edit) {
   }));
   panel.querySelector("#save").onclick = guard(async () => {
     const lb = wIn(panel.querySelector("#lb").value), wv = panel.querySelector("#waist").value.trim(), waist = wv === "" ? 0 : lIn(wv);
-    if (!(lb >= 70 && lb <= 700)) return fail(wBad());
+    if (!(lb >= 70 && lb <= 700)) return fieldErr(panel.querySelector("#lb"), wBad());
     if (wv !== "" && !(waist >= 15 && waist <= 90)) return fieldErr(panel.querySelector("#waist"), `Enter a waist between ${wMin} and ${wMax} ${LU()}.`);
     try {
       const [r] = await Promise.all([send("/logs", { day: forDay, kind: "weight", amount: Math.round(lb * 10) / 10 }),
@@ -3015,7 +3016,7 @@ function productSheet(panel, prod, code, source, pick) {
   // The numbers part of the sheet: redrawn alone while typing an amount, so the field and keyboard never move.
   const numsHtml = (f, lab, notes) => `<div class="card"><div class="stats"><div><b>${f.missing.includes("protein_g") ? "–" : `${f.protein_g} g`}</b><span>Protein</span></div><div><b>${f.missing.includes("fiber_g") ? "–" : `${f.fiber_g} g`}</b><span>Fiber</span></div><div><b>${f.missing.includes("calories") ? "–" : f.calories}</b><span>Calories</span></div></div>
       ${lab && lab.missing.length < 4 ? `<dl class="label-rows">${[["fat_g", "Fat", " g"], ["carbs_g", "Carbs", " g"], ["sugars_g", "Sugar", " g"], ["sodium_mg", "Sodium", " mg"]].map(([k, t, u]) => `<div><dt>${t}</dt><dd>${lab[k] == null ? "–" : `${lab[k]}${u}`}</dd></div>`).join("")}</dl>` : ""}
-      ${notes.heavy ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(notes.heavy)}${sourceLink(GLP1_SOURCE)}</p>` : ""}</div>
+      ${notes.heavy ? `<p class="gentle heavy">${ic("alert", "sm")}<span>${esc(notes.heavy)}${sourceLink(GLP1_SOURCE)}</span></p>` : ""}</div>
       ${notes.tip ? `<p class="hint">${ic("info")}<span>${esc(notes.tip)}</span></p>` : ""}
       ${f.missing.length ? `<p class="hint">${ic("info")}<span>The label data is missing ${f.missing.map((k) => ({ protein_g: "protein", fiber_g: "fiber", calories: "calories" })[k]).join(" and ")}. It logs as 0. Check the package, or describe the meal instead.</span></p>` : ""}`;
   const draw = () => {
@@ -3744,7 +3745,7 @@ async function progress() {
     ${photosCard()}
     ${keep ? `<div class="card"><div class="weekhead"><b>Holding steady</b><button class="link small" id="range">${range ? `${W(range.low)}–${W(range.high)} ${WU()}` : "Set range"}</button></div>
       ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${W(ms.over)} ${WU()} above your range` : "Below your range"}</b></p>
-      <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
+      <p class="small muted">In range on ${ms.inRange} of <span class="nb">${ms.of} weigh-in${ms.of === 1 ? "" : "s"}</span> in the last 4 weeks.</p>
       ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
       <div class="actions"><button class="ghost" id="plan">My plan to hold steady</button></div></div>` : ""}
     ${myWeights().some((w) => w.ids.length) ? `<div class="card" id="weigh-ins"><div class="weekhead"><b>Weigh-ins</b><span class="small muted">Tap one to fix it</span></div>
@@ -3800,7 +3801,7 @@ async function progress() {
       ${rep.effects.length ? rep.effects.map((e) => `<div class="doc-row"><span><b>${esc(cap(e.name))}</b>${e.note ? `<small>${esc(e.note)}</small>` : ""}</span><span>${plural(e.days, "day")}</span></div>`).join("") : `<p>None logged.</p>`}
       <p class="small muted">Days without a check-in are not counted as symptom-free.</p></section>`;
     const wtSec = wt ? `<section class="card doc-sec" id="doc-wt"><p class="eyebrow" role="heading" aria-level="2">Weight</p>
-      ${wt.count > 1 ? `<p class="doc-big">${W(wt.start)} <i>→</i> ${W(wt.latest)} <small>${WU()}</small></p><p class="small muted">${wt.change < 0 ? "−" : wt.change > 0 ? "+" : ""}${Math.abs(W(wt.change))} ${WU()} in ${plural(Math.max(1, wk), "week")}${wt.perWeek ? ` · about ${Math.abs(W(wt.perWeek))} ${WU()} a week` : ""} · ${plural(wt.count, "weigh-in")}</p>
+      ${wt.count > 1 ? `<p class="doc-big">${W(wt.start)} <i>→</i> ${W(wt.latest)} <small>${WU()}</small></p><p class="small muted">${wt.change < 0 ? "−" : wt.change > 0 ? "+" : ""}${Math.abs(W(wt.change))} ${WU()} in ${plural(Math.max(1, wk), "week")}${wt.perWeek ? ` · about ${Math.abs(W(wt.perWeek))} ${WU()} a week` : ""} · <span class="nb">${plural(wt.count, "weigh-in")}</span></p>
         ${lineChart(wt.points.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: W(w.lb) })), { h: 96 })}` : `<p class="doc-big">${W(wt.latest)} <small>${WU()}</small></p><p class="small muted">One weigh-in, ${esc(shortDate(wt.last))}.</p>`}</section>` : "";
     const ea = rep.eating;
     const eatSec = ea.foodDays || ea.waterDays ? `<section class="card doc-sec" id="doc-eat"><p class="eyebrow" role="heading" aria-level="2">Eating</p>

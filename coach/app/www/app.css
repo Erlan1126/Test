@@ -2806,10 +2806,44 @@ html[data-big-type] .ai-tag{font-size:min(1em,20px)}
 .rn-table .main>td{font:500 20px/1.2 var(--font-display)}
 .rn-table tbody .new{color:var(--ink);font-weight:600}
 html[data-big-type] .rn-table :is(th,td):first-child{width:auto}
-html[data-big-type] .rn-table tbody tr{display:grid;grid-template-columns:1fr 1fr}
+html[data-big-type] .rn-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 html[data-big-type] .rn-table tbody th{grid-column:1/-1;padding-bottom:0}
 html[data-big-type] .rn-table tbody td{border-top:0}
-html[data-big-type] .rn-table thead tr{display:grid;grid-template-columns:1fr 1fr}
+html[data-big-type] .rn-table thead tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-big-type] .rn-table thead span{font-size:min(1em,24px);line-height:1.25}
 html[data-big-type] .rn-table thead td{display:none}
 html[data-big-type] .rn-table :is(thead th,tbody td){text-align:left;padding-left:0;padding-right:8px}
 html[data-big-type] .rn-table .main>td{font-size:34px}
+
+/* ---- 86. Design's look review, the small clear faults (row 38, Dec 24) ---- */
+/* things that touched */
+.panel .row:has(#lo)+.big{margin-top:var(--s5)}
+.photo-big+button{margin-top:var(--s4)}
+#howlv{display:block;width:max-content;margin:var(--s3) 0 var(--s2) -5px}
+.panel .row:has(.field-err){align-items:flex-start}
+.clarify{margin-bottom:var(--s4)}
+/* Remove is plain red text in dark too, as in light */
+.row-item button.link.danger{background:none;padding-inline:0}
+/* Coach's first screen: room above the small note, and two text sizes, not three */
+.coach-top:not(.compact) .ai-note{margin-top:var(--s4)}
+.coach-top:not(.compact)>p:not(.ai-note){font-size:var(--t-body,17px)}
+/* the survey's last box and the button */
+.panel textarea+.err:empty+.big{margin-top:var(--s5)}
+/* arrows that can be seen, and buttons that are off without turning muddy */
+.chev,.list .chev,.steps-list .chev,button.toggle .chev,.suggest button .chev,.profile .chev,.y-card .line .chev,.food-list .food-row .chev{color:color-mix(in srgb,var(--ink-2) 80%,transparent)}
+/* an off button is a clear tint of the ink, not grey over the sky */
+button.big:disabled:not(.ghost):not(.apple){background:color-mix(in srgb,var(--ink) 13%,transparent);color:color-mix(in srgb,var(--ink) 58%,transparent);opacity:1}
+/* chips: 10 px apart both ways (each chip carries a 5 px clear edge for the thumb) */
+.chips,.clarify .chips,.log-strength .chips,.source .chips,html:not([data-big-type]) .source .chips{gap:0}
+/* short messages while typing sit over the keyboard, not behind it */
+html[data-kb] #toast,body:has(.fab-log.in):is(html[data-kb] body) #toast{bottom:calc(var(--kb-h) + 12px)}
+html.kb-coach #toast{bottom:calc(var(--kb,0px) + var(--composer-h,58px) + 20px)}
+/* Search with the keyboard up: the last row fades out instead of being cut */
+html:is(.kb-sheet,[data-kb]) .panel:has(.search-in)::after{content:"";display:block;position:sticky;z-index:2;bottom:calc(-1 * var(--s4));height:36px;margin-bottom:calc(-1 * var(--s4));pointer-events:none;background:linear-gradient(to top,var(--bg) 15%,transparent)}
+/* Samsung-size screens: Coach's four suggestions clear the text box */
+@media (max-height:800px){
+  html.android .coach-top:not(.compact){padding:var(--s4) 0 var(--s2)}
+  html.android .coach-top:not(.compact) .presence{width:56px;height:56px}
+  html.android .coach-top h1{margin:var(--s3) 0 var(--s1)}
+  html.android .suggest{gap:6px;margin:var(--s3) 0}
+  html.android .suggest button{min-height:48px;padding:11px 16px}}
