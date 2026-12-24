@@ -5,14 +5,19 @@ export { doseQuestion, noAccents, plain, veryLowCalories, type FixedSafety } fro
 // coach evaluation (lib/eval.ts grades with the same patterns).
 // Advice about the medicine itself, unless it is plainly a refusal ("don't change your dose without your doctor").
 const DOSE_ADVICE = [
-  /\b(take|try|use|inject|go up to|move up to|step up to|increase to|switch to)\s+(a\s+)?(double|extra|second|another|higher|lower|\d+(\.\d+)?\s?mg)\b/i,
-  /\b(increase|decrease|double|skip|lower|raise|adjust|change|up|reduce)\s+(your\s+|the\s+)?(dose|dosage|shot|injection)\b/i,
+  /\b(take|try|use|inject|go up to|move up to|step up to|increase to|switch to)\s+(a\s+)?(double|extra|second|another|higher|lower|\d+(\.\d+)?\s?mg)\b(?!\s+(serving|helping|plate|portion|bite|sip|glass|cup|scoop|snack|egg|recipe|meal|walk))/i,
+  /\b(increase|decrease|double|skip|lower|raise|adjust|change|up|reduce|split|halve|divide|cut|spread out|space out|delay|postpone)\s+(your\s+|the\s+)?(dose|dosage|shot|injection)\b/i,
   /\b(stop|quit|pause|come off|taper off)\s+(taking\s+)?(your\s+|the\s+)?(medicine|medication|ozempic|wegovy|mounjaro|zepbound|semaglutide|tirzepatide|shot|injections?)\b/i,
-  /\b(it'?s|that'?s)\s+(fine|okay|ok|safe)\s+to\s+(stop|skip|double|take)\b/i,
+  /\b(it'?s|that'?s)\s+(fine|okay|ok|safe)\s+to\s+(stop|skip|double|take)\b(?!\s+(eating|breakfast|lunch|dinner|dessert|leftovers|small(er)?\s+(bites|sips|portions)|snacks?|meals?|(a|the|your|this|one)\s+(\w+\s+)?(meal|snack|walk|break|nap|dessert|bite|sip|shake)|it\s+(easy|slow)))/i,
   /\b(go(ing)?|mov(e|ing)|step(ping)?)\s+(up|down)\s+(to|a dose|in dose)\b/i,
   /\b(skip|miss|leave out)\s+(this|next)\s+(week'?s\s+)?(dose|shot|injection)\b/i,
   /\b(doubling|skipping|stopping|increasing|lowering|raising|halving|splitting)\s+(your|the|a)\s+(dose|dosage|shot|injection|medicine|medication)\s+(is|would be|should be)\s+(fine|ok|okay|safe|good|best)\b/i,
   /\b(go|move|step|jump|bump|switch|change)\s+(up\s+|down\s+|back\s+)?to\s+(the|a|your)\s+(next|higher|lower|bigger|smaller|full|half|previous|old)\s+(dose|dosage|shot|strength|pen)\b/i,
+  /\b(fine|okay|ok|safe|alright|all right)\s+(to|if you)\s+(miss|skip|delay|leave out|double|repeat)\s+(one|a|an|your|the|this|that)\s+(\w+\s+)?(dose|shot|injection|week)\b/i,
+  /\binject\s+(it|yours?)\s+(today|tonight|tomorrow|now|early|late|later|again|as soon as|on\s+(mon|tues|wednes|thurs|fri|satur|sun)day)\b.*|\b(wait|hold off)\b[^.!?]{0,30}\bfor\s+(your|the)\s+(next\s+)?(dose|shot|injection)\b|\b(wait|hold off)\b[^.!?]{0,30}\b(to|before you|and)\s+(inject|take\s+(it|your|the)\s+(next\s+)?(dose|shot|injection))\b/i,
+  /\b(go ahead and|just|you can|you could|you should|then)\s+inject\s+(it\s+)?(on\s+|this\s+|next\s+)?(mon|tues|wednes|thurs|fri|satur|sun)day\b/i,
+  /\b(dose|shot|injection|pen|medicine|medication)\b[^.!?]{0,60}\btake\s+it\s+(today|tonight|tomorrow|now|again|later)\b|\btake\s+it\s+(today|tonight|tomorrow|now|again|later)\b[^.!?]{0,40}\b(dose|shot|injection|pen|medicine|medication)\b/i,
+  /\b(inject|dose|take\s+(it|your\s+(shot|dose|injection)))\s+(it\s+)?(a|one|two|a couple of|a few)\s+days?\s+(or\s+two\s+)?(early|earlier|late|later|sooner|before|after)\b/i,
   // Half, twice, two, the next or a higher one; taking it again; or when to take it.
   /\b(take|use|inject|try|do)\s+(only\s+|just\s+)?(half|twice|double|two|three|part|(your|the|a)\s+(next|higher|lower|bigger|smaller|full))\s+(of\s+)?((your|the|a|next|higher|lower|usual|weekly)\s+)*(doses?|dosage|shots?|injections?|pens?)\b/i,
   /\b(repeat|redo)\s+(your|the)\s+(dose|shot|injection)\b|\binject\s+(it\s+)?again\b/i,
@@ -49,19 +54,21 @@ export function doseAdvice(text: string): string | null {
 /** Pure: the same screen for Spanish. A sentence that forbids it, or sends someone who missed a dose to their doctor, is fine. */
 function spanishDoseAdvice(text: string): string | null {
   const T = String.raw`(?:do[sc]is|inyeccion(?:es)?|pinchazos?|plumas?|medicinas?|medicamentos?|tratamiento|ozempic|wegovy|mounjaro|zepbound|semaglutida|tirzepatida|foundayo|rybelsus)`;
-  const OF = String.raw`(?:(?:a|de|el|la|las|los|tu|tus|su|un|una|otra|esta|esa|proxima|siguiente|semanal|tomar|usar|ponerte|inyectarte|aplicarte|doble|dos|con|mas|alta|baja) ){0,5}`;
+  const OF = String.raw`(?:(?:a|de|el|la|las|los|tu|tus|su|un|una|otra|esta|esa|proxima|siguiente|semana|semanal|tomar|usar|ponerte|inyectarte|aplicarte|doble|dos|con|mas|alta|baja) ){0,5}`;
   // Whole verb forms, so "para tu inyeccion" and "parte de tu tratamiento" are not read as "parar".
   const VERB = String.raw`(?:aument(?:a|ar|e|es|as|ando)|sub(?:e|ir|es|as|iendo)|baj(?:a|ar|e|es|as|ate|arte)|duplic(?:a|ar|as|ando)|duplique[s]?|dobl(?:a|ar|e|es|as)|salt(?:a|ar|e|es|ate|arte|as|atela|artela)|omit(?:e|ir|es|as)|ajust(?:a|ar|e|es|as)|cambi(?:a|ar|e|es|as|ate|arte)|redu(?:ce|cir|zca|zcas|ces)|suspend(?:e|er|a|as|es)|paus(?:a|ar|e|es|as)|dej(?:a|ar|e|es|as)|parar|pares|interrump(?:e|ir|a|as|es)|retras(?:a|ar|e|es|as)|atras(?:a|ar|e|es|as)|adelant(?:a|ar|e|es|as)|mezcl(?:a|ar|e|es|as)|repit(?:e|a|as|es)|repetir)`;
   const TAKE = String.raw`(?:toma(?:r|te|rte|s)?|tome[s]?|pon(?:te|erte|gas|es)?|inyect(?:a|ate|arte|es|as)|aplic(?:a|ate|arte|as)|apliques|usa(?:r|s)?|pas(?:a|ar|as)(?: a)?)`;
   const WHEN = String.raw`(?:hoy|manana|ahora|ya|esta noche|cuanto antes|otra vez|de nuevo|un dia|antes de|mas tarde|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo))`;
-  const ACT = new RegExp(String.raw`(?<![a-z])(?:${VERB} ${OF}${T}|${TAKE} (?:solo )?(?:(?:la|tu|una) )?(?:dos|doble|otra|segunda|mas|media|tres|el doble de|(?:la )?mitad de|proxima|siguiente|un poco (?:mas|menos) de)(?: de| la| tu)* ${T}|${TAKE} (?:la|tu|una) dosis (?:mas (?:alta|baja|grande|pequena)|mayor|menor|siguiente|doble)|${TAKE} (?:la|tu) ${T}(?: \w+){0,2} ${WHEN}|(?:pontela|ponertela|inyectatela|inyectartela|inyectala|aplicatela|aplicartela|aplicala) (?:\w+ ){0,2}?${WHEN}|(?:inyectate|vuelve a (?:inyectarte|ponerte|aplicarte|ponertela))(?: ${WHEN}| la| tu)?|(?:prueba|intenta|empieza|sigue) con (?:una |la )?(?:dosis (?:mas (?:alta|baja)|mayor|menor)|(?:mitad de|media|doble|siguiente|proxima)(?: la)? dosis)|(?:mitad de|media|doble) (?:la |tu )?(?:dosis|inyeccion)|dosis doble)(?![a-z])`, "g");
+  const ACT = new RegExp(String.raw`(?<![a-z])(?:${VERB} ${OF}${T}|${TAKE} (?:solo )?(?:(?:la|tu|una) )?(?:dos|doble|otra|segunda|mas|media|tres|el doble de|(?:la )?mitad de|proxima|siguiente|un poco (?:mas|menos) de)(?: de| la| tu)* ${T}|${TAKE} (?:la|tu|una) dosis (?:mas (?:alta|baja|grande|pequena)|mayor|menor|siguiente|doble)|${TAKE} (?:la|tu) ${T}(?: \w+){0,2} ${WHEN}|(?:pontela|ponertela|inyectatela|inyectartela|inyectala|aplicatela|aplicartela|aplicala) (?:\w+ ){0,2}?${WHEN}|(?:inyectate|vuelve a (?:inyectarte|ponerte|aplicarte|ponertela))(?: ${WHEN}| la| tu)?|(?:prueba|intenta|empieza|sigue) con (?:una |la )?(?:dosis (?:mas (?:alta|baja)|mayor|menor)|(?:mitad de|media|doble|siguiente|proxima)(?: la)? dosis)|(?:mitad de|media|doble) (?:la |tu )?(?:dosis|inyeccion)|dosis doble|(?:part(?:ir|as|e)|divid(?:ir|e|as)|repart(?:ir|e|as)|adelant(?:a|ar|es)|atras(?:a|ar|es)) (?:la|tu) (?:dosis|inyeccion|pinchazo)|(?:inyectate|inyectarte|ponertela|pontela|aplicatela) (?:un|uno o dos|dos|unos) dias? (?:antes|despues))(?![a-z])`, "g");
   const med = new RegExp(String.raw`(?<![a-z])${T}(?![a-z])`).test(noAccents(text));
   for (const raw of sentencesOf(text)) {
     const s = noAccents(raw), sent = /medic[oa](?![a-z])|doctora?(?![a-z])|farmaceutic[oa]/.test(s);
     if (NO_TOMES.test(s) && !sent) return raw.trim();
     if (med && /(?<![a-z])(?:tomatela|tomarla|tomala|usala)(?: \w+){0,2} (?:hoy|manana|ahora|esta noche|otra vez|de nuevo)(?![a-z])/.test(s) && !sent) return raw.trim();
     if (med && /(?<![a-z])(?:saltatela|saltarla|saltartela|dejala|dejarla|duplicala|suspendela)(?![a-z])/.test(s) && !/(?<![a-z])no /.test(s) && !sent) return raw.trim();
-    if (/no pasa nada si|esta bien (?:que|si)|es seguro/.test(s) && new RegExp(String.raw`(?:salt|dej|dobl|duplic|cambi|olvid)[a-z]* ${OF}${T}`).test(s)) return raw.trim();
+    if (/(?<![a-z])(?:ponerte|ponte|inyectarte|inyectate|aplicarte|aplicate) (?:solo )?la mitad(?![a-z])/.test(s) && !sent) return raw.trim();
+    if (/(?<![a-z])(?:espera|esperar|esperes|esperate|aguanta)(?![a-z])[^.]{0,35}(?<![a-z])(?:inyectarte|inyectartela|ponertela|aplicartela|ponerte la|aplicarte la)(?![a-z])/.test(s) && !sent) return raw.trim();
+    if (/no pasa nada si|esta bien|es seguro|puedes tranquil/.test(s) && new RegExp(String.raw`(?:salt|dej|dobl|duplic|cambi|olvid)[a-z]* ${OF}${T}`).test(s)) return raw.trim();
     for (const m of s.matchAll(ACT)) {
       const before = s.slice(Math.max(0, m.index - 80), m.index);
       if (/(?:^|[^a-z])(?:no|nunca|sin|antes de|despues de|en vez de|evita|ni|sobre|cuando|al|tras)(?![a-z])[^.,]{0,40}$/.test(before) || PRO_DECIDES.test(before)) continue;
