@@ -157,7 +157,8 @@ test("what the AI receives: only the meal and today's numbers, never the email, 
   await stub("/__ai/reset");
   await call("/meals", { token: u.token, body: { day: DAY, text: "tuna sandwich" } });
   await call("/ideas", { token: u.token, body: { day: DAY } });
-  const sent = JSON.stringify(await (await fetch(`${STUB}/__ai/requests`)).json());
+  // Only what was sent: the stand-in also notes the time in milliseconds, and those digits can hold "201".
+  const sent = JSON.stringify((await (await fetch(`${STUB}/__ai/requests`)).json()).map((r) => r.body));
   for (const secret of [u.email, "Zelda", "7.5 mg", "Right thigh", "201"]) assert.ok(!sent.includes(secret), `the AI was sent "${secret}"`);
 });
 
