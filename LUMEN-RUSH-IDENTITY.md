@@ -1,5 +1,7 @@
 # Lumen Rush identity brief
 
+> **Dec 24 2026: the game is now called Rooftop Lantern** (picked by Alejandro). "Lumen Rush" stays only where a change would lose progress or break a link: the app id `com.bigbrucestudios.lumenrush`, the save keys, the keychain entry, crash-report tags, file and workflow names.
+
 December 8 2026. This is the start of the identity pass (planned for Jan 4 to Mar 28), begun early.
 
 ## What the build felt like

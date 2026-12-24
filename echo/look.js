@@ -1,4 +1,4 @@
-// The look of Lumen Rush, in one place: the blue-hour city, the paper lanterns and the
+// The look of Rooftop Lantern, in one place: the blue-hour city, the paper lanterns and the
 // scarf (she herself lives in hero.js). Everything costly is drawn once into images; the game copies those each frame.
 // Sizes are in "design pixels": a phone screen 852 tall. Blurs are done by hand because
 // Safari has no canvas filters.

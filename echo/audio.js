@@ -1,4 +1,4 @@
-// Lumen Rush: sound effects and the generated background music.
+// Rooftop Lantern: sound effects and the generated background music.
 "use strict";
 
 // ---------- Audio ----------

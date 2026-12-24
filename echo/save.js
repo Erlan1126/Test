@@ -1,4 +1,4 @@
-// Lumen Rush: loads and saves progress in the browser.
+// Rooftop Lantern: loads and saves progress in the browser.
 "use strict";
 
 // ---------- Save ----------

@@ -1,4 +1,4 @@
-// Builds a single self-contained copy of Lumen Rush (echo.html) with every script inlined, for
+// Builds a single self-contained copy of Rooftop Lantern (echo.html) with every script inlined, for
 // sharing as one file (for example as a preview page). The game itself runs from echo.html and
 // echo/*.js.
 //   node tools/bundle-echo.js out.html

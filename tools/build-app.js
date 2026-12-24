@@ -1,4 +1,4 @@
-// Builds www/, the folder the phone apps (Capacitor: android/, ios/) load Lumen Rush from.
+// Builds www/, the folder the phone apps (Capacitor: android/, ios/) load Rooftop Lantern from.
 //   npm run build:app      (then: npx cap sync)
 // It's the single-file game from bundle-echo.js, plus a small bridge so the web features the
 // game uses work inside the apps: vibration becomes the phone's haptics (iPhones have no

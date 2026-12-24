@@ -1,4 +1,4 @@
-// The still moments of Lumen Rush: the rooftop at home, the window you bring the light to, and the
+// The still moments of Rooftop Lantern: the rooftop at home, the window you bring the light to, and the
 // constellation your run drew. Each one is painted once and then lives a little: the scarf moves,
 // the dark window glints. Drawn in "design pixels", 852 tall, like look.js.
 "use strict";
@@ -941,7 +941,7 @@ const SCENES = (() => {
   function skyCard(pts, n, W, H) {
     const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), { k, w } = fit(W, H), S = skySet(w, n, pts, Math.max(1.5, k)); x.scale(k, k); put(x, S.b, w); x.textAlign = "left";
     x.fillStyle = "#FFF3DE"; x.font = L.font(38, 300); x.fillText(n == null ? "One night shift" : `The way to ${midName(stagePerson(n)[0])}`, 32, 92, w - 64); x.fillStyle = "rgba(226,226,246,.85)"; x.font = L.font(18); x.fillText(count(pts.length), 32, 120);
-    x.fillStyle = "#FFF3DE"; x.font = L.font(26, 300); x.fillText("Lumen Rush", 32, 800); return c;
+    x.fillStyle = "#FFF3DE"; x.font = L.font(26, 300); x.fillText("Rooftop Lantern", 32, 800); return c;
   }
   // A district seen for the first time.
   function drawCity(x, W, H, o) { const { k, w } = fit(W, H), q = Math.min(2, (x.getTransform().a || 1) * k), S = scene(x.canvas, ["city", Math.round(w), o.d, o.warm, q.toFixed(2)].join(), () => { const b = L.still(w, !!o.warm, o.d, q, [0, 0, 20], [0, 1, 2], {}), y = b.getContext("2d"), c = o.warm ? "36,18,40" : "8,18,38"; y.fillStyle = lg(y, 0, 500, 0, REF, [[0, `rgba(${c},0)`], [0.45, `rgba(${c},.85)`], [1, `rgb(${c})`]]); y.fillRect(0, 500, w, REF); return { b }; }); x.save(); x.scale(k, k); put(x, S.b, w); x.restore(); }

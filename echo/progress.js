@@ -1,4 +1,4 @@
-// Lumen Rush: coming back. A seven-day reward calendar, three daily missions, a daily streak, a
+// Rooftop Lantern: coming back. A seven-day reward calendar, three daily missions, a daily streak, a
 // weekly event, awards, the monthly season, challenge links for friends and a score card to share.
 "use strict";
 
@@ -139,10 +139,10 @@ const challengeFrom = (() => {
 function challengeLink(seed, score) { return `${location.origin}${location.pathname}?ch=${seed}.${score}`; }
 async function shareRun(score, metres, combo, seed) {
   const c = constellationCard(run) || (() => { const e = document.createElement("canvas"); e.width = 720; e.height = 1280; const x = e.getContext("2d"); SCENES.city(x, 720, 1280, { d: 0, warm: true }); return e; })();
-  const url = challengeLink(seed, score), text = `I scored ${score.toLocaleString()} in Lumen Rush (${metres} m). Swing my street and beat me: ${url}`;
+  const url = challengeLink(seed, score), text = `I scored ${score.toLocaleString()} in Rooftop Lantern (${metres} m). Swing my street and beat me: ${url}`;
   try {
     const blob = await new Promise(res => c.toBlob(res, "image/png"));
-    const file = new File([blob], "lumen-rush.png", { type: "image/png" });
+    const file = new File([blob], "rooftop-lantern.png", { type: "image/png" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     if (navigator.share) { await navigator.share({ text }); return; }
   } catch (e) { if (e && e.name === "AbortError") return; }

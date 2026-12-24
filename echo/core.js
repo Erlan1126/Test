@@ -1,4 +1,4 @@
-// Lumen Rush: small shared helpers every other file uses. Loaded first.
+// Rooftop Lantern: small shared helpers every other file uses. Loaded first.
 "use strict";
 
 const $ = id => document.getElementById(id);

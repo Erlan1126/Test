@@ -1,4 +1,4 @@
-// Lumen Rush: the run's shell. A run is a stage (stages.js), the Night shift (endless) or the
+// Rooftop Lantern: the run's shell. A run is a stage (stages.js), the Night shift (endless) or the
 // title's attract run; the swing itself (physics, anchors, the skyline) lives in swing.js and is
 // drawn by swing2d.js. This file starts runs, keeps the HUD, missions, hearts and the "keep
 // going?" offer, draws the overlay (messages, banners, the aim arrow), runs the frame loop and

@@ -1,4 +1,4 @@
-// Lumen Rush: the sheets that slide up over the home screen. The city map (stages.js draws it),
+// Rooftop Lantern: the sheets that slide up over the home screen. The city map (stages.js draws it),
 // the locker (forms of light, glows, scarves and tethers, with a live preview), the upgrades
 // shop, your ranks and the awards.
 "use strict";
@@ -77,7 +77,7 @@ function ranksHtml() {
   }
   { const rb = (save.rush || {}).best || {}, ks = Object.keys(rb).map(Number).sort((a, b) => b - a);
     if (ks.length) { html += `<li class="sec">Boss rush</li>`; for (const k of ks) html += `<li><span><b>${k} bosses in a row</b><small>One set of hearts</small></span><em>${rb[k].toFixed(1)} s</em></li>`; } }
-  html += `<li class="sec">Hunts</li><li><span><b>Letter hunt</b><small>Find L·U·M·E·N in the sky today for ✦ 250</small></span><em>${HUNT.split("").map((ch, i) => (i < h.got.length ? ch : "·")).join(" ")}</em></li>`;
+  html += `<li class="sec">Hunts</li><li><span><b>Letter hunt</b><small>Find L·I·G·H·T in the sky today for ✦ 250</small></span><em>${HUNT.split("").map((ch, i) => (i < h.got.length ? ch : "·")).join(" ")}</em></li>`;
   return html;
 }
 document.getElementById("shopList").addEventListener("click", e => {

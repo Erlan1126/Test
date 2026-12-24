@@ -1,4 +1,4 @@
-// Lumen Rush: the home screen, the Today panel, settings, backup and startup.
+// Rooftop Lantern: the home screen, the Today panel, settings, backup and startup.
 "use strict";
 
 // ---------- Screens ----------
@@ -160,7 +160,7 @@ tap("setDiag", () => { save.settings.diag = save.settings.diag === false; persis
   });
 }
 tap("copyDiag", async () => {
-  const log = diag.log(), text = `Lumen Rush ${GAME_VERSION} · ${navigator.userAgent}\n` + (log.length ? log.map(i => `${new Date(i.data.t).toISOString()} [${i.data.where}] ${i.msg}\n${i.data.stack}`).join("\n\n") : "No errors recorded on this device.");
+  const log = diag.log(), text = `Rooftop Lantern ${GAME_VERSION} · ${navigator.userAgent}\n` + (log.length ? log.map(i => `${new Date(i.data.t).toISOString()} [${i.data.where}] ${i.msg}\n${i.data.stack}`).join("\n\n") : "No errors recorded on this device.");
   try { await navigator.clipboard.writeText(text); toast(log.length ? `Error report copied (${log.length})` : "No errors recorded: nothing to report"); }
   catch (e) { const box = $("saveCode"); box.value = text; document.querySelector("details.backup").open = true; box.focus(); box.select(); toast("Select the report in the box and copy it"); }
 });

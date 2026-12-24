@@ -1,7 +1,7 @@
 // Lessons ("Tap to jump", "Air dash!"...) are shown once per player, not on every attempt:
 // repeating them on each retry is noise that makes the game feel like it's talking at you.
 function tipOnce(k) { if (!save.tipsSeen || typeof save.tipsSeen !== "object") save.tipsSeen = {}; const t = save.tipsSeen; if (t[k]) return false; t[k] = 1; persist(); return true; }
-// Lumen Rush: the city has blacked out. You are a being of light, swinging across the skyline on a
+// Rooftop Lantern: the city has blacked out. You are a being of light, swinging across the skyline on a
 // tether of light: hold anywhere to latch onto the nearest glowing anchor ahead (masts, lanterns,
 // hover-lamps, balloons, neon hoops), let go to fling yourself. Every building you pass lights back
 // up behind you, while a wave of darkness follows from behind. Land on rooftops and run; keep off
@@ -43,9 +43,9 @@ const RUNNER_THEMES = [
   { name: "Park Avenue", fac: [5, 1, 4, 2], anchor: "balloon", neon: 0.15, ad: 0.15, park: true },
 ];
 const runnerTheme = m => typeof run !== "undefined" && run && run.stageInfo ? RUNNER_THEMES[run.stageInfo.theme] : run && run.forceTheme != null ? RUNNER_THEMES[run.forceTheme] : RUNNER_THEMES[Math.floor(Math.max(0, m) / RUN.BIOME_M) % RUNNER_THEMES.length];
-// The daily letter hunt: find L-U-M-E-N in the sky in one day.
-const HUNT = "LUMEN";
-function huntState() { const d = dayNumber(); if (!save.hunt || save.hunt.day !== d) save.hunt = { day: d, got: "" }; return save.hunt; }
+// The daily letter hunt: find L-I-G-H-T in the sky in one day.
+const HUNT = "LIGHT";
+function huntState() { const d = dayNumber(); if (!save.hunt || save.hunt.day !== d || !HUNT.startsWith(save.hunt.got)) save.hunt = { day: d, got: "" }; return save.hunt; }
 
 // The city you've restored across all runs (3,000 buildings is the whole city).
 const cityPct = () => Math.min(100, Math.floor(((save.city && save.city.lit) || 0) / 30));
@@ -590,8 +590,8 @@ function runnerUpdate(dt) {
     if (u.kind === "letter") {
       R.letterOut = false; if (R.attract) continue;
       const hs = huntState(); hs.got += u.ch; persist(); sfx.unlock();
-      if (hs.got.length >= HUNT.length) { save.glow = (save.glow || 0) + 250; persist(); runMsg("You found all of LUMEN", "There are new letters tomorrow.", 2.6, true); }
-      else runMsg(`The letter ${u.ch}`, `${hs.got}${"·".repeat(HUNT.length - hs.got.length)}  find LUMEN today`, 2, true);
+      if (hs.got.length >= HUNT.length) { save.glow = (save.glow || 0) + 250; persist(); runMsg("You found all of LIGHT", "There are new letters tomorrow.", 2.6, true); }
+      else runMsg(`The letter ${u.ch}`, `${hs.got}${"·".repeat(HUNT.length - hs.got.length)}  find LIGHT today`, 2, true);
       continue;
     }
     R.power = { kind: u.kind, t: RUNNER_POWERS[u.kind].dur * (1 + runUpg("song") * 0.2) }; R.happy = 1;

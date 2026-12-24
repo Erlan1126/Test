@@ -1,5 +1,7 @@
 # Lumen Rush launch quality bar
 
+> **Dec 24 2026: the game is now called Rooftop Lantern** (picked by Alejandro). "Lumen Rush" stays only where a change would lose progress or break a link: the app id `com.bigbrucestudios.lumenrush`, the save keys, the keychain entry, crash-report tags, file and workflow names.
+
 Lumen Rush ships only when every line below is **PASS**. Feature freeze is on: until launch, changes are fixes and polish only, with no new modes, stages or content.
 
 Status as of 0.13.0 (2026-11-28). **PASS** = checked and good. **FAIL** = must be fixed before launch. **TODO** = not checked yet, and someone has to do it (the owner is named).

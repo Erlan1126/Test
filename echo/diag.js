@@ -1,11 +1,11 @@
-// Lumen Rush: anonymous crash and error reports, so problems on real phones can be found and fixed.
+// Rooftop Lantern: anonymous crash and error reports, so problems on real phones can be found and fixed.
 // Nothing personal is sent: no player id, name, save or IP-derived data. Only the error message, where
 // in the code it happened, the game version, the phone model, and what the game was doing (screen,
 // mode, stage). Loaded first, so errors while the game starts are caught too.
 //
 // Where reports go:
 //  - the studio's own report server, shared with Skyrise and Buildaroo (Cloudflare worker, /diag),
-//    read with the "Diagnostics" GitHub workflow. Lumen Rush's reports start with "lumen " in v.
+//    read with the "Diagnostics" GitHub workflow. Rooftop Lantern's reports start with "lumen " in v.
 //  - Sentry too, once SENTRY_DSN is filled in (one Sentry project per game, tag game=lumen).
 //  - and the last 20 stay on this device (up to 3 of each), for Settings > About > "Copy error report" (testers).
 // Settings > About > "Send crash reports" turns sending off; nothing is sent while it's off.

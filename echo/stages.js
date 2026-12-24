@@ -283,14 +283,14 @@ function constellationCard(R, w = 720, h = 1280) { const pts = (R && R.routeAll)
 async function stageShare() {
   const R = run; if (!R) return;
   const info = R.stageInfo, url = R.trace && R.trace.length ? stageLink(info.n, R.stageTime || 0, R.trace) : location.href;
-  const text = `I brought the light back to ${midName(stagePerson(info.n)[0])} in Lumen Rush. ${(R.stageTime || 0).toFixed(1)} seconds. Race me:`;
+  const text = `I brought the light back to ${midName(stagePerson(info.n)[0])} in Rooftop Lantern. ${(R.stageTime || 0).toFixed(1)} seconds. Race me:`;
   try {
     const c = navigator.canShare ? constellationCard(R) : null;
     if (c) {
-      const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.92)), file = new File([blob], "lumen-rush.jpg", { type: "image/jpeg" });
+      const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.92)), file = new File([blob], "rooftop-lantern.jpg", { type: "image/jpeg" });
       if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: `${text} ${url}` }); return; }
     }
-    if (navigator.share) { await navigator.share({ title: "Lumen Rush", text, url }); return; }
+    if (navigator.share) { await navigator.share({ title: "Rooftop Lantern", text, url }); return; }
     await navigator.clipboard.writeText(`${text} ${url}`); toast("Link copied. Send it to a friend");
   } catch (e) {
     // Closing the share sheet is fine; anything else falls back to copying the link.
