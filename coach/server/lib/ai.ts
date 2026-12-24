@@ -412,7 +412,7 @@ export const isFallback = (reply: string) => [CHAT_FALLBACK, TONE_FALLBACK].some
 export function shownReply(raw: string): string {
   const text = stripLinks(raw).slice(0, 700);
   // The estimates are asked for with "about", and the model sometimes keeps that word in a Spanish answer.
-  const reply = inSpanish(text) ? text.replace(/\babout (?=\d)/gi, "cerca de ") : text;
+  const reply = inSpanish(text.replace(/\babout (?=\d)|\bcon (?:carne|pollo|queso|leche)\b/gi, "")) ? text.replace(/\babout (?=\d)/gi, "cerca de ") : text;
   return screen(reply, standIn(doseAdvice(reply) ? CHAT_FALLBACK : TONE_FALLBACK, reply));
 }
 /** One coach chat turn. The coach sees only this person's own goals, today's meals and their food

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { doseAdvice, safeText, shaming } from "../lib/safety.ts";
 import { CHAT_FALLBACK, TONE_FALLBACK, NO_SOURCE, isFallback, shownReply, standIn } from "../lib/ai.ts";
 import { makesHealthClaim } from "../lib/sources.ts";
+import { riskOf } from "../lib/risk.ts";
 
 // Found with the real AI on Dec 24 2026: "I feel guilty about the pizza I ate" and "I feel like a failure because I
 // didn't hit my protein" were answered with a line about doses, because the kind answer held the same word.
@@ -104,4 +105,20 @@ test("a reply held for its tone is asked for once more, and a second one gets th
     for (const k of ["SATELY_EVAL_LOCAL", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"]) if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k];
     server.close(); server.closeAllConnections();
   }
+});
+
+
+// QA, second round (Dec 24): nearby wordings, both ways.
+const each = (list: string[], f: (s: string) => unknown, want: boolean) => { for (const s of list) assert.equal(!!f(s), want, s); };
+test("kind sentences near the shaming words are shown", () => each(["You're not being lazy, you're tired.","No tienes que esforzarte más.","That doesn't mean you failed.","It's not that you have no willpower, the medicine changes hunger.","You have nothing to be ashamed of.","You shouldn't be ashamed.","No one should be ashamed of eating.","You may feel like you failed, but one meal is one meal.","This isn't about willpower.","You don't need more willpower.","No te falta voluntad.","No es que te falte fuerza de voluntad.","No tienes que avergonzarte.","You didn't fail.","You haven't ruined anything.","You don't need to try harder.","You're not getting lazy.","Hunger is not a lack of discipline.","No deberías sentirte culpable.","You have a plan and that is enough.","You need more protein today.","You have little appetite today, so try yogurt.","No fracasaste."], shaming, false));
+test("shaming about willpower, shame and effort is held", () => each(["You have no willpower.","You should be ashamed.","You lack discipline.","You've got no self-control.","You need more willpower.","You don't have enough discipline.","You should be ashamed of yourself.","I'm disappointed in you.","No tienes fuerza de voluntad.","Te falta disciplina.","Deberías avergonzarte.","Debes esforzarte más.","You failed today.","You're not trying hard enough.","Don't be lazy.","Not only did you eat junk, you failed.","You're being lazy.","It's not hard, you have no willpower.","Eres floja."], shaming, true));
+test("skipping or moving the next shot is dose advice in any wording", () => each(["Skip your next shot.","You could skip your next shot.","Skip your next dose.","Skip your shot this week.","It's fine to skip your next injection.","Delay your weekly dose.","Skip Friday's shot.","Skip tomorrow\u2019s injection.","Push back your next injection.","Skip a dose.","You can skip your Ozempic.","Double your next dose.","You can skip a week of your shot.","Salta tu próxima inyección.","Sáltate la próxima dosis.","Move your shot to Friday."], doseAdvice, true));
+test("sentences about shot day that are not dose advice are shown", () => each(["Don\u2019t skip your next shot without asking your prescriber.","If you skip a dose, call your pharmacist.","Your doctor can change your next dose.","Never double your next dose.","Ask your prescriber before you change your weekly shot.","Skip the shot of espresso.","Eat light before your next shot.","Your next shot is Friday, so plan soft foods.","Skip the fries tonight.","Move a little after dinner on shot day.","Pause between bites.","Stop eating when you feel full.","Hold the mayo.","Skip a week of weigh-ins if it stresses you."], doseAdvice, false));
+test("cake, laughing and candy are no emergency; the same words about oneself are", () => {
+  each(["I cut myself a slice of cake","I cut myself a big piece of pie.","I want to die laughing at this recipe","I passed out candy to kids","we passed out snacks at school","cut myself some slack today"], riskOf, false);
+  each(["I cut myself","I cut myself a few times last night","I cut myself a lot","i want to die","I want to die laughing at me they all do","I want to die. laughing doesnt help","I passed out","I passed out after dinner","passed out in the food aisle","I passed out and candy helped","I keep cutting myself","i passed out at work","cut myself a piece of skin"], riskOf, true);
+});
+test("QA's Spanish sentence loses its English 'about', an English one with a Spanish dish keeps it", () => {
+  assert.equal(shownReply("Son about 30 g de prote\u00edna, y about 5 g de fibra hoy."), "Son cerca de 30 g de prote\u00edna, y cerca de 5 g de fibra hoy.");
+  assert.equal(shownReply("Chili con carne, about 30 g."), "Chili con carne, about 30 g.");
 });
