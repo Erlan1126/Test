@@ -16,7 +16,11 @@ function stageInfo(n) {
   // few bad swings in a row let it reach you. (It used to trail so far back that nobody ever saw it.)
   // The later finales bring their own faster dark, so there it starts from further away.
   const big = !daily && n > 10 && n % 10 === 0, near = daily ? 0.6 : big ? 0 : n > 10 ? 0.6 : Math.max(0, Math.min(1, (n - 3) / 7)), leash = 60 - 34 * near, pace = 4 + hard * SWING.DARK + (n > 10 && !big ? 3 : 3.4) * near;
-  return { n, daily, len, hard, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  // How far she can throw the line, against the 24 m of the first stages. This is what makes a stage hard: with a long
+  // line any swing reaches the next lantern, with a short one you have to let go at the right moment. It tightens
+  // from stage 5 to 11, then slowly to the end, and a little across each district, so its last window is its hardest.
+  const c01 = q => Math.max(0, Math.min(1, q)), m = daily ? 14 : n, reach = m < 5 ? 1 - hard * 0.15 : 0.92 - 0.3 * c01((m - 5) / 6) - 0.02 * c01((m - 20) / 40) - 0.05 * ((m - 1) % 10) / 9;
+  return { n, daily, len, hard, reach, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
@@ -157,7 +161,7 @@ const stageLink = (n, time, trace) => `${location.origin}${location.pathname}?st
 function startStage(n, opts = {}) {
   const S = stageSave(), info = stageInfo(n);
   if (!info.daily && n > S.unlocked && !opts.race && !opts.rush) return;
-  const own = !info.daily && S.ghosts[n] && S.ghosts[n].v === 3 ? ghostDecode(S.ghosts[n].g) : info.daily && save.dailyStage && save.dailyStage.day === dayNumber() && save.dailyStage.g ? ghostDecode(save.dailyStage.g) : null;
+  const own = !info.daily && S.ghosts[n] && S.ghosts[n].v === 4 ? ghostDecode(S.ghosts[n].g) : info.daily && save.dailyStage && save.dailyStage.day === dayNumber() && save.dailyStage.g ? ghostDecode(save.dailyStage.g) : null;
   const race = opts.race || null;
   // Calm mode: the dark never catches you and nothing takes a light. Races and the boss rush are contests, so they stay as they are.
   const gentle = !!save.settings.gentle && !race && !opts.rush;
@@ -175,7 +179,7 @@ function startStage(n, opts = {}) {
   // slower on your next try (up to 28% after four; 40% on a boss). Clearing the stage resets it.
   // After three misses in a row, an extra heart too.
   if (run && run.stage === n && opts.rush) { const Q = opts.rush; run.rush = Q; run.hearts = Q.hearts; run.banner = 2.2; runMsg(`Boss rush · ${Q.i + 1} of ${Q.list.length}`, Q.i ? `${Q.hearts} heart${Q.hearts === 1 ? "" : "s"} left · ${Q.time.toFixed(1)} s so far` : "One set of hearts for every boss you've beaten", 2.6, true); }
-  else if (run && run.stage === n && !info.daily && !race) { const f = (S.fails || {})[n] || 0; run.assist = Math.min(info.boss ? 0.4 : 0.28, f * 0.07); if (f >= 3) { run.hearts++; run.extraHeart = true; } }
+  else if (run && run.stage === n && !info.daily && !race) { const f = (S.fails || {})[n] || 0; run.assist = Math.min(0.45, f * 0.09); if (f >= 3) { run.hearts++; run.extraHeart = true; } }
   if (runHud.c) runHud.c.hn = null;   /* hearts set above start as they are, without a break or pop-in animation */
   // Starting again from the halfway lantern: swing in from the anchor there, with the time you had.
   if (opts.cp && run && run.stage === n) {
@@ -190,7 +194,7 @@ function startStage(n, opts = {}) {
 // How many of your swings were let go at a Good or Perfect moment.
 const timedShare = R => ((R.perfects || 0) + (R.goods || 0)) / Math.max(1, R.lets || 0);
 function stageClear(R) {
-  R.cleared = true; R.msgs.length = 0; R.clearAt = R.t; R.clearFrom = { x: R.px, y: R.py + 1.2 }; R.inv = 9; R.slowT = 0.6; R.fireworks.push({ t: 0, seed: Math.random() }, { t: -0.4, seed: Math.random() });
+  R.cleared = true; R.msgs.length = 0; R.clearAt = R.t; R.clearFrom = { x: R.px, y: R.py + 1.2 }; R.inv = 9; R.homeFly = homePlan(R);
   const total = Math.max(1, R.motesTotal), share = R.motesGot / total, time = R.stageT;
   const stars = R.cpUsed || R.gentle ? 1 : 1 + (timedShare(R) >= 0.5 ? 1 : 0) + (share >= 0.35 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
   R.stageStars = stars; R.stageTime = time;
@@ -209,8 +213,8 @@ function stageClear(R) {
     // Calm mode is the same: one star, and its time gives way to the first ordinary run.
     const old = b.calm && !R.gentle ? 0 : b.time;
     S.best[n] = { stars: Math.max(b.stars || 0, stars), time: R.cpUsed || R.gentle ? old || time : old ? Math.min(old, time) : time }; if (R.gentle && (!b.time || b.calm)) S.best[n].calm = 1;
-    // (v3: the course as built from sections; an older ghost or best time doesn't block saving a v3 ghost.)
-    if (!R.cpUsed && !R.gentle && (!old || time < old || !(S.ghosts[n] && S.ghosts[n].v === 3))) { S.ghosts[n] = { v: 3, g: ghostEncode(R.trace), t: time }; newBest = true; }
+    // (v4: the letter hunt no longer moves the course; an older ghost or best time doesn't block saving a v4 ghost.)
+    if (!R.cpUsed && !R.gentle && (!old || time < old || !(S.ghosts[n] && S.ghosts[n].v === 4))) { S.ghosts[n] = { v: 4, g: ghostEncode(R.trace), t: time }; newBest = true; }
     S.unlocked = Math.max(S.unlocked, Math.min(STAGES_N, n + 1));
     if (S.fails) delete S.fails[n];
   }
@@ -226,7 +230,7 @@ function stageClear(R) {
   sfx.unlock(); buzz([20, 40, 20]);
   if (!info.daily && n % 10 === 0) runMsg(`${stageChapter(n)} is lit again`, n === STAGES_N ? "Dawn has come back to the city" : `On to ${stageChapter(n + 1)}`, 2.6, true);
   else { /* the picture says it: their window is lit */ }
-  R.cardTO = setTimeout(() => { R.cardTO = null; if (run === R) showStageCard(true); }, 1900);   /* only for this run, not one you started since */
+  R.cardTO = setTimeout(() => { R.cardTO = null; if (run === R) showStageCard(true); }, (R.homeFly.tf + HOME.HOLD) * 1000);   /* only for this run, not one you started since */
 }
 function stageFail() {
   const R = run; if (!R || R.cleared) return; R.over = 0.001; R.failed = true; R.msgs.length = 0;

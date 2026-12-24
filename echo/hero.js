@@ -40,6 +40,8 @@ const HERO = (() => {
       return { lean: 0.33, look: 0.02, gx: 0.5 - s * 10.5, gy: -1.4 - Math.abs(s) * 2.4 + s * 3.4, lx: 18.6 + s * 1.4, ly: -14.6 - s * 1.2, nx: a[0], ny: a[1], tn: a[2], fx: b[0], fy: b[1], tf: b[2], dy: 3 - 2.6 * Math.abs(Math.sin(o.ph + 0.3)) };
     },
     wave: o => ({ lean: 0.03, look: -0.08 + 0.05 * Math.sin(o.t * 1.6), gx: 15.6 + 3.6 * Math.sin(o.t * 6.4), gy: -31 + 1.6 * Math.abs(Math.sin(o.t * 6.4)), lx: 11.4, ly: -3.6, nx: 3.4, ny: 23.2, fx: -3.4, fy: 23.2, dy: 0.25 * Math.sin(o.t * 3.2), open: 1 }),
+    // Round a lamp post: one hand on it, leaning out, the outside leg flying.
+    pole: o => ({ lean: -0.3, look: 0.18, gx: 13.4, gy: -25, lx: -14, ly: -20, nx: 8.5, ny: 19, fx: -13, fy: 17, tn: 0.6, tf: 1.1, eb: -1 }),
     // On the roof at home: the legs swing, she looks up, at the dark window, and holds the light out to it.
     sit: o => {
       const t = o.t, c = t % 19, seen = (a, b) => ease((c - a) / 0.9) * (1 - ease((c - b) / 1.1)), up = seen(4, 7.4), out = seen(9.5, 13.6), down = seen(15.4, 17.6), sw = 0.65 + 0.35 * Math.sin(t * 0.31);

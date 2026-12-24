@@ -271,7 +271,10 @@ sfx.wake = (n = 0) => {
 // Reeling in: a soft tick that climbs as the rope gets shorter.
 sfx.reel = (k = 0) => note(520 + k * 520, { dur: 0.045, vol: 0.022, type: "triangle", attack: 0.004 });
 // A window lights up: a warm rising chord, plucked, never like church bells.
-sfx.home = () => { [0, 4, 7, 12, 16].forEach((d, i) => note(261.63 * Math.pow(2, d / 12), { at: i * 0.07, dur: 1.4, vol: 0.05, type: "triangle", attack: 0.01, echo: 0.9 })); note(1046.5, { at: 0.38, dur: 0.7, vol: 0.035, type: "triangle", echo: 0.5 }); };
+// The street lamp on their roof: a hand on the iron post, the flame taking, then the light going out over the city.
+// A high catch (two turns) climbs one step further.
+sfx.lamp = (turns = 1) => { note(392, { dur: 0.5, vol: 0.05, attack: 0.002, echo: 0.3 }); note(1046.5, { dur: 0.35, vol: 0.022, attack: 0.002, echo: 0.3 }); noise({ freq: 500, glide: 2600, q: 0.8, dur: 0.4, attack: 0.03, vol: 0.09, echo: 0.4 });
+  [0, 4, 7, 12, 16, ...(turns > 1 ? [19, 24] : [])].forEach((d, i) => note(261.63 * Math.pow(2, d / 12), { at: 0.16 + i * 0.085, dur: 1.5, vol: 0.05, type: "triangle", attack: 0.01, echo: 0.9 })); note(130.8, { at: 0.16, dur: 1.8, vol: 0.07, type: "triangle", attack: 0.02, echo: 0.4 }); };
 // Feet on a roof, louder and lower the harder you come down (0..1).
 sfx.touch = (f = 0.5) => { note(190 - 80 * f, { dur: 0.1 + 0.1 * f, vol: 0.04 + 0.1 * f, glide: 60, attack: 0.003, echo: 0.1 }); noise({ filter: "lowpass", freq: 900 + 900 * f, glide: 200, q: 0.7, dur: 0.09 + 0.1 * f, attack: 0.004, vol: 0.03 + 0.09 * f }); };
 // The line takes your weight at the bottom of a swing: a short, low creak.
