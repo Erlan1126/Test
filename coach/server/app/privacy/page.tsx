@@ -61,7 +61,7 @@ export default function Privacy() {
         <li><strong>Resend:</strong> your email address, for password reset codes.</li>
         <li><strong>USDA FoodData Central and Open Food Facts:</strong> the barcode or food words you look up, with nothing about you.</li>
       </ul>
-      <p>Each company that handles your personal data for us must give it the same or equal protection as this policy, and may use it only for the job above.</p>
+      <p>Anthropic, Neon, Vercel, RevenueCat and Resend are bound by data protection agreements to protect your data and use it only for the job above. PostHog and Sentry get only the limited data described above, never what you log.</p>
       <h2>Subscriptions</h2>
       <p>Apple handles payment on iPhone, and Google Play on Android. RevenueCat tells us whether your subscription is active, whether it is a trial, and when it started, ended, was cancelled or refunded, using a random user ID. We never see your card.</p>
       <h2>Password reset emails</h2>
