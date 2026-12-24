@@ -1,12 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><!-- Sately "Golden hour clear", dark appearance --><defs>
-<linearGradient id="sky" x1="0" y1="0" x2="0" y2="484" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1F1734"/><stop offset=".55" stop-color="#5E3550"/><stop offset="1" stop-color="#B8705A"/></linearGradient>
-<radialGradient id="sun" cx=".5" cy=".38" r=".62"><stop offset="0" stop-color="#F7DDA6"/><stop offset="1" stop-color="#F2A35A"/></radialGradient>
-<linearGradient id="gr" x1="0" y1="484" x2="0" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#17111F"/><stop offset="1" stop-color="#0E0A14"/></linearGradient>
-<linearGradient id="bw" x1="0" y1="504" x2="0" y2="808" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#EAE3D8"/><stop offset="1" stop-color="#CBBFAE"/></linearGradient></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><!-- First light: seven sun rays, one per day of the shot week. Made by design/make-icons.cjs, dark --><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1E1630"/><stop offset=".55" stop-color="#5E3352"/><stop offset="1" stop-color="#C46A4C"/></linearGradient></defs>
 <rect width="1024" height="1024" fill="url(#sky)"/>
-<circle cx="512" cy="476" r="190" fill="url(#sun)"/>
-<rect y="484" width="1024" height="540" fill="url(#gr)"/>
-<path d="M 200 494 H 824 A 312 312 0 0 1 200 494 Z" fill="url(#bw)"/>
-<rect x="200" y="504" width="624" height="6" fill="#8E7C68" opacity=".4"/>
-<rect x="184" y="464" width="656" height="40" rx="20" fill="#F4EDE2"/>
-</svg>
+<g transform="translate(28 -28)">
+<path fill="#FFEFD6" transform="rotate(0 150 874)" d="M400 854L790 834A40 40 0 0 1 790 914L400 894A20 20 0 0 1 400 854Z"/>
+<path fill="#FFEFD6" transform="rotate(-15 150 874)" d="M400 854L810 834A40 40 0 0 1 810 914L400 894A20 20 0 0 1 400 854Z"/>
+<path fill="#FFEFD6" transform="rotate(-30 150 874)" d="M400 854L850 834A40 40 0 0 1 850 914L400 894A20 20 0 0 1 400 854Z"/>
+<path fill="#FFB95E" transform="rotate(-45 150 874)" d="M400 854L920 824A50 50 0 0 1 920 924L400 894A20 20 0 0 1 400 854Z"/>
+<path fill="#FFEFD6" transform="rotate(-60 150 874)" d="M400 854L850 834A40 40 0 0 1 850 914L400 894A20 20 0 0 1 400 854Z"/>
+<path fill="#FFEFD6" transform="rotate(-75 150 874)" d="M400 854L810 834A40 40 0 0 1 810 914L400 894A20 20 0 0 1 400 854Z"/>
+<path fill="#FFEFD6" transform="rotate(-90 150 874)" d="M400 854L790 834A40 40 0 0 1 790 914L400 894A20 20 0 0 1 400 854Z"/>
+</g></svg>

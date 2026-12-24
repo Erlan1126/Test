@@ -2648,3 +2648,5 @@ html[data-big-type] .weekhead>button{flex:0 1 auto;white-space:normal}
 .intro-wm{width:228px;height:38px;margin-left:-114px;top:calc(50% + 70px)}
 .tab-foot .wordmark{width:132px;height:22px}
 .you-foot .wordmark{width:132px;height:22px}
+/* the new icon (seven sun rays) in the opening: the rays grow out of their corner instead of a sun rising */
+@media (prefers-reduced-motion:no-preference){.intro-sun{transform:scale(.35);transform-origin:178px 846px}}
