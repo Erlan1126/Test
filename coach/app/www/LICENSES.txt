@@ -1,4 +1,4 @@
-Licenses for the parts of Sately made by others. Each full text ships with the app, as its license asks.
+Licenses for the parts of Goodserving made by others. Each full text ships with the app, as its license asks.
 
 1. Fraunces (fonts/fraunces.woff2), display text only
 2. Lucide icons (icons.svg and the sprite in index.html), with the Feather notice

@@ -896,7 +896,7 @@ function keepRange(ws) {
 function keepPlan() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), range = keepRange(ws), g = state.me.proteinGoal;
   openSheet(`<h1>Your plan to hold steady</h1>
-    <p class="muted">When people stop a GLP-1, hunger usually comes back and weight tends to follow: in one large study, people regained about two-thirds of what they lost within a year of stopping. The habits below are the part you keep.</p>
+    <p class="muted">When people stop a GLP-1, hunger usually comes back and weight tends to follow: in one study, people regained about two-thirds of what they lost within a year of stopping. The habits below are the part you keep.</p>
     <div class="plan">
       <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It keeps you full and helps keep muscle.</p></div>
       <div><b>2</b><p><strong>Strength twice a week</strong>Strength work helps you keep muscle as you lose weight.</p></div>
@@ -1511,7 +1511,7 @@ const cleanSources = (list) => (Array.isArray(list) ? list : []).filter((x) => x
 /** The advisory behind the app's own fixed lines about protein, muscle, portions and strength (the server sends sources for the rest). */
 const GLP1_SOURCE = [{ title: "Nutritional priorities to support GLP-1 therapy for obesity", publisher: "ACLM, ASN, OMA and The Obesity Society, 2025", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/" }];
 /** The study behind "about two-thirds of what they lost" on the plan for reaching the goal. */
-const STOP_SOURCE = { title: "Weight regain after withdrawal of semaglutide: the STEP 1 trial extension", publisher: "Wilding et al., Diabetes, Obesity and Metabolism, 2022", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9542252/" };
+const STOP_SOURCE = { title: "Weight regain and cardiometabolic effects after withdrawal of semaglutide: The STEP 1 trial extension", publisher: "Wilding et al., Diabetes, Obesity and Metabolism, 2022", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9542252/" };
 /** One short "Source" link for a single line of advice on Today; the full list is in the meal's own sheet. */
 const sourceLink = (list) => cleanSources(list).slice(0, 1).map((x) => ` <a class="src" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Source: ${esc(x.title)}">Source</a>`).join("");
 const sourcesHtml = (list) => { const l = cleanSources(list); return l.length ? `<div class="sources"><b>${l.length === 1 ? "Source" : "Sources"}</b><ul>${l.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener"><u>${esc(x.title)}</u>${x.publisher ? `<span>${esc(x.publisher)}</span>` : ""}</a></li>`).join("")}</ul></div>` : ""; };
