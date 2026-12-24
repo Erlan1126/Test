@@ -15,6 +15,7 @@ for (const px of [23, 28]) {
   test(`big text ${px}pt: Today, Progress, You and the main sheets still fit`, async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);
     await page.addStyleTag({ content: `html{font-size:${px}px !important}` });
+    await page.evaluate(() => dispatchEvent(new Event("resize"))); // the app sets data-big-type on resize, as on a phone with this text size
     const found: Record<string, string[]> = {};
     const look = async (label: string) => { await page.waitForTimeout(300); const r = report(await layoutIssues(page)); if (r.length) found[label] = r; };
     await look("today");
