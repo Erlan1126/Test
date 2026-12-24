@@ -53,7 +53,21 @@ export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
       problems.errors.push(`console error: ${t}`);
     });
     page.on("response", (r) => { if (r.status() >= 500) problems.serverErrors.push(`${r.status()} ${r.request().method()} ${r.url()}`); });
+    // "Allow AI" twice failed to show and then passed in 670 tries (Dec 24), so a failure prints its last taps: what each
+    // press, lift and click landed on, and where the sheet stood. A lift on another row than the press = the sheet moved.
+    await page.addInitScript(() => {
+      const L: string[] = ((window as any).__qaTaps = []);
+      for (const t of ["pointerdown", "pointerup", "click"]) document.addEventListener(t, (e: any) => {
+        const el = e.target.closest?.("button, a, input, textarea") || e.target, p = document.querySelector("#sheet .panel");
+        L.push(`${Math.round(performance.now())} ${t} ${el.id || (el.textContent || el.tagName || "").trim().slice(0, 24)} y${Math.round(e.clientY ?? 0)} sheet ${p ? `${Math.round(p.getBoundingClientRect().top)} ${p.className}` : "none"}`);
+        if (L.length > 12) L.shift();
+      }, true);
+    });
     await use(page);
+    if (testInfo.status !== testInfo.expectedStatus) {
+      const taps = await page.evaluate(() => (window as any).__qaTaps).catch(() => null);
+      if (taps?.length) console.log(`==TAPS ${testInfo.title}\n${taps.join("\n")}`);
+    }
     // Run after every test, pass or fail: these are bugs even when the journey itself completed.
     if (testInfo.status === testInfo.expectedStatus) {
       expect.soft(problems.errors, "JavaScript errors while using the app").toEqual([]);

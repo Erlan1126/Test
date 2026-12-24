@@ -17,7 +17,7 @@ test("You > Monday notes: Win, Watch and This week each read as full-width lines
   await c.end();
   await page.reload();
   await UI.tabMe(page).click();
-  await page.getByRole("button", { name: /monday notes/i }).click();
+  await page.getByRole("button", { name: /monday note/i }).click();
   const sheet = page.locator("#sheet .panel");
   await expect(sheet.locator("h1")).toHaveText(/quiet logging week/i);
   const width = await sheet.evaluate((e) => e.getBoundingClientRect().width);
