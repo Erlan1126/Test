@@ -1,0 +1,18 @@
+name: Goodserving live pages check
+# Reads the public pages after a server update. No account, no AI, writes nothing.
+on:
+  push:
+    branches: [claude/project-thread-f6lwmj]
+    paths: [.github/scripts/goodserving-public-live.mjs]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/scripts/goodserving-public-live.mjs
