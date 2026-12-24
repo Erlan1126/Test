@@ -179,6 +179,10 @@ alter table users add column if not exists ai_consent_at timestamptz;
 alter table users add column if not exists apple_sub text;
 create unique index if not exists users_apple_sub_idx on users (apple_sub) where apple_sub is not null;
 
+-- Sign in with Google (row 40): Google's stable user id. Set only by lib/link.ts.
+alter table users add column if not exists google_sub text;
+create unique index if not exists users_google_sub_idx on users (google_sub) where google_sub is not null;
+
 -- App Review account (audit #7, lib/review.ts): Pro granted by the server, never set for anyone else.
 alter table users add column if not exists review_access boolean not null default false;
 

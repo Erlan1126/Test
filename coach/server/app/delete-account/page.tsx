@@ -19,7 +19,7 @@ export default function DeleteAccount() {
       <p>To delete only some of your data, such as your weights or your coach notes, tell us which in the same way.</p>
       <h2>What is deleted</h2>
       <ul>
-        <li>Your account: email, password and name.</li>
+        <li>Your account: email, password and name, and the link to your Apple or Google sign-in.</li>
         <li>Everything you logged: meals, water, shots, side effects, weight, waist and workouts, with your goals and medicine name.</li>
         <li>Your food preferences, coach notes and Monday notes, and any feedback you sent.</li>
         <li>Our usage counts and AI request records linked to your account.</li>

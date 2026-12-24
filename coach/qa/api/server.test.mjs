@@ -232,6 +232,17 @@ test("beta feedback and the day-3 survey: stored, checked, limited to 20 a day, 
   }
 });
 
+test("reporting a Coach answer: a long answer and a reason are kept, anything else is refused", async () => {
+  const u = await user(), text = "Aim for about 30 g of protein at breakfast. ".repeat(20);
+  const send = (body) => call("/feedback", { token: u.token, body: { kind: "answer", screen: "coach", build: "1", ...body } });
+  const ok = await send({ text, reason: "unsafe" });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  for (const [why, b] of Object.entries({ "no reason": { text }, "unknown reason": { text, reason: "boring" }, "no answer": { text: " ", reason: "wrong" },
+    "too long": { text: "x".repeat(2001), reason: "wrong" }, "a picture": { text, reason: "wrong", image: "/9j/4AAQ" } }))
+    assert.equal((await send(b)).status, 400, why);
+  assert.equal((await call("/feedback", { token: u.token, body: { text } })).status, 400, "ordinary feedback stays at 500 characters");
+});
+
 test("public pages load: privacy, terms, support, delete account", async () => {
   for (const p of ["/privacy", "/terms", "/support", "/delete-account"]) {
     const r = await fetch(BASE.replace(/\/api$/, "") + p);

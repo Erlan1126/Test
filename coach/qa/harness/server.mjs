@@ -26,6 +26,7 @@ export const serverEnv = {
   AI_DAILY_BUDGET_USD: "25", AI_FREE_MONTHLY_BUDGET_USD: "144", AI_MONTHLY_BUDGET_USD: "500", // api/limits.test.mjs counts on these
   PRO_PLAN: "1", // 6.9 ships with the Free vs Pro plan on
   AI_CONSENT_STRICT: "1", // prod since Dec 14 02:30 UTC: no AI until the person said yes (null is refused)
+  GOOGLE_CLIENT_IDS: "qa-ios.apps.googleusercontent.com, qa-web.apps.googleusercontent.com",
   RESEND_API_KEY: "qa-not-a-real-key",
   RESEND_API_URL: `http://127.0.0.1:${PORTS.stub}/emails`,
   PORT: String(PORTS.server),
@@ -47,7 +48,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const b = spawnSync("npx", ["next", "build"], { cwd: SERVER, env: serverEnv, stdio: "inherit" });
     if (b.status !== 0) process.exit(b.status ?? 1);
   }
-  const p = spawn("npx", ["next", "start", "-p", String(PORTS.server), "-H", "127.0.0.1"], { cwd: SERVER, env: serverEnv, stdio: "inherit" });
+  const p = spawn("npx", ["next", "start", "-p", String(PORTS.server), "-H", "127.0.0.1"], { cwd: SERVER, stdio: "inherit",
+    env: { ...serverEnv, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import ${new URL("./apple-keys.mjs", import.meta.url)}` } });
   const stop = () => p.kill("SIGTERM");
   process.on("SIGTERM", stop); process.on("SIGINT", stop);
   p.on("exit", (code) => process.exit(code ?? 0));

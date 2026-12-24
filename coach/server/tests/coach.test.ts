@@ -188,6 +188,38 @@ test("App Review account: two believable weeks that pass the same checks as real
   assert.ok(w.length >= 4 && w[0] > w[w.length - 1], "weight trends gently down");
 });
 
+test("Sign in with Google: only our client ids, a required nonce, and whose email Google can vouch for", async () => {
+  const { generateKeyPairSync, sign, createHash } = await import("node:crypto");
+  const { verifyGoogleToken, googleEmail, googleClientIds } = await import("../lib/google.ts");
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const keys = [{ ...publicKey.export({ format: "jwk" }), kid: "g1" }], now = Date.parse("2026-12-24T12:00:00Z"), clientIds = ["ios.example", "web.example"];
+  const make = (claims: object, alg = "RS256") => {
+    const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+    const head = `${enc({ alg, kid: "g1" })}.${enc(claims)}`;
+    return `${head}.${sign("RSA-SHA256", Buffer.from(head), privateKey).toString("base64url")}`;
+  };
+  const good = { iss: "https://accounts.google.com", aud: "web.example", sub: "108", email: "A@gmail.com", email_verified: true, exp: now / 1000 + 600, iat: now / 1000,
+    nonce: createHash("sha256").update("raw nonce").digest("hex") };
+  const check = (c: object, o = {}) => verifyGoogleToken(make(c), { nonce: "raw nonce", keys, now, clientIds, ...o });
+  assert.equal((await check(good)).sub, "108");
+  for (const c of [{ ...good, aud: "other.example" }, { ...good, iss: "https://accounts.google.com.evil.example" }, { ...good, exp: now / 1000 }, { ...good, sub: "" }, { ...good, nonce: "raw nonce" }])
+    await assert.rejects(check(c), /Google didn't work/);
+  await assert.rejects(check(good, { clientIds: [] }), /Google didn't work/);
+  await assert.rejects(check(good, { nonce: "" }), /Google didn't work/);
+  await assert.rejects(verifyGoogleToken(make(good, "none"), { nonce: "raw nonce", keys, now, clientIds }), /Google didn't work/);
+  await assert.rejects(verifyGoogleToken(make(good).slice(0, -8) + "AAAAAAAA", { nonce: "raw nonce", keys, now, clientIds }), /Google didn't work/);
+
+  const vouch = (o: object) => googleEmail({ ...good, ...o } as never);
+  assert.deepEqual(vouch({}), { email: "a@gmail.com", vouched: true });
+  assert.equal(vouch({ email: "a@company.example", hd: "company.example" }).vouched, true);
+  assert.equal(vouch({ email: "a@yahoo.example" }).vouched, false, "Google checked it once, long ago");
+  assert.equal(vouch({ email_verified: "false" }).vouched, false);
+  assert.equal(vouch({ email: "a@gmail.com.evil.example" }).vouched, false);
+  assert.deepEqual(vouch({ email: undefined }), { email: null, vouched: false });
+  delete process.env.GOOGLE_CLIENT_IDS;
+  assert.deepEqual(googleClientIds(), [], "off until it is set up");
+});
+
 test("App Review setup: only a short-lived ASC token that Apple accepts for the Goodserving app", async () => {
   const { holdsAscKey, looksLikeAscToken, readJwt } = await import("../lib/asc.ts");
   const now = Date.parse("2026-12-13T12:00:00Z");

@@ -11,6 +11,7 @@ export default function Privacy() {
       <p>You give us most of it by typing, tapping, speaking or taking a photo in the app. Some comes from Apple Health if you turn it on, and the app itself sends usage counts and error reports. We use it to run your log and your coach, keep your account safe, fix problems and improve the app. Nothing is used for ads.</p>
       <ul>
         <li>Your email, a scrambled (hashed) password and the name you enter.</li>
+        <li>If you sign in with Apple or Google: the user ID they give us for you, your email and your name. With Apple you can hide your email. We ask Google for nothing else, and we never see your Apple or Google password.</li>
         <li>What you log: meal names with their protein, fiber and calories; water; shot days with the label you type; side effects you rate; weight, waist and strength sessions; your goals, goal weight, medicine name and whether you are taking, tapering or stopped.</li>
         <li>Foods you like or avoid and the note about yourself, if you tell the coach.</li>
         <li>A scrambled (hashed) form of your internet address, only to block too many sign-in or sign-up tries. We do not keep the address itself.</li>
@@ -37,7 +38,7 @@ export default function Privacy() {
       <h2>Website waitlist</h2>
       <p>If you join the waitlist on our website, we keep only your email address, which sign-up form you used and when. We use it to email you when {BRAND} is available, and nothing else. To be removed, write to <a href="mailto:hello@erlanandco.com">hello@erlanandco.com</a>.</p>
       <h2>Feedback and surveys</h2>
-      <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
+      <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. If you report a Coach answer, we keep that one answer and the reason you pick, not your own messages. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
       <h2>Your coach</h2>
       <p>If you tell the coach foods you like or avoid, or add a short note about yourself, we keep it so meal ideas and your Monday note fit you. You can change or clear it at any time, and it is deleted when you delete your account. Coach conversations are saved only on your phone, not on our servers, and you can clear them in the app. If the Coach logs a meal for you, that meal is saved like any other meal you log.</p>
       <h2>Your settings</h2>
@@ -60,6 +61,7 @@ export default function Privacy() {
         <li><strong>PostHog:</strong> usage counts, never what you log.</li>
         <li><strong>Sentry:</strong> error reports, never what you log.</li>
         <li><strong>RevenueCat, Apple and Google:</strong> your subscription.</li>
+        <li><strong>Apple or Google:</strong> your sign-in, if you choose to sign in with them. They learn that you use {BRAND}, never what you log.</li>
         <li><strong>Resend:</strong> your email address, for password reset codes.</li>
         <li><strong>USDA FoodData Central and Open Food Facts:</strong> the barcode or food words you look up, with nothing about you.</li>
       </ul>
