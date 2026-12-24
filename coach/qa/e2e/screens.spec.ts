@@ -139,12 +139,15 @@ test("screen tour", async ({ app: page }, info) => {
   await shot("16-me");
 
   // Today once the shot is logged. No picture showed this state, so a squeezed "Shot day" row got through (Dec 23).
+  // "You're set up." takes itself away after 2 s. On a slow machine the picture came later than that (Dec 24), so hold it.
+  await page.evaluate(() => { const later = window.setTimeout; (window as any).setTimeout = (f: any, ms?: number, ...a: any[]) => (ms === 2000 && String(f).includes("#checklist") ? 0 : later(f, ms, ...a)); });
   await UI.tabToday(page).click();
   await UI.logShot(page).click();
   await UI.sheet(page).getByRole("radio", { name: /^5\s*mg$/ }).click();
   await UI.saveShot(page).click();
   await expect(UI.sheet(page)).toBeHidden();
   await page.locator("#toast").evaluate((t) => { (t as HTMLElement).hidden = true; }); // as if its Undo had run out
+  await expect(page.locator("#checklist")).toHaveText(/You're set up/);
   await shot("17-today-shot-logged");
 
   await finish(report, info, must);
