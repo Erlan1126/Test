@@ -1,5 +1,5 @@
 name: Goodserving live safety check
-# Checks Coach's fixed safety answers on the real server with one throwaway account, deleted at the end.
+# Checks the real server with one throwaway account, deleted at the end (this time: email sign-up and log-in).
 # Makes a real account, so EVERY run needs Alejandro's yes (this one: Dec 24 2026). It only runs when the pushed
 # commit's message carries the marker below, and never on a re-run.
 on:
