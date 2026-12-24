@@ -9,7 +9,7 @@ const OFF = JSON.parse(readFileSync(new URL("../fixtures/openfoodfacts.json", im
 export const SERVER = `http://localhost:${process.env.QA_SERVER_PORT || 3100}`;
 export const STUB = "http://127.0.0.1:4010";
 
-export type QaInit = Partial<{ platform: "ios" | "android"; camera: string; barcode: string | null; offerings: string; introEligible: boolean; trialEnd: string; scheduleFails: boolean; purchase: string; notifications: string; health: boolean; healthSteps: number[]; healthWorkouts: unknown[]; speech: string; apple: unknown; intro: boolean; firstPro: boolean; newAccount: boolean }>;
+export type QaInit = Partial<{ platform: "ios" | "android"; camera: string; barcode: string | null; offerings: string; introEligible: boolean; trialEnd: string; scheduleFails: boolean; purchase: string; notifications: string; health: boolean; healthSteps: number[]; healthWorkouts: unknown[]; speech: string; apple: unknown; google: unknown; intro: boolean; firstPro: boolean; newAccount: boolean }>;
 type Problems = { errors: string[]; external: string[]; serverErrors: string[] };
 
 export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
@@ -36,7 +36,7 @@ export const test = base.extend<{ qa: QaInit; problems: Problems; app: Page }>({
         const body = OFF[code] ?? { status: 0, status_verbose: "product not found" };
         return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
       }
-      if (from10 && url.hostname === "localhost" && route.request().method() === "POST" && /\/api\/auth\/(signup|apple)$/.test(url.pathname)) {
+      if (from10 && url.hostname === "localhost" && route.request().method() === "POST" && /\/api\/auth\/(signup|apple|google)$/.test(url.pathname)) {
         const { plan, ...body } = route.request().postDataJSON() ?? {};
         return route.continue({ postData: JSON.stringify(body) });
       }

@@ -15,6 +15,7 @@ test("a new phone keeps the day count, old milestones with their dates, and old 
   const address = await signUpAndSetup(page); await dismissPaywall(page); await page.waitForTimeout(1200);
   const first = await dayAt(page, -99), streak = await dayAt(page, -80);
   await post(page, "/logs", { day: first, kind: "water", amount: 8 });
+  for (const back of [-1, -2, -3, -4]) await post(page, "/meals", { day: await dayAt(page, back), quick: { name: "Soup", protein_g: 10, fiber_g: 1, calories: 90 } }); // the goal-day card waits for a few days with food
   await put(page, { earned: { "first-meal": first, "streak-7": streak }, goalDays: [await dayAt(page, -86), streak] });
   await newPhone(page); await login(page, address); await expect(UI.tabToday(page)).toBeVisible();
   await UI.tabMe(page).click(); await expect(page.locator("#day-count")).toHaveText("Day 100");

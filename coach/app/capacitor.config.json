@@ -11,6 +11,14 @@
     },
     "SystemBars": {
       "initialViewportFitValueHint": "cover"
+    },
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "facebook": false,
+        "apple": false,
+        "twitter": false
+      }
     }
   },
   "android": {
@@ -27,6 +35,7 @@
       "@capacitor/local-notifications",
       "@capacitor/preferences",
       "@capacitor/share",
+      "@capgo/capacitor-social-login",
       "@revenuecat/purchases-capacitor"
     ]
   }

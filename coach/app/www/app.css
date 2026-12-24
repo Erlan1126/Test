@@ -1597,7 +1597,7 @@ html[data-big-type] .card.meet .presence{display:none}
 html[data-big-type] .panel>.consent-group~.actions,html[data-big-type] .panel>.consent-group~.actions~[data-close]{position:static;box-shadow:none;height:auto;margin:var(--s4) 0 0;padding:0}
 
 /* 1.0.1 extras (his "All seven", Dec 15). (6) A disabled main button reads as resting ink, not a washed-out color. */
-button.big:disabled:not(.ghost):not(.apple){background:var(--ink);color:var(--bg);opacity:.35}
+button.big:disabled:not(.ghost):not(.apple):not(.google){background:var(--ink);color:var(--bg);opacity:.35}
 
 /* ==========================================================================================================
    47 (Design, Dec 16; his approval 04:45 UTC "approved"): the next-update look. One scene for the whole app
@@ -2829,7 +2829,7 @@ html[data-big-type] .rn-table .main>td{font-size:34px}
 /* arrows that can be seen, and buttons that are off without turning muddy */
 .chev,.list .chev,.steps-list .chev,button.toggle .chev,.suggest button .chev,.profile .chev,.y-card .line .chev,.food-list .food-row .chev{color:color-mix(in srgb,var(--ink-2) 80%,transparent)}
 /* an off button is a clear tint of the ink, not grey over the sky */
-button.big:disabled:not(.ghost):not(.apple){background:color-mix(in srgb,var(--ink) 13%,transparent);color:color-mix(in srgb,var(--ink) 58%,transparent);opacity:1}
+button.big:disabled:not(.ghost):not(.apple):not(.google){background:color-mix(in srgb,var(--ink) 13%,transparent);color:color-mix(in srgb,var(--ink) 58%,transparent);opacity:1}
 /* chips: 10 px apart both ways (each chip carries a 5 px clear edge for the thumb) */
 .chips,.clarify .chips,.log-strength .chips,.source .chips,html:not([data-big-type]) .source .chips{gap:0}
 /* short messages while typing sit over the keyboard, not behind it */
@@ -2941,3 +2941,25 @@ html.sea-on:not(.android) .panel:has(.sheet-bar):not(:has(.pw-cta)) .sheet-bar::
 /* Q4. Progress offline: one quiet line above the saved charts */
 html.tab-progress #screen>.saved-line{display:flex;align-items:center;gap:7px;margin:0 0 var(--s3);padding-top:14px;font-size:var(--t-footnote);color:var(--ink)!important}
 .saved-line .i{width:16px;height:16px;flex:none}
+
+/* ---- 90. Continue with Google (row 40, Alejandro: "Both iPhone and Android", Dec 24). Google's own colors, same size and weight as Apple's button ---- */
+button.big.google{background:#fff;color:#1F1F1F;box-shadow:inset 0 0 0 1px #747775;font-family:-apple-system,system-ui,sans-serif;font-weight:600;display:flex;align-items:center}
+button.big.google .g{width:19px;height:19px;flex:none}
+/* both logos sit in one column, both labels start at the same place */
+#screen:has(#google) :is(button.big.apple,button.big.google){justify-content:flex-start;gap:10px;padding-left:calc(50% - 98px)}
+#screen:has(#google) :is(button.big.apple,button.big.google) .i{flex:none}
+html.tab-setup #screen:has(form#f) #apple + #google{margin-top:12px}
+html.tab-setup #screen:has(form#f) p + #google{margin-top:20px}
+@media (prefers-color-scheme:dark){button.big.google{background:#131314;color:#E3E3E3;box-shadow:inset 0 0 0 1px #8E918F}}
+/* small iPhones: the same screen, closer together, so Create account stays in view */
+@media (max-height:700px){
+  html.tab-setup #screen:has(form#f):has(#google) h1{margin-bottom:26px}
+  html.tab-setup #screen:has(form#f):has(#google) #apple,html.tab-setup #screen:has(form#f):has(#google) p + #google{margin-top:10px}
+  html.tab-setup #screen:has(form#f):has(#google) #apple + #google{margin-top:8px}
+  html.tab-setup #screen:has(form#f):has(#google) p.or{margin:8px 0 0}
+  html.tab-setup #screen:has(form#f):has(#google) :is(button.big,input){min-height:44px;height:44px;padding-top:0;padding-bottom:0}
+  html.tab-setup #screen:has(form#f):has(#google) label{margin-top:8px;margin-bottom:4px}
+  html.tab-setup #screen:has(form#f):has(#google) :is(#pwhelp,.err){margin:4px 0}
+  html.tab-setup #screen:has(form#f):has(#google) .err:empty{display:none}
+  html.tab-setup #screen:has(form#f):has(#google) #submit{margin-top:8px}
+}

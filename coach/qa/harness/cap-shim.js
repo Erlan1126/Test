@@ -168,6 +168,16 @@
         if (v === "error") throw new Error("qa apple failure");
         return { response: v }; },
     },
+    // Sign in with Google (row 40): qa.google = "cancel" (default) | "error" | {idToken, profile}. "signed" asks the stand-in for a real test token.
+    SocialLogin: {
+      async initialize(a) { log("SocialLogin", "initialize", a); },
+      async login(a) { log("SocialLogin", "login", a); let v = qa.google ?? "cancel";
+        if (v === "cancel") { const e = new Error("The user canceled the sign-in flow."); e.code = "USER_CANCELLED"; throw e; }
+        if (v === "error") throw new Error("qa google failure");
+        if (v.claims) v = { idToken: await window.__qaGoogleToken({ ...v.claims, nonce: a.options.nonce }), profile: v.profile };
+        return { provider: "google", result: v }; },
+      async logout(a) { log("SocialLogin", "logout", a); },
+    },
     // Home Screen widget bridge (Goodserving 6.3): records what the app hands the widget.
     SatelyWidget: {
       async update(a) { log("SatelyWidget", "update", a); qa.widget = a?.snapshot ?? null; return {}; },

@@ -53,6 +53,7 @@ const P = DEMO ? window.DEMO_P : native ? {
   LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: HEALTH_OK ? plugin("Health") : undefined, Filesystem: plugin("Filesystem"),
   Barcode: plugin("CapacitorBarcodeScanner"), KeepAwake: plugin("KeepAwake"), InAppReview: plugin("InAppReview"),
   Speech: plugin("SpeechRecognition"), Apple: ANDROID ? undefined : plugin("SignInWithApple"), Keyboard: plugin("Keyboard"),
+  Google: (ANDROID ? CFG.googleWeb : CFG.googleIos) ? plugin("SocialLogin") : undefined,
 } : {};
 const $ = (sel) => document.querySelector(sel);
 const screen = $("#screen");
@@ -1183,6 +1184,8 @@ function welcome() {
 }
 
 // Name and email typed on sign-in or sign-up survive Back to Welcome (never the password).
+// Someone who shares no address with us has a placeholder that ends in .invalid: name the company instead of showing it.
+const signedInAs = (email) => (/\.invalid$/.test(email || "") ? `Signed in with ${/@google\./.test(email) ? "Google" : "Apple"}` : email);
 const authDraft = { name: "", email: "" };
 function authForm(mode) {
   const signup = mode === "signup";
@@ -1190,7 +1193,9 @@ function authForm(mode) {
   screen.innerHTML = `<button class="link back" id="back">${ic("chevron-left", "sm")}Back</button>
     <h1>${signup ? "Create your account" : "Welcome back"}</h1>
     ${signup ? `<p class="muted">Your log is saved to your account, so it moves with you to a new phone.</p>` : ""}
-    ${P.Apple ? `<button type="button" class="big apple" id="apple">${ic("apple")}Continue with Apple</button><p class="or center small muted"><span>or with email</span></p>` : ""}
+    ${P.Apple ? `<button type="button" class="big apple" id="apple">${ic("apple")}Continue with Apple</button>` : ""}
+    ${P.Google ? `<button type="button" class="big google" id="google"><svg class="g" aria-hidden="true"><use href="#i-google"/></svg>Continue with Google</button>` : ""}
+    ${P.Apple || P.Google ? `<p class="or center small muted"><span>or with email</span></p>` : ""}
     <form id="f" novalidate>
       ${signup ? `<label for="name">First name</label><input id="name" name="name" autocomplete="given-name" value="${esc(authDraft.name)}">` : ""}
       <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" value="${esc(authDraft.email)}" required>
@@ -1203,6 +1208,7 @@ function authForm(mode) {
     </form>`;
   $("#back").onclick = () => { if ($("#name")) authDraft.name = $("#name").value; authDraft.email = $("#email").value; welcome(); };
   if ($("#apple")) $("#apple").onclick = guard(appleSignIn);
+  if ($("#google")) $("#google").onclick = guard(googleSignIn);
   $("#forgot")?.addEventListener("click", () => resetPassword($("#email").value.trim()));
   $("#f").onsubmit = async (e) => {
     e.preventDefault();
@@ -1265,20 +1271,44 @@ function resetCode(email) {
 // Sign in with Apple (audit #6: a way back in without a password). The server checks Apple's token and a one-time
 // nonce: Apple gets its SHA-256, the server gets the raw value. It links an account with the same Apple-verified email.
 const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
+async function oneTimeNonce() {
+  const raw = hex(crypto.getRandomValues(new Uint8Array(16)));
+  return { raw, hashed: hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw))) };
+}
+async function signInWith(company, body) {
+  try {
+    const r = await api(`/auth/${company}`, { body: { ...body, plan: PLAN } });
+    state.token = r.token; await store.set("token", r.token);
+    track(r.created ? "signup_done" : "login_done", { via: company });
+    await loadMe(); await sync().catch(() => {});
+    if (r.created) setup(); else { state.tab = "today"; render(); remindersBack(); }
+  } catch (err) { if ($("#err")) $("#err").textContent = err.message; }
+}
+// Sign in with Google (row 40): only name, email and profile are asked for. Google keeps no session in the app afterwards,
+// so the next person on this phone picks their own account.
+let googleReady = null;
+async function googleSignIn() {
+  $("#err").textContent = "";
+  const { raw, hashed } = await oneTimeNonce();
+  let res;
+  try {
+    await (googleReady ??= P.Google.initialize({ google: ANDROID ? { webClientId: CFG.googleWeb } : { iOSClientId: CFG.googleIos } }).catch((e) => { googleReady = null; throw e; }));
+    res = (await P.Google.login({ provider: "google", options: { nonce: hashed } })).result;
+    if (!res?.idToken) throw new Error("no token");
+  } catch (e) {
+    if (!/cancel/i.test(`${e?.code || ""} ${e?.message || ""}`) && $("#err")) $("#err").textContent = "Sign in with Google didn't finish. Please try again.";
+    return;
+  }
+  P.Google.logout({ provider: "google" })?.catch?.(() => {});
+  await signInWith("google", { identityToken: res.idToken, nonce: raw, ...(res.profile?.givenName ? { name: res.profile.givenName.slice(0, 60) } : {}) });
+}
 async function appleSignIn() {
   $("#err").textContent = "";
-  const raw = hex(crypto.getRandomValues(new Uint8Array(16)));
-  const hashed = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)));
+  const { raw, hashed } = await oneTimeNonce();
   let res;
   try { res = (await P.Apple.authorize({ clientId: "com.erlenco.sately", redirectURI: `${new URL(CFG.api).origin}/`, scopes: "email name", nonce: hashed })).response; }
   catch (e) { if (!/cancel|1001/i.test(`${e?.code || ""} ${e?.message || ""}`)) $("#err").textContent = "Sign in with Apple didn't finish. Please try again."; return; }
-  try {
-    const r = await api("/auth/apple", { body: { identityToken: res.identityToken, nonce: raw, plan: PLAN, ...(res.givenName ? { name: res.givenName } : {}) } });
-    state.token = r.token; await store.set("token", r.token);
-    track(r.created ? "signup_done" : "login_done", { via: "apple" });
-    await loadMe(); await sync().catch(() => {});
-    if (r.created) setup(); else { state.tab = "today"; render(); remindersBack(); }
-  } catch (err) { $("#err").textContent = err.message; }
+  await signInWith("apple", { identityToken: res.identityToken, nonce: raw, ...(res.givenName ? { name: res.givenName } : {}) });
 }
 
 // ---------- setup: four short steps, then the plan and the paywall ----------
@@ -2819,7 +2849,7 @@ async function allowAi() {
 }
 async function syncConsent(on) {
   try { await api("/consent", { body: { ai: !!on, ...(on ? { version: AI_VER } : {}) } }); if (state.prefs.consentPending != null) await savePrefs({ consentPending: null }); return true; }
-  catch (e) { if (e.status === 404) return true; await savePrefs({ consentPending: !!on }); return false; }
+  catch (e) { if (e.status === 404) return true; if (!e.gone) await savePrefs({ consentPending: !!on }); return false; } // gone: this person logged out, so the choice isn't the next person's
 }
 // What the AI sees, as a list people can skim (audit U14). The privacy policy says the same.
 // By feature, so each line is exactly what that feature sends (lib/ai.ts on the server). Change it there, here and in AI_VER together.
@@ -4498,7 +4528,7 @@ function aiSheet() {
 }
 function accountSheet() {
   const me = state.me, a = me.access;
-  const panel = openSheet(`<h1>Account</h1><p class="muted">${esc(me.email)}</p>
+  const panel = openSheet(`<h1>Account</h1><p class="muted">${esc(signedInAs(me.email))}</p>
     <div class="list">${native && CFG.rcKey && !a.subscribed ? `<button id="restore">${ic("refresh")}<span class="grow1">Restore purchase</span></button>` : ""}
       ${canRedeem() && !a.subscribed ? `<button id="redeem">${ic("sparkle")}<span class="grow1">Redeem a code</span></button>` : ""}
       ${CFG.rcKey && a.subscribed ? `<a href="${OS.subs}">${ic("sparkle")}<span class="grow1">Manage subscription</span>${ic("external", "chev")}</a>` : ""}

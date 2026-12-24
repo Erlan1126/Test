@@ -8,6 +8,9 @@ window.APP_CONFIG = {
   api: "https://sately.vercel.app/api",
   rcKey: "appl_ynHDTeonFUBdZBKlFFxNuZvutSR",
   rcKeyAndroid: "goog_EauSKgiIbkWxGmsHGQmwSqkLmQn", // RevenueCat's public Google key, safe to ship
+  // Sign in with Google (row 40). Public client ids, not keys. Empty = no Google button. Fill them in only once the server
+  // knows them too. The iPhone one also needs its reversed form as a URL scheme in Info.plist (tests/google.test.mjs checks).
+  googleIos: "", googleWeb: "",
   site: "https://goodserving.app", // the pages people open: privacy, terms, support. The api address above never changes.
   share: "https://goodserving.app/?src=share", // the link in "Share my week"
   // 1.1.0 prices (his pick, Dec 21). The paywall always shows the store's own price; these keep our texts honest.

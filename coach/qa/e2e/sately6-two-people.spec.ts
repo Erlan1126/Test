@@ -92,3 +92,32 @@ test("deleting the account takes every saved day off the phone", async ({ app: p
   await page.waitForTimeout(300); expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /:\d|:[0-9a-f]{8}-/.test(k)))).toEqual([]);
   expect(await phone(page)).not.toMatch(/protein shake/i);
 });
+
+test("a late \"AI is off\" answer for the first person leaves the next person's yes alone", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); await page.reload(); await expect(page.locator("#meals")).toBeVisible();
+  const h = await hold(page, /\/api\/coach$/, { status: 403, json: { error: "Turn on AI in You to use this.", code: "ai_consent" } });
+  await tab(page, "Coach"); await page.locator("#cmsg").fill("What should I eat tonight?"); await page.locator("#cmsg").press("Enter");
+  await page.locator("#sheet").getByRole("button", { name: /^allow/i }).click({ timeout: 4000 }).catch(() => {});
+  await expect.poll(h.asked).toBe(1);
+  await logOut(page); await second(page);
+  // the next person says yes to AI
+  await tab(page, "You"); await page.locator("#screen").getByRole("button", { name: /AI and privacy/i }).click();
+  await page.locator("#sheet label.toggle:has(#aiok)").click(); await expect(UI.toast(page)).toContainText("AI is on");
+  h.release(); await expect.poll(h.done).toBe(1); await page.waitForTimeout(500);
+  await UI.closeSheet(page).click(); await expect(page.locator("#sheet")).toBeHidden();
+  await page.locator("#screen").getByRole("button", { name: /AI and privacy/i }).click();
+  await expect(page.locator("#sheet #aiok"), "their AI is still on").toBeChecked();
+});
+
+test("AI switched off just before a log out never switches the next person's AI off", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  const aiSwitch = page.locator("#sheet label.toggle:has(#aiok)"), open = () => page.locator("#screen").getByRole("button", { name: /AI and privacy/i }).click();
+  const pending = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => /prefs/i.test(k)).map(([, v]) => JSON.parse(v as string)?.consentPending ?? null));
+  await tab(page, "You"); await open(); await aiSwitch.click(); await expect(UI.toast(page)).toContainText("AI is on");
+  const h = await hold(page, /\/api\/consent$/, { status: 429, json: { error: "Slow down." } });
+  await aiSwitch.click(); await expect.poll(h.asked).toBe(1);
+  await UI.closeSheet(page).click(); await expect(page.locator("#sheet")).toBeHidden();
+  await logOut(page); await second(page);
+  h.release(); await expect.poll(h.done).toBe(1); await page.waitForTimeout(600);
+  expect((await pending()).filter((v) => v === false), "nobody's phone waits to switch AI off").toEqual([]);
+});

@@ -70,7 +70,7 @@ for (const [os, back] of [["ios", 2], ["android", 1]] as const) test.describe(os
     await signUpAndSetup(page); await openPro(page);
     const on = (n: number) => page.evaluate((k) => { const d = new Date(); d.setDate(d.getDate() + k); return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); }, n);
     const line = page.locator(".pw-renew"), ends = await on(7), by = await on(7 - back);
-    await expect(line).toHaveText(`7 days free, then $79.99 a year from ${ends}.Renews automatically. Cancel by ${by} and you pay nothing.`);
+    await expect(line).toHaveText(`7 days free, then $79.99 a year from ${ends}.Renews automatically.Cancel by ${by} and you pay nothing.`);
     await expect(page.locator(".timeline>div:last-child")).toHaveText(`${ends}$79.99, unless you cancel by ${by}.`);
     await expect(line).toBeInViewport({ ratio: 1 });
     await expect(UI.sheet(page)).toContainText("Stays free: food search, barcodes, your usuals, all tracking");
