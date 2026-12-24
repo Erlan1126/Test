@@ -81,5 +81,5 @@ test("a barcode result credits Open Food Facts with a link and its license, and 
   await expect(s.getByRole("link", { name: "Open Food Facts" })).toHaveAttribute("href", "https://world.openfoodfacts.org");
   await expect(s.getByRole("link", { name: "Open Database License" })).toHaveAttribute("href", /opendatacommons\.org\/licenses\/odbl/);
   const text = await page.evaluate(() => fetch("LICENSES.txt").then((r) => r.text()));
-  for (const part of ["SIL OPEN FONT LICENSE Version 1.1", "Lucide Icons and Contributors", "Cole Bemis", "Functional Software, Inc."]) expect(text).toContain(part);
+  for (const part of ["SIL OPEN FONT LICENSE Version 1.1", "Lucide Icons and Contributors", "Cole Bemis", "Functional Software, Inc.", "The Google Sans Project Authors"]) expect(text).toContain(part);
 });

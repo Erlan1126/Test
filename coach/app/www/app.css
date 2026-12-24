@@ -2470,9 +2470,10 @@ html.android body::before{height:calc(var(--safe-top)*1.35);box-shadow:none;-web
   background:linear-gradient(180deg,color-mix(in srgb,var(--sk2),var(--shade) 9%) 74%,transparent)}
 /* 70b. Android re-check Dec 21 (r8): with Android's own bar above the page the sky of Coach, Progress and You is short
    and its pale bottom met the water in a hard line that read as a strip (on Coach right under the moon). On Android the
-   sky fades into the water's first colour, so the horizon is a soft blend, not an edge. */
-html.android #scene-band .b-s2{stop-color:color-mix(in srgb,var(--sk1) 45%,color-mix(in srgb,var(--sk2),var(--shade) 9%))}
-html.android #scene-band .b-s3{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
+   sky fades into the water's first colour, so the horizon is a soft blend, not an edge.
+   Coach does the same on iPhone (Design, Dec 24 2026); Today, sign-up and setup keep their horizon. */
+html:is(.android,.tab-coach) #scene-band .b-s2{stop-color:color-mix(in srgb,var(--sk1) 45%,color-mix(in srgb,var(--sk2),var(--shade) 9%))}
+html:is(.android,.tab-coach) #scene-band .b-s3{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
 /* 70d. Android re-check 2 (Dec 21): a band of the You card was left unpainted (r7) and, after scrolling, pale patches with
    repeated row text stuck under the glass cards on You and Progress: the Android WebView's repaint of backdrop-filter surfaces. On Android nothing is blurred: every
    glass surface keeps its tint and edge light, with a fuller fill where blur used to keep text under it unreadable
@@ -2998,3 +2999,9 @@ html:not([data-big-type]) .panel:has(.acct-f) h1{margin:-60px 0 14px 52px;min-he
 html .acct-f label{margin-top:8px}
 html .acct-f button.big{margin-top:12px}
 }
+
+/* ---------- 93. Google's label in Google's own font (Design, Dec 24 2026) ----------
+   The file holds only the letters of "Continue with Google" (2 KB): any other wording needs a new file. */
+@font-face{font-family:"Google Sans Label";src:url("fonts/google-sans-label.woff2") format("woff2");font-weight:500;font-display:block}
+button.big.google{font-family:"Google Sans Label",-apple-system,system-ui,sans-serif;font-weight:500}
+html:not(.android) button.big.google{gap:12px!important} /* Google: 12 on iPhone, 10 on Android */
