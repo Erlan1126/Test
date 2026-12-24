@@ -4,7 +4,7 @@ import { tagFood,
   esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, activityDay, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, SETTING_KEYS, pickSettings, joinSettings, weeklyGap, LONG_GAP, stampBook, sameSetting, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
-  PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey, reminderTime, isTime, minutesOf, doseReminderDays, proteinCheckDays,
+  PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey, sameDish, renameInBook, withEdits, amountText, reminderTime, isTime, minutesOf, doseReminderDays, proteinCheckDays,
   trialReminderPlan,
 } from "./lib.js";
 import { ringSegments } from "./scene.js";
@@ -398,7 +398,7 @@ async function sync() {
     for (const item of [...state.outbox]) {
       if (state.uid !== uid) return; // signed out mid-sync: stop
       try {
-        await api(item.path, { body: { ...item.body, client_id: item.body.client_id || item.id } });
+        await api(item.path, { method: item.method, body: { ...item.body, client_id: item.body.client_id || item.id } });
         state.outbox = state.outbox.filter((i) => i.id !== item.id); sent++;
         if (item.path === "/meals") mealLogged(item.body.source);
         if (state.uid === uid) await saveOutbox(); // after each item, so a closed app resends as little as possible
@@ -408,7 +408,7 @@ async function sync() {
         // The server will never accept this one: drop it instead of retrying forever.
         if (e.status === 400 || e.status === 404 || e.status === 422) {
           state.outbox = state.outbox.filter((i) => i.id !== item.id);
-          if (state.uid === uid) toast(`Couldn't save ${item.body.quick?.name || item.body.kind || "an item"}: ${e.message}`, "alert");
+          if (state.uid === uid && !(item.method === "PUT" && e.status === 404)) toast(`Couldn't save ${item.body.quick?.name || item.body.name || item.body.kind || "an item"}: ${e.message}`, "alert");
         }
       }
     }
@@ -424,7 +424,9 @@ const pendingLogs = new Map(); // temp id -> optimistic log not yet saved
 const pendingMeals = new Map(); // temp id -> optimistic meal (easy protein, usuals) not yet saved
 const goneLogs = new Set(); // ids whose delete is still running
 const pendingGone = new Set(); // optimistic entries removed while their save was still running
-function withLocal(data) {
+function withLocal(data0) {
+  const edited = withEdits(data0.meals, state.outbox, data0.day);
+  const data = edited === data0.meals ? data0 : { ...data0, meals: edited, totals: dayTotals(edited, data0.logs) };
   const mine = state.outbox.filter((i) => i.body.day === data.day);
   const adds = [...pendingLogs.values()].filter((l) => l.day === data.day && !pendingGone.has(l.id));
   const addMeals = [...pendingMeals.values()].filter((m) => m.day === data.day);
@@ -1089,9 +1091,21 @@ function proWhenFree() {
   };
   proWait = setTimeout(step, 700);
 }
+/** Another view in the sheet that is already open. With `back`, every way out (the button, the dimmed page, a swipe or
+ *  Android's Back) goes one step back instead of closing; closeSheet(true) still closes. */
+function sheetView(panel, html, closeLabel, back) {
+  if (panel.contains(document.activeElement)) document.activeElement.blur();
+  panel.innerHTML = `<div class="grab"></div>${html}<button data-close>${esc(closeLabel)}</button>`;
+  panel.onBack = back || null;
+  const h = panel.querySelector("h1"); if (h) h.id = "sheet-title";
+  panel.scrollTop = 0; panel.classList.remove("scrolled");
+  panel.focus({ preventScroll: true });
+  return panel;
+}
 function closeSheet(force) {
   const s = $("#sheet");
   if (s.hidden) return;
+  if (!force && s.querySelector(".panel")?.onBack) return s.querySelector(".panel").onBack();
   // Unsaved edits on dismiss ask first (spec 16 §5).
   const panel = s.querySelector(".panel");
   if (!force && panel?.dataset.dirty === "1" && !panel.querySelector(".discard")) {
@@ -2033,12 +2047,12 @@ async function today(opts) {
   const weekly = normSchedule(state.prefs.schedule).every === 7;
   // Today names the next shot day; the sky line already counts the day of the shot week.
   const shotTitle = isToday && !week.due ? `Next shot ${addDays(state.day, 1) === week.nextDue ? "tomorrow" : innerWidth < 430 ? dayAbbr(week.nextDue) : longDate(week.nextDue)}` : week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : weekly ? `Day ${week.dayOfWeek} of your shot week` : `Day ${week.dayOfWeek} since your shot`;
-  // Row 16: in a long gap the card asks for nothing: no "log it today" and no next site beside "ask your prescriber".
+  // Row 16: in a long gap the card asks for nothing: no days 1 to 7, no "log it today" and no next site beside "ask your prescriber".
   const longGap = week.due && weeklyGap(week.since, state.prefs.schedule) >= LONG_GAP;
   const doseCard = stopped() ? "" : pill() ? pillCard(t) : `<div class="card">
       <div class="weekhead"><b>${shotTitle}</b>
         ${t.shot ? `<button class="pill pill-btn" id="shot-edit" aria-label="Shot logged. Change or delete it">${ic("check", "sm")}Logged</button>` : `<button class="small" id="shot">Log shot</button>`}</div>
-      <div class="week${week.due && week.since !== null ? " wait" : ""}">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.next ? "next" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` role="img" aria-label="Shot day"` : d.next ? ` role="img" aria-label="Next dose"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
+      ${longGap ? "" : `<div class="week${week.due && week.since !== null ? " wait" : ""}">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.next ? "next" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` role="img" aria-label="Shot day"` : d.next ? ` role="img" aria-label="Next dose"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>`}
       ${week.due && week.since !== null && !longGap ? `<p class="small muted">Log it today and today is day 1.</p>` : ""}
       ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}.${longGap ? "" : ` Next: ${esc(nextSite(upTo).toLowerCase())}.`}</p>` : ""}
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : ""}
@@ -2773,7 +2787,7 @@ const aiWhatList = () => `<p class="consent-lede">AI features send the data belo
   <section class="consent-group"><h2>What is sent</h2><ul>${AI_SENT.map(([k, t]) => `<li>${ic("check", "sm")}<span><b>${k}:</b> ${t}</span></li>`).join("")}</ul></section>
   <section class="consent-group"><h2>Never sent, unless you type it</h2><ul>${AI_NEVER.map((t) => `<li>${ic("x", "sm")}<span>${t}</span></li>`).join("")}</ul></section>
   <p class="small muted">Anthropic does not use your data to train its AI. It keeps what ${BRAND} sends, and its answers, for 30 days, then deletes them. It can keep them longer (up to 2 years) if its safety systems flag them, or if the law requires it. ${BRAND} does not keep your photos.</p>`;
-function aiConsent() {
+function aiConsent(onSearch) {
   if (aiAllowed()) return Promise.resolve(true);
   return new Promise((resolve) => {
     let done = false; const finish = (v) => { if (!done) { done = true; resolve(v); } };
@@ -2791,7 +2805,7 @@ function aiConsent() {
       if (!ok) { yes.disabled = false; panel.querySelector("#aierr").textContent = "Your answer wasn't saved, so nothing was sent. Check your connection and try again."; panel.querySelector("#aierr").scrollIntoView({ block: "center" }); return; }
       closeSheet(); finish(true);
     };
-    panel.querySelector("#ainum").onclick = () => { finish(false); closeSheet(); setTimeout(foodSearch, 300); };
+    panel.querySelector("#ainum").onclick = () => { finish(false); closeSheet(); if (onSearch) onSearch(); else setTimeout(foodSearch, 300); };
     panel.querySelector("[data-close]")?.addEventListener("click", () => finish(false));
     const obs = new MutationObserver(() => { if ($("#sheet").hidden) { obs.disconnect(); finish(false); } });
     obs.observe($("#sheet"), { attributes: true, attributeFilter: ["hidden"] });
@@ -2836,18 +2850,21 @@ async function snapMeal() {
 
 // Item 29: typed food search (USDA FoodData Central branded foods, through the server). Free: no AI, no check
 // used. A result opens the same sheet as a scanned barcode (amounts in g, oz, ml, cup or servings).
-async function foodSearch() {
-  const panel = openSheet(`<h1>Search foods</h1>
+/** `pick` (row 33): choosing a food for a meal already logged. It starts from the new name and hands the food back; nothing is logged. */
+async function foodSearch(pick) {
+  if (!pick?.panel) pick = null; // also used as a click handler
+  const html = `<h1>Search foods</h1>
     <label class="search-in">${ic("search", "sm")}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="80" placeholder="Food, brand or barcode" aria-label="Search foods"></label>
     <div id="fres" aria-live="polite"></div>
-    <p class="small muted center">Everyday and packaged foods from USDA FoodData Central. Not AI. For a home-cooked meal, describe it instead.</p>`, "Cancel");
+    <p class="small muted center">Everyday and packaged foods from USDA FoodData Central. Not AI. ${pick ? "Pick the closest one." : "For a home-cooked meal, describe it instead."}</p>`;
+  const panel = pick ? sheetView(pick.panel, html, "Back", pick.back) : openSheet(html, "Cancel");
   const inp = panel.querySelector("#fq"), out = panel.querySelector("#fres");
   let seq = 0, wait = null, found = [];
-  const none = (h, t, why) => { out.innerHTML = `<div class="empty small"><b>${h}</b><span>${t}</span></div>${why === "offline" ? "" : `<div class="actions">${why === "off" ? `<button class="big" id="f-bar">Scan the barcode</button>` : ""}<button class="ghost" id="f-lab">Scan the nutrition label</button></div>`}`;
+  const none = (h, t, why) => { out.innerHTML = `<div class="empty small"><b>${h}</b><span>${t}</span></div>${why === "offline" || pick ? "" : `<div class="actions">${why === "off" ? `<button class="big" id="f-bar">Scan the barcode</button>` : ""}<button class="ghost" id="f-lab">Scan the nutrition label</button></div>`}`;
     out.querySelector("#f-bar")?.addEventListener("click", () => { closeSheet(); scanFood(); });
     out.querySelector("#f-lab")?.addEventListener("click", () => { closeSheet(); setTimeout(() => scanLabel(), 300); }); };
   // Before anything is typed: the person's own usuals (row 4).
-  const mine = usuals(state.prefs.book);
+  const mine = pick ? [] : usuals(state.prefs.book);
   const rest = () => {
     out.innerHTML = mine.length ? `<p class="log-h">Your usuals</p><ul class="food-list">${mine.map((u, i) => `<li><button type="button" class="food-row" data-usual="${i}"><span><b>${esc(u.name)}</b><small>${u.protein_g} g protein</small></span>${ic("chevron-right", "sm")}</button></li>`).join("")}</ul>` : "";
     out.querySelectorAll("[data-usual]").forEach((b) => { b.onclick = () => { inp.blur(); closeSheet(); setTimeout(() => logUsual(mine[+b.dataset.usual]), 300); }; });
@@ -2857,7 +2874,7 @@ async function foodSearch() {
     const words = inp.value.trim(), me = ++seq;
     if (words.length < 2) { rest(); return; }
     // A typed barcode (the numbers under the bars) is looked up as a scan would be.
-    const code = barcodeDigits(words);
+    const code = pick ? "" : barcodeDigits(words);
     if (code) {
       out.innerHTML = `<ul class="food-list"><li><button type="button" class="food-row" id="f-code"><span><b>Look up barcode ${esc(code)}</b><small>The same as scanning it</small></span>${ic("chevron-right", "sm")}</button></li></ul>`;
       out.querySelector("#f-code").onclick = () => { select(); inp.blur(); closeSheet(); setTimeout(() => lookupBarcode(code), 300); };
@@ -2870,15 +2887,16 @@ async function foodSearch() {
       found = (r?.products || []).filter((p) => offFood(p).per);
       if (!found.length) return none("Nothing found", "Try the brand name, or fewer words.", "miss");
       out.innerHTML = `<ul class="food-list">${found.map((p, i) => { const f = offFood(p); return `<li><button type="button" class="food-row" data-f="${i}"><span><b>${esc(f.name)}</b><small>${esc([p.brands, `${f.protein_g} g protein · ${f.per}`].filter(Boolean).join(" · "))}</small></span>${ic("chevron-right", "sm")}</button></li>`; }).join("")}</ul>`;
-      out.querySelectorAll("[data-f]").forEach((b) => { b.onclick = () => { const p = found[Number(b.dataset.f)]; select(); inp.blur(); productSheet(panel, p, `fdc:${p.fdc_id || p.code}`, "search"); }; });
+      out.querySelectorAll("[data-f]").forEach((b) => { b.onclick = () => { const p = found[Number(b.dataset.f)]; select(); inp.blur(); productSheet(panel, p, `fdc:${p.fdc_id || p.code}`, "search", pick && { ...pick, q: words }); }; });
     } catch (e) {
       if (me !== seq || !panel.isConnected) return;
       if (e.offline) return none("No connection", "Search needs the internet. Try again when you're back online.", "offline");
-      none("Food search isn't available right now", "Scan the barcode, or the nutrition label.", "off");
+      none("Food search isn't available right now", pick ? "Go back to keep the numbers you have." : "Scan the barcode, or the nutrition label.", "off");
     }
   };
   inp.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 350); };
   inp.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(wait); run(); inp.blur(); } };
+  if (pick) { inp.value = pick.q; run(); return; } // the results are the point, so no keyboard over them
   setTimeout(() => inp.focus(), 50);
 }
 
@@ -2965,7 +2983,8 @@ async function lookupBarcode(code) {
 }
 /** A packaged food's sheet: amount (servings or g/oz/ml/cup), its label numbers, Log it. Used by a barcode scan
  *  (key = the barcode) and by typed food search (key = the product), source "barcode" or "search". */
-function productSheet(panel, prod, code, source) {
+function productSheet(panel, prod, code, source, pick) {
+  if (pick) panel.onBack = () => foodSearch(pick);
   let n = 1;
   const usda = prod?.source === "USDA FoodData Central", fromLabel = source === "label";
   // A label photo rarely shows the product's name: the name can be typed, the numbers never.
@@ -2996,7 +3015,7 @@ function productSheet(panel, prod, code, source) {
     panel.innerHTML = `<div class="grab"></div>${head}
       ${units}${amountRow}${uinfo.approx && unit !== "serving" ? `<p class="small muted center" id="vol-note">The label gives grams, so 1 ml counts as 1 g.</p>` : ""}
       <div id="nums">${numsHtml(f, lab, notes)}</div>
-      <div class="actions"><button class="big" id="log">Log it</button></div>
+      <div class="actions"><button class="big" id="log">${pick ? "Compare numbers" : "Log it"}</button></div>
       <p class="small muted center">${fromLabel ? "Copied from your label photo as printed, not estimated. Check it matches the package." : `From the package label, not AI. Check the label if it looks off. ${usda ? "Data via USDA FoodData Central." : 'Data from <a href="https://world.openfoodfacts.org" target="_blank">Open Food Facts</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">Open Database License</a>.'}`}</p><button data-close>Cancel</button>`;
     const pn = panel.querySelector("#pname"); if (pn) pn.oninput = () => { label = pn.value; };
     const fits = (k) => { const x = offFood(prod, k); return x.protein_g <= 300 && x.fiber_g <= 100 && x.calories <= 5000; };
@@ -3029,6 +3048,7 @@ function productSheet(panel, prod, code, source) {
       const m = { name: (fromLabel ? label.trim() || "Food from a label" : fx.name).slice(0, 80), protein_g: fx.protein_g, fiber_g: fx.fiber_g, calories: fx.calories };
       const lim = { carbs_g: 500, fat_g: 300, sugar_g: 300 };
       for (const [k, lk] of [["carbs_g", "carbs_g"], ["fat_g", "fat_g"], ["sugar_g", "sugars_g"]]) if (lx?.[lk] != null && +lx[lk] >= 0 && +lx[lk] <= lim[k]) m[k] = Math.round(+lx[lk] * 10) / 10;
+      if (pick) return pick.use(m, { unit, amount: unit === "serving" ? n : amt });
       const units = { ...(state.prefs.units || {}), [code]: { unit, amount: unit === "serving" ? n : amt } };
       const keys = Object.keys(units); if (keys.length > 80) delete units[keys[0]];
       savePrefs({ units });
@@ -3290,7 +3310,8 @@ function scaledMeal(m, k) {
 }
 const mealNumsHtml = (x) => `<div class="card"><div class="stats"><div><b>${Math.round(x.protein_g)} g</b><span>Protein</span></div><div><b>${Math.round(x.fiber_g)} g</b><span>Fiber</span></div><div><b>${Math.round(x.calories)}</b><span>Calories</span></div></div>
   ${["carbs_g", "fat_g", "sugar_g"].some((f) => x[f] != null) ? `<dl class="label-rows">${[["carbs_g", "Carbs"], ["fat_g", "Fat"], ["sugar_g", "Sugar"]].map(([f, t]) => `<div><dt>${t}</dt><dd>${x[f] == null ? "–" : `${Math.round(x[f] * 10) / 10} g`}</dd></div>`).join("")}</dl>` : ""}</div>`;
-function editMeal(m) {
+/** `draft`: back from "Is this a different food?", with everything still typed. */
+function editMeal(m, draft) {
   const local = String(m.id).startsWith("local-") || String(m.id).startsWith("pending-");
   const starred = isStarred(state.prefs.book, m.name);
   const was = (state.prefs.amts || {})[m.id];
@@ -3299,14 +3320,15 @@ function editMeal(m) {
   const amountHtml = known
     ? `<label for="ma">How much you had</label><label class="row amount edit-amount"><input id="ma" name="amount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" value="${+was.amount}"><span class="unit">${was.unit === "serving" ? (+was.amount === 1 ? "serving" : "servings") : AMOUNT_UNITS[was.unit].label}</span></label>`
     : `<p class="field-label" id="mp-l">Portion</p><div class="seg portion" role="radiogroup" aria-labelledby="mp-l">${PORTION_STEPS.map(([v, t, say]) => `<button type="button" role="radio" data-k="${v}"${say ? ` aria-label="${say}"` : ""} aria-checked="${v === 1}">${t}</button>`).join("")}</div>`;
-  const panel = openSheet(`<h1>Edit meal</h1>${local ? `<p class="small muted">Saved on this phone. It syncs when you're back online.</p>` : `<form id="em" novalidate>
+  const html = `<h1>Edit meal</h1>${local ? `<p class="small muted">Saved on this phone. It syncs when you're back online.</p>` : `<form id="em" novalidate>
     <label for="mn">Name</label><input id="mn" name="name" value="${esc(m.name)}" maxlength="80">
     ${m.created_at ? `<label for="mt">Time you ate it</label><input id="mt" name="at" type="time" value="${clockOf(m.created_at)}">` : ""}
     ${amountHtml}
     <div id="enums">${mealNumsHtml(m)}</div>
     <p class="small muted">The numbers come from the food database, the label or the AI estimate, and change with the amount.</p>
     <p class="err" id="err" role="alert"></p><div class="actions"><button class="big">Save</button></div></form>`}
-    <div class="actions"><button class="ghost" id="star">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button><button class="danger" id="del">${ic("trash", "sm")}Delete meal</button></div>`, "Cancel");
+    <div class="actions"><button class="ghost" id="star">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button><button class="danger" id="del">${ic("trash", "sm")}Delete meal</button></div>`;
+  const panel = draft ? sheetView(draft.panel, html, "Cancel") : openSheet(html, "Cancel");
   const form = panel.querySelector("#em");
   const fits = () => { const x = { ...m, ...scaledMeal(m, k) }; return SCALED.every(([f, max]) => x[f] == null || x[f] <= max); };
   const redraw = () => {
@@ -3326,33 +3348,146 @@ function editMeal(m) {
     ma.oninput = () => { const v = +ma.value.replace(",", "."); k = v > 0 ? v / +was.amount : 0; redraw(); };
     ma.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ma.blur(); } };
   }
+  if (draft) {
+    form.elements.name.value = draft.name; if (form.elements.at) form.elements.at.value = draft.at;
+    if (ma) { ma.value = draft.amount; ma.oninput(); }
+    else { k = draft.k; form.querySelectorAll(".portion [data-k]").forEach((x) => x.setAttribute("aria-checked", String(+x.dataset.k === k))); redraw(); }
+  }
   panel.querySelector("#star").onclick = async (ev) => { const b = ev.currentTarget; await savePrefs({ book: remember(state.prefs.book, m, { bump: false, pin: true }) }); toggleUsual(m.name, b); };
   form?.addEventListener("submit", guard(async (e) => {
     e.preventDefault();
     if (!(k > 0) || !fits()) return;
     const f = Object.fromEntries(new FormData(e.target).entries());
     const name = String(f.name || "").trim() || m.name;
-    try {
-      const x = scaledMeal(m, k);
-      const body = { name, protein_g: x.protein_g ?? 0, fiber_g: x.fiber_g ?? 0, calories: Math.round(x.calories ?? 0) };
-      if (k !== 1) for (const fl of ["carbs_g", "fat_g", "sugar_g"]) if (x[fl] != null) body[fl] = x[fl];
-      // Item 32: only the time of day moves; the meal stays on its day.
-      if (m.created_at && f.at && f.at !== clockOf(m.created_at)) body.at = new Date(`${state.day}T${f.at}:00`).toISOString();
-      await api(`/meals/${m.id}`, { method: "PUT", body });
-      if (k !== 1 && state.prefs.ranges?.[m.id]) await dropRange(m.id); // Codex C5
-      if (k !== 1 && known) savePrefs({ amts: { ...(state.prefs.amts || {}), [m.id]: { unit: was.unit, amount: Math.round(+was.amount * k * 100) / 100 } } });
-      const fav = isStarred(state.prefs.book, m.name) || isStarred(state.prefs.book, body.name);
-      const base = bookKey(name) === bookKey(m.name) ? state.prefs.book : forgetMeal(state.prefs.book, m, m.day || state.day); // renamed: the old name goes
-      await savePrefs({ book: starMeal(remember(base, body, { pin: fav }), body.name, fav) });
-      state.hist = null; closeSheet(); toast("Saved", "check"); today();
-    }
-    catch (err) { panel.querySelector("#err").textContent = err.message; }
+    // Item 32: only the time of day moves; the meal stays on its day.
+    const at = m.created_at && f.at && f.at !== clockOf(m.created_at) ? new Date(`${state.day}T${f.at}:00`).toISOString() : null;
+    const amt = known ? { unit: was.unit, amount: Math.round(+was.amount * k * 100) / 100 } : null;
+    const c = { m, name, at, k, amt, old: scaledMeal(m, k), draft: { name: f.name, at: f.at, amount: ma?.value, k }, seen: draft?.seen || {} };
+    c.text = [name, amt && amountText(amt.unit, amt.amount)].filter(Boolean).join(", "); c.draft.seen = c.seen; // estimates already made, so going back never spends a second check
+    if (!sameDish(m.name, name)) return askRename(panel, c);
+    try { await saveEdit(c); } catch (err) { panel.querySelector("#err").textContent = err.message; }
   }));
   const del = panel.querySelector("#del");
   del.onclick = guard(async () => {
     if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.innerHTML = `${ic("trash", "sm")}Tap again to delete`; return; }
     try { await removeItem("/meals", m.id, m); closeSheet(); toast("Meal deleted"); today(); } catch (err) { fail(err.message); }
   });
+}
+
+/** Changes a saved meal. With no connection the change waits on the phone, one per meal, and is sent later. */
+async function putMeal(m, change) {
+  const path = `/meals/${m.id}`, kept = state.outbox.find((i) => i.path === path), body = { ...kept?.body, ...change };
+  let r = null;
+  try { await api(path, { method: "PUT", body }); }
+  catch (e) { if (!e.offline || !state.uid) throw e; r = { id: `edit-${m.id}`, method: "PUT", path, body, day: m.day || state.day }; }
+  if (kept || r) { state.outbox = [...state.outbox.filter((i) => i.path !== path), ...(r ? [r] : [])]; await saveOutbox(); }
+  state.hist = null;
+  // A screen still being drawn from the old copy would save the old name as a usual food again, so it is dropped here.
+  state.gen++;
+  if (state.data?.meals) state.data = { ...state.data, meals: state.data.meals.map((x) => (String(x.id) === String(m.id) ? { ...x, ...change } : x)) };
+  return { local: !!r };
+}
+/** Saves Edit meal. `neu` is another food's numbers (row 33): then nothing of the old food stays, its tip and source included. */
+async function saveEdit(c, neu) {
+  const { m, name, k, old } = c, id = String(m.id), before = state.prefs, day = m.day || state.day;
+  const body = { name, protein_g: old.protein_g ?? 0, fiber_g: old.fiber_g ?? 0, calories: Math.round(old.calories ?? 0) };
+  if (k !== 1) for (const fl of ["carbs_g", "fat_g", "sugar_g"]) if (old[fl] != null) body[fl] = old[fl];
+  if (neu) Object.assign(body, neu.nums, { tip: neu.tip || "", source: neu.source });
+  if (c.at) body.at = c.at;
+  const r = await putMeal(m, body);
+  const { [id]: range, ...ranges } = before.ranges || {}, { [id]: amt, ...amts } = before.amts || {};
+  const newRange = neu ? neu.range : k === 1 ? range : null, newAmt = neu?.amt || c.amt; // Codex C5: a range only holds for the amount it was made for
+  const keep = (patch) => ({ ranges: { ...ranges, ...(patch.range ? { [id]: patch.range } : {}) }, amts: { ...amts, ...(patch.amt ? { [id]: patch.amt } : {}) } });
+  await savePrefs({ ...keep({ range: newRange, amt: newAmt }), book: renameInBook(before.book, m, body, day, { moved: !!neu }) });
+  closeSheet(true);
+  // A new name can be taken back: the old name, numbers, tip, time and saved foods return.
+  const undo = name === m.name ? null : async () => {
+    const back = { name: m.name, protein_g: +m.protein_g || 0, fiber_g: +m.fiber_g || 0, calories: Math.round(+m.calories || 0), tip: m.tip || "", ...(m.source ? { source: m.source } : {}), ...(c.at ? { at: new Date(m.created_at).toISOString() } : {}) };
+    for (const fl of ["carbs_g", "fat_g", "sugar_g"]) back[fl] = m[fl] ?? null;
+    await putMeal(m, back);
+    const book = { ...state.prefs.book };
+    for (const key of [bookKey(m.name), bookKey(name)]) if (before.book?.[key]) book[key] = before.book[key]; else delete book[key];
+    const now = state.prefs;
+    await savePrefs({ book, ranges: { ...now.ranges, [id]: range }, amts: { ...now.amts, [id]: amt } });
+    render();
+  };
+  toast(r.local ? "Saved on this phone. Syncs when you're online." : "Saved", r.local ? "cloud-off" : "check", { undo, undoneText: "Changed back" });
+  today();
+}
+
+// ---------- row 33: a meal renamed to a different food (look by Design; rules in rename-meal.md) ----------
+const rnRow = (id, icon, label, sub, tag = "") => `<button type="button" id="${id}">${ic(icon)}<span class="grow1">${label}<span class="sub">${sub}</span></span>${tag}${ic("chevron-right", "chev")}</button>`;
+const rnNum = (v, u) => (v == null ? "–" : `${Math.round(v)}${u}`);
+/** The question. It decides nothing itself: same food, or old and new numbers side by side first. */
+function askRename(panel, c, err = "") {
+  c.view = "ask";
+  const a = state.me.access || {}, left = a.freeChecksLeft || 0;
+  const off = c.noAi || (!state.prefs.aiOk && state.prefs.aiVer != null); // said no now, or turned AI off in You
+  const mode = !a.allowed ? "free" : off ? "off" : "ai";
+  const ai = mode === "free" ? rnRow("rn-ai", "sparkle", "Different food, AI estimate", "Compare it before you decide", `<span class="pro-word">Pro</span>`)
+    : rnRow("rn-ai", "sparkle", "Different food, estimate again", a.subscribed || c.seen[c.text]?.est ? "Compare a new AI estimate first" : left === 1 ? "Uses your last free AI check" : `Uses 1 of your ${left} free AI checks`);
+  const find = rnRow("rn-find", "search", "Different food, search foods", mode === "free" ? "Free. Compare its numbers first" : "Compare its numbers first");
+  sheetView(panel, `<h1>Is this a different food?</h1>
+    <p class="muted rn-names">You changed ${esc(c.m.name)} to <b>${esc(c.name)}</b>.</p>
+    <div class="list rn-pick">${mode === "ai" ? ai : find}${mode === "free" ? ai : ""}${rnRow("rn-same", "pencil", "Same food, new name", "The numbers stay as they are")}</div>
+    <p class="err" id="rn-err" role="alert"></p>`, "Back", () => { c.view = "edit"; editMeal(c.m, { ...c.draft, panel }); });
+  panel.querySelector("#rn-err").textContent = err;
+  panel.querySelector("#rn-ai")?.addEventListener("click", () => { select(); if (mode === "free") { closeSheet(true); setTimeout(() => showPaywall(false, 2, limitWhy("/meals")), 300); } else renameEstimate(panel, c); });
+  panel.querySelector("#rn-find")?.addEventListener("click", () => { select(); renameSearch(panel, c); });
+  panel.querySelector("#rn-same").onclick = guard(() => finishRename(panel, c));
+}
+async function finishRename(panel, c, neu) {
+  try { await saveEdit(c, neu); } catch (e) { const p = panel.querySelector("#rn-err"); if (p) { p.textContent = e.message; p.scrollIntoView({ block: "nearest" }); } }
+}
+function renameSearch(panel, c, q = c.name) {
+  c.view = "search";
+  const pick = { panel, q, back: () => askRename(panel, c), use: (food, amt) => compareRename(panel, c, {
+    nums: { protein_g: food.protein_g, fiber_g: food.fiber_g, calories: Math.round(food.calories), carbs_g: food.carbs_g ?? null, fat_g: food.fat_g ?? null, sugar_g: food.sugar_g ?? null }, source: "search", amt }) };
+  foodSearch(pick);
+}
+/** The same request as "Describe a meal": the new name and the amount if known, nothing else. Nothing is logged by it. */
+async function renameEstimate(panel, c) {
+  if (!aiAllowed()) {
+    let search = false;
+    const ok = await aiConsent(() => { search = true; });
+    await new Promise((r) => setTimeout(r, 300)); // the AI question's sheet has left
+    if (!state.uid || !$("#sheet").hidden) return;
+    panel = openSheet("<h1>Is this a different food?</h1>", "Back");
+    if (!ok) { c.noAi = true; return search ? renameSearch(panel, c) : askRename(panel, c); }
+  }
+  const had = (c.seen[c.text] ||= { cid: crypto.randomUUID?.() || `r-${Date.now()}-${Math.random().toString(36).slice(2)}` }), uid = state.uid, run = (c.run = {});
+  const here = () => c.run === run && c.view === "wait" && panel.isConnected && state.uid === uid;
+  const show = (e) => compareRename(panel, c, e);
+  if (had.est) return show(had.est);
+  c.view = "wait";
+  const sk = `<div class="card idea reading-block" aria-hidden="true"><span class="sk"></span><span class="sk"></span><span class="sk short"></span></div>`;
+  sheetView(panel, `<h1>Old and new numbers</h1><p class="muted" role="status">${ic("sparkle", "sm")} Estimating ${esc(c.name)}…</p>${sk}${sk}`, "Back", () => askRename(panel, c));
+  try {
+    const e = await api("/meals", { quietPro: true, body: { day: c.m.day || state.day, text: c.text, preview: true, client_id: had.cid } });
+    const lo = Math.round(e.protein_low), hi = Math.round(e.protein_high);
+    // The estimate has no carbs, fat or sugar, so the old food's are cleared, not kept.
+    had.est = { nums: { protein_g: e.protein_g, fiber_g: e.fiber_g, calories: Math.round(e.calories), carbs_g: null, fat_g: null, sugar_g: null }, source: "text", tip: String(e.tip || "").slice(0, 400), range: hi > lo ? [lo, hi] : null };
+    if (!state.me.access?.subscribed) api("/me").then((me) => { if (state.uid === uid) state.me = me; }).catch(() => {});
+    if (here()) show(had.est);
+  } catch (e) {
+    if (e.status === 402) { const me = await api("/me").catch(() => null); if (me && state.uid === uid) state.me = me; }
+    if (e.code === "ai_consent") c.noAi = true;
+    if (here()) askRename(panel, c, e.offline ? "You're offline. A new estimate needs the internet. Your new name is still here." : e.status === 402 ? "AI estimates are part of Pro. Searching foods stays free." : e.status === 422 ? "That name doesn't look like food, so there is no estimate." : e.message);
+  }
+}
+/** Old and new, side by side. The new name is saved either way. */
+function compareRename(panel, c, neu) {
+  c.view = "compare";
+  const ai = neu.source === "text", amt = neu.amt || c.amt, amount = amt ? amountText(amt.unit, amt.amount) : "";
+  const rows = [["protein_g", "Protein", " g"], ["fiber_g", "Fiber", " g"], ["calories", "Calories", ""], ["carbs_g", "Carbs", " g"], ["fat_g", "Fat", " g"], ["sugar_g", "Sugar", " g"]].filter(([f]) => c.old[f] != null || neu.nums[f] != null);
+  sheetView(panel, `<h1>Old and new numbers</h1>
+    <div class="card rn-card"><table class="rn-table"><thead><tr><td></td><th scope="col"><small>Old</small><span>${esc(c.m.name)}</span></th><th scope="col" class="new"><small>New</small><span>${esc(c.name)}</span></th></tr></thead>
+    <tbody>${rows.map(([f, t, u], i) => `<tr${i < 3 ? ' class="main"' : ""}><th scope="row">${t}</th><td>${rnNum(c.old[f], u)}</td><td class="new">${rnNum(neu.nums[f], u)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="small muted">${ai ? `${ic("sparkle", "sm")} AI estimate${amount ? ` for ${esc(amount)}` : ""}. It can be off.` : `From USDA FoodData Central${amount ? `, for ${esc(amount)}` : ""}.`} The new name is kept either way.</p>
+    <p class="err" id="rn-err" role="alert"></p>
+    <div class="actions"><button type="button" class="big" id="rn-new">Use new numbers</button><button type="button" class="ghost" id="rn-old">Keep old numbers</button></div>`, "Back", () => askRename(panel, c));
+  panel.querySelector("#rn-new").onclick = guard(() => finishRename(panel, c, neu));
+  panel.querySelector("#rn-old").onclick = guard(() => finishRename(panel, c));
 }
 
 async function ideas() {
@@ -3804,10 +3939,6 @@ function awake(on) {
   if (on === keptAwake || !P.KeepAwake) return;
   keptAwake = on;
   Promise.resolve().then(() => (on ? P.KeepAwake.keepAwake() : P.KeepAwake.allowSleep())).catch(() => {});
-}
-async function dropRange(id) {
-  const all = Object.entries(state.prefs.ranges || {}).filter(([k]) => k !== String(id));
-  await savePrefs({ ranges: Object.fromEntries(all) });
 }
 async function saveRange(id, r) {
   const all = Object.entries(state.prefs.ranges || {}).filter(([k]) => k !== String(id)).slice(-59);

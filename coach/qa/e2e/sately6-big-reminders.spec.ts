@@ -111,5 +111,6 @@ test("24 days without a shot: Today does not call it shot day, and points to the
   await expect(page.locator("#screen")).not.toContainText(/it's shot day|log it when it's done/i);
   await expect(page.locator("#screen")).toContainText(/prescriber|doctor|pharmacist/i);
   await expect(page.locator("#screen"), "nothing beside it reads as a go-ahead").not.toContainText(/log it today|next: /i);
+  await expect(page.locator("#screen .week"), "a week that ended long ago is not drawn as if it were running").toHaveCount(0);
   await expect(page.locator("#shot")).toBeVisible();
 });

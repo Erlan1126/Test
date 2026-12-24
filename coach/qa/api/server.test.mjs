@@ -118,6 +118,19 @@ test("logging round trip: meals, logs, edits, totals, summary", async () => {
   assert.equal(me.data.goalWeight, 170); assert.equal(me.data.shots[0].day, DAY);
 });
 
+test("a meal renamed to a different food takes a new tip and source; today's app leaves both alone", async () => {
+  const u = await user();
+  const m = await call("/meals", { token: u.token, body: { day: DAY, quick: { name: "Chocolate", protein_g: 3, fiber_g: 1, calories: 235, tip: "Old tip" }, source: "text" } });
+  const put = async (extra) => { const r = await call(`/meals/${m.data.id}`, { method: "PUT", token: u.token, body: { name: "Broccoli", protein_g: 4, fiber_g: 5, calories: 55, ...extra } }); if (r.status !== 200) return r.status; const x = (await call(`/day?day=${DAY}`, { token: u.token })).data.meals[0]; return [x.tip, x.source]; };
+  assert.deepEqual(await put({}), ["Old tip", "text"], "no new fields: both stay");
+  assert.deepEqual(await put({ tip: "Alone" }), ["Old tip", "text"], "a tip needs its source");
+  assert.deepEqual(await put({ tip: "New tip", source: "text" }), ["New tip", "text"]);
+  assert.deepEqual(await put({ tip: "New tip", source: "search" }), ["", "search"], "only an AI estimate has a tip");
+  assert.deepEqual(await put({ source: "text" }), ["", "text"], "a new estimate without a tip clears the old one");
+  assert.equal(await put({ source: "made-up" }), 400);
+  assert.equal(await put({ tip: "x".repeat(401), source: "text" }), 400);
+});
+
 test("not food: refused with 422 and no free check used", async () => {
   const u = await user();
   const r = await call("/meals", { token: u.token, body: { day: DAY, text: "my left shoe" } });

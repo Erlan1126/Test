@@ -116,6 +116,7 @@
     if (route === "/meals" && method === "POST") {
       useCheck(); await wait(1600);
       const m = b.image ? { ...PHOTO } : { name: (b.text || "Your meal").replace(/^./, (c) => c.toUpperCase()).slice(0, 60), protein_g: 21, fiber_g: 4, calories: 380, tip: "Solid protein. Add a vegetable for fiber.", gentle: !/fried|fries|burger|pizza/i.test(b.text || ""), gentle_note: /fried|fries|burger|pizza/i.test(b.text || "") ? "Fried and rich, which can bring on nausea on these medicines. Try it grilled, or half now and half later." : "" };
+      if (b.preview) return { preview: true, source: "text", gentle: true, gentle_note: "", ...m, sources: [SRC.glp1] };
       const meal = { id: nid(), day: b.day, gentle: true, gentle_note: "", ...m, sources: [SRC.glp1] }; db.meals.push(meal); return meal;
     }
     if (route.startsWith("/meals/")) {

@@ -2787,3 +2787,29 @@ html[data-big-type] .ai-tag{font-size:min(1em,20px)}
 .timerow small,.toggle small{text-wrap:balance}
 /* Android at night: the open calendar is one step lighter than the cards behind it. */
 @media (prefers-color-scheme:dark){html.android .dp-card{background:color-mix(in srgb,var(--surface) 88%,#fff)}}
+/* Row 33: renaming a meal to a different food */
+.rn-names{margin:0 0 var(--s4);text-wrap:pretty;overflow-wrap:break-word}
+.rn-names b{color:var(--ink);font-weight:600}
+.rn-pick>button{min-height:68px}
+@media (prefers-color-scheme:dark){.rn-pick{box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}}
+.rn-pick .sub{text-wrap:pretty}
+.rn-table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.rn-table :is(th,td){padding:10px 0;text-align:right;font-weight:400;font-size:var(--t-subhead);color:var(--ink-2);vertical-align:baseline}
+.rn-table :is(th,td):first-child{text-align:left;width:30%}
+.rn-table :is(th,td)+:is(th,td){padding-left:12px}
+.rn-table tbody tr>*{border-top:.5px solid var(--sep)}
+.rn-table thead :is(th,td){border:0}
+.rn-table thead th{padding-top:0;vertical-align:top;line-height:1.25}
+.rn-table thead small{display:block;font-size:var(--t-caption);color:var(--ink-2);margin-bottom:2px}
+.rn-table thead span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:break-word;color:var(--ink-2);font-weight:500}
+.rn-table thead .new span{color:var(--ink);font-weight:600}
+.rn-table .main>td{font:500 20px/1.2 var(--font-display)}
+.rn-table tbody .new{color:var(--ink);font-weight:600}
+html[data-big-type] .rn-table :is(th,td):first-child{width:auto}
+html[data-big-type] .rn-table tbody tr{display:grid;grid-template-columns:1fr 1fr}
+html[data-big-type] .rn-table tbody th{grid-column:1/-1;padding-bottom:0}
+html[data-big-type] .rn-table tbody td{border-top:0}
+html[data-big-type] .rn-table thead tr{display:grid;grid-template-columns:1fr 1fr}
+html[data-big-type] .rn-table thead td{display:none}
+html[data-big-type] .rn-table :is(thead th,tbody td){text-align:left;padding-left:0;padding-right:8px}
+html[data-big-type] .rn-table .main>td{font-size:34px}

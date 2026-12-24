@@ -714,6 +714,66 @@ export function usuals(book = {}, limit = 8) {
     .sort((a, b) => (b.fav - a.fav) || (a.fav && b.fav ? b.n - a.n : 0) || b.last - a.last)
     .slice(0, limit);
 }
+/**
+ * A meal got another name (row 33). The old name gives this log back, as if it had not been logged. A saved food that
+ * already has the new name keeps its own numbers and its pin: it only counts one more log. `moved`: the numbers are
+ * new too, so the old food's pin stays with the old food.
+ */
+export function renameInBook(book = {}, m, body, day, { moved = false, now = Date.now() } = {}) {
+  const from = bookKey(m?.name), to = bookKey(body?.name), pin = isStarred(book, m?.name);
+  if (from === to) return starMeal(remember(book, body, { now, pin }), body.name, pin);
+  const base = forgetMeal(book, m, day), there = base[to];
+  if (there) return { ...base, [to]: { ...there, n: (there.n || 0) + 1, last: now } };
+  const fav = pin && !moved;
+  return starMeal(remember(base, body, { now, pin: fav }), body.name, fav);
+}
+// Foods one letter apart, or close to it, that are not each other. A typing slip is only a slip when at most one of
+// the two words is a food by itself ("brocoli"), never when both are ("butter" to "batter").
+const REAL_FOODS = new Set(("almond apple apricot bacon bagel banana barley basil batter beans beef beets berry biscuit bread broccoli broth brownie burger burrito butter cabbage candy carrot cashew celery cereal cheese cherry chicken chili chips chocolate clams cocoa coconut coffee cookie couscous crab cracker cream crepe cucumber curry custard dates donut dough dumpling eggplant falafel fennel fries fruit garlic ginger granola grape gravy guava halibut hazelnut honey hummus juice kefir lamb latte lemon lemonade lentil lettuce liver lobster macaroni mango maple melon milk mints mousse muffin mushroom mussel mustard noodle oatmeal olive omelet onion orange oyster pancake papaya pasta paste pastry peach peanut pecan pepper perch pickle pizza plantain popcorn pork porridge potato prawn pretzel prune pudding pumpkin quiche quinoa radish raisin ravioli relish ricotta salad salami salmon salsa sandwich sauce sausage scallop scone shake shrimp smoothie soda sorbet soup spinach squash steak stew sugar sushi syrup tacos tartar tempeh toast tofu tomato tortilla trout turkey turnip vanilla veal venison waffle walnut water whey white brown wheat yogurt").split(" "));
+const SMALL_WORDS = new Set("a an the of and or with in on my some".split(" "));
+const nameWords = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/['’]s\b/g, "").match(/[\p{L}\p{N}]+/gu) || [];
+const singles = (w) => [w, ...(w.length > 3 ? [w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ies$/, "y")] : [])];
+const sameWord = (a, b) => a === b || singles(a).some((x) => singles(b).includes(x));
+/** One slip of the finger apart: a letter missing, extra, wrong, or two swapped. */
+function oneSlip(a, b) {
+  if (Math.min(a.length, b.length) < 5 || a[0] !== b[0] || /\d/.test(a + b)) return false;
+  if ([a, b].every((w) => singles(w).some((x) => REAL_FOODS.has(x)))) return false;
+  if (a.length > b.length) [a, b] = [b, a];
+  if (b.length - a.length > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+/**
+ * Row 33: is the new name still the same food, so Edit meal can save it without a question? Yes for capitals, spaces,
+ * plurals, word order, a typing slip, or one more detail after "with" on a dish ("Turkey wrap" to "Turkey wrap with
+ * cheese"). Anything else is a maybe, and a maybe is asked. Decided on the phone, never by the AI.
+ */
+export function sameDish(was, now) {
+  if (bookKey(was) === bookKey(now)) return true;
+  const words = (t) => nameWords(t).filter((w) => !SMALL_WORDS.has(w));
+  const a = words(was), all = nameWords(now), b = words(now);
+  if (!a.length || !b.length) return false;
+  const matches = (list) => {
+    const left = [...list];
+    for (const w of a) { let i = left.findIndex((x) => sameWord(w, x)); if (i < 0) i = left.findIndex((x) => oneSlip(w, x)); if (i < 0) return false; left.splice(i, 1); }
+    return !left.length;
+  };
+  if (a.length === b.length) return matches(b);
+  const at = all.lastIndexOf("with"), extra = at > 0 ? words(all.slice(at + 1).join(" ")) : [];
+  return a.length > 1 && extra.length === 1 && matches(words(all.slice(0, at).join(" ")));
+}
+/** Changes to a saved meal still waiting on the phone are shown on the day, over what the server last said. */
+export function withEdits(meals, outbox, day) {
+  const mine = (outbox || []).filter((i) => i.method === "PUT" && i.day === day);
+  return mine.length ? meals.map((m) => { const e = mine.find((i) => i.path === `/meals/${m.id}`); if (!e) return m; const { at, ...b } = e.body; return { ...m, ...b, ...(at ? { created_at: at } : {}) }; }) : meals;
+}
+/** "1 cup", "2 servings", "240 g". */
+export function amountText(unit, amount) {
+  const u = AMOUNT_UNITS[unit], n = Math.round(+amount * 100) / 100;
+  if (!u || !(n > 0)) return "";
+  return `${n} ${unit === "serving" || unit === "cup" ? (n > 1 ? `${unit}s` : unit) : u.label}`;
+}
 export const isStarred = (book = {}, name) => !!book[bookKey(name)]?.fav;
 
 // Open Food Facts names arrive raw: ALL-CAPS brands, the brand repeated inside the product name, odd spacing.
