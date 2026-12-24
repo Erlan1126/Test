@@ -208,6 +208,8 @@ function swingGen(R, toX) {
     const gap = (th.water ? 6 : 3) + r() * (th.water ? 10 : 7) + (r() < 0.12 ? 8 : 0), w = 9 + r() * 10, x0 = R.genX + gap, x1 = x0 + w;
     let maxH = 60; for (const a of R.anchors) if (a.final && a.x > x0 - 26 && a.x < x1 + 26) maxH = Math.min(maxH, a.y - 30); else if (a.x > x0 - 5 && a.x < x1 + 5) maxH = Math.min(maxH, a.y - 14);
     if (x0 < 45) maxH = Math.min(maxH, 15);   // the opening swing always has room
+    // Stages 31 to 50: the wall after a lantern stays at least 17 m below it, so a late or low swing has room (most falls there were one tall building after a short one).
+    if (R.stageInfo && !R.stageInfo.daily && R.stageInfo.n > 30 && R.stageInfo.n <= 50) for (const a of R.anchors) if (!a.final && !a.tree && a.type !== "gold" && a.x > x0 - 16 && a.x < x0 + 5) maxH = Math.min(maxH, a.y - 17);
     // The first swing off a long roof starts low and slow, so what stands under it stays well below the arc (nine of the ten worst walls in the game were here).
     { const off = roofPlan(R).find(q => q.built && x0 >= q.x1 && x0 < q.x1 + 26); if (off) maxH = Math.min(maxH, Math.max(7, off.h - 11)); }
     const tall = (th.low ? 9 : 14) + r() * (th.low ? 12 : 26) + hard * 8;
