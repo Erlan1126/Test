@@ -447,9 +447,9 @@ function runnerUpdate(dt) {
     if (comet) { R.teth = null; R.vx += (32 - R.vx) * Math.min(1, h * 3); R.vy = (34 - R.py) * 2; R.px += R.vx * h; R.py += R.vy * h; continue; }
     R.vy -= SWING.G * (R.mod === "moon" ? 0.72 : 1) * h;
     // Two swings always carry far enough: the last one home, and the one onto a long roof. After letting go she drifts just enough to get there.
-    if (!R.teth && !R.roof && R.stageInfo && !R.stageInfo.daily && R.lastLet && R.vx > 0) {
+    if (!R.teth && !R.roof && R.stageInfo && !R.stageInfo.daily && R.lastLet && (R.vx > 0 || R.lastLet.final)) {
       const home = R.lastLet.final, run = home ? null : (R.roofRuns || []).find(q => q.x0 != null && R.px < q.x0 && R.lastLet.x > q.x0 - 14 && R.lastLet.x < q.x0), tx = home ? R.stageLen + 1 : run ? run.x0 + 1 : 0, ty = home ? 4 : run ? run.h : 0;
-      if (tx > R.px && R.py > ty) { const G = SWING.G, tf = (R.vy + Math.sqrt(R.vy * R.vy + 2 * G * (R.py - ty))) / G, need = tf > 0.05 ? (tx - R.px) / tf : 0; if (need > R.vx && need < R.vx + 14) R.vx += Math.min(need - R.vx, 60 * h); }
+      if (tx > R.px && R.py > ty) { const G = SWING.G, tf = (R.vy + Math.sqrt(R.vy * R.vy + 2 * G * (R.py - ty))) / G, need = tf > 0.05 ? (tx - R.px) / tf : 0; if (need > R.vx && (home || need < R.vx + 14)) R.vx += Math.min(need - R.vx, (home ? 120 : 60) * h); }
     }
     if (R.teth) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
@@ -491,7 +491,7 @@ function runnerUpdate(dt) {
         // Wall run: up the wall and over the top.
         // (The long roof of a roof run is the only way on there, so she runs all the way up to it.)
         // From stage 3 that only works close to the edge: lower than that she has fallen between the buildings.
-        if (fallEnds(R) && b.h - R.py > (b.run ? SWING.EDGE_RUN : SWING.EDGE) + (R.assist || 0) * 10) { R.px = b.x0 - 0.5; swingFall(R, WALL_WHY, b.x0); return; }
+        if (fallEnds(R) && !R.teth && b.h - R.py > (b.run ? SWING.EDGE_RUN : SWING.EDGE) + (R.assist || 0) * 10) { R.px = b.x0 - 0.5; swingFall(R, WALL_WHY, b.x0); return; }
         R.px = b.x0 - 0.35; R.vx = Math.max(3 * go, R.vx * 0.3); R.vy = Math.max(R.vy, b.run ? 20 : 15); if (b.run) { R.vx = 9; R.wallRun = 0.1; R.idle = 0; } R.teth = null; R.shake = 0.25; R.wallT = 0.4;
         if (!R.attract && !R.wallMsg && tipOnce("wall")) { R.wallMsg = true;  }
       }
