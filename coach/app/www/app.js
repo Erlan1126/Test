@@ -441,8 +441,9 @@ async function history(force) {
   if (!force && state.hist && Date.now() - state.histAt < 180000) return state.hist;
   const to = localDay(), from = addDays(to, -55);
   const r = await api(`/summary?from=${from}&to=${to}`);
-  state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
-  state.histAt = Date.now(); state.histLast = state.hist;
+  const h = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
+  if (uid !== state.uid) return h; // signed out while it loaded: another person's days are never kept
+  state.hist = h; state.histAt = Date.now(); state.histLast = h;
   // The phone keeps the first logged day it has seen, so You counts right offline too. It only ever moves earlier.
   const first = firstLoggedDay(state.hist.days);
   if (first && uid === state.uid && !(state.prefs.firstLog <= first)) savePrefs({ firstLog: first });
@@ -1350,7 +1351,7 @@ function pushWidget(snap) {
 }
 async function signOut(silent) {
   if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
-  state.token = null; state.me = null; state.hist = null; state.data = null; state.gen++;
+  state.token = null; state.me = null; state.hist = null; state.histLast = null; state.histAt = 0; state.data = null; state.gen++; // histLast too: the next person on this phone never sees these charts
   state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS }; state.chat = null; state.chatDraft = ""; state.tab = "today";
   await store.del("token"); await store.del("uid");
   try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] }); } catch {}
