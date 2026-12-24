@@ -2607,7 +2607,9 @@ html.card-sun .ring:has(.ring-legend):has(~.plan-line:not([data-phase=steady])){
 @media (max-height:700px){
   html:not(.kb-coach) #screen:has(.coach-pro) .coach-top .presence{width:48px;height:48px}
   html:not(.kb-coach) #screen:has(.coach-pro) .coach-top h1{margin-top:var(--s2)}
-  html:not(.kb-coach) #screen .coach-pro{margin-bottom:12px}}
+  html:not(.kb-coach) #screen .coach-pro{margin-bottom:12px;padding-block:8px}
+  /* its title takes two lines since Dec 24 (words no longer split), so the AI note moves up under the greeting */
+  html:not(.kb-coach) #screen:has(.coach-pro) .coach-top .ai-note{margin-top:4px}}
 
 /* 78. His Samsung photo (Dec 23), a 360 px wide screen: "Log shot" broke onto two lines, and the two tiles' words sat at
    different heights because only Strength has a bar under them. An overdue shot card no longer fills today as day 1. */
@@ -2972,3 +2974,27 @@ button.report-row{text-decoration:underline;text-underline-offset:2px;text-decor
 .report-why label input[type=radio]{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-width:22px;min-height:0;flex:none;margin:0;padding:0;border:1.5px solid var(--ink-2);border-radius:50%;background:none;box-shadow:none}
 .report-why label input[type=radio]:checked{border-color:var(--ink);background:radial-gradient(circle,var(--ink) 0 5px,transparent 5.6px)}
 .report-quote{max-height:180px;overflow-y:auto;padding:var(--s3);border-radius:14px;border:.5px solid var(--sep);font-size:var(--t-footnote);line-height:1.45;color:var(--ink);overflow-wrap:break-word}
+
+/* ---- 92. Account: name, email and password (row 23, Design's drawing of Dec 24) ---- */
+.acct-ok{display:flex;align-items:center;gap:7px;font-weight:600;color:var(--ink)}
+.acct-ok .i{width:18px;height:18px;flex:none;color:var(--accent)}
+.acct-you .sub{overflow-wrap:anywhere}
+.acct-you .val{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel form input[aria-invalid=true]{box-shadow:inset 0 0 0 1.5px var(--bad)!important}
+.panel form :is(#c-new,#c-now,#c-code,#c-pw)+.err{margin-top:6px}
+.panel #c-via{display:flex;align-items:center;justify-content:center;gap:10px}
+.panel #c-via .i{flex:none}
+#c-again:disabled{opacity:1;color:var(--ink-2);font-weight:400;font-variant-numeric:tabular-nums}
+.panel:has(.acct-you) h1+p{margin-bottom:12px}
+@media (prefers-color-scheme:light){.panel form .err{color:#B00012}}
+/* Keyboard up: the title moves up beside the X and the sentence steps aside, so the button and any red message stay in view. */
+html:is([data-kb],.kb-sheet) .panel:has(.acct-f) .lede{display:none}
+html:is([data-kb],.kb-sheet):not([data-big-type]) .panel:has(.acct-f) h1{margin:-60px 0 14px 52px;min-height:44px;display:flex;align-items:center;font-size:22px;line-height:1.1;position:relative;z-index:4}
+html:is([data-kb],.kb-sheet) .acct-f label{margin-top:8px}
+html:is([data-kb],.kb-sheet) .acct-f button.big{margin-top:12px}
+@media (max-height:480px){ /* Android shrinks the page itself */
+html .panel:has(.acct-f) .lede{display:none}
+html:not([data-big-type]) .panel:has(.acct-f) h1{margin:-60px 0 14px 52px;min-height:44px;display:flex;align-items:center;font-size:22px;line-height:1.1;position:relative;z-index:4}
+html .acct-f label{margin-top:8px}
+html .acct-f button.big{margin-top:12px}
+}

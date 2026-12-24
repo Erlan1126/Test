@@ -24,7 +24,7 @@ test("a shot taken two days ago is saved on that day, can be undone, changed and
   await expect(days.nth(4)).toBeChecked();
   await expect(sheet.getByRole("radio", { name: "Today", exact: true })).not.toBeChecked();
   await sheet.locator("#save").click();
-  await expect(page.locator("#toast")).toContainText(/Shot logged for \w+ \d+/);
+  await expect(page.locator("#toast")).toContainText(/Shot logged for \w+\s\d+/);
   await expect.poll(() => shotDays(page)).toEqual([local(2)]);
   await expect(page.locator("#shot-edit"), "today itself has no shot").toHaveCount(0);
 

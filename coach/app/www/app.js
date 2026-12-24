@@ -1294,29 +1294,34 @@ async function signInWith(company, body) {
 // Sign in with Google (row 40): only name, email and profile are asked for. Google keeps no session in the app afterwards,
 // so the next person on this phone picks their own account.
 let googleReady = null;
-async function googleSignIn() {
-  $("#err").textContent = "";
+const notFinished = (company) => Object.assign(new Error(`Sign in with ${company} didn't finish. Please try again.`), { plain: true });
+/** Opens the company's own sign-in sheet. Returns what our server checks, or null when the person closed it. */
+async function googleProof() {
   const { raw, hashed } = await oneTimeNonce();
   let res;
   try {
     await (googleReady ??= P.Google.initialize({ google: ANDROID ? { webClientId: CFG.googleWeb } : { iOSClientId: CFG.googleIos } }).catch((e) => { googleReady = null; throw e; }));
     res = (await P.Google.login({ provider: "google", options: { nonce: hashed } })).result;
     if (!res?.idToken) throw new Error("no token");
-  } catch (e) {
-    if (!/cancel/i.test(`${e?.code || ""} ${e?.message || ""}`) && $("#err")) $("#err").textContent = "Sign in with Google didn't finish. Please try again.";
-    return;
-  }
+  } catch (e) { if (/cancel/i.test(`${e?.code || ""} ${e?.message || ""}`)) return null; throw notFinished("Google"); }
   P.Google.logout({ provider: "google" })?.catch?.(() => {});
-  await signInWith("google", { identityToken: res.idToken, nonce: raw, ...(res.profile?.givenName ? { name: res.profile.givenName.slice(0, 60) } : {}) });
+  return { identityToken: res.idToken, nonce: raw, name: (res.profile?.givenName || "").slice(0, 60) };
 }
-async function appleSignIn() {
-  $("#err").textContent = "";
+async function appleProof() {
   const { raw, hashed } = await oneTimeNonce();
   let res;
   try { res = (await P.Apple.authorize({ clientId: "com.erlenco.sately", redirectURI: `${new URL(CFG.api).origin}/`, scopes: "email name", nonce: hashed })).response; }
-  catch (e) { if (!/cancel|1001/i.test(`${e?.code || ""} ${e?.message || ""}`)) $("#err").textContent = "Sign in with Apple didn't finish. Please try again."; return; }
-  await signInWith("apple", { identityToken: res.identityToken, nonce: raw, ...(res.givenName ? { name: res.givenName } : {}) });
+  catch (e) { if (/cancel|1001/i.test(`${e?.code || ""} ${e?.message || ""}`)) return null; throw notFinished("Apple"); }
+  return { identityToken: res.identityToken, nonce: raw, name: res.givenName || "" };
 }
+async function companySignIn(company, proof) {
+  $("#err").textContent = "";
+  let p;
+  try { p = await proof(); } catch (e) { if ($("#err")) $("#err").textContent = e.plain ? e.message : notFinished(company === "apple" ? "Apple" : "Google").message; return; }
+  if (p) await signInWith(company, { identityToken: p.identityToken, nonce: p.nonce, ...(p.name ? { name: p.name } : {}) });
+}
+const googleSignIn = () => companySignIn("google", googleProof);
+const appleSignIn = () => companySignIn("apple", appleProof);
 
 // ---------- setup: four short steps, then the plan and the paywall ----------
 const STATUS = [["on", "Taking it"], ["tapering", "Tapering"], ["stopped", "Stopped"]];
@@ -4553,17 +4558,25 @@ function aiSheet() {
   panel.querySelector("#share").onchange = async (e) => { select(); await savePrefs({ shareStats: e.target.checked }); crashReports(e.target.checked); toast(e.target.checked ? "Thanks. Usage stats are on." : "Usage stats are off."); };
   panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(); closeSheet(true); toast("Coach conversation cleared", "check"); });
 }
-function accountSheet() {
-  const me = state.me, a = me.access;
-  const panel = openSheet(`<h1>Account</h1><p class="muted">${esc(signedInAs(me.email))}</p>
+function accountSheet(done) {
+  const me = state.me, a = me.access, l = signInWays();
+  const ok = typeof done === "string" ? `<p class="acct-ok" role="status">${ic("check")}${esc(done)}</p>` : ""; // the You row calls this with its tap
+  const row = (id, icon, title, value, sub) => `<button id="${id}">${ic(icon)}<span class="grow1">${title}${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</span><span class="val">${esc(value)}</span>${ic("chevron-right", "chev")}</button>`;
+  const panel = openSheet(`<h1>Account</h1>${ok || (!l ? `<p class="muted">${esc(signedInAs(me.email))}</p>` : l.via ? `<p class="muted">You sign in with ${l.via}.</p>` : "")}
+    ${l ? `<div class="list acct-you">${row("c-name", "person", "Name", me.name || "Add")}
+      ${row("c-mail", "mail", "Email", l.email ? "Change" : "Add", !l.email ? "" : l.hidden ? "Hidden by Apple" : me.email)}
+      ${l.email ? row("c-pass", "lock", "Password", l.password === false ? "Add" : "Change") : ""}</div>` : ""}
     <div class="list">${native && CFG.rcKey && !a.subscribed ? `<button id="restore">${ic("refresh")}<span class="grow1">Restore purchase</span></button>` : ""}
       ${canRedeem() && !a.subscribed ? `<button id="redeem">${ic("sparkle")}<span class="grow1">Redeem a code</span></button>` : ""}
       ${CFG.rcKey && a.subscribed ? `<a href="${OS.subs}">${ic("sparkle")}<span class="grow1">Manage subscription</span>${ic("external", "chev")}</a>` : ""}
-      <button id="out">${ic("person")}<span class="grow1">Log out</span></button>
+      <button id="out">${ic(l ? "logout" : "person")}<span class="grow1">Log out</span></button>
       <button id="delete" class="bad">${ic("x")}<span class="grow1">Delete account</span></button></div>`, "Close", { bar: true });
   panel.querySelector("#restore")?.addEventListener("click", restore);
   panel.querySelector("#redeem")?.addEventListener("click", redeem);
   panel.querySelector("#out").onclick = () => { closeSheet(true); signOut(false); };
+  panel.querySelector("#c-name")?.addEventListener("click", nameSheet);
+  panel.querySelector("#c-mail")?.addEventListener("click", () => emailSheet());
+  panel.querySelector("#c-pass")?.addEventListener("click", () => (l.password === false ? addPasswordSheet() : passwordSheet()));
   panel.querySelector("#delete").onclick = () => {
     const p2 = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
       ${a.subscribed ? `<p class="small"><b>Your ${OS.store} subscription is separate.</b> Cancel it ${OS.cancel}, so you aren't charged again.</p>` : ""}
@@ -4572,6 +4585,141 @@ function accountSheet() {
       try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of [...ACCOUNT_KEYS, "days", "lastOpen"]) await store.del(K(k)); state.outbox = []; closeSheet(true); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }
     });
   };
+}
+// ---------- Account: name, email and password (row 23, Dec 24). Rules and words: Platform's rules.md. ----------
+/** How this person gets in, from /me. A server that doesn't send it can't change these yet, so the rows stay away (null).
+ *  password: true, false, or null when the server can't tell. proof: the company whose sign-in sheet this phone can open. */
+function signInWays() {
+  const m = state.me, l = m?.signIn;
+  if (!l) return null;
+  const proof = l.apple && P.Apple ? "apple" : l.google && P.Google ? "google" : "";
+  return { ...l, via: l.apple ? "Apple" : l.google ? "Google" : "", proof, hidden: /@privaterelay\.appleid\.com$/i.test(m.email || "") };
+}
+/** One small form: the button says what it is doing, the error sits under its own field, nothing typed is lost. */
+const ACCT_FIELD = { wrong_password: "#c-now", same_email: "#c-new", code_invalid: "#c-code", reset_invalid: "#c-code" };
+const badField = (message, field) => Object.assign(new Error(message), { field });
+function acctForm(html, busy, send) {
+  const panel = openSheet(html, "Close", { bar: true }), q = (x) => panel.querySelector(x), err = q(".err"), home = document.createComment("");
+  err.before(home);
+  // Keyboard up: the button and any red message stay above it. If both can't fit (largest text), the field you type in wins.
+  const keep = () => setTimeout(() => {
+    const f = document.activeElement; if (!panel.isConnected || !panel.contains(f) || !f.matches("input")) return;
+    const b = [...panel.querySelectorAll("form button.big")].find((x) => x.offsetHeight), top = Math.min(f.getBoundingClientRect().top, err.textContent ? err.getBoundingClientRect().top : Infinity) - 32;
+    (b.getBoundingClientRect().bottom - top <= panel.clientHeight - 64 ? b : err.textContent && err.previousElementSibling === f ? err : f).scrollIntoView({ block: "nearest" });
+  }, 420);
+  panel.addEventListener("focusin", keep);
+  const run = (proof) => guard(async (e) => {
+    e?.preventDefault?.();
+    const b = proof ? q("#c-via") : q("#c-go"), was = b.innerHTML;
+    err.textContent = ""; home.after(err);
+    panel.querySelectorAll("[aria-invalid]").forEach((x) => { x.removeAttribute("aria-invalid"); x.removeAttribute("aria-errormessage"); });
+    b.textContent = busy;
+    try { await send(q, proof); }
+    catch (x) {
+      if (x.gone || !home.isConnected) return; // logged out, or another sheet took this one's place
+      const f = q(x.field || ACCT_FIELD[x.code] || "#none");
+      if (f) { f.after(err); f.setAttribute("aria-invalid", "true"); f.setAttribute("aria-errormessage", "c-err"); f.focus({ preventScroll: true }); }
+      err.textContent = x.message; err.scrollIntoView({ block: "nearest" }); keep();
+    } finally { if (b.isConnected) b.innerHTML = was; }
+  });
+  q("form").onsubmit = run(false);
+  if (q("#c-via")) q("#c-via").onclick = run(true);
+  return q;
+}
+const ERR = `<p class="err" id="c-err" role="alert"></p>`, goButton = (label) => `<button class="big" id="c-go">${label}</button>`;
+const codeField = `<label for="c-code">Code</label><input id="c-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" required>`;
+const newPassword = `<label for="c-pw">New password</label><input id="c-pw" type="password" autocomplete="new-password" minlength="8" maxlength="200" required aria-describedby="c-help"><p class="small muted" id="c-help">At least 8 characters.</p>`;
+const readCode = (q) => { const code = q("#c-code").value.replace(/\D/g, ""); if (code.length !== 6) throw badField("Enter the 6-digit code from the email.", "#c-code"); return code; };
+const readPassword = (q) => { if (q("#c-pw").value.length < 8) throw badField("Password needs at least 8 characters.", "#c-pw"); return q("#c-pw").value; };
+/** The change is on the server. The phone knows it at once, also if the next answer doesn't come. */
+async function acctDone(message, changed = {}) {
+  state.me = { ...state.me, ...changed };
+  if (state.uid) await store.put(K("me"), state.me);
+  await loadMe().catch(() => {});
+  if (!state.me) return;
+  render(); accountSheet(message); notify("SUCCESS");
+}
+/** "Send a new code" wakes up after 60 seconds. */
+function resendLater(b, again) {
+  const until = Date.now() + 60000;
+  const tick = () => { if (!b.isConnected) return; const n = Math.ceil((until - Date.now()) / 1000); b.disabled = n > 0; b.textContent = n > 0 ? `Send a new code in ${n} s` : "Send a new code"; if (n > 0) setTimeout(tick, 1000); };
+  tick(); b.onclick = again;
+}
+function nameSheet() {
+  acctForm(`<h1>Your name</h1><p class="lede">Used in your greeting and by your AI coach.</p>
+    <form class="acct-f" novalidate><label for="c-n">First name</label><input id="c-n" autocomplete="given-name" autocapitalize="words" maxlength="60" value="${esc(state.me.name || "")}">${ERR}${goButton("Save")}</form>`, "Saving…", async (q) => {
+    const name = q("#c-n").value.trim(), me = await api("/me"); // the newest goals, so a change made on another phone isn't undone
+    await api("/me", { method: "PUT", body: { name, medication: me.medication || "", proteinGoal: me.proteinGoal, fiberGoal: me.fiberGoal, waterGoal: me.waterGoal } });
+    await acctDone("Name saved", { name });
+  });
+}
+function emailSheet(email = "") {
+  const l = signInWays(), pw = l.password !== false, via = l.proof && l.password !== true, company = l.proof === "apple" ? "Apple" : "Google";
+  if (!pw && !via) { // Apple only, on a phone that can't open Apple's sheet
+    openSheet(`<h1>${l.email ? "Change your email" : "Add your email"}</h1><p>${l.email ? "Add a password first. Then you can change your email here." : `You can do this on your iPhone, where you sign in with ${l.via}.`}</p>`, "Close", { bar: true });
+    return;
+  }
+  const q = acctForm(`<h1>${l.email ? "Change your email" : "Add your email"}</h1><p class="lede">${!l.email ? `${l.via} didn't share an address with us.` : l.hidden ? "Your address is hidden by Apple now." : `You use ${esc(state.me.email)} now.`} Your other devices will be logged out.</p>
+    <form class="acct-f" novalidate><label for="c-new">${l.email ? "New email" : "Email"}</label><input id="c-new" type="email" autocomplete="email" inputmode="email" autocapitalize="off" value="${esc(email)}" required>
+    ${pw ? `<label for="c-now">Your password</label><input id="c-now" type="password" autocomplete="current-password" required>` : ""}
+    ${ERR}${pw ? goButton("Send code") : `<p class="small muted">${company} confirms it's you. Then we send a code to this email.</p>`}
+    ${via ? `${pw ? `<p class="or center small muted"><span>or, without a password</span></p>` : ""}<button type="button" class="big ${l.proof}" id="c-via">${l.proof === "apple" ? ic("apple") : `<svg class="g" aria-hidden="true"><use href="#i-google"/></svg>`}Continue with ${company}</button>` : ""}
+    ${pw ? `<p class="center"><button type="button" class="link" id="c-forgot">Forgot password?</button></p>` : ""}</form>`, "Sending…", async (q, byCompany) => {
+    const em = q("#c-new").value.trim();
+    if (!/.+@.+\..+/.test(em)) throw badField("Enter a valid email.", "#c-new");
+    let proof;
+    if (byCompany || !pw) { const p = await (l.proof === "apple" ? appleProof() : googleProof()); if (!p) return; proof = { [l.proof]: { identityToken: p.identityToken, nonce: p.nonce } }; }
+    else { if (!q("#c-now").value) throw badField("Enter your password.", "#c-now"); proof = { password: q("#c-now").value }; }
+    await api("/account/email", { body: { email: em, ...proof } }).catch((e) => { throw e.offline ? new Error("No connection. Nothing was changed. Check your internet and try again.") : e; });
+    emailCode(em);
+  });
+  q("#c-forgot")?.addEventListener("click", () => resetPassword(l.hidden || !l.email ? "" : state.me.email));
+}
+function emailCode(em) {
+  const q = acctForm(`<h1>Check your new inbox</h1><p class="lede">If ${esc(em)} can be used, a <span class="nb">6-digit</span> code is there. Your email changes once you enter it here.</p>
+    <form class="acct-f" novalidate>${codeField}${ERR}${goButton("Change email")}<p class="center"><button type="button" class="link" id="c-again"></button></p></form>`, "Checking…", async (q) => {
+    const code = readCode(q); let r;
+    try { r = await api("/account/email/confirm", { body: { code } }); }
+    catch (e) {
+      // The connection can drop after the server has made the change: ask before saying that it failed.
+      const me = e.offline || e.code === "code_invalid" ? await api("/me").catch(() => null) : null;
+      if (me?.email?.toLowerCase() !== em.toLowerCase()) throw e;
+    }
+    await acctDone("Email changed", { email: r?.email || em });
+  });
+  resendLater(q("#c-again"), () => emailSheet(em));
+}
+function passwordSheet() {
+  const unsure = signInWays().password === null;
+  const q = acctForm(`<h1>Change your password</h1><p class="lede">You stay logged in here. Your other devices will be logged out.</p>
+    <form class="acct-f" novalidate><label for="c-now">Current password</label><input id="c-now" type="password" autocomplete="current-password" required>${newPassword}${ERR}${goButton("Change password")}
+    <p class="center"><button type="button" class="link" id="c-forgot">${unsure ? "No password yet, or forgot it?" : "Forgot password?"}</button></p></form>`, "Saving…", async (q) => {
+    if (!q("#c-now").value) throw badField("Enter your current password.", "#c-now");
+    await api("/account/password", { body: { current: q("#c-now").value, password: readPassword(q) } })
+      .catch((e) => { throw e.offline ? new Error("No connection. Try again. If it then says your current password is wrong, the new one is already saved.") : e; }); // it may have gone through before the connection dropped
+    await acctDone("Password changed");
+  });
+  q("#c-forgot").onclick = () => (unsure ? addPasswordSheet() : resetPassword(state.me.email));
+}
+// Adding a password uses the reset code we already have, sent to the account's own address.
+function addPasswordSheet() {
+  const l = signInWays();
+  acctForm(`<h1>Add a password</h1><p class="lede">Then you can also log in without ${l.via}, for example on another phone. ${l.via} keeps working.</p>
+    <form class="acct-f" novalidate><p>We'll send a <span class="nb">6-digit</span> code to ${l.hidden ? "your hidden Apple address" : esc(state.me.email)}.</p>${ERR}${goButton("Send code")}</form>`, "Sending…", async () => {
+    await api("/auth/reset-request", { body: { email: state.me.email } }).catch((e) => { throw e.status === 429 ? new Error("Too many tries. Please wait a bit and try again.") : e; });
+    addPasswordCode();
+  });
+}
+function addPasswordCode() {
+  const l = signInWays(), email = state.me.email;
+  const q = acctForm(`<h1>Check your email</h1><p class="lede">We sent a <span class="nb">6-digit</span> code to ${l.hidden ? "your hidden Apple address" : esc(email)}. Your other devices will be logged out.</p>
+    <form class="acct-f" novalidate>${codeField}${newPassword}${ERR}${goButton("Add password")}<p class="center"><button type="button" class="link" id="c-again"></button></p></form>`, "Saving…", async (q) => {
+    const r = await api("/auth/reset", { body: { email, code: readCode(q), password: readPassword(q) } })
+      .catch((e) => { throw e.code === "reset_invalid" ? badField("That code is wrong or too old. Check the newest email, or send a new code.", "#c-code") : e; });
+    state.token = r.token; await store.set("token", r.token); // a reset ends every login, this phone's too, and gives it a new one
+    await acctDone("Password added", { signIn: { ...state.me.signIn, password: true } });
+  });
+  resendLater(q("#c-again"), addPasswordSheet);
 }
 function helpSheet() {
   const panel = openSheet(`<h1>Help and feedback</h1><div class="list">

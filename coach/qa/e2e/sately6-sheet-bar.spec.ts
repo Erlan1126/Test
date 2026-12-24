@@ -62,6 +62,9 @@ test("Your plan: the X and the Save tick are both circles, and the bar hides wha
   await page.evaluate(() => { document.querySelector("#sheet .panel")!.scrollTop = 120; });
   await expect(page.locator("#sheet .panel")).toHaveClass(/scrolled/);
   await expect.poll(() => page.locator("#sheet .sheet-bar").evaluate((e) => getComputedStyle(e, "::before").opacity)).toBe("1");
-  // The bar and the sheet are one tone: no paler band behind the buttons.
-  await expect.poll(() => page.evaluate(() => { const c = document.createElement("i"); c.style.color = "var(--surface)"; document.body.append(c); const want = getComputedStyle(c).color; c.remove(); return getComputedStyle(document.querySelector("#sheet .panel")!).backgroundColor === want; })).toBe(true);
+  // Row 42 (his Dec 24 pick): the sheet stays glass when scrolled, and the strip behind the buttons is solid, so no words show through it.
+  const alpha = (c: string) => { const m = /\/\s*([\d.]+)\)|rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? Number(m[1] ?? m[2]) : 1; };
+  await expect.poll(async () => alpha(await page.locator("#sheet .panel").evaluate((e) => getComputedStyle(e).backgroundColor))).toBeCloseTo(0.85, 1);
+  const strip = await page.locator("#sheet .sheet-bar").evaluate((e) => { const i = document.createElement("i"); i.style.color = "var(--strip)"; e.append(i); const c = getComputedStyle(i).color; i.remove(); return c; });
+  expect(alpha(strip)).toBe(1);
 });
