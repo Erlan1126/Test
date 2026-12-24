@@ -82,6 +82,8 @@ workflows:
         script: bash scripts/require-qa-gate.sh
       - name: The iPhone keyboard, tabs and sheets check must have passed on this commit (free runner)
         script: bash scripts/require-qa-gate.sh "Sately iPhone keyboard and sheets check" 10
+      - name: The pages the app links to must be live under its name
+        script: bash scripts/check-links.sh
       - name: Install and copy the screens into the iPhone project
         script: |
           npm ci
@@ -142,6 +144,8 @@ workflows:
         script: bash scripts/require-qa-gate.sh
       - name: The Android emulator check must have passed on this commit (free runner)
         script: bash scripts/require-qa-gate.sh "Sately Android emulator check"
+      - name: The pages the app links to must be live under its name
+        script: bash scripts/check-links.sh
       - name: Install, test and copy the screens into the Android project
         script: |
           npm ci

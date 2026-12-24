@@ -1063,7 +1063,7 @@ function welcome() {
   screen.innerHTML = `<section class="hero">
     <div class="brand-lockup">${MARK.replace(`role="img" aria-label="${BRAND}"`, 'aria-hidden="true"')}<svg class="wordmark" role="img" aria-label="${BRAND}"><use href="#i-wordmark"/></svg></div>
     <h1>${BRAND} makes protein simple.</h1>
-    <p class="muted">A calm AI meal coach for people taking GLP-1 medicines. Protein, strength and your dose week, in one place.</p>
+    <p class="muted">A calm AI meal coach for people taking <span class="nb">GLP-1</span> medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
       <li>${ic("camera")}<span>Photograph a meal and get a protein estimate in seconds</span></li>
       <li>${ic("message")}<span>Ask your AI coach what to eat, or tell it what you had</span></li>
@@ -1163,7 +1163,7 @@ async function appleSignIn() {
   const raw = hex(crypto.getRandomValues(new Uint8Array(16)));
   const hashed = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)));
   let res;
-  try { res = (await P.Apple.authorize({ clientId: "com.erlenco.sately", redirectURI: `${CFG.site}/`, scopes: "email name", nonce: hashed })).response; }
+  try { res = (await P.Apple.authorize({ clientId: "com.erlenco.sately", redirectURI: `${new URL(CFG.api).origin}/`, scopes: "email name", nonce: hashed })).response; }
   catch (e) { if (!/cancel|1001/i.test(`${e?.code || ""} ${e?.message || ""}`)) $("#err").textContent = "Sign in with Apple didn't finish. Please try again."; return; }
   try {
     const r = await api("/auth/apple", { body: { identityToken: res.identityToken, nonce: raw, plan: PLAN, ...(res.givenName ? { name: res.givenName } : {}) } });
@@ -3863,7 +3863,7 @@ function settings() {
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";
   screen.innerHTML = `<h1>You</h1>
     <section class="you-hero"><div class="who"><b>${esc(me.name || "You")}</b><span>${esc(medLine(me, pr))}</span></div>
-      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>with ${BRAND}</small></div></div>
+      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>in the app</small></div></div>
       <button class="edit" id="plan">Edit plan</button></section>
     <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>

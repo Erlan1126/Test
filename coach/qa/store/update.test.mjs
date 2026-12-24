@@ -20,7 +20,7 @@ test("1.1.0 texts: no medical claims, not medical advice, plans and links, same 
   assert.doesNotMatch(all.replace(/never calculates doses/gi, ""), /\b(cures?|treats?|treatment for|prevents?|diagnos\w*|guarantee\w*|clinically proven|unlimited|dose calculator|calculates? (your )?doses?)\b/i);
   assert.match(L.description, /not medical advice/i); assert.match(L.description, /Always follow your doctor/);
   assert.match(L.description, /renews automatically/i); assert.match(L.description, /24 hours/);
-  assert.match(L.description, /https:\/\/sately\.app\/terms/); assert.match(L.description, /https:\/\/sately\.app\/privacy/);
+  assert.match(L.description, /https:\/\/goodserving\.app\/terms/); assert.match(L.description, /https:\/\/goodserving\.app\/privacy/);
   assert.match(L.description, /up to 20 chats a day/); assert.match(app, /up to 20 chats a day/);
   assert.match(L.description, /everything that uses AI|Everything that uses AI/);
   assert.match(L.reviewNotesDemo, /\$12\.99 a month and \$79\.99 a year/); assert.match(cfg, /\$12\.99\/month/); assert.match(cfg, /\$79\.99\/year/);

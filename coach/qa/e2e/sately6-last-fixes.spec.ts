@@ -152,7 +152,7 @@ test("Edit meal: a drag that starts on another field puts the keyboard away, one
   await expect(UI.sheet(page)).toBeVisible();
 });
 
-test("Share my week links to sately.app", async ({ app: page }) => {
+test("Share my week links to goodserving.app", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   const status = await page.evaluate(async () => { // a goal day, so Progress offers the card
     const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -166,5 +166,16 @@ test("Share my week links to sately.app", async ({ app: page }) => {
   await page.locator("#screen #share-week").click();
   await page.locator("#sw-share").click();
   const text = () => page.evaluate(() => (window as any).__qa.calls.find((c: any) => c.plugin === "Share" && c.method === "share")?.args?.text || "");
-  await expect.poll(text).toContain("https://sately.app/?src=share");
+  await expect.poll(text).toContain("https://goodserving.app/?src=share");
+});
+
+// The longer name (Dec 23) pushed "Day 1, with Goodserving" to the very edge of the card on You.
+test("the three numbers on You stay inside their card on a small phone", async ({ app: page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.locator('#tabs [data-tab="settings"]').click();
+  const stats = page.locator("#screen .stats").first();
+  await expect(stats).toBeVisible();
+  const over = await stats.evaluate((el) => Math.max(...[...el.children].map((c) => c.getBoundingClientRect().right)) - el.getBoundingClientRect().right);
+  expect(over).toBeLessThanOrEqual(1);
 });
