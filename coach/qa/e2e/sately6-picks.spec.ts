@@ -17,6 +17,7 @@ test("a shot taken two days ago is saved on that day, can be undone, changed and
   await UI.logShot(page).click();
   const sheet = UI.sheet(page), days = sheet.getByRole("radiogroup", { name: "Day of the shot" }).getByRole("radio");
   await expect(sheet.locator("h1")).toHaveText("Log your last shot");
+  await expect(sheet, "no last spot to point at yet").not.toContainText("last spot is marked");
   await expect(days).toHaveCount(7);
   await expect(sheet.getByRole("radio", { name: "Today", exact: true })).toBeChecked();
   await days.nth(4).click();
@@ -47,11 +48,12 @@ test("a shot taken two days ago is saved on that day, can be undone, changed and
 
 test("a day that already has a shot can't get a second one, and the day on screen is the one picked", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
-  await api(page, "/logs", { day: local(3), kind: "shot", label: "2.5 mg, Left belly" });
+  await api(page, "/logs", { day: local(3), kind: "shot", label: "2.5 mg · Left belly" });
   await page.reload(); await expect(page.locator("#fab-log.in")).toBeVisible();
   await UI.logShot(page).click();
   const sheet = UI.sheet(page), days = sheet.getByRole("radiogroup", { name: "Day of the shot" }).getByRole("radio");
   await expect(sheet.locator("h1")).toHaveText("Log your shot");
+  await expect(sheet).toContainText("Your last spot is marked");
   await expect(days.nth(3)).toBeDisabled();
   await expect(days.nth(3)).toHaveAccessibleName(/already logged/);
   // The dose chips still work on their own: picking a day must not clear the dose, or the other way round.
@@ -89,7 +91,7 @@ test("Welcome and the first Today say what is free and what is Pro", async ({ ap
 
 test("Progress: shots come before milestones, and the long lists are folded until opened", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
-  for (const back of [1, 8]) await api(page, "/logs", { day: local(back), kind: "shot", label: "2.5 mg, Left belly" });
+  for (const back of [1, 8]) await api(page, "/logs", { day: local(back), kind: "shot", label: "2.5 mg · Left belly" });
   for (let back = 0; back < 9; back++) await api(page, "/logs", { day: local(back), kind: "water", amount: 8 });
   await page.reload(); await expect(page.locator("#fab-log.in")).toBeVisible();
   await progress(page);
