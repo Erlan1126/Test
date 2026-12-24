@@ -1,0 +1,39 @@
+import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+const D = process.env.QA_SHOT_DIR!, CSS = process.env.QA_CSS!, HOURS = (process.env.QA_HOURS || "13").split(",");
+for (const scheme of ["light", "dark"] as const) for (const h of HOURS) test(`${scheme} ${h}`, async ({ app: page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.setViewportSize({ width: 393, height: 852 });
+  await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } }));
+  if (process.env.QA_KIND === "now") await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(CSS, "utf8") }));
+  await page.goto("/");
+  const tp = page.waitForResponse((r) => r.url().includes("/api/auth/signup")).then((r) => r.json()).then((j) => j.token);
+  await signUpAndSetup(page, { name: "Maria" }); const token = await tp; await dismissPaywall(page);
+  const day = await page.evaluate(() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; });
+  for (const [name, protein_g, calories] of [["Turkey wrap", 34, 420], ["Salmon and rice", 38, 520], ["Greek yogurt", 17, 130]] as const) await fetch(`${SERVER}/api/meals`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ day, quick: { name, protein_g, fiber_g: 4, calories } }) });
+  const now = new Date(); now.setHours(Math.floor(+h), (+h % 1) * 60, 0, 0); await page.clock.setFixedTime(now);
+  await page.reload(); await expect(UI.tabToday(page)).toBeVisible(); await page.waitForTimeout(900);
+  const K = process.env.QA_KIND!; const done = async () => { await page.waitForTimeout(500); if (await page.locator("#sheet").isVisible()) await page.locator("#sheet [data-close]").last().click(); await page.waitForTimeout(600); };
+  await done(); await done(); await page.addStyleTag({ content: "#toast{display:none!important}" });
+  const hide = "nav#tabs button,nav#tabs button *,.fab-log *{color:transparent!important;stroke:transparent!important;fill:transparent!important}";
+  for (const [n, y] of [["top", 0], ["scroll", 60], ["scroll2", 330], ["scroll3", 700]] as const) { await page.evaluate((y) => scrollTo(0, y), y); await page.waitForTimeout(350); await page.screenshot({ path: `${D}/${K}-${scheme}-${h}-${n}.png` }); }
+  // measure: labels hidden, page scrolled in small steps, the worst pixel under each label
+  const boxes = await page.evaluate(() => [...document.querySelectorAll("nav#tabs button")].map((b) => { const r = b.getBoundingClientRect(), s = b.querySelector("svg")!.getBoundingClientRect(); return { t: b.textContent!.trim(), on: b.classList.contains("on"), x: r.x, y: r.y, w: r.width, h: r.height, sx: s.x, sy: s.y, sw: s.width, sh: s.height }; }));
+  fs.writeFileSync(`${D}/m-${scheme}-${h}.json`, JSON.stringify(boxes));
+  let i0 = 0; const t2 = await page.addStyleTag({ content: hide });
+  const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  if (K === "now") i0 = 1; let i = 0; if (!i0) for (let y = 0; y <= max; y += 48) { await page.evaluate((y) => scrollTo(0, y), y); await page.waitForTimeout(40); await page.screenshot({ path: `${D}/m-${scheme}-${h}-${i++}.png` }); /* whole screen: a tight clip drops the blur */ }
+  await t2.evaluate((e: any) => e.remove());
+  if (h === HOURS[0] || K === "new") {
+    const snap = async (n: string) => { await page.waitForTimeout(500); await page.screenshot({ path: `${D}/${K}-${scheme}-${h}-${n}.png` }); };
+    await page.evaluate(() => scrollTo(0, 0)); await page.locator('#tabs [data-tab="coach"]').click(); await page.waitForTimeout(900);
+    for (const q of ["What should I eat for dinner?", "What about breakfast tomorrow?", "I feel a bit queasy today"]) { await page.locator("#cmsg").fill(q); await page.locator("#csend").click(); await page.waitForTimeout(1300); }
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur()); await snap("coach");
+    await page.locator("#cmsg").click(); await snap("coach-tap"); await page.evaluate(() => (window as any).__qa.keyboardShow(336)); await page.locator("#cmsg").fill("Can I have salmon again tonight?");
+    await page.addStyleTag({ content: "#kbx{position:fixed;left:0;right:0;bottom:0;height:336px;z-index:99;background:#D3D5DB}@media (prefers-color-scheme:dark){#kbx{background:#2B2B2D}}" }); await page.evaluate(() => { const k = document.createElement("div"); k.id = "kbx"; document.body.append(k); });
+    await snap("coach-kb"); const max = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight); await page.evaluate((m) => scrollTo(0, m - 90), max); await snap("coach-kb2");
+    await page.evaluate(() => { document.getElementById("kbx")!.remove(); (window as any).__qa.keyboardHide(); (document.activeElement as HTMLElement)?.blur(); }); await page.waitForTimeout(400);
+    for (const t of ["progress", "settings"]) { await page.locator(`#tabs [data-tab="${t}"]`).click(); await page.waitForTimeout(900); await page.evaluate(() => scrollTo(0, 260)); await snap(t); }
+  }
+});
