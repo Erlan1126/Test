@@ -10,11 +10,11 @@ const Edit = z.object({
   protein_g: z.number().min(0).max(300), fiber_g: z.number().min(0).max(100), calories: z.number().int().min(0).max(5000),
   // Items 32 + 33, optional so the apps already in people's hands keep working. Left out = unchanged; null = clear.
   carbs_g: z.number().min(0).max(500).nullable().optional(), fat_g: z.number().min(0).max(300).nullable().optional(), sugar_g: z.number().min(0).max(300).nullable().optional(),
-  // When they ate it, as an ISO time. It must stay within two days of the meal's date: the time moves, not the day.
   // Big update, row 33: a meal renamed to a different food takes that food's numbers, so the old tip and source go too.
   // Left out = unchanged. The other sources are for Undo, which puts the old food back as it was.
   tip: z.string().trim().max(400).optional(),
   source: z.enum(["quick", "usual", "barcode", "entered", "label", "search", "text", "photo", "library", "coach"]).optional(),
+  // When they ate it, as an ISO time. It must stay within two days of the meal's date: the time moves, not the day.
   at: z.string().datetime({ offset: true }).optional(),
 });
 
