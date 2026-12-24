@@ -224,15 +224,16 @@ def box_up(page, how):
 
 
 def drags(page, rounds=4):
-    """A drag on the chat puts the keyboard away (his Dec 19 note). Each round drags twice: as soon as the keyboard is up,
-    which is only reported, because on Dec 24 it was missed in 2 of 3 runs on one commit, and once everything stands
-    still, which must work every time. What the page received is printed for both."""
+    """A drag on the chat puts the keyboard away (his Dec 19 note), every time, as soon as the keyboard is up and also
+    once everything stands still. On Dec 24 the record of a failing run showed why it came and went: once a drag scrolls
+    the page, iOS can stop sending touchmove after about 20 pt, and the app waited for 24. So the drags here must scroll
+    the chat: each one starts with the chat at its end."""
     page.js(RECORD)
-    early = 0
     for n in range(1, rounds + 1):
         for kind in ("early", "settled"):
             if page.js(VIEW)["vh"] >= page.js(VIEW)["inner"] - 120 and not box_up(page, f"{kind} drag {n}"):
                 return
+            page.js("scrollTo(0, document.documentElement.scrollHeight)")
             waited = settle(page) if kind == "settled" else 0
             x, y = chat_point(page)
             page.js("window.__rec.length = 0")
@@ -241,13 +242,10 @@ def drags(page, rounds=4):
             f = page.js(VIEW)
             print(f"  {kind} drag {n} from {x},{y} (waited {waited:.1f} s): keyboard {'away' if gone else 'STILL UP'}, focus {f['focused']}\n    page got: {json.dumps(page.js('window.__rec'))}", flush=True)
             if gone:
-                early += kind == "early"
                 time.sleep(1)
                 continue
             shot(f"coach-4-stuck-{kind}-{n}")
-            if kind == "settled":
-                problems.append(f"Coach: a drag on the chat did not put the keyboard away (round {n}, everything standing still)")
-    print(f"  drags as soon as the keyboard was up: {early} of {rounds} worked", flush=True)
+            problems.append(f"Coach: a drag on the chat did not put the keyboard away ({kind} drag, round {n})")
 
 
 def coach(page):
