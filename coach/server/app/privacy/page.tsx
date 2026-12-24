@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main className="wrap">
       <h1>{BRAND} privacy policy</h1>
-      <p className="muted">Last updated December 23, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 24, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>What we collect, how and why</h2>
       <p>You give us most of it by typing, tapping, speaking or taking a photo in the app. Some comes from Apple Health if you turn it on, and the app itself sends usage counts and error reports. We use it to run your log and your coach, keep your account safe, fix problems and improve the app. Nothing is used for ads.</p>
       <ul>
@@ -30,7 +30,7 @@ export default function Privacy() {
       <h2>How the app is used</h2>
       <p>To make the app better we count steps like opening the app, finishing setup, seeing the subscription screen, logging a meal and buying a plan. These counts are tied to a random ID made on your phone (and to your account ID once you sign in). They never include what you ate, your weight, your medicine, your photos or anything you type. Our server keeps them, and passes the same counts to PostHog, our product analytics provider, so we can see where people get stuck. PostHog receives no IP address or location from us, and we do not use it for advertising. You can turn off "Share usage stats" in Settings, and then the counts stay on our server only.</p>
       <p>When something breaks, the app and our server send an error report to Sentry, our crash reporting provider: what failed, where in the code, the app version and the phone model. Reports never include your meals, photos, coach messages, health numbers, email or name.</p>
-      <p>When you scan a barcode or search for a food that Open Food Facts doesn't know, the barcode or the words you typed are looked up in the U.S. Department of Agriculture's FoodData Central database. Nothing about you is sent with them.</p>
+      <p>When you search for a food by name, or scan a barcode that Open Food Facts doesn't know, our server looks up the words or the barcode in the U.S. Department of Agriculture's FoodData Central database. Nothing about you is sent with them. We save the words or barcode with the result, without your name or account, so the next lookup is faster. We delete them after about 30 days.</p>
       <p>For each AI request we also keep its size, cost, speed and whether it worked, so we can keep the service fast and affordable. Not the photo or the words.</p>
       <p>These usage counts and AI request records are deleted after 13 months, or right away when you delete your account. Counts already passed to PostHog stay there under the random ID; write to us and we remove those too.</p>
       <h2>Barcode lookups</h2>
@@ -63,7 +63,8 @@ export default function Privacy() {
         <li><strong>RevenueCat, Apple and Google:</strong> your subscription.</li>
         <li><strong>Apple or Google:</strong> your sign-in, if you choose to sign in with them. They learn that you use {BRAND}, never what you log.</li>
         <li><strong>Resend:</strong> your email address, for the emails about your account: codes, and a notice when your email or password changes.</li>
-        <li><strong>USDA FoodData Central and Open Food Facts:</strong> the barcode or food words you look up, with nothing about you.</li>
+        <li><strong>USDA FoodData Central:</strong> the food words or barcode you look up, with nothing about you.</li>
+        <li><strong>Open Food Facts:</strong> the barcode you scan, with nothing about you.</li>
       </ul>
       <p>Each company that handles your personal data for us must give it the same or equal protection as this policy, and may use it only for the job above.</p>
       <h2>Subscriptions</h2>
