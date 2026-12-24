@@ -2582,6 +2582,14 @@ html.tab-coach .coach-fade{bottom:calc(var(--bar-bottom) - 12px + var(--tabbar) 
  html.tab-coach .coach-fade{background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--sk2) 50%,var(--bg)) 48px)!important}}
 /* Today: the meal key under the ring sat 4 px above the shot-week line. */
 html.card-sun .ring:has(.ring-legend):has(~.plan-line:not([data-phase=steady])){margin-bottom:46px}
+/* A day with breakfast, lunch, snack and dinner: two and two, because one row ran past the card (L91). */
+.ring-legend:has(span:nth-child(4)){display:grid;grid-template-columns:auto auto;justify-items:start;gap:2px 16px;bottom:auto;top:calc(100% + 12px)}
+html.card-sun .ring:has(.ring-legend span:nth-child(4)){margin-bottom:56px}
+html.card-sun .ring:has(.ring-legend span:nth-child(4)):has(~.plan-line:not([data-phase=steady])){margin-bottom:68px}
+@media (max-width:340px){
+ .ring-legend:has(span:nth-child(3)){display:grid;grid-template-columns:auto auto;justify-items:start;gap:2px 16px;bottom:auto;top:calc(100% + 12px)}
+ html.card-sun .ring:has(.ring-legend span:nth-child(3)){margin-bottom:56px}
+ html.card-sun .ring:has(.ring-legend span:nth-child(3)):has(~.plan-line:not([data-phase=steady])){margin-bottom:68px}}
 /* Log a meal in dark: the two lists were almost the tone of the sheet. */
 @media (prefers-color-scheme:dark){.log-h+.list{background:rgba(255,255,255,.055)!important}}
 
