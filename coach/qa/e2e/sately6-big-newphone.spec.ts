@@ -1,7 +1,7 @@
 // Next big update, row 8: what a person set up comes with them to a new phone. Red until it is built (QA, Dec 24).
 // Coach chat and progress photos stay on the phone on purpose, so they are not here.
 import { test, expect, signUpAndSetup, dismissPaywall, login, SERVER } from "./fixtures";
-import { UI } from "./ui";
+import { UI, settled } from "./ui";
 import type { Page } from "@playwright/test";
 const newPhone = async (page: Page, address: string) => { await page.evaluate(() => { localStorage.clear(); localStorage.setItem("introSeen", "1"); }); await login(page, address); await expect(UI.tabToday(page)).toBeVisible(); };
 const seg = (page: Page, name: RegExp) => UI.sheet(page).getByText(name).first();
@@ -18,7 +18,7 @@ test("dose schedule, units, reminders and usual foods move to a new phone", asyn
   await UI.tabMe(page).click();
   await page.locator("#units").click(); await seg(page, /kilograms/i).click(); await expect(page.locator("#units")).toContainText("kg"); await close(page);
   await page.locator("#rem").click(); await UI.sheet(page).locator('[data-rem="weigh"]').uncheck({ force: true }); await close(page);
-  await page.locator("#plan").click(); await UI.sheet(page).locator("#sched").click();
+  await page.locator("#plan").click(); await UI.sheet(page).locator("#sched").click(); await expect(UI.sheet(page).locator("#s-days")).toBeAttached(); await settled(page);
   await UI.sheet(page).locator('input[name="smode"][value="days"]').check({ force: true });
   for (const d of [1, 4]) await UI.sheet(page).locator(`input[name="sday"][value="${d}"]`).check({ force: true });
   await UI.sheet(page).locator("#s-save").click(); await expect(UI.toast(page)).toContainText(/dose schedule/i);
