@@ -26,7 +26,7 @@ Design, Dec 24 2026. Drawn in the real app at 6117f57 with the looks Alejandro p
 - Red words in light mode are #B00012; the app's red measured 4.5 on this glass, right at the limit.
 
 ## Keyboard open (added after the first version)
-Before: on a small iPhone the main button sat under the keyboard in 11 of 16 states. Now, while typing:
+Before: on a small iPhone the main button sat under the keyboard in 12 of 16 states. Now, while typing:
 - the title moves up beside the X, and the sentence under it steps aside (it is back when the keyboard closes);
 - the pop-up scrolls by itself so the button and the red message both show (keep() in acctForm).
 It needs class "acct-f" on each of the six forms and the last block of account-drawing.css. The max-height:480px part is for Android, which shrinks the page.
