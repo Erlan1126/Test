@@ -39,6 +39,32 @@ test("a new phone gets the schedule, units, reminders and usuals back", async ()
   }
 });
 
+test("the day count and milestones come back on a new phone", async () => {
+  const { token } = (await call("/auth/login", { body: { email, password } })).data;
+  const first = async () => (await call("/me", { token })).data.firstDay;
+  assert.equal(await first(), null, "nothing logged yet");
+  const log = async (kind, day, amount, label = "") => assert.equal((await call("/logs", { token, body: { kind, day, amount, label } })).status, 200, `${kind} ${day}`);
+  await log("symptom", "2026-01-02", 1, "nausea"); await log("waist", "2026-01-03", 38);
+  assert.equal(await first(), null, "a side effect or waist alone is no first day");
+  await log("water", "2026-08-05", 8); assert.equal(await first(), "2026-08-05");
+  await log("strength", "2026-07-04", 30); assert.equal(await first(), "2026-07-04");
+  await log("weight", "2026-06-03", 200); assert.equal(await first(), "2026-06-03");
+  await log("shot", "2026-05-02", 0); assert.equal(await first(), "2026-05-02", "far beyond the last 56 days");
+  const meal = (name, day, protein_g) => call("/meals", { token, body: { day, quick: { name, protein_g, fiber_g: 0, calories: 50 } } });
+  assert.equal((await meal("Black coffee", "2026-02-01", 0)).status, 200);
+  assert.equal(await first(), "2026-05-02", "a meal with no protein is no first day");
+  assert.equal((await meal("Eggs", "2026-03-01", 12)).status, 200);
+  assert.equal(await first(), "2026-03-01");
+
+  const { rev } = (await call("/settings", { token })).data;
+  const goalDays = Array.from({ length: 1000 }, (_, i) => new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10));
+  const earned = { "first-meal": "2026-03-01" };
+  assert.equal((await put(token, rev, { earned, goalDays })).status, 200, "the longest list fits");
+  const back = (await call("/settings", { token: (await call("/auth/login", { body: { email, password } })).data.token })).data.settings;
+  assert.deepEqual([back.earned, back.goalDays], [earned, goalDays]);
+  assert.ok(back.schedule, "the other settings stay");
+});
+
 test("two phones saving at the same moment: exactly one wins, the other is told", async () => {
   const { token } = (await call("/auth/login", { body: { email, password } })).data;
   const { rev } = (await call("/settings", { token })).data;

@@ -27,6 +27,11 @@ export const GET = handle(async (req) => {
   const shots = await q<{ id: string; day: string; label: string }>(
     "select id, to_char(day, 'YYYY-MM-DD') as day, label from logs where user_id = $1 and kind = 'shot' order by day desc, created_at desc limit 60", [u.id]);
   const extra = await q<{ goal_weight: number | null; med_status: string }>("select goal_weight::float as goal_weight, med_status from users where id = $1", [u.id]);
+  // The first day with anything logged, over the whole account, so the day count survives a new phone. Side effects
+  // and waist alone don't count, as in the app. A pill is saved as a shot.
+  const [first] = await q<{ day: string | null }>(
+    `select to_char(least((select min(day) from meals where user_id = $1 and protein_g > 0),
+       (select min(day) from logs where user_id = $1 and kind in ('water', 'shot', 'strength', 'weight'))), 'YYYY-MM-DD') as day`, [u.id]);
   // One weigh-in per day: the latest weight, the latest waist (inches) if any, and every row's id so a day can be
   // fixed or deleted whole (Codex C6). Older apps read only day and lb.
   const weights = await q<{ day: string; lb: number; waist_in: number | null; ids: string[] }>(
@@ -37,7 +42,7 @@ export const GET = handle(async (req) => {
                from logs where user_id = $1 and kind = 'waist' group by day) x on x.day = w.day
       order by w.day desc limit 400`, [u.id]);
   return { id: u.id, email: u.email, name: u.name, medication: u.medication, proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal, waterGoal: u.waterGoal,
-    goalWeight: extra[0]?.goal_weight ?? null, medStatus: extra[0]?.med_status ?? "on", access: a, shots, weights, aiOk: await aiOk(u.id), aiConsent: await consentState(u.id), aiConsentVersion: await consentVersion(u.id) };
+    goalWeight: extra[0]?.goal_weight ?? null, medStatus: extra[0]?.med_status ?? "on", access: a, shots, weights, firstDay: first?.day ?? null, aiOk: await aiOk(u.id), aiConsent: await consentState(u.id), aiConsentVersion: await consentVersion(u.id) };
 });
 export const PUT = handle(async (req) => {
   const u = await requireUser();

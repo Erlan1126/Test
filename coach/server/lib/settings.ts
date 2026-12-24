@@ -1,4 +1,4 @@
-// Settings that follow the person to a new phone: dose schedule, units, reminders and usual foods.
+// Settings that follow the person to a new phone: dose schedule, units, reminders, usual foods, milestone dates and goal days.
 // Never sent to the AI, free for everyone, deleted with the account. Chat, photos and Health data stay on the phone.
 import { z } from "zod";
 import { q } from "./db.ts";
@@ -23,6 +23,18 @@ const Book = z.record(z.string(), z.unknown()).transform((raw) => {
   return Object.fromEntries(foods.slice(0, MAX_USUALS).map((f) => [bookKey(f.name), f]));
 });
 
+const isDay = (d: unknown): d is string => {
+  if (typeof d !== "string" || !/^20\d\d-\d\d-\d\d$/.test(d)) return false;
+  const t = new Date(`${d}T00:00:00Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === d;
+};
+export const MAX_GOAL_DAYS = 1000;
+/** Milestone id to the day it was reached. A damaged entry is dropped, so it never blocks the other settings. */
+const Earned = z.record(z.string(), z.unknown()).transform((raw) => Object.fromEntries(
+  Object.entries(raw).filter((e): e is [string, string] => /^[a-z0-9][a-z0-9-]{0,39}$/.test(e[0]) && isDay(e[1])).slice(0, 100)));
+/** The days the protein goal was reached: each once, in order, the newest kept when there are too many. */
+const GoalDays = z.array(z.unknown()).max(20000).transform((raw) => [...new Set(raw.filter(isDay))].sort().slice(-MAX_GOAL_DAYS));
+
 const Values = {
   schedule: z.union([
     z.object({ weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).transform((d) => [...new Set(d)].sort()) }),
@@ -34,6 +46,8 @@ const Values = {
   reminderTimes: z.object({ dose: time, protein: time, weigh: time, eve: time }),
   keepRange: z.object({ low: z.number().min(70).max(700), high: z.number().min(70).max(700) }).refine((r) => r.low < r.high, "The range needs a lower and a higher weight."),
   book: Book,
+  earned: Earned,
+  goalDays: GoalDays,
 };
 /** Every key is optional and replaced whole; null clears it. Keys this server doesn't know are ignored. */
 export const SettingsInput = z.object({
@@ -42,6 +56,7 @@ export const SettingsInput = z.object({
     schedule: Values.schedule.nullable().optional(), measure: Values.measure.nullable().optional(), glass: Values.glass.nullable().optional(),
     reminders: Values.reminders.nullable().optional(), reminderTimes: Values.reminderTimes.nullable().optional(),
     keepRange: Values.keepRange.nullable().optional(), book: Values.book.nullable().optional(),
+    earned: Values.earned.nullable().optional(), goalDays: Values.goalDays.nullable().optional(),
   }),
 });
 export type SettingsChange = z.infer<typeof SettingsInput>;

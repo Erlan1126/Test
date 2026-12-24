@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_USUALS, SettingsInput } from "../lib/settings.ts";
+import { MAX_GOAL_DAYS, MAX_USUALS, SettingsInput } from "../lib/settings.ts";
 const set = (v: unknown) => SettingsInput.safeParse({ rev: 0, set: v });
 const food = (name: string, more = {}) => ({ name, protein_g: 20, fiber_g: 1, calories: 200, n: 1, last: 1000, first: 1000, fav: false, ...more });
 
@@ -25,4 +25,15 @@ test("at most 60 usuals: pinned first, then the newest touched", () => {
   const book = set({ book: many }).data!.set.book!;
   assert.equal(Object.keys(book).length, MAX_USUALS);
   assert.ok(book.f0 && book.f1 && book.f79 && !book.f2);
+});
+test("milestone dates and goal days: damaged entries are dropped, days come back once and in order", () => {
+  const got = set({ earned: { "first-meal": "2026-11-02", "week-streak": "2026-02-30", "Bad Id": "2026-11-02", "10-days": 5 },
+    goalDays: ["2026-12-02", "2026-12-01", "2026-12-02", "yesterday", null, "2026-13-01"] }).data!.set;
+  assert.deepEqual(got, { earned: { "first-meal": "2026-11-02" }, goalDays: ["2026-12-01", "2026-12-02"] });
+  assert.deepEqual(set({ earned: null, goalDays: [] }).data?.set, { earned: null, goalDays: [] });
+  for (const bad of [{ goalDays: "2026-12-01" }, { earned: ["2026-12-01"] }]) assert.equal(set(bad).success, false, JSON.stringify(bad));
+});
+test("the newest goal days are kept when there are more than fit", () => {
+  const days = Array.from({ length: MAX_GOAL_DAYS + 5 }, (_, i) => new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10));
+  assert.deepEqual(set({ goalDays: days }).data!.set.goalDays, days.slice(5));
 });
