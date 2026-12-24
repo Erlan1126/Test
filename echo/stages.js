@@ -9,9 +9,9 @@ const STAGES_N = 60;
 function stageInfo(n) {
   const daily = n === 0, k = daily ? 8 + (dayNumber() % 12) : n;
   // Par (for ★★★) is about the time of a test run that lets go near the right moment every swing.
-  // Difficulty climbs the whole way: to 0.75 by stage 19, then slowly to the full 1 at stage 55
+  // Difficulty climbs the whole way: to 0.62 by stage 19, then slowly to 0.8 at the end (a fall ends the try now, so the top is lower than it was)
   // (it used to stop climbing at stage 19, so the second half of the game felt the same throughout).
-  const len = Math.min(980, 400 + k * 20), hard = k <= 19 ? (k - 1) / 18 * 0.75 : Math.min(1, 0.75 + (k - 19) / 36 * 0.25);
+  const len = Math.min(980, 400 + k * 20), hard = k <= 19 ? (k - 1) / 18 * 0.62 : Math.min(0.8, 0.62 + (k - 19) / 41 * 0.18);
   // How close the dark follows: far behind while you learn, then near enough by the first finale that a
   // few bad swings in a row let it reach you. (It used to trail so far back that nobody ever saw it.)
   // The later finales bring their own faster dark, so there it starts from further away.
@@ -235,7 +235,7 @@ function stageFail() {
   if (R.rush) { musicStop(); sfx.fail(); R.rush.time += R.stageT || 0; R.rush.lights += R.lights; R.rush.perfects += R.perfects; setTimeout(() => { if (run === R) showRushCard(false); }, 650); return; }
   // A fall goes straight into the next try, from the halfway lantern if you reached it. Every third miss in a row stops for the card: a tip, and calm mode.
   if (R.fell && !R.raceTime && !R.stageInfo.daily && stageSave().fails[R.stage] % 3) {
-    R.again = true; sfx.fail(); const n = R.stage, why = R.lastWhy;
+    R.again = true; musicFall(); sfx.fall(); const n = R.stage, why = R.lastWhy;
     setTimeout(() => { if (run !== R) return; startStage(n, R.cp ? { cp: R.cp } : {}); const r = run; if (r === R) return; r.fadeIn = 1; r.banner = 0; r.msgs.length = 0; runMsg(why, R.cp ? "From halfway" : `Try ${r.attempt}`, 1.5, true); }, SWING.AGAIN * 1000);
     return;
   }

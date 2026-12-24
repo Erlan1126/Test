@@ -2,7 +2,7 @@
 "use strict";
 
 // ---------- Audio ----------
-let AC = null, master = null, sfxBus = null, musicBus = null, echoBus = null, muted = false;   // (an old mute flag from the cave game is ignored: the volume sliders control sound)
+let AC = null, master = null, sfxBus = null, musicBus = null, musicDuck = null, echoBus = null, muted = false;   // (an old mute flag from the cave game is ignored: the volume sliders control sound)
 // The key and scale the sound effects play in.
 const mood = { root: 220.0, scale: [0, 3, 5, 7, 10] };
 const pitch = (deg, oct = 0) => {
@@ -18,7 +18,7 @@ function audio() {
       sfxBus = AC.createGain();
       musicBus = AC.createGain();
       sfxBus.connect(master);
-      musicBus.connect(master);
+      musicDuck = AC.createGain(); musicBus.connect(musicDuck); musicDuck.connect(master);
       // A feedback delay gives every sound an echo.
       echoBus = AC.createGain();
       const delay = AC.createDelay(1);
@@ -121,21 +121,28 @@ function note(freq, o = {}) {
 
 // Background music: an electronic groove (below) whose key, chords and tempo come from the
 // district you're in.
-const music = { kicks: [], root: 0, on: false, layers: 0, step: 0, next: 0, intensity: 0, district: null };
+const music = { kicks: [], root: 0, on: false, layers: 0, step: 0, next: 0, intensity: 0, district: null, grow: 0, lv: 0 };
 function musicStart(seed, layers) {
-  music.layers = layers; music.intensity = 0;
+  music.layers = layers; music.intensity = 0; music.grow = 0; music.lv = 0;
   if (!music.on && AC) { music.step = 0; music.next = AC.currentTime + 0.15; }
   music.on = true;
 }
 function musicStop() { music.on = false; }
+// A fall: the music drops away at once, down to its heartbeat, and comes back with the next try.
+function musicFall() {
+  music.grow = 0; music.lv = 0; if (!AC || !musicDuck) return;
+  const g = musicDuck.gain, t = AC.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.05, g.value), t); g.linearRampToValueAtTime(0.12, t + 0.09); g.setValueAtTime(0.12, t + 0.55); g.linearRampToValueAtTime(1, t + 1.6);
+}
+// How many layers play: 0 the bed, 1 brushed hats, 2 plucked notes, 3 the full beat, 4 claps and chords, 5 a lead.
+const musicLevel = () => Math.max(Math.min(5, Math.floor((music.grow || 0) * 5 + 0.001)), music.layers >= 3 ? 3 : 0);
 function musicTick() {
   if (!AC || !music.on || muted || AC.state !== "running") { if (AC) music.next = AC.currentTime + 0.1; return; }
   beatTick();
 }
 
 // The swing's music (in A minor unless the district says otherwise): a calm bed of heartbeat, pad and bass
-// under your grab melody, which opens into the full groove (kick on every beat, claps, hats, pumping bass,
-// chord stabs) on Perfect chains, combos, Overdrive and bosses; a lead joins on long chains.
+// under your grab melody. Every clean release lets a little more of the band in, one layer at a time; a bad one
+// takes some away, and a fall takes it all.
 // It gets a little faster and fuller the faster you run.
 const BEAT_SCALE = [0, 2, 3, 5, 7, 8, 10], BEAT_PROG = [0, 5, 2, 6];
 const beatHz = (deg, oct) => ((music.district && music.district.base) || 110) * Math.pow(2, (BEAT_SCALE[((deg % 7) + 7) % 7] + 12 * (oct + Math.floor(deg / 7))) / 12);
@@ -144,10 +151,14 @@ function beatPulse() { if (!AC || !music.on || !music.kicks.length) return 0; co
 function beatTick() {
   const D = music.district || {}, bpm = (D.bpm || 116) + (music.intensity || 0) * 14, step = 60 / bpm / 4, PROG = D.prog || BEAT_PROG;
   while (music.next < AC.currentTime + 0.3) {
-    const k = music.step, t = music.next, bar = Math.floor(k / 16), root = PROG[bar % 4], s = k % 16, full = music.layers >= 3 || (music.intensity || 0) > 0.9;
+    const k = music.step, t = music.next, bar = Math.floor(k / 16), root = PROG[bar % 4], s = k % 16, want = musicLevel();
+    // A new layer waits for the start of a half bar, so it enters like a musician would; a lost one leaves on the next beat.
+    if (want > music.lv ? s % 8 === 0 : want < music.lv && s % 4 === 0) music.lv = want > music.lv ? music.lv + 1 : want;
+    const lv = music.lv, full = lv >= 3;
     // Calm bed (most of the time): a soft heartbeat, a warm pad and a slow bass, so your grab melody leads.
-    // The full groove (four-on-the-floor kick, claps, hats, stabs) comes in when you earn it: Perfect
-    // chains, long combos, Overdrive and bosses.
+    // Everything over it is earned (see musicLevel).
+    if (lv >= 1 && !full && s % 4 === 2) noise({ time: t, filter: "highpass", freq: 7000, q: 0.5, dur: 0.07, attack: 0.012, vol: 0.036, music: true });
+    if (lv >= 2 && !full && s % 4 === 0) note(beatHz(root + [0, 4, 2, 7][(s / 4) % 4], 1), { time: t, dur: step * 3.4, vol: 0.05, type: "triangle", lowpass: 2200, attack: 0.005, echo: 0.4, music: true });
     if (full ? s % 4 === 0 : s === 0 || s === 8) { note(full ? 150 : 110, full ? { time: t, dur: 0.28, vol: 0.32, glide: 42, echo: 0, attack: 0.003, music: true } : { time: t, dur: 0.24, vol: 0.17, glide: 48, lowpass: 320, echo: 0, attack: 0.004, music: true }); music.kicks.push(t); if (music.kicks.length > 8) music.kicks.shift(); }
     if (!full && (s === 2 || s === 10)) note(100, { time: t, dur: 0.18, vol: 0.08, glide: 46, lowpass: 280, echo: 0, attack: 0.004, music: true });
     if (!full && s === 0) [0, 2, 4].forEach((d, i) => note(beatHz(root + d, 0), { time: t + i * 0.02, dur: step * 16, vol: 0.016, chorus: 7, lowpass: 1400, attack: 0.7, echo: 0.5, music: true }));
@@ -160,14 +171,14 @@ function beatTick() {
     else if (A === 3 && s % 2 === 1 && rnd < 0.12) note(beatHz(root + [0, 2, 4, 7][Math.floor(rnd * 32) % 4], 3), { time: t, dur: 0.06, vol: 0.01, type: "square", lowpass: 3500, music: true });
     else if (A === 4 && s % 4 === 2) for (let q = 0; q < 2; q++) noise({ time: t + q * 0.05, filter: "bandpass", freq: 4800, q: 8, dur: 0.035, attack: 0.002, vol: 0.012, music: true });
     else if (A === 5 && s === 0 && bar % 2 === 0) noise({ time: t, filter: "bandpass", freq: 500, glide: 1100, q: 1.2, dur: step * 30, attack: 1.6, vol: 0.022, music: true });
-    if (full && (s === 4 || s === 12)) noise({ time: t, filter: "bandpass", freq: 1700, q: 0.7, dur: 0.16, attack: 0.002, vol: 0.16, music: true });
+    if (lv >= 4 && (s === 4 || s === 12)) noise({ time: t, filter: "bandpass", freq: 1700, q: 0.7, dur: 0.16, attack: 0.002, vol: 0.16, music: true });
     if (full && s % 2 === 0) noise({ time: t, filter: "highpass", freq: 8500, q: 0.5, dur: s % 4 === 2 ? 0.12 : 0.04, attack: 0.001, vol: s % 4 === 2 ? 0.05 : 0.03, music: true });
     if (!full && (s === 0 || s === 8)) note(beatHz(root, -1), { time: t, dur: step * 7.5, vol: 0.07, type: "triangle", lowpass: 520, attack: 0.02, echo: 0, music: true });
     if (full && s % 2 === 0) note(beatHz(root, -1) * (s % 8 === 6 ? 2 : 1), { time: t, dur: step * 1.7, vol: 0.09, type: "sawtooth", lowpass: 380 + (music.intensity || 0) * 500, attack: 0.004, echo: 0, music: true });
-    if (full && (s === 0 || s === 6 || s === 10)) [0, 2, 4].forEach(d => note(beatHz(root + d, 1), { time: t, dur: step * 2.2, vol: 0.022, type: "sawtooth", chorus: 8, lowpass: 1800, attack: 0.005, echo: 0.25, music: true }));
-    // A lead melody joins on long Perfect chains: a little phrase in the district's key.
-    if (music.layers >= 4 && (s === 0 || s === 3 || s === 6 || s === 8 || s === 11 || s === 14)) { const mel = [4, 2, 4, 7, 6, 4][[0, 3, 6, 8, 11, 14].indexOf(s)] + (bar % 2 ? 2 : 0); note(beatHz(root + mel, 2), { time: t, dur: step * 2.6, vol: 0.026, type: "triangle", lowpass: 3200, attack: 0.01, echo: 0.5, music: true }); }
-    if (music.layers >= 3 && s % 2 === 0) { const arp = [0, 2, 4, 7, 4, 2, 7, 9][(s / 2) % 8]; note(beatHz(root + arp, 2), { time: t, dur: step * 1.6, vol: 0.02, type: "square", lowpass: 2600, attack: 0.003, echo: 0.4, music: true }); }
+    if (lv >= 4 && (s === 0 || s === 6 || s === 10)) [0, 2, 4].forEach(d => note(beatHz(root + d, 1), { time: t, dur: step * 2.2, vol: 0.032, type: "sawtooth", chorus: 8, lowpass: 1800, attack: 0.005, echo: 0.25, music: true }));
+    // A lead melody joins last: a little phrase in the district's key.
+    if (lv >= 5 && (s === 0 || s === 3 || s === 6 || s === 8 || s === 11 || s === 14)) { const mel = [4, 2, 4, 7, 6, 4][[0, 3, 6, 8, 11, 14].indexOf(s)] + (bar % 2 ? 2 : 0); note(beatHz(root + mel, 2), { time: t, dur: step * 2.6, vol: 0.045, type: "triangle", lowpass: 3200, attack: 0.01, echo: 0.5, music: true }); }
+    if (full && s % 2 === 0) { const arp = [0, 2, 4, 7, 4, 2, 7, 9][(s / 2) % 8]; note(beatHz(root + arp, 2), { time: t, dur: step * 1.6, vol: 0.02, type: "square", lowpass: 2600, attack: 0.003, echo: 0.4, music: true }); }
     music.step++; music.next += step;
   }
 }
@@ -190,6 +201,8 @@ const sfx = {
   bump() { note(140, { dur: 0.16, vol: 0.12, glide: 70, echo: 0.2 }); },
   light() { [0, 2, 4, 7].forEach((d, i) => note(pitch(d, 1), { at: i * 0.07, dur: 0.9, vol: 0.09, fm: 3.5, fmDepth: 0.8, echo: 0.8 })); },
   fail() { [4, 3, 2, 0].forEach((d, i) => note(pitch(d, 0), { at: i * 0.18, dur: 0.7, vol: 0.09, type: "triangle" })); },
+  // A fall with another try coming right up: one soft note sinking, not a whole goodbye.
+  fall() { note(pitch(2, 0), { dur: 0.5, vol: 0.08, type: "triangle", glide: pitch(0, -1), lowpass: 1400, echo: 0.5 }); },
   win() {
     [0, 2, 4, 7].forEach((d, i) => note(pitch(d, 1), { at: i * 0.11, dur: 1.4, vol: 0.09 }));
     note(pitch(0, -1), { dur: 1.8, vol: 0.08, type: "triangle" });

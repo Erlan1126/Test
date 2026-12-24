@@ -29,6 +29,12 @@ const bridge = `<script>
       return true;
     };
   }
+  // A copy of your progress that outlives the app (iPhone: ios/App/App/SceneDelegate.swift).
+  if (P.LumenKeep) window.LUMEN_KEEP = {
+    put: function (text) { return P.LumenKeep.put({ text: text }).catch(function () {}); },
+    get: function () { return P.LumenKeep.get().then(function (r) { return (r && r.copies) || []; }); },
+    drop: function () { return P.LumenKeep.drop().catch(function () {}); }
+  };
   if (P.Share) {
     // Files can't cross into the share sheet from here; the game then shares the text and link.
     navigator.canShare = function (d) { return !(d && d.files); };

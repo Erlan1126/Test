@@ -208,6 +208,8 @@ function swingGen(R, toX) {
     const gap = (th.water ? 6 : 3) + r() * (th.water ? 10 : 7) + (r() < 0.12 ? 8 : 0), w = 9 + r() * 10, x0 = R.genX + gap, x1 = x0 + w;
     let maxH = 60; for (const a of R.anchors) if (a.final && a.x > x0 - 26 && a.x < x1 + 26) maxH = Math.min(maxH, a.y - 30); else if (a.x > x0 - 5 && a.x < x1 + 5) maxH = Math.min(maxH, a.y - 14);
     if (x0 < 45) maxH = Math.min(maxH, 15);   // the opening swing always has room
+    // The first swing off a long roof starts low and slow, so what stands under it stays well below the arc (nine of the ten worst walls in the game were here).
+    { const off = roofPlan(R).find(q => q.built && x0 >= q.x1 && x0 < q.x1 + 26); if (off) maxH = Math.min(maxH, Math.max(7, off.h - 11)); }
     const tall = (th.low ? 9 : 14) + r() * (th.low ? 12 : 26) + hard * 8;
     // The long roof of a roof run takes its own plot; whatever would stand in its way is cut short or left out.
     const run1 = roofPlan(R).find(q => q.done && !q.built && x1 > q.x0 - 3);
@@ -311,16 +313,16 @@ function swingHold(down) {
   const [pwLo, pwHi, pwV] = perfectWindow(R);
   if (R.vx > 2.5 && ang > pwLo && ang < pwHi && spd > pwV) {
     // The boost tapers off at high speed, so a Perfect chain feels fast without getting out of hand.
-    const k = Math.min(SWING.MAXV, spd + SWING.PERFECT * (runnerPerk("Volt") ? 1.3 : 1)) / spd; R.vx *= k; R.vy *= k; R.dashes = 1; R.pace = Math.min(SWING.STEPS, (R.pace || 0) + 1); R.perfects++; R.spinV = 9; R.flipT = 0.5;
+    const k = Math.min(SWING.MAXV, spd + SWING.PERFECT * (runnerPerk("Volt") ? 1.3 : 1)) / spd; R.vx *= k; R.vy *= k; R.dashes = 1; R.pace = Math.min(SWING.STEPS, (R.pace || 0) + 1); tuneUp(R, 0.12); R.perfects++; R.spinV = 9; R.flipT = 0.5;
     swingFx(R, "perfect", R.px, R.py + 1); R.perfT = 0.45; const big = !R.pChain || (R.pChain + 1) % 5 === 0; if (big) R.slowT = Math.max(R.slowT, 0.18); swingFlow(R, 0.17); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffffff, big: true });
     if (!R.attract) buzz(15);
     R.combo++; R.comboT = 2; R.comboBest = Math.max(R.comboBest, R.combo);
     R.pChain = (R.pChain || 0) + 1; R.pChainBest = Math.max(R.pChainBest || 0, R.pChain); if (!R.attract && (R.pChain === 6 || R.pChain === 10)) {  sfx.power(); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: R.pChain === 6 ? 0xff8046 : 0xbef0ff, big: true }); } if (!R.attract) { progressEvent("perfect"); progressEvent("pchain", R.pChain); }
     if (!R.attract) { runBonus(R.pChain >= 3 ? `+${1 + R.pChain} ✦` : R.pChain > 1 ? `Perfect ×${R.pChain}! +${1 + R.pChain} ✦` : "Perfect! +2 ✦", 0, R.dist + 2, R.x); R.lights += 1 + R.pChain; sfx.perfect(R.pChain); runMission("trail", R.perfects); }
   } else if (R.vx > 1.5 && ang > pwLo - 11 && ang < pwHi + 14 && spd > pwV - 3) {
-    const k = Math.min(SWING.MAXV, spd + SWING.GOOD) / spd; R.vx *= k; R.vy *= k; R.dashes = 1; R.goods = (R.goods || 0) + 1; R.spinV = 6; R.pChain = 0; R.lights += 1; swingFlow(R, 0.06);
+    const k = Math.min(SWING.MAXV, spd + SWING.GOOD) / spd; R.vx *= k; R.vy *= k; R.dashes = 1; R.goods = (R.goods || 0) + 1; tuneUp(R, 0.06); R.spinV = 6; R.pChain = 0; R.lights += 1; swingFlow(R, 0.06);
     if (!R.attract) { runBonus("Good +1 ✦", 0, R.dist + 2, R.x); sfx.clear(); }
-  } else { R.spinV = 4; R.pChain = 0; R.pace = Math.max(0, (R.pace || 0) - 2); if (R.vx > 0 && was.type !== "spring") { R.vx *= SWING.BAD; R.vy *= SWING.BAD; } }
+  } else { tuneUp(R, -0.15); R.spinV = 4; R.pChain = 0; R.pace = Math.max(0, (R.pace || 0) - 2); if (R.vx > 0 && was.type !== "spring") { R.vx *= SWING.BAD; R.vy *= SWING.BAD; } }
   R.lets = (R.lets || 0) + 1;
   if (!R.attract) sfx.whoosh(Math.hypot(R.vx, R.vy) / 22);
   if (R.tut === 1 || R.tut === 3) runnerTutStep();
@@ -368,6 +370,8 @@ const WIRE_WHY = "The live wire caught you";
 // demo; the boss rush, one set of hearts for many stages, takes a heart instead.
 const FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
 const fallEnds = R => !!R.stageInfo && !R.attract && !R.free && !R.gentle && !R.rush && !R.tut && !R.cleared && (R.stageInfo.daily || R.stageInfo.n >= SWING.FALLS);
+// How much of the music you have earned on this try, 0 to 1.
+const tuneUp = (R, by) => { R.tune = Math.max(0, Math.min(1, (R.tune || 0) + by)); };
 function swingFall(R, why, wall) {
   if (R.over || R.cleared) return;
   R.fell = { t: 0, x: R.px, y: R.py, wall: wall || 0 }; R.teth = null; R.roof = null; R.lastWhy = why; R.vx *= 0.35; R.vy = Math.min(R.vy, -9); R.shake = 0.35; R.crashT = 0; R.slow = 1; buzz([18, 30, 40]);
@@ -380,6 +384,7 @@ function swingHit(R, why) { R.hurtT = R.t;
   if (R.inv > 0 || R.attract || R.cleared || R.over) { if (R.attract) R.inv = 1; return; }
   // Free swing: nothing can hurt you. A bump still shows, so you learn what to avoid.
   if (R.free) { R.inv = 1; R.combo = 0; R.shake = 0.4; if (why) runMsg(why === "Too close to the street" ? "Careful" : why, "No hearts in Free swing", 1.1); swingFx(R, "hit", R.px, R.py + 1); sfx.land(); return; }
+  tuneUp(R, -0.25);
   // Calm mode: a soft bump, no words, and you swing on.
   if (R.gentle) { R.inv = 1; R.combo = 0; R.shake = 0.25; R.hitsTaken = (R.hitsTaken || 0) + 1; swingFx(R, "hit", R.px, R.py + 1); sfx.land(); return; }
   R.combo = 0; R.shake = 0.7; R.flow = Math.max(0, R.flow - 0.5); R.hitsTaken = (R.hitsTaken || 0) + 1; R.lastWhy = why;
@@ -400,7 +405,7 @@ function runnerUpdate(dt) {
       if (R.fell.wall && R.px > R.fell.wall - 2) R.px += (R.fell.wall - 2 - R.px) * Math.min(1, dt * 16);
     }
     R.py = Math.max(R.fell ? -30 : 0.3, R.py + R.vy * dt);
-    if (R.fell && R.py <= 0.4 && !runnerTheme(R.px).water) { if (!R.fell.g) R.bursts.push({ x: R.px, y: 1, t: 0, c: 0xffd68a }); R.fell.g = (R.fell.g || 0) + dt; R.py = 0.4; R.vy = 0; R.vx *= 0.8; }   // the street: her light flares once and goes out
+    if (R.fell && R.py <= 0.4 && !runnerTheme(R.px).water) { R.fell.g = (R.fell.g || 0) + dt; R.py = 0; R.vy = 0; R.vx *= 0.7; }   // the street: her knees give, then her light flares over her and goes out
     R.px += R.vx * dt; R.vx *= 0.97; return; }
   R.inv = Math.max(0, R.inv - dt); R.flash = Math.max(0, R.flash - dt * 2); R.banner = Math.max(0, R.banner - dt);
   R.shake = Math.max(0, (R.shake || 0) - dt * 2.5); R.happy = Math.max(0, (R.happy || 0) - dt); R.fizzle = Math.max(0, R.fizzle - dt); R.kick = Math.max(0, R.kick - dt * 2);
@@ -662,7 +667,7 @@ function runnerUpdate(dt) {
   if (!R.attract) runMission("dist", Math.floor(m));
   if (!R.stageLen && m >= R.nextMile) { R.nextMile += 500; R.fireworks.push({ t: 0, seed: Math.random() }); if (!R.attract) { runMsg(`${Math.floor(m)} metres`, "", 1.8, true); sfx.unlock(); } }
   for (const f of R.fireworks) f.t += dt; R.fireworks = R.fireworks.filter(f => f.t < 3);
-  if (!R.attract) { const boss = R.stageInfo && R.stageInfo.boss || (R.ev && R.ev.kind === "heart"); music.intensity = boss ? 1 : Math.min(1, (R.v - 10) / 22); music.layers = (R.pChain || 0) >= 6 ? 4 : (R.pChain || 0) >= 3 || R.combo >= 12 || R.od > 0 || boss ? 3 : 2; }
+  if (!R.attract) { const boss = R.stageInfo && R.stageInfo.boss || (R.ev && R.ev.kind === "heart"); music.intensity = boss ? 1 : Math.min(1, (R.v - 10) / 22); music.layers = R.od > 0 || boss ? 3 : 2; if (R.over) music.grow = 0; else music.grow = R.cleared ? 1 : R.tune || 0; }
   if (!R.attract) swingFlowHud(R);
   if (!R.attract && Math.floor(R.t * 4) !== Math.floor((R.t - dt) * 4)) runHud();
 }

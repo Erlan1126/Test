@@ -205,7 +205,7 @@ tap("setReset", () => {
   // Everything goes except your settings: stages, homes, stars, looks, lights, missions, awards.
   for (const k of Object.keys(save)) if (k !== "settings") delete save[k];
   Object.assign(save, { stars: [], best: [], ach: {}, stats: { lights: 0 }, daily: { last: "", streak: 0, best: 0, stars: {} } });
-  persist();
+  persist(); clearTimeout(persist.to); if (window.LUMEN_KEEP) window.LUMEN_KEEP.drop();
   location.reload();
 });
 

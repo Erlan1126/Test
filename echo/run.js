@@ -445,6 +445,8 @@ document.getElementById("runShopList").addEventListener("click", e => {
 });
 // ---------- The title: a rooftop, the last light, and the next dark window ----------
 let titleRaf = 0;
+// The ten homes of the district you're in: 1 lit, 2 the next one, 0 still dark.
+const homesNear = n => { const a = Math.floor((n - 1) / 10) * 10; return Array.from({ length: 10 }, (_, i) => stageStars(a + i + 1) ? 1 : a + i + 1 === n ? 2 : 0); };
 function startTitle() { if (!titleRaf) titleRaf = requestAnimationFrame(titleLoop); }
 function titleLoop(now) {
   titleRaf = 0; if (screen !== "title") { SCENES.rest($("titleCanvas")); return; }
@@ -452,7 +454,7 @@ function titleLoop(now) {
   if (W && H && ["opening", "sheet", "chapIntro", "finale"].every(i => $(i).hidden)) {   // (rests while something covers it)
     const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
-    try { SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N }); } catch (e) { diag.report(e, "caught"); }
+    try { SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N, homes: homesNear(n) }); } catch (e) { diag.report(e, "caught"); }
     // A second in, and then a few times a second, a little of the next stage's city is drawn ahead.
     if (!titleLoop.at) titleLoop.at = now + 1000; else if (now > titleLoop.at) { titleLoop.at = now + 250; try { SW2D.warm(W, n); } catch (e) { diag.report(e, "caught"); } }
   }
