@@ -1,0 +1,7 @@
+/* Coach on iPhone: the sky fades into the water's first color, as on Android, so no hard line sits under the sun or moon. */
+html.tab-coach #scene-band .b-s2{stop-color:color-mix(in srgb,var(--sk1) 45%,color-mix(in srgb,var(--sk2),var(--shade) 9%))}
+html.tab-coach #scene-band .b-s3{stop-color:color-mix(in srgb,var(--sk2),var(--shade) 9%)}
+/* Google's label in Google's own font. The file holds only the letters of "Continue with Google" (2 KB, OFL license beside it). */
+@font-face{font-family:"Google Sans Label";src:url(fonts/google-sans-label.woff2) format("woff2");font-weight:500;font-display:block}
+button.big.google{font-family:"Google Sans Label",-apple-system,system-ui,sans-serif;font-weight:500}
+html:not(.android) button.big.google{gap:12px!important} /* Google: 12 on iPhone, 10 on Android */
