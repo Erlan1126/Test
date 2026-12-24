@@ -1,0 +1,10 @@
+/* ---- Row 23 drawing, NOT approved: name, email and password in the Account pop-up ---- */
+.acct-ok{display:flex;align-items:center;gap:7px;font-weight:600;color:var(--ink)}.acct-ok .i{width:18px;height:18px;flex:none;color:var(--accent)}
+.acct-you .sub{overflow-wrap:anywhere}
+.acct-you+.acct-note{margin:calc(-1*var(--s1)) var(--s4) var(--s3)}
+.panel form input[aria-invalid=true]{box-shadow:inset 0 0 0 1.5px var(--bad)!important}
+.panel form :is(#c-new,#c-now,#c-code,#c-pw)+.err{margin-top:6px}
+.panel #c-via{display:flex;align-items:center;justify-content:center;gap:10px}.panel #c-via .i{flex:none}
+#c-again:disabled{opacity:1;color:var(--ink-2);font-weight:400;font-variant-numeric:tabular-nums}
+.panel:has(.acct-you) h1+p{margin-bottom:12px}
+@media (prefers-color-scheme:light){.panel form .err{color:#B00012}}

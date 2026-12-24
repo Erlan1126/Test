@@ -1,0 +1,58 @@
+// Drawing for row 23: name, email and password. The server is played by this file. Not a gate test.
+import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
+import fs from "node:fs";
+const D = process.env.QA_SHOT_DIR!, NOW = !!process.env.NOW, W = "../app/www/";
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+if (process.env.ANDROID) test.use({ qa: { platform: "android" } } as any);
+const [w, h] = (process.env.SIZE || "393x852").split("x").map(Number);
+for (const c of ["light", "dark"] as const) test(`row 23 ${c}`, async ({ app: page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: w, height: h }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-12-24T14:12:00-05:00"));
+  await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: cors }));
+  await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(process.env.QA_CSS!, "utf8") + (process.env.BIG ? "html{font-size:28px!important}" : "") }));
+  let who: any = { name: "Maria", email: "maria@example.com", signIn: { password: true, email: true } };
+  await page.route(/\/api\/me(\?|$)/, async (r) => { if (r.request().method() !== "GET") return r.continue(); const res = await r.fetch(), b = await res.json(); Object.assign(b.me || b, who); await r.fulfill({ response: res, json: b }); });
+  let ans: any = {}; // what the pretend server says next
+  await page.route(/\/api\/account\/.+/, async (r) => { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors }); if (ans.offline) return r.abort("internetdisconnected"); if (ans.wait) await new Promise((x) => setTimeout(x, ans.wait)); if (ans.then) who = { ...who, ...ans.then }; await r.fulfill({ status: ans.status || 200, json: ans.json || { ok: true }, headers: cors }); });
+  if (!NOW) {
+    let a = fs.readFileSync(W + "app.js", "utf8"); const i = a.indexOf("function accountSheet() {"), j = a.indexOf("function helpSheet() {"); if (i < 0 || j < i) throw new Error("accountSheet not found");
+    a = a.slice(0, i) + fs.readFileSync(process.env.QA_JS!, "utf8") + a.slice(j);
+    await page.route(/\/app\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: a }));
+  }
+  const T = NOW ? "now" : "new", P = page.locator("#sheet .panel");
+  const s = async (n: string) => { await page.waitForTimeout(700); const over = await page.evaluate(() => { const p = document.querySelector("#sheet .panel")!; return [p.scrollWidth - p.clientWidth, p.scrollHeight - p.clientHeight]; }).catch(() => [0, 0]); if (over[0] > 0 || over[1] > 0) console.log("OVER", c, n, over.join(",")); await page.screenshot({ path: `${D}/${T}-${c}-${n}.png` }); };
+  const go = () => P.locator("button.big").click(), x = async () => { await page.locator("#sheet [data-close]").first().click(); await page.waitForTimeout(500); };
+  const open = async () => { await page.locator("#tabs").getByText("You", { exact: true }).click(); await page.waitForTimeout(500); await page.locator("#acct").click(); await page.waitForTimeout(500); };
+  await signUpAndSetup(page); await dismissPaywall(page); await page.reload(); await expect(page.locator("#meals")).toBeVisible();
+  await open(); await s("account"); if (NOW) return;
+  // name
+  await page.locator("#c-name").click(); await page.locator("#c-n").fill("Mari"); await s("name");
+  ans = { wait: 1500 }; await go(); await page.waitForTimeout(150); await page.screenshot({ path: `${D}/${T}-${c}-name-saving.png` }); await page.waitForTimeout(1600);
+  ans = { then: { name: "Mari" } }; await x().catch(() => {}); await open(); await page.locator("#c-name").click(); await page.locator("#c-n").fill("Mari"); await go(); await page.waitForTimeout(500); await s("name-done");
+  // email
+  const mailTo = "mari.lopez@example.com", wrong = { status: 403, json: { code: "wrong_password", error: "That password is wrong." } };
+  await page.locator("#c-mail").click(); await s("email"); await page.locator("#c-new").fill("maria@example.com"); await page.locator("#c-now").fill("wrong-one");
+  ans = { status: 400, json: { code: "same_email", error: "That's already your email." } }; await go(); await s("email-same"); await page.locator("#c-new").fill(mailTo);
+  ans = wrong; await go(); await s("email-wrong-password");
+  ans = { offline: true }; await go(); await s("email-offline");
+  ans = { status: 429, json: { error: "Too many codes asked for. Please wait an hour and try again." } }; await go(); await s("email-limit");
+  ans = { status: 403, json: { error: "This demo account's email and password can't be changed." } }; await go(); await s("email-demo");
+  ans = {}; await go(); await expect(page.locator("#c-code")).toBeVisible(); await s("code"); await page.locator("#c-code").fill("482913");
+  ans = { status: 400, json: { code: "code_invalid", error: "That code is wrong or too old. Check the newest email, or send a new code." } }; await go(); await s("code-wrong");
+  ans = { status: 409, json: { code: "email_taken", error: "Another account started using this address. Your email wasn't changed." } }; await go(); await s("code-taken");
+  ans = { then: { email: mailTo } }; await go(); await page.waitForTimeout(500); await s("email-done");
+  // password
+  await page.locator("#c-pass").click(); await s("password"); await page.locator("#c-now").fill("wrong-one"); await page.locator("#c-pw").fill("new-password-1");
+  ans = wrong; await go(); await s("password-wrong");
+  ans = {}; await go(); await page.waitForTimeout(500); await s("password-done"); await x();
+  // Apple: shared address, hidden, none, "can't tell"; and Google
+  const kinds: any[] = [["apple", "maria@example.com", { apple: true, password: false, email: true }], ["hidden", "x7k2p9qd4m@privaterelay.appleid.com", { apple: true, password: false, email: true }], ["none", "001.abc@apple.sately.invalid", { apple: true, password: false, email: false }], ["unsure", "maria@example.com", { apple: true, password: null, email: true }], ["google", "maria@example.com", { google: true, password: false, email: true }]];
+  for (const [n, email, signIn] of kinds) {
+    who = { name: "Maria", email, signIn }; await page.reload(); await expect(page.locator("#meals")).toBeVisible(); await open(); await s(n);
+    ans = {}; await page.locator("#c-mail").click(); await page.locator("#c-new").fill(mailTo); await s(`${n}-email`); await x();
+    if (n !== "apple" && n !== "hidden") continue;
+    await open(); await page.locator("#c-pass").click(); await s(`${n}-add`); await go(); await expect(page.locator("#c-code")).toBeVisible(); await s(`${n}-code`);
+    if (n === "apple") { await page.locator("#c-code").fill("482913"); await page.locator("#c-pw").fill("new-password-1"); ans = { then: { signIn: { ...signIn, password: true } } }; await go(); await page.waitForTimeout(500); await s("apple-done"); await x(); }
+  }
+});
