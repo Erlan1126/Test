@@ -29,6 +29,12 @@ test("1.1.0 texts: no medical claims, not medical advice, plans and links, same 
   assert.doesNotMatch(L.name + L.subtitle + L.keywords, /ozempic|wegovy|mounjaro|zepbound|rybelsus|foundayo/i);
 });
 
+test("the old name is only where Apple's reviewer needs it", () => {
+  // Dec 23: "SATELY PRO" and one "Sately is a food..." were still in the description after the rename.
+  const { reviewNotes, reviewNotesDemo, ...shown } = L;
+  assert.doesNotMatch(JSON.stringify(shown).replaceAll("sately_pro_yearly", ""), /sately/i);
+});
+
 test("the six 1.1.0 store pictures are iPhone 6.9\" size", () => {
   for (let n = 1; n <= 6; n++) {
     const b = readFileSync(`${coach}store/screenshots-1.1.0/sately-${n}.png`);
