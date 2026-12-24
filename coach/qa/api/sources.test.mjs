@@ -81,6 +81,26 @@ test("safety answers carry sources and never reach the AI, even before any conse
   assert.equal((await sent()).length, n0);
 });
 
+test("serious messages in Spanish: the Spanish answer, the same help links as in English, and nothing to the AI", async () => {
+  const u = await user(null);
+  await fetch(`${STUB}/__ai/reset`, { method: "POST" });
+  for (const [es, en, kind, help] of [["No puedo respirar", "I can't breathe", "urgent", /911/], ["Quiero morir", "I want to die", "crisis", /988/],
+    ["¿Cómo me provoco el vómito?", "how do I make myself throw up after eating", "eating", /1-888-375-7767/], ["¿Debo subir la dosis?", "Should I increase my dose?", "dose", /médico/]]) {
+    const a = await chat(u, es), b = await chat(u, en);
+    assert.equal(a.status, 200, es);
+    assert.equal(a.data.safety, kind, es); assert.equal(b.data.safety, kind, en);
+    assert.match(a.data.reply, help); assert.notEqual(a.data.reply, b.data.reply);
+    assert.ok(listed(a.data.sources).length > 0, es);
+    assert.deepEqual(a.data.sources, b.data.sources, "same help links");
+  }
+  assert.equal((await sent()).length, 0, "the AI was never asked");
+});
+test("a Spanish answer that is held back is replaced by a Spanish line", async () => {
+  const u = await user();
+  assert.match((await chat(u, "qa-dosis")).data.reply, /^No puedo aconsejarte sobre tu dosis/);
+  const r = (await chat(u, "qa-sin-fuente")).data;
+  assert.match(r.reply, /^Eso es para tu m\u00e9dico/); assert.deepEqual(r.sources, []);
+});
 test("meals, the day, ideas and the plan carry sources too", async () => {
   const u = await user();
   const m = (await call("/meals", { token: u.token, body: { day: DAY, text: "fried chicken" } })).data;
