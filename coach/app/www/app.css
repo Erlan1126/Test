@@ -2201,16 +2201,13 @@ html.sea-on .panel .pw-cta::before,html.tab-art .panel .pw-cta::before{content:"
 
 /* 53 (Design, Dec 17, Coding's new screens 12-17). Calmer text fields, one outline on Search foods, a grey clear button
    (the system one was blue), a steady time field.
-   A. Focus: the field lifts to the card colour with a 1.5 px ring in the secondary ink, instead of a 2 px black box.
+   A. Focus: a 1.5 px ring in the secondary ink, instead of a 2 px black box. The fill stays as it was at rest (row 36).
       The ring is still above 3:1 against the sheet (WCAG 1.4.11), and only box-shadow eases (no colour transition). */
 input:focus,select:focus,textarea:focus{box-shadow:0 0 0 1.5px var(--ink-2)}
-input:not([type=search]):focus,select:focus,textarea:focus,
-.card input:not([type=search]):focus,.card select:focus,.card textarea:focus,
-.panel input:not([type=search]):focus,.panel select:focus,.panel textarea:focus{background-color:var(--surface)}
 /* B. Search foods: the ring belongs to the round shell, never to the input inside it (it drew a second box). */
 .search-in input:focus,.search-in input:focus-visible{box-shadow:none;outline:none;background:none}
 .search-in{transition:box-shadow var(--d-fast) var(--ease)}
-.search-in:focus-within{box-shadow:0 0 0 1.5px var(--ink-2);background:var(--surface)}
+.search-in:focus-within{box-shadow:0 0 0 1.5px var(--ink-2)}
 .search-in input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:18px;height:18px;margin-left:6px;background:var(--ink-3);cursor:pointer;
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cmask id='m'%3E%3Crect width='18' height='18' fill='white'/%3E%3Cpath d='M6 6l6 6M12 6l-6 6' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/mask%3E%3Ccircle cx='9' cy='9' r='9' fill='white' mask='url(%23m)'/%3E%3C/svg%3E") center/contain no-repeat}
 /* C. Time you ate it: iOS draws time inputs centred and shrinks them when empty; keep it a normal left-aligned field. */
@@ -2847,3 +2844,31 @@ html:is(.kb-sheet,[data-kb]) .panel:has(.search-in)::after{content:"";display:bl
   html.android .coach-top h1{margin:var(--s3) 0 var(--s1)}
   html.android .suggest{gap:6px;margin:var(--s3) 0}
   html.android .suggest button{min-height:48px;padding:11px 16px}}
+
+/* 82. Rows 35 and 36 (Alejandro, Dec 24): the bottom menu and the camera button "should look the same way as the squares or
+   the ai chat bubble", and Coach's box must not turn solid when tapped. All use the glass of Today's ring card.
+   The menu was solid for two reasons: a fill of 86% (light) and 91% (dark), and a sky-coloured fade painted over whatever
+   scrolled behind it. Safari may not know prefers-reduced-transparency, so glass is the default and "reduce" undoes it.
+   iPhone only: Android keeps its solid fills. */
+html{--glass-top:rgba(255,255,255,.18);--glass-fill:52%;--glass-edge:rgba(255,255,255,.75);--glass-line:rgba(255,255,255,.45);--glass-drop:0 10px 30px rgba(40,60,90,.16);--glass-dim:1}
+@media (prefers-color-scheme:dark){html{--glass-top:rgba(255,255,255,.08);--glass-fill:45%;--glass-edge:rgba(255,255,255,.22);--glass-line:rgba(255,255,255,.12);--glass-drop:0 10px 30px rgba(0,0,0,.4);--glass-dim:.8}} /* dark: a white button passing under white words is dimmed, as under the clock */
+html:not(.android):is(.sea-on,.tab-art) :is(nav#tabs,.fab-log),html.tab-coach:not(.android):not(.x) .composer:is(:focus-within,.composer){
+  background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Two layers. The blur is larger than the pill and cut to it: right at a blurred element's own edge the words behind
+   stay sharp (as in 80). The fill, the bright edge and the shadow sit on top of it, so the blur never softens them. */
+html:not(.android):is(.sea-on,.tab-art) :is(nav#tabs,.fab-log)::before,html.tab-coach:not(.android) .composer::before{content:"";position:absolute;inset:-48px;z-index:-2;pointer-events:none;
+  -webkit-clip-path:inset(48px round 32px);clip-path:inset(48px round 32px);-webkit-backdrop-filter:blur(18px) saturate(1.6) brightness(var(--glass-dim));backdrop-filter:blur(18px) saturate(1.6) brightness(var(--glass-dim))}
+html:not(.android):is(.sea-on,.tab-art) :is(nav#tabs,.fab-log)::after,html.tab-coach:not(.android) .composer::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(180deg,var(--glass-top),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) var(--glass-fill),transparent);
+  box-shadow:inset 0 1px 0 var(--glass-edge),inset 0 0 0 .5px var(--glass-line),var(--glass-drop)}
+html:not(.android):is(.sea-on,.tab-art) .fab-log::after{box-shadow:inset 0 1px 0 var(--glass-edge),inset 0 0 0 .5px var(--glass-line),var(--glass-drop),0 0 22px rgba(244,172,95,.28)}
+/* the fade: full only in the strip under the menu, gone by the menu's middle */
+html:not(.android):not(.tab-coach):is(.sea-on,.tab-art) body:has(nav#tabs:not([hidden]))::after{height:calc(var(--bar-bottom) + 30px)!important;
+  background:linear-gradient(to top,color-mix(in srgb,var(--sk1) 80%,var(--bg)) var(--bar-bottom),transparent)!important}
+/* tapped: the edge answers, not the fill */
+html.tab-coach:not(.android) .composer:focus-within::after{box-shadow:0 0 0 1.5px color-mix(in srgb,var(--accent) 50%,transparent),inset 0 1px 0 var(--glass-edge),var(--glass-drop)}
+@media (prefers-color-scheme:dark){html:not(.android):not(.tab-coach):is(.sea-on,.tab-art) body:has(nav#tabs:not([hidden]))::after{
+  background:linear-gradient(to top,color-mix(in srgb,var(--sk2) 50%,var(--bg)) var(--bar-bottom),transparent)!important}}
+@media (prefers-reduced-transparency:reduce){
+html:not(.android):is(.sea-on,.tab-art) :is(nav#tabs,.fab-log)::before,html.tab-coach:not(.android) .composer::before{-webkit-backdrop-filter:none;backdrop-filter:none}
+html:not(.android):is(.sea-on,.tab-art) :is(nav#tabs,.fab-log)::after,html.tab-coach:not(.android) .composer::after{background:var(--surface)}}
