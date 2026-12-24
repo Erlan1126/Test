@@ -32,19 +32,21 @@ test("Welcome back after 20 hours away, not after 2", async ({ app: page }) => {
   await expect(greet(page)).toHaveText("Welcome back, Maria");
   await expect(band(page)).toHaveAttribute("data-tod", "dawn");
   // A re-render the same session keeps it (it describes this visit), and it fades in only once.
-  await page.locator("#prev").click(); await page.locator("#next").click();
+  await UI.dayBack(page); await UI.dayOn(page);
   await expect(greet(page)).toHaveText("Welcome back, Maria");
   await expect(greet(page)).not.toHaveClass(/\bin\b/);
 });
 
-test("a past day shows no greeting and no line, and the band goes flat", async ({ app: page }) => {
+test("a past day keeps the sky of right now, with no greeting (big update)", async ({ app: page }) => {
   await page.clock.install({ time: at("09:00") });
   await signUpAndSetup(page); await dismissPaywall(page);
   await expect(greet(page)).toBeVisible();
-  await page.locator("#prev").click();
-  await expect(band(page)).toHaveAttribute("data-tod", "past");
-  await expect(band(page).locator(".greet, .line")).toHaveCount(0);
-  await page.locator("#next").click();
+  const now = await band(page).getAttribute("data-tod");
+  await UI.dayBack(page);
+  await expect(band(page)).toHaveAttribute("data-tod", now!);
+  await expect(band(page).locator(".greet, .line, .brandmark")).toHaveCount(0);
+  await expect(band(page).locator("h1")).toHaveText("Yesterday");
+  await UI.dayOn(page);
   await expect(greet(page)).toBeVisible();
 });
 

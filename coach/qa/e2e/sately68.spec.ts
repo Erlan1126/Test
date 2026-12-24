@@ -26,8 +26,8 @@ for (const [name, size] of [["SE", { width: 375, height: 667 }], ["Pro Max", { w
     const h1 = page.locator(".sky .titlerow h1");
     await expect(h1).toHaveAttribute("aria-label", /^Today, /);
     expect((await page.locator(".sky .titlerow").boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
-    // Past days keep the big day title; the arrows still work.
-    await page.locator("#prev").click();
+    // Past days keep the big day title; the calendar button still works.
+    await UI.dayBack(page);
     await expect(page.locator(".sky .greet")).toHaveCount(0);
     await expect(page.locator(".sky .dayrow .date")).not.toHaveText(/^Today/);
     expect((await page.locator(".sky .titlerow h1").boundingBox())!.height).toBeGreaterThan(20);

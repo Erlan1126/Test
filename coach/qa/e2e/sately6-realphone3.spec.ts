@@ -54,9 +54,9 @@ test("4: the day heading is read once: \"Today, <date>\" today, the full date al
   const h1 = page.locator(".sky .titlerow h1");
   const full = (n: number) => new Date(Date.now() - n * 864e5).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   await expect(h1).toHaveAttribute("aria-label", `Today, ${full(0)}`);
-  await page.locator("#prev").click();
+  await UI.dayBack(page);
   await expect(h1).toHaveAttribute("aria-label", `Yesterday, ${full(1)}`);
-  await page.locator("#prev").click();
+  await UI.dayBack(page);
   await expect(h1).toHaveAttribute("aria-label", full(2));
   const label = (await h1.getAttribute("aria-label"))!;
   expect(label.match(new RegExp(label.split(",")[0], "g"))!.length, "the weekday is said once").toBe(1);

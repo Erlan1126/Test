@@ -76,14 +76,14 @@ test("C5: a photo meal's amount changed by hand drops the AI's first range", asy
 test("C8: offline, a day opened before still shows; one never opened says so instead of zeros", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
   await call(page, "/meals", { body: { day: dayStr(1), quick: { name: "Yesterday's chili", protein_g: 33, fiber_g: 9, calories: 480 }, source: "entered" } });
-  await page.locator("#prev").click();
+  await UI.dayBack(page);
   await expect(page.locator("#meals")).toContainText("Yesterday's chili");
-  await page.locator("#next").click();
+  await UI.dayOn(page);
   await expect(page.locator("#meals")).not.toContainText("Yesterday's chili");
   await offline(page);
-  await page.locator("#prev").click();
+  await UI.dayBack(page);
   await expect(page.locator("#meals")).toContainText("Yesterday's chili");
-  await page.locator("#prev").click();
+  await UI.dayBack(page);
   await expect(UI.syncNote(page)).toContainText(/isn't saved on this phone yet/);
   await online(page);
 });

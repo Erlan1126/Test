@@ -52,7 +52,7 @@ test("status line is plain and picks the first match", () => {
   assert.equal(statusLine({ proteinLeft: 0, mealsCount: 3 }), "Goal reached. Nice work today.");
   assert.match(statusLine({ queasy: true, proteinLeft: 40, mealsCount: 1 }), /cool, high-protein bites/);
   assert.equal(statusLine({ week: { due: true }, proteinLeft: 40 }), "Shot day. Log it when it's done.");
-  assert.equal(statusLine({ isToday: false, dayName: "Tuesday" }), "Here's how Tuesday went.");
+  assert.equal(statusLine({ isToday: false, dayName: "Tuesday" }), "", "a past day says its result under its title");
   assert.equal(statusLine({ proteinLeft: 58, perMeal: 30, mealsCount: 1, hour: 15 }), "58 g to go. Aim for about 30 g at your next meal.");
   assert.equal(statusLine({ proteinLeft: 100, perMeal: 25, mealsCount: 0, hour: 8 }), "Start with protein at breakfast, about 25 g.");
 });
@@ -146,7 +146,12 @@ test("skyBand: welcome band greeting, sun and line (spec 12)", async () => {
   assert.equal(skyBand({ now: at(9), goal: 110 }).line, '<b>110 g</b> protein to go<span class="ctx">Your first week</span>');
   assert.equal(skyBand({ now: at(9), gentle: true, weekDay: 2, protein: 10, goal: 110 }).line, "<b>100 g</b> protein to go");
   assert.equal(skyBand({ now: at(9), name: "x".repeat(30) }).greet.length, "Good morning, ".length + 20);
-  assert.deepEqual(skyBand({ isToday: false }), { tod: "past", sunX: 50, sunY: 64, greet: "", line: "" });
+  // Big update: a past day keeps the sky of right now, with that day's result and no greeting.
+  const past = (o) => skyBand({ now: at(23), isToday: false, ...o });
+  assert.deepEqual([past({}).tod, past({}).greet, past({}).line], ["night", "", ""]);
+  assert.match(past({ protein: 110, goal: 110, weekDay: 3 }).line, /Protein goal reached/);
+  assert.equal(past({ protein: 20, goal: 110, weekDay: 3 }).line, "Day 3 of your shot week");
+  assert.equal(past({ protein: 20, goal: 110, weekDay: 3, pill: true }).line, "");
   assert.ok(!/lb|kg/.test(JSON.stringify(skyBand({ now: at(9), weekDay: 1 }))));
 });
 
@@ -391,4 +396,37 @@ test("activityDay: today's steps, workout minutes in plain words, 7 bars and a n
   assert.equal(mixed.label, "2 workouts"); assert.equal(mixed.minutes, 50); assert.equal(mixed.any, true);
   assert.equal(activityDay({ day: "2026-12-19" }).any, false);
   assert.equal(workoutWord("tableTennis"), "table tennis"); assert.equal(workoutWord("functionalStrengthTraining"), "strength training");
+});
+
+test("reminder times: a chosen time, or the usual one", async () => {
+  const { reminderTime, isTime, minutesOf } = await import("../www/lib.js");
+  assert.equal(reminderTime(undefined, "dose"), "09:00"); assert.equal(reminderTime({}, "dose", true), "08:00");
+  assert.equal(reminderTime({ protein: "17:30" }, "protein"), "17:30");
+  for (const bad of ["", "9:00", "24:00", "12:60", null]) { assert.equal(isTime(bad), false); assert.equal(reminderTime({ weigh: bad }, "weigh"), "08:00"); }
+  assert.equal(minutesOf("16:05"), 965);
+});
+test("a missed log never ends the shot reminders, and a late dose is never called due", async () => {
+  const { doseReminderDays: f } = await import("../www/lib.js");
+  const s = { every: 7 };
+  assert.deepEqual(f({ last: "2026-12-20", schedule: s, today: "2026-12-24" }).map((x) => [x.day, x.missed]), [["2026-12-27", false], ["2027-01-03", true], ["2027-01-10", true], ["2027-01-17", true]]);
+  // 24 days with nothing logged: only the questions about the log are left.
+  const late = f({ last: "2026-11-30", schedule: s, today: "2026-12-24" });
+  assert.deepEqual(late.map((x) => x.day), ["2026-12-28", "2027-01-04", "2027-01-11"]); assert.ok(late.every((x) => x.missed));
+  // On the day itself: before the time it still comes, after it only the next week does.
+  assert.equal(f({ last: "2026-12-17", schedule: s, today: "2026-12-24", nowMin: 500 })[0].day, "2026-12-24");
+  assert.equal(f({ last: "2026-12-17", schedule: s, today: "2026-12-24", nowMin: 540 })[0].day, "2026-12-31");
+  assert.deepEqual(f({ last: null }), []);
+});
+test("the protein check skips today once the goal is met or the time has passed", async () => {
+  const { proteinCheckDays: f } = await import("../www/lib.js");
+  const t = "2026-12-24";
+  assert.deepEqual(f({ today: t, nowMin: 600, n: 2 }), ["2026-12-24", "2026-12-25"]);
+  assert.deepEqual(f({ today: t, metToday: true, nowMin: 600, n: 2 }), ["2026-12-25", "2026-12-26"]);
+  assert.deepEqual(f({ today: t, nowMin: 960, n: 1 }), ["2026-12-25"]);
+});
+test("the night-before reminder follows its own time", async () => {
+  const { shotNudges } = await import("../www/lib.js");
+  const o = { shots: [{ day: "2026-12-18", label: "5 mg" }], schedule: { every: 7 }, reminders: { eve: true }, today: "2026-12-24", hourNow: 20, minuteNow: 15 };
+  assert.deepEqual(shotNudges({ ...o, eveAt: "20:30" }).map((n) => [n.day, n.hour, n.minute]), [["2026-12-24", 20, 30]]);
+  assert.deepEqual(shotNudges({ ...o, eveAt: "20:00" }), []);
 });

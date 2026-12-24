@@ -250,7 +250,7 @@ export function mergeGoalDays(prev, days, goal) {
 
 /** The one-line status under the protein ring on Today. Plain, calm, first match wins. */
 export function statusLine({ isToday = true, dayName = "", proteinLeft = 0, perMeal = 30, queasy = false, lowAppetite = false, week = null, shotLogged = false, mealsCount = 0, status = "on", roughDays = [], roughDay = false, regain = false, hour = 12 }) {
-  if (!isToday) return `Here's how ${dayName} went.`;
+  if (!isToday) return ""; // a past day says its result under its own title (skyBand)
   if (queasy || lowAppetite) return "Go gentle today: small, cool, high-protein bites. Can't keep fluids down? Call your doctor.";
   if (status !== "stopped" && week?.due && !shotLogged) return "Shot day. Log it when it's done.";
   if (roughDay) {
@@ -383,26 +383,60 @@ export function doseStepUp(shots = []) {
 /**
  * Shot reminders beyond the dose-day one (item 23, sheet 20: "Your reminders follow your new dose"). Each is a
  * local notification { id, day, hour, title, body }, only for moments still ahead of `today`/`hourNow`:
- *  - eve (id 6): 7 PM the night before the next dose is due.
+ *  - eve (id 6): the evening before (7 PM unless changed) the next dose is due.
  *  - after (ids 7, 8): noon on days 2 and 3 after a shot, for the first 4 weeks on a stepped-up dose, when the
  *    stomach effects are most common (FDA labels for semaglutide and tirzepatide: mostly during dose escalation).
  *  - month (id 9): 9 AM four weeks after the first shot on the stepped-up dose.
  * Goodserving never changes or suggests a dose: every date here comes from shots the person logged.
  */
-export function shotNudges({ shots = [], schedule, reminders = {}, today = localDay(), hourNow = new Date().getHours() } = {}) {
+export function shotNudges({ shots = [], schedule, reminders = {}, today = localDay(), hourNow = new Date().getHours(), minuteNow = 0, eveAt = "19:00" } = {}) {
   const real = shots.filter((s) => s && s.label !== "pill" && /^\d{4}-\d{2}-\d{2}$/.test(s.day || "")).sort((a, b) => b.day.localeCompare(a.day));
   const last = real[0], out = [];
   if (!last) return out;
-  const ahead = (day, hour) => day > today || (day === today && hourNow < hour);
-  const add = (id, day, hour, title, body) => { if (ahead(day, hour)) out.push({ id, day, hour, title, body }); };
-  if (reminders.eve) { const due = nextDueDay(last.day, schedule, today); add(6, addDays(due, -1), 19, "Shot tomorrow", "Pick a site and keep gentle foods handy."); }
+  const add = (id, day, at, title, body) => {
+    const [hour, minute] = at.split(":").map(Number);
+    if (day > today || (day === today && hourNow * 60 + minuteNow < hour * 60 + minute)) out.push({ id, day, hour, minute, title, body });
+  };
+  if (reminders.eve) { const due = nextDueDay(last.day, schedule, today); add(6, addDays(due, -1), eveAt, "Shot tomorrow", "Pick a site and keep gentle foods handy."); }
   const up = doseStepUp(real), mg = up ? `${up.mg} mg` : "";
   if (up && reminders.after && last.day >= up.from && last.day <= addDays(up.from, 27)) {
-    add(7, addDays(last.day, 1), 12, "Go gentle today", `Day 2 after your shot on ${mg}. Small meals and extra fluids often help.`);
-    add(8, addDays(last.day, 2), 12, "Go gentle today", `Day 3 after your shot on ${mg}. Protein first, in small bites.`);
+    add(7, addDays(last.day, 1), "12:00", "Go gentle today", `Day 2 after your shot on ${mg}. Small meals and extra fluids often help.`);
+    add(8, addDays(last.day, 2), "12:00", "Go gentle today", `Day 3 after your shot on ${mg}. Protein first, in small bites.`);
   }
-  if (up && reminders.month) add(9, addDays(up.from, 28), 9, `4 weeks on ${mg}`, "Talk to your doctor before any next step-up.");
+  if (up && reminders.month) add(9, addDays(up.from, 28), "09:00", `4 weeks on ${mg}`, "Talk to your doctor before any next step-up.");
   return out;
+}
+
+/** Reminder times the person can change (big update, row 6). "HH:MM" on the phone's own clock; a bad value falls back. */
+export const REMINDER_TIMES = { dose: "09:00", pill: "08:00", protein: "16:00", weigh: "08:00", eve: "19:00" };
+export const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || "");
+export const reminderTime = (times, key, pill = false) => (isTime(times?.[key]) ? times[key] : REMINDER_TIMES[key === "dose" && pill ? "pill" : key]);
+export const minutesOf = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+
+/**
+ * The days a shot reminder fires (row 6, QA 2: one forgotten log used to end them for good). The first is the day the
+ * next dose is due. After a due day with nothing logged, up to three follow, at least a week apart, each on a day the
+ * schedule names. Those are marked `missed`: they ask about the log and never say a dose is due.
+ */
+export function doseReminderDays({ last, schedule, today = localDay(), nowMin = 0, at = 540 } = {}) {
+  if (!last) return [];
+  const out = [], ahead = (d) => d > today || (d === today && nowMin < at);
+  let d = nextDueDay(last, schedule, today), prev = null;
+  if (ahead(d)) out.push({ day: d, missed: false });
+  prev = d;
+  for (let i = 0; i < 2000 && out.filter((x) => x.missed).length < 3; i++) {
+    d = nextDueDay(d, schedule, today);
+    if (daysBetween(prev, d) < 7) continue;
+    prev = d;
+    if (ahead(d)) out.push({ day: d, missed: true });
+  }
+  return out;
+}
+
+/** The next `n` days with a protein check: not today once the goal is met or the time has passed. */
+export function proteinCheckDays({ today = localDay(), metToday = false, nowMin = 0, at = 960, n = 14 } = {}) {
+  const from = metToday || nowMin >= at ? 1 : 0;
+  return Array.from({ length: n }, (_, i) => addDays(today, i + from));
 }
 
 const dayNum = (day) => { const [y, m, d] = day.split("-").map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
@@ -965,7 +999,6 @@ export function skyPhase(min, { rise, set } = {}) {
 /** The Today welcome band (spec 12, line per spec 14): time of day, sun spot, greeting and one line. Pure, so it can be tested.
  *  Never shows weight. `lastOpen` is ms since epoch of the previous open (0 = never). */
 export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen = 0, gentle = false, pill = false, medication = "", weekDay = 0, pillDay = 0, protein = 0, goal = 0, anyLogged = false, sun = null } = {}) {
-  if (!isToday) return { tod: "past", sunX: 50, sunY: 64, greet: "", line: "" };
   const hr = now.getHours(), min = hr * 60 + now.getMinutes();
   // The greeting follows the clock; the sky follows the real sun when `sun` ({ rise, set } from sunTimes) is given.
   const clockTod = hr >= 5 && hr < 11 ? "dawn" : hr >= 11 && hr < 17 ? "day" : hr >= 17 && hr < 21 ? "evening" : "night";
@@ -979,14 +1012,16 @@ export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen 
     sunX = Math.round(12 + 76 * t);
     sunY = Math.round(64 - 58 * Math.sin(Math.PI * t));
   }
+  // Spec 17 §5: once the goal is met the line is a small drawn check and "Protein goal reached." (nothing after it).
+  const GOAL = `<span class="goal-line"><svg class="goal-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>Protein goal reached.</span>`;
+  // A past day keeps the sky and sea of right now (Alejandro, Dec 24), with that day's result and no greeting.
+  if (!isToday) return { tod, sunX, sunY, greet: "", line: goal > 0 && protein >= goal ? GOAL : !pill && weekDay > 0 ? `Day ${weekDay} of your shot week` : "" };
   const first = String(name || "").trim().split(/\s+/)[0].slice(0, 20);
   const back = lastOpen > 0 && now.getTime() - lastOpen >= 20 * 3600e3;
   const hello = back ? "Welcome back" : clockTod === "dawn" ? "Good morning" : clockTod === "day" ? "Good afternoon" : "Good evening";
   const greet = first ? `${hello}, ${first}` : hello;
   // Spec 14: the line always leads with protein left (the reason people open the app), then one bit of context.
   const left = Math.max(0, Math.ceil((goal || 0) - (protein || 0)));
-  // Spec 17 §5: once the goal is met the line is a small drawn check and "Protein goal reached." (nothing after it).
-  const GOAL = `<span class="goal-line"><svg class="goal-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>Protein goal reached.</span>`;
   if (goal > 0 && left <= 0) return { tod, sunX, sunY, greet, line: GOAL };
   const head = goal > 0 ? `<b>${left} g</b> protein to go` : "";
   const ctx = !pill && weekDay > 0 ? `Day ${weekDay} of your shot week` : pill && pillDay > 0 ? `Day ${pillDay} on ${esc(medication)}` : !anyLogged ? "Your first week" : "";

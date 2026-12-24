@@ -44,7 +44,7 @@ test("hidden on Today while timers still run past midnight: back shows the new d
 });
 
 test("a past day picked on purpose stays after coming back on a new day", async ({ app: page }) => {
-  await page.locator("#prev").click();
+  await UI.dayBack(page);
   await expect(sky(page)).toContainText(/Dec 15/i);
   await setVis(page, "hidden");
   await page.clock.runFor(5 * 60_000);

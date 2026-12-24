@@ -14,7 +14,18 @@ const inSheet = (p: Page, row: string, name: RegExp) => ({
   },
 });
 
+/** Pick the day `step` days from the one on screen, through the calendar button (big update). */
+const pickDay = async (p: Page, step: number) => {
+  await p.locator("#cal").click();
+  const day = await p.locator("#daypop .on").getAttribute("data-d");
+  const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + step);
+  await p.locator(`#daypop [data-d="${d.toISOString().slice(0, 10)}"]`).click();
+  await p.locator("#daypop").waitFor({ state: "detached" });
+};
+
 export const UI = {
+  dayBack: (p: Page) => pickDay(p, -1),
+  dayOn: (p: Page) => pickDay(p, 1),
   // welcome + account
   getStarted: (p: Page) => btn(p, /get started/i),
   haveAccount: (p: Page) => btn(p, /already have an account/i),
