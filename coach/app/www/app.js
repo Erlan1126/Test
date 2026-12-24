@@ -3,7 +3,7 @@
 import { tagFood,
   esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, activityDay, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, SETTING_KEYS, pickSettings, joinSettings, weeklyGap, stampBook, sameSetting, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
+  BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, SETTING_KEYS, pickSettings, joinSettings, weeklyGap, LONG_GAP, stampBook, sameSetting, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey, reminderTime, isTime, minutesOf, doseReminderDays, proteinCheckDays,
   trialReminderPlan,
 } from "./lib.js";
@@ -434,12 +434,17 @@ function withLocal(data) {
   return { ...data, meals, logs, totals: dayTotals(meals, logs) };
 }
 /** The last 8 weeks of days, cached for a few minutes: streaks, strength, the shot-day pattern, badges. */
+const firstLoggedDay = (days) => (days || []).find((d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength)?.day;
 async function history(force) {
+  const uid = state.uid;
   if (!force && state.hist && Date.now() - state.histAt < 180000) return state.hist;
   const to = localDay(), from = addDays(to, -55);
   const r = await api(`/summary?from=${from}&to=${to}`);
   state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
   state.histAt = Date.now(); state.histLast = state.hist;
+  // The phone keeps the first logged day it has seen, so You counts right offline too. It only ever moves earlier.
+  const first = firstLoggedDay(state.hist.days);
+  if (first && uid === state.uid && !(state.prefs.firstLog <= first)) savePrefs({ firstLog: first });
   return state.hist;
 }
 
@@ -2017,12 +2022,14 @@ async function today(opts) {
   const weekly = normSchedule(state.prefs.schedule).every === 7;
   // Today names the next shot day; the sky line already counts the day of the shot week.
   const shotTitle = isToday && !week.due ? `Next shot ${addDays(state.day, 1) === week.nextDue ? "tomorrow" : innerWidth < 430 ? dayAbbr(week.nextDue) : longDate(week.nextDue)}` : week.due ? (week.since === null ? "Your shot week" : `${week.since} days since your last shot`) : week.dayOfWeek === 1 ? "Shot day" : weekly ? `Day ${week.dayOfWeek} of your shot week` : `Day ${week.dayOfWeek} since your shot`;
+  // Row 16: in a long gap the card asks for nothing: no "log it today" and no next site beside "ask your prescriber".
+  const longGap = week.due && weeklyGap(week.since, state.prefs.schedule) >= LONG_GAP;
   const doseCard = stopped() ? "" : pill() ? pillCard(t) : `<div class="card">
       <div class="weekhead"><b>${shotTitle}</b>
         ${t.shot ? `<button class="pill pill-btn" id="shot-edit" aria-label="Shot logged. Change or delete it">${ic("check", "sm")}Logged</button>` : `<button class="small" id="shot">Log shot</button>`}</div>
       <div class="week${week.due && week.since !== null ? " wait" : ""}">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.next ? "next" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` role="img" aria-label="Shot day"` : d.next ? ` role="img" aria-label="Next dose"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
-      ${week.due && week.since !== null ? `<p class="small muted">Log it today and today is day 1.</p>` : ""}
-      ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(upTo).toLowerCase())}.</p>` : ""}
+      ${week.due && week.since !== null && !longGap ? `<p class="small muted">Log it today and today is day 1.</p>` : ""}
+      ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}.${longGap ? "" : ` Next: ${esc(nextSite(upTo).toLowerCase())}.`}</p>` : ""}
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : ""}
     </div>`;
   const waterRow = `<div class="goal" data-k="water"><div class="t"><span class="lead">${gentle ? "Fluids" : "Water"} ${V(t.water_oz)} / ${V(g.water)} ${VU()}</span><span>${gentle ? "Small sips all day" : `${full} of ${drops} glasses`}</span></div><div class="water-row"><button class="icon" id="water-less" aria-label="Remove the last water you added" ${t.water_oz > 0 ? "" : "disabled"}>${ic("minus", "sm")}</button><div class="meter"><i style="width:${Math.min(100, Math.round((t.water_oz / (g.water || 64)) * 100))}%"></i></div><button class="small" id="water-more" aria-label="Add ${VU() === "ml" ? `${V(glassOz())} ml` : `${glassOz()} oz`} of water">${ic("plus", "sm")}${VU() === "ml" ? `${V(glassOz())} ml` : `${glassOz()} oz`}</button></div></div>`;
@@ -2822,7 +2829,7 @@ async function foodSearch() {
   const panel = openSheet(`<h1>Search foods</h1>
     <label class="search-in">${ic("search", "sm")}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="80" placeholder="Food, brand or barcode" aria-label="Search foods"></label>
     <div id="fres" aria-live="polite"></div>
-    <p class="small muted center">Packaged foods from USDA FoodData Central. Not AI. For a home-cooked meal, describe it instead.</p>`, "Cancel");
+    <p class="small muted center">Everyday and packaged foods from USDA FoodData Central. Not AI. For a home-cooked meal, describe it instead.</p>`, "Cancel");
   const inp = panel.querySelector("#fq"), out = panel.querySelector("#fres");
   let seq = 0, wait = null, found = [];
   const none = (h, t, why) => { out.innerHTML = `<div class="empty small"><b>${h}</b><span>${t}</span></div>${why === "offline" ? "" : `<div class="actions">${why === "off" ? `<button class="big" id="f-bar">Scan the barcode</button>` : ""}<button class="ghost" id="f-lab">Scan the nutrition label</button></div>`}`;
@@ -4090,9 +4097,12 @@ function settings() {
   const c = state.coach;
   // Item 35: the same start as Progress: the earliest of the first day on this phone, the first weigh-in and the first
   // logged day, so You never says "Day 1" while Progress shows weeks of history (Auditor walk-through 9).
-  const firstLogged = (state.hist?.days || []).find((d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength)?.day;
-  const start = [pr.since, myWeights()[0]?.day, firstLogged].filter(Boolean).sort()[0];
-  const dayOn = start ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(start + "T12:00:00")) / 864e5) + 1) : 1;
+  const dayCount = () => {
+    const start = [state.prefs.since, state.prefs.firstLog, myWeights()[0]?.day, firstLoggedDay(state.hist?.days)].filter(Boolean).sort()[0];
+    return start ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(start + "T12:00:00")) / 864e5) + 1) : 1;
+  };
+  // Only the number changes when the history arrives: no redraw, so nothing scrolls or closes.
+  if (!DEMO) history().then(() => { const b = $("#day-count"); if (b) b.textContent = `Day ${dayCount()}`; }).catch(() => {});
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
@@ -4102,7 +4112,7 @@ function settings() {
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";
   screen.innerHTML = `<h1>You</h1>
     <section class="you-hero"><div class="who"><b>${esc(me.name || "You")}</b><span>${esc(medLine(me, pr))}</span></div>
-      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>in the app</small></div></div>
+      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b id="day-count">Day ${dayCount()}</b><small>in the app</small></div></div>
       <button class="edit" id="plan">Edit plan</button></section>
     <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>

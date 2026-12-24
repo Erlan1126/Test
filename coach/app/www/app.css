@@ -2712,6 +2712,7 @@ html[data-big-type] .dp-key i.some{margin-left:0}
 html[data-big-type] .dp-h b{font-size:26px}
 html[data-big-type] .dp-m{row-gap:2px}
 html[data-big-type] .dp-key{row-gap:0;margin-top:0}
+html[data-big-type] .dp-w~.dp-key{margin-top:8px}
 html[data-big-type] :is(.dp-h #dp-t,.dp-key){font-size:min(24px,1em)}
 html[data-big-type] .dp-card [data-d] b{font-size:20px;width:36px;height:36px}
 html[data-big-type] .dp-in{max-height:calc(100dvh - var(--dp-top) - var(--bar-bottom) - var(--tabbar) - 12px)}
@@ -2776,3 +2777,13 @@ html[data-big-type] .sheet .seg.units-set button{white-space:normal}
 html[data-big-type] .player .links{flex-direction:column;align-items:center;gap:var(--s2)}
 html[data-big-type] .panel.player>.pl{flex:1 0 auto}
 html[data-big-type] .usual .un{font-size:min(var(--t-subhead),22px)}
+/* QA and Design, last round (Dec 24) */
+html[data-big-type] .grid28-key{flex-direction:column;align-items:flex-start;gap:var(--s1);font-size:min(1em,24px)}
+html[data-big-type] .grid28-key i{flex:none}
+html[data-big-type] details.more>table{display:table;overflow:visible;table-layout:auto;font-size:min(var(--t-subhead),5.4vw)}
+html[data-big-type] details.more>table :is(td,th){padding-left:2px;padding-right:2px;font-size:min(var(--t-subhead),5.4vw)}
+html[data-big-type] #sheet .list>button>.grow1{font-size:min(1em,9vw);overflow-wrap:normal;hyphens:none}
+html[data-big-type] .ai-tag{font-size:min(1em,20px)}
+.timerow small,.toggle small{text-wrap:balance}
+/* Android at night: the open calendar is one step lighter than the cards behind it. */
+@media (prefers-color-scheme:dark){html.android .dp-card{background:color-mix(in srgb,var(--surface) 88%,#fff)}}

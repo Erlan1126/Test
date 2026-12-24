@@ -920,7 +920,7 @@ const GENTLE = ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "
 export const gentleFirst = (list) => [...list].sort((a, b) => (GENTLE.includes(b.name) ? 1 : 0) - (GENTLE.includes(a.name) ? 1 : 0) || GENTLE.indexOf(a.name) - GENTLE.indexOf(b.name));
 
 /** Days without a logged weekly shot after which the words change (Platform, from the US labels). */
-const LONG_GAP = 14;
+export const LONG_GAP = 14;
 /** The gap that counts for focusFor: weekly shots only, 0 for any other schedule. */
 export const weeklyGap = (since, schedule) => { const s = normSchedule(schedule); return since > 0 && (s.every === 7 || s.weekdays?.length === 1) ? since : 0; };
 
