@@ -204,7 +204,8 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       // Chapter cards: the first visit to a new district shows one, and a whole district lit unlocks something to wear.
       { save.chapSeen = {}; stageSave().unlocked = 60; startStage(11); out.aNewDistrictShowsItsChapterCard = !$("chapIntro").hidden && $("ciName").textContent === "The Markets"; $("ciGo").click(); out.thenTheStageStarts = run && run.stage === 11 && $("chapIntro").hidden; save.chapSeen = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 }; }
       { const S = stageSave(); for (let n = 1; n <= 9; n++) S.best[n] = { stars: 1, time: 20 }; delete S.best[10]; save.chapDone = {}; startStage(10); const R = run; R.teth = null; R.hold = false; R.inv = 9; R.px = R.stageLen + 0.5; R.py = 30; runUpdate(1 / 60); const [k, i] = chapterRewardItem(0); out.lightingADistrictUnlocksItsReward = i >= 0 && !!runnerLook().own[k + i]; save.stages = null; }
-      const play = n => { startStage(n); const R = run; for (let q = 0; q < 60 * 90 && !R.cleared && !R.failed; q++) { R.inv = 1; runnerAuto(); runUpdate(1 / 60); } return R; };
+      const play = n => { startStage(n); const R = run; if (!n) R.assist = 0.45;   /* the daily course changes with the date: this checks that a win counts, not today's luck */
+        for (let q = 0; q < 60 * 90 && !R.cleared && !R.failed; q++) { R.inv = 1; runnerAuto(); runUpdate(1 / 60); } return R; };
       out.playStartsStageOne = typeof stageNext === "function" && stageNext() === 1;
       const a = play(1);
       out.aStageHasAFinishAndYouCanReachIt = a.cleared === true && a.stageT > 5 && a.stageT < 80 && a.stageLen > 200;
@@ -688,10 +689,12 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       o.same = [16, 33, 48, 57].every(n => { h.got = ""; const a = lay(n); h.got = HUNT; const b = lay(n); return a === b; }); h.got = keep;
       const reach = n => stageInfo(n).reach; o.shorter = reach(1) > 0.99 && reach(11) < 0.7 && reach(60) <= reach(30) && reach(30) < reach(21); o.far = [];
       for (let n = 5; n <= 60; n++) { lay(n); const R = run, A = R.anchors.filter(a => !a.tree && !a.low && a.id < 5000 && a.x < R.stageLen - 18).sort((x, y) => (x.bx ?? x.x) - (y.bx ?? y.x)), g = SWING.REACH * R.stageInfo.reach * 1.16 + 0.01; for (let i = 1; i < A.length; i++) { const d = (A[i].bx ?? A[i].x) - (A[i - 1].bx ?? A[i - 1].x); if (d > g && d < 40 && A[i].x < R.stageLen - 46) o.far.push(`${n}@${Math.round(A[i].x)}: ${d.toFixed(1)}`); } }
+      o.wall = []; for (let n = 0; n <= 60; n++) { lay(n); const R = run; for (const b of R.blds) { if (b.run || b.tree) continue; const a = R.anchors.find(a => !a.tree && !a.final && a.type !== "gold" && a.x > b.x0 - 14 && a.x < b.x0 && b.h > a.y - 9); if (a && b.x0 < R.stageLen) o.wall.push(`${n}@${Math.round(b.x0)}: ${b.h.toFixed(0)} m wall, lantern ${a.y.toFixed(0)}`); } }
       window.requestAnimationFrame = raf; run = null; return o; });
     check("the letters you have never move a stage's lanterns", fair.same);
     check("the line gets shorter through the city", fair.shorter);
     check("no gap is wider than a good release", fair.far.length === 0, fair.far.join(" | "));
+    check("no tall wall right after a lantern, in any stage or today's", fair.wall.length === 0, fair.wall.join(" | "));
     // Roof runs: every stage from 4 on lands her on one long roof with nothing to grab over it, then a lantern in reach of the jump.
     const roofs = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; stageSave().unlocked = 60; const bad = [];
       for (let n = 1; n <= 60; n++) { run = null; startStage(n); const R = run; swingGen(R, R.stageLen + 60); const q = R.roofRuns || [], want = n < 4 ? 0 : n === 4 || (n >= 16 && n % 10) ? 2 : 1;

@@ -167,7 +167,7 @@ function swingGen(R, toX) {
       // A roof run: no lanterns for a while, one long roof to land on, sparks along it, and a jump off the end.
       if (plan) { ay = Math.min(40, p.y + 2, Math.max(32, ay)); Object.assign(plan, { done: true, x0: p.x + 9, x1: ax - 8, h: Math.max(Math.min(p.y, ay) - 15, ay - Math.sqrt(Math.max(64, (SWING.REACH * R.stageInfo.reach) ** 2 - 64)) + 0.6) });   /* the lantern at the far end is in reach from the edge */ for (let q = 0; q < 6; q++) { R.motes.push({ x: plan.x0 + 16 + q * 4.4, y: plan.h + 1.4, line: -4, v: 2 }); R.motesTotal++; } }
       // With a short line, no gap asks for more than a good release gives.
-      if (R.stageLen && !plan && !fin && !last && ax !== FA - 28) ax = Math.min(ax, p.x + SWING.REACH * R.stageInfo.reach * 1.16);
+      if (R.stageLen && !plan && !fin && !last && ax !== FA - 28) ax = Math.min(ax, p.x + SWING.REACH * R.stageInfo.reach * (0.96 + 0.2 * Math.min(1, Math.max(0, p.x) / 120)));
       if (fin) ay = 46; else if (FA && !plan && ax === FA - 28) ay = Math.max(34, Math.min(40, ay));
       const a = { x: ax, y: ay, kind: ath.anchor, id: R.gN, ph: r() * 6, sec };   // id from the generator's own count: fixed per course
       // Special anchors: gold (bonus), crumbling (let go quickly), drifting (moves), spring (launches you).
@@ -211,8 +211,8 @@ function swingGen(R, toX) {
     const gap = (th.water ? 6 : 3) + r() * (th.water ? 10 : 7) + (r() < 0.12 ? 8 : 0), w = 9 + r() * 10, x0 = R.genX + gap, x1 = x0 + w;
     let maxH = 60; for (const a of R.anchors) if (a.final && a.x > x0 - 26 && a.x < x1 + 26) maxH = Math.min(maxH, a.y - 30); else if (a.x > x0 - 5 && a.x < x1 + 5) maxH = Math.min(maxH, a.y - 14);
     if (x0 < 45) maxH = Math.min(maxH, 15);   // the opening swing always has room
-    // Stages 31 to 50: the wall after a lantern stays at least 17 m below it, so a late or low swing has room (most falls there were one tall building after a short one).
-    if (R.stageInfo && !R.stageInfo.daily && R.stageInfo.n > 30 && R.stageInfo.n <= 50) for (const a of R.anchors) if (!a.final && !a.tree && a.type !== "gold" && a.x > x0 - 16 && a.x < x0 + 5) maxH = Math.min(maxH, a.y - 17);
+    // The wall right after a lantern stays at least 14 m below it (17 m in stages 31 to 50), so a late or low swing has room: never a tower taller than the lantern you hang from.
+    if (R.stageInfo) for (const a of R.anchors) if (!a.final && !a.tree && a.type !== "gold" && a.x > x0 - 16 && a.x < x0 + 5) maxH = Math.min(maxH, a.y - (!R.stageInfo.daily && R.stageInfo.n > 30 && R.stageInfo.n <= 50 ? 17 : 14));
     // The first swing off a long roof starts low and slow, so what stands under it stays well below the arc (nine of the ten worst walls in the game were here).
     { const off = roofPlan(R).find(q => q.built && x0 >= q.x1 && x0 < q.x1 + 26); if (off) maxH = Math.min(maxH, Math.max(7, off.h - 11)); }
     const tall = (th.low ? 9 : 14) + r() * (th.low ? 12 : 26) + hard * 8;
@@ -285,15 +285,15 @@ function swingAttach(R) {
 // ---------- Home: the last flight, and the lamp on their roof ----------
 // Past the finish nothing can go wrong any more, but she still flies like she did a moment ago: same speed, same
 // weight. Only a small steady push, too small to see, takes her to the dark street lamp on their roof. She catches it,
-// it lights, she swings round it and slides down, and the light runs down to their window. A higher catch goes round twice.
-const HOME = { X: 12, W: 18, H: 17, POST: 9.5, TOP: 27.5, R: 0.95, HOLD: 2.2 };
+// it lights, she swings round it and slides down, and the light runs down to their window. Coming in high, she goes round twice.
+const HOME = { X: 12, W: 18, H: 17, POST: 9.5, TOP: 24.6, R: 0.95, HOLD: 2.2 };
 function homePlan(R) {
-  const G = SWING.G, x = R.px, y = R.py, vx = Math.max(12, R.vx), low = HOME.H + 5, cap = HOME.TOP - 4.4; let vy = R.vy;
+  const G = SWING.G, x = R.px, y = R.py, vx = Math.max(12, R.vx), low = HOME.H + 5, cap = HOME.TOP - 4.1; let vy = R.vy;
   if (y + Math.max(0, vy) * Math.max(0, vy) / (2 * G) < low) vy = Math.sqrt(2 * G * (low - y));   // too low to make it: one last pull on the line
   const tx = R.stageLen + HOME.X + HOME.POST - HOME.R, at = u => y + vy * u - G / 2 * u * u; let tf = Math.max(0.75, Math.min(1.25, (tx - x) / vx));
-  if (at(tf) > cap) tf = Math.min(1.45, (vy + Math.sqrt(Math.max(0, vy * vy + 2 * G * (y - cap)))) / G);
-  const ty = Math.max(HOME.H + 3.4, Math.min(cap, at(tf)));
-  return { x, y, vx, vy, t0: R.t, tf, tx, ty, ax: 2 * (tx - x - vx * tf) / (tf * tf), ay: 2 * (ty - y - vy * tf) / (tf * tf), turns: ty > HOME.H + 5.2 ? 2 : 1 };
+  const high = at(tf) > cap; if (high) tf = Math.min(1.45, (vy + Math.sqrt(Math.max(0, vy * vy + 2 * G * (y - cap)))) / G);
+  const ty = Math.max(HOME.H + 2.6, Math.min(cap, at(tf)));
+  return { x, y, vx, vy, t0: R.t, tf, tx, ty, ax: 2 * (tx - x - vx * tf) / (tf * tf), ay: 2 * (ty - y - vy * tf) / (tf * tf), turns: high ? 2 : 1 };
 }
 function homeStep(R) {
   const h = R.homeFly || (R.homeFly = homePlan(R)), u = R.t - h.t0; R.teth = null; R.hold = false;
