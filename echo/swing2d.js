@@ -107,8 +107,9 @@ const SW2D = (() => {
     if (R.cleared && R.stageLen) { const k = Math.min(1, (t - (R.clearAt ?? t)) * 0.9); tx = tx + (R.stageLen + 9 - tx) * k; ty = ty + (14 - ty) * k; }
     if (!R.cleared) ty = Math.max(9, Math.min(60, ty));
     if (!cam || Math.abs(cam.x - tx) > 80) cam = { x: tx, y: ty };
-    cam.x += (tx - cam.x) * ease(4); cam.y += (ty - cam.y) * ease(2.6);
-    if (!R.cleared) { cam.x = Math.max(R.px + halfW * 0.1, Math.min(R.px + halfW * 0.68, cam.x)); cam.y = Math.max(R.py - halfH * 0.5, Math.min(R.py + halfH * 0.55, cam.y)); }
+    // In a fall the camera stays with the city, and she drops out of the picture.
+    if (!R.fell) { cam.x += (tx - cam.x) * ease(4); cam.y += (ty - cam.y) * ease(2.6); }
+    if (!R.cleared && !R.fell) { cam.x = Math.max(R.px + halfW * 0.1, Math.min(R.px + halfW * 0.68, cam.x)); cam.y = Math.max(R.py - halfH * 0.5, Math.min(R.py + halfH * 0.55, cam.y)); }
     const sh = R.shake > 0 && !calm ? R.shake * 6 : 0, ox = W / 2 + (Math.random() - 0.5) * sh, oy = H / 2 + (Math.random() - 0.5) * sh + (calm ? 0 : (R.kick || 0) * 8);
     const X = x => ox + (x - cam.x) * s, Y = y => oy - (y - cam.y) * s, du = s / DU, LS = s * 0.05;
     const dist = district(R), hx = X(R.px), body = Y(R.py + 1.1);
@@ -259,7 +260,7 @@ const SW2D = (() => {
     HERO.step(me, fdt, { ball, up: rk > 0.5, mode: rolling && rk < 0.86 ? "roll" : R.roof ? R.roof.home || R.cleared ? "wave" : "run" : R.teth && !R.over ? "swing" : R.wallRun > 0 ? "run" : "fly", t, vx: R.vx, vy: R.vy, rot, angle: line, reel: R.hold && R.tethT > 0.12 && R.L > SWING.LMIN + 0.05, calm, near: R.aimOk && R.aim && !R.attract && !R.over, aim: R.aim ? Math.atan2(X(R.aim.x) - hx, body - Y(R.aim.y)) : 0, flinch: clamp((R.flinchT || 0) / 0.16) });
     // Hips go where the body's middle (13 above them) sits a little over the feet.
     const rr = rot + flip, mid = R.roof ? [hx, Y(R.py) - (ball ? HERO.low(rr) : HERO.FOOT + 13) * fs] : [hx, body], cx = 0, cy = ball ? 0 : -13, hip = [mid[0] - (cx * Math.cos(rr) - cy * Math.sin(rr)) * fs, mid[1] - (cx * Math.sin(rr) + cy * Math.cos(rr)) * fs], { neck, hand, lamp } = HERO.place(me, hip[0], hip[1], fs, rr);
-    const blink = !R.cleared && R.inv > 0.3 && Math.floor(R.inv * 9) % 2, show = !R.shatter, chain = R.cleared ? 0 : R.pChain || 0, hotk = clamp((chain - 2) / 5), gone = R.cleared && t - (R.clearAt || 0) > 0.05 ? 0.45 : 1;
+    const blink = !R.cleared && R.inv > 0.3 && Math.floor(R.inv * 9) % 2, show = !R.shatter, chain = R.cleared ? 0 : R.pChain || 0, hotk = clamp((chain - 2) / 5), sunk = R.fell ? clamp((R.py + 2.5) / 2.5) : 1, gone = R.cleared && t - (R.clearAt || 0) > 0.05 ? 0.45 : R.fell ? sunk * (1 - clamp(R.fell.t / 0.5) * 0.7) : 1;
     if (show) {
       // The light you carry grows with every spark you catch, and every hit takes some of it, and of your scarf.
       const share = R.stageLen ? clamp((R.motesGot || 0) / Math.max(1, R.motesTotal || 1)) : 0.5, pn = R.pNow ? 0.25 : 0, life = R.free || R.gentle || R.attract || R.cleared ? 1 : clamp((R.hearts || 0) / 3, 0, 1); lifeS += (life - lifeS) * ease(3); const dim = 0.45 + 0.55 * lifeS;
@@ -275,7 +276,7 @@ const SW2D = (() => {
     if (R.teth) { const fo = R.caught ? 1 : clamp((R.tethT || 0) / (R.flyT || 0.08)), ax = mix(hand[0], X(R.teth.x), fo), ay = mix(hand[1], Y(R.teth.y) + 8 * LS, fo), reel = R.hold && R.tethT > 0.12 && R.L > SWING.LMIN + 0.05; ctx.strokeStyle = "rgba(255,190,110,.28)"; ctx.lineWidth = (reel ? 6 : 4) * du; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); ctx.lineTo(ax, ay); ctx.stroke(); ctx.strokeStyle = "#FFF4DE"; ctx.lineWidth = Math.max(1.4, 1.7 * du); ctx.stroke(); if (reel && !calm) { const u = 1 - (t * 2.6) % 1; shine(ctx, mix(ax, hand[0], 1 - u), mix(ay, hand[1], 1 - u), 12 * du, CREAM, 0.8 * Math.sin(u * Math.PI)); } }
     if (R.snap && !R.teth) { const k = R.snap.t / 0.16; if (k < 1) { const ax = X(R.snap.x), ay = Y(R.snap.y); ctx.strokeStyle = `rgba(255,244,222,${1 - k})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); ctx.quadraticCurveTo(mix(hand[0], ax, 0.5 * (1 - k)) - 10, mix(hand[1], ay, 0.5 * (1 - k)) + 16, mix(hand[0], ax, 1 - k), mix(hand[1], ay, 1 - k)); ctx.stroke(); } }
     if (R.shatter) for (const p of R.shatter) { const x = X(p.x), y = Y(p.y); shine(ctx, x, y, 0.8 * s, "255,200,130", 0.8); ctx.fillStyle = "#FFF4DE"; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill(); }
-    if (show) { if (blink) HERO.faded(ctx, me, hip[0], hip[1], fs, rr, false, { line: !!R.teth }, 0.4); else HERO.draw(ctx, me, hip[0], hip[1], fs, rr, false, { line: !!R.teth }); if (R.power && R.power.kind === "shield") { ctx.strokeStyle = "rgba(255,236,200,.7)"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(hx, body, 2.5 * s, 0, 7); ctx.stroke(); } }
+    if (show && sunk > 0) { if (sunk < 1) HERO.faded(ctx, me, hip[0], hip[1], fs, rr, false, {}, sunk); else if (blink) HERO.faded(ctx, me, hip[0], hip[1], fs, rr, false, { line: !!R.teth }, 0.4); else HERO.draw(ctx, me, hip[0], hip[1], fs, rr, false, { line: !!R.teth }); if (R.power && R.power.kind === "shield") { ctx.strokeStyle = "rgba(255,236,200,.7)"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(hx, body, 2.5 * s, 0, 7); ctx.stroke(); } }
     // Small sparks (moved and faded by real time); the ones you catch fly to you.
     if (R.parts && R.parts.length) { const A = R.parts; for (let i = A.length - 1; i >= 0; i--) { const p = A[i]; p.t += fdt; if (p.t >= p.life) { A.splice(i, 1); continue; } const k = p.t / p.life; if (p.ring) { shine(ctx, X(p.x), Y(p.y), (0.8 + k * p.size * 1.3) * s, "255,214,150", 0.55 * (1 - k) * (1 - k)); continue; } if (p.home) { const e = Math.min(1, k * k * 1.6) * 0.35; p.x += (R.px + (lamp[0] - hx) / s - p.x) * e; p.y += (R.py + 1.1 - (lamp[1] - body) / s - p.y) * e; } else { p.x += p.vx * fdt; p.y += p.vy * fdt; p.vx *= 0.9; p.vy *= 0.9; if (p.grav) p.vy -= 20 * fdt; } const x = X(p.x), y = Y(p.y), z = p.size * s * (1 - k * 0.6); shine(ctx, x, y, z * 1.1, "255,204,130", 1 - k); } }
     // A short chain of perfect releases, counted quietly beside you.
@@ -316,7 +317,10 @@ const SW2D = (() => {
           if (lost && k < 1) { const f = k * 26 * du; shine(ctx, x + Math.cos(an) * f, y + Math.sin(an) * f + k * k * 30 * du, z * 4 * (1 - k * 0.5), "255,176,96", 1 - k); } }
         ctx.restore(); }
     }
-    { const a = R.teth ? after : R.aim; R.scrAim = a ? [X(a.x), Y(a.y)] : null; } R.scrDark = dx;
+    // A fall: the night closes over her, and opens again on the next try.
+    if (R.fadeIn > 0) R.fadeIn = Math.max(0, R.fadeIn - fdt * 3.2);
+    { const k = R.again ? clamp((R.fell.t - 0.3) / 0.25) : R.fadeIn || 0; if (k > 0) { ctx.fillStyle = `rgba(5,11,26,${k})`; ctx.fillRect(0, 0, W, H); } }
+    { const a = R.teth ? after : R.aim; R.scrAim = a && !R.fell && !(R.fadeIn > 0.4) ? [X(a.x), Y(a.y)] : null; } R.scrDark = dx;
     return () => [hx, Y(R.py + 2.6)];
   }
   return { draw, warm, get pxU() { return 1; } };

@@ -228,11 +228,18 @@ function stageClear(R) {
   R.cardTO = setTimeout(() => { R.cardTO = null; if (run === R) showStageCard(true); }, 1900);   /* only for this run, not one you started since */
 }
 function stageFail() {
-  const R = run; if (!R || R.cleared) return; R.over = 0.001; R.failed = true; R.msgs.length = 0; musicStop(); sfx.fail();
+  const R = run; if (!R || R.cleared) return; R.over = 0.001; R.failed = true; R.msgs.length = 0;
   // How far you got, and your best on this stage.
   if (!R.stageInfo.daily && !R.cpUsed && !R.raceTime && !R.rush) { const S = stageSave(), pct = Math.max(0, Math.min(99, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100))); S.pct = S.pct || {}; R.failPct = pct; R.newBestPct = pct >= 10 && pct > (S.pct[R.stage] || 0); if (R.newBestPct) S.pct[R.stage] = pct; R.bestPct = S.pct[R.stage]; persist(); }
   if (!R.stageInfo.daily && !R.raceTime && !R.attract && !R.rush) { const S = stageSave(); S.fails = S.fails || {}; S.fails[R.stage] = (S.fails[R.stage] || 0) + 1; persist(); }
-  if (R.rush) { R.rush.time += R.stageT || 0; R.rush.lights += R.lights; R.rush.perfects += R.perfects; setTimeout(() => { if (run === R) showRushCard(false); }, 650); return; }
+  if (R.rush) { musicStop(); sfx.fail(); R.rush.time += R.stageT || 0; R.rush.lights += R.lights; R.rush.perfects += R.perfects; setTimeout(() => { if (run === R) showRushCard(false); }, 650); return; }
+  // A fall goes straight into the next try, from the halfway lantern if you reached it. Every third miss in a row stops for the card: a tip, and calm mode.
+  if (R.fell && !R.raceTime && !R.stageInfo.daily && stageSave().fails[R.stage] % 3) {
+    R.again = true; sfx.fail(); const n = R.stage, why = R.lastWhy;
+    setTimeout(() => { if (run !== R) return; startStage(n, R.cp ? { cp: R.cp } : {}); const r = run; if (r === R) return; r.fadeIn = 1; r.banner = 0; r.msgs.length = 0; runMsg(why, R.cp ? "From halfway" : `Try ${r.attempt}`, 1.5, true); }, SWING.AGAIN * 1000);
+    return;
+  }
+  musicStop(); sfx.fail();
   setTimeout(() => { if (run === R) showStageCard(false); }, 650);
 }
 // What to try next, by what took your last heart.
@@ -241,6 +248,8 @@ const FAIL_TIPS = {
   "A night bird hit you": "The night birds keep to their path. Wait for one to pass, or swing above it.",
   [WIRE_WHY]: "Live wires spark between the rooftops. Let go a little later to fly over them.",
   "Too close to the street": "Grab the next bright lantern before you fall too low.",
+  [FELL_WHY]: "Hold the next lantern before you drop below the rooftops.",
+  [WET_WHY]: "Hold the next lantern before you drop to the water.",
   "": "Grab each lantern early, and let go as you swing up.",
 };
 const WORD3 = ["No", "One", "Two", "Three"], starWords = k => `${WORD3[k]} star${k === 1 ? "" : "s"}`;
