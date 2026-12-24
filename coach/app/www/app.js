@@ -2743,7 +2743,7 @@ async function lookupBarcode(code) {
     let j;
     if (nativeHttp) {
       // Native request: no CORS, and Open Food Facts asks apps to name themselves.
-      const r = await nativeHttp.get({ url, headers: { "User-Agent": `${BRAND}/1.0 (iOS)` }, connectTimeout: 8000, readTimeout: 8000 });
+      const r = await nativeHttp.get({ url, headers: { "User-Agent": `${BRAND}/1.0 (${ANDROID ? "Android" : "iOS"})` }, connectTimeout: 8000, readTimeout: 8000 });
       j = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
     } else {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
