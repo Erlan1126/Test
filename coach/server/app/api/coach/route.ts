@@ -7,6 +7,7 @@ import { coachChat, CHAT_FALLBACK } from "@/lib/ai.ts";
 import { todaysPlan, getPrefs, prefsFor } from "@/lib/coach.ts";
 import { Day, dayTotals } from "@/lib/nutrition.ts";
 import { fixedReply } from "@/lib/safety.ts";
+import { safetySources } from "@/lib/sources.ts";
 import { requireAiConsent } from "@/lib/consent.ts";
 import { modelHistory } from "@/lib/ai.ts";
 import { handle, preflight, body, clientId } from "@/lib/http.ts";
@@ -42,7 +43,7 @@ export const POST = handle(async (req) => {
   checkDay(b.day);
   // Safety answers are fixed, cost nothing and never count against the daily chats.
   const fixed = fixedReply(b.message);
-  if (fixed) return { reply: fixed.reply, action: "none", meal: null, safety: fixed.safety };
+  if (fixed) return { reply: fixed.reply, action: "none", meal: null, safety: fixed.safety, sources: safetySources(fixed.safety) };
   // Checked before AI consent: someone without Pro is never asked to share data with an AI they can't use yet.
   const a = await access(u);
   if (aiIsPro(b.plan) && !a.subscribed) throw new HttpError(402, "Your AI coach is part of Pro.", "pro_only");
@@ -83,5 +84,5 @@ export const POST = handle(async (req) => {
       [u.id, b.day, r.meal.name, r.meal.protein_g, r.meal.fiber_g, r.meal.calories, clientId(b.client_id)]);
     meal = { id: row.id, ...r.meal };
   }
-  return { reply: r.reply || CHAT_FALLBACK, action: r.action, meal, left: Math.max(0, cap - used) };
+  return { reply: r.reply || CHAT_FALLBACK, action: r.action, meal, sources: r.sources, left: Math.max(0, cap - used) };
 });

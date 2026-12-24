@@ -72,7 +72,7 @@ export function sampleData(today: string, days = REVIEW_DAYS): { meals: Meal[]; 
  * only refreshes the sample data. Always replaces the last REVIEW_DAYS days of meals and logs, so the account
  * looks lived-in whenever a reviewer opens it. Returns null when there is no account and no password to make one.
  */
-export async function resetReviewAccount(password: string | null, today = reviewToday()) {
+export async function resetReviewAccount(password: string | null, today = reviewToday(), askAiAgain = false) {
   const email = reviewEmail();
   let [u] = await q<{ id: string }>("select id from users where email = $1", [email]);
   let created = false;
@@ -86,9 +86,11 @@ export async function resetReviewAccount(password: string | null, today = review
   }
   await q(
     `update users set review_access = true, name = 'Sam', medication = 'Zepbound', med_status = 'on', dose_every_days = 7,
-            protein_goal = 110, fiber_goal = 25, water_goal = 64, goal_weight = 185,
-            ai_consent = true, ai_consent_at = coalesce(ai_consent_at, now())
+            protein_goal = 110, fiber_goal = 25, water_goal = 64, goal_weight = 185
       where id = $1`, [u.id]);
+  // Consent is the reviewer's to give: a new submission starts unanswered, so the app asks and nothing goes to the AI
+  // first (a new password, or askAiAgain to keep the password). The nightly refresh keeps their answer. (It used to say yes for them every night, even after a no.)
+  if (password || askAiAgain) await q("update users set ai_consent = null, ai_consent_at = null, ai_consent_version = null where id = $1", [u.id]);
   await q("insert into coach_prefs (user_id, likes, avoid, notes) values ($1, $2, $3, $4) on conflict (user_id) do nothing",
     [u.id, ["Greek yogurt", "chicken", "berries"], ["very spicy food"], "Works days, cooks simple dinners."]);
 

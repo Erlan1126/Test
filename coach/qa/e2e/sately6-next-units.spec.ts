@@ -72,3 +72,14 @@ test("a barcode the database doesn't know: the other code form is tried, then a 
   await expect(sheet(page)).toContainText(/hot cocoa mix/i, { timeout: 8000 });
   await expect(sheet(page).locator("#log")).toBeVisible();
 });
+
+test("a barcode result credits Open Food Facts with a link and its license, and the license texts ship with the app", async ({ app: page }) => {
+  await signUpAndSetup(page);
+  await scan(page, "0000000000024");
+  const s = sheet(page);
+  await expect(s.locator("#log")).toBeVisible({ timeout: 8000 });
+  await expect(s.getByRole("link", { name: "Open Food Facts" })).toHaveAttribute("href", "https://world.openfoodfacts.org");
+  await expect(s.getByRole("link", { name: "Open Database License" })).toHaveAttribute("href", /opendatacommons\.org\/licenses\/odbl/);
+  const text = await page.evaluate(() => fetch("LICENSES.txt").then((r) => r.text()));
+  for (const part of ["SIL OPEN FONT LICENSE Version 1.1", "Lucide Icons and Contributors", "Cole Bemis", "Functional Software, Inc."]) expect(text).toContain(part);
+});

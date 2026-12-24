@@ -13,9 +13,9 @@ test.use({ reducedMotion: "reduce" });
 
 // What each picture must show. A name missing here, or listed here and never taken, fails the tour (strict.ts).
 const TOUR: States = {
-  "01-welcome": screen(/eat enough protein/i), "02-sign-up": screen(/create your account/i), "03-setup-medicine": screen(/which medicine/i),
+  "01-welcome": screen(/makes protein simple/i), "02-sign-up": screen(/create your account/i), "03-setup-medicine": screen(/which medicine/i),
   "04-setup-weight": screen(/where are you now/i), "05-setup-protein": screen(/your protein goal/i), "06-setup-reminders": screen(/reminders, only/i),
-  "08-pro-first-meal": sheet(/your week with pro/i), "09-today-empty": onTab("today", ".sky .greet"), "10-ai-consent": sheet(/before sately reads/i),
+  "08-pro-first-meal": sheet(/your week with pro/i), "09-today-empty": onTab("today", ".sky .greet"), "10-ai-consent": sheet(/share data with Anthropic/i),
   "11-meal-result": (p) => UI.sheet(p).locator("#pv-state"), "12-today-with-meal": onTab("today", "#meals"), "12b-today-scrolled": onTab("today", "#meals"),
   "13-add-meal": sheet(/log a meal/i), "14-log-shot": sheet(/log your shot/i), "15-progress": onTab("progress"), "16-me": onTab("settings"),
 };
@@ -24,7 +24,7 @@ const TOUR_NEW: States = {
   "24-new-coach-see-pro": onTab("coach", ".chat"), "25-new-paywall-from-coach": (p) => UI.buy(p), "26-new-paywall-monthly": (p) => UI.buy(p),
 };
 const TOUR_NIGHT: States = {
-  "30-night-welcome": screen(/eat enough protein/i), "31-night-setup": screen(/which medicine/i), "32-night-today": onTab("today", ".sky .greet"), "33-night-log-a-meal": sheet(/log a meal/i),
+  "30-night-welcome": screen(/makes protein simple/i), "31-night-setup": screen(/which medicine/i), "32-night-today": onTab("today", ".sky .greet"), "33-night-log-a-meal": sheet(/log a meal/i),
   "34-night-coach": onTab("coach"), "35-night-progress": onTab("progress"), "36-night-you": onTab("settings"),
 };
 

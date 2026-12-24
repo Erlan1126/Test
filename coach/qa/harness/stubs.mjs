@@ -46,6 +46,17 @@ function fakeClaude(body) {
       : ate ? { reply: `Nice. I logged ${ate[4].replace(/[.!]+$/, "")}, about 25 g protein.`, action: "log", meal: { name: ate[4].replace(/[.!]+$/, "").slice(0, 60), protein_g: 25, fiber_g: 3, calories: 320 } }
       : /\blog\b/i.test(msg) ? { reply: "Happy to. About how big was it?", action: "ask", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } }
       : { reply: `You have about ${left} g protein to go today. Greek yogurt or a protein shake would close a good part of it.`, action: "none", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 } };
+    // Sources (App Review 1.4.1): the real AI can only pick ids. "qa-bad-source" answers with a made-up id and writes
+    // links of its own, "qa-nausea" gives real health advice.
+    if (/qa-bad-source/i.test(msg)) out = { ...out, reply: "Sip water through the day. See https://made-up.example.com/study or www.fakehealth.org/water for more.", source_ids: ["made-up-study", "988", "water"] };
+    else if (/qa-nausea|feel queasy/i.test(msg)) out = { ...out, reply: "For nausea, try small, bland bites like crackers and sip water between them.", source_ids: ["nausea"] };
+    // "qa-no-source" always gives advice with no source, "qa-late-source" adds it when asked again.
+    else if (/qa-no-source/i.test(msg)) out = { ...out, reply: "Ginger tea and saltines settle things.", source_ids: [] };
+    else if (/qa-late-source/i.test(msg)) out = /gave health advice with no source/.test(lastText) ? { ...out, reply: "Small, bland meals can help with nausea.", source_ids: ["nausea"] } : { ...out, reply: "Ginger tea and saltines settle things.", source_ids: [] };
+    // "qa-log-claim" logs a meal and "qa-ask-claim" asks about one, each with a claim no source backs.
+    else if (/qa-log-claim/i.test(msg)) out = { reply: "I logged your eggs, about 12 g protein. Eggs stop hair loss.", action: "log", meal: { name: "2 eggs", protein_g: 12, fiber_g: 0, calories: 140 }, source_ids: [] };
+    else if (/qa-ask-claim/i.test(msg)) out = { reply: "Eggs stop hair loss. How many did you have?", action: "ask", meal: { name: "", protein_g: 0, fiber_g: 0, calories: 0 }, source_ids: [] };
+    out.source_ids ??= out.action === "none" ? ["glp1-nutrition"] : [];
   } else if (schema.includes('"is_label"')) {
     // A nutrition label photo: the per-serving numbers as printed (a hot cocoa mix, one envelope of 20 g).
     out = { is_label: true, name: "", serving_size: "1 envelope (20g)", serving_grams: 20, calories: 80, protein_g: 1, fiber_g: 1, fat_g: 2, carbs_g: 15, sugars_g: 12, sodium_mg: 150 };
@@ -93,6 +104,7 @@ function fdcSearch(query) {
 }
 
 const mail = [];
+const held = new Map(); // /__rc/hold: the next answer about this person is made at once but sent only after /__rc/release
 export function startStubs() {
   const stub = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
@@ -108,16 +120,21 @@ export function startStubs() {
     const sub = /^\/v1\/subscribers\/(.+)$/.exec(url.pathname);
     if (sub) {
       const id = decodeURIComponent(sub[1]);
-      const s = subscribed.get(id);
-      if (!s) return send(res, 200, { subscriber: { entitlements: {}, subscriptions: {} } });
-      const expires_date = new Date(Date.now() + 7 * 864e5).toISOString(), product_identifier = "sately_yearly";
+      const { expired, ...s } = subscribed.get(id) ?? {}; // expired: the plan is over, but its history stays
+      const known = subscribed.has(id), hold = held.get(id);
+      if (hold && !hold.asked) { hold.asked = true; await hold.released; held.delete(id); }
+      if (!known) return send(res, 200, { subscriber: { entitlements: {}, subscriptions: {} } });
+      const day = (n) => new Date(Date.now() + n * 864e5).toISOString(), expires_date = day(expired ? -1 : 7), product_identifier = "sately_yearly";
       return send(res, 200, { subscriber: { entitlements: { pro: { expires_date, product_identifier } },
-        subscriptions: { [product_identifier]: { expires_date, period_type: "normal", store: "app_store", is_sandbox: false, ownership_type: "PURCHASED", refunded_at: null, ...s } } } });
+        subscriptions: { [product_identifier]: { expires_date, purchase_date: day(-1), unsubscribe_detected_at: null, period_type: "normal", store: "app_store", is_sandbox: false, ownership_type: "PURCHASED", refunded_at: null, ...s } } } });
     }
     if (url.pathname === "/__ai/requests") return send(res, 200, aiRequests);
     if (url.pathname === "/__ai/reset") { aiRequests.length = 0; aiDelayMs = 0; return send(res, 200, { ok: true }); }
     if (url.pathname === "/__ai/config") { aiDelayMs = Number((await readBody(req)).delayMs || 0); return send(res, 200, { ok: true }); }
     if (url.pathname === "/__rc/subscribe") { const { id, ...s } = await readBody(req); subscribed.set(String(id), s); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__rc/hold") { const h = {}; h.released = new Promise((r) => { h.release = r; }); held.set(String((await readBody(req)).id), h); return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__rc/asked") return send(res, 200, { asked: Boolean(held.get(String((await readBody(req)).id))?.asked) });
+    if (url.pathname === "/__rc/release") { held.get(String((await readBody(req)).id))?.release(); return send(res, 200, { ok: true }); }
     if (url.pathname === "/__rc/unsubscribe") { subscribed.delete(String((await readBody(req)).id)); return send(res, 200, { ok: true }); }
     // Stand-in Resend (password reset emails, 6.9): captures what would be sent; /__mail/inbox reads it.
     if (url.pathname === "/emails" && req.method === "POST") { const m = await readBody(req); mail.push({ ...m, auth: req.headers.authorization || "" }); return send(res, 200, { id: `qa_mail_${mail.length}` }); }

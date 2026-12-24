@@ -54,7 +54,7 @@ test("7: Describe a meal opens its own box with the amounts hint, not Coach", as
   await UI.addMeal(page).click(); await sheet(page).getByRole("button", { name: /describe a meal/i }).click();
   await UI.allowAi(page).click();
   const s = sheet(page);
-  await expect(s.getByRole("heading")).toHaveText(/describe your meal/i);
+  await expect(s.getByRole("heading", { name: /describe your meal/i })).toBeVisible(); // the AI question stays up until its yes is saved
   await expect(s.getByLabel(/what did you eat, and how much/i)).toBeVisible();
   await expect(s).toContainText(/you see it before it's logged/i);
   await expect(page.locator("#cmsg"), "not the Coach chat box").toHaveCount(0);

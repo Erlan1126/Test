@@ -28,13 +28,13 @@ before(async () => {
 });
 after(() => servers.forEach((s) => s.kill("SIGTERM")));
 
-test("the headline names the GLP-1 from 1.1.0's release day (SITE_PLAN=2), not before", async () => {
+test("the headline leads with Sately from 1.1.0's release day (SITE_PLAN=2), not before", async () => {
   const page = async (url) => (await (await fetch(url)).text()).replace(/<script[\s\S]*?<\/script>/g, "").replaceAll("\u2011", "-");
   const h1 = (html) => html.match(/<h1>([\s\S]*?)<\/h1>/)[1].replace(/<[^>]+>/g, "");
   const now = await page(URL_), next = await page(URL2);
   assert.equal(h1(now), "Eat enough protein while losing weight.");
-  assert.equal(h1(next), "Eat enough protein on a GLP-1.");
-  assert.match(next, /name="description" content="Eat enough protein on a GLP-1\. /);
+  assert.equal(h1(next), "Sately makes protein simple.");
+  assert.match(next, /name="description" content="Sately makes protein simple\. A calm AI meal coach for people taking GLP-1 medicines/);
   assert.doesNotMatch(next, /Eat enough protein while losing weight/);
   assert.match(next, /\$79\.99/);
 });

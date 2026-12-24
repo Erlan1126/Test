@@ -73,6 +73,14 @@ AI cost today/7/30 days and AI users. Aggregates only. The team dashboard reads 
   shared, refunded) and `pro_unknown_total` are apart (`users.subscription_kind`, lib/subscription.ts `proKind`).
   All four still have full Pro. Before counting, the job re-asks RevenueCat about active people last checked over 5
   hours ago. `trials_total` is every trial ever started, from the app's own event.
+- `payers_logging_7d` is the launch goal: billed now, with a saved meal in the last 7 days.
+- Trials and payers over time come from real store purchases (`users.sub_*`, lib/subscription.ts `storeHistory`), kept
+  from the day this went live. `trial_to_paid_pct` is of trials that are over; `payers_canceled_total` paid once and
+  have auto-renew off; `refund_pct` is refunded people of `paid_ever_total`. People whose plan ended are re-asked once
+  a day for 120 days. `trials_total` (the app's event) can be higher: it includes test purchases.
+- `ai_usd_per_payer_month` is payers' AI cost since they paid (last 30 days), scaled to a full month; empty under 7 paid days.
+- `return_72h_pct`: logged or opened the app 24 to 72 hours after signup. `return_72h_logged_pct` and `d7_logged_pct`
+  count only what people log themselves, not entries read from Apple Health.
 - `first_meal_24h_pct` counts people with a saved meal in their first 24 hours (`meals` table, not the event), of
   `first_meal_24h_people`: signed up in the last 30 days and past their first 24 hours.
 - Apple's review account and `@erlanandco.com` accounts are left out of these. Same numbers in `/api/admin/metrics`.
@@ -107,3 +115,10 @@ only uses `PREVIEW_DATABASE_URL`.
 
 `ADMIN_TOKEN`, `CRON_SECRET`, `BACKUP_KEY` (32 random bytes, base64), a private Blob store connected to
 the project. Optional: `AI_MODEL`, `AI_DAILY_BUDGET_USD`, `AI_FREE_MONTHLY_BUDGET_USD`, `AI_MONTHLY_BUDGET_USD`, `AI_CALLS_PER_USER_DAY`.
+
+## AI consent and health sources (App Review Dec 23 2026)
+- The AI provider is Anthropic only (lib/ai.ts, one client, no fallback). What each feature sends is listed on app/privacy/page.tsx; change both together, and raise CONSENT_VERSION in lib/consent.ts when it grows.
+- Consent version: 1 = any yes without a number (app 1.0, first 1.1.0 builds), 2 = the full list. Requests from the phone need a yes; the Monday note needs version 2.
+- Weight and anything from Apple Health never go to the AI (lib/coach.ts weekData).
+- The review account starts unanswered on each new password; the nightly refresh keeps the reviewer's answer.
+- Health sources: lib/sources.ts is the only list. The model answers with ids; titles and links come from the list, links it writes are removed. `sources` ({id,title,publisher,url}, at most 3) is on /coach, /meals, /ideas, /day (each meal and the plan) and /insights/latest (Pro). Re-open every page before changing CHECKED.

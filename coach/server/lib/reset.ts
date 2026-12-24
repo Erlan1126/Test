@@ -2,6 +2,7 @@
 // minutes, 5 tries), and sets a new password with it. Only a hash of the code is stored. The request always
 // answers the same way whether or not the email has an account, so nobody can probe which emails are users.
 import { randomInt, timingSafeEqual } from "node:crypto";
+import { BRAND } from "./brand.ts";
 import { sha256 } from "./crypto.ts";
 
 export const RESET_MINUTES = 30;
@@ -16,12 +17,12 @@ export function sameHash(a: string, b: string) {
 
 /** Pure: plain-text and HTML bodies for the reset email. */
 export function resetEmail(code: string) {
-  const text = `Your Sately code is ${code}.\n\nEnter it in the app to set a new password. It works for ${RESET_MINUTES} minutes.\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.`;
+  const text = `Your ${BRAND} code is ${code}.\n\nEnter it in the app to set a new password. It works for ${RESET_MINUTES} minutes.\n\nIf you didn't ask for this, you can ignore this email. Your password stays the same.`;
   const html = `<div style="font-family:-apple-system,Helvetica,Arial,sans-serif;color:#1C1815;max-width:420px">
-<p>Your Sately code is</p><p style="font-size:32px;letter-spacing:6px;font-weight:600;margin:8px 0 16px">${code}</p>
+<p>Your ${BRAND} code is</p><p style="font-size:32px;letter-spacing:6px;font-weight:600;margin:8px 0 16px">${code}</p>
 <p>Enter it in the app to set a new password. It works for ${RESET_MINUTES} minutes.</p>
 <p style="color:#6A625B">If you didn't ask for this, you can ignore this email. Your password stays the same.</p></div>`;
-  return { subject: `${code} is your Sately code`, text, html };
+  return { subject: `${code} is your ${BRAND} code`, text, html };
 }
 
 /**
@@ -35,7 +36,7 @@ export async function sendResetEmail(to: string, code: string, fetchFn: typeof f
   const res = await fetchFn(process.env.RESEND_API_URL || "https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.RESET_FROM || "Sately <hello@erlanandco.com>", to: [to], subject: m.subject, text: m.text, html: m.html }),
+    body: JSON.stringify({ from: process.env.RESET_FROM || `${BRAND} <hello@erlanandco.com>`, to: [to], subject: m.subject, text: m.text, html: m.html }),
   });
   if (!res.ok) { console.error("[reset] email send failed", res.status); return false; }
   return true;

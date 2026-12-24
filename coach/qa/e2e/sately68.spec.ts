@@ -115,7 +115,7 @@ test.describe("Forgot password", () => {
     await expect(sheet(page).getByLabel(/^email/i)).toHaveValue(address);
     await sheet(page).getByRole("button", { name: /send code/i }).click();
     await expect(sheet(page)).toContainText(/check your email/i);
-    await expect(sheet(page)).toContainText(/if .* has a sately account/i);
+    await expect(sheet(page)).toContainText(/if .* has a Sately account/i);
     await expect.poll(async () => (await inbox(address)).length).toBe(1);
     const code = /\b(\d{6})\b/.exec((await inbox(address))[0].subject)![1];
     // A wrong code is refused in plain words and nothing changes.

@@ -328,7 +328,7 @@ workflows:
     environment:
       vars:
         MODE: "check"
-        BUILD: "2612230116"
+        BUILD: ""
     scripts:
       - name: Start the cost clock
         script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start

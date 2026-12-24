@@ -13,13 +13,13 @@ const coachTab = (p: Page) => p.locator("#tabs").getByRole("button", { name: /^(
 async function send(page: Page, text: string) { await page.locator("#cmsg").fill(text); await page.locator("#csend").click(); }
 function countCoach(page: Page) { const n = { v: 0 }; page.on("request", (r) => { if (/\/api\/coach\b/.test(r.url())) n.v++; }); return n; }
 
-test("Coach with AI consent never given: asks first, and Not now sends nothing", async ({ app: page }) => {
+test("Coach with AI consent never given: asks first, and Don't allow sends nothing", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); // 1.1.0: chatting is Pro
   const sent = countCoach(page);
   await coachTab(page).click();
   await send(page, "What should I have for dinner?");
   await expect(sheet(page).getByRole("button", { name: /allow ai/i }), "the consent screen comes first").toBeVisible();
-  await sheet(page).getByRole("button", { name: /not now/i }).click();
+  await sheet(page).getByRole("button", { name: /don't allow/i }).click();
   await page.waitForTimeout(800);
   expect(sent.v, "Coach requests without consent").toBe(0);
 });

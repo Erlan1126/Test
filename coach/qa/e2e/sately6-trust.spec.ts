@@ -24,7 +24,7 @@ test("C1: the consent sheet lists what is really sent and no longer says Coach s
   await UI.typeMeal(page).click();
   const s = sheet(page);
   await expect(UI.allowAi(page)).toBeVisible();
-  for (const words of [/first name/i, /medicine's name/i, /last 7 days/i, /recent Coach messages/i, /Anthropic/]) await expect(s).toContainText(words);
+  for (const words of [/first name/i, /medicine name/i, /last 7 days/i, /recent Coach messages/i, /Anthropic/]) await expect(s).toContainText(words);
   await expect(s).not.toContainText(/stays on this phone/i);
   await expect(s).toContainText(/never sent/i);
   await UI.allowAi(page).click(); await sheet(page).getByRole("button", { name: /cancel|close/i }).first().click();
