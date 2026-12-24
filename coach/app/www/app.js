@@ -1697,7 +1697,26 @@ function bubble(m, i) {
   const live = meal && !meal.undone && newest && Date.now() - (m.at || 0) < 600000;
   const logged = !meal ? "" : meal.undone ? `<div class="logged">${ic("x")}<span>Removed</span></div>`
     : `<div class="logged">${ic("check-circle")}<span>Logged: <b>about <span class="nb">${Math.round(meal.protein_g)} g</span></b></span><button class="undo" data-edit="${i}">Edit</button>${live ? `<button class="undo" data-undo="${i}">Undo</button>` : ""}</div>`;
-  return `<div class="bubble ai">${nbsp(m.text)}${sourcesHtml(m.sources)}${logged}</div>`;
+  return `<div class="bubble ai">${nbsp(m.text)}${sourcesHtml(m.sources)}${logged}</div>${m.fixed ? "" : m.reported ? `<p class="report-row">Reported. Thank you.</p>` : `<button class="report-row" data-report="${i}">Report this answer</button>`}`;
+}
+/** Google asks AI chat apps for this. Only the one answer and the reason go to our own server, never the person's messages. */
+const REPORT_WHY = [["wrong", "It's wrong"], ["unsafe", "It could be unsafe"], ["unkind", "It's unkind"], ["other", "Something else"]];
+function reportAnswer(m) {
+  const panel = openSheet(`<h1>Report this answer</h1><p class="muted" id="rp-l">What's wrong with it?</p>
+    <div class="report-why" role="radiogroup" aria-labelledby="rp-l">${REPORT_WHY.map(([v, l]) => `<label><input type="radio" name="why" value="${v}"><span>${l}</span></label>`).join("")}</div>
+    <p class="field-label">What you send</p><div class="report-quote">${nbsp(m.text)}</div>
+    <p class="small muted">Only this answer and your reason go to the ${BRAND} team. Your own messages don't.</p>
+    <p class="err" id="rp-err" role="alert"></p><button class="big" id="rp-send" disabled>Send report</button>`, "Cancel");
+  const btn = panel.querySelector("#rp-send"), why = () => panel.querySelector("[name=why]:checked")?.value;
+  panel.querySelectorAll("[name=why]").forEach((x) => (x.onchange = () => { select(); btn.disabled = false; }));
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      await api("/feedback", { body: { kind: "answer", text: m.text.slice(0, 2000), reason: why(), screen: "coach", build: appBuild() } });
+      m.reported = true; await saveChat(); closeSheet(); notify("SUCCESS"); toast("Thanks. Your report was sent.", "check");
+      if (state.tab === "coach") coach();
+    } catch (e) { if (e.gone) return; panel.querySelector("#rp-err").textContent = e.message; btn.disabled = false; btn.textContent = "Send report"; }
+  };
 }
 async function coach() {
   const msgs = await loadChat();
@@ -1770,6 +1789,7 @@ async function coach() {
     if (state.data?.meals) { const meals = state.data.meals.filter((x) => String(x.id) !== String(m.meal.id)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
     toast("Meal removed", "check"); coach();
   })));
+  chat.querySelectorAll("[data-report]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.report]; if (m) reportAnswer(m); }));
   chat.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.edit]; if (m?.meal) editMeal({ tip: "", ...m.meal }); }));
   clearTimeout(undoTimer);
   requestAnimationFrame(() => {
@@ -1777,8 +1797,8 @@ async function coach() {
     coachNote = false;
     window.scrollTo(0, document.body.scrollHeight);
     // A new answer taller than the room starts at its first line, just under the header: a safety answer opens with what to do now.
-    const last = coachBusy ? null : chat.querySelector(":scope > .bubble.ai:last-child");
-    const over = last ? last.getBoundingClientRect().top - parseFloat(getComputedStyle(last).scrollMarginTop) : 0; // the room for the clock, app.css
+    const last = coachBusy ? null : [...chat.querySelectorAll(":scope > .bubble")].pop();
+    const over = last?.matches(".ai") ? last.getBoundingClientRect().top - parseFloat(getComputedStyle(last).scrollMarginTop) : 0; // the room for the clock, app.css
     if (over < 0) window.scrollBy(0, over);
   });
   // iPhone pass Dec 16 (finding 8): from "Describe a meal" the box asks for the meal, not a general question.
@@ -1816,7 +1836,7 @@ async function askCoach(text, retryOf, ours) { // ours: one of our own suggested
   if (help) {
     const local = aiAllowed() ? {} : { local: true }; // written while AI is off: it never joins a later chat with the AI
     Object.assign(userMsg, local);
-    state.chat.push({ role: "coach", text: help.reply, at: Date.now(), meal: null, sources: cleanSources(help.sources), ...local });
+    state.chat.push({ role: "coach", text: help.reply, fixed: true, at: Date.now(), meal: null, sources: cleanSources(help.sources), ...local });
     tap(); await saveChat(); if (state.tab === "coach") coach();
     return;
   }
@@ -1828,7 +1848,7 @@ async function askCoach(text, retryOf, ours) { // ours: one of our own suggested
     // Past about 20 hours the server would refuse that day (it allows 36 h around UTC noon), so an old retry goes to today.
     const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
     const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid, plan: PLAN }, quietPro: true });
-    state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null, ...(r.sources?.length ? { sources: cleanSources(r.sources) } : {}) });
+    state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null, ...(r.safety ? { fixed: true } : {}), ...(r.sources?.length ? { sources: cleanSources(r.sources) } : {}) });
     if (r.meal) { mealLogged("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
     if (away()) return;
