@@ -40,6 +40,8 @@ export default function Privacy() {
       <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
       <h2>Your coach</h2>
       <p>If you tell the coach foods you like or avoid, or add a short note about yourself, we keep it so meal ideas and your Monday note fit you. You can change or clear it at any time, and it is deleted when you delete your account. Coach conversations are saved only on your phone, not on our servers, and you can clear them in the app. If the Coach logs a meal for you, that meal is saved like any other meal you log.</p>
+      <h2>Your settings</h2>
+      <p>So that a new phone starts where the old one stopped, we keep your dose schedule, units, reminder choices and times, the weight range you want to stay in, and your usual foods with their protein, fiber and calories. They are not sent to the AI, and they are deleted when you delete your account.</p>
       <h2>Speaking to the Coach</h2>
       <p>If you use the microphone, your phone turns your words into text. On iPhone, Apple's speech recognition does this on the phone or on Apple's servers, under Apple's privacy policy. On Android, your phone's speech service does it, usually Google's, on the phone or on its servers, under that company's privacy policy. {BRAND} receives only the text, and only sends it when you tap send.</p>
       <h2>Progress photos</h2>

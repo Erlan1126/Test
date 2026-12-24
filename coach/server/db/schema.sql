@@ -248,3 +248,12 @@ create table if not exists meal_previews (
 -- Which wording of the AI question the yes was given to (App Review 5.1.2(i), Dec 23 2026; lib/consent.ts).
 -- null with ai_consent true = a yes from before this column: wording 1.
 alter table users add column if not exists ai_consent_version integer;
+
+-- Next big update: settings that follow the person to a new phone (schedule, units, reminders, usual foods).
+-- rev goes up by one with every save, so two phones can't overwrite each other. Deleted with the account.
+create table if not exists user_settings (
+  user_id uuid primary key references users(id) on delete cascade,
+  rev integer not null default 1,
+  data jsonb not null default '{}',
+  updated_at timestamptz not null default now()
+);

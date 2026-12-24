@@ -6,10 +6,10 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 // Restore order matters: users first, then what points at them. Sessions and rate limits are not kept
 // (everyone simply logs in again after a restore).
-export const TABLES = ["users", "meals", "logs", "feedback", "ai_calls", "events", "coach_prefs", "insights"] as const;
+export const TABLES = ["users", "meals", "logs", "feedback", "ai_calls", "events", "coach_prefs", "insights", "user_settings"] as const;
 // Postgres text[] columns: passed as JS arrays (the driver converts them), never as JSON text.
 const PG_ARRAYS = new Set(["likes", "avoid"]);
-const ORDER: Partial<Record<(typeof TABLES)[number], string>> = { coach_prefs: "updated_at" };
+const ORDER: Partial<Record<(typeof TABLES)[number], string>> = { coach_prefs: "updated_at", user_settings: "updated_at" };
 type Query = (text: string, params?: unknown[]) => Promise<Record<string, unknown>[]>;
 
 export type Backup = { version: 1; made_at: string; counts: Record<string, number>; tables: Record<string, Record<string, unknown>[]> };

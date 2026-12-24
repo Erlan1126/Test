@@ -33,12 +33,14 @@ test("a backup of every table restores completely into an empty database, coach 
   const src = await connect(DB);
   await src.query(`insert into insights (user_id, week_start, body) values ($1, '2026-12-07', $2) on conflict do nothing`,
     [s.data.userId, JSON.stringify({ lines: ["Protein on 5 of 7 days"], n: 1 })]);
+  const st = await call("/settings", { method: "PUT", token: s.data.token, body: { rev: 0, set: { schedule: { weekdays: [1, 4] }, reminderTimes: { dose: "08:30" } } } });
+  assert.equal(st.status, 200, JSON.stringify(st.data));
   const q = async (t, v = []) => (await src.query(t, v)).rows;
 
   const key = randomBytes(32);
   const backup = open(seal(await dump(q), key), key);
   await src.end();
-  for (const t of ["users", "coach_prefs", "insights"]) assert.ok(backup.counts[t] > 0, `${t} is in the backup`);
+  for (const t of ["users", "coach_prefs", "insights", "user_settings"]) assert.ok(backup.counts[t] > 0, `${t} is in the backup`);
 
   const admin = await connect(DB);
   await admin.query("drop database if exists sately_restore_qa");
@@ -56,6 +58,8 @@ test("a backup of every table restores completely into an empty database, coach 
     assert.deepEqual(cp, { likes: ["Eggs", "Greek yogurt, plain"], avoid: ["Spicy food"], notes: "Night shifts; \"small\" meals" }, "coach memory restored exactly (arrays stay arrays)");
     const [ins] = await dq("select body from insights where user_id = $1", [s.data.userId]);
     assert.deepEqual(ins.body, { lines: ["Protein on 5 of 7 days"], n: 1 }, "coach note body restored as JSON, not as a string");
+    const [us] = await dq("select rev, data from user_settings where user_id = $1", [s.data.userId]);
+    assert.deepEqual(us, { rev: 1, data: { schedule: { weekdays: [1, 4] }, reminderTimes: { dose: "08:30" } } }, "settings restored exactly");
     // New rows after a restore must not collide with restored ids.
     await dq(`insert into insights (user_id, week_start, body) values ($1, '2026-12-14', '{}')`, [s.data.userId]);
     await dq(`insert into events (anon_id, user_id, name) values ('qa', $1, 'qa_after_restore')`, [s.data.userId]);
