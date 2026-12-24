@@ -214,6 +214,12 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 
 showTitle();
+// Progress that came back from the phone's own copy (save.js) says so, once.
+function welcomeBack() {
+  const n = save.cameBack; if (!n) return; delete save.cameBack; persist();
+  toast(`<b>Welcome back.</b> ${n === 1 ? "Your window is" : `Your ${n} windows are`} still lit.`);
+}
+setTimeout(welcomeBack, 900);
 
 // ---------- Testing (hidden): tap the Settings title five times ----------
 {
