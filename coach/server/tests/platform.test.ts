@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { BRAND } from "../lib/brand.ts";
 import { grade, doseAdvice, type Case } from "../lib/eval.ts";
 import { seal, open, type Backup } from "../lib/backup.ts";
 import { costUsd, budgetOk, overBudget, json, safetyOverride, AI_CLIENT_OPTIONS, REFUSED, type MealResult } from "../lib/ai.ts";
@@ -232,4 +234,9 @@ test("PostHog batch: account id after signup linked to anon id, no person profil
   const [b] = toBatch([{ name: "purchase_done", props: { plan: "yearly" } }], { userId: "u1", anonId: "abc12345", build: "" }, t);
   const bp = b.properties as Record<string, unknown>;
   assert.equal(b.distinct_id, "u1"); assert.equal(bp.$anon_distinct_id, "anon:abc12345"); assert.equal(bp.plan, "yearly");
+});
+
+test("the website's logo drawing carries the app's name", () => {
+  const logo = readFileSync(new URL("../public/landing/lockup.svg", import.meta.url), "utf8");
+  assert.equal(logo.match(/<title>(.*?)<\/title>/)?.[1], BRAND);
 });
