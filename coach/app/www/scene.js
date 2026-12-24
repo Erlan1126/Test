@@ -45,12 +45,35 @@ function todayArt(sky) {
      <rect class="sea-r" fill="url(#fsea)" x="0" y="74" width="400" height="44"/>`));
 }
 
+/** Keeps the sun or moon SUN_GAP px clear of every word and button at the top of Today (Polish, Dec 24: at noon it touched
+ *  "Day 4 of your shot week"). It moves the shortest way that is free, down or to a side, never under the horizon `hz`.
+ *  --sl and --sb place the sun and its glow (app.css); the pinned copy of the sky takes them along. */
+const SUN_GAP = 14;
+function clearSun(sky, sun, hz) {
+  ["--sl", "--sb"].forEach((p) => sky.style.removeProperty(p));
+  const s = R(sun), box = R(sky), r = s.width / 2, x = s.left + r, y = s.top + r;
+  const words = [...sky.querySelectorAll(".nav button")].map(R), tw = document.createTreeWalker(sky, NodeFilter.SHOW_TEXT), rg = document.createRange();
+  while (tw.nextNode()) if (tw.currentNode.data.trim() && !tw.currentNode.parentElement.closest("button")) { rg.selectNodeContents(tw.currentNode); words.push(...rg.getClientRects()); }
+  const free = (cx, cy) => words.every((w) => w.width < 2 || Math.hypot(Math.max(w.left - cx, 0, cx - w.right), Math.max(w.top - cy, 0, cy - w.bottom)) >= r + SUN_GAP);
+  if (free(x, y)) return;
+  const down = Math.max(0, hz - scrollY - (y + r)); let best = null;
+  for (let dy = 0; dy <= down; dy++) for (let dx = 0; dx < innerWidth; dx += 2) {
+    const far = Math.hypot(dx, dy); if (best && far >= best.far) break;
+    const cx = [x + dx, x - dx].find((c) => c - r >= 8 && c + r <= innerWidth - 8 && free(c, y + dy));
+    if (cx != null) { best = { far, dx: cx - x, dy }; break; }
+  }
+  if (!best) return;
+  sky.style.setProperty("--sl", `${(x + best.dx - box.left).toFixed(1)}px`, "important");
+  sky.style.setProperty("--sb", `${(box.bottom - s.bottom - best.dy).toFixed(1)}px`, "important");
+}
+
 function drawSea(sky) {
   const sun = sky.querySelector(".sun");
   root.classList.add("sea-on");
   document.getElementById("scene-sea")?.remove();
   const art = [...sky.querySelectorAll("svg.art")].pop(); if (!art) return;
   const ar = R(art), hz = ar.top + scrollY + 74 * (ar.height / 118), top = hz;
+  if (sun) clearSun(sky, sun, hz);
   const H = Math.max(innerHeight - top, 240), W = innerWidth, sx = sun ? R(sun).left + sun.offsetWidth / 2 : W * 0.6;
   const r = rng(7), night = sky.dataset.tod === "night";
   // ripples: short, slightly wavy strokes that fade at both ends
