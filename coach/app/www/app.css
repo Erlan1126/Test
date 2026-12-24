@@ -2486,6 +2486,9 @@ html.android.tab-progress #screen>.card:first-of-type,html.android.tab-you .you-
   background:var(--surface)!important}
 html.android.tab-art .panel,html.android.sea-on .panel,html.android .panel{background:var(--surface)!important}
 html.android #toast{background:color-mix(in srgb,var(--surface) 95%,transparent)!important}
+/* QA Dec 24 (L83): app.js turns every fill of alpha .4 and up solid on Android, so a see-through tint that MEANS something (some protein, not the goal) became the goal colour. Mixed with the card instead: solid, and still lighter. */
+html.android :is(.grid28 .some,.grid28-key i.some){background:color-mix(in srgb,var(--accent) 42%,var(--surface))}
+html.android .card .bars div:not(.hit,.goal-line){background:color-mix(in srgb,var(--accent) 40%,var(--surface))}
 @media (prefers-color-scheme:dark){
  html.android.sea-on nav#tabs,html.android.tab-art nav#tabs,html.android.sea-on .fab-log,html.android.tab-art .fab-log,html.android .composer,
  html.android.tab-progress #screen>.card:first-of-type,html.android.tab-you .you-hero,html.android.sea-on.card-glass .hero-ring{

@@ -8,6 +8,7 @@ import { tagFood,
   trialReminderPlan,
 } from "./lib.js";
 import { ringSegments } from "./scene.js";
+import { safetyReply } from "./safety.js";
 
 const CFG = window.APP_CONFIG;
 const BRAND = CFG.brand; // the product name: only www/config.js spells it out (scripts/rename.mjs changes it everywhere)
@@ -434,12 +435,17 @@ function withLocal(data) {
   return { ...data, meals, logs, totals: dayTotals(meals, logs) };
 }
 /** The last 8 weeks of days, cached for a few minutes: streaks, strength, the shot-day pattern, badges. */
+const firstLoggedDay = (days) => (days || []).find((d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength)?.day;
 async function history(force) {
+  const uid = state.uid;
   if (!force && state.hist && Date.now() - state.histAt < 180000) return state.hist;
   const to = localDay(), from = addDays(to, -55);
   const r = await api(`/summary?from=${from}&to=${to}`);
   state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
   state.histAt = Date.now(); state.histLast = state.hist;
+  // The phone keeps the first logged day it has seen, so You counts right offline too. It only ever moves earlier.
+  const first = firstLoggedDay(state.hist.days);
+  if (first && uid === state.uid && !(state.prefs.firstLog <= first)) savePrefs({ firstLog: first });
   return state.hist;
 }
 
@@ -1556,7 +1562,7 @@ async function coach() {
     $("#csend").disabled = coachBusy;
   } else {
     screen.innerHTML = (compact ? `<div class="coach-top compact"><div class="presence${coachBusy ? " thinking" : ""}" aria-hidden="true"></div><h1>Coach</h1>${AI_TAG}<button type="button" class="icon newchat" id="newchat" aria-label="New chat">${ic("pencil")}</button></div>`
-      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1>${locked ? "" : `<p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p>`}<p class="small muted ai-note">${BRAND}'s coach is AI, not a person or a medical professional.${locked ? "" : " It runs on Claude, made by Anthropic."}</p>${locked ? "" : `<button type="button" class="link small ai-what" id="ai-what">What is shared</button>`}</div>
+      : `<div class="coach-top"><div class="presence" aria-hidden="true"></div><h1>${first ? `Hi ${esc(first)}` : "Hi there"}</h1>${locked ? "" : `<p>I'm your AI coach. I use your goals and the meals you log to help you choose what to eat.</p>`}<p class="small muted ai-note">${BRAND}'s coach is AI, not a person or a medical professional.</p>${locked ? "" : `<button type="button" class="link small ai-what" id="ai-what">What is shared</button>`}</div>
         ${locked ? `<div class="pro-strip coach-pro"><div class="grow1"><b>Your AI coach is part of Pro</b><span>It knows your goals and meals. Up to 20 chats a day.</span></div><button type="button" data-coach-pro>See Pro</button></div>` : ""}
         <div class="suggest">${SUGGEST.map(([icn, t], i) => `<button data-suggest="${i}">${ic(icn)}<span>${t}</span>${ic("chevron-right", "chev")}</button>`).join("")}</div>`)
       + `<div class="chat" aria-live="polite">${chatHtml}</div>
@@ -1597,7 +1603,7 @@ async function coach() {
       const i = +b.dataset.suggest;
       if (!isPro()) { track("pro_tap", { from: "coach" }); return showPaywall(); }
       if (i === 1) { box.placeholder = "Tell me what you ate"; box.focus(); return; }
-      askCoach(SUGGEST[i][1]);
+      askCoach(SUGGEST[i][1], undefined, true);
     }));
   }
   const chat = screen.querySelector(".chat");
@@ -1613,7 +1619,8 @@ async function coach() {
   chat.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.edit]; if (m?.meal) editMeal({ tip: "", ...m.meal }); }));
   clearTimeout(undoTimer);
   requestAnimationFrame(() => {
-    if (!compact && !coachBusy) return;
+    if (!compact && !coachBusy && !coachNote) return;
+    coachNote = false;
     window.scrollTo(0, document.body.scrollHeight);
     // A new answer taller than the room starts at its first line, just under the header: a safety answer opens with what to do now.
     const last = coachBusy ? null : chat.querySelector(":scope > .bubble.ai:last-child");
@@ -1624,16 +1631,41 @@ async function coach() {
   if (coachMealAsk) { coachMealAsk = false; const b = $("#cmsg"); if (b) { b.placeholder = "What did you eat, and how much?"; b.setAttribute("aria-label", "What did you eat, and how much?"); } }
   if (coachFocus) { coachFocus = false; $("#cmsg")?.focus(); }
 }
-async function askCoach(text, retryOf) {
+/** Words checked by Platform and QA (Dec 24 2026). Written on the phone; nothing was sent. */
+let coachNote = false; // bring the new note into view on the start screen, once
+const AI_OFF_HELP = { title: "AI is off", text: "Coach can't answer this without AI. If you feel very unwell, call your doctor, or 911 in an emergency. If you're thinking about hurting yourself, call or text 988 any time." };
+async function askCoach(text, retryOf, ours) { // ours: one of our own suggested questions, not the person's words
   await loadChat();
+  const again = retryOf != null ? state.chat[retryOf] : null;
   // Without Pro nothing reaches the AI, so there is no consent to ask for. The message still goes to our own server,
   // which answers urgent symptoms, crisis, eating and dose questions for everyone before it says "Pro".
   const locked = !isPro();
-  if (!locked && !(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
+  // Help comes first: urgent symptoms, crisis, eating and dose messages are answered here on the phone, with the server's
+  // own words, for every plan and AI setting, also offline. Nothing is sent, so there is no AI question to ask.
+  const help = safetyReply(again ? again.text : text);
+  if (!help && !locked && !(await aiConsent())) {
+    if (text) state.chatDraft = text;
+    // A serious message in words the fixed answers don't know must not end in silence: say how to reach a person.
+    if (!aiAllowed() && !ours) {
+      state.chat = [...state.chat.filter((m) => m.kind !== "off"), { role: "note", kind: "off", ...AI_OFF_HELP, at: Date.now() }];
+      coachNote = true; await saveChat();
+    }
+    if (state.tab === "coach") await coach();
+    const b = $("#cmsg"); if (text && b && !b.value) { b.value = text; b.dispatchEvent(new Event("input")); }
+    return;
+  }
+  state.chat = state.chat.filter((m) => m.kind !== "off");
   if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; const b = $("#cmsg"); if (b) { b.value = ""; b.dispatchEvent(new Event("input")); } }
-  const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
+  const userMsg = again || state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
   state.chat = state.chat.filter((m) => !(m.role === "note" && m.for === userMsg.cid));
+  if (help) {
+    const local = aiAllowed() ? {} : { local: true }; // written while AI is off: it never joins a later chat with the AI
+    Object.assign(userMsg, local);
+    state.chat.push({ role: "coach", text: help.reply, at: Date.now(), meal: null, sources: cleanSources(help.sources), ...local });
+    tap(); await saveChat(); if (state.tab === "coach") coach();
+    return;
+  }
   coachBusy = true; await saveChat(); if (state.tab === "coach") coach();
   const history = locked ? [] : chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
   try {
@@ -2743,7 +2775,7 @@ async function lookupBarcode(code) {
     let j;
     if (nativeHttp) {
       // Native request: no CORS, and Open Food Facts asks apps to name themselves.
-      const r = await nativeHttp.get({ url, headers: { "User-Agent": `${BRAND}/1.0 (iOS)` }, connectTimeout: 8000, readTimeout: 8000 });
+      const r = await nativeHttp.get({ url, headers: { "User-Agent": `${BRAND}/1.0 (${ANDROID ? "Android" : "iOS"})` }, connectTimeout: 8000, readTimeout: 8000 });
       j = typeof r.data === "string" ? JSON.parse(r.data) : r.data;
     } else {
       const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
@@ -3800,7 +3832,7 @@ function drawWeekCard(w, withWeight) {
   x.font = `400 40px ${F}`; x.fillText(w.dates, L, 268);
   const stats = [[`${w.hit}/7`, "protein days"], [String(w.strength), `strength session${w.strength === 1 ? "" : "s"}`]];
   // Weight direction only when the person turns it on: never a hidden hint, never an arrow that reads as good news.
-  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(W(w.change))} ${WU()}`, "weight this week"]);
+  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(toW(w.change, WU()))} ${WU()}`, "weight this week"]);
   const gap = stats.length > 3 ? 270 : 330;
   stats.forEach(([v, l], i) => {
     const y = 560 + i * gap; let px = 168;
@@ -3873,9 +3905,12 @@ function settings() {
   const c = state.coach;
   // Item 35: the same start as Progress: the earliest of the first day on this phone, the first weigh-in and the first
   // logged day, so You never says "Day 1" while Progress shows weeks of history (Auditor walk-through 9).
-  const firstLogged = (state.hist?.days || []).find((d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength)?.day;
-  const start = [pr.since, myWeights()[0]?.day, firstLogged].filter(Boolean).sort()[0];
-  const dayOn = start ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(start + "T12:00:00")) / 864e5) + 1) : 1;
+  const dayCount = () => {
+    const start = [state.prefs.since, state.prefs.firstLog, myWeights()[0]?.day, firstLoggedDay(state.hist?.days)].filter(Boolean).sort()[0];
+    return start ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(start + "T12:00:00")) / 864e5) + 1) : 1;
+  };
+  // Only the number changes when the history arrives: no redraw, so nothing scrolls or closes.
+  if (!DEMO) history().then(() => { const b = $("#day-count"); if (b) b.textContent = `Day ${dayCount()}`; }).catch(() => {});
   const tags = c ? [...(c.likes || []).map((x) => `Likes ${tagFood(x)}`), ...(c.avoid || []).map((x) => `Skips ${tagFood(x)}`)] : [];
   const tagHtml = tags.length ? tags.slice(0, 3).map((t) => `<span>${esc(t)}</span>`).join("") + (tags.length > 3 ? `<span>+${tags.length - 3} more</span>` : "") : `<span>Nothing yet. Tell your AI coach what you like.</span>`;
   const pro = !CFG.rcKey ? ["Test build", "Everything is on in this build."] : a.subscribed ? ["Pro", "Your AI coach, up to 20 chats a day, plus meal photos and ideas."]
@@ -3885,7 +3920,7 @@ function settings() {
   const noteDay = state.note?.week_start ? shortDate(state.note.week_start) : state.note?.created_at ? shortDate(String(state.note.created_at).slice(0, 10)) : "";
   screen.innerHTML = `<h1>You</h1>
     <section class="you-hero"><div class="who"><b>${esc(me.name || "You")}</b><span>${esc(medLine(me, pr))}</span></div>
-      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b>Day ${dayOn}</b><small>in the app</small></div></div>
+      <div class="stats"><div><b>${me.proteinGoal} g</b><small>protein a day</small></div><div><b>${pr.goalWeight ? `${W(pr.goalWeight)} ${WU()}` : "Not set"}</b><small>goal weight</small></div><div><b id="day-count">Day ${dayCount()}</b><small>in the app</small></div></div>
       <button class="edit" id="plan">Edit plan</button></section>
     <section class="y-card"><div class="y-head"><div class="presence sm" aria-hidden="true"></div><b>What your AI coach uses</b><button class="act" id="prefs" aria-label="Edit food preferences">Edit</button></div>
       <div class="tags" id="ytags">${tagHtml}</div>
