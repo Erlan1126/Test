@@ -32,6 +32,9 @@ const SNACKS: [string, number, number, number][] = [
   ["Hummus and carrots", 5, 6, 160],
 ];
 
+/** Its email and password are saved with Apple and Google and used by the nightly refresh, so the app can't change them. */
+export const isReviewAccount = (u: { email: string; reviewAccess?: boolean }) => u.reviewAccess === true || u.email === reviewEmail();
+
 /** ISO day `n` days before `day` (both YYYY-MM-DD). */
 export function minusDays(day: string, n: number): string {
   return new Date(Date.parse(day + "T12:00:00Z") - n * 864e5).toISOString().slice(0, 10);
@@ -78,7 +81,7 @@ export async function resetReviewAccount(password: string | null, today = review
   let created = false;
   if (!u && !password) return null;
   if (!u) {
-    [u] = await q<{ id: string }>("insert into users (email, password_hash) values ($1, $2) returning id", [email, await hashPassword(password!)]);
+    [u] = await q<{ id: string }>("insert into users (email, password_hash, password_set) values ($1, $2, true) returning id", [email, await hashPassword(password!)]);
     created = true;
   } else if (password) {
     await q("update users set password_hash = $2 where id = $1", [u.id, await hashPassword(password)]);

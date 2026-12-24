@@ -62,14 +62,15 @@ export default function Privacy() {
         <li><strong>Sentry:</strong> error reports, never what you log.</li>
         <li><strong>RevenueCat, Apple and Google:</strong> your subscription.</li>
         <li><strong>Apple or Google:</strong> your sign-in, if you choose to sign in with them. They learn that you use {BRAND}, never what you log.</li>
-        <li><strong>Resend:</strong> your email address, for password reset codes.</li>
+        <li><strong>Resend:</strong> your email address, for the emails about your account: codes, and a notice when your email or password changes.</li>
         <li><strong>USDA FoodData Central and Open Food Facts:</strong> the barcode or food words you look up, with nothing about you.</li>
       </ul>
       <p>Each company that handles your personal data for us must give it the same or equal protection as this policy, and may use it only for the job above.</p>
       <h2>Subscriptions</h2>
       <p>Apple handles payment on iPhone, and Google Play on Android. RevenueCat tells us whether your subscription is active, whether it is a trial, and when it started, ended, was cancelled or refunded, using a random user ID. We never see your card.</p>
-      <h2>Password reset emails</h2>
-      <p>If you ask to reset your password, we send a one-time code to your email through our email provider, Resend. It receives only your email address and the code. The code works for 30 minutes and we keep only a scrambled copy of it.</p>
+      <h2>Emails about your account</h2>
+      <p>If you ask to reset your password or change your email, we send a one-time code through our email provider, Resend. The code works for 30 minutes and we keep only a scrambled copy of it. When your email or password changes in the app, we send a short notice, to your old address if the email changed. Resend receives only the email address and the message.</p>
+      <p>After an email change we keep a scrambled copy of your old address for 30 days, so we can help if someone else changed it.</p>
       <h2>Security and backups</h2>
       <p>Everything travels encrypted (HTTPS) and is stored encrypted by our database provider. Each night we save an encrypted backup so your log survives a mistake or outage. Backups are kept for 35 days and then deleted.</p>
       <h2>Deleting your data</h2>

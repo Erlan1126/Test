@@ -261,3 +261,36 @@ create table if not exists user_settings (
   data jsonb not null default '{}',
   updated_at timestamptz not null default now()
 );
+
+-- Changing the email or password in the app (row 23, lib/account.ts).
+-- email_confirmed_at: the owner showed they can read this inbox (a used reset code, a confirmed email change, or Google
+-- vouching for the address). Email sign-up doesn't set it. lib/link.ts keeps the password and phones only when it's set.
+-- password_set: true = the owner chose the password, false = a random one nobody knows, null = made before this column with
+-- Apple linked, so we can't tell. Both updates fill in older accounts and change nothing the second time.
+alter table users add column if not exists email_confirmed_at timestamptz;
+alter table users add column if not exists password_set boolean;
+update users set email_confirmed_at = r.used_at from (select user_id, max(used_at) as used_at from password_resets where used_at is not null group by user_id) r
+ where r.user_id = users.id and users.email_confirmed_at is null;
+update users set password_set = true where password_set is null and ((apple_sub is null and google_sub is null) or email_confirmed_at is not null);
+
+-- An email change waiting for its code: one per account, a newer one replaces it. Only a hash of the code is kept.
+-- password_mark is a hash of the password hash at that moment: once the password changes, the code no longer works.
+-- Deleted when used, nightly after it runs out, and with the account. Not in backups.
+create table if not exists email_changes (
+  user_id uuid primary key references users(id) on delete cascade,
+  new_email text not null,
+  code_hash text not null,
+  password_mark text not null,
+  attempts integer not null default 0,
+  expires_at timestamptz not null
+);
+
+-- A hash of the address an account had before a change, kept 30 days so we can help someone whose email was changed by
+-- another person. Deleted nightly and with the account. Not in backups.
+create table if not exists old_emails (
+  user_id uuid not null references users(id) on delete cascade,
+  email_hash text not null,
+  changed_at timestamptz not null default now()
+);
+create index if not exists old_emails_hash_idx on old_emails (email_hash);
+create index if not exists old_emails_user_idx on old_emails (user_id);

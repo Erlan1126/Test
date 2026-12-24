@@ -21,9 +21,11 @@ export const POST = handle(async (req) => {
   if (u) {
     const code = newCode();
     await q("delete from password_resets where user_id = $1 and used_at is null", [u.id]);
-    await q(`insert into password_resets (user_id, code_hash, expires_at) values ($1, $2, now() + make_interval(mins => $3))`,
-      [u.id, codeHash(u.id, code), RESET_MINUTES]);
-    await sendResetEmail(email, code).catch((e) => console.error("[reset] send error", (e as Error).message));
+    // The lock waits for an email change that is under way, so no code for the old inbox can appear after it.
+    const made = await q(`insert into password_resets (user_id, code_hash, expires_at)
+      select u.id, $2, now() + make_interval(mins => $3) from (select id from users where id = $1 and email = $4 for share) u returning id`,
+      [u.id, codeHash(u.id, code), RESET_MINUTES, email]);
+    if (made.length) await sendResetEmail(email, code).catch((e) => console.error("[reset] send error", (e as Error).message));
   }
   return { ok: true };
 });

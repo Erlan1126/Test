@@ -36,7 +36,9 @@ export const POST = handle(async (req) => {
   // Mark used first, only if nobody else used it in the meantime (two taps at once).
   const used = await q("update password_resets set used_at = now() where id = $1 and used_at is null returning id", [r.id]);
   if (!used.length) throw BAD();
-  await q("update users set password_hash = $2 where id = $1", [r.user_id, await hashPassword(b.password)]);
+  // Only while the account still has this address: after an email change, a code from the old inbox opens nothing.
+  const set = await q("update users set password_hash = $2, password_set = true, email_confirmed_at = now() where id = $1 and email = $3 returning id", [r.user_id, await hashPassword(b.password), b.email]);
+  if (!set.length) throw BAD();
   await q("delete from sessions where user_id = $1", [r.user_id]);
   return { token: await startSession(r.user_id), userId: r.user_id };
 });

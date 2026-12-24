@@ -32,6 +32,8 @@ export const GET = handle(async () => {
   // public food lookups for 30 days (lib/fdc.ts reads nothing older).
   await q("delete from meal_previews where created_at < now() - interval '1 day'");
   await q("delete from food_cache where created_at < now() - interval '30 days'");
+  await q("delete from email_changes where expires_at < now()");
+  await q("delete from old_emails where changed_at < now() - interval '30 days'");
 
   const { blobs } = await list({ prefix: "backups/" });
   const old = blobs.map((x) => x.pathname).sort().reverse().slice(KEEP);

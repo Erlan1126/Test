@@ -3,6 +3,7 @@ import { q } from "@/lib/db.ts";
 import { requireUser } from "@/lib/auth.ts";
 import { access } from "@/lib/subscription.ts";
 import { MEDICATIONS, MED_STATUS } from "@/lib/nutrition.ts";
+import { isPlaceholder } from "@/lib/account.ts";
 import { handle, preflight, body } from "@/lib/http.ts";
 import { aiOk, consentState, consentVersion } from "@/lib/consent.ts";
 
@@ -26,7 +27,9 @@ export const GET = handle(async (req) => {
   // id lets a shot be edited or deleted after its Undo has gone (Codex C3).
   const shots = await q<{ id: string; day: string; label: string }>(
     "select id, to_char(day, 'YYYY-MM-DD') as day, label from logs where user_id = $1 and kind = 'shot' order by day desc, created_at desc limit 60", [u.id]);
-  const extra = await q<{ goal_weight: number | null; med_status: string }>("select goal_weight::float as goal_weight, med_status from users where id = $1", [u.id]);
+  const extra = await q<{ goal_weight: number | null; med_status: string; password: boolean | null; apple: boolean; google: boolean }>(
+    `select goal_weight::float as goal_weight, med_status, coalesce(password_set, case when apple_sub is null and google_sub is null then true end) as password,
+            apple_sub is not null as apple, google_sub is not null as google from users where id = $1`, [u.id]);
   // The first day with anything logged, over the whole account, so the day count survives a new phone. Side effects
   // and waist alone don't count, as in the app. A pill is saved as a shot.
   const [first] = await q<{ day: string | null }>(
@@ -41,7 +44,10 @@ export const GET = handle(async (req) => {
        left join (select day, (array_agg(amount::float order by created_at desc))[1] as waist_in, array_agg(id::text) as ids
                from logs where user_id = $1 and kind = 'waist' group by day) x on x.day = w.day
       order by w.day desc limit 400`, [u.id]);
-  return { id: u.id, email: u.email, name: u.name, medication: u.medication, proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal, waterGoal: u.waterGoal,
+  // How this person gets in, for the account screens. password null = can't tell (made with Apple linked, before we kept
+  // track). email false = Apple or Google gave us no address, so the one we hold is a placeholder.
+  const signIn = { password: extra[0]?.password ?? null, apple: !!extra[0]?.apple, google: !!extra[0]?.google, email: !isPlaceholder(u.email) };
+  return { id: u.id, signIn, email: u.email, name: u.name, medication: u.medication, proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal, waterGoal: u.waterGoal,
     goalWeight: extra[0]?.goal_weight ?? null, medStatus: extra[0]?.med_status ?? "on", access: a, shots, weights, firstDay: first?.day ?? null, aiOk: await aiOk(u.id), aiConsent: await consentState(u.id), aiConsentVersion: await consentVersion(u.id) };
 });
 export const PUT = handle(async (req) => {

@@ -1,8 +1,8 @@
 // Finds or makes the account behind a checked Apple or Google sign-in. One set of rules for both:
 // 1. The company's own user id (sub) decides. An email only counts the first time, and only if the company vouches for it.
 // 2. Email sign-up never checks that the address is yours, so someone else may have made the account with it. Linking
-//    therefore replaces its password, signs out every phone and asks about AI again, unless its owner is already proven: a reset code from
-//    that inbox was used, or Google (which always followed these rules) is linked. Apple links made before
+//    therefore replaces its password, signs out every phone and asks about AI again, unless its owner is already proven (users.email_confirmed_at):
+//    a code from that inbox was used, or Google vouched for the address. Apple links made before
 //    December 2026 didn't follow them, so an Apple link proves nothing here.
 // 3. An address nobody vouches for is never saved on the account: whoever really owns it could be locked in with a stranger.
 import { randomBytes } from "node:crypto";
@@ -25,14 +25,14 @@ export async function signInWith(company: keyof typeof COLUMN, who: { sub: strin
     if (!u && who.email) {
       // Two steps on purpose. First the old password stops working. Then the link signs out every phone, and by then it
       // sees each login that got in just before (lib/auth.ts startSession). In one step, a login in the same moment survived.
-      const unproven = "(google_sub is null and not exists (select 1 from password_resets r where r.user_id = users.id and r.used_at is not null))";
-      await q(`update users set password_hash = $2 where email = $1 and ${col} is null and ${unproven}`, [who.email, noPassword]);
+      const unproven = "email_confirmed_at is null";
+      await q(`update users set password_hash = $2, password_set = false where email = $1 and ${col} is null and ${unproven}`, [who.email, noPassword]);
       // The yes to AI was that first person's too, so the owner is asked. "old" is the account before the link, because
-      // linking Google fills in google_sub.
+      // linking Google confirms the address.
       [u] = await q<{ id: string }>(
         `with old as (select id, ${unproven} as unproven from users where email = $1 and ${col} is null),
          linked as (
-           update users set ${col} = $2, ai_consent = case when old.unproven then null else ai_consent end,
+           update users set ${col} = $2, email_confirmed_at = ${company === "google" ? "coalesce(email_confirmed_at, now())" : "email_confirmed_at"}, ai_consent = case when old.unproven then null else ai_consent end,
                ai_consent_at = case when old.unproven then null else ai_consent_at end,
                ai_consent_version = case when old.unproven then null else ai_consent_version end
              from old where users.id = old.id and users.${col} is null returning users.id, old.unproven),
@@ -45,8 +45,8 @@ export async function signInWith(company: keyof typeof COLUMN, who: { sub: strin
     }
     if (ip && !i) await limit(`signup:${ip}`, 10, 3600, "Too many new accounts from this network. Please try again in an hour.");
     [u] = await q<{ id: string }>(
-      `insert into users (email, password_hash, name, ${col}, week_checks_used, free_checks_left) values ($1, $2, $3, $4, $5, $6) on conflict do nothing returning id`,
-      [who.email ?? `${who.sub}@${company}.sately.invalid`, noPassword, who.name ?? "", who.sub, newUserWeekChecks(who.plan), newUserFreeChecks(who.plan)]);
+      `insert into users (email, password_hash, name, ${col}, week_checks_used, free_checks_left, password_set, email_confirmed_at) values ($1, $2, $3, $4, $5, $6, false, case when $7::boolean then now() end) on conflict do nothing returning id`,
+      [who.email ?? `${who.sub}@${company}.sately.invalid`, noPassword, who.name ?? "", who.sub, newUserWeekChecks(who.plan), newUserFreeChecks(who.plan), company === "google" && !!who.email]);
     if (u) return { token: await startSession(u.id), userId: u.id, created: true };
   }
   throw emailTaken(); // that email's account is already linked to another Apple or Google id
