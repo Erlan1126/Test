@@ -1,0 +1,32 @@
+import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+const D = process.env.QA_SHOT_DIR!, P = process.env.QA_PROTO!;
+const OLD = { protein_g: 3, fiber_g: 1, calories: 235, carbs_g: 26, fat_g: 13, sugar_g: 23 }, NEW = { protein_g: 4, fiber_g: 5, calories: 55, carbs_g: 11, fat_g: 1, sugar_g: 2 };
+const L = ["Grilled chicken and brown rice bowl", "Black beans and brown rice bowl"];
+for (const v of [["std", 393, 852], ["se", 375, 667], ["big", 393, 852]] as const) for (const scheme of ["light", "dark"] as const) test(`${v[0]} ${scheme}`, async ({ app: page }) => {
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.setViewportSize({ width: v[1], height: v[2] });
+  await page.route(/\/app\.js(\?|$)/, async (r) => r.fulfill({ contentType: "text/javascript", body: (await (await r.fetch()).text()) + "\n" + fs.readFileSync(`${P}/rename-meal.js`, "utf8") + "\nwindow.__rn={openSheet,renameAsk,renameCompare};" }));
+  await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } })); // the copied server is older than this screen
+  await page.goto("/");
+  const tp = page.waitForResponse((r) => r.url().includes("/api/auth/signup")).then((r) => r.json()).then((j) => j.token);
+  await signUpAndSetup(page, { name: "Maria" }); const token = await tp; await dismissPaywall(page);
+  const day = await page.evaluate(() => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; });
+  await fetch(`${SERVER}/api/meals`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ day, quick: { name: "Milk chocolate", protein_g: 3, fiber_g: 1, calories: 235 } }) });
+  await page.reload(); await expect(UI.tabToday(page)).toBeVisible();
+  await page.addStyleTag({ content: fs.readFileSync(`${P}/rename-meal.css`, "utf8") });
+  if (v[0] === "big") await page.evaluate(() => { document.documentElement.dataset.bigType = ""; document.documentElement.style.fontSize = "200%"; });
+  const shot = async (n: string, fn: string, args: unknown[], close: string) => {
+    await page.evaluate(([fn, args, close]: any) => { const r = (window as any).__rn; r.openSheet(r[fn](...args), close); }, [fn, args, close] as any);
+    await page.waitForTimeout(700); await page.screenshot({ path: `${D}/${v[0]}-${scheme}-${n}.png` });
+    const o = await page.locator("#sheet .panel").evaluate((p) => ({ over: p.scrollWidth - p.clientWidth, h: p.scrollHeight - p.clientHeight })); console.log(v[0], scheme, n, JSON.stringify(o));
+  };
+  await shot("ask", "renameAsk", ["Milk chocolate", "Broccoli", "ai"], "Back");
+  await shot("off", "renameAsk", ["Milk chocolate", "Broccoli", "off"], "Back");
+  await shot("free", "renameAsk", ["Milk chocolate", "Broccoli", "free"], "Back");
+  await shot("compare", "renameCompare", ["Milk chocolate", "Broccoli", OLD, NEW, "1 cup"], "Back");
+  await shot("compare-search", "renameCompare", ["Milk chocolate", "Broccoli", OLD, NEW, "1 cup", "search"], "Back");
+  await shot("long", "renameCompare", [L[0], L[1], { protein_g: 42, fiber_g: 5, calories: 610 }, { protein_g: 15, fiber_g: 14, calories: 480 }, "1 bowl"], "Back");
+  expect(errors).toEqual([]);
+});
