@@ -85,7 +85,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <style>{landingCss}</style>
       <div className="lw">
         <header>
-          <img src="/landing/lockup.svg" alt={BRAND} width={116} height={36} />
+          <img src="/landing/lockup.svg" alt={BRAND} width={189} height={36} />
           {state.live ? <a className="hlink" href={state.live}>Get the app</a> : !state.preorder && <a className="hlink" href="#join">Join the waitlist</a>}
         </header>
 

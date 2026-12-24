@@ -89,6 +89,7 @@ export const landingCss = `
  .landing .stat{font-size:48px}
  .landing footer p{text-align:left}
 }
+@media (max-width:359px){.landing header img{height:28px}}
 @media (max-width:520px){
  .landing h1{font-size:2.15rem}
  .landing form.join{flex-direction:column}.landing .btn{width:100%;text-align:center}
