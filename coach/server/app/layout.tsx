@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { BRAND } from "@/lib/brand.ts";
+import { BRAND, SITE } from "@/lib/brand.ts";
 
 export const metadata: Metadata = {
+  // Share pictures load from our own address. Without this Next.js takes the project's first domain, the old name's.
+  metadataBase: new URL(SITE),
   title: `${BRAND}: the GLP-1 AI meal coach`,
   description: "Support your muscle while you lose. A calm AI meal coach for GLP-1 medicines like semaglutide and tirzepatide.",
 };

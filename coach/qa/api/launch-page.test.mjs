@@ -73,3 +73,10 @@ test("two sign-ups at once with one email: one account, and the other is told to
   const r = await Promise.all([1, 2].map(() => fetch(`${URL_}/api/auth/signup`, { method: "POST", headers: { "content-type": "application/json" }, body })));
   assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]);
 });
+
+test("the picture shown when the site is shared comes from goodserving.app", async () => {
+  const html = await (await fetch("http://127.0.0.1:3100/")).text();
+  const tags = [...html.matchAll(/<meta (?:property|name)="(?:og|twitter):image" content="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(tags.length > 0);
+  for (const url of tags) assert.match(url, /^https:\/\/goodserving\.app\/landing\//);
+});
