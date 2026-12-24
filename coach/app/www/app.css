@@ -2629,7 +2629,7 @@ html[data-big-type] .weekhead>button{flex:0 1 auto;white-space:normal}
 #screen .coach-top .ai-what{display:block;width:auto;min-height:44px;margin:0 auto;padding:0 var(--s3);background:none!important;box-shadow:none!important;border:0;font-size:var(--t-footnote);text-decoration:underline;text-underline-offset:2px}
 .plan-line a,a.src{color:inherit;text-decoration:underline;text-underline-offset:2px;padding:6px 0}
 .chat>.bubble{scroll-margin-top:calc(max(var(--safe-top) + 16px,44px) + 8px)} /* clear of the strip under the clock (body::before) */
-.meal .tip a.src{padding:16px 6px;margin:0 -6px} /* a full 44pt tap area, also with a narrow or short font; padding on an inline link doesn't move the text */
+.meal .tip a.src{padding:16px 6px;margin:0 -6px} /* a full 44pt tap area with room to spare in any font; the text itself does not move */
 /* Small screens (and the iPhone-size window on iPad): what is sent shows first, the icon and spare room go (App Review, Dec 23 2026). */
 @media (max-height:700px){
   .panel:has(>.consent-group)>.consent-icon{display:none}
