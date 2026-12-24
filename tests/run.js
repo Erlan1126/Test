@@ -687,12 +687,12 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     const fair = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; stageSave().unlocked = 60; stageSave().fails = {}; const o = {}, h = huntState(), keep = h.got;
       const lay = n => { run = null; startStage(n); swingGen(run, run.stageLen + 60); return run.anchors.map(a => [(a.bx ?? a.x).toFixed(2), (a.by ?? a.y).toFixed(2), a.type].join()).join("|"); };
       o.same = [16, 33, 48, 57].every(n => { h.got = ""; const a = lay(n); h.got = HUNT; const b = lay(n); return a === b; }); h.got = keep;
-      const reach = n => stageInfo(n).reach; o.shorter = reach(1) > 0.99 && reach(11) < 0.7 && reach(60) <= reach(30) && reach(30) < reach(21); o.far = [];
+      const reach = n => stageInfo(n).reach; o.shorter = reach(1) > 0.99 && [...Array(50)].every((_, i) => reach(11 + i) < 0.7 && reach(11 + i) > 0.54); o.far = [];
       for (let n = 5; n <= 60; n++) { lay(n); const R = run, A = R.anchors.filter(a => !a.tree && !a.low && a.id < 5000 && a.x < R.stageLen - 18).sort((x, y) => (x.bx ?? x.x) - (y.bx ?? y.x)), g = SWING.REACH * R.stageInfo.reach * 1.16 + 0.01; for (let i = 1; i < A.length; i++) { const d = (A[i].bx ?? A[i].x) - (A[i - 1].bx ?? A[i - 1].x); if (d > g && d < 40 && A[i].x < R.stageLen - 46) o.far.push(`${n}@${Math.round(A[i].x)}: ${d.toFixed(1)}`); } }
       o.wall = []; for (let n = 0; n <= 60; n++) { lay(n); const R = run; for (const b of R.blds) { if (b.run || b.tree) continue; const a = R.anchors.find(a => !a.tree && !a.final && a.type !== "gold" && a.x > b.x0 - 14 && a.x < b.x0 && b.h > a.y - 9); if (a && b.x0 < R.stageLen) o.wall.push(`${n}@${Math.round(b.x0)}: ${b.h.toFixed(0)} m wall, lantern ${a.y.toFixed(0)}`); } }
       window.requestAnimationFrame = raf; run = null; return o; });
     check("the letters you have never move a stage's lanterns", fair.same);
-    check("the line gets shorter through the city", fair.shorter);
+    check("the line is long at the start and short from stage 11 to the end", fair.shorter);
     check("no gap is wider than a good release", fair.far.length === 0, fair.far.join(" | "));
     check("no tall wall right after a lantern, in any stage or today's", fair.wall.length === 0, fair.wall.join(" | "));
     // Roof runs: every stage from 4 on lands her on one long roof with nothing to grab over it, then a lantern in reach of the jump.

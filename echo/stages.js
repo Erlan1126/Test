@@ -18,8 +18,9 @@ function stageInfo(n) {
   const big = !daily && n > 10 && n % 10 === 0, near = daily ? 0.6 : big ? 0 : n > 10 ? 0.6 : Math.max(0, Math.min(1, (n - 3) / 7)), leash = 60 - 34 * near, pace = 4 + hard * SWING.DARK + (n > 10 && !big ? 3 : 3.4) * near;
   // How far she can throw the line, against the 24 m of the first stages. This is what makes a stage hard: with a long
   // line any swing reaches the next lantern, with a short one you have to let go at the right moment. It tightens
-  // from stage 5 to 11, then slowly to the end, and a little across each district, so its last window is its hardest.
-  const c01 = q => Math.max(0, Math.min(1, q)), m = daily ? 14 : n, reach = m < 5 ? 1 - hard * 0.15 : 0.92 - 0.27 * c01((m - 5) / 6) - 0.02 * c01((m - 20) / 40) - 0.03 * ((m - 1) % 10) / 9;
+  // from stage 5 to 11 and a little across each district, so its last window is its hardest. Stages 11 to 30 are the
+  // tightest, because they are shorter; after that the longer way home does the rest.
+  const c01 = q => Math.max(0, Math.min(1, q)), m = daily ? 14 : n, reach = m < 5 ? 1 - hard * 0.15 : 0.92 - (0.27 + 0.07 * c01((30 - m) / 10)) * c01((m - 5) / 6) - 0.02 * c01((m - 20) / 40) - 0.03 * ((m - 1) % 10) / 9;
   return { n, daily, len, hard, reach, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
