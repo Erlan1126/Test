@@ -185,7 +185,7 @@ function startStage(n, opts = {}) {
   // Starting again from the halfway lantern: swing in from the anchor there, with the time you had.
   if (opts.cp && run && run.stage === n) {
     const R = run, cp = opts.cp; swingGen(R, cp.x + 220);
-    const a = R.anchors.filter(q => !q.type && !q.broken && q.x >= cp.x - 2).sort((p, q) => p.x - q.x)[0];
+    const a = R.anchors.filter(q => !q.type && !q.tree && !q.broken && q.x >= cp.x - 2).sort((p, q) => p.x - q.x)[0];
     if (a) { R.px = a.x - 6; R.py = a.y - 8; R.vx = 12; R.vy = 0; R.teth = a; R.L = Math.hypot(6, 8); R.hold = true; }
     R.darkX = R.px - 55; R.stageT = cp.t; R.cpUsed = true; R.cp = cp; R.tut = 0; R.banner = 0; R.msgs.length = 0;
     for (const m of R.motes) if (m.x < R.px) m.skip = true;

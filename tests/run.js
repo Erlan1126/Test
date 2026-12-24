@@ -690,7 +690,9 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       const reach = n => stageInfo(n).reach; o.shorter = reach(1) > 0.99 && [...Array(50)].every((_, i) => reach(11 + i) < 0.7 && reach(11 + i) > 0.54); o.far = [];
       for (let n = 5; n <= 60; n++) { lay(n); const R = run, A = R.anchors.filter(a => !a.tree && !a.low && a.id < 5000 && a.x < R.stageLen - 18).sort((x, y) => (x.bx ?? x.x) - (y.bx ?? y.x)), g = SWING.REACH * R.stageInfo.reach * 1.16 + 0.01; for (let i = 1; i < A.length; i++) { const d = (A[i].bx ?? A[i].x) - (A[i - 1].bx ?? A[i - 1].x); if (d > g && d < 40 && A[i].x < R.stageLen - 46) o.far.push(`${n}@${Math.round(A[i].x)}: ${d.toFixed(1)}`); } }
       o.wall = []; for (let n = 0; n <= 60; n++) { lay(n); const R = run; for (const b of R.blds) { if (b.run || b.tree) continue; const a = R.anchors.find(a => !a.tree && !a.final && a.type !== "gold" && a.x > b.x0 - 14 && a.x < b.x0 && b.h > a.y - 9); if (a && b.x0 < R.stageLen) o.wall.push(`${n}@${Math.round(b.x0)}: ${b.h.toFixed(0)} m wall, lantern ${a.y.toFixed(0)}`); } }
+      o.half = []; for (let n = 1; n <= 60; n++) { lay(n); if (run.stageLen < 800) continue; startStage(n, { cp: { x: run.stageLen * 0.5, t: 20 } }); clearTimeout(run.cardTO); if (!run.teth || run.teth.tree || run.py < 16) o.half.push(`${n}: ${run.teth ? (run.teth.tree ? "a tree" : "low") : "nothing"} at ${run.py.toFixed(0)} m`); }
       window.requestAnimationFrame = raf; run = null; return o; });
+    check("starting again from halfway always begins on a real lantern", fair.half.length === 0, fair.half.join(" | "));
     check("the letters you have never move a stage's lanterns", fair.same);
     check("the line is long at the start and short from stage 11 to the end", fair.shorter);
     check("no gap is wider than a good release", fair.far.length === 0, fair.far.join(" | "));
