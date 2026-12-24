@@ -25,6 +25,14 @@ test("every Codemagic workflow starts the cost clock and prints the cost, at its
   assert.ok(last);
 });
 
+test("no empty value in codemagic.yaml: Codemagic refuses the whole file and starts no build (L82)", () => {
+  const lines = readFileSync(root + "codemagic.yaml", "utf8").split("\n");
+  const empty = lines.flatMap((l, i) => (/^\s*(?:- )?[\w-]+:\s*(?:""|''|null|~)\s*(?:#.*)?$/.test(l) ? [`${i + 1}: ${l.trim()}`] : []));
+  assert.deepEqual(empty, []);
+  const vars = lines.flatMap((l, i) => (/^        [A-Z][A-Z0-9_]*:\s*(?:#.*)?$/.test(l) ? [`${i + 1}: ${l.trim()}`] : []));
+  assert.deepEqual(vars, [], "a variable with nothing after it");
+});
+
 test("the cost line does the sum, and says so when the build never started", () => {
   const mark = join(mkdtempSync(join(tmpdir(), "cost-")), "t");
   const run = (...a) => execFileSync("bash", [root + "coach/app/scripts/build-cost.sh", ...a], { env: { ...process.env, BUILD_COST_MARK: mark, CM_COMMIT: "2c1691f000" } }).toString();

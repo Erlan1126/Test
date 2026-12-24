@@ -1,5 +1,17 @@
 # Sately releases (TestFlight)
 
+## Goodserving 1.1.0 (Dec 24 2026), build 2612240908, TestFlight test build
+Lessons applied: L49, L76, L77, L78, L79, L80, L81, L82
+Cost: about $0.47 (5.0 min x $0.095, list price), glp-coach-ios, 75fdca89, 2026-12-24
+- New name and look: Goodserving, the seven sun rays icon, the new name logo and goodserving.app links. Accounts, meals and Pro stay as they are.
+- Before anything goes to the AI, the app shows exactly what is sent and to whom, and asks. You can take the yes back in You.
+- Coach shows sources with links under its health advice.
+- Log a shot for any of the last seven days. The first one says "Log your last shot".
+- Welcome says what is free and what comes with Pro.
+- Progress is shorter: the shot cycle moved up, Milestones show the newest and the next one, and the day table folds away.
+- Dragging the Coach chat puts the keyboard away every time.
+- Uses the server update that went live Dec 23, 9:47 PM ET. Not sent to App Review.
+
 ## Sately 1.1.0 for Android (Dec 23 2026), build 512934, Google Play internal testing only
 Lessons applied: L49, L59, L68, L74, L75
 Cost: about $0.15 (3.4 min x $0.045, list price), sately-android, 72a77d32, 2026-12-23

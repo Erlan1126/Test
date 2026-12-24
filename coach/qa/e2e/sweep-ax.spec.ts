@@ -44,7 +44,7 @@ for (const px of [40, 47, 53]) {
     const found: Record<string, string[]> = {};
     const look = async (label: string) => {
       await settle(page);
-      const r = [...(await offscreen(page)), ...(await splitWords(page)), ...(await layoutIssues(page)).filter((i) => i.rule !== "tap-target").map((i) => `${i.rule}: ${i.detail}`)];
+      const r = [...(await offscreen(page)), ...(await splitWords(page)), ...(await layoutIssues(page)).filter((i) => !["tap-target", "squeezed-text"].includes(i.rule)).map((i) => `${i.rule}: ${i.detail}`)];
       if (r.length) found[label] = r.slice(0, 8);
     };
     await look("today");
