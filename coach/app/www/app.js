@@ -262,7 +262,7 @@ const skeleton = (n = 4) => `<div class="skel h"></div>${Array.from({ length: n 
 const state = { offline: false, token: null, uid: null, me: null, day: localDay(), tab: "today", data: null, outbox: [], prefs: null, hist: null, histAt: 0, gen: 0 };
 // Everything kept on the phone is filed under the account it belongs to, so two people on one phone never mix.
 const K = (k) => (state.uid ? `${k}:${state.uid}` : `${k}:none`);
-const ACCOUNT_KEYS = ["prefs", "outbox", "shots", "me", "day", "note", "chat", "settings"];
+const ACCOUNT_KEYS = ["prefs", "outbox", "shots", "me", "day", "note", "chat", "settings", "hist"];
 async function useAccount(uid) {
   state.uid = String(uid); settingsAt = 0; await store.set("uid", state.uid);
   // One-time move of data saved before accounts were separated.
@@ -446,8 +446,10 @@ async function history(force) {
   if (!force && state.hist && Date.now() - state.histAt < 180000) return state.hist;
   const to = localDay(), from = addDays(to, -55);
   const r = await api(`/summary?from=${from}&to=${to}`);
-  state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
-  state.histAt = Date.now(); state.histLast = state.hist;
+  const h = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
+  if (uid !== state.uid) return h; // signed out while it loaded: another person's days are never kept
+  state.hist = h; state.histAt = Date.now(); state.histLast = h; state.histWhy = "";
+  if (uid && !DEMO) await store.put(K("hist"), { h, at: state.histAt }); // Progress shows these without internet (row 42)
   // The phone keeps the first logged day it has seen, so You counts right offline too. It only ever moves earlier.
   const first = firstLoggedDay(state.hist.days);
   if (first && uid === state.uid && !(state.prefs.firstLog <= first)) savePrefs({ firstLog: first });
@@ -1454,9 +1456,10 @@ function pushWidget(snap) {
 }
 async function signOut(silent) {
   if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
-  state.token = null; state.me = null; state.hist = null; state.data = null; state.gen++;
+  const charts = K("hist");
+  state.token = null; state.me = null; state.hist = null; state.histLast = null; state.histAt = 0; state.histWhy = ""; state.data = null; state.gen++;
   state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS }; state.chat = null; state.chatDraft = ""; state.tab = "today";
-  await store.del("token"); await store.del("uid");
+  await store.del("token"); await store.del("uid"); await store.del(charts); // the next person on this phone never sees these charts
   try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] }); } catch {}
   widgetLast = ""; if (Cap?.isNativePlatform?.() && !ANDROID) plugin("SatelyWidget")?.clear().catch(() => {});
   if (rcReady) P.Purchases.logOut().catch(() => {});
@@ -3671,32 +3674,46 @@ function levelChart(shots, medication) {
 }
 
 /** 28 protein-goal cells, Monday-aligned rows, ending with this week. */
-function consistencyGrid(days, goal) {
-  const byDay = Object.fromEntries(days.map((d) => [d.day, d.protein_g])), now = localDay();
+function consistencyGrid(days, goal, now = localDay()) {
+  const byDay = Object.fromEntries(days.map((d) => [d.day, d.protein_g]));
   const dow = (new Date(`${now}T12:00:00`).getDay() + 6) % 7, start = addDays(now, -dow - 21);
   const cells = Array.from({ length: 28 }, (_, i) => {
     const day = addDays(start, i), p = byDay[day] || 0;
     if (day > now) return `<div class="future" role="img" aria-label="${shortDate(day)}: upcoming"></div>`;
     const cls = p >= goal ? "hit" : p > 0 ? "some" : "";
-    return `<div class="${cls}${day === now ? " today" : ""}" role="img" aria-label="${shortDate(day)}: ${p >= goal ? "goal reached" : p > 0 ? `${Math.round(p)} g` : "nothing logged"}"></div>`;
+    return `<div class="${cls}${day === now && now === localDay() ? " today" : ""}" role="img" aria-label="${shortDate(day)}: ${p >= goal ? "goal reached" : p > 0 ? `${Math.round(p)} g` : "nothing logged"}"></div>`;
   }).join("");
   return `<div class="grid28" role="group" aria-label="Protein goal, last 4 weeks">${cells}</div><div class="grid28-x" aria-hidden="true">${"MTWTFSS".split("").map((l) => `<span>${l}</span>`).join("")}</div><div class="grid28-key" aria-hidden="true"><span><i></i>Nothing logged</span><span><i class="some"></i>Some protein</span><span><i class="hit"></i>Goal reached</span></div>`;
 }
 
-async function progress() {
+/** Old charts say so: "You're offline. Last updated today at 2:12 PM" (row 42). */
+function savedLine(at, why) {
+  const day = localDay(new Date(at)), when = day === localDay() ? "today" : day === addDays(localDay(), -1) ? "yesterday" : shortDate(day);
+  return `<p class="saved-line" role="status">${ic("cloud-off")}<span>${why === "offline" ? "You're offline." : "Couldn't refresh."} Last updated ${when} at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></p>`;
+}
+const OLD = "old"; // progress(OLD) draws the charts at hand after a failed refresh, without asking again
+async function progress(mode) {
   const gen = ++state.gen;
   // The last copy paints at once and the fresh one redraws behind it, so a tap on Progress never waits on the server.
   const fresh = state.hist && Date.now() - state.histAt < 180000, quick = !fresh && state.histLast;
   if (!fresh && !quick) screen.innerHTML = `<h1>Progress</h1><div class="skel" style="height:260px"></div><div class="skel" style="height:200px"></div><div class="skel" style="height:160px"></div>`;
-  if (quick) history(true).then(() => { if (gen === state.gen && state.tab === "progress") progress(); }).catch(() => {});
+  if (quick && mode !== OLD) history(true).then(() => { if (gen === state.gen && state.tab === "progress") progress(); }).catch((e) => {
+    if (gen !== state.gen || state.tab !== "progress" || !state.me) return;
+    state.histWhy = e.offline ? "offline" : "failed"; progress(OLD);
+  });
   let h;
   const noteP = loadNote();
   try { h = quick ? state.histLast : await history(); if (gen !== state.gen || !state.me) return; } catch (e) {
     if (gen !== state.gen || !state.me) return;
+    const kept = await store.json(K("hist"), null);
+    if (gen !== state.gen || !state.me) return;
+    if (kept?.h?.days && kept.at) { state.histLast = kept.h; state.histAt = kept.at; state.hist = null; state.histWhy = e.offline ? "offline" : "failed"; return progress(OLD); }
     screen.innerHTML = `<h1>Progress</h1><div class="card"><div class="empty">${ic("cloud-off")}${esc(e.message)}</div><button class="ghost" id="retry">Try again</button></div>`;
-    $("#retry").onclick = progress; return;
+    $("#retry").onclick = () => progress(); return;
   }
   const g = h.goals, days = h.days;
+  // Charts from an earlier day: the streak, the marked day and "last 7 days" belong to that day and say so.
+  const old = quick && !!state.histWhy, asOf = old ? localDay(new Date(state.histAt)) : localDay(), past = old && asOf !== localDay(), to = shortDate(asOf);
   // A new person sees their own days only, not rows of zeros from before they joined (QA polish audit #5).
   const logged = (d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength;
   const firstDay = days.find(logged)?.day;
@@ -3729,7 +3746,7 @@ async function progress() {
   const mileRow = ([id, name, how, icon]) => `<div class="milestone ${got.has(id) ? "on" : ""}">${ic(milestoneIcon(id, icon))}<div><b>${esc(name)}</b><span>${got.has(id) ? (earned[id] ? `Earned ${shortDate(earned[id])}` : "Earned") : esc(how)}</span></div></div>`;
   const newest = miles.filter((m) => got.has(m[0])).sort((x, y) => String(earned[y[0]] || "").localeCompare(String(earned[x[0]] || "")))[0];
   const milesTop = [newest, BADGES.find((m) => !got.has(m[0]))].filter(Boolean);
-  screen.innerHTML = `<h1>Progress</h1>
+  screen.innerHTML = `<h1>Progress</h1>${old ? savedLine(state.histAt, state.histWhy) : ""}
     <div class="card">
       ${ws ? `<div class="stat"><div><div class="big-num">${ws.count > 1 ? `${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(W(ws.lost))}` : W(ws.latest)}<small>${WU()}</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${W(ws.perWeek)} ${WU()} a week` : ""}` : "Starting weight. Weigh in weekly."}</p></div>
         <button class="small" id="weigh">Weigh in</button></div>
@@ -3738,9 +3755,9 @@ async function progress() {
         ${ws.regain && !keep ? `<p class="hint">${ic("info")}<span>Up a little from your low of ${W(ws.lowest)} ${WU()}. Common when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</span></p>` : ""}`
       : `<div class="weekhead"><b>Weight</b></div><div class="empty">${ic("scale")}Weigh in once a week. Your trend shows up here, smoothed so one day never worries you.</div><div class="center"><button class="small" id="weigh">Weigh in</button></div>`}
     </div>
-    ${fewDays ? startCard : `<div class="card"><div class="weekhead"><b>Protein goal, last 4 weeks</b>${streak ? `<span class="pill">${streak}-day streak</span>` : `<span class="pill neutral">${hits28} of 28 days</span>`}</div>
-      ${consistencyGrid(days, g.protein)}
-      <div class="stats"><div><b>${streak}</b><span>Current streak</span></div><div><b>${best}</b><span>Best streak</span></div><div><b>${goalDays}</b><span>Goal days</span></div></div>
+    ${fewDays ? startCard : `<div class="card"><div class="weekhead"><b>Protein goal, ${past ? `4 weeks to ${to}` : "last 4 weeks"}</b>${streak && !past ? `<span class="pill">${streak}-day streak</span>` : `<span class="pill neutral">${hits28} of 28 days</span>`}</div>
+      ${consistencyGrid(days, g.protein, asOf)}
+      <div class="stats"><div><b>${streak}</b><span>${past ? `Streak on ${to}` : "Current streak"}</span></div><div><b>${best}</b><span>Best streak</span></div><div><b>${goalDays}</b><span>Goal days</span></div></div>
     </div>`}
     ${showLevel ? `<div class="card"><div class="weekhead"><b>Your shot cycle</b><span class="small muted">${esc(state.me.medication || "")}</span></div>
       ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
@@ -3761,10 +3778,10 @@ async function progress() {
       <p class="small muted">What you logged, not advice. ${BRAND} never works out doses.</p></div>` : ""}
     ${note?.headline ? `<div class="card note${isPro() ? "" : " locked"}" id="note-p"${isPro() ? "" : ' role="button" tabindex="0" data-see-pro="note"'}><div class="weekhead"><b>This week's note</b><span class="small muted">${esc(shortDate(note.week_start))}</span></div>
       <h3 class="note-head">${esc(note.headline)}</h3>${isPro() ? "" : `<p class="note-lock"><span>Read your weekly review and plan ahead.</span>${ic("chevron-right")}</p>`}<dl class="note-rows"${isPro() ? "" : " hidden"}><dt>Win</dt><dd>${esc(note.win || "")}</dd><dt>Watch</dt><dd>${esc(note.watch || "")}</dd><dt>This week</dt><dd>${esc(note.focus || "")}</dd></dl>${isPro() ? sourcesHtml(note.sources) : ""}</div>` : ""}
-    ${week ? `<div class="card summary"><div class="weekhead"><b>This week</b><span class="small muted">Last 7 days</span></div>
+    ${week ? `<div class="card summary"><div class="weekhead"><b>${past ? "Saved week" : "This week"}</b><span class="small muted">${past ? `7 days to ${to}` : "Last 7 days"}</span></div>
       <ul>${week.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>` : ""}
-    ${days.some((d) => d.day >= addDays(localDay(), -6) && d.protein_g >= g.protein) ? `<div class="actions"><button class="ghost" id="share-week">${ic("share", "sm")}Share my week</button></div>` : ""}
-    ${fewDays ? "" : `<div class="card"><div class="weekhead"><b>Protein, last ${last14.length} days</b><span class="small muted">Goal on ${hit} of ${last14.length} days</span></div>
+    ${!past && days.some((d) => d.day >= addDays(localDay(), -6) && d.protein_g >= g.protein) ? `<div class="actions"><button class="ghost" id="share-week">${ic("share", "sm")}Share my week</button></div>` : ""}
+    ${fewDays ? "" : `<div class="card"><div class="weekhead"><b>Protein, ${past ? `${last14.length} days to ${to}` : `last ${last14.length} days`}</b><span class="small muted">Goal on ${hit} of ${last14.length} days</span></div>
       <div class="bars" role="img" aria-label="Protein goal reached on ${hit} of the last ${last14.length} days">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%"></div>`).join("")}<span class="goal-line" data-label="${Math.round(g.protein)} g" aria-hidden="true" style="bottom:${Math.round((g.protein / max) * 100)}%"></span></div>
       <div class="bars-x" aria-hidden="true">${last14.map((d) => `<span class="${d.day === localDay() ? "now" : ""}">${+d.day.slice(8)}</span>`).join("")}</div></div>
     <details class="more"><summary>Day by day</summary><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
@@ -4493,8 +4510,10 @@ window.addEventListener("online", async () => {
   if (!state.me) return;
   if (state.offline) await loadMe().catch(() => {});
   await sync(); state.hist = null;
-  if (state.tab === "today") today();
+  if (state.tab === "today") today(); else refreshOldCharts();
 });
+/** Progress showed saved charts, or none: it asks again by itself once the internet or the person is back. */
+function refreshOldCharts() { if (state.me && state.tab === "progress" && (state.histWhy || $("#retry"))) progress(); }
 // Midnight while the app is open: a screen showing "today" moves to the new day before anything is logged on the old one.
 let shownToday = localDay();
 setInterval(() => {
@@ -4518,7 +4537,7 @@ document.addEventListener("visibilitychange", async () => {
   scheduleReminders(); // permission or the day may have changed while away
   state.quiet = false; // a new visit: cards held back after a log may show again
   if (state.outbox.length) { await sync(); state.hist = null; if (state.tab === "today") today(); }
-  if (await healthPull()) render();
+  if (await healthPull()) render(); else refreshOldCharts();
   trialReminderCheck();
   redeemCheck(); // back from Apple's redeem sheet or the App Store
 });
