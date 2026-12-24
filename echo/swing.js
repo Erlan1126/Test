@@ -366,11 +366,13 @@ function swingDash() {
 const WIRE_WHY = "The live wire caught you";
 // Falling below the rooftops ends the try, from stage 3 on. Not while learning, in calm mode, in Free swing or the menu's
 // demo; the boss rush, one set of hearts for many stages, takes a heart instead.
-const FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water";
+const FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
 const fallEnds = R => !!R.stageInfo && !R.attract && !R.free && !R.gentle && !R.rush && !R.tut && !R.cleared && (R.stageInfo.daily || R.stageInfo.n >= SWING.FALLS);
-function swingFall(R, why) {
+function swingFall(R, why, wall) {
   if (R.over || R.cleared) return;
-  R.fell = { t: 0, x: R.px, y: R.py }; R.teth = null; R.roof = null; R.lastWhy = why; R.vx *= 0.35; R.vy = Math.min(R.vy, -9); R.shake = 0.35; R.crashT = 0; R.slow = 1; buzz([18, 30, 40]);
+  R.fell = { t: 0, x: R.px, y: R.py, wall: wall || 0 }; R.teth = null; R.roof = null; R.lastWhy = why; R.vx *= 0.35; R.vy = Math.min(R.vy, -9); R.shake = 0.35; R.crashT = 0; R.slow = 1; buzz([18, 30, 40]);
+  // Against a wall: a short beat of contact, sparks from her light, and she drops away from it.
+  if (wall) { R.vx = -1.5; R.vy = Math.min(R.vy, -6); R.hitstop = 0.05; swingFx(R, "grab", R.px + 0.4, R.py + 1.4); sfx.bump(); }
   if (why === WET_WHY) { R.splash = { x: R.px, y: R.tide || 0, t: 0 }; R.bursts.push({ x: R.px, y: (R.tide || 0) + 0.5, t: 0, c: 0x7fd8ff, big: true }); sfx.land(); }
   stageFail();
 }
@@ -393,7 +395,13 @@ function runnerUpdate(dt) {
   const R = run;
   R.t += dt;
   if (R.shatter) for (const q of R.shatter) { q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.98; }
-  if (R.over) { R.over += dt; R.crashT = (R.crashT || 0) + dt; if (R.crashT > 0.6) R.slow = 1; R.vy -= SWING.G * dt; if (R.fell) R.fell.t += dt; R.py = Math.max(R.fell ? -30 : 0.3, R.py + R.vy * dt); R.px += R.vx * dt; R.vx *= 0.97; return; }
+  if (R.over) { R.over += dt; R.crashT = (R.crashT || 0) + dt; if (R.crashT > 0.6) R.slow = 1; R.vy -= SWING.G * dt; if (R.fell) {
+      R.fell.t += dt; R.danger = Math.min(1, (R.danger || 0) + dt * 5); R.shake = Math.max(0, (R.shake || 0) - dt * 2.5); if (R.snap) R.snap.t += dt; if (R.splash) R.splash.t += dt; for (const b of R.bursts) b.t += dt;
+      if (R.fell.wall && R.px > R.fell.wall - 2) R.px += (R.fell.wall - 2 - R.px) * Math.min(1, dt * 16);
+    }
+    R.py = Math.max(R.fell ? -30 : 0.3, R.py + R.vy * dt);
+    if (R.fell && R.py <= 0.4 && !runnerTheme(R.px).water) { if (!R.fell.g) R.bursts.push({ x: R.px, y: 1, t: 0, c: 0xffd68a }); R.fell.g = (R.fell.g || 0) + dt; R.py = 0.4; R.vy = 0; R.vx *= 0.8; }   // the street: her light flares once and goes out
+    R.px += R.vx * dt; R.vx *= 0.97; return; }
   R.inv = Math.max(0, R.inv - dt); R.flash = Math.max(0, R.flash - dt * 2); R.banner = Math.max(0, R.banner - dt);
   R.shake = Math.max(0, (R.shake || 0) - dt * 2.5); R.happy = Math.max(0, (R.happy || 0) - dt); R.fizzle = Math.max(0, R.fizzle - dt); R.kick = Math.max(0, R.kick - dt * 2);
   if (R.comboT > 0) R.comboT -= dt; else R.combo = 0;
@@ -478,7 +486,7 @@ function runnerUpdate(dt) {
         // Wall run: up the wall and over the top.
         // (The long roof of a roof run is the only way on there, so she runs all the way up to it.)
         // From stage 3 that only works close to the edge: lower than that she has fallen between the buildings.
-        if (fallEnds(R) && b.h - R.py > (b.run ? SWING.EDGE_RUN : SWING.EDGE) + (R.assist || 0) * 10) { R.px = b.x0 - 0.5; swingFall(R, FELL_WHY); return; }
+        if (fallEnds(R) && b.h - R.py > (b.run ? SWING.EDGE_RUN : SWING.EDGE) + (R.assist || 0) * 10) { R.px = b.x0 - 0.5; swingFall(R, WALL_WHY, b.x0); return; }
         R.px = b.x0 - 0.35; R.vx = Math.max(3 * go, R.vx * 0.3); R.vy = Math.max(R.vy, b.run ? 20 : 15); if (b.run) { R.vx = 9; R.wallRun = 0.1; R.idle = 0; } R.teth = null; R.shake = 0.25; R.wallT = 0.4;
         if (!R.attract && !R.wallMsg && tipOnce("wall")) { R.wallMsg = true;  }
       }

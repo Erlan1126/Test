@@ -249,6 +249,7 @@ const FAIL_TIPS = {
   [WIRE_WHY]: "Live wires spark between the rooftops. Let go a little later to fly over them.",
   "Too close to the street": "Grab the next bright lantern before you fall too low.",
   [FELL_WHY]: "Hold the next lantern before you drop below the rooftops.",
+  [WALL_WHY]: "Let go a little higher to clear the edge.",
   [WET_WHY]: "Hold the next lantern before you drop to the water.",
   "": "Grab each lantern early, and let go as you swing up.",
 };
