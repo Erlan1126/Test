@@ -27,7 +27,7 @@ function whichScreen() {
   const nav = document.getElementById("tabs");
   if (nav && !nav.hidden) return nav.querySelector("button.on")?.dataset.tab || "today";
   if (document.querySelector("#screen .brand-lockup")) return "welcome";
-  if (document.querySelector("#screen form#s, #screen .steps[aria-label=Setup]")) return "setup";
+  if (document.querySelector("#screen form#s, #screen form#f, #screen .steps[aria-label=Setup]")) return "setup";
   return null;
 }
 

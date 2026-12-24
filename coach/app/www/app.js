@@ -163,13 +163,16 @@ const undoOf = (path, ...rs) => async () => { for (const r of rs.flat()) if (r?.
 /** Wrong input (spec 17 §6): the value stays, one short shake, a rose outline and a reason that stays; error haptic.
  * The next keystroke clears it. */
 function fieldErr(input, msg) {
-  const w = input.parentElement, id = `${input.id}-err`;
-  w.querySelector(".field-err")?.remove();
-  const e = document.createElement("span"); e.className = "field-err"; e.id = id; e.textContent = msg; w.appendChild(e);
+  // A box that sits straight in a form (sign up, Log in) gets the line right under itself, not at the form's end.
+  const inForm = input.parentElement.tagName === "FORM", w = inForm ? input : input.parentElement, id = `${input.id}-err`;
+  document.getElementById(id)?.remove();
+  const e = document.createElement("span"); e.className = "field-err"; e.id = id; e.setAttribute("role", "alert"); e.textContent = msg; inForm ? input.after(e) : w.appendChild(e);
+  const was = input.getAttribute("aria-describedby"), help = was && was !== id ? was : input.dataset.help || "";
+  if (help) input.dataset.help = help;
   input.classList.add("bad"); input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", id);
   if (!reduceMotion()) { w.classList.remove("shake"); void w.offsetWidth; w.classList.add("shake"); }
   notify("ERROR"); input.focus();
-  input.addEventListener("input", () => { input.classList.remove("bad"); input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); e.remove(); w.classList.remove("shake"); }, { once: true });
+  input.addEventListener("input", () => { input.classList.remove("bad"); input.removeAttribute("aria-invalid"); help ? input.setAttribute("aria-describedby", help) : input.removeAttribute("aria-describedby"); e.remove(); w.classList.remove("shake"); }, { once: true });
 }
 /** A failure: a warning haptic and the message. */
 const fail = (msg) => { notify("WARNING"); toast(msg || "Something went wrong.", "alert"); };
@@ -666,10 +669,10 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
         ${trial ? `<div class="timeline">
           <div><i class="on"></i><b>Today</b><span>Start your free trial</span></div>
           ${days > 2 && canRemind ? `<div><i></i><b>Reminder</b><span>About 2 days before your trial ends</span></div>` : ""}
-          <div><i></i><b>${esc(ends)}</b><span>${cancelBy ? `${esc(p.priceString)}, unless you cancel by ${esc(cancelBy)}.` : `${esc(p.priceString)} unless you cancel ${ANDROID ? "before then" : "24+ hours before"}.`}</span></div>
+          <div><i></i><b>${esc(ends)}</b><span>${cancelBy ? `${esc(p.priceString)}, unless you cancel by ${esc(cancelBy).replace(" ", "\u00a0")}.` : `${esc(p.priceString)} unless you cancel ${ANDROID ? "before then" : "24+ hours before"}.`}</span></div>
         </div>` : ""}
         <div class="pw-cta"><button class="big" id="pw-buy">${trial ? `Start ${days} days free` : `Subscribe for ${esc(p.priceString)} a ${per}`}</button>
-        <p class="pw-renew">${cancelBy ? `${days} days free, then ${esc(p.priceString)} a year from ${esc(ends)}.<span>Renews automatically. Cancel by ${esc(cancelBy)} and you pay nothing.</span>` : trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.${per === "month" ? " No free trial." : ""}`}</p></div>
+        <p class="pw-renew">${cancelBy ? `${days} days free, then ${esc(p.priceString)} a year from ${esc(ends)}.<br>Renews automatically.<br>Cancel by ${esc(cancelBy)} and you pay nothing.` : trial ? `Then ${esc(p.priceString)} a year. Renews automatically.` : `Billed today. Renews every ${per}.${per === "month" ? " No free trial." : ""}`}</p></div>
         ${tail(trial)}`;
       body.querySelectorAll(".plan-opt").forEach((b) => b.onclick = () => { if (pick === +b.dataset.i) return; pick = +b.dataset.i; select(); draw(); body.querySelector(".plan-opt.on")?.focus(); });
       body.querySelector("#pw-buy").onclick = () => buy(x.pkg, trial ? days : 0);
@@ -1198,7 +1201,10 @@ function authForm(mode) {
   $("#forgot")?.addEventListener("click", () => resetPassword($("#email").value.trim()));
   $("#f").onsubmit = async (e) => {
     e.preventDefault();
-    const btn = $("#submit"), label = btn.textContent;
+    const btn = $("#submit"), label = btn.textContent, em = $("#email"), pw = $("#password");
+    $("#err").textContent = "";
+    if (!/^\S+@\S+\.\S+$/.test(em.value.trim())) return fieldErr(em, "Enter a valid email.");
+    if (signup && pw.value.length < 8) return fieldErr(pw, "Use at least 8 characters.");
     btn.disabled = true; btn.textContent = signup ? "Creating account…" : "Logging in…"; $("#err").textContent = "";
     try {
       const body = Object.fromEntries(new FormData(e.target).entries());
@@ -2138,13 +2144,13 @@ async function today(opts) {
     ${pill() && !stopped() ? doseCard : ""}
     ${day1 ? `<button class="big nu-cta" id="logmeal">${ic("camera", "sm")}Log a meal</button>${checklist}` : ""}
     ${moodCard}
-    ${winCard}
     ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${state.data?.unseen ? "You're offline, and this day isn't saved on this phone yet. It shows when you're back online. Anything you log now is kept." : "You're offline. Everything you log is saved and syncs when you're back."}</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
-    ${meetCard}<div class="sec-head"><h2>Meals</h2><button class="small" id="ideas">${ic("bulb", "sm")}Ideas</button></div>
+    <div class="sec-head"><h2>Meals</h2><button class="small" id="ideas">${ic("bulb", "sm")}Ideas</button></div>
     <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}${won ? (isToday ? "Nothing logged yet today." : "Nothing logged this day.") : "Your first meal goes here."} ${isPro() ? "Snap a photo, scan a barcode" : "Search foods, scan a barcode"} or use Quick add.</div>`}</div>
     ${a.subscribed || (proAsk !== "quota" && !(a.freeChecksLeft > 0)) ? "" : (({ text, pro }) => `<p class="quota">${text}${pro && proAsk === "quota" ? ` · <button class="link small" id="upgrade">See Pro</button>` : ""}</p>`)(quotaLine(a))}
     ${quickCard}
+    ${meetCard}${winCard}
     ${focusCard}
     ${noteCard}
     ${swCard}

@@ -24,7 +24,7 @@ test.describe("account", () => {
     await UI.tabMe(page).click(); await UI.logOut(page).click();
     await UI.getStarted(page).click();
     await UI.emailField(page).fill("not-an-email"); await UI.passwordField(page).fill(PASSWORD); await UI.createAccount(page).click();
-    await expect(UI.formError(page)).toContainText(/valid email/i);
+    await expect(page.locator("#email-err")).toContainText(/valid email/i);
     await UI.emailField(page).fill(email()); await UI.passwordField(page).fill("short"); await UI.createAccount(page).click();
     await expect(UI.formError(page)).toContainText(/8 characters/i);
     await UI.emailField(page).fill(taken); await UI.passwordField(page).fill(PASSWORD); await UI.createAccount(page).click();
