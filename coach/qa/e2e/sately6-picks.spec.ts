@@ -119,3 +119,19 @@ for (const colorScheme of ["light", "dark"] as const) test.describe(colorScheme,
     }
   });
 });
+
+test("a back-dated shot logged with no signal reaches the server once, on its day", async ({ app: page }) => {
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.route("**/api/**", (r) => r.abort("internetdisconnected"));
+  await UI.logShot(page).click();
+  const sheet = UI.sheet(page);
+  await sheet.getByRole("radiogroup", { name: "Day of the shot" }).getByRole("radio").nth(4).click();
+  await sheet.locator("#save").click();
+  await expect(UI.toast(page)).toContainText(/saved on this phone/i);
+  await expect.soft(page.locator("#shot-edit"), "today stays without a shot").toHaveCount(0);
+  await page.unroute("**/api/**");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(() => shotDays(page), { timeout: 10_000 }).toEqual([local(2)]);
+  await page.reload(); await expect(page.locator("#fab-log.in")).toBeVisible();
+  expect(await shotDays(page), "sent once").toEqual([local(2)]);
+});
