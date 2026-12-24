@@ -1422,13 +1422,23 @@ document.addEventListener("touchstart", (e) => {
 }, { passive: true });
 document.addEventListener("touchmove", (e) => {
   const t = e.touches?.[0];
-  if (kbDrag && t && Math.hypot(t.clientX - kbDrag.x, t.clientY - kbDrag.y) > 24) { kbDrag = null; kbDown(); }
+  if (!kbDrag || !t) return;
+  const far = Math.hypot(t.clientX - kbDrag.x, t.clientY - kbDrag.y);
+  if (far > 24) { kbDrag = null; kbDown(); } else if (far >= 8) kbDrag.moved = true;
 }, { passive: true });
+// Once a drag scrolls the page, iOS often stops sending touchmove (at about 20 pt, iPhone check Dec 24), so 24 pt never
+// came and the keyboard stayed. A scroll that follows a moving finger counts too. Capture: sheets and the chat scroll
+// inside themselves. The app's own scrolling has no moving finger, so it never closes the keyboard while you type.
+document.addEventListener("scroll", () => { if (kbDrag?.moved) { kbDrag = null; kbDown(); } }, { capture: true, passive: true });
+// A quick flick can start its scroll just after the finger lifts; a finger that never moved is done at once.
+const kbLift = () => { const d = kbDrag; if (d?.moved) setTimeout(() => { if (kbDrag === d) kbDrag = null; }, 250); else kbDrag = null; };
+for (const end of ["touchend", "touchcancel"]) document.addEventListener(end, kbLift, { passive: true });
 // A desktop browser blurs the field on mouse-down by itself; the phone does not. Remember what was focused when the
 // press began, so both end the same way (field blurred, native keyboard told to hide).
 let kbHad = false;
 document.addEventListener("pointerdown", () => { kbHad = isField(document.activeElement); }, true);
 document.addEventListener("click", (e) => {
+  kbDrag = null; // it was a tap after all (Send with a shaky finger scrolls the chat by itself)
   const had = kbHad || isField(document.activeElement); kbHad = false;
   if (!had) return;
   if (e.target.closest?.("input, textarea, select, label, button, a, summary, [role=button], [role=radio], [role=tab], .composer")) return;
