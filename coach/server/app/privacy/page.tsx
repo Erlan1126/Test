@@ -37,7 +37,7 @@ export default function Privacy() {
       <h2>Website waitlist</h2>
       <p>If you join the waitlist on our website, we keep only your email address, which sign-up form you used and when. We use it to email you when {BRAND} is available, and nothing else. To be removed, write to <a href="mailto:hello@erlanandco.com">hello@erlanandco.com</a>.</p>
       <h2>Feedback and surveys</h2>
-      <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
+      <p>If you send feedback or answer the short in-app survey, we keep what you write and choose, the screen you sent it from, the app version, and a screenshot only if you attach one. If you report a Coach answer, we keep that one answer and the reason you pick, not your own messages. It is linked to your account, used only to improve {BRAND}, and deleted when you delete your account.</p>
       <h2>Your coach</h2>
       <p>If you tell the coach foods you like or avoid, or add a short note about yourself, we keep it so meal ideas and your Monday note fit you. You can change or clear it at any time, and it is deleted when you delete your account. Coach conversations are saved only on your phone, not on our servers, and you can clear them in the app. If the Coach logs a meal for you, that meal is saved like any other meal you log.</p>
       <h2>Speaking to the Coach</h2>
