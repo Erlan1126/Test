@@ -340,7 +340,7 @@ workflows:
     environment:
       vars:
         MODE: "check"
-        BUILD: ""
+        BUILD: "none"  # the build number to send; never leave it empty: Codemagic then refuses the whole file and starts nothing
     scripts:
       - name: Start the cost clock
         script: bash "$CM_BUILD_DIR/coach/app/scripts/build-cost.sh" start
