@@ -4,6 +4,7 @@
 // Needs env FDC_API_KEY (a free api.data.gov key, 1,000 requests an hour). Without it the routes answer 503.
 import { q } from "./db.ts";
 import { HttpError } from "./errors.ts";
+import { commonFoods } from "./common-foods.ts";
 
 // FDC_BASE_URL only for the QA stub server.
 const BASE = process.env.FDC_BASE_URL || "https://api.nal.usda.gov/fdc/v1";
@@ -110,8 +111,15 @@ export async function byBarcode(code: string): Promise<OffProduct | null> {
   return hit && tidy(hit);
 }
 
-/** Up to 10 branded foods for typed words. */
+/** Plain foods first (our own short list), then up to 10 packaged foods from USDA. When USDA is slow or busy, the
+ * plain foods are still shown. */
 export async function search(words: string): Promise<OffProduct[]> {
   const norm = words.trim().toLowerCase().replace(/\s+/g, " ");
-  return ((await cached(`q:${norm}`, async () => (await fdcSearch(norm, 10)).map(fdcToOff))) ?? []).map(tidy);
+  const plain = commonFoods(norm);
+  try {
+    return [...plain, ...((await cached(`q:${norm}`, async () => (await fdcSearch(norm, 10)).map(fdcToOff))) ?? []).map(tidy)];
+  } catch (e) {
+    if (plain.length && e instanceof HttpError) return plain;
+    throw e;
+  }
 }
