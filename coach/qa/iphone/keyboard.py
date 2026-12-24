@@ -195,6 +195,10 @@ STILL = """(() => { const c = document.querySelector(".composer").getBoundingCli
   return [scrollY, visualViewport.offsetTop, visualViewport.height, getComputedStyle(document.documentElement).getPropertyValue("--kb-h"), c.top, b.top].join(); })()"""
 
 
+# Puts the last answer's top 60 px from the top of the screen, as after an answer, and returns how far the page is scrolled.
+LAST_BUBBLE_UP = """(() => { scrollBy(0, [...document.querySelectorAll(".chat .bubble")].pop().getBoundingClientRect().top - 60); return scrollY; })()"""
+
+
 def settle(page):
     """Wait until the chat, the message box and the keyboard have stood still for about 1.5 s. Returns the seconds it took."""
     t0, last, same = time.time(), None, 0
@@ -227,13 +231,16 @@ def drags(page, rounds=4):
     """A drag on the chat puts the keyboard away (his Dec 19 note), every time, as soon as the keyboard is up and also
     once everything stands still. On Dec 24 the record of a failing run showed why it came and went: once a drag scrolls
     the page, iOS can stop sending touchmove after about 20 pt, and the app waited for 24. So the drags here must scroll
-    the chat: each one starts with the chat at its end."""
+    the chat: each one starts with the last answer near the top of the screen."""
     page.js(RECORD)
     for n in range(1, rounds + 1):
         for kind in ("early", "settled"):
             if page.js(VIEW)["vh"] >= page.js(VIEW)["inner"] - 120 and not box_up(page, f"{kind} drag {n}"):
                 return
-            page.js("scrollTo(0, document.documentElement.scrollHeight)")
+            top = page.js(LAST_BUBBLE_UP)
+            if top < 70:
+                problems.append(f"Coach: the chat was too short to scroll under the finger ({top:.0f} px), so the {kind} drag {n} was not checked")
+                return
             waited = settle(page) if kind == "settled" else 0
             x, y = chat_point(page)
             page.js("window.__rec.length = 0")
