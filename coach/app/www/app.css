@@ -2902,3 +2902,30 @@ html.tab-setup #screen:has(form#f) #apple{margin-top:20px}
 html.tab-setup #screen form#f input.bad{box-shadow:0 0 0 1.5px var(--warn)}
 html.tab-setup #screen form .field-err{font-weight:500}
 @media (prefers-color-scheme:light){html.tab-setup #screen form .field-err{color:#66000F}html.tab-setup #screen form#f input.bad{box-shadow:0 0 0 1.5px #66000F}}
+
+/* ---- 88. Setup steps with a still sun and horizon, the AI sheets in glass, one tile from the card's glass (row 39, Alejandro: "the new one looks better", Dec 24) ---- */
+/* 4. Setup: the title's last line always ends at the same height, so the horizon and sun hold still */
+@media (min-height:740px){
+  html.tab-setup:not([data-big-type]) #screen:has(.steps) h1{min-height:2lh;display:flex;align-items:flex-end;margin-bottom:40px}
+  html.tab-setup:not([data-big-type]) #screen:has(.steps):not(:has(#back)) h1{margin-top:var(--setup-back,68px)}
+}
+/* small words on the open sky use the full ink: light mode's night sky made them 3.7 to 4.4 */
+html.tab-setup #screen:has(.steps) :is(form,#screen)>:is(label,.small.muted),html.tab-setup #screen:has(.steps) form .row label{color:var(--ink)}
+/* 6. The two AI sheets: same glass as every other sheet; it turns solid where the pinned answers sit */
+html.sea-on:not(.android) .panel:has(>.consent-group){background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 25%),color-mix(in srgb,var(--surface) 85%,transparent)!important}
+html.sea-on:not(.android) .panel:has(>.consent-group~.actions){background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 85%,transparent) 0,color-mix(in srgb,var(--surface) 85%,transparent) 45%,var(--surface) calc(100% - 200px))!important}
+html:not(.android) .panel>.consent-group~.actions{background:var(--surface);box-shadow:0 -24px 18px 0 var(--surface)}
+html:not(.android) .panel>.consent-group~.actions~[data-close]{background:var(--surface)}
+html:not(.android) .panel:has(>.consent-group) .sheet-bar::before{background:linear-gradient(to bottom,var(--surface) calc(100% - 12px),color-mix(in srgb,var(--surface) 0%,transparent))}
+html.sea-on:not(.android) .panel .consent-group,html.sea-on:not(.android) .panel:has(>.consent-group)>:is(.card,.list){background:var(--tile-sheet)!important;box-shadow:var(--tile-edge)!important}
+html.sea-on:not(.android) .panel.scrolled:has(.sheet-bar):has(>.consent-group){background:var(--surface)!important}
+/* 10. One tile, made from the card's glass */
+:root{--tile:rgba(255,255,255,.46);--tile-sheet:rgba(130,95,60,.055);--tile-edge:inset 0 0 0 .5px rgba(255,255,255,.75)}
+@media (prefers-color-scheme:dark){:root{--tile:rgba(255,255,255,.055);--tile-sheet:rgba(255,255,255,.055);--tile-edge:inset 0 0 0 .5px rgba(255,255,255,.16)}}
+html.sea-on:not(.android) #screen .card{--surface-2:var(--tile)}
+html.sea-on:not(.android) .easy .scroller button{background:var(--tile);box-shadow:var(--tile-edge)}
+html.sea-on:not(.android) .panel{--surface-2:var(--tile-sheet)}
+html.sea-on:not(.android) .panel .easy .scroller button{background:var(--tile-sheet)}
+/* Android sheets drop gradients (rule "background-image:none"), so the Pro page needs a solid color there or Today shows through */
+html.android .sheet>.panel:has(.pw-cta){--pt:var(--surface);--pm:var(--surface)}
+html.android:is(.sea-on,.tab-art) .panel.panel.panel:has(.pw-cta):has(.sheet-bar):not(:has(>.consent-group)){background:var(--surface)!important}

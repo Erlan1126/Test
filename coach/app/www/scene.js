@@ -126,7 +126,8 @@ function drawBand(tab, tod) {
     const sy = hb.bottom - 22, want = Math.max(W * 0.84, ...lines.filter((l) => l.bottom > sy - 18 && l.top < sy + 18).map((l) => l.right + 44));
     // QA Dec 17: on narrow phones there is no room beside the last line, so the sun rises above the heading instead,
     // at the right edge and 12 pt clear of the title's top (never clamped onto the text).
-    sun = want <= W - 30 ? { x: want, y: sy + scrollY, r: 15 } : { x: W - 34, y: (hb.top ?? hb.bottom - 40) - 15 - 12 + scrollY, r: 15 };
+    const still = tab === "setup" && screen.querySelector(".steps") && innerHeight >= 740 && !("bigType" in root.dataset); // same screens as the css: the sun holds still
+    sun = want <= W - 30 && !still ? { x: want, y: sy + scrollY, r: 15 } : { x: W - 34, y: (hb.top ?? hb.bottom - 40) - 15 - 12 + scrollY, r: 15 };
   }
   const Hb = innerHeight;
   const sug = document.querySelector(".suggest"), msgs = [...document.querySelectorAll(".chat > *")], last = msgs[msgs.length - 1];
@@ -136,7 +137,8 @@ function drawBand(tab, tod) {
     .map((e) => { const b = R(e); return { top: b.top + scrollY, bottom: b.bottom + scrollY, left: b.left, right: b.right }; });
   const r = rng(11), night = tod === "night";
   const cloud = (cx, cy, s) => `<g class="cl"><ellipse cx="${cx}" cy="${cy}" rx="${40 * s}" ry="${9 * s}"/><ellipse cx="${cx + 22 * s}" cy="${cy - 6 * s}" rx="${24 * s}" ry="${10 * s}"/><ellipse cx="${cx - 16 * s}" cy="${cy - 5 * s}" rx="${17 * s}" ry="${8 * s}"/></g>`;
-  const cls = [[W * 0.16, hz - 70, 0.9], [W * 0.52, hz - 34, 0.75], [W * 0.9, hz - 96, 0.55]].filter(([cx, , s]) => Math.abs(cx - sun.x) >= 40 * s + 40 && hz - 96 > 70)
+  // no cloud that comes and goes between the setup steps
+  const cls = tab === "setup" && screen.querySelector(".steps") ? [] : [[W * 0.16, hz - 70, 0.9], [W * 0.52, hz - 34, 0.75], [W * 0.9, hz - 96, 0.55]].filter(([cx, , s]) => Math.abs(cx - sun.x) >= 40 * s + 40 && hz - 96 > 70)
     .filter(([cx, cy, s]) => !words.some((l) => cx + 46 * s > l.left && cx - 40 * s < l.right && cy + 9 * s > l.top && cy - 16 * s < l.bottom));
   const up = (n) => (hz - n * (words.length ? 0.4 : 1)).toFixed(1); // a two-line setup heading reaches 16 px above the water: a lower hill there
   const head = hz < 170 ? "" : `<path class="hd" d="M0 ${up(22)} C${W * 0.07} ${up(31)} ${W * 0.15} ${up(35)} ${W * 0.24} ${up(29)} C${W * 0.31} ${up(24)} ${W * 0.38} ${up(6)} ${W * 0.5} ${hz} L0 ${hz} Z"/>`;

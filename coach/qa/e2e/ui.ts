@@ -40,7 +40,7 @@ export const UI = {
   passwordField: (p: Page) => p.getByLabel(/^password/i),
   createAccount: (p: Page) => btn(p, /create account/i),
   logIn: (p: Page) => btn(p, /^log in$/i),
-  formError: (p: Page) => p.locator(".err:not(:empty)").first(),
+  formError: (p: Page) => p.locator(".err:not(:empty), .field-err").first(),
   // setup
   medicineSelect: (p: Page) => p.getByLabel(/^medicine/i),
   next: (p: Page) => p.locator("#screen").getByRole("button", { name: /^(next|continue)$/i }),
