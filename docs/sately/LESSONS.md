@@ -149,3 +149,4 @@ Lessons L4-L15, L18 and L19 were in place before 6.4, so they count from 6.4. Co
 
 When a lesson is promoted, copy its rule (one or two lines, written as a rule) into the playbook and add
 the lesson ID in brackets, so the playbook says where each rule came from.
+| L89 | Dec 24 | Slipped | On Android a button that turned on stayed grey with white text (big update only). The code that makes fills solid read the color in the middle of its fade and kept it. A test for the new report sheet passed, only the picture showed it | The fill is read without its fade, and again after every change made in place. The test now checks the color of the button, not only that it is enabled | 0 | active |

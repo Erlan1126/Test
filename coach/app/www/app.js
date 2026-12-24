@@ -66,13 +66,20 @@ if (ANDROID) {
     const a = m[4] == null ? 1 : +m[4]; return `rgba(${c(m[1])}, ${c(m[2])}, ${c(m[3])}, ${a >= 0.4 ? 1 : a})`; };
   const flatten = (root) => { for (const el of root.querySelectorAll("*")) {
     if (el instanceof SVGElement) continue;
+    // A fill we set earlier is read again without its fade: mid-fade the old color came back and stuck (a button turned on stayed grey).
+    const ours = el.style.getPropertyPriority("background-color") === "important", fade = ours ? el.style.transition : "";
+    if (ours) el.style.setProperty("transition", "none", "important");
     el.style.removeProperty("background-color");
     const v = getComputedStyle(el).backgroundColor, r = v.startsWith("color(") ? toRgba(v) : "";
-    if (r) el.style.setProperty("background-color", r, "important"); } };
+    if (r) el.style.setProperty("background-color", r, "important");
+    if (ours) { el.style.removeProperty("transition"); if (fade) el.style.transition = fade; } } };
   let queued = 0;
   const run = () => { queued = 0; flatten(screen); const sh = $("#sheet"); if (sh && !sh.hidden) flatten(sh); };
   const later = () => { if (!queued) queued = requestAnimationFrame(run); };
-  new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  // Also when something changes color in place: a button turned on or off, a choice picked, a press that has faded out.
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "disabled", "aria-checked", "aria-pressed", "aria-selected"] });
+  document.addEventListener("change", later);
+  document.addEventListener("transitionend", (e) => { if (e.propertyName === "background-color") later(); });
   new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", later);
 }

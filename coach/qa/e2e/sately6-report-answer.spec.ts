@@ -22,6 +22,7 @@ for (const platform of ["ios", "android"] as const) test.describe(platform, () =
     await expect(UI.sheet(page)).toContainText("Your own messages don't.");
     await page.waitForTimeout(500);
     await UI.sheet(page).getByText("It's wrong").click(); await expect(send).toBeEnabled();
+    await expect(send, "a button that can be tapped looks like one").toHaveCSS("background-color", "rgb(28, 24, 21)");
     if (process.env.QA_SHOTS) for (const c of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: c }); await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.QA_SHOTS}/report-sheet-${platform}-${c}.png` }); }
     await UI.sheet(page).getByText("It could be unsafe").click(); await send.click();
     await expect(UI.toast(page)).toContainText("Your report was sent"); await expect(page.locator("#screen")).toContainText("Reported. Thank you."); await expect(link(page)).toHaveCount(0);
