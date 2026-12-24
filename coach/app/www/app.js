@@ -1603,7 +1603,7 @@ async function coach() {
       const i = +b.dataset.suggest;
       if (!isPro()) { track("pro_tap", { from: "coach" }); return showPaywall(); }
       if (i === 1) { box.placeholder = "Tell me what you ate"; box.focus(); return; }
-      askCoach(SUGGEST[i][1]);
+      askCoach(SUGGEST[i][1], undefined, true);
     }));
   }
   const chat = screen.querySelector(".chat");
@@ -1619,7 +1619,8 @@ async function coach() {
   chat.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.edit]; if (m?.meal) editMeal({ tip: "", ...m.meal }); }));
   clearTimeout(undoTimer);
   requestAnimationFrame(() => {
-    if (!compact && !coachBusy) return;
+    if (!compact && !coachBusy && !coachNote) return;
+    coachNote = false;
     window.scrollTo(0, document.body.scrollHeight);
     // A new answer taller than the room starts at its first line, just under the header: a safety answer opens with what to do now.
     const last = coachBusy ? null : chat.querySelector(":scope > .bubble.ai:last-child");
@@ -1630,17 +1631,32 @@ async function coach() {
   if (coachMealAsk) { coachMealAsk = false; const b = $("#cmsg"); if (b) { b.placeholder = "What did you eat, and how much?"; b.setAttribute("aria-label", "What did you eat, and how much?"); } }
   if (coachFocus) { coachFocus = false; $("#cmsg")?.focus(); }
 }
-async function askCoach(text, retryOf) {
+/** Words checked by Platform and QA (Dec 24 2026). Written on the phone; nothing was sent. */
+let coachNote = false; // bring the new note into view on the start screen, once
+const AI_OFF_HELP = { title: "AI is off", text: "Coach can't answer this without AI. If you feel very unwell, call your doctor, or 911 in an emergency. If you're thinking about hurting yourself, call or text 988 any time." };
+async function askCoach(text, retryOf, ours) { // ours: one of our own suggested questions, not the person's words
   await loadChat();
+  const again = retryOf != null ? state.chat[retryOf] : null;
   // Without Pro nothing reaches the AI, so there is no consent to ask for. The message still goes to our own server,
   // which answers urgent symptoms, crisis, eating and dose questions for everyone before it says "Pro".
   const locked = !isPro();
   // Help comes first: urgent symptoms, crisis, eating and dose messages are answered here on the phone, with the server's
   // own words, for every plan and AI setting, also offline. Nothing is sent, so there is no AI question to ask.
-  const help = safetyReply(retryOf != null ? state.chat[retryOf]?.text : text);
-  if (!help && !locked && !(await aiConsent())) { if (text) { state.chatDraft = text; if (state.tab === "coach") coach(); } return; }
+  const help = safetyReply(again ? again.text : text);
+  if (!help && !locked && !(await aiConsent())) {
+    if (text) state.chatDraft = text;
+    // A serious message in words the fixed answers don't know must not end in silence: say how to reach a person.
+    if (!aiAllowed() && !ours) {
+      state.chat = [...state.chat.filter((m) => m.kind !== "off"), { role: "note", kind: "off", ...AI_OFF_HELP, at: Date.now() }];
+      coachNote = true; await saveChat();
+    }
+    if (state.tab === "coach") await coach();
+    const b = $("#cmsg"); if (text && b && !b.value) { b.value = text; b.dispatchEvent(new Event("input")); }
+    return;
+  }
+  state.chat = state.chat.filter((m) => m.kind !== "off");
   if (retryOf == null) { state.chat.push({ role: "user", text, at: Date.now(), day: localDay(), cid: crypto.randomUUID?.() || String(Date.now()) }); state.chatDraft = ""; const b = $("#cmsg"); if (b) { b.value = ""; b.dispatchEvent(new Event("input")); } }
-  const userMsg = retryOf != null ? state.chat[retryOf] : state.chat[state.chat.length - 1];
+  const userMsg = again || state.chat[state.chat.length - 1];
   // Notes about an earlier failure for this message go away once it is sent again.
   state.chat = state.chat.filter((m) => !(m.role === "note" && m.for === userMsg.cid));
   if (help) {

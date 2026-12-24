@@ -9,7 +9,7 @@ const lib = new URL("../../server/lib/", import.meta.url);
 // iOS 15.0 to 16.3 can't read lookbehind, "(?<!x)", and one such pattern would stop the whole app from opening.
 // Each one is written another way here. A new kind stops this script, so it can't slip in.
 const REWRITES = [
-  ["(?<![a-z0-9])", String.raw`\b`],
+  ["(?<![a-z0-9])", String.raw`(?:\b|_)`],
   [String.raw`(?<![\d.,])`, String.raw`(?:^|[^\d.,])`],
   ["(?<![a-z])", "(?:^|[^a-z])"],
   [String.raw`.replace(/(?<=\d)[.,](?=\d{3}\b)/g, "")`, String.raw`.replace(/(\d)[.,](?=\d{3}\b)/g, "$1")`],

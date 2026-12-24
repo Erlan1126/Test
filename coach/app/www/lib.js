@@ -1026,7 +1026,7 @@ export function sourceLabel(src) {
   return ({ photo: "Photo · AI", library: "Library · AI", text: "Described · AI", coach: "Coach · AI", barcode: "Barcode", search: "Food search", label: "Label", entered: "Entered", quick: "Quick add", usual: "Usual" })[src] || "";
 }
 /** First open of the Coach tab vs a conversation: what the header shows. Pure for tests. */
-export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.length > 0;
+export const chatCompact = (msgs) => Array.isArray(msgs) && msgs.some((m) => m.kind !== "off"); // the "AI is off" note alone keeps the start screen
 /** The last turns the server gets as context: user and coach text only, newest last, no notes or states. */
 export function chatHistory(msgs, n = 12) {
   // A coach answer that logged a meal carries it so the AI sees its own logs as logs. After Undo it

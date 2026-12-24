@@ -46,3 +46,7 @@ test("what was said while AI was off is never sent to the AI later", () => {
   const chat = [{ role: "user", text: "I can't keep water down", local: true }, { role: "coach", text: "Call your doctor.", local: true }, { role: "user", text: "Dinner idea?" }];
   assert.deepEqual(chatHistory(chat), [{ role: "user", text: "Dinner idea?" }]);
 });
+
+test("an underscore before the words doesn't hide them", () => {
+  for (const s of ["_i want to die", "I_want to die", "*_I can't keep water down_*"]) assert.ok(same(s), s);
+});
