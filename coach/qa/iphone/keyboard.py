@@ -181,6 +181,75 @@ def keyboard_gone(page):
     return False
 
 
+# What the page itself receives during a drag: touches, scrolling and focus, with the time since the recorder started.
+RECORD = """(() => { if (window.__rec) return; const t0 = performance.now(); window.__rec = []; let moves = 0;
+  const add = (e, x) => window.__rec.push([Math.round(performance.now() - t0), e.type, x || "", Math.round(scrollY), Math.round(visualViewport.offsetTop),
+    getComputedStyle(document.documentElement).getPropertyValue("--kb-h").trim(), document.activeElement?.id || document.activeElement?.tagName]);
+  for (const n of ["touchstart", "touchmove", "touchend", "touchcancel"]) document.addEventListener(n, (e) => { const t = e.changedTouches[0];
+    if (n === "touchstart") moves = 0; if (n === "touchmove" && ++moves > 4) return;
+    add(e, `${e.target.tagName}.${e.target.className?.baseVal ?? e.target.className} ${Math.round(t.clientX)},${Math.round(t.clientY)}`); }, { capture: true, passive: true });
+  for (const n of ["focusin", "focusout"]) document.addEventListener(n, (e) => add(e, e.target.id), true);
+  let last = 0; addEventListener("scroll", (e) => { if (performance.now() - last > 80) { last = performance.now(); add(e); } }, true);
+})()"""
+STILL = """(() => { const c = document.querySelector(".composer").getBoundingClientRect(), b = [...document.querySelectorAll(".chat .bubble")].pop().getBoundingClientRect();
+  return [scrollY, visualViewport.offsetTop, visualViewport.height, getComputedStyle(document.documentElement).getPropertyValue("--kb-h"), c.top, b.top].join(); })()"""
+
+
+def settle(page):
+    """Wait until the chat, the message box and the keyboard have stood still for about 1.5 s. Returns the seconds it took."""
+    t0, last, same = time.time(), None, 0
+    while time.time() - t0 < 10:
+        now = page.js(STILL)
+        same = same + 1 if now == last else 0
+        last = now
+        if same >= 5:
+            break
+        time.sleep(0.3)
+    return time.time() - t0
+
+
+def chat_point(page):
+    r = page.js("(() => { const b = [...document.querySelectorAll('.chat .bubble')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 90).pop(); return b && { x: b.left + b.width / 2, y: Math.max(b.top, 90) + 8 }; })()")
+    return round(r["x"]), round(min(r["y"], page.js(VIEW)["vh"] - 120))
+
+
+def box_up(page, how):
+    tap(page, "#cmsg", "message box")
+    if keyboard_up(page):
+        return True
+    shot(f"coach-4-no-keyboard-{how}")
+    f = page.js(VIEW)
+    problems.append(f"Coach: the keyboard did not come back before the {how} (visible {f['vh']:.0f} of {f['inner']:.0f} pt, focus {f['focused']})")
+    return False
+
+
+def drags(page, rounds=4):
+    """A drag on the chat puts the keyboard away (his Dec 19 note). Each round drags twice: as soon as the keyboard is up,
+    which is only reported, because on Dec 24 it was missed in 2 of 3 runs on one commit, and once everything stands
+    still, which must work every time. What the page received is printed for both."""
+    page.js(RECORD)
+    early = 0
+    for n in range(1, rounds + 1):
+        for kind in ("early", "settled"):
+            if page.js(VIEW)["vh"] >= page.js(VIEW)["inner"] - 120 and not box_up(page, f"{kind} drag {n}"):
+                return
+            waited = settle(page) if kind == "settled" else 0
+            x, y = chat_point(page)
+            page.js("window.__rec.length = 0")
+            idb("ui", "swipe", "--duration", "0.4", str(x), str(y), str(x), str(y + 70))
+            gone = keyboard_gone(page)
+            f = page.js(VIEW)
+            print(f"  {kind} drag {n} from {x},{y} (waited {waited:.1f} s): keyboard {'away' if gone else 'STILL UP'}, focus {f['focused']}\n    page got: {json.dumps(page.js('window.__rec'))}", flush=True)
+            if gone:
+                early += kind == "early"
+                time.sleep(1)
+                continue
+            shot(f"coach-4-stuck-{kind}-{n}")
+            if kind == "settled":
+                problems.append(f"Coach: a drag on the chat did not put the keyboard away (round {n}, everything standing still)")
+    print(f"  drags as soon as the keyboard was up: {early} of {rounds} worked", flush=True)
+
+
 def coach(page):
     """Coach with the real keyboard. It could not be put away at all once (L64), and the box has jumped before."""
     print("Coach", flush=True)
@@ -220,25 +289,15 @@ def coach(page):
         return
     time.sleep(1)
     shot("coach-3-answer")
-    for how in ("tap", "drag"):
-        tap(page, "#cmsg", "message box")
-        v = keyboard_up(page)
-        if not v:
-            shot(f"coach-4-no-keyboard-{how}")
-            f = page.js(VIEW)
-            problems.append(f"Coach: the keyboard did not come back before the {how} (visible {f['vh']:.0f} of {f['inner']:.0f} pt, focus {f['focused']})")
-            continue
-        r = page.js("(() => { const b = [...document.querySelectorAll('.chat .bubble')].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > 90).pop(); return b && { x: b.left + b.width / 2, y: Math.max(b.top, 90) + 8 }; })()")
-        x, y = round(r["x"]), round(min(r["y"], v["vh"] - 120))
-        if how == "tap":
-            idb("ui", "tap", str(x), str(y))
-        else:
-            idb("ui", "swipe", "--duration", "0.4", str(x), str(y), str(x), str(y + 70))
+    if box_up(page, "tap"):
+        x, y = chat_point(page)
+        idb("ui", "tap", str(x), str(y))
         if keyboard_gone(page):
-            print(f"  ok: a {how} on the chat put the keyboard away", flush=True)
+            print("  ok: a tap on the chat put the keyboard away", flush=True)
         else:
-            shot(f"coach-4-stuck-{how}")
-            problems.append(f"Coach: a {how} on the chat did not put the keyboard away")
+            shot("coach-4-stuck-tap")
+            problems.append("Coach: a tap on the chat did not put the keyboard away")
+    drags(page)
     if len(problems) == before:
         checked.append("Coach")
 
