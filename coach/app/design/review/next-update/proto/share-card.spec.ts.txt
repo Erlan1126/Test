@@ -1,0 +1,30 @@
+// LOCAL ONLY (Design: "Share my week" before and after). Copy to qa/e2e/sately6-probe-share.spec.ts, never commit it there.
+import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+const DIR = process.env.QA_SHOT_DIR!, PROTO = process.env.QA_PROTO!;
+const ymd = (n: number) => { const d = new Date(Date.now() - n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+for (const kind of ["old", "new"] as const) for (const scheme of ["light", "dark"] as const) test.describe(`${kind} ${scheme}`, () => {
+  test.use({ colorScheme: scheme, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  test("share", async ({ app: page }) => {
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+    if (kind === "new") await page.route(/\/app\.js(\?|$)/, async (r) => { let t = await (await r.fetch()).text(); let n = 0; const sub = (a: any, b: any) => { t = t.replace(a, (...m: any[]) => (n++, typeof b === "function" ? b(...m) : b)); };
+      sub(/function drawWeekCard\(w, withWeight\) \{[\s\S]*?\n\}\n/, () => fs.readFileSync(PROTO, "utf8"));
+      sub("return { dates, hit:", () => 'return { letters: dots.map((_, i) => "SMTWTFS"[new Date(`${addDays(start, i)}T12:00:00`).getDay()]), changeText: change == null ? "" : `${Math.abs(W(change))} ${WU()}`, dates, hit:');
+      sub("img.src = drawWeekCard(w, withWeight);", () => 'img.src = drawWeekCard(w, withWeight, matchMedia("(prefers-color-scheme:dark)").matches);');
+      if (n !== 3) throw new Error("patched " + n); await r.fulfill({ contentType: "text/javascript", body: t }); });
+    await page.goto("/");
+    const tokenP = page.waitForResponse((r) => r.url().includes("/api/auth/signup")).then((r) => r.json()).then((j) => j.token as string);
+    await signUpAndSetup(page, { name: "Maria", weight: "212", goal: "170" }); const token = await tokenP; await dismissPaywall(page);
+    const api = (p: string, b: unknown) => fetch(`${SERVER}${p}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => { if (!r.ok) throw new Error(`${p} ${r.status}`); });
+    for (const n of [6, 4, 3, 2, 1]) await api("/api/meals", { day: ymd(n), quick: { name: "Chicken bowl", protein_g: 150, fiber_g: 6, calories: 900 } });
+    await api("/api/logs", { kind: "weight", day: ymd(8), amount: 213.4 }); await api("/api/logs", { kind: "weight", day: ymd(0), amount: 212 });
+    for (const n of [5, 2]) await api("/api/logs", { kind: "strength", day: ymd(n), amount: 1 });
+    await page.reload(); await expect(UI.tabToday(page)).toBeVisible(); await UI.tabProgress(page).click();
+    await page.locator("#screen #share-week").click(); await page.waitForTimeout(900);
+    const save = async (n: string) => { const src = await page.locator(".share-week .preview").getAttribute("src"); fs.writeFileSync(`${DIR}/${kind}-${scheme}-${n}.png`, Buffer.from(src!.split(",")[1], "base64")); };
+    await save("plain"); await page.screenshot({ path: `${DIR}/${kind}-${scheme}-sheet.png` });
+    await page.locator(".share-week .toggle").click(); await page.waitForTimeout(300); await save("weight");
+    expect(errors).toEqual([]);
+  });
+});
