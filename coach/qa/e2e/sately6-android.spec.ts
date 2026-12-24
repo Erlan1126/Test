@@ -133,3 +133,18 @@ test("no slice of the tab bar shows under a small pop-up (L78)", async ({ app: p
     expect.soft(gap, `${safe} px free at the bottom`).toBeLessThanOrEqual(0);
   }
 });
+
+// Dec 23 hunt: after logging a shot, "Logged" filled the row and "Shot day" stood one letter per line. No picture shows a logged shot day.
+for (const width of [360, 393, 430]) test(`a logged shot leaves room for its title, ${width} px`, async ({ app: page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await signUpAndSetup(page); await dismissPaywall(page);
+  const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
+  const r = await fetch(`${SERVER}/api/logs`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ day: new Date().toLocaleDateString("en-CA"), kind: "shot", label: "Belly, left" }) });
+  expect(r.ok).toBe(true);
+  await page.reload();
+  const pill = page.locator("#shot-edit"), title = page.locator(".weekhead", { has: pill }).locator("b");
+  await expect(pill).toBeVisible();
+  const lines = await title.evaluate((b) => { const g = document.createRange(); g.selectNodeContents(b); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; });
+  expect.soft(lines, "the title fits on one line").toBe(1);
+  expect((await pill.boundingBox())!.width, "the Logged pill is only as wide as its words").toBeLessThan(140);
+});

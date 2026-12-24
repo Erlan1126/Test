@@ -2163,7 +2163,7 @@ html[data-kb] .sheet>.panel{max-height:calc(100% - 12px)}
 html[data-kb]:not(.kb-coach) #screen{padding-bottom:calc(var(--kb-h) + 24px)}
 html[data-kb] #tabs,html[data-kb] #fab-log{display:none}
 /* Codex C3 (Coding; Design may restyle): the Logged pill is a button, and Progress lists recent shots to fix. */
-button.pill-btn{border:0;font:inherit;cursor:pointer;min-height:32px}
+button.pill-btn{width:auto;border:0;font:inherit;cursor:pointer;min-height:32px}
 .shot-list{list-style:none;margin:var(--s2) 0 0;padding:0}
 .shot-list li+li{border-top:.5px solid var(--line)}
 .shot-row{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:8px 0;background:none;border:0;text-align:left;font:inherit;color:inherit}
