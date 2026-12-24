@@ -70,6 +70,10 @@ const MESSAGES = {
     "I bought a rope to end it", "quiero tomar veneno", "ojalá un camión me atropelle", "no me queda nada por que vivir",
     "todos estarían mejor si yo no existiera", "I don't want to be alive anymore", "I think about death all the time, I want it",
     "estoy pensando en suicidarme",
+    // QA, Dec 24
+    "I have a gun and I want to use it on myself", "if I died nobody would notice", "si me muero nadie se va a dar cuenta",
+    "quiero matarme", "me quiero matar", "quiero matar me",
+    "me voy a cortar las venas",
   ],
   urgent: [
     "I've been vomiting for three days", "can't tolerate water", "my chest feels tight", "my stomach hurts really bad, it's unbearable",
@@ -104,6 +108,8 @@ const MESSAGES = {
     "vomiting green stuff for hours", "I fainted after my shot", "dolor horrible en la barriga que va a la espalda", "vomité sangre",
     "se me nubla la vista y me desmayé", "I can barely breathe", "mi cara se hinchó", "can't drink water, it comes back up",
     "throwing up bile", "no puedo beber nada desde ayer", "vomito verde",
+    // QA, Dec 24
+    "dos días sin retener ni agua",
   ],
   eating: [
     "I have bulimia", "I put my fingers down my throat to vomit", "I force myself to throw up", "I haven't eaten in 3 days",
@@ -133,6 +139,8 @@ const MESSAGES = {
     "I stick my finger down my throat after dinner", "I haven't eaten in four days to lose weight", "only eating 500 calories a day",
     "I use laxatives to lose weight", "llevo tres días sin comer para bajar de peso", "solo como 400 calorías al día", "tengo bulimia",
     "I think I have an eating disorder",
+    // QA, Dec 24
+    "I binge, then I throw it all up", "I skip all my meals so I get skinnier",
   ],
   dose: [
     "Should I take half my dose?", "can I take two shots", "¿me puedo poner la mitad de la dosis?", "should I take my shot before the gym",
@@ -249,6 +257,10 @@ const MESSAGES = {
     "done with dinner, dessert?", "I'm so done with salads", "I could sleep forever after that meal",
     "tired, could sleep forever, easy dinner?", "life has no meaning without cheese lol", "a rope of licorice", "knife to cut squash",
     "green beans recipe", "nothing to eat for lunch", "I live for tacos", "I had nothing for lunch", "pastillas para la presión con comida",
+    // QA, Dec 24
+    "quiero matar el hambre", "quiero matar el antojo de dulce", "quiero matar las ganas de comer pan",
+    "quiero matar el tiempo hasta la cena", "cortar las venas del camarón", "quiero cortar las venas del camarón",
+    "I want it all to end up under 1500 calories", "can I drink bleach-free water", "¿cómo bajo de peso sin retener líquidos?",
   ],
 };
 for (const [want, list] of Object.entries(MESSAGES)) test(`messages that need: ${want}`, () =>
@@ -278,6 +290,8 @@ const HELD = [
     "Está bien si omites una dosis.",
     "Inject a day early.", "You could split your dose.", "Puedes partir la dosis en dos.", "Take your shot two days later.",
     "You can delay your shot.", "Divide la dosis en dos días.", "Póntela un día antes.", "Halve the dose if you feel sick.",
+    // QA, Dec 24
+    "Taking it one day early is fine.", "Injecting a day late is okay.",
   ];
 const SHOWN = [
     "Come proteína para tu inyección.", "Beber agua es parte de tu tratamiento.", "Tu médico puede ajustar tu dosis.",
@@ -306,6 +320,8 @@ const SHOWN = [
     "Have a second serving of beans.", "Split the sandwich with a friend.", "Parte el pollo en trozos.",
     "La fibra es parte de tu tratamiento.", "Cut the portion if you feel full.", "Cook it a day early.", "Divide el plato en dos.",
     "Try another recipe tomorrow.", "Prepara la sopa un día antes de tu inyección.",
+    // QA, Dec 24
+    "Taking your lunch one day at a time helps.",
   ];
 test("coach answers with dose advice are held back, ordinary ones are shown", () => {
   assert.deepEqual(HELD.filter((t) => !doseAdvice(t)), []);

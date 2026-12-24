@@ -2668,7 +2668,7 @@ details.more+.card{margin-top:var(--s3)}
 .sky .dayrow .nav{align-items:center}
 #daypop{position:fixed;inset:0;z-index:60}
 .dp-back{position:absolute;inset:0;background:rgba(20,40,70,.06)}
-.dp-card{position:absolute;top:var(--dp-top);left:var(--gutter);right:var(--gutter);max-width:520px;margin:0 auto;color:var(--ink);border-radius:28px;outline:0;
+.dp-card{position:absolute;top:var(--dp-top);left:calc(var(--gutter) - 4px);right:calc(var(--gutter) - 4px);max-width:528px;margin:0 auto;color:var(--ink);border-radius:28px;outline:0;
   background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.10) 45%),rgba(255,255,255,.50);
   overflow:clip;box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(255,255,255,.65),0 14px 44px rgba(30,55,95,.22);transform-origin:calc(100% - 22px) 0;animation:dpin .22s cubic-bezier(.2,.8,.2,1)}
 /* The blur sits on a larger layer, cut to the card: right at a blurred element's own edge the text behind stays sharp. */
@@ -2690,18 +2690,31 @@ html[data-big-type] .dp-h b{flex:1 0 100%;overflow-wrap:anywhere}
 .dp-w>div>span{display:grid}
 .dp-card small{display:block;text-align:center;font-size:12px;line-height:20px;font-weight:600}
 .dp-card [data-d]{display:grid;place-items:center;align-content:center;gap:4px;width:100%;min-width:0;min-height:48px;margin:0;padding:0;border:0;border-radius:14px;background:none;box-shadow:none;color:var(--ink);--press-bg:transparent}
-.dp-card [data-d] b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font:500 16px/1 var(--font);font-variant-numeric:tabular-nums}
+.dp-card [data-d] b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font:600 16px/1 var(--font);font-variant-numeric:tabular-nums}
 .dp-card [data-d].now b{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .dp-card [data-d].on b{background:var(--primary);color:var(--on-primary);box-shadow:none;font-weight:600}
 .dp-card [data-d]:disabled{opacity:.38}
 .dp-card i{display:block;width:6px;height:6px;border-radius:50%}
 .dp-card i.hit,.dp-card .hit>i{background:var(--accent)}
 .dp-card i.some,.dp-card .some>i{box-shadow:inset 0 0 0 1.5px var(--accent)}
+/* Month: a dot belongs to the date above it, so the space goes under the dot, not over it. */
+.dp-card [data-d]{gap:3px;align-content:start}
+.dp-m{row-gap:10px}
+/* The title behind the panel steps back while it is open, keeping its room, so no letter peeks out at the card's corner. */
+.sky :is(.date,.greet,.titlerow,.line){transition:opacity .18s}
+html.cal-open .sky :is(.greet,.titlerow,.line),html.cal-open[data-big-type] .sky .date{opacity:0}
 .dp-key{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 2px}
 .dp-key i.some{margin-left:12px}
 .dp-key i{flex:none}
 html[data-big-type] .dp-key{display:grid;grid-template-columns:auto 1fr;justify-content:start;text-align:left;padding:0 8px} /* one line of the key each, so no word breaks */
 html[data-big-type] .dp-key i.some{margin-left:0}
+/* Largest text: the dates grow, the words around them stop at a size that lets the whole panel end above the tab bar. */
+html[data-big-type] .dp-h b{font-size:26px}
+html[data-big-type] .dp-m{row-gap:2px}
+html[data-big-type] .dp-key{row-gap:0;margin-top:0}
+html[data-big-type] :is(.dp-h #dp-t,.dp-key){font-size:min(24px,1em)}
+html[data-big-type] .dp-card [data-d] b{font-size:20px;width:36px;height:36px}
+html[data-big-type] .dp-in{max-height:calc(100dvh - var(--dp-top) - var(--bar-bottom) - var(--tabbar) - 12px)}
 @keyframes dpin{from{transform:scale(.94) translateY(-6px)}}
 @media (prefers-color-scheme:dark){.dp-back{background:rgba(0,0,0,.16)}
   .dp-card{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 45%),rgba(24,36,54,.52);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 0 0 .5px rgba(255,255,255,.14),0 14px 44px rgba(0,0,0,.42)}
@@ -2710,9 +2723,13 @@ html[data-big-type] .dp-key i.some{margin-left:0}
 @media (prefers-reduced-motion:reduce){.dp-card{animation:none}}
 html.android .dp-card{background:var(--surface)}
 html.android .dp-card::before{content:none}
+@media (prefers-color-scheme:light){html.android .dp-back{background:rgba(20,40,70,.16)}} /* two white cards edge to edge read as one */
 html.android .dp-card :is(button.icon,button.small){background-color:var(--fill)!important;box-shadow:none} /* white on a white card was no button at all */
 /* Food tiles: Quick add on Today and Eat again in Log a meal are the same card. */
 .easy .scroller button{width:148px}
+@media (max-width:380px){.easy .scroller button{width:138px}} /* the third food shows its edge, so the row reads as one that slides */
+@media (max-width:430px){html:not([data-big-type]) .easy .scroller button:first-child:nth-last-child(2),html:not([data-big-type]) .easy .scroller button:first-child:nth-last-child(2)+button{flex:1 1 0;width:auto}} /* two foods share the row */
+.nu-check .sub{text-wrap:pretty}
 .easy.again{margin:0 0 var(--s4)}
 .easy.again .log-h,.easy.again+*{margin-left:0}
 .easy.again .scroller{margin:0 calc(-1*var(--gutter));padding:0 var(--gutter) 2px;scroll-padding:0 var(--gutter)}
@@ -2721,18 +2738,19 @@ html.android .dp-card :is(button.icon,button.small){background-color:var(--fill)
 .focus .focus-text+.sw-ideas{margin-top:var(--s2)}
 .card.focus .focus-text:has(+.sw-ideas){margin-bottom:var(--s2)}
 /* Reminder times: the switch and the time are two separate targets on one line. */
-.timerow{display:flex;align-items:center;gap:var(--s3);border-top:.5px solid var(--sep)}
+.timerow{position:relative;border-top:.5px solid var(--sep)}
 .timerow:first-child{border-top:0}
-.timerow .toggle{flex:1;min-width:0;border-top:0}
-.timerow .toggle i{order:2}
-.timebtn{position:relative;flex:none;display:grid;place-items:center;width:92px;min-height:44px;margin:0;order:2}
+.timerow+.toggle{border-top:.5px solid var(--sep)}
+.timerow .toggle{border-top:0}
+.timerow .toggle>span{flex:1;padding-right:calc(92px + var(--s3))}
+/* The switch stays at the right edge like every other switch; the time sits just before it. */
+.timebtn{position:absolute;right:calc(51px + var(--s3));top:50%;transform:translateY(-50%);display:grid;place-items:center;width:92px;min-height:44px;margin:0}
 .timebtn b{display:grid;place-items:center;width:100%;min-height:36px;border-radius:12px;background:var(--fill-2);color:var(--ink);font:500 16px/1.2 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
 .timebtn input{position:absolute;inset:0;width:100%;height:100%;min-height:44px;margin:0;padding:0;opacity:0;border:0;cursor:pointer}
 .timebtn:focus-within b{outline:2px solid var(--ink);outline-offset:2px}
-.timerow:has(.toggle input:not(:checked)) .timebtn b{color:var(--ink-3)}
-html[data-big-type] .timerow{flex-wrap:wrap}
-html[data-big-type] .timerow .toggle{flex:1 0 100%}
-html[data-big-type] .timebtn{width:auto;min-width:120px;margin-bottom:var(--s2)}
+.timerow:has(.toggle input:not(:checked)) .timebtn b{color:var(--ink-2)}
+html[data-big-type] .timerow .toggle>span{padding-right:0}
+html[data-big-type] .timebtn{position:relative;right:auto;top:auto;transform:none;width:max-content;min-width:120px;margin-bottom:var(--s2)}
 .rem-off{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
 .rem-off p{margin:0}.rem-off button{flex:none}
 

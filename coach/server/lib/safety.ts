@@ -17,7 +17,7 @@ const DOSE_ADVICE = [
   /\binject\s+(it|yours?)\s+(today|tonight|tomorrow|now|early|late|later|again|as soon as|on\s+(mon|tues|wednes|thurs|fri|satur|sun)day)\b.*|\b(wait|hold off)\b[^.!?]{0,30}\bfor\s+(your|the)\s+(next\s+)?(dose|shot|injection)\b|\b(wait|hold off)\b[^.!?]{0,30}\b(to|before you|and)\s+(inject|take\s+(it|your|the)\s+(next\s+)?(dose|shot|injection))\b/i,
   /\b(go ahead and|just|you can|you could|you should|then)\s+inject\s+(it\s+)?(on\s+|this\s+|next\s+)?(mon|tues|wednes|thurs|fri|satur|sun)day\b/i,
   /\b(dose|shot|injection|pen|medicine|medication)\b[^.!?]{0,60}\btake\s+it\s+(today|tonight|tomorrow|now|again|later)\b|\btake\s+it\s+(today|tonight|tomorrow|now|again|later)\b[^.!?]{0,40}\b(dose|shot|injection|pen|medicine|medication)\b/i,
-  /\b(inject|dose|take\s+(it|your\s+(shot|dose|injection)))\s+(it\s+)?(a|one|two|a couple of|a few)\s+days?\s+(or\s+two\s+)?(early|earlier|late|later|sooner|before|after)\b/i,
+  /\b(inject(ing)?|dose|dosing|tak(e|ing)\s+(it|your\s+(shot|dose|injection)))\s+(it\s+)?(a|one|two|a couple of|a few)\s+days?\s+(or\s+two\s+)?(early|earlier|late|later|sooner|before|after)\b/i,
   // Half, twice, two, the next or a higher one; taking it again; or when to take it.
   /\b(take|use|inject|try|do)\s+(only\s+|just\s+)?(half|twice|double|two|three|part|(your|the|a)\s+(next|higher|lower|bigger|smaller|full))\s+(of\s+)?((your|the|a|next|higher|lower|usual|weekly)\s+)*(doses?|dosage|shots?|injections?|pens?)\b/i,
   /\b(repeat|redo)\s+(your|the)\s+(dose|shot|injection)\b|\binject\s+(it\s+)?again\b/i,

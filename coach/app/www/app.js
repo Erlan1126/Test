@@ -1816,11 +1816,11 @@ function dayPicker(by, goal, from) {
   pop.id = "daypop"; pop.innerHTML = `<div class="dp-back"></div><div class="dp-card" role="dialog" aria-modal="true" aria-label="Choose a day" tabindex="-1"><div class="dp-in"></div></div>`;
   const card = pop.querySelector(".dp-card"), box = pop.querySelector(".dp-in");
   card.style.setProperty("--dp-top", `${Math.max(8, $("#cal").getBoundingClientRect().bottom + 8)}px`);
-  document.body.append(pop);
+  document.body.append(pop); document.documentElement.classList.add("cal-open");
   for (const el of [screen, $("#tabs")]) el.inert = true;
   $("#cal").setAttribute("aria-expanded", "true");
   pop.close = () => {
-    pop.remove(); if ($("#sheet").hidden) for (const el of [screen, $("#tabs")]) el.inert = false;
+    pop.remove(); document.documentElement.classList.remove("cal-open"); if ($("#sheet").hidden) for (const el of [screen, $("#tabs")]) el.inert = false;
     $("#cal")?.setAttribute("aria-expanded", "false"); $("#cal")?.focus({ preventScroll: true });
   };
   pop.querySelector(".dp-back").onclick = pop.close;
@@ -1982,7 +1982,7 @@ async function today(opts) {
   const noteNew = showNote && state.prefs.noteKeep !== n.week_start;
   const proAsk = !free ? "" : meetDue ? "meet" : noteNew ? "note" : sw ? "shotplan" : "quota";
   const swCard = proAsk !== "shotplan" ? "" : `<section class="card shotplan locked" role="button" tabindex="0" data-see-pro="shotplan" aria-labelledby="sw-h sw-p"><span class="eyebrow">Shot week</span>
-      <h3 id="sw-h" aria-level="2">${esc(sw.label)}</h3><p class="small"><span id="sw-p">See meal ideas for today.</span>${ic("chevron-right")}</p></section>`;
+      <h3 id="sw-h" aria-level="2">Meal ideas for today</h3><p class="small"><span id="sw-p">Small, simple meals with protein.</span>${ic("chevron-right")}</p></section>`;
   // Shot-aware plan line (spec 11 §2): one shot or gentle message on screen at a time.
   // Today's check-in wins over the server's symptom-based phase: "Fine" after a queasy morning means no gentle line.
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
@@ -4194,7 +4194,7 @@ function remindersSheet() {
       ${timeRow("protein", "Protein check", pr.reminders.protein, "Only if you're short of your goal")}
       ${timeRow("weigh", "Weigh-in", pr.reminders.weigh, "Mondays")}</div>
     ${pill() ? "" : `<p class="eyebrow" role="heading" aria-level="2">Around your shot</p><div class="card">
-      ${timeRow("eve", "Night before", pr.reminders.eve, "The day before a dose is due")}
+      ${timeRow("eve", "Night before", pr.reminders.eve, "The day before your shot")}
       ${toggleRow("after", "After a dose step-up", pr.reminders.after, "Gentle-food nudges on days 2 and 3, for 4 weeks")}
       ${toggleRow("month", "4 weeks on a new dose", pr.reminders.month, "A nudge to check in with your doctor")}</div>
       <p class="hint">${ic("info")}<span>${BRAND} never changes or suggests a dose. It only follows the one you log.</span></p>`}`, "Close", { bar: true });
