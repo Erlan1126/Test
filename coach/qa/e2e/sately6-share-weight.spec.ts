@@ -15,6 +15,8 @@ for (const unit of ["lb", "kg"]) test(`the shared picture shows a real weight ch
   const words = () => page.evaluate(() => (window as any).__words.join(" | "));
   await expect.poll(words).toMatch(/\d/); expect(await words(), "weight stays off the picture until it is switched on").not.toMatch(/\b(lb|kg)\b/);
   await page.evaluate(() => { (window as any).__words = []; });
-  await UI.sheet(page).getByRole("checkbox").or(UI.sheet(page).getByRole("switch")).first().check({ force: true });
+  // Tap the row like a person does. The input itself is one hidden pixel, so a forced click missed it while the sheet still moved.
+  await UI.sheet(page).locator("label", { hasText: /show weight change/i }).click();
+  await expect(UI.sheet(page).getByRole("checkbox").or(UI.sheet(page).getByRole("switch")).first()).toBeChecked();
   await expect.poll(words).toMatch(new RegExp(`\\d[\\d.]* ?${unit}\\b`)); expect(await words()).not.toMatch(/NaN|undefined|null|Infinity/);
 });
