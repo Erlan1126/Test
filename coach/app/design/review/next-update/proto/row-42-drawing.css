@@ -1,0 +1,12 @@
+
+/* ---- Row 42 drawing, NOT approved ---- */
+/* Q2. A scrolled pop-up keeps its glass. Only a short strip behind the X hides the words, and it fades out below it. Not the Pro page (solid on purpose), not Android. */
+html.sea-on:not(.android) .panel.scrolled:has(.sheet-bar):not(:has(.pw-cta)){background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0) 25%),color-mix(in srgb,var(--surface) 85%,transparent)!important}
+/* A blur here does not work: the panel is see-through glass itself, so the sharp words shine through a second blur inside it. The strip is the glass's own shade instead, and the words fade into it. */
+html.sea-on:not(.android) .panel:has(.sheet-bar):not(:has(.pw-cta)){--strip:color-mix(in srgb,var(--surface) 89%,#6F7A80)}
+html.sea-on:not(.android) .panel:has(.sheet-bar):not(:has(.pw-cta)) .sheet-bar::before{bottom:-18px;background:linear-gradient(to bottom,var(--surface),var(--strip) 30px,var(--strip) calc(100% - 22px),color-mix(in srgb,var(--strip) 0%,transparent))}
+@media (prefers-color-scheme:dark){html.sea-on:not(.android) .panel:has(.sheet-bar):not(:has(.pw-cta)){--strip:color-mix(in srgb,var(--surface) 96%,#000)}html.sea-on:not(.android) .panel.scrolled:has(.sheet-bar):not(:has(.pw-cta)){background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 25%),color-mix(in srgb,var(--surface) 85%,transparent)!important}}
+@media (prefers-reduced-transparency:reduce){html.sea-on:not(.android) .panel.scrolled:has(.sheet-bar):not(:has(.pw-cta)){background:var(--surface)!important}html.sea-on:not(.android) .panel:has(.sheet-bar):not(:has(.pw-cta)){--strip:var(--surface)}}
+/* Q4. Progress offline: one quiet line above the saved charts */
+html.tab-progress #screen>.saved-line{display:flex;align-items:center;gap:7px;margin:0 0 var(--s3);padding-top:14px;font-size:var(--t-footnote);color:var(--ink)!important}
+.saved-line .i{width:16px;height:16px;flex:none}

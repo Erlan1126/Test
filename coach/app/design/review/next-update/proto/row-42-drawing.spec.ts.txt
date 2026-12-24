@@ -1,0 +1,41 @@
+// Drawing for row 42: pop-ups stay glass when scrolled, Progress offline. Now or new (R=1). Not a gate test.
+import { test, expect, signUpAndSetup, dismissPaywall, makePro } from "./fixtures";
+import fs from "node:fs";
+const D = process.env.QA_SHOT_DIR!, T = process.env.R ? "new" : "now", W = "../app/www/";
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+if (process.env.ANDROID) test.use({ qa: { platform: "android" } } as any);
+for (const c of ["light", "dark"] as const) test(`row 42 ${T} ${c}`, async ({ app: page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 393, height: 852 }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date(`2026-12-24T${process.env.NIGHT?'21:12':'14:12'}:00-05:00`));
+  await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: cors }));
+  await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(process.env.QA_CSS!, "utf8") }));
+  // eight weeks of made-up days and weights, so the charts have something to show
+  await page.route(/\/api\/summary/, async (r) => { const res = await r.fetch(), b = await res.json(); const g = [112, 96, 118, 74, 121, 110, 88, 126, 113, 105, 119, 92, 114, 111]; b.days = b.days.map((d: any, i: number) => ({ ...d, protein_g: i < 8 ? 0 : g[i % 14], water_oz: 48, fiber_g: 18 })); await r.fulfill({ response: res, json: b }); });
+  await page.route(/\/api\/me(\?|$)/, async (r) => { if (r.request().method() !== "GET") return r.continue(); const res = await r.fetch(), b = await res.json(); const t = Date.parse("2026-12-24T12:00:00Z"); const w = [212, 210.8, 209.9, 208.2, 207.6, 205.9, 204.8, 203.4].map((lb, i) => ({ day: new Date(t - (7 - i) * 7 * 864e5).toISOString().slice(0, 10), lb, ids: [] })); if (b.me) b.me.weights = w; else b.weights = w; await r.fulfill({ response: res, json: b }); });
+  if (T === "new") {
+    const swap = (s: string, a: string, b: string) => { if (s.split(a).length !== 2) throw new Error("not found once: " + a); return s.replace(a, () => b); };
+    let a = fs.readFileSync(W + "app.js", "utf8");
+    a = swap(a, "state.histAt = Date.now(); state.histLast = state.hist;", 'state.histAt = Date.now(); state.histLast = state.hist; state.histSaved = 0; if (uid) store.put(K("hist"), { h: state.hist, at: state.histAt });');
+    a = swap(a, '    if (gen !== state.gen || !state.me) return;\n    screen.innerHTML = `<h1>Progress</h1><div class="card"><div class="empty">${ic("cloud-off")}', '    if (gen !== state.gen || !state.me) return;\n    const kept = e.offline ? await store.json(K("hist"), null) : null;\n    if (kept?.h) { h = kept.h; savedAt = kept.at; } else {\n    screen.innerHTML = `<h1>Progress</h1><div class="card"><div class="empty">${ic("cloud-off")}');
+    a = swap(a, '$("#retry").onclick = progress; return;\n  }', '$("#retry").onclick = progress; return; }\n  }');
+    a = swap(a, "  let h;\n  const noteP = loadNote();", "  let h, savedAt = 0;\n  const noteP = loadNote();");
+    a = swap(a, "  screen.innerHTML = `<h1>Progress</h1>\n    <div class=\"card\">\n      ${ws ?", "  const savedDay = savedAt ? localDay(new Date(savedAt)) : \"\", savedLine = savedAt ? `<p class=\"saved-line\" role=\"status\">${ic(\"cloud-off\")}<span>You're offline. Last updated ${savedDay === localDay() ? \"today\" : savedDay === addDays(localDay(), -1) ? \"yesterday\" : shortDate(savedDay)} at ${new Date(savedAt).toLocaleTimeString([], { hour: \"numeric\", minute: \"2-digit\" })}</span></p>` : \"\";\n  screen.innerHTML = `<h1>Progress</h1>${savedLine}\n    <div class=\"card\">\n      ${ws ?");
+    await page.route(/\/app\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: a }));
+  }
+  if (process.env.SOLID) { const k = await page.context().newCDPSession(page); await k.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }, { name: "prefers-color-scheme", value: c }, { name: "prefers-reduced-motion", value: "reduce" }] }); console.log("SOLID", await page.evaluate(() => matchMedia("(prefers-reduced-transparency:reduce)").matches)); }
+  const s = async (n: string) => { await page.waitForTimeout(900); await page.screenshot({ path: `${D}/${T}-${c}-${n}.png` }); };
+  const tab = (n: string) => page.locator("#tabs").getByText(n, { exact: true }).click();
+  await signUpAndSetup(page); await dismissPaywall(page); await makePro(page); await page.reload(); await expect(page.locator("#meals")).toBeVisible();
+  await tab("Progress"); await page.waitForTimeout(1500); if (await page.getByRole("button", { name: "Done" }).count()) await page.getByRole("button", { name: "Done" }).first().click().catch(() => {}); await s("online");
+  await tab("You"); await page.waitForTimeout(600);
+  const scroll = async (y: number) => { console.log("SCROLL", T, c, await page.evaluate((y) => { const p = document.querySelector("#sheet .panel")!; p.scrollTop = y; return `${p.scrollTop} of ${p.scrollHeight - p.clientHeight}`; }, y)); };
+  await page.locator("#screen").getByText("AI and privacy", { exact: true }).click(); await s("ai"); await scroll(238); await s("ai-2"); await scroll(300); await s("ai-3");
+  await page.locator("#sheet [data-close]").first().click(); await page.waitForTimeout(600);
+  await page.locator("#prefs").click(); await page.waitForTimeout(900); await s("food");
+  await page.setViewportSize({ width: 393, height: 516 }); await scroll(60); await s("food-2"); // the room a keyboard leaves
+  await page.setViewportSize({ width: 393, height: 852 }); await page.locator("#sheet [data-close]").first().click(); await page.waitForTimeout(600);
+  await page.clock.setFixedTime(new Date(process.env.LATER ? "2026-12-26T15:05:00-05:00" : "2026-12-24T15:05:00-05:00")); await page.unroute(/\/api\/summary/); await page.unroute(/\/api\/me(\?|$)/);
+  await page.route("**/api/**", (r) => r.abort("internetdisconnected")); await page.reload(); await page.waitForTimeout(1500);
+  await tab("Progress"); await s("offline"); await page.evaluate(() => scrollTo(0, 420)); await s("offline-2");
+});

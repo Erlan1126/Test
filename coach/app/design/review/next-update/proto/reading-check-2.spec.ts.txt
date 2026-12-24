@@ -1,0 +1,58 @@
+// Reading contrast of round two (setup, AI sheets, tiles) on every sky, size and setting. Not a gate test.
+import { test as base, expect } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+import type { Page } from "@playwright/test";
+const test = base, D = process.env.QA_SHOT_DIR!, T = "new", W = "../app/www/";
+const swap = (s: string, a: string, b: string) => { if (s.split(a).length !== 2) throw new Error("not found once: " + a); return s.replace(a, () => b); };
+async function shot(page: Page, name: string) {
+  await page.waitForTimeout(700);
+  const open0 = await page.locator("#sheet").isVisible(); const f = `${D}/${T}-${name}`; await page.screenshot({ path: `${f}.png` });
+  const rows = await page.evaluate(() => {
+    const out: any[] = [], sh = document.getElementById("sheet"), root = sh && !sh.hidden ? sh : document.body;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.textContent!.trim(), e = n.parentElement!; if (!t || e.closest("script,style,svg,option")) continue;
+      const cs = getComputedStyle(e); if (cs.visibility === "hidden" || cs.display === "none") continue; let o = 1; for (let p: Element | null = e; p; p = p.parentElement) o *= +getComputedStyle(p).opacity;
+      const g = document.createRange(); g.selectNodeContents(n);
+      for (const r of g.getClientRects()) { if (r.width < 4 || r.top < 0 || r.bottom > innerHeight) continue; const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!el || !(el === e || e.contains(el))) continue;
+        out.push({ t: t.slice(0, 46), c: cs.color, o, s: parseFloat(cs.fontSize), b: +cs.fontWeight, r: [r.left, r.top, r.width, r.height] }); } }
+    return out; });
+  const st = await page.addStyleTag({ content: `*{transition:none!important;color:transparent!important;-webkit-text-fill-color:transparent!important;caret-color:transparent!important;text-decoration-color:transparent!important}` });
+  await page.waitForTimeout(250); await page.screenshot({ path: `${f}-bg.png` }); await st.evaluate((x: any) => x.remove()); if ((await page.locator("#sheet").isVisible()) !== open0) throw new Error("a pop-up moved between the two pictures: " + name);
+  fs.writeFileSync(`${f}.json`, JSON.stringify(rows));
+}
+
+type V = { h: number; w?: number; vh?: number; px?: number; android?: boolean; solid?: boolean };
+const VARS: Record<string, V> = { noon: { h: 12 }, sunset: { h: 16 }, night: { h: 22 }, small: { h: 16, w: 375, vh: 667 }, smallnight: { h: 22, w: 375, vh: 667 }, large: { h: 16, w: 440, vh: 956 }, big: { h: 16, px: 28 }, android: { h: 16, w: 412, vh: 915, android: true }, solid: { h: 16, solid: true } };
+for (const [k, v] of Object.entries(VARS).filter(([k]) => !process.env.ONLY || process.env.ONLY.split(",").includes(k))) test.describe(k, () => {
+  test.use({ qa: v.android ? { platform: "android" } : {} });
+  for (const c of ["light", "dark"] as const) test(`read2 ${c} ${k}`, async ({ app: page }) => {
+    test.setTimeout(170_000);
+    const now = new Date(); now.setHours(v.h, 30, 0, 0); await page.clock.setFixedTime(now);
+    await page.setViewportSize({ width: v.w ?? 393, height: v.vh ?? 852 }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
+    if (v.solid) { const cdp = await page.context().newCDPSession(page); await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }, { name: "prefers-color-scheme", value: c }, { name: "prefers-reduced-motion", value: "reduce" }] }); }
+    await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } }));
+    await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(process.env.QA_CSS!, "utf8") + (v.px ? `html{font-size:${v.px}px!important}` : "") }));
+    let sc = swap(fs.readFileSync(W + "scene.js", "utf8"), 'querySelector("#screen form#s, ', 'querySelector("#screen form#s, #screen form#f, ');
+    sc = swap(sc, "sun = want <= W - 30 ?", 'sun = want <= W - 30 && !(tab === "setup" && screen.querySelector(".steps")) ?');
+    sc = swap(sc, "const cls = [[W * 0.16", 'const cls = tab === "setup" && screen.querySelector(".steps") ? [] : [[W * 0.16');
+    await page.route(/\/scene\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: sc }));
+    const s = async (n: string) => { await shot(page, `${c}-${k}-${n}`); const o = await page.evaluate(() => { const b = [...document.querySelectorAll("#screen button.big")].pop()?.getBoundingClientRect(); return { wide: document.documentElement.scrollWidth - innerWidth, end: b && Math.round(b.bottom), vh: innerHeight, solid: matchMedia("(prefers-reduced-transparency:reduce)").matches, big: document.documentElement.hasAttribute("data-big-type"), hz: document.querySelector("#scene-band .b-top")?.getAttribute("height") }; }); if (n.startsWith("setup") || o.wide > 0) console.log("LAY", c, k, n, JSON.stringify(o)); };
+    const sh = (y: number) => page.evaluate((v) => { document.querySelector("#sheet .panel")!.scrollTop = v; }, y);
+    await page.goto("/"); await UI.getStarted(page).click();
+    await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(`r2-${c}-${k}-${Date.now()}@example.com`); await UI.passwordField(page).fill("correct horse 9"); await UI.createAccount(page).click();
+    await expect(page.locator(".steps")).toBeVisible(); await UI.next(page).click(); await expect(page.locator("#err")).not.toBeEmpty(); await s("setup1");
+    await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click(); await s("setup2");
+    await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click(); await s("setup3");
+    await UI.confirmProtein(page).click(); await s("setup4"); await UI.remindersOn(page).click(); await page.waitForTimeout(800);
+    await page.reload(); await expect(page.locator("#meals")).toBeVisible(); await page.waitForTimeout(3500);
+    if (await page.locator("#sheet").isVisible()) { await page.locator("#sheet").getByRole("button", { name: "Done" }).click(); await page.waitForTimeout(900); }
+    await page.evaluate(() => { const y = document.querySelector("#screen .easy")!.getBoundingClientRect().top + scrollY; scrollTo(0, y - 200); }); await s("tiles");
+    await page.locator("#tabs").getByText("You", { exact: true }).click(); await page.waitForTimeout(500);
+    await page.locator("#screen").getByText("AI and privacy", { exact: true }).click(); await s("privacy"); await sh(220); await s("privacy-2"); await sh(9e3); await s("privacy-3"); await sh(0);
+    if (await page.locator("#aiok").isChecked()) { await page.locator("#aiok").evaluate((x: HTMLInputElement) => x.click()); await page.waitForTimeout(800); }
+    await page.locator("#sheet [data-close]").first().click(); await page.waitForTimeout(4500);
+    await page.locator("#tabs").getByText("Today", { exact: true }).click(); await page.waitForTimeout(500); await UI.typeMeal(page).click(); await expect(page.locator("#aiyes")).toBeVisible();
+    await s("consent"); await sh(170); await s("consent-2"); await sh(9e3); await s("consent-3");
+  });
+});
