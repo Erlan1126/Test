@@ -179,3 +179,14 @@ test("the three numbers on You stay inside their card on a small phone", async (
   const over = await stats.evaluate((el) => Math.max(...[...el.children].map((c) => c.getBoundingClientRect().right)) - el.getBoundingClientRect().right);
   expect(over).toBeLessThanOrEqual(1);
 });
+
+// Apple, Dec 23 (1.4.1): this sheet quoted a study by name only, with nothing to open.
+test("the plan for holding steady links the study it quotes and the advice behind its steps", async ({ app: page }) => {
+  await signUpAndSetup(page, { weight: "170", goal: "170" }); await dismissPaywall(page);
+  await page.locator('#tabs [data-tab="progress"]').click();
+  await page.locator("#screen").getByRole("button", { name: /plan to hold steady/i }).click();
+  const links = UI.sheet(page).locator(".sources a");
+  await expect(links).toHaveCount(2);
+  await expect(links.first()).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9542252/");
+  await expect(links.last()).toHaveAttribute("href", "https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/");
+});

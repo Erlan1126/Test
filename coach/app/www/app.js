@@ -903,7 +903,8 @@ function keepPlan() {
       <div><b>3</b><p><strong>Weigh in weekly${range ? `, and stay between ${W(range.low)} and ${W(range.high)} ${WU()}` : ""}</strong>If you drift above it, ${BRAND} shows it early, while it's small.</p></div>
       <div><b>4</b><p><strong>Fiber, water, slow meals</strong>Stop at comfortable, not full. It's what the medicine taught you.</p></div>
     </div>
-    <p class="legal">Any change to your medicine is a decision for you and your doctor. Source: Wilding et al., STEP 1 extension, Diabetes Obes Metab 2022.</p>`, "Done");
+    ${sourcesHtml([STOP_SOURCE, ...GLP1_SOURCE])}
+    <p class="legal">Any change to your medicine is a decision for you and your doctor.</p>`, "Done");
 }
 function rangeSheet() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), r = keepRange(ws) || { low: "", high: "" };
@@ -1509,6 +1510,8 @@ const cleanSources = (list) => (Array.isArray(list) ? list : []).filter((x) => x
   .map((x) => ({ id: String(x.id || ""), title: String(x.title), publisher: String(x.publisher || ""), url: String(x.url) }));
 /** The advisory behind the app's own fixed lines about protein, muscle, portions and strength (the server sends sources for the rest). */
 const GLP1_SOURCE = [{ title: "Nutritional priorities to support GLP-1 therapy for obesity", publisher: "ACLM, ASN, OMA and The Obesity Society, 2025", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/" }];
+/** The study behind "about two-thirds of what they lost" on the plan for reaching the goal. */
+const STOP_SOURCE = { title: "Weight regain after withdrawal of semaglutide: the STEP 1 trial extension", publisher: "Wilding et al., Diabetes, Obesity and Metabolism, 2022", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9542252/" };
 /** One short "Source" link for a single line of advice on Today; the full list is in the meal's own sheet. */
 const sourceLink = (list) => cleanSources(list).slice(0, 1).map((x) => ` <a class="src" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Source: ${esc(x.title)}">Source</a>`).join("");
 const sourcesHtml = (list) => { const l = cleanSources(list); return l.length ? `<div class="sources"><b>${l.length === 1 ? "Source" : "Sources"}</b><ul>${l.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener"><u>${esc(x.title)}</u>${x.publisher ? `<span>${esc(x.publisher)}</span>` : ""}</a></li>`).join("")}</ul></div>` : ""; };
@@ -2314,11 +2317,11 @@ function weighIn(edit) {
 const MILESTONE_LINE = {
   "first-meal": "Your first meal is in. Every one after this makes your numbers more useful.",
   "first-shot": `Your first dose is logged. ${BRAND} now tracks your week and suggests the next site.`,
-  "protein-1": "You reached your protein goal for the first time. That helps you keep muscle.",
+  "protein-1": "You reached your protein goal for the first time.",
   "streak-3": "Three days in a row at your protein goal.",
-  "streak-7": "Seven days in a row at your protein goal. That helps you keep muscle.",
-  "strong-2": "Two strength sessions in one week. Muscle is what keeps the results.",
-  "water-5": "Five days at your water goal. It helps prevent constipation.",
+  "streak-7": "Seven days in a row at your protein goal.",
+  "strong-2": "Two strength sessions in one week.",
+  "water-5": "Five days at your water goal.",
   "weigh-4": "Four weigh-ins. Your trend line is taking shape on Progress.",
 };
 const milestoneIcon = (id, icon) => (id === "first-shot" && pill() ? "pill" : icon);
@@ -3967,7 +3970,7 @@ function stepUpSheet(up) {
   const r = state.prefs.reminders || {}, mg = `${up.mg} mg`;
   const row = (key, label, sub) => `<label class="toggle"><span>${label}<small>${sub}</small></span><input type="checkbox" data-su="${key}" checked><i></i></label>`;
   const panel = openSheet(`<p class="eyebrow">New dose · ${esc(mg)}</p><h1>Your reminders follow your new dose</h1>
-    <p class="muted">Same shot day. These nudges match how the first weeks on a higher dose often feel.</p>
+    <p class="muted">Same shot day. Change any of these below.</p>
     <div class="card">
       <div class="toggle static"><span>Shot day<small>${esc(scheduleLabel(state.prefs.schedule))}, 9 AM${r.dose ? "" : " · reminder off"}</small></span></div>
       ${row("eve", "Night before", "“Shot tomorrow. Pick a site.”")}
