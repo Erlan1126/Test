@@ -32,8 +32,8 @@ function showTitle() {
 // Messages show one at a time so several unlocks never pile up over the screen.
 const toastQueue = [];
 let toastBusy = false;
-function toast(html, sound) {
-  toastQueue.push([html, sound]);
+function toast(html, sound, home) {   // home: under the title, and up long enough to read
+  toastQueue.push([html, sound, home]);
   if (!toastBusy) nextToast();
 }
 function nextToast() {
@@ -43,11 +43,11 @@ function nextToast() {
   if (!item) { toastBusy = false; return; }
   toastBusy = true;
   const el = document.createElement("div");
-  el.className = "toast";
+  el.className = item[2] ? "toast home" : "toast";
   el.innerHTML = item[0];
   $("toasts").appendChild(el);
   if (item[1]) sfx.unlock();
-  setTimeout(() => { el.remove(); nextToast(); }, 2650);
+  setTimeout(() => { el.remove(); nextToast(); }, item[2] ? 4550 : 2650);
 }
 
 // ---------- Home ----------
@@ -217,7 +217,7 @@ showTitle();
 // Progress that came back from the phone's own copy (save.js) says so, once.
 function welcomeBack() {
   const n = save.cameBack; if (!n) return; delete save.cameBack; persist();
-  toast(`<b>Welcome back.</b> ${n === 1 ? "Your window is" : `Your ${n} windows are`} still lit.`);
+  toast(`<b>Welcome back.</b> ${n === 1 ? "Your window is" : `Your ${n} windows are`} still lit.`, false, true);
 }
 setTimeout(welcomeBack, 900);
 
