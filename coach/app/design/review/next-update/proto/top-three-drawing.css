@@ -13,8 +13,14 @@ html.sea-on .panel.panel:has(.pw-cta):has(.sheet-bar):not(:has(>.consent-group))
 .panel:has(.pw-cta) .nu-week{box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.45),0 8px 24px rgba(40,60,90,.10)}
 .panel:has(.pw-cta) .nu-week .strip{gap:0;margin-bottom:12px}
 .panel:has(.pw-cta) .nu-week .strip div{background:none;padding:2px 0;gap:6px;border-radius:0;box-shadow:none;color:var(--ink)}
-.panel:has(.pw-cta) .nu-week .strip i{min-height:0;height:8px;width:8px;border-radius:50%;font-size:0;background:color-mix(in srgb,var(--ink) 16%,transparent)}
-.panel:has(.pw-cta) .nu-week .strip :is(.shot,.gentle,.note) i{background:linear-gradient(#FFD48A,#E08A3C);opacity:1}
+.panel:has(.pw-cta) .nu-week .strip i{display:flex;flex-direction:column;align-items:center;gap:5px;min-height:0;font-size:11px;line-height:1.1;color:var(--ink);opacity:1!important}
+.panel:has(.pw-cta) .nu-week .strip i::before{content:"";width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--ink) 16%,transparent)}
+.panel:has(.pw-cta) .nu-week .strip :is(.gentle,.note) i::before{background:linear-gradient(#FFD48A,#E08A3C)}
+.panel:has(.pw-cta) .nu-week .strip .shot i::before{background:var(--ink)}
 .panel:has(.pw-cta) .nu-win{color:var(--ink)}
 @media (prefers-color-scheme:dark){.panel:has(.pw-cta) .nu-week{box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.1)}}
 html.tab-setup #screen:has(form#f) #apple{margin-top:20px}
+/* reading fixes after measuring: errors on the light sky need a deeper red; gentle days in the week row line up */
+@media (prefers-color-scheme:light){html.tab-setup #screen form .err{color:#66000F;font-weight:500}}
+.panel:has(.pw-cta) .nu-week .strip>div{margin:0!important;padding:2px 0!important;justify-content:flex-start}
+@media (prefers-color-scheme:light){html.sea-on .quota{color:var(--ink)}}

@@ -64,12 +64,12 @@ The bottom menu and Coach's box (rows 35 and 36) are already drawn in ../glass-b
 ## Top three, drawn
 - top-1-account.png, top-2-pro.png, top-3-today-light.png, top-3-today-dark.png
 - Drawing code, not app code: top-three-drawing.css and top-three-drawing.spec.ts.txt (it also shows the small scene.js and app.js changes).
-- Pro page notes. It was solid on purpose, so the fixed button could hide the text under it; the drawing keeps that part solid. The coloured dot replaces the tiny "Note", "Shot" and "Gentle" words in the week row; the lines under it say the same for the days they list. The two dates no longer split. The preview here is from someone with no shot logged; one with a shot was not drawn.
+- Pro page notes. It was solid on purpose, so the fixed button could hide the text under it; the drawing keeps that part solid. The Shot, Gentle and Note words stay under the dots. The two dates no longer split. Someone with a shot logged: top-2-pro-shot-logged.png.
 
 ## Not checked
 - A real iPhone or Safari's engine. These are test browser pictures.
 - Small and large iPhones, big text, Android.
 - Other times of day: the sky was the late afternoon one.
-- Reading contrast on the three drawings was judged by eye, not measured. Coding should measure it if they are picked.
+- Reading contrast on the three drawings is now measured: see build-notes.md.
 - Tapped, typing, empty, loading, error, offline and Samsung states are QA's part.
 - Movement: only still pictures.

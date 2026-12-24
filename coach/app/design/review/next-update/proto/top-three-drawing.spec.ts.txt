@@ -4,7 +4,7 @@ import { UI } from "./ui";
 import fs from "node:fs";
 const D = process.env.QA_SHOT_DIR!, T = process.env.TOP ? "new" : "now", W = "../app/www/";
 for (const c of ["light", "dark"] as const) test(`top three ${T} ${c}`, async ({ app: page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(150_000); const now0 = new Date(); now0.setHours(16, 30, 0, 0); await page.clock.setFixedTime(now0);
   await page.setViewportSize({ width: 393, height: 852 }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
   await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } }));
   await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(process.env.QA_CSS!, "utf8") }));

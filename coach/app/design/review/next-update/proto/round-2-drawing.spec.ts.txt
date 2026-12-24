@@ -1,0 +1,37 @@
+// Drawing for row 39: setup sun, AI sheets, tiles. Now or new (R2=1). Not a gate test.
+import { test, expect } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+const D = process.env.QA_SHOT_DIR!, T = process.env.R2 ? "new" : "now", W = "../app/www/";
+for (const c of ["light", "dark"] as const) test(`round two ${T} ${c}`, async ({ app: page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 393, height: 852 }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
+  await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } }));
+  await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(process.env.QA_CSS!, "utf8") }));
+  if (T === "new") {
+    const swap = (s: string, a: string, b: string) => { if (s.split(a).length !== 2) throw new Error("not found once: " + a); return s.replace(a, () => b); };
+    let sc = swap(fs.readFileSync(W + "scene.js", "utf8"), 'querySelector("#screen form#s, ', 'querySelector("#screen form#s, #screen form#f, ');
+    sc = swap(sc, "sun = want <= W - 30 ?", 'sun = want <= W - 30 && !(tab === "setup" && screen.querySelector(".steps")) ?');
+    sc = swap(sc, "const cls = [[W * 0.16", 'const cls = tab === "setup" && screen.querySelector(".steps") ? [] : [[W * 0.16'); // no cloud that comes and goes between steps
+    await page.route(/\/scene\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: sc }));
+  }
+  const s = async (n: string) => { await page.waitForTimeout(900); await page.screenshot({ path: `${D}/${T}-${c}-${n}.png` }); };
+  const m = async (n: string) => console.log("SETUP", T, c, n, await page.evaluate(() => { const r = (q: string) => document.querySelector(q)?.getBoundingClientRect(); const h = r("#screen h1")!, b = r("#back"), st = r(".steps"), k = document.querySelector("#scene-band .b-top"), su = document.querySelector("#scene-band circle[r='15']"); return JSON.stringify({ steps: st && Math.round(st.bottom), back: b && [Math.round(b.top), Math.round(b.bottom)], h1: [Math.round(h.top), Math.round(h.bottom)], horizon: k?.getAttribute("height"), sun: su && [su.getAttribute("cx"), su.getAttribute("cy")], end: Math.round(Math.max(...[...document.querySelectorAll("#screen button")].map((x) => x.getBoundingClientRect().bottom))) }); }));
+  await page.goto("/"); await UI.getStarted(page).click();
+  await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(`r2-${T}-${c}-${Date.now()}@example.com`); await UI.passwordField(page).fill("correct horse 9"); await UI.createAccount(page).click();
+  await expect(page.locator(".steps")).toBeVisible(); await s("setup1"); await m("1");
+  await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click(); await s("setup2"); await m("2");
+  await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click(); await s("setup3"); await m("3");
+  await UI.confirmProtein(page).click(); await s("setup4"); await m("4"); await UI.remindersOn(page).click(); await page.waitForTimeout(800);
+  await page.reload(); await expect(page.locator("#meals")).toBeVisible();
+  const e = page.locator("#screen .easy").first(); await e.scrollIntoViewIfNeeded(); await page.evaluate(() => { const y = document.querySelector("#screen .easy")!.getBoundingClientRect().top + scrollY; scrollTo(0, y - 330); }); await s("tiles");
+  await page.locator("#tabs").getByText("You", { exact: true }).click(); await page.waitForTimeout(500);
+  await page.locator("#screen").getByText("AI and privacy", { exact: true }).click(); await s("privacy");
+  await page.evaluate(() => { const p = document.querySelector("#sheet .panel")!; p.scrollTop = 220; }); await s("privacy-2");
+  await page.evaluate(() => { const p = document.querySelector("#sheet .panel")!; p.scrollTop = 0; });
+  if (await page.locator("#aiok").isChecked()) { await page.locator("#aiok").evaluate((x: HTMLInputElement) => x.click()); await page.waitForTimeout(800); }
+  await page.locator("#sheet [data-close]").first().click(); await page.waitForTimeout(4500);
+  await page.locator("#tabs").getByText("Today", { exact: true }).click(); await page.waitForTimeout(500);
+  await UI.typeMeal(page).click(); await expect(page.locator("#aiyes")).toBeVisible(); await s("consent");
+  await page.evaluate(() => { const p = document.querySelector("#sheet .panel")!; p.scrollTop = 170; }); await s("consent-2");
+});

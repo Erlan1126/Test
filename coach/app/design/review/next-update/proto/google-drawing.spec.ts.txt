@@ -1,0 +1,25 @@
+// Drawing for row 40: Continue with Google. Not a gate test, nothing is connected.
+import { test } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+const D = process.env.QA_SHOT_DIR!, W = "../app/www/";
+const G = `<svg class="g" viewBox="0 0 256 262" aria-hidden="true"><path fill="#4285F4" d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622 38.755 30.023 2.685.268c24.659-22.774 38.875-56.282 38.875-96.027"/><path fill="#34A853" d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055-34.523 0-63.824-22.773-74.269-54.25l-1.531.13-40.298 31.187-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1"/><path fill="#FBBC05" d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82 0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602l42.356-32.782"/><path fill="#EB4335" d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0 79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251"/></svg>`;
+for (const p of ["ios", "android"] as const) test.describe(p, () => {
+  test.use({ qa: { platform: p } });
+  for (const c of ["light", "dark"] as const) for (const [w, h] of [[393, 852], [375, 667]] as const) test(`google ${p} ${c} ${w}`, async ({ app: page }) => {
+    await page.setViewportSize({ width: w, height: h }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
+    await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } }));
+    await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(process.env.QA_CSS!, "utf8") }));
+    const swap = (s: string, a: string, b: string) => { if (s.split(a).length !== 2) throw new Error("not found once: " + a); return s.replace(a, () => b); };
+    await page.route(/\/scene\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: swap(fs.readFileSync(W + "scene.js", "utf8"), 'querySelector("#screen form#s, ', 'querySelector("#screen form#s, #screen form#f, ') }));
+    const a = swap(fs.readFileSync(W + "app.js", "utf8"), 'Continue with Apple</button><p class="or center small muted"><span>or with email</span></p>` : ""}', 'Continue with Apple</button>` : ""}<button type="button" class="big google" id="google">' + G + 'Continue with Google</button><p class="or center small muted"><span>or with email</span></p>');
+    await page.route(/\/app\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: a }));
+    const s = async (n: string) => {
+      await page.waitForTimeout(900); await page.screenshot({ path: `${D}/${p}-${c}-${w}-${n}.png` });
+      const m = await page.evaluate(() => ["#apple", "#google", "p.or", "#email", "#submit", ".legal"].map((q) => { const r = document.querySelector("#screen " + q)?.getBoundingClientRect(); return r ? `${q} ${Math.round(r.top)}-${Math.round(r.bottom)}` : ""; }).join(" | "));
+      console.log(p, c, w, n, m);
+    };
+    await page.goto("/"); await UI.haveAccount(page).click(); await s("login"); await page.reload();
+    await UI.getStarted(page).click(); await s("signup");
+  });
+});
