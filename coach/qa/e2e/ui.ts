@@ -23,6 +23,10 @@ const pickDay = async (p: Page, step: number) => {
   await p.locator("#daypop").waitFor({ state: "detached" });
 };
 
+/** The sheet has finished rising. A test's mouse pressed on a row that is still moving can lift on the next row, and the
+ * browser then clicks neither ("Allow AI" never came, Dec 24). A finger is not affected: sately6-big-taps.spec.ts. */
+export const settled = (p: Page) => p.waitForFunction(() => { const s = document.querySelector("#sheet") as HTMLElement | null, n = s?.querySelector(".panel"); return !!s && !s.hidden && !!n && n.getAnimations().every((a) => a.playState === "finished"); });
+
 export const UI = {
   dayBack: (p: Page) => pickDay(p, -1),
   dayOn: (p: Page) => pickDay(p, 1),

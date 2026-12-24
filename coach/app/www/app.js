@@ -1963,11 +1963,6 @@ async function today(opts) {
   const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
   // Monday note (spec 11 §1): right after the focus card, while unseen or kept. Never replaces the focus card.
   const n = state.note, showNote = noteShows(n, isToday), noteFull = isPro(); // spec 18: a Pro user always sees the full note
-  const noteCard = showNote ? `<section class="card note${noteFull ? "" : " locked"}" id="note"${n.seen ? "" : " data-unseen"}${noteFull ? "" : ' role="button" tabindex="0" data-see-pro="note"'} aria-labelledby="note-h"><span class="eyebrow">Monday note</span>
-      <h3 class="note-head" id="note-h" aria-level="2">${esc(n.headline)}</h3>
-      ${noteFull || proAsk !== "note" ? "" : `<p class="note-lock"><span>Read your weekly review and plan ahead.</span>${ic("chevron-right")}</p>`}
-      <dl class="note-rows"${noteFull ? "" : " hidden"}><dt>Win</dt><dd>${esc(n.win || "")}</dd><dt>Watch</dt><dd>${esc(n.watch || "")}</dd><dt>This week</dt><dd>${focus && sameIdea(focus.text, n.focus) ? "" : esc(n.focus || "")}</dd></dl>${noteFull ? sourcesHtml(n.sources) : ""}
-      <div class="note-actions"><button class="small" id="note-ok">Got it</button>${state.prefs.noteKeep === n.week_start ? "" : `<button class="link" id="note-keep">Keep on Today</button>`}</div></section>` : "";
   // Shot-week plan (6.9, Pro): small, simple meal ideas on days 2-4 of the shot week. Food only, never dose advice.
   const swDay = isToday && !pill() && !stopped() && !week.due ? week.dayOfWeek : 0;
   if (swDay >= 2 && swDay <= 4 && isPro() && !state.coach) { await loadCoach(); if (gen !== state.gen) return; }
@@ -1981,6 +1976,11 @@ async function today(opts) {
   const meetDue = isToday && !state.prefs.metCoach && (!free || firstDay);
   const noteNew = showNote && state.prefs.noteKeep !== n.week_start;
   const proAsk = !free ? "" : meetDue ? "meet" : noteNew ? "note" : sw ? "shotplan" : "quota";
+  const noteCard = showNote ? `<section class="card note${noteFull ? "" : " locked"}" id="note"${n.seen ? "" : " data-unseen"}${noteFull ? "" : ' role="button" tabindex="0" data-see-pro="note"'} aria-labelledby="note-h"><span class="eyebrow">Monday note</span>
+      <h3 class="note-head" id="note-h" aria-level="2">${esc(n.headline)}</h3>
+      ${noteFull || proAsk !== "note" ? "" : `<p class="note-lock"><span>Read your weekly review and plan ahead.</span>${ic("chevron-right")}</p>`}
+      <dl class="note-rows"${noteFull ? "" : " hidden"}><dt>Win</dt><dd>${esc(n.win || "")}</dd><dt>Watch</dt><dd>${esc(n.watch || "")}</dd><dt>This week</dt><dd>${focus && sameIdea(focus.text, n.focus) ? "" : esc(n.focus || "")}</dd></dl>${noteFull ? sourcesHtml(n.sources) : ""}
+      <div class="note-actions"><button class="small" id="note-ok">Got it</button>${state.prefs.noteKeep === n.week_start ? "" : `<button class="link" id="note-keep">Keep on Today</button>`}</div></section>` : "";
   const swCard = proAsk !== "shotplan" ? "" : `<section class="card shotplan locked" role="button" tabindex="0" data-see-pro="shotplan" aria-labelledby="sw-h sw-p"><span class="eyebrow">Shot week</span>
       <h3 id="sw-h" aria-level="2">Meal ideas for today</h3><p class="small"><span id="sw-p">Small, simple meals with protein.</span>${ic("chevron-right")}</p></section>`;
   // Shot-aware plan line (spec 11 §2): one shot or gentle message on screen at a time.

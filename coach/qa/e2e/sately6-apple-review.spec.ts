@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 import pg from "pg";
 import type { Page } from "@playwright/test";
 import { test, expect, signUpAndSetup, dismissPaywall, makePro, aiRequests, SERVER } from "./fixtures";
-import { UI } from "./ui";
+import { UI, settled } from "./ui";
 import { layoutIssues, a11yIssues } from "./audit";
 import { SOURCES } from "../../server/lib/sources.ts";
 
@@ -56,11 +56,11 @@ async function watch(page: Page) {
 }
 
 // Every way into the AI. `open` goes as far as the first moment the app would use the AI; `finish` does what is left after a yes.
-const camera = async (page: Page, row: RegExp) => { await UI.addMeal(page).click(); await UI.sheet(page).getByRole("button", { name: row }).click(); };
+const camera = async (page: Page, row: RegExp) => { await UI.addMeal(page).click(); await settled(page); await UI.sheet(page).getByRole("button", { name: row }).click(); };
 const describeIt = async (page: Page) => { await UI.mealText(page).fill("two eggs and toast"); await UI.checkIt(page).click(); };
 const unknownBarcode = async (page: Page) => {
   await page.evaluate(() => { (window as any).__qa.barcode = "9999999999999"; });
-  await UI.addMeal(page).click(); await UI.scanBarcode(page).click();
+  await UI.addMeal(page).click(); await settled(page); await UI.scanBarcode(page).click();
 };
 const WAYS: { name: string; tab?: "coach"; open: (p: Page) => Promise<void>; finish?: (p: Page) => Promise<void> }[] = [
   { name: "take a photo", open: (p) => camera(p, /take a photo/i) },
