@@ -484,7 +484,7 @@ async function savePrefs(patch, { synced = false } = {}) {
   const w = prefsWrite.catch(() => {}).then(() => store.put(key, snap));
   prefsWrite = w; await w;
 }
-// Row 8: the schedule, units, reminders, weight range and usual foods follow the account to a new phone. The phone stays
+// Rows 8 and 32: the schedule, units, reminders, weight range, usual foods, milestone dates and goal days follow the account to a new phone. The phone stays
 // the working copy: offline, or with a server that doesn't know /settings yet, nothing here is ever felt.
 // `settings:<account>` on the phone holds what both sides last agreed on, so a change made offline is found at the next start.
 let settingsWait = null, settingsRun = null, settingsAt = 0, settingsOff = false;
@@ -2578,7 +2578,7 @@ async function celebrate(hist, t, mealsToday) {
   const goalDays = mergeGoalDays(state.prefs.goalDays, days, hist.goals.protein);
   if (goalDays.join() !== (state.prefs.goalDays || []).join()) await savePrefs({ goalDays });
   const got = earnedBadges({ days, goals: hist.goals, weights: myWeights().length, meals: mealsToday });
-  const seen = new Set(state.prefs.badges || []);
+  const seen = new Set([...(state.prefs.badges || []), ...Object.keys(state.prefs.earned || {})]); // earned on another phone counts as seen
   const fresh = got.filter((b) => !seen.has(b));
   if (!fresh.length) return;
   await savePrefs({ badges: [...seen, ...fresh], earned: { ...(state.prefs.earned || {}), ...Object.fromEntries(fresh.map((b, i) => [b, DEMO ? addDays("2026-11-02", i * 6) : localDay()])) } });
@@ -3736,7 +3736,7 @@ async function progress(mode) {
   // A new person sees their own days only, not rows of zeros from before they joined (QA polish audit #5).
   const logged = (d) => d.protein_g > 0 || d.water_oz > 0 || d.shot || d.strength;
   const firstDay = days.find(logged)?.day;
-  const since = [firstDay, state.prefs.since].filter(Boolean).sort()[0] || localDay();
+  const since = [firstDay, state.me.firstDay, state.prefs.since].filter(Boolean).sort()[0] || localDay();
   const last14 = days.slice(-14).filter((d) => d.day >= since);
   const fewDays = days.filter(logged).length < 3;
   const startCard = `<div class="card"><div class="empty">${ic("chart")}Your progress starts here. After 3 days of logging you'll see your protein days, streaks and trends.</div></div>`;
@@ -3744,7 +3744,8 @@ async function progress(mode) {
   const weights = myWeights().filter((w) => w.day >= addDays(localDay(), -180));
   const streak = proteinStreak(days, g.protein), best = Math.max(streak, bestStreak(days, g.protein));
   const goalDays = mergeGoalDays(state.prefs.goalDays, days, g.protein).length;
-  const got = new Set(earnedBadges({ days, goals: g, weights: myWeights().length }));
+  // The history only reaches 8 weeks back. A milestone from before that stays earned, on this phone and on a new one.
+  const got = new Set([...earnedBadges({ days, goals: g, weights: myWeights().length }), ...Object.entries(state.prefs.earned || {}).filter(([, d]) => d < addDays(asOf, -55)).map(([id]) => id)]);
   const shots = (await myShots()).filter((s) => s.label !== "pill");
   const note = await noteP;
   if (gen !== state.gen) return;
@@ -4300,7 +4301,7 @@ function settings() {
   // Item 35: the same start as Progress: the earliest of the first day on this phone, the first weigh-in and the first
   // logged day, so You never says "Day 1" while Progress shows weeks of history (Auditor walk-through 9).
   const dayCount = () => {
-    const start = [state.prefs.since, state.prefs.firstLog, myWeights()[0]?.day, firstLoggedDay(state.hist?.days)].filter(Boolean).sort()[0];
+    const start = [state.me.firstDay, state.prefs.since, state.prefs.firstLog, myWeights()[0]?.day, firstLoggedDay(state.hist?.days)].filter(Boolean).sort()[0];
     return start ? Math.max(1, Math.round((Date.parse(localDay() + "T12:00:00") - Date.parse(start + "T12:00:00")) / 864e5) + 1) : 1;
   };
   // Only the number changes when the history arrives: no redraw, so nothing scrolls or closes.

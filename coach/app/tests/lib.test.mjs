@@ -479,6 +479,30 @@ test("usual foods: the last touched wins, counts are never added up, a removed o
   assert.deepEqual(joinSettings(old, { book: { soup: used } }, { book: {} }).settings.book, { soup: used }, "used here since: it stays");
 });
 
+test("row 32: a new phone gets the milestone dates and goal days, and each milestone keeps its earliest date", () => {
+  const theirs = { earned: { "first-meal": "2026-09-01", "streak-7": "2026-10-02" }, goalDays: ["2026-10-01", "2026-10-02"] };
+  const j = joinSettings(null, pickSettings({ ...START, earned: { "first-meal": "2026-12-24" }, goalDays: ["2026-12-24"] }), theirs);
+  assert.deepEqual(j.settings.earned, theirs.earned); assert.equal("earned" in j.set, false);
+  assert.deepEqual(j.set.goalDays, ["2026-10-01", "2026-10-02", "2026-12-24"]);
+  assert.deepEqual(joinSettings(theirs, { ...theirs, earned: { "streak-7": "2026-09-20" } }, theirs).set, { earned: { "first-meal": "2026-09-01", "streak-7": "2026-09-20" } });
+});
+
+test("row 32: a goal day taken back stays gone on both phones, and nothing is sent twice", () => {
+  const was = { goalDays: ["2026-12-01", "2026-12-02"] };
+  assert.deepEqual(joinSettings(was, { goalDays: ["2026-12-01"] }, was).set, { goalDays: ["2026-12-01"] }, "taken back here");
+  assert.deepEqual(joinSettings(was, was, { goalDays: ["2026-12-02"] }), { settings: { goalDays: ["2026-12-02"] }, set: {} }, "taken back there");
+  assert.deepEqual(joinSettings(was, {}, was).set, { goalDays: null }, "the only days taken back");
+  assert.deepEqual(joinSettings(was, was, was).set, {});
+});
+
+test("row 32: damaged milestone dates and days are left out, and 1,000 days are kept", () => {
+  const p = pickSettings({ earned: { "protein-1": "2026-02-30", "Bad Id": "2026-01-01", "water-5": "2026-01-01" }, goalDays: ["2026-01-02", "2026-01-02", null, "x", "2026-01-01"] });
+  assert.deepEqual(p, { earned: { "water-5": "2026-01-01" }, goalDays: ["2026-01-01", "2026-01-02"] });
+  const many = Array.from({ length: 1005 }, (_, i) => new Date(Date.UTC(2022, 0, 1 + i)).toISOString().slice(0, 10));
+  assert.deepEqual(pickSettings({ goalDays: many }).goalDays, many.slice(5));
+  assert.deepEqual(pickSettings({ earned: {}, goalDays: [] }), {});
+});
+
 test("settings: a wrong value is left out, so it never blocks the rest", () => {
   const p = pickSettings({ ...START, glass: 13, keepRange: { low: 160, high: 160 }, reminderTimes: { dose: "25:00", weigh: "07:30" }, measure: { w: "stone" }, book: { "": food("", 1), ok: food("Ok", 2.4, { calories: -3 }) } });
   assert.deepEqual(Object.keys(p).sort(), ["book", "reminderTimes", "reminders", "schedule"]);

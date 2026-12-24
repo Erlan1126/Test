@@ -1245,7 +1245,7 @@ export function trialReminderPlan({ expiresAt, now = Date.now(), store = "ios" }
 
 // ---------- settings that follow the account to a new phone (row 8). The server keeps them whole (GET/PUT /settings);
 // this side decides what changed on this phone and joins it with what another phone saved. No DOM, no network. ----------
-export const SETTING_KEYS = ["schedule", "measure", "glass", "reminders", "reminderTimes", "keepRange", "book"];
+export const SETTING_KEYS = ["schedule", "measure", "glass", "reminders", "reminderTimes", "keepRange", "book", "earned", "goalDays"];
 const SETTING_START = { schedule: { every: 7 }, reminders: { dose: true, protein: true, weigh: true, eve: false, after: false, month: false } };
 const sorted = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, sorted(v[k])])) : v);
 export const sameSetting = (a, b) => JSON.stringify(sorted(a) ?? null) === JSON.stringify(sorted(b) ?? null);
@@ -1273,8 +1273,25 @@ export function pickSettings(p = {}) {
     return [[bookKey(name), e]];
   });
   out.book = onlyIf(Object.fromEntries(foods));
+  // Row 32: when each milestone was reached, and every day at the protein goal (the server keeps the newest 1,000).
+  out.earned = onlyIf(Object.fromEntries(Object.entries(p.earned || {}).filter(([id, d]) => /^[a-z0-9][a-z0-9-]{0,39}$/.test(id) && isDayText(d)).slice(0, 100)));
+  const goal = [...new Set((Array.isArray(p.goalDays) ? p.goalDays : []).filter(isDayText))].sort().slice(-1000);
+  if (goal.length) out.goalDays = goal;
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out;
+}
+const isDayText = (d) => typeof d === "string" && /^20\d\d-\d\d-\d\d$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
+/** A milestone keeps its earliest date, whichever phone saw it first. */
+function joinEarned(mine = {}, theirs = {}) {
+  const out = { ...theirs };
+  for (const [id, d] of Object.entries(mine)) if (!out[id] || d < out[id]) out[id] = d;
+  return onlyIf(out);
+}
+/** Goal days of both phones together. A day taken back on one side since they last agreed (a meal was removed) stays gone. */
+function joinGoalDays(base = [], mine = [], theirs = []) {
+  const was = new Set(base), a = new Set(mine), b = new Set(theirs);
+  const out = [...new Set([...mine, ...theirs])].filter((d) => (a.has(d) && b.has(d)) || !was.has(d)).sort().slice(-1000);
+  return out.length ? out : undefined;
 }
 const touchedAt = (u) => u?.at ?? u?.last ?? 0;
 /** Marks the usual foods this edit touched, so the newest edit wins when two phones meet. */
@@ -1308,6 +1325,8 @@ export function joinSettings(base, mine = {}, theirs = {}) {
   const first = !base, b = base || {}, out = {}, set = {};
   for (const k of SETTING_KEYS) {
     if (k === "book") out[k] = joinBooks(b[k], mine[k], theirs[k]);
+    else if (k === "earned") out[k] = joinEarned(mine[k], theirs[k]);
+    else if (k === "goalDays") out[k] = joinGoalDays(b[k], mine[k], theirs[k]);
     else if (["measure", "reminders", "reminderTimes"].includes(k)) {
       const o = {};
       for (const f of new Set([mine[k], theirs[k], b[k]].flatMap((x) => Object.keys(x || {})))) {
