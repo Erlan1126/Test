@@ -19,7 +19,7 @@ try {
   start(["harness/server.mjs"]);
   await up(`http://127.0.0.1:${PORTS.stub}/health`, 30_000);
   await up(`http://127.0.0.1:${PORTS.server}/privacy`, 300_000);
-  const api = await run("node", ["--test", "--test-concurrency=1", "--experimental-strip-types", "api/server.test.mjs", "api/backup.test.mjs", "api/settings.test.mjs", "api/common-foods.test.mjs", "api/lessons.test.mjs", "api/claims.test.mjs", "api/coach.test.mjs", "api/reset.test.mjs", "api/apple-link.test.mjs", "api/apple-break.test.mjs", "api/google.test.mjs", "api/account-changes.test.mjs", "api/pro.test.mjs", "api/scoreboard.test.mjs", "api/limits.test.mjs", "api/review.test.mjs", "api/sources.test.mjs", "api/safety-words.test.mjs", "api/monday-note.test.mjs", "api/launch-page.test.mjs"]);
+  const api = await run("node", ["--test", "--test-concurrency=1", "--experimental-strip-types", "api/server.test.mjs", "api/backup.test.mjs", "api/settings.test.mjs", "api/common-foods.test.mjs", "api/lessons.test.mjs", "api/claims.test.mjs", "api/coach.test.mjs", "api/reset.test.mjs", "api/apple-link.test.mjs", "api/apple-break.test.mjs", "api/google.test.mjs", "api/account-changes.test.mjs", "api/account-break.test.mjs", "api/pro.test.mjs", "api/scoreboard.test.mjs", "api/limits.test.mjs", "api/review.test.mjs", "api/sources.test.mjs", "api/safety-words.test.mjs", "api/monday-note.test.mjs", "api/launch-page.test.mjs"]);
   const store = await run("node", ["--test", "store/binary.test.mjs", "store/build-cost.test.mjs", "store/update.test.mjs"]);
   const listing = await run("node", ["--test", "store/listing.test.mjs"]);
   const e2e = await run("npx", ["playwright", "test", ...process.argv.slice(2)]);
