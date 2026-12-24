@@ -5,6 +5,7 @@
 // Control endpoints (tests only): GET /__ai/requests, POST /__ai/reset, POST /__ai/config {delayMs},
 // POST /__rc/subscribe {id}, POST /__rc/unsubscribe {id}.
 import http from "node:http";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +16,14 @@ const WWW = fileURLToPath(new URL("../../app/www/", import.meta.url));
 const aiRequests = [];
 let aiDelayMs = 0;
 const subscribed = new Map(); // app user id -> overrides for the RevenueCat subscription ({} = a normal paid plan)
+
+// Stand-in for Apple's signing key: tokens from /__apple/token pass the server's real signature check.
+const appleKey = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const appleToken = (claims) => {
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString("base64url"), now = Math.floor(Date.now() / 1000);
+  const head = `${enc({ alg: "RS256", kid: "qa" })}.${enc({ iss: "https://appleid.apple.com", aud: "com.erlenco.sately", iat: now, exp: now + 600, ...claims })}`;
+  return `${head}.${sign("RSA-SHA256", Buffer.from(head), appleKey.privateKey).toString("base64url")}`;
+};
 
 const send = (res, status, data, headers = {}) => {
   res.writeHead(status, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", ...headers });
@@ -142,6 +151,8 @@ export function startStubs() {
     if (url.pathname === "/emails" && req.method === "POST") { const m = await readBody(req); mail.push({ ...m, auth: req.headers.authorization || "" }); return send(res, 200, { id: `qa_mail_${mail.length}` }); }
     if (url.pathname === "/__mail/inbox") return send(res, 200, mail);
     if (url.pathname === "/__mail/reset") { mail.length = 0; return send(res, 200, { ok: true }); }
+    if (url.pathname === "/__apple/keys") return send(res, 200, { keys: [{ ...appleKey.publicKey.export({ format: "jwk" }), kid: "qa" }] });
+    if (url.pathname === "/__apple/token") return send(res, 200, { token: appleToken(await readBody(req)) });
     if (url.pathname === "/fdc/v1/foods/search") return send(res, 200, { foods: fdcSearch(url.searchParams.get("query")) });
     if (url.pathname === "/health") return send(res, 200, { ok: true });
     send(res, 404, { error: "stub: unknown route " + url.pathname });

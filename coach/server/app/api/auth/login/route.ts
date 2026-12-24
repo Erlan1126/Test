@@ -27,5 +27,5 @@ export const POST = handle(async (req) => {
   if (!ok) throw new HttpError(401, "Email or password is wrong.");
   // Old sessions of this person that have run out are no use to anyone.
   await q("delete from sessions where user_id = $1 and expires_at < now()", [u.id]);
-  return { token: await startSession(u.id), userId: u.id };
+  return { token: await startSession(u.id, u.password_hash), userId: u.id };
 });
