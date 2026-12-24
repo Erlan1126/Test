@@ -1855,7 +1855,7 @@ function dayPicker(by, goal, from) {
     box.innerHTML = `<div class="dp-h"><b aria-live="polite">${named(m)}</b><span class="nav"><button class="icon" data-m="-1" aria-label="Previous ${month ? "month" : "week"}">${ic("chevron-left", "sm")}</button><button class="icon" data-m="1" aria-label="Next ${month ? "month" : "week"}"${month && m >= thisMonth ? " disabled" : ""}>${ic("chevron-right", "sm")}</button><button class="small" id="dp-t" aria-label="Show the ${month ? "week" : "month"}">${month ? "Week" : "Month"}</button></span></div>
       ${month ? `<div class="dp-m">${letters.join("")}${"<span></span>".repeat(pad)}${Array.from({ length: n }, (_, i) => cell(addDays(first, i))).join("")}</div>`
         : `<div class="dp-w">${weeks.map((w) => `<div>${letters.map((l, i) => `<span>${l}${cell(addDays(w, i))}</span>`).join("")}</div>`).join("")}</div>`}
-      <p class="small muted dp-key"><i class="hit"></i>Goal reached<i class="some"></i>Some protein</p>`;
+      <p class="small muted dp-key"><i class="hit"></i><span>Goal reached</span><i class="some"></i><span>Some protein</span></p>`;
     const strip = box.querySelector(".dp-w");
     if (strip) {
       strip.scrollLeft = strip.querySelector(".on")?.closest(".dp-w>div").offsetLeft ?? strip.scrollWidth;
@@ -3958,30 +3958,75 @@ function weekShareData(days, g) {
   const mo = (x) => x.toLocaleDateString("en-US", { month: "short" });
   const dates = `${mo(a)} ${a.getDate()} to ${mo(a) === mo(b) ? "" : `${mo(b)} `}${b.getDate()}`;
   return { dates, hit: dots.filter(Boolean).length, strength: wk.reduce((n, d) => n + (d.strength || 0), 0), dots, change,
+    letters: dots.map((_, i) => "SMTWTFS"[new Date(`${addDays(start, i)}T12:00:00`).getDay()]),
     trend: change == null ? null : change <= -0.5 ? "down" : change >= 0.5 ? "up" : "steady" };
 }
-function drawWeekCard(w, withWeight) {
+// Row 19 (Design, Alejandro's pick of Dec 24): the app's own sky, and no "GLP-1", so sharing never tells the medicine.
+// What people must read sits between y 250 and y 1650, clear of the bars that story apps lay over a 9:16 picture.
+// The icon and the name logo are read from the page's own symbols, so they can't go stale.
+function drawWeekCard(w, withWeight, dark) {
   const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
-  const x = c.getContext("2d"), L = 96, R = 1080 - 96, F = '-apple-system, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif';
-  const white = (a) => `rgba(255,255,255,${a})`;
-  x.fillStyle = "#0B0B0F"; x.fillRect(0, 0, 1080, 1920);
+  const x = c.getContext("2d"), L = 96, R = 984, HZ = 1080, SX = 846, SY = HZ - 78, T = Math.PI * 2;
+  const UI = '-apple-system, "SF Pro Display", "Helvetica Neue", system-ui, sans-serif', SERIF = `"Fraunces", Georgia, serif`;
+  const K = dark
+    ? { sky: ["#22466A", "#1E3850", "#2A3A48"], sea: ["#1B2B3A", "#10171F"], hill: "#193550", cloud: "rgba(255,255,255,.07)", ink: "#FBF4EA", ink2: "rgba(251,244,234,.78)", glow: "255,170,90", glowA: .3,
+        card: "rgba(255,255,255,.09)", edge: "rgba(255,255,255,.2)", line: "rgba(255,255,255,.16)", off: "rgba(251,244,234,.5)", rip: "255,255,255" }
+    : { sky: ["#93C2E6", "#BBD9EC", "#DCE9EF"], sea: ["#B4CDDD", "#8DB9DA"], hill: "#85ABCB", cloud: "rgba(255,255,255,.5)", ink: "#1F1B16", ink2: "rgba(31,27,22,.8)", glow: "255,226,170", glowA: .75,
+        card: "rgba(255,255,255,.52)", edge: "rgba(255,255,255,.85)", line: "rgba(31,27,22,.14)", off: "rgba(31,27,22,.5)", rip: "255,255,255" };
+  const lin = (y0, y1, cs) => { const g = x.createLinearGradient(0, y0, 0, y1); cs.forEach((v, i) => g.addColorStop(i / (cs.length - 1), v)); return g; };
+  const sun = (cx, cy, r) => { const g = x.createRadialGradient(cx - r * .2, cy - r * .28, 0, cx, cy, r); g.addColorStop(0, "#FFF0D0"); g.addColorStop(.55, "#FFCB7E"); g.addColorStop(1, "#F7A452"); return g; };
+  const disc = (cx, cy, r, f) => { x.fillStyle = f; x.beginPath(); x.arc(cx, cy, r, 0, T); x.fill(); };
+  const text = (s, tx, ty, font, f, max) => { x.font = font; x.fillStyle = f; x.fillText(s, tx, ty, max); };
   x.textBaseline = "alphabetic"; x.textAlign = "left";
-  x.lineWidth = 8; x.strokeStyle = white(0.6); x.beginPath(); x.arc(L + 20, 150, 18, -Math.PI / 2, Math.PI * 1.06); x.stroke();
-  x.fillStyle = white(0.6); x.font = `600 44px ${F}`; x.fillText(`${BRAND}`, L + 58, 166);
-  x.font = `400 40px ${F}`; x.fillText(w.dates, L, 268);
-  const stats = [[`${w.hit}/7`, "protein days"], [String(w.strength), `strength session${w.strength === 1 ? "" : "s"}`]];
+
+  // the app's sky: gradient, glow, clouds, far headland, sun
+  x.fillStyle = lin(0, HZ, K.sky); x.fillRect(0, 0, 1080, HZ);
+  const gl = x.createRadialGradient(SX, SY, 0, SX, SY, 460); gl.addColorStop(0, `rgba(${K.glow},${K.glowA})`); gl.addColorStop(.42, `rgba(${K.glow},${K.glowA * .3})`); gl.addColorStop(1, `rgba(${K.glow},0)`);
+  x.fillStyle = gl; x.fillRect(0, 0, 1080, HZ);
+  for (const [cx, cy, s] of [[900, 610, 1.25], [560, 985, .95], [60, 140, 1.3]]) { x.fillStyle = K.cloud; x.beginPath();
+    for (const [dx, dy, rx, ry] of [[0, 0, 138, 27], [66, -18, 84, 32], [-54, -15, 60, 24]]) { x.moveTo(cx + (dx + rx) * s, cy + dy * s); x.ellipse(cx + dx * s, cy + dy * s, rx * s, ry * s, 0, 0, T); } x.fill(); }
+  disc(SX, SY, 62, sun(SX, SY, 62));
+  x.fillStyle = K.hill; x.beginPath(); x.moveTo(0, HZ - 24); x.bezierCurveTo(76, HZ - 56, 162, HZ - 74, 254, HZ - 52); x.bezierCurveTo(330, HZ - 34, 405, HZ - 10, 530, HZ); x.lineTo(0, HZ); x.fill();
+  // the sea, the sun's path on it, a few ripples
+  x.fillStyle = lin(HZ, 1920, K.sea); x.fillRect(0, HZ, 1080, 1920 - HZ);
+  const N = 11; for (let i = 0; i < N; i++) { const y = HZ + 4 + i * 24, half = 40 + i * 7, g = x.createLinearGradient(SX - half * 1.8, 0, SX + half * 1.8, 0), a = (dark ? .2 : .42) * (1 - i / N);
+    g.addColorStop(0, `rgba(${K.glow},0)`); g.addColorStop(.5, `rgba(${K.glow},${a})`); g.addColorStop(1, `rgba(${K.glow},0)`); x.fillStyle = g; x.fillRect(SX - half * 1.8, y - 4, half * 3.6, 24); }
+  x.lineCap = "round";
+  for (const [rx, ry, rw] of [[150, 1112, 90], [420, 1128, 130], [640, 1108, 70], [90, 1690, 170], [560, 1722, 220], [250, 1786, 260], [700, 1840, 200]]) { const g = x.createLinearGradient(rx, 0, rx + rw, 0);
+    g.addColorStop(0, `rgba(${K.rip},0)`); g.addColorStop(.5, `rgba(${K.rip},${dark ? .16 : .5})`); g.addColorStop(1, `rgba(${K.rip},0)`); x.strokeStyle = g; x.lineWidth = 3; x.beginPath(); x.moveTo(rx, ry); x.quadraticCurveTo(rx + rw / 2, ry - 3, rx + rw, ry); x.stroke(); }
+
+  // the icon and the name logo, from the page's own symbols
+  const box = (px, py, pw, ph, r) => { x.beginPath(); x.moveTo(px + r, py); x.arcTo(px + pw, py, px + pw, py + ph, r); x.arcTo(px + pw, py + ph, px, py + ph, r); x.arcTo(px, py + ph, px, py, r); x.arcTo(px, py, px + pw, py, r); x.closePath(); }; // roundRect needs iOS 16
+  const S = 116, TY = 256;
+  x.save(); box(L, TY, S, S, S * .2237); x.clip(); x.translate(L, TY); x.scale(S / 1024, S / 1024);
+  x.fillStyle = lin(0, 1024, dark ? ["#1E1630", "#8A4A5C", "#C46A4C"] : ["#3E2A5C", "#A75277", "#F08F62"]); x.fillRect(0, 0, 1024, 1024); x.translate(28, -28);
+  document.querySelectorAll("#i-mark path").forEach((p) => { const deg = +(p.getAttribute("transform")?.match(/rotate\((-?[\d.]+)/)?.[1] || 0);
+    x.save(); x.translate(150, 874); x.rotate(deg * Math.PI / 180); x.translate(-150, -874); x.fillStyle = p.getAttribute("fill"); x.fill(new Path2D(p.getAttribute("d"))); x.restore(); });
+  x.restore();
+  const wm = document.querySelector("#i-wordmark"), k = 400 / 11813;
+  x.save(); x.translate(L + S + 30 - 54 * k, TY + 57); x.scale(k, k); x.fillStyle = K.ink; x.fill(new Path2D(wm.querySelector("path").getAttribute("d"))); disc(11693, -175, 175, "#F2A65A"); x.restore();
+  text(w.dates, L + S + 30, TY + 110, `500 36px ${UI}`, K.ink2);
+
+  // the one big number
+  text(`${w.hit} of 7`, L - 8, 712, `560 250px ${SERIF}`, K.ink, R - L);
+  text(`protein ${w.hit === 1 ? "day" : "days"} this week`, L, 800, `500 52px ${UI}`, K.ink);
+
+  // the week on glass: a sun for every day the goal was reached
+  const more = []; if (w.strength > 0) more.push([String(w.strength), `strength session${w.strength === 1 ? "" : "s"}`]);
   // Weight direction only when the person turns it on: never a hidden hint, never an arrow that reads as good news.
-  if (withWeight && w.change != null) stats.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${Math.abs(W(w.change))} ${WU()}`, "weight this week"]);
-  const gap = stats.length > 3 ? 270 : 330;
-  stats.forEach(([v, l], i) => {
-    const y = 560 + i * gap; let px = 168;
-    do { x.font = `600 ${px}px ${F}`; px -= 8; } while (x.measureText(v).width > R - L && px > 72);
-    x.fillStyle = "#FFFFFF"; x.fillText(v, L, y);
-    x.fillStyle = white(0.6); x.font = `400 40px ${F}`; x.fillText(l, L, y + 70);
-  });
-  w.dots.forEach((on, i) => { x.fillStyle = on ? "#F2A65A" : white(0.2); x.beginPath(); x.arc(L + 28 + i * 124, 1640, 28, 0, Math.PI * 2); x.fill(); });
+  if (withWeight && w.change != null) more.push([`${w.change < 0 ? "−" : w.change > 0 ? "+" : ""}${W(Math.abs(w.change))} ${WU()}`, "weight this week"]);
+  const top = 1170, h = more.length ? 404 : 216, step = (R - L - 96) / 7;
+  x.save(); x.shadowColor = dark ? "rgba(0,0,0,.3)" : "rgba(30,55,95,.16)"; x.shadowBlur = 50; x.shadowOffsetY = 18; box(L, top, R - L, h, 56); x.fillStyle = dark ? "#22313F" : "#D6E4EE"; x.fill(); x.restore();
+  box(L, top, R - L, h, 56); x.fillStyle = K.card; x.fill(); x.strokeStyle = K.edge; x.lineWidth = 2; x.stroke();
+  w.dots.forEach((on, i) => { const cx = L + 48 + step * (i + .5), cy = top + 134;
+    x.textAlign = "center"; text(w.letters[i], cx, top + 66, `600 32px ${UI}`, K.ink2);
+    if (on) disc(cx, cy, 32, sun(cx, cy, 32)); else { x.strokeStyle = K.off; x.lineWidth = 4; x.beginPath(); x.arc(cx, cy, 29, 0, T); x.stroke(); } });
+  x.textAlign = "left";
+  if (more.length) { x.fillStyle = K.line; x.fillRect(L + 48, top + 208, R - L - 96, 2);
+    more.forEach(([v, l], i) => { const tx = L + 48 + i * (R - L - 48) / 2; text(v, tx, top + 302, `560 76px ${SERIF}`, K.ink, 380); text(l, tx, top + 352, `500 34px ${UI}`, K.ink2, 380); }); }
+
   // Story shares drop any text, so the words on the image are what people can follow (Growth, 1.0.1).
-  x.fillStyle = white(0.5); x.font = `400 36px ${F}`; x.fillText(`${BRAND} · GLP-1 AI meal coach on ${ANDROID ? "Google Play" : "the App Store"}`, L, 1800, R - L);
+  text(`${BRAND} · AI meal coach on ${ANDROID ? "Google Play" : "the App Store"}`, L, 1640, `500 34px ${UI}`, dark ? K.ink2 : K.ink, R - L);
   return c.toDataURL("image/png");
 }
 function shareWeek(days, g) {
@@ -3991,8 +4036,9 @@ function shareWeek(days, g) {
     ${w.change != null ? `<label class="toggle"><span>Show weight change<small>Never your weight itself</small></span><input type="checkbox" id="sw-weight"><i></i></label>` : ""}
     <div class="actions"><button class="big" id="sw-share">${ic("share", "sm")}Share</button></div>`, "Cancel");
   panel.classList.add("share-week");
-  const img = panel.querySelector(".preview"), draw = () => { img.src = drawWeekCard(w, withWeight); };
+  const img = panel.querySelector(".preview"), draw = () => { img.src = drawWeekCard(w, withWeight, matchMedia("(prefers-color-scheme:dark)").matches); };
   draw();
+  document.fonts?.load?.('560 250px "Fraunces"').then(() => img.isConnected && draw(), () => {}); // once more with the real letters
   panel.querySelector("#sw-weight")?.addEventListener("change", (e) => { withWeight = e.target.checked; select(); draw(); });
   panel.querySelector("#sw-share").onclick = guard(async () => {
     const data = img.src, name = `${FILE_NAME}-week-${localDay()}.png`;

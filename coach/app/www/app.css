@@ -2699,6 +2699,9 @@ html[data-big-type] .dp-h b{flex:1 0 100%;overflow-wrap:anywhere}
 .dp-card i.some,.dp-card .some>i{box-shadow:inset 0 0 0 1.5px var(--accent)}
 .dp-key{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 2px}
 .dp-key i.some{margin-left:12px}
+.dp-key i{flex:none}
+html[data-big-type] .dp-key{display:grid;grid-template-columns:auto 1fr;justify-content:start;text-align:left;padding:0 8px} /* one line of the key each, so no word breaks */
+html[data-big-type] .dp-key i.some{margin-left:0}
 @keyframes dpin{from{transform:scale(.94) translateY(-6px)}}
 @media (prefers-color-scheme:dark){.dp-back{background:rgba(0,0,0,.16)}
   .dp-card{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.03) 45%),rgba(24,36,54,.52);box-shadow:inset 0 1px 0 rgba(255,255,255,.26),inset 0 0 0 .5px rgba(255,255,255,.14),0 14px 44px rgba(0,0,0,.42)}
@@ -2707,6 +2710,7 @@ html[data-big-type] .dp-h b{flex:1 0 100%;overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){.dp-card{animation:none}}
 html.android .dp-card{background:var(--surface)}
 html.android .dp-card::before{content:none}
+html.android .dp-card :is(button.icon,button.small){background-color:var(--fill)!important;box-shadow:none} /* white on a white card was no button at all */
 /* Food tiles: Quick add on Today and Eat again in Log a meal are the same card. */
 .easy .scroller button{width:148px}
 .easy.again{margin:0 0 var(--s4)}

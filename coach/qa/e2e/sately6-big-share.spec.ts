@@ -17,4 +17,5 @@ for (const unit of ["lb", "kg"]) test(`the shared picture shows a real weight ch
   await page.evaluate(() => { (window as any).__words = []; });
   await UI.sheet(page).getByRole("checkbox").or(UI.sheet(page).getByRole("switch")).first().check({ force: true });
   await expect.poll(words).toMatch(new RegExp(`\\d[\\d.]* ?${unit}\\b`)); expect(await words()).not.toMatch(/NaN|undefined|null|Infinity/);
+  expect(await words(), "sharing never tells the medicine (his pick, Dec 24)").not.toMatch(/GLP|Wegovy|Zepbound|Ozempic|Mounjaro/i);
 });
