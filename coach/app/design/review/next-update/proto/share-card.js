@@ -1,4 +1,4 @@
-// Design (Dec 24 2026), next big update, item 19: "Share my week" picture. DRAFT, not in the app until Alejandro approves it.
+// Design (Dec 24 2026), next big update, item 19: "Share my week" picture. Look APPROVED by Alejandro Dec 24 2026, without "GLP-1" in the bottom line, so sharing never reveals the medicine. Not in the app yet.
 // Replaces drawWeekCard(w, withWeight) in app.js. Call it as drawWeekCard(w, withWeight, matchMedia("(prefers-color-scheme:dark)").matches)
 // and draw once more after document.fonts.load('560 250px "Fraunces"').
 // w needs one new field from weekShareData: letters, the seven weekday letters, oldest first.
@@ -66,6 +66,6 @@ function drawWeekCard(w, withWeight, dark) {
     more.forEach(([v, l], i) => { const tx = L + 48 + i * (R - L - 48) / 2; text(v, tx, top + 302, `560 76px ${SERIF}`, K.ink, 380); text(l, tx, top + 352, `500 34px ${UI}`, K.ink2, 380); }); }
 
   // Story shares drop any text, so the words on the image are what people can follow (Growth, 1.0.1).
-  text(`${BRAND} · GLP-1 AI meal coach on ${ANDROID ? "Google Play" : "the App Store"}`, L, 1640, `500 34px ${UI}`, dark ? K.ink2 : K.ink, R - L);
+  text(`${BRAND} · AI meal coach on ${ANDROID ? "Google Play" : "the App Store"}`, L, 1640, `500 34px ${UI}`, dark ? K.ink2 : K.ink, R - L);
   return c.toDataURL("image/png");
 }
