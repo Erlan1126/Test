@@ -1,0 +1,32 @@
+// Drawing for the UI review: account, Pro and Today, now or new (TOP=1). Not a gate test.
+import { test, expect, openPro } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+const D = process.env.QA_SHOT_DIR!, T = process.env.TOP ? "new" : "now", W = "../app/www/";
+for (const c of ["light", "dark"] as const) test(`top three ${T} ${c}`, async ({ app: page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 393, height: 852 }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
+  await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } }));
+  await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(process.env.QA_CSS!, "utf8") }));
+  if (T === "new") {
+    const swap = (s: string, a: string, b: string) => { if (s.split(a).length !== 2) throw new Error("not found once: " + a); return s.replace(a, () => b); };
+    await page.route(/\/scene\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: swap(fs.readFileSync(W + "scene.js", "utf8"), 'querySelector("#screen form#s, ', 'querySelector("#screen form#s, #screen form#f, ') }));
+    let a = fs.readFileSync(W + "app.js", "utf8");
+    a = swap(a, "    ${winCard}\n", ""); a = swap(a, "${meetCard}<div class=\"sec-head\"><h2>Meals", "<div class=\"sec-head\"><h2>Meals"); a = swap(a, "    ${quickCard}\n", "    ${quickCard}\n    ${meetCard}${winCard}\n");
+    a = swap(a, "unless you cancel by ${esc(cancelBy)}.", "unless you cancel by ${esc(cancelBy).replace(\" \", \"\\u00a0\")}."); a = swap(a, "<span>Renews automatically. Cancel by ${esc(cancelBy)} and you pay nothing.</span>", "<br>Renews automatically.<br>Cancel by ${esc(cancelBy)} and you pay nothing.");
+    await page.route(/\/app\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: a }));
+  }
+  const s = async (n: string) => { await page.waitForTimeout(900); await page.screenshot({ path: `${D}/${T}-${c}-${n}.png` }); };
+  await page.goto("/"); await UI.haveAccount(page).click(); await s("signin"); await page.reload();
+  await UI.getStarted(page).click(); await s("signup");
+  await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(`top-${T}-${c}-${Date.now()}@example.com`); await UI.passwordField(page).fill("correct horse 9"); await UI.createAccount(page).click();
+  await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click();
+  await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click();
+  await UI.confirmProtein(page).click(); await UI.remindersOn(page).click(); await page.waitForTimeout(800);
+  await openPro(page); await s("pro");
+  await page.evaluate(() => { const p = document.querySelector("#sheet .panel")!; p.scrollTop = 190; }); await s("pro-mid");
+  await page.evaluate(() => { const p = document.querySelector("#sheet .panel")!; p.scrollTop = 9e3; }); await s("pro-end");
+  await page.locator("#pw-free").click(); await page.waitForTimeout(500); await page.reload(); await expect(page.locator("#meals")).toBeVisible(); await s("today");
+  const y = await page.evaluate(() => Math.round(document.getElementById("meals")!.getBoundingClientRect().top + scrollY)); console.log(`MEALS ${T} ${c} starts at ${y}`);
+  await page.evaluate(() => scrollTo(0, 520)); await s("today-2");
+});
