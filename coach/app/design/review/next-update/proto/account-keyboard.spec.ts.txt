@@ -1,0 +1,53 @@
+// Drawing for row 23: name, email and password. The server is played by this file. Not a gate test.
+import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
+import fs from "node:fs";
+const D = process.env.QA_SHOT_DIR!, NOW = !!process.env.NOW, W = "../app/www/";
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+if (process.env.ANDROID) test.use({ qa: { platform: "android" } } as any);
+const [w, h] = (process.env.SIZE || "393x852").split("x").map(Number);
+for (const c of ["light", "dark"] as const) test(`row 23 keyboard ${c}`, async ({ app: page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: w, height: h }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-12-24T14:12:00-05:00"));
+  await page.route(/\/api\/settings/, (r) => r.fulfill({ json: {}, headers: cors }));
+  await page.route(/\/app\.css/, (r) => r.fulfill({ contentType: "text/css", body: fs.readFileSync(process.env.QA_CSS!, "utf8") + (process.env.BIG ? "html{font-size:28px!important}" : "") }));
+  let who: any = { name: "Maria", email: "maria@example.com", signIn: { password: true, email: true } };
+  await page.route(/\/api\/me(\?|$)/, async (r) => { if (r.request().method() !== "GET") return r.continue(); const res = await r.fetch(), b = await res.json(); Object.assign(b.me || b, who); await r.fulfill({ response: res, json: b }); });
+  let ans: any = {}; // what the pretend server says next
+  await page.route(/\/api\/account\/.+/, async (r) => { if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: cors }); if (ans.offline) return r.abort("internetdisconnected"); if (ans.wait) await new Promise((x) => setTimeout(x, ans.wait)); if (ans.then) who = { ...who, ...ans.then }; await r.fulfill({ status: ans.status || 200, json: ans.json || { ok: true }, headers: cors }); });
+  if (!NOW) {
+    let a = fs.readFileSync(W + "app.js", "utf8"); const i = a.indexOf("function accountSheet() {"), j = a.indexOf("function helpSheet() {"); if (i < 0 || j < i) throw new Error("accountSheet not found");
+    a = a.slice(0, i) + fs.readFileSync(process.env.QA_JS!, "utf8") + a.slice(j) + "\nwindow.__kb=(k)=>{nativeKb=k;kbNative=!!k;fitKb();fitCoachKb()};";
+    await page.route(/\/app\.js/, (r) => r.fulfill({ contentType: "text/javascript", body: a }));
+  }
+  const T = NOW ? "now" : "new", P = page.locator("#sheet .panel");
+  const KB = +(process.env.KB || 260), bad: string[] = [];
+  // Raise the app's own keyboard path (nativeKb, fitKb), draw a grey block where the keys are, and measure what is left.
+  const s = async (n: string, f: string) => {
+    await page.locator(f).focus(); await page.evaluate((k) => (window as any).__kb(k), KB);
+    await page.evaluate((k) => { let d = document.getElementById("qakb"); if (!d) { d = document.createElement("div"); d.id = "qakb"; document.body.append(d); } d.textContent = "keyboard"; d.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${k}px;background:#9aa0a8;color:#222;z-index:99999;display:grid;place-items:center;pointer-events:none`; }, KB);
+    await page.waitForTimeout(900);
+    const m = await page.evaluate((k) => { const p = document.querySelector("#sheet .panel")!, room = innerHeight - k, r = (e: any) => e && e.getBoundingClientRect(), b = r([...p.querySelectorAll("form button.big")].find((x: any) => x.offsetHeight)), e: any = p.querySelector(".err"), er = e?.textContent ? r(e) : null, a = r(document.activeElement), t = r(p).top; return { room, btn: Math.round(b.bottom), err: er && [Math.round(er.top), Math.round(er.bottom)], field: [Math.round(a.top), Math.round(a.bottom)], top: Math.round(t), hidden: p.scrollHeight - p.clientHeight, ok: b.bottom <= room && a.top >= t && (!er || (er.top >= t && er.bottom <= room)) }; }, KB);
+    console.log(m.ok ? "ok " : "BAD", c, n, JSON.stringify(m)); if (!m.ok) bad.push(n);
+    await page.screenshot({ path: `${D}/kb-${c}-${n}.png` }); };
+  const down = () => page.evaluate(() => { (window as any).__kb(0); document.getElementById("qakb")?.remove(); });
+  const x = async () => { await page.locator("#sheet [data-close]").first().click(); await page.waitForTimeout(500); };
+  const open = async () => { await page.locator("#tabs").getByText("You", { exact: true }).click(); await page.waitForTimeout(500); await page.locator("#acct").click(); await page.waitForTimeout(500); };
+  await signUpAndSetup(page); await dismissPaywall(page); await page.reload(); await expect(page.locator("#meals")).toBeVisible();
+  const mailTo = "mari.lopez@example.com", wrong = { status: 403, json: { code: "wrong_password", error: "That password is wrong." } };
+  const send = async () => { await page.locator("#sheet .panel form button.big").first().evaluate((b: any) => b.click()); await page.waitForTimeout(400); };
+  await open(); await page.locator("#c-name").click(); await s("name", "#c-n"); ans = { offline: true }; await send(); await s("name-error", "#c-n"); await down(); await x();
+  await open(); await page.locator("#c-mail").click(); await s("email", "#c-new"); await page.locator("#c-new").fill(mailTo); await page.locator("#c-now").fill("wrong-one"); await s("email-2", "#c-now");
+  ans = { status: 400, json: { code: "same_email", error: "That's already your email." } }; await send(); await s("email-same", "#c-new");
+  ans = wrong; await send(); await s("email-wrong", "#c-now"); ans = { offline: true }; await send(); await s("email-offline", "#c-now");
+  ans = {}; await send(); await expect(page.locator("#c-code")).toBeVisible(); await s("code", "#c-code"); await page.locator("#c-code").fill("482913");
+  ans = { status: 400, json: { code: "code_invalid", error: "That code is wrong or too old. Check the newest email, or send a new code." } }; await send(); await s("code-wrong", "#c-code"); await down(); await x();
+  await open(); await page.locator("#c-pass").click(); await s("password", "#c-pw"); await page.locator("#c-now").fill("wrong-one"); await page.locator("#c-pw").fill("new-password-1"); ans = wrong; await send(); await s("password-wrong", "#c-now");
+  await page.locator("#c-pw").fill("short"); await send(); await s("password-short", "#c-pw"); await down(); await x();
+  for (const [n, signIn] of [["apple", { apple: true, password: false, email: true }], ["unsure", { apple: true, password: null, email: true }]] as any[]) {
+    who = { name: "Maria", email: "maria@example.com", signIn }; await page.reload(); await expect(page.locator("#meals")).toBeVisible(); await open(); await page.locator("#c-mail").click(); await s(`${n}-email`, "#c-new"); await down(); await x();
+    if (n !== "apple") continue; ans = {}; await open(); await page.locator("#c-pass").click(); await send(); await expect(page.locator("#c-code")).toBeVisible(); await s("apple-code", "#c-pw");
+    await page.locator("#c-code").fill("482913"); await page.locator("#c-pw").fill("new-password-1"); ans = { status: 400, json: { code: "code_invalid", error: "That code is wrong or too old. Check the newest email, or send a new code." } }; await send(); await s("apple-code-wrong", "#c-code"); await down(); await x();
+  }
+  expect(bad, "button or message under the keyboard").toEqual([]);
+});

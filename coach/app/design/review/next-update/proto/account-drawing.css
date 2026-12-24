@@ -8,3 +8,14 @@
 #c-again:disabled{opacity:1;color:var(--ink-2);font-weight:400;font-variant-numeric:tabular-nums}
 .panel:has(.acct-you) h1+p{margin-bottom:12px}
 @media (prefers-color-scheme:light){.panel form .err{color:#B00012}}
+/* Keyboard up: the title moves up beside the X and the sentence steps aside, so the button and any red message stay in view. */
+html:is([data-kb],.kb-sheet) .panel:has(.acct-f) .lede{display:none}
+html:is([data-kb],.kb-sheet):not([data-big-type]) .panel:has(.acct-f) h1{margin:-60px 0 14px 52px;min-height:44px;display:flex;align-items:center;font-size:22px;line-height:1.1;position:relative;z-index:4}
+html:is([data-kb],.kb-sheet) .acct-f label{margin-top:8px}
+html:is([data-kb],.kb-sheet) .acct-f button.big{margin-top:12px}
+@media (max-height:480px){ /* Android shrinks the page itself */
+html .panel:has(.acct-f) .lede{display:none}
+html:not([data-big-type]) .panel:has(.acct-f) h1{margin:-60px 0 14px 52px;min-height:44px;display:flex;align-items:center;font-size:22px;line-height:1.1;position:relative;z-index:4}
+html .acct-f label{margin-top:8px}
+html .acct-f button.big{margin-top:12px}
+}
