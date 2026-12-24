@@ -1,4 +1,4 @@
-// Sately 6.9 Free vs Pro (spec 18, his approval Dec 13). The gate's server runs with PRO_PLAN=1, the shipping setting.
+// Goodserving 6.9 Free vs Pro (spec 18, his approval Dec 13). The gate's server runs with PRO_PLAN=1, the shipping setting.
 // Free keeps tracking, export, safety and foods to avoid; Pro adds the full Monday note, saved likes and notes.
 import { test } from "node:test";
 import assert from "node:assert/strict";

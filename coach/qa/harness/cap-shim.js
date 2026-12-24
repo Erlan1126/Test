@@ -1,4 +1,4 @@
-// Pretends to be the iPhone: a fake Capacitor with every native plugin Sately uses, so the gate drives
+// Pretends to be the iPhone: a fake Capacitor with every native plugin Goodserving uses, so the gate drives
 // the same code paths as the real app (camera, barcode, App Store, Health, files, reminders).
 // Tests steer it through window.__qa (set before the app loads with page.addInitScript) and read
 // back what the app asked for from window.__qa.calls.
@@ -150,7 +150,7 @@
       },
     },
     App: { async addListener() { return { remove() {} }; }, async getInfo() { return { version: "qa", build: "qa" }; } },
-    // Dictation (Sately 6.6, @capacitor-community/speech-recognition): qa.speech = "denied" | words to dictate.
+    // Dictation (Goodserving 6.6, @capacitor-community/speech-recognition): qa.speech = "denied" | words to dictate.
     SpeechRecognition: (() => { const ls = {}; return {
       async requestPermissions() { log("SpeechRecognition", "requestPermissions"); return { speechRecognition: qa.speech === "denied" ? "denied" : "granted" }; },
       async checkPermissions() { return { speechRecognition: qa.speech === "denied" ? "denied" : "granted" }; },
@@ -168,7 +168,7 @@
         if (v === "error") throw new Error("qa apple failure");
         return { response: v }; },
     },
-    // Home Screen widget bridge (Sately 6.3): records what the app hands the widget.
+    // Home Screen widget bridge (Goodserving 6.3): records what the app hands the widget.
     SatelyWidget: {
       async update(a) { log("SatelyWidget", "update", a); qa.widget = a?.snapshot ?? null; return {}; },
       async clear() { log("SatelyWidget", "clear", {}); qa.widget = null; return {}; },

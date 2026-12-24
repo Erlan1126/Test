@@ -180,7 +180,7 @@ test("App Review account: two believable weeks that pass the same checks as real
   assert.ok(w.length >= 4 && w[0] > w[w.length - 1], "weight trends gently down");
 });
 
-test("App Review setup: only a short-lived ASC token that Apple accepts for the Sately app", async () => {
+test("App Review setup: only a short-lived ASC token that Apple accepts for the Goodserving app", async () => {
   const { holdsAscKey, looksLikeAscToken, readJwt } = await import("../lib/asc.ts");
   const now = Date.parse("2026-12-13T12:00:00Z");
   const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");

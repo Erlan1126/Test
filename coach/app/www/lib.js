@@ -1,6 +1,6 @@
 // Pure helpers shared by the screens. No DOM or plugins here, so node can test them.
 import { TZ_COORDS } from "./tzcoords.js";
-const BRAND = globalThis.APP_CONFIG?.brand || "Sately"; // from config.js; the fallback is for node tests (scripts/rename.mjs keeps it right)
+const BRAND = globalThis.APP_CONFIG?.brand || "Goodserving"; // from config.js; the fallback is for node tests (scripts/rename.mjs keeps it right)
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 /** The phone's local date as YYYY-MM-DD (not UTC: a late dinner still counts for today). */
@@ -137,7 +137,7 @@ export function doctorReportLines(r) {
 
 // ---------- the shot week ----------
 
-/** Injection sites in the order Sately suggests rotating them. */
+/** Injection sites in the order Goodserving suggests rotating them. */
 export const SITES = ["Left belly", "Right belly", "Left thigh", "Right thigh", "Left arm", "Right arm"];
 
 /** A shot log's label is "dose · site" (either part may be missing). */
@@ -356,7 +356,7 @@ export function parseMg(text = "") {
 /**
  * The dose steps from the logged shots, oldest first: each time the milligrams change a new step starts
  * ("2.5 mg from Oct 1, 4 shots"). Shots without a milligram number are left out. Only records what was logged:
- * Sately never suggests a dose.
+ * Goodserving never suggests a dose.
  */
 export function doseSteps(shots = []) {
   const known = shots.filter((s) => s && s.label !== "pill" && /^\d{4}-\d{2}-\d{2}$/.test(s.day || ""))
@@ -387,7 +387,7 @@ export function doseStepUp(shots = []) {
  *  - after (ids 7, 8): noon on days 2 and 3 after a shot, for the first 4 weeks on a stepped-up dose, when the
  *    stomach effects are most common (FDA labels for semaglutide and tirzepatide: mostly during dose escalation).
  *  - month (id 9): 9 AM four weeks after the first shot on the stepped-up dose.
- * Sately never changes or suggests a dose: every date here comes from shots the person logged.
+ * Goodserving never changes or suggests a dose: every date here comes from shots the person logged.
  */
 export function shotNudges({ shots = [], schedule, reminders = {}, today = localDay(), hourNow = new Date().getHours() } = {}) {
   const real = shots.filter((s) => s && s.label !== "pill" && /^\d{4}-\d{2}-\d{2}$/.test(s.day || "")).sort((a, b) => b.day.localeCompare(a.day));
@@ -581,8 +581,8 @@ export function mergeDays(days, items) {
 export const STRENGTH_WORKOUTS = new Set(["traditionalStrengthTraining", "functionalStrengthTraining", "strengthTraining", "weightlifting", "calisthenics"]);
 
 /**
- * What to bring in from Apple Health: the last weight of each day Sately has no weight for, and one
- * strength session per day Sately has none for. Skips Sately's own writes and anything already imported.
+ * What to bring in from Apple Health: the last weight of each day Goodserving has no weight for, and one
+ * strength session per day Goodserving has none for. Skips Goodserving's own writes and anything already imported.
  */
 export function healthImports({ samples = [], workouts = [], weightDays = [], strengthDays = [], seen = [], own = "com.erlenco.sately" }) {
   const haveW = new Set(weightDays), haveS = new Set(strengthDays), done = new Set(seen);
@@ -875,7 +875,7 @@ export function textPdf(title, body, opts = {}) {
   return out;
 }
 
-// ---------- Sately 5: the one focus on Today, the shot-week check-in, gentle mode ----------
+// ---------- Goodserving 5: the one focus on Today, the shot-week check-in, gentle mode ----------
 /** Easy protein, gentle picks first (cool, soft, small) for queasy or rough days. */
 const GENTLE = ["Protein shake", "Greek yogurt cup", "Cottage cheese, ½ cup", "Bone broth, 1 cup", "2 boiled eggs"];
 export const gentleFirst = (list) => [...list].sort((a, b) => (GENTLE.includes(b.name) ? 1 : 0) - (GENTLE.includes(a.name) ? 1 : 0) || GENTLE.indexOf(a.name) - GENTLE.indexOf(b.name));
@@ -995,7 +995,7 @@ export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen 
   return { tod, sunX, sunY, greet, line };
 }
 
-// ---- Sately 6.6: honest logging (spec 16 §4) ----
+// ---- Goodserving 6.6: honest logging (spec 16 §4) ----
 export const PORTIONS = [[0.5, "½"], [1, "1"], [1.5, "1½"], [2, "2"]];
 /** One food at a portion multiple: numbers scaled and rounded, name prefixed when it isn't one portion. */
 export function portionOf(f, mult = 1) {
@@ -1047,7 +1047,7 @@ export function tagFood(x) {
   return s.charAt(0).toLowerCase() + s.slice(1);
 }
 
-// ---- Sately 6.7: motion craft (spec 17) ----
+// ---- Goodserving 6.7: motion craft (spec 17) ----
 /** The confirmation toast after a quick log: food name, middle dot, amount. No portion prefix, no full stop. */
 export function loggedLine(name, protein) {
   const n = String(name || "").replace(/^[½¼¾\d.]+\s*×\s*/, "").trim() || "Meal";

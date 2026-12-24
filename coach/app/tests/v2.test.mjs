@@ -121,7 +121,7 @@ test("apple health imports fill gaps only", () => {
   const r = healthImports({
     samples: [
       { value: 90, startDate: at("2026-12-08", 7) }, { value: 89.5, startDate: at("2026-12-08", 20) }, // latest of the day wins
-      { value: 91, startDate: at("2026-12-09", 7) },                                                   // Sately already has it
+      { value: 91, startDate: at("2026-12-09", 7) },                                                   // Goodserving already has it
       { value: 88, startDate: at("2026-12-10", 7), sourceId: "com.erlenco.sately" },                   // our own write
       { value: 87, startDate: at("2026-12-07", 7) },                                                   // imported before
     ],
@@ -217,7 +217,7 @@ test("yearly saving vs twelve months", () => {
 
 test("doctor summary PDF is a valid multi-page text PDF", () => {
   const body = Array.from({ length: 120 }, (_, i) => `Line ${i + 1}: protein (avg) 98 g – water 64 oz → fine`).join("\n");
-  const pdf = textPdf("GLP-1 summary", body, { footer: "Made with Sately" });
+  const pdf = textPdf("GLP-1 summary", body, { footer: "Made with Goodserving" });
   assert.ok(pdf.startsWith("%PDF-1.4"));
   assert.ok(pdf.trimEnd().endsWith("%%EOF"));
   assert.match(pdf, /\/Count 3 /);

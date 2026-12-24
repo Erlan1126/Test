@@ -2,12 +2,12 @@
 // public Apple API key (safe to ship in the app). Empty rcKey = no paywall (testing builds).
 window.APP_CONFIG = {
   // The product name. To change it everywhere, run: node scripts/rename.mjs "New name"
-  brand: "Sately",
+  brand: "Goodserving",
   // Crash reports (Platform, Dec 17): Sentry project sately-app. A DSN is a public client key.
   sentryDsn: "https://e11c192f32cc2c522a8dbd7ba1f3d624@o4512614306807808.ingest.us.sentry.io/4512614316572672",
   api: "https://sately.vercel.app/api",
   rcKey: "appl_ynHDTeonFUBdZBKlFFxNuZvutSR",
-  rcKeyAndroid: "goog_EauSKgiIbkWxGmsHGQmwSqkLmQn", // RevenueCat's public Google key (app "Sately Android"), safe to ship
+  rcKeyAndroid: "goog_EauSKgiIbkWxGmsHGQmwSqkLmQn", // RevenueCat's public Google key, safe to ship
   site: "https://sately.vercel.app",
   share: "https://sately.app/?src=share", // the link in "Share my week"
   // 1.1.0 prices (his pick, Dec 21). The paywall always shows the store's own price; these keep our texts honest.

@@ -1,4 +1,4 @@
-// Sately 6.6 (spec 16): the Coach tab. Chat with the AI coach, log a meal by telling it, honest states when it
+// Goodserving 6.6 (spec 16): the Coach tab. Chat with the AI coach, log a meal by telling it, honest states when it
 // can't answer (limit, offline, error, a server without /api/coach), and dictation that never sends on its own.
 import { test, expect, signUpAndSetup, dismissPaywall, aiRequests } from "./fixtures";
 import { makePro } from "./fixtures";

@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Sately</string>
+	<string>Goodserving</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,17 +29,17 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo of a meal so Sately can estimate its protein, fiber and calories, or a progress photo that stays on this phone.</string>
+	<string>Take a photo of a meal so Goodserving can estimate its protein, fiber and calories, or a progress photo that stays on this phone.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Sately reads your weight, steps and workouts from Apple Health so your trend, activity and muscle check-ins fill in on their own.</string>
+	<string>Goodserving reads your weight, steps and workouts from Apple Health so your trend, activity and muscle check-ins fill in on their own.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Sately saves the weight you log to Apple Health so it stays in one place.</string>
+	<string>Goodserving saves the weight you log to Apple Health so it stays in one place.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Talk to your Sately coach: your words are turned into text you can check before sending.</string>
+	<string>Talk to your Goodserving coach: your words are turned into text you can check before sending.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Sately turns what you say to your coach into text in the message box, so you can check it before sending.</string>
+	<string>Goodserving turns what you say to your coach into text in the message box, so you can check it before sending.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose a meal photo for Sately to estimate, a progress photo that stays on this phone, or a screenshot to attach to feedback.</string>
+	<string>Choose a meal photo for Goodserving to estimate, a progress photo that stays on this phone, or a screenshot to attach to feedback.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

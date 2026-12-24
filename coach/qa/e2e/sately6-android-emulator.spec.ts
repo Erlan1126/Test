@@ -71,7 +71,7 @@ test.describe("Android emulator findings", () => {
     expect(prog.seeThrough).toEqual([]);
   });
 
-  test("camera denied on Scan a barcode goes straight to Sately's own Type the barcode sheet, the scanner never opens (finding 8)", async ({ app: page }) => {
+  test("camera denied on Scan a barcode goes straight to Goodserving's own Type the barcode sheet, the scanner never opens (finding 8)", async ({ app: page }) => {
     await page.addInitScript(() => { (window as any).__qa.camera = "denied"; });
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.addMeal(page).click(); await UI.scanBarcode(page).click();

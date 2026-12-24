@@ -1,8 +1,8 @@
 #!/bin/bash
-# Native launch check: builds the real Sately app for the iOS Simulator, cold-launches it in dark and light mode,
+# Native launch check: builds the real Goodserving app for the iOS Simulator, cold-launches it in dark and light mode,
 # records the screen and fails if a grey or white (or, in light mode, dark) frame flashes between the launch
 # screen and the first-launch reveal. Also records the second launch and a Reduce Motion first launch.
-# Contact sheets land in $OUT for a person to look at. Runs on a GitHub macOS runner (job "Sately native launch").
+# Contact sheets land in $OUT for a person to look at. Runs on a GitHub macOS runner (job "Goodserving native launch").
 set -euo pipefail
 APP_DIR="${APP_DIR:-$GITHUB_WORKSPACE/coach/app}"
 OUT="${OUT:-$GITHUB_WORKSPACE/native-launch}"

@@ -1,4 +1,4 @@
-// Sately for Android / Google Play (his yes, Dec 19 2026). The same screens run on both phones; these tests run them
+// Goodserving for Android / Google Play (his yes, Dec 19 2026). The same screens run on both phones; these tests run them
 // as Android and check that nothing reads like an iPhone: no Apple sign-in, no Apple code sheet, Google Play wording
 // and links, Health Connect held back until Google approves it, and a back button that never dead-ends.
 import { test, expect, signUpAndSetup, dismissPaywall, openPro, SERVER } from "./fixtures";

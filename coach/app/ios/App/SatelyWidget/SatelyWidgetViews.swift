@@ -1,4 +1,4 @@
-// Sately widget views (Design spec 08, new look from sheet 21: the app's sky and sea behind the numbers,
+// Goodserving widget views (Design spec 08, new look from sheet 21: the app's sky and sea behind the numbers,
 // serif figures). Plain SwiftUI plus WidgetKit's widgetAccentable, so the same file also renders review
 // pictures on a Mac. Sizes come from the system: nothing here hard-codes the widget size.
 import SwiftUI
@@ -190,7 +190,7 @@ struct EmptyWidgetView: View {
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
-            Text(medium ? "Open Sately to start" : "Open Sately\nto start")
+            Text(medium ? "Open Goodserving to start" : "Open Goodserving\nto start")
                 .font(SatelyStyle.label(12, .semibold)).foregroundStyle(SatelyStyle.ink(scheme))
                 .multilineTextAlignment(.center)
         }

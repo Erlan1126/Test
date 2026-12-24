@@ -38,7 +38,7 @@ test("iPhone: the reminder is set 2 days before the store's trial end (moved ear
 
 test.describe(() => {
   test.use({ qa: { trialEnd: "unknown" } });
-  test("trial end can't be confirmed: no timed reminder, and Sately says where to check", async ({ app: page }) => {
+  test("trial end can't be confirmed: no timed reminder, and Goodserving says where to check", async ({ app: page }) => {
     await startTrial(page);
     await expect(page.locator("#toast")).toContainText(/couldn't confirm it, so it won't send a reminder/i, { timeout: 15000 });
     expect(await scheduled(page)).toHaveLength(0);
@@ -47,12 +47,12 @@ test.describe(() => {
 
 test.describe(() => {
   test.use({ qa: { notifications: "denied" } });
-  test("reminders off: the paywall promises no reminder, none is scheduled, and Sately says so with where to cancel", async ({ app: page }) => {
+  test("reminders off: the paywall promises no reminder, none is scheduled, and Goodserving says so with where to cancel", async ({ app: page }) => {
     await signUpAndSetup(page);
     await openPro(page);
     await expect(UI.sheet(page)).not.toContainText(/2 days before your trial/i);
     await UI.buy(page).click();
-    await expect(page.locator("#toast")).toContainText(/notifications are off, so Sately can't remind you.*Settings → your name → Subscriptions/i, { timeout: 15000 });
+    await expect(page.locator("#toast")).toContainText(/notifications are off, so Goodserving can't remind you.*Settings → your name → Subscriptions/i, { timeout: 15000 });
     expect(await scheduled(page)).toHaveLength(0);
   });
 });
@@ -75,16 +75,16 @@ test.describe(() => {
 
 for (const platform of ["ios", "android"] as const) test.describe(() => {
   test.use({ qa: { platform, scheduleFails: true } });
-  test(`${platform}: the phone refuses the reminder: Sately says so and where to cancel, never silent`, async ({ app: page }) => {
+  test(`${platform}: the phone refuses the reminder: Goodserving says so and where to cancel, never silent`, async ({ app: page }) => {
     await signUpAndSetup(page);
     await openPro(page);
     await UI.buy(page).click();
-    await expect(page.locator("#toast")).toContainText(/reminder couldn't be set, so Sately can't remind you/i, { timeout: 15000 });
+    await expect(page.locator("#toast")).toContainText(/reminder couldn't be set, so Goodserving can't remind you/i, { timeout: 15000 });
     await expect(page.locator("#toast")).toContainText(platform === "ios" ? /Settings → your name → Subscriptions/ : /Payments & subscriptions/);
   });
 });
 
-test("a trial cancelled in the store: coming back to Sately drops the reminder; a running trial keeps it", async ({ app: page }) => {
+test("a trial cancelled in the store: coming back to Goodserving drops the reminder; a running trial keeps it", async ({ app: page }) => {
   await startTrial(page);
   await expect.poll(async () => (await scheduled(page)).length).toBe(1);
   const back = (cancelled: boolean) => page.evaluate((c) => { const q = (window as any).__qa; q.pending = [{ id: 4 }]; q.trialCancelled = c; q.calls.length = 0; document.dispatchEvent(new Event("visibilitychange")); }, cancelled);
@@ -98,10 +98,10 @@ test("a trial cancelled in the store: coming back to Sately drops the reminder; 
   await expect.poll(dropped).toBe(true);
 });
 
-// QA, Dec 22: days later most people open Sately fresh, not from the background, so the check has to run then too.
+// QA, Dec 22: days later most people open Goodserving fresh, not from the background, so the check has to run then too.
 test.describe(() => {
   test.use({ qa: { pending: [{ id: 4 }], trialCancelled: true } });
-  test("a trial cancelled in the store: opening Sately fresh drops the reminder too", async ({ app: page }) => {
+  test("a trial cancelled in the store: opening Goodserving fresh drops the reminder too", async ({ app: page }) => {
     await signUpAndSetup(page);
     await page.reload();
     await expect(UI.tabToday(page)).toBeVisible();

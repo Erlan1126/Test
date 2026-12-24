@@ -31,7 +31,7 @@ function fakeClaude(body) {
   const hasImage = Array.isArray(body.messages?.[0]?.content) && body.messages[0].content.some((c) => c.type === "image");
   let out;
   if (schema.includes('"reply"') && schema.includes('"action"')) {
-    // Coach chat (Sately 6.6): read the newest <message>. "I ate/had ..." logs it, "log ..." without a size asks,
+    // Coach chat (Goodserving 6.6): read the newest <message>. "I ate/had ..." logs it, "log ..." without a size asks,
     // "qa-ai-error" makes the stand-in fail (tests only), anything else is a plain answer that echoes protein left.
     const last = body.messages?.[body.messages.length - 1];
     const lastText = typeof last?.content === "string" ? last.content : (last?.content || []).map((c) => c.text || "").join(" ");

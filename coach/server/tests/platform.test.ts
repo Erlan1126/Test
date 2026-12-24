@@ -219,9 +219,9 @@ import { scrubEvent } from "../lib/sentry-scrub.ts";
 import { toBatch } from "../lib/posthog.ts";
 test("Sentry events lose bodies, cookies, auth, query strings and the user", () => {
   const e = scrubEvent({ request: { data: { text: "2 eggs" }, cookies: { a: "b" }, query_string: "day=1", url: "https://x/api/meals?day=1",
-    headers: { authorization: "Bearer t", "user-agent": "Sately", cookie: "c" } }, user: { id: "u1" }, extra: { body: "x" },
+    headers: { authorization: "Bearer t", "user-agent": "Goodserving", cookie: "c" } }, user: { id: "u1" }, extra: { body: "x" },
     breadcrumbs: [{ message: "fetch", data: { body: "secret" } }] });
-  assert.deepEqual(e.request, { url: "https://x/api/meals", headers: { "user-agent": "Sately" } });
+  assert.deepEqual(e.request, { url: "https://x/api/meals", headers: { "user-agent": "Goodserving" } });
   assert.equal(e.user, undefined); assert.equal(e.extra, undefined); assert.equal(e.breadcrumbs![0].data, undefined);
 });
 test("PostHog batch: account id after signup linked to anon id, no person profile before, geoip off", () => {

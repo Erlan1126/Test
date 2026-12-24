@@ -8,7 +8,7 @@ const FIELDS = "product_name,generic_name,brands,serving_size,serving_quantity,n
 let good = 0; const notes = [];
 for (const [code, what] of Object.entries(CODES)) {
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${FIELDS}`, { headers: { "User-Agent": "Sately/1.0 (iOS)" }, signal: AbortSignal.timeout(15_000) });
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${FIELDS}`, { headers: { "User-Agent": "Goodserving/1.0 (iOS)" }, signal: AbortSignal.timeout(15_000) });
     const j = await r.json();
     if (j?.status !== 1 || !j.product) { notes.push(`${code} ${what}: not found (HTTP ${r.status})`); continue; }
     const f = offFood(j.product);

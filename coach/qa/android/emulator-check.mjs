@@ -5,7 +5,7 @@
 // the first setup step opens, there are no iPhone words on screen, and no JavaScript errors were raised.
 // With QA_API set (the gate's local test server on the runner; requests for the live server are answered from it), it then signs up a throwaway
 // account on that local server only and checks the Android findings of Dec 20 (L69, L70), all blocking:
-// the phone's Back on setup step 2 goes to step 1 and keeps the app open; turning on reminders stays in Sately
+// the phone's Back on setup step 2 goes to step 1 and keeps the app open; turning on reminders stays in Goodserving
 // (no exact-alarm settings page); with the keyboard up, "Check it" (Describe a meal), "Look it up" (Type the
 // barcode) and the Coach box with the text above it stay on screen; You and Progress scrolled to the end are clean.
 // Usage: node emulator-check.mjs [out-dir]
@@ -23,18 +23,18 @@ const shot = (name) => writeFileSync(`${out}/${name}.png`, adbRaw("exec-out", "s
 const pid = () => { try { return adb("shell", "pidof", APP).trim(); } catch { return ""; } };
 
 adb("logcat", "-c");
-// A slow runner can bring up "System UI isn't responding", which sits on top of Sately and takes the next Back press.
+// A slow runner can bring up "System UI isn't responding", which sits on top of Goodserving and takes the next Back press.
 try { adb("shell", "settings", "put", "global", "hide_error_dialogs", "1"); } catch {}
 // Nothing may leave the phone during the check (Codex review, PR 145): airplane mode before the app starts.
 // The app's own pages are served from inside the app, and with QA_API the check answers its server calls itself.
 try { adb("shell", "cmd", "connectivity", "airplane-mode", "enable"); } catch { adb("shell", "settings", "put", "global", "airplane_mode_on", "1"); }
 adb("shell", "svc", "wifi", "disable"); adb("shell", "svc", "data", "disable");
-// A person opens Sately from a Home Screen that has finished loading. Seconds after a cold boot this emulator is still
+// A person opens Goodserving from a Home Screen that has finished loading. Seconds after a cold boot this emulator is still
 // starting its own launcher (it even froze once, Dec 22), so wait for the launcher to have the focus first, up to 90 s.
 const front = () => { try { return (adb("shell", "dumpsys", "window").match(/mCurrentFocus=.*/) || [""])[0]; } catch { return "?"; } };
 // The launcher can freeze while it starts, before the setting above is in place. Its "isn't responding" window also has "launcher"
-// in its name, so it was taken for the Home Screen (4cb9b56, Dec 22) and later covered Sately. Close that launcher; it starts again.
-// Only the launcher's window is cleared: if Sately itself stops responding, the check still fails.
+// in its name, so it was taken for the Home Screen (4cb9b56, Dec 22) and later covered Goodserving. Close that launcher; it starts again.
+// Only the launcher's window is cleared: if Goodserving itself stops responding, the check still fails.
 let home = 0;
 for (let w = front(); home < 90 && !(/launcher/i.test(w) && !/Not Responding/i.test(w)); w = front()) {
   const frozen = w.match(/Application Not Responding: (\S*launcher)/i)?.[1];
@@ -50,14 +50,14 @@ if (!p) fail("the app did not start");
 
 // The web view's debug socket (debug builds only). The socket carries its app's process number: on this system image
 // Google's search app opens one too, and taking the first one listed asked that app for a page it doesn't have
-// ("[]" for 106 s on 40a9917, Dec 22, while Sately's own page was already running in the log).
+// ("[]" for 106 s on 40a9917, Dec 22, while Goodserving's own page was already running in the log).
 const socket = () => { const own = `webview_devtools_remote_${pid() || p}`; return new RegExp(`@${own}(?!\\d)`).test(adb("shell", "cat", "/proc/net/unix")) ? own : ""; };
 let sock = "";
 for (let i = 0; i < 40 && !sock; i++) {
   sock = socket();
   if (!sock) await sleep(1000);
 }
-if (!sock) fail("Sately's web view never opened its debug socket");
+if (!sock) fail("Goodserving's web view never opened its debug socket");
 adb("forward", "tcp:9222", `localabstract:${sock}`);
 let page, seen = "no answer";
 // Up to 90 s: a cold-booted CI emulator can be slow to show the page (one of two runs on 5f64015 timed out at 30 s while
@@ -70,9 +70,9 @@ for (let i = 0; i < 90 && !page; i++) {
   }
   if (!page) await sleep(1000);
 }
-// Say why, in the log itself: is it Sately that is stuck, or the emulator around it?
+// Say why, in the log itself: is it Goodserving that is stuck, or the emulator around it?
 if (!page) fail(`no page in the web view (${Math.round((Date.now() - opened) / 1000)} s after opening; app process: ${p} then, ${pid() || "gone"} now; web view says: ${seen}; in front: ${front()})\n${adb("logcat", "-d", "-t", "6000").split("\n").filter((l) => /ANR|not responding|FATAL|lowmemory|Killing|am_kill|erlenco|Capacitor|chromium|WebView/i.test(l)).slice(-60).join("\n")}`);
-console.log(`The page came up ${Math.round((Date.now() - opened) / 1000)} s after opening Sately`);
+console.log(`The page came up ${Math.round((Date.now() - opened) / 1000)} s after opening Goodserving`);
 
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("web view socket")); });
@@ -177,16 +177,16 @@ if (API) {
   let kb = false; for (let i = 0; i < 6 && !kb; i++) { await sleep(500); kb = kbUp(); }
   if (kb) { adb("shell", "input", "keyevent", "4"); for (let i = 0; i < 10 && kbUp(); i++) await sleep(500); await sleep(500); }
   if ((await step()) !== 2) fail(`putting the keyboard away on setup step 2 changed the step to ${await step()}`);
-  // Count the presses that reach Sately, so a failure says whether the phone or the app lost the press.
+  // Count the presses that reach Goodserving, so a failure says whether the phone or the app lost the press.
   await js(`(()=>{window.__backs=0; Capacitor.Plugins.App.addListener('backButton',()=>{window.__backs++;});})()`);
   const focus = () => (adb("shell", "dumpsys", "window").match(/mCurrentFocus=[^\n]*/) || ["no focused window"])[0].trim();
   let on = focus(); for (let i = 0; i < 20 && !/com\.erlenco\.sately/.test(on); i++) { await sleep(500); on = focus(); }
-  if (!/com\.erlenco\.sately/.test(on)) fail(`Sately was not the focused window before Back (${on})`);
+  if (!/com\.erlenco\.sately/.test(on)) fail(`Goodserving was not the focused window before Back (${on})`);
   await sleep(500);
   adb("shell", "input", "keyevent", "4"); // the phone's Back
   for (let i = 0; i < 16 && (await step()) !== 1; i++) await sleep(500); // a slow runner may take a few seconds to deliver it
   if (pid() !== p || !/com\.erlenco\.sately/.test(top())) fail(`the phone's Back on setup step 2 left the app (top: ${top()})`);
-  if ((await step()) !== 1) fail(`the phone's Back on setup step 2 went to step ${await step()}, not step 1 (keyboard before: ${kb ? "up, closed first" : "down"}; now: ${kbUp() ? "up" : "down"}; presses that reached Sately: ${await js("window.__backs")}; focused now: ${focus()})\n${adb("logcat", "-d", "-t", "4000").split("\n").filter((l) => /ANR|not responding|Back(Event|Handler|Callback|Invoked)|InputDispatcher|keycode.?4|KEYCODE_BACK/i.test(l)).slice(-25).join("\n")}`);
+  if ((await step()) !== 1) fail(`the phone's Back on setup step 2 went to step ${await step()}, not step 1 (keyboard before: ${kb ? "up, closed first" : "down"}; now: ${kbUp() ? "up" : "down"}; presses that reached Goodserving: ${await js("window.__backs")}; focused now: ${focus()})\n${adb("logcat", "-d", "-t", "4000").split("\n").filter((l) => /ANR|not responding|Back(Event|Handler|Callback|Invoked)|InputDispatcher|keycode.?4|KEYCODE_BACK/i.test(l)).slice(-25).join("\n")}`);
   shot("3-back-to-step-1");
   await click("button.big");
   await until("setup step 2 did not open again", `document.querySelector('.steps[aria-label=Setup]')?.getAttribute('aria-valuenow')==='2'`, 20000);
@@ -198,7 +198,7 @@ if (API) {
   stage = "turn on reminders";
   await click("#allow");
   await sleep(4000);
-  if (pid() !== p || !/com\.erlenco\.sately/.test(top()) || /settings/i.test(top())) fail(`turning on reminders left Sately (top: ${top()})`);
+  if (pid() !== p || !/com\.erlenco\.sately/.test(top()) || /settings/i.test(top())) fail(`turning on reminders left Goodserving (top: ${top()})`);
   stage = "waiting for Today";
   await until("Today did not open after setup", `!document.querySelector('#tabs').hidden`, 30000);
   await sleep(2000);
@@ -296,7 +296,7 @@ if (API) {
     if (r.b - r.a > 20 && r.worst > 14) fail(`${t}: something is drawn between the logo and the tab bar (row ${r.at}, difference ${r.worst})`);
   }
   if (outside.length) console.log(`refused requests that would have left the phone: ${[...new Set(outside)].join(", ")}`);
-  console.log("Android findings checks passed: Back steps back, reminders stay in Sately, keyboard leaves Check it, Look it up and the Coach box on screen.");
+  console.log("Android findings checks passed: Back steps back, reminders stay in Goodserving, keyboard leaves Check it, Look it up and the Coach box on screen.");
 }
 
 if (pid() !== p) fail("the app restarted or closed during the check");

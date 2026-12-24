@@ -1,4 +1,4 @@
-// Sately 6: a check-off must mean something (Alejandro, Dec 12: "you can just click it without even
+// Goodserving 6: a check-off must mean something (Alejandro, Dec 12: "you can just click it without even
 // doing the thing, and it will just check like you did it"). Strength needs a type and minutes, shows
 // what was logged, and can be removed.
 import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
@@ -135,7 +135,7 @@ test("Undo on a water tap takes it back on the phone and the server", async ({ a
   await expect.poll(water).toBe(0);
 });
 
-// ---------- Sately 6b ----------
+// ---------- Goodserving 6b ----------
 const api = async (page: Page, path: string) => {
   const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
   return (await fetch(`${SERVER}/api${path}`, { headers: { authorization: `Bearer ${token}` } })).json();
@@ -251,7 +251,7 @@ test.describe("floating Log meal button", () => {
   }
 });
 
-// Home Screen widget (Sately 6.3, spec 08). The widget can show on a locked phone, so what the app hands
+// Home Screen widget (Goodserving 6.3, spec 08). The widget can show on a locked phone, so what the app hands
 // it must never name the medicine or the person; it must follow Today and be wiped on sign-out.
 test.describe("Home Screen widget", () => {
   const widget = (p: Page) => p.evaluate(() => { const w = (window as any).__qa.widget; return w ? JSON.parse(w) : null; });
@@ -268,7 +268,7 @@ test.describe("Home Screen widget", () => {
     await expect.poll(async () => (await widget(page))?.proteinG).toBeGreaterThan(0);
     // The setup list offers the widget, and its sheet says how to add it.
     const cl = page.locator("#cl-widget");
-    if (await cl.count()) { await cl.click(); await expect(page.locator("#sheet")).toContainText(/add the Sately widget/i); await page.locator("#sheet").getByRole("button", { name: /not now/i }).click(); }
+    if (await cl.count()) { await cl.click(); await expect(page.locator("#sheet")).toContainText(/add the Goodserving widget/i); await page.locator("#sheet").getByRole("button", { name: /not now/i }).click(); }
     // Sign out: the widget is wiped so the next person on this phone sees nothing.
     await page.locator("#tabs").getByRole("button", { name: /^(me|you)$/i }).click();
     await UI.logOut(page).click(); // 6.6: in the Account sheet

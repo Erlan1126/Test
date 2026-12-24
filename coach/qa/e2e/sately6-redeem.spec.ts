@@ -1,5 +1,5 @@
 // 1.0.1 (his OK Dec 14, Coding b7a7f88): Redeem a code (Apple's sheet via RevenueCat) and the optional
-// "Where did you hear about Sately?" tap (moved to Today after the first meal, see sately6-next-firstwin). The shim's Purchases.presentCodeRedemptionSheet is steered by qa.redeem.
+// "Where did you hear about Goodserving?" tap (moved to Today after the first meal, see sately6-next-firstwin). The shim's Purchases.presentCodeRedemptionSheet is steered by qa.redeem.
 import { test, expect, signUpAndSetup, dismissPaywall, openPro, email, PASSWORD, STUB, SERVER } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
@@ -53,7 +53,7 @@ test.describe("Redeem a code", () => {
       await expect.poll(() => calls(page)).toBe(1);
       await page.waitForTimeout(4600); // first check at 4 s: still free
       await expect(UI.toast(page)).not.toContainText(/code worked/i);
-      // The code is used in the App Store, then the person comes back to Sately.
+      // The code is used in the App Store, then the person comes back to Goodserving.
       const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
       const me = await (await fetch(`${SERVER}/api/me`, { headers: { authorization: `Bearer ${token}` } })).json();
       await fetch(`${STUB}/__rc/subscribe`, { method: "POST", body: JSON.stringify({ id: me.id }) });

@@ -1,4 +1,4 @@
-// Sately 6.8: Alejandro's Today header (date, then greeting, then "Today", no big gap), shot sites as six
+// Goodserving 6.8: Alejandro's Today header (date, then greeting, then "Today", no big gap), shot sites as six
 // labelled radio buttons in the person's own left/right, and Sign in with Apple (the way back in without a password).
 import { test, expect, signUpAndSetup, dismissPaywall, login, PASSWORD, SERVER, STUB } from "./fixtures";
 import { UI } from "./ui";
@@ -100,7 +100,7 @@ test.describe("Sign in with Apple", () => {
   });
 });
 
-// ---------- Sately 6.9: Forgot password (email code via the stand-in Resend on the stub) ----------
+// ---------- Goodserving 6.9: Forgot password (email code via the stand-in Resend on the stub) ----------
 test.describe("Forgot password", () => {
   const inbox = async (to: string) => ((await (await fetch(`${STUB}/__mail/inbox`)).json()) as any[]).filter((m) => (m.to || []).includes(to));
   test("ask for a code, set a new password with it, land on Today; the old password stops working", async ({ app: page }) => {
@@ -115,7 +115,7 @@ test.describe("Forgot password", () => {
     await expect(sheet(page).getByLabel(/^email/i)).toHaveValue(address);
     await sheet(page).getByRole("button", { name: /send code/i }).click();
     await expect(sheet(page)).toContainText(/check your email/i);
-    await expect(sheet(page)).toContainText(/if .* has a Sately account/i);
+    await expect(sheet(page)).toContainText(/if .* has a Goodserving account/i);
     await expect.poll(async () => (await inbox(address)).length).toBe(1);
     const code = /\b(\d{6})\b/.exec((await inbox(address))[0].subject)![1];
     // A wrong code is refused in plain words and nothing changes.

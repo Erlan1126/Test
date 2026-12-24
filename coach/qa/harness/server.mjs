@@ -1,4 +1,4 @@
-// Starts the real Sately server (coach/server) on a throwaway local Postgres, wired to the stand-ins.
+// Starts the real Goodserving server (coach/server) on a throwaway local Postgres, wired to the stand-ins.
 // Refuses to run against anything but a local database: the gate never touches production data.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";

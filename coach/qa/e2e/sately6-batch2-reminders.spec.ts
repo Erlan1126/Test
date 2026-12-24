@@ -1,6 +1,6 @@
 // Next big build, item 2 (frozen item 23, Design sheet 20): shot reminders that follow a dose step-up.
 // The first shot on a higher dose offers them once; Save schedules the night before, days 2 and 3 after and the
-// 4-week check-in; Not now changes nothing. Sately never changes or suggests a dose.
+// 4-week check-in; Not now changes nothing. Goodserving never changes or suggests a dose.
 import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";

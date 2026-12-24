@@ -82,7 +82,7 @@ test("Pro waits until the meal's Undo is gone, and an Undo of the first meal mea
   await expect(page.locator("#sheet .nu-week"), "the next first meal opens Pro").toBeVisible({ timeout: 15000 });
 });
 
-test("after the first meal, Today asks where you heard about Sately once: a tap answers it, then the widget is offered", async ({ app: page }) => {
+test("after the first meal, Today asks where you heard about Goodserving once: a tap answers it, then the widget is offered", async ({ app: page }) => {
   const ev = events(page);
   await signUpAndSetup(page);
   await UI.easyLog(page, /protein shake/i).click();
@@ -93,7 +93,7 @@ test("after the first meal, Today asks where you heard about Sately once: a tap 
   await revisitToday(page);
   const card = page.locator('#afterwin[data-k="src"]');
   await expect(card).toBeVisible();
-  await expect(card).toContainText(/where did you hear about Sately/i);
+  await expect(card).toContainText(/where did you hear about Goodserving/i);
   await expect(card.locator("[data-src]")).toHaveCount(8);
   await card.getByRole("button", { name: /a creator/i }).click();
   await expect(UI.toast(page)).toContainText(/thanks/i);

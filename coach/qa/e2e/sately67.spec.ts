@@ -1,4 +1,4 @@
-// Sately 6.7 (spec 17, motion craft): calm, native motion that never lies about the numbers.
+// Goodserving 6.7 (spec 17, motion craft): calm, native motion that never lies about the numbers.
 // Checked here: only transform/opacity animate, tab switches are still, the goal moment plays once a day and
 // shows the true total, no card appears or disappears during a confirmation, Reduce Motion keeps feedback
 // without movement, the one-row toast, and inline field errors.

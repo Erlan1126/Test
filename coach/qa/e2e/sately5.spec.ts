@@ -1,4 +1,4 @@
-// Sately 5 journeys: first-day checklist, shot-week check-in and gentle mode, the focus card,
+// Goodserving 5 journeys: first-day checklist, shot-week check-in and gentle mode, the focus card,
 // flexible dose schedules, and Reduce Motion.
 import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
 import { UI } from "./ui";

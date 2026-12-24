@@ -1,7 +1,7 @@
 #!/bin/bash
 # Native keyboard check (1.0.1 audit U8): builds the real app for the iOS Simulator, pointed at the gate's local
 # server (never production), signs a throwaway account in, and runs keyboard.py with idb.
-# Runs on a GitHub macOS runner (workflow "Sately keyboard check") after the stand-ins and server are up.
+# Runs on a GitHub macOS runner (workflow "Goodserving keyboard check") after the stand-ins and server are up.
 set -euo pipefail
 APP_DIR="$GITHUB_WORKSPACE/coach/app"
 OUT="${OUT:-$GITHUB_WORKSPACE/keyboard}"

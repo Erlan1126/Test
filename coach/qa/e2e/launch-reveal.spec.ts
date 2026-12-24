@@ -1,4 +1,4 @@
-// Sately launch reveal (design spec 19; Dec 16 redo = app.css section 51, sheets 22b/30: icon + name, circle of sky, crossfade, ~2.1 s, coach/app/design/specs/19-launch-reveal.md, QA section):
+// Goodserving launch reveal (design spec 19; Dec 16 redo = app.css section 51, sheets 22b/30: icon + name, circle of sky, crossfade, ~2.1 s, coach/app/design/specs/19-launch-reveal.md, QA section):
 // shows once, a tap skips it, Reduce Motion is still and short, the logo and the welcome screen never share a
 // frame, it never waits on the network, and screenshot runs (?demo) never see it.
 import { test, expect } from "./fixtures";

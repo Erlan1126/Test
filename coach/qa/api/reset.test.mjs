@@ -1,4 +1,4 @@
-// Sately 6.9: password reset by email (audit #6). Local QA server; the reset email goes to the stand-in
+// Goodserving 6.9: password reset by email (audit #6). Local QA server; the reset email goes to the stand-in
 // Resend on the stub (/__mail/inbox), so the real code can be read here and nothing leaves the machine.
 import { test } from "node:test";
 import assert from "node:assert/strict";

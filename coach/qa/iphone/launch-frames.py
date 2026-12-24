@@ -65,7 +65,7 @@ if not res:
 if "dark-first" not in res:
     # Lost to the simulator even after the retry: a warning, not an app failure. Any recorded launch that
     # flashes still fails below, and the web gate's reveal tests still block the build.
-    print("::warning title=Sately native launch::dark-first launch was not recorded (simulator), checked",
+    print("::warning title=Goodserving native launch::dark-first launch was not recorded (simulator), checked",
           ", ".join(sorted(res)), "instead")
 if fails:
     print("FLASH in:", ", ".join(fails)); sys.exit(1)

@@ -1,4 +1,4 @@
-// Sately 6.6 coach chat (POST /api/coach) and meal sources. Local QA server + stand-in AI only.
+// Goodserving 6.6 coach chat (POST /api/coach) and meal sources. Local QA server + stand-in AI only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 

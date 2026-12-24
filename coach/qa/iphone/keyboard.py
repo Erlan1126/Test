@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Native keyboard check (1.0.1 audit U8): the real Sately app in the iOS Simulator, the real on-screen keyboard.
+"""Native keyboard check (1.0.1 audit U8): the real Goodserving app in the iOS Simulator, the real on-screen keyboard.
 
 The test build has its web view inspectable (webContentsDebuggingEnabled, test copy only), so this script reads
 the page through ios_webkit_debug_proxy (where a field or Save is, how much the keyboard left visible) and taps

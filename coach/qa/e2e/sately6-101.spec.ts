@@ -1,4 +1,4 @@
-// Sately 1.0.1 polish (Design section 36, his 6.11 notes): the tab bar sits where iOS 26 puts its floating bar
+// Goodserving 1.0.1 polish (Design section 36, his 6.11 notes): the tab bar sits where iOS 26 puts its floating bar
 // (21 pt above the edge on Face ID iPhones, 12 pt on Home-button ones), and the night moon is a 44 px crescent.
 // Desktop Chromium reports env(safe-area-inset-bottom) = 0, so a Face ID phone is simulated with --safe-bottom: 34px.
 import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";

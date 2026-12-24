@@ -1,4 +1,4 @@
-// Sately 1.0 launch audit (Dec 13, /mnt/project-files/sately/audit/launch-readiness-2026-12-13.md):
+// Goodserving 1.0 launch audit (Dec 13, /mnt/project-files/sately/audit/launch-readiness-2026-12-13.md):
 // what an App Store reviewer meets first. Consent before any AI call, no false "Unlimited", the Coach says
 // it is AI, and a successful purchase never looks failed.
 import { test, expect, signUpAndSetup, dismissPaywall, makePro, openPro } from "./fixtures";

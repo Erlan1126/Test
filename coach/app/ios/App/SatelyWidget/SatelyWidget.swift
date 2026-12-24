@@ -1,4 +1,4 @@
-// The Sately Home Screen widget (spec 08): protein left today and the next shot.
+// The Goodserving Home Screen widget (spec 08): protein left today and the next shot.
 // The app writes Today's numbers to a keychain item shared with this extension (same team,
 // access group com.erlenco.sately.shared); the widget never goes online.
 import WidgetKit
@@ -91,7 +91,7 @@ struct SatelyWidget: Widget {
         StaticConfiguration(kind: "SatelyWidget", provider: SatelyProvider()) { entry in
             SatelyWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("Sately")
+        .configurationDisplayName("Goodserving")
         .description("Protein left today and your next shot.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
