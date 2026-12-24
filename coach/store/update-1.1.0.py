@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Codemagic step: get Sately 1.1.0 ready in App Store Connect, and send it to App Review.
+"""Codemagic step: get Goodserving 1.1.0 ready in App Store Connect, and send it to App Review.
 
 MODE=check  (default) reads only and prints what is ready and what is missing. Changes nothing.
 MODE=fill   writes the 1.1.0 version page (texts, What's New, 6 pictures, review notes, build). Not public.
@@ -10,7 +10,9 @@ Two ways in, because Apple allows one new version at a time:
   submission again. Nothing in it is ever removed. A first version has no What's New, so that text is left out.
 - 1.0 is released: fill makes a new 1.1.0 page.
 In any other state (waiting, in review, approved but held) it refuses.
-On purpose it never touches: prices, countries, subscriptions, the reviewer's password (Google Play uses the
+The subscriptions keep everything except the old app name: buyers see "Sately Pro" on Apple's payment sheet until fill
+changes the word there too.
+On purpose it never touches: prices, countries, subscription lengths or offers, the reviewer's password (Google Play uses the
 same one), or a version that is already in review. Approval never publishes by itself: release stays MANUAL.
 Not possible through Apple's API: the App Privacy answers."""
 import hashlib, json, os, sys, time
@@ -26,6 +28,24 @@ TEXTS = ("description", "keywords", "promotionalText", "supportUrl", "marketingU
 # Apple's required age rating answers (all apps, before Jan 12 2027). Sately has none of these.
 AGE_NO = ("socialMedia", "sharedLocation", "datingAndRelationships")
 AGE_OPTIONAL = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl"}  # empty is fine
+
+
+OLD_NAME = "Sately"
+
+
+def old_named(call, group):
+    """Every subscription text on Apple's side that still says the old app name: (path, type, id, new texts)."""
+    places = [(f"/v1/subscriptionGroups/{group}/subscriptionGroupLocalizations", "subscriptionGroupLocalizations")]
+    places += [(f"/v1/subscriptions/{s['id']}/subscriptionLocalizations", "subscriptionLocalizations")
+               for s in call("GET", f"/v1/subscriptionGroups/{group}/subscriptions?limit=50")["data"]]
+    out = []
+    for path, kind in places:
+        for l in call("GET", path)["data"]:
+            new = {k: v.replace(OLD_NAME, "Goodserving") for k, v in l["attributes"].items()
+                   if k in ("name", "description", "customAppName") and OLD_NAME in (v or "")}
+            if new:
+                out.append((kind, l["id"], new))
+    return out
 
 
 def state_of(v):
@@ -96,6 +116,9 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None):
         call("PATCH", f"/v1/appInfoLocalizations/{il['id']}", {"data": {"type": "appInfoLocalizations", "id": il["id"],
              "attributes": {k: listing[k] for k in ("name", "subtitle", "privacyPolicyUrl")}}})
         print("OK   texts and What's New")
+        for kind, i, new in old_named(call, listing["subscriptionGroupId"]):
+            call("PATCH", f"/v1/{kind}/{i}", {"data": {"type": kind, "id": i, "attributes": new}})
+            print("OK   subscription text:", new)
         call("PATCH", f"/v1/appStoreVersions/{VER}/relationships/build", {"data": {"type": "builds", "id": build["id"]}})
         print("OK   build", BUILD)
         ar = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")["data"]
@@ -149,6 +172,8 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None):
         if blank:
             missing.append(f"age rating answers: {blank}")
 
+    missing += [f"old name in a subscription text: {new}" for _, _, new in old_named(call, listing["subscriptionGroupId"])]
+
     if mode == "submit":
         if missing:
             sys.exit("NOT SENT, still missing: " + "; ".join(missing))
@@ -197,7 +222,7 @@ def main():
 
     listing = json.load(open(os.path.join(HERE, "listing-1.1.0.json")))
     missing = run(ns["call"], listing, os.environ.get("MODE", "check").strip() or "check", ns["BUNDLE"], put, ask_again=ask_again)
-    print("\n===== Sately 1.1.0 =====\n" + ("\n".join("MISSING  " + m for m in missing) or "Everything Apple's API can show is ready."))
+    print("\n===== Goodserving 1.1.0 =====\n" + ("\n".join("MISSING  " + m for m in missing) or "Everything Apple's API can show is ready."))
     print("By hand on the website: App Privacy, add Crash Data (App Functionality, not linked, no tracking).")
 
 

@@ -11,6 +11,7 @@ class Fake:
         s.items, s.vid = [], "v1"
         s.demo, s.build, s.writes, s.loc, s.shots, s.attached, s.notes = demo, build, [], {"locale": "en-US"}, [], None, "old"
         s.age = {"socialMedia": None, "sharedLocation": None, "gambling": False, "kidsAgeBand": None}
+        s.subs = {"g": {"name": "Sately Pro", "customAppName": None}, "m": {"name": "Pro Monthly", "description": "All AI features in Sately."}, "y": {"name": "Sately Pro (yearly)", "description": "All AI features."}}
         if second: s.v.append({"id": "v1", "attributes": {"versionString": "1.1.0", "appVersionState": second}})
 
     def __call__(s, m, path, body=None, ok=None):
@@ -18,6 +19,10 @@ class Fake:
         if m != "GET": s.writes.append((m, p, at))
         d = lambda x: {"data": x}
         if m == "DELETE" and p.startswith("/v1/appScreenshots/"): s.shots = [x for x in s.shots if x["id"] != p[len("/v1/appScreenshots/"):]]; return {}
+        if p == "/v1/subscriptionGroups/22690455/subscriptions": return d([{"id": "m"}, {"id": "y"}])
+        if p == "/v1/subscriptionGroups/22690455/subscriptionGroupLocalizations": return d([{"id": "g", "attributes": s.subs["g"]}])
+        if p.startswith("/v1/subscriptions/"): k = p.split("/")[3]; return d([{"id": k, "attributes": s.subs[k]}])
+        if p.startswith(("/v1/subscriptionLocalizations/", "/v1/subscriptionGroupLocalizations/")): s.subs[p.split("/")[3]].update(at); return d({})
         if p == "/v1/apps": return d([{"id": "a", "attributes": {"bundleId": "b"}}])
         if p == "/v1/apps/a/appStoreVersions": return d(list(s.v))
         if p == "/v1/builds": return d([{"id": "bld", "attributes": {"processingState": s.build}}])
@@ -65,9 +70,13 @@ f = Fake(); m = go(f, "fill"); assert m == [], m
 assert not sent(f) and len(f.shots) == 6 and f.age["sharedLocation"] is False
 new = next(a for me, p, a in f.writes if p == "/v1/appStoreVersions"); assert new["releaseType"] == "MANUAL"
 for me, p, a in f.writes:
-    assert not any(w in p.lower() for w in ("price", "subscription", "availab", "review-account")), p
+    assert not any(w in p.lower() for w in ("price", "offer", "availab", "review-account")), p
+    if "ubscription" in p: assert me == "PATCH" and "Localizations/" in p and set(a) <= {"name", "description"}, (me, p, a)
     assert not any("password" in k.lower() for k in (a or {})), p
+# Buyers must not see the old name on Apple's payment sheet.
+assert f.subs == {"g": {"name": "Goodserving Pro", "customAppName": None}, "m": {"name": "Pro Monthly", "description": "All AI features in Goodserving."}, "y": {"name": "Goodserving Pro (yearly)", "description": "All AI features."}}, f.subs
 assert go(f, "submit") == [] and sent(f)
+f.subs["g"]["name"] = "Sately Pro"; assert "old name" in go(f, "submit")
 f = Fake(demo=False); m = go(f, "fill"); assert any("sign-in" in x for x in m), m
 r = go(f, "submit"); assert "NOT SENT" in r and not sent(f)
 f = Fake(second="PREPARE_FOR_SUBMISSION"); r = go(f, "submit"); assert "NOT SENT" in r and not f.writes
