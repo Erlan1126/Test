@@ -1066,9 +1066,8 @@ function welcome() {
     <h1>${BRAND} makes protein simple.</h1>
     <p class="muted">A calm AI meal coach for people taking <span class="nb">GLP-1</span> medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
-      <li>${ic("camera")}<span>Photograph a meal and get a protein estimate in seconds</span></li>
-      <li>${ic("message")}<span>Ask your AI coach what to eat, or tell it what you had</span></li>
-      <li>${ic("calendar")}<span>Your dose, weight and strength, tracked together</span></li>
+      <li>${ic("search")}<span><b>Free</b>Search foods, scan barcodes, and track your protein, dose, weight and strength</span></li>
+      <li>${ic("camera")}<span><b>With Pro</b>Photograph a meal for a protein estimate, and ask your AI coach what to eat</span></li>
     </ul>
     <div class="cta">
       <button class="big" id="go-signup">Get started</button>
@@ -1847,7 +1846,7 @@ async function today(opts) {
   const doseCard = stopped() ? "" : pill() ? pillCard(t) : `<div class="card">
       <div class="weekhead"><b>${shotTitle}</b>
         ${t.shot ? `<button class="pill pill-btn" id="shot-edit" aria-label="Shot logged. Change or delete it">${ic("check", "sm")}Logged</button>` : `<button class="small" id="shot">Log shot</button>`}</div>
-      <div class="week${week.due && week.since !== null ? " wait" : ""}">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.next ? "next" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` aria-label="Shot day"` : d.next ? ` aria-label="Next dose"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
+      <div class="week${week.due && week.since !== null ? " wait" : ""}">${week.days.map((d) => `<div class="${d.shot ? "shot" : ""} ${d.next ? "next" : ""} ${d.day === state.day ? "now" : ""} ${pattern.days.includes(d.n) ? "rough" : ""}">${d.letter}<span${d.shot ? ` role="img" aria-label="Shot day"` : d.next ? ` role="img" aria-label="Next dose"` : ""}>${d.shot ? ic("check", "sm") : d.n}</span></div>`).join("")}</div>
       ${week.due && week.since !== null ? `<p class="small muted">Log it today and today is day 1.</p>` : ""}
       ${!weekly && !week.due ? `<p class="small muted">Next dose: ${esc(addDays(localDay(), 1) === week.nextDue ? "tomorrow" : dayTitle(week.nextDue))}.</p>` : ""}
       ${lastSite ? `<p class="small muted">Last site: ${esc(lastSite.toLowerCase())}. Next: ${esc(nextSite(shots).toLowerCase())}.</p>` : ""}
@@ -1868,7 +1867,7 @@ async function today(opts) {
   // First run (spec 16 §3): once, the first time Today shows after setup, one card introduces the coach.
   // No card appears during a confirmation: after a log the re-render stays quiet until the next visit (spec 17).
   const meetCard = isToday && !state.prefs.metCoach && (!state.quiet || state.quietMeet) ? `<section class="card meet" aria-label="Meet your AI coach"><div class="presence sm" aria-hidden="true"></div>
-    <div class="grow1"><b>Meet your AI coach</b><p class="muted">Ask what to eat, or tell it what you had and it logs it for you.</p></div>
+    <div class="grow1"><b>Meet your AI coach</b><p class="muted">Ask what to eat, or tell it what you had and it logs it for you.${isPro() ? "" : " Part of Pro."}</p></div>
     <button class="small" id="sayhi">Say hi</button><button class="icon" id="meetx" aria-label="Dismiss">${ic("x", "sm")}</button></section>` : "";
   // Next update items 3 and 4: on day 1 Today leads with the ring, one Log a meal button, Get set up and the
   // appetite check; the rest sits lower. The appetite check is its own card and says what a gentle day changes.
@@ -1923,7 +1922,7 @@ async function today(opts) {
     ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${state.data?.unseen ? "You're offline, and this day isn't saved on this phone yet. It shows when you're back online. Anything you log now is kept." : "You're offline. Everything you log is saved and syncs when you're back."}</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${meetCard}<div class="sec-head"><h2>Meals</h2><button class="small" id="ideas">${ic("bulb", "sm")}Ideas</button></div>
-    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}Your first meal goes here. Snap a photo, scan a barcode or tap an easy protein.</div>`}</div>
+    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}Your first meal goes here. ${isPro() ? "Snap a photo, scan a barcode" : "Search foods, scan a barcode"} or tap an easy protein.</div>`}</div>
     ${!a.subscribed ? (({ text, pro }) => `<p class="quota">${text}${pro ? ` · <button class="link small" id="upgrade">See Pro</button>` : ""}</p>`)(quotaLine(a)) : ""}
     ${focusCard}
     ${easyUnderFocus ? easy : ""}
@@ -2422,7 +2421,12 @@ async function shotSheet(edit = null) {
   const lastMg = parseMg(edit ? cur.dose : last.dose);
   const chips = doseStrengths(state.me?.medication), typedOther = lastMg != null && !chips.includes(lastMg), steps = doseSteps(shots);
   let site = edit ? (cur.site || nextSite(shots)) : nextSite(shots);
-  const panel = openSheet(`<h1>${edit ? `Your shot, ${esc(dayTitle(edit.day))}` : "Log your shot"}</h1><p class="muted">${edit ? "Change where it went or the dose, or delete it if it was logged by mistake." : "Pick where it went. Your last spot is marked so you can rotate."}</p>
+  // The day is always in view, so a shot taken on Sunday is never saved as today's.
+  let when = state.day;
+  const lastDay = when < addDays(localDay(), -6) ? when : localDay(), dayPick = Array.from({ length: 7 }, (_, i) => addDays(lastDay, i - 6));
+  const taken = new Set(shots.map((x) => x.day)); taken.delete(when); // one shot a day: a day that has one is changed in Recent shots
+  const panel = openSheet(`<h1>${edit ? `Your shot, ${esc(dayTitle(edit.day))}` : shots.length ? "Log your shot" : "Log your last shot"}</h1>${edit ? "" : `<div class="nu-dose-h"><b>When</b><span class="small muted" id="when-l">${esc(dayTitle(when))}</span></div>
+    <div class="nu-doses when" role="radiogroup" aria-label="Day of the shot">${dayPick.map((d) => `<button type="button" role="radio" aria-checked="${d === when}" aria-label="${esc(dayTitle(d))}${taken.has(d) ? ", already logged" : ""}"${taken.has(d) ? " disabled" : ""} data-when="${d}"><small>${new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" })}</small>${+d.slice(8)}</button>`).join("")}</div>`}<p class="muted">${edit ? "Change where it went or the dose, or delete it if it was logged by mistake." : "Pick where it went. Your last spot is marked so you can rotate."}</p>
     <p class="small muted sites-note">Left and right mean your own left and right.</p>
     <div class="sites" role="radiogroup" aria-label="Injection site">${SITES.map((s) => `<button type="button" class="site ${s === last.site ? "last" : ""}" role="radio" aria-checked="false" data-site="${s}">${s}<small>${s === last.site ? "Last shot" : ""}</small></button>`).join("")}</div>
     <div class="nu-dose-h"><b id="dose-l">Dose</b><span class="small muted">${edit ? "Optional" : lastMg ? "Same as last time" : "Optional"}</span></div>
@@ -2436,9 +2440,10 @@ async function shotSheet(edit = null) {
   const pick = (s) => { site = s; panel.querySelectorAll(".site").forEach((g) => { const on = g.dataset.site === s; g.setAttribute("aria-checked", String(on)); g.querySelector("small").textContent = on ? "This shot" : (g.classList.contains("last") ? "Last shot" : ""); }); };
   panel.querySelectorAll(".site").forEach((g) => { g.onclick = () => { select(); pick(g.dataset.site); }; });
   pick(site);
+  panel.querySelectorAll("[data-when]").forEach((b) => { b.onclick = () => { select(); when = b.dataset.when; panel.querySelectorAll("[data-when]").forEach((x) => x.setAttribute("aria-checked", String(x === b))); panel.querySelector("#when-l").textContent = dayTitle(when); }; });
   // Dose chips write into the mg field; tapping the picked chip again clears it (the dose stays optional).
-  const doseIn = panel.querySelector("#dose"), markChips = () => panel.querySelectorAll(".nu-doses button").forEach((b) => b.setAttribute("aria-checked", String(parseMg(doseIn.value) === Number(b.dataset.mg))));
-  panel.querySelectorAll(".nu-doses button").forEach((b) => { b.onclick = () => { select(); doseIn.value = b.getAttribute("aria-checked") === "true" ? "" : b.dataset.mg; markChips(); }; });
+  const doseIn = panel.querySelector("#dose"), markChips = () => panel.querySelectorAll(".nu-doses [data-mg]").forEach((b) => b.setAttribute("aria-checked", String(parseMg(doseIn.value) === Number(b.dataset.mg))));
+  panel.querySelectorAll(".nu-doses [data-mg]").forEach((b) => { b.onclick = () => { select(); doseIn.value = b.getAttribute("aria-checked") === "true" ? "" : b.dataset.mg; markChips(); }; });
   doseIn.addEventListener("input", markChips);
   panel.querySelector("#other-dose")?.addEventListener("click", () => { panel.querySelector(".dose-in").hidden = false; panel.querySelector(".other-dose").hidden = true; doseIn.focus(); });
   panel.querySelector("#save").onclick = guard(async () => {
@@ -2447,10 +2452,10 @@ async function shotSheet(edit = null) {
       if (typed.trim() && mg == null) { fail("Type the dose in mg, like 2.5, or leave it empty."); panel.querySelector("#dose").focus(); return; }
       const label = shotLabel(mg ? `${mg} mg` : "", site);
       if (edit) return await changeShot(edit, label);
-      const r = await send("/logs", { day: state.day, kind: "shot", label });
-      await rememberShot(state.day, label);
-      const day = state.day;
-      closeSheet(); tap(); saved(r, "Shot logged", async () => { await forgetShot(day, label); await undoOf("/logs", r)(); state.me = await api("/me").catch(() => state.me); scheduleReminders(); });
+      const r = await send("/logs", { day: when, kind: "shot", label });
+      await rememberShot(when, label);
+      const day = when;
+      closeSheet(); tap(); saved(r, day === state.day ? "Shot logged" : `Shot logged for ${shortDate(day)}`, async () => { await forgetShot(day, label); await undoOf("/logs", r)(); state.me = await api("/me").catch(() => state.me); scheduleReminders(); });
       state.me = await api("/me").catch(() => state.me);
       scheduleReminders(); today();
       // Item 23: the first shot on a higher dose offers reminders that follow it, once for that step.
@@ -3364,6 +3369,9 @@ async function progress() {
   // A new phone or a first open after days away stamped every milestone with that day: the history knows better.
   if (!DEMO) for (const [id, d] of Object.entries(milestoneDates({ days, goals: g, weightDays: myWeights().map((w) => w.day) }))) if (!earned[id] || d < earned[id]) earned[id] = d;
   const miles = BADGES.slice().sort((x, y) => Number(got.has(y[0])) - Number(got.has(x[0])));
+  const mileRow = ([id, name, how, icon]) => `<div class="milestone ${got.has(id) ? "on" : ""}">${ic(milestoneIcon(id, icon))}<div><b>${esc(name)}</b><span>${got.has(id) ? (earned[id] ? `Earned ${shortDate(earned[id])}` : "Earned") : esc(how)}</span></div></div>`;
+  const newest = miles.filter((m) => got.has(m[0])).sort((x, y) => String(earned[y[0]] || "").localeCompare(String(earned[x[0]] || "")))[0];
+  const milesTop = [newest, BADGES.find((m) => !got.has(m[0]))].filter(Boolean);
   screen.innerHTML = `<h1>Progress</h1>
     <div class="card">
       ${ws ? `<div class="stat"><div><div class="big-num">${ws.count > 1 ? `${ws.lost > 0 ? "−" : ws.lost < 0 ? "+" : ""}${Math.abs(W(ws.lost))}` : W(ws.latest)}<small>${WU()}</small></div><p class="small muted">${ws.count > 1 ? `${Math.abs(ws.pct)}% since ${shortDate(ws.first)}${ws.perWeek > 0 ? ` · ${W(ws.perWeek)} ${WU()} a week` : ""}` : "Starting weight. Weigh in weekly."}</p></div>
@@ -3377,21 +3385,18 @@ async function progress() {
       ${consistencyGrid(days, g.protein)}
       <div class="stats"><div><b>${streak}</b><span>Current streak</span></div><div><b>${best}</b><span>Best streak</span></div><div><b>${goalDays}</b><span>Goal days</span></div></div>
     </div>`}
-    <div class="card"><div class="weekhead"><b>Milestones</b><span class="small muted">${got.size} of ${BADGES.length}</span></div>
-      <div class="milestones">${miles.map(([id, name, how, icon]) => `<div class="milestone ${got.has(id) ? "on" : ""}">${ic(milestoneIcon(id, icon))}<div><b>${esc(name)}</b><span>${got.has(id) ? (earned[id] ? `Earned ${shortDate(earned[id])}` : "Earned") : esc(how)}</span></div></div>`).join("")}</div>
-    </div>
-    ${photosCard()}
-    ${keep ? `<div class="card"><div class="weekhead"><b>Holding steady</b><button class="link small" id="range">${range ? `${W(range.low)}–${W(range.high)} ${WU()}` : "Set range"}</button></div>
-      ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${W(ms.over)} ${WU()} above your range` : "Below your range"}</b></p>
-      <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
-      ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
-      <div class="actions"><button class="ghost" id="plan">My plan to hold steady</button></div></div>` : ""}
     ${showLevel ? `<div class="card"><div class="weekhead"><b>Your shot cycle</b><span class="small muted">${esc(state.me.medication || "")}</span></div>
       ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
       <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : `<p class="small muted">Log how you feel for 2 shot weeks and ${BRAND} shows which days tend to be harder.</p>`}</div>` : ""}
     ${shots.length && !pill() ? `<div class="card" id="recent-shots"><div class="weekhead"><b>Recent shots</b><span class="small muted">Tap one to fix it</span></div>
       <ul class="shot-list">${shots.slice(0, 5).map((x, i) => { const p = parseShot(x.label); return `<li><button type="button" class="shot-row" data-shot="${i}"${x.id == null ? " disabled" : ""}><span><b>${esc(shortDate(x.day))}</b><small>${esc([p.dose, p.site].filter(Boolean).join(" · ") || "No site or dose")}</small></span>${ic("chevron-right", "sm")}</button></li>`; }).join("")}</ul></div>` : ""}
+    ${photosCard()}
+    ${keep ? `<div class="card"><div class="weekhead"><b>Holding steady</b><button class="link small" id="range">${range ? `${W(range.low)}–${W(range.high)} ${WU()}` : "Set range"}</button></div>
+      ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${W(ms.over)} ${WU()} above your range` : "Below your range"}</b></p>
+      <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
+      ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
+      <div class="actions"><button class="ghost" id="plan">My plan to hold steady</button></div></div>` : ""}
     ${myWeights().some((w) => w.ids.length) ? `<div class="card" id="weigh-ins"><div class="weekhead"><b>Weigh-ins</b><span class="small muted">Tap one to fix it</span></div>
       <ul class="shot-list">${myWeights().slice(-5).reverse().map((w) => `<li><button type="button" class="shot-row" data-wday="${esc(w.day)}"${w.ids.length ? "" : " disabled"}><span><b>${esc(shortDate(w.day))}</b><small>${esc(`${W(w.lb)} ${WU()}${w.waist != null ? ` · waist ${L(w.waist)} ${LU()}` : ""}`)}</small></span>${ic("chevron-right", "sm")}</button></li>`).join("")}</ul></div>` : ""}
     ${steps.length ? `<div class="card" id="dose-steps"><div class="weekhead"><b>Dose steps</b><span class="small muted">From your shot log</span></div>
@@ -3405,8 +3410,12 @@ async function progress() {
     ${fewDays ? "" : `<div class="card"><div class="weekhead"><b>Protein, last ${last14.length} days</b><span class="small muted">Goal on ${hit} of ${last14.length} days</span></div>
       <div class="bars" role="img" aria-label="Protein goal reached on ${hit} of the last ${last14.length} days">${last14.map((d) => `<div class="${d.protein_g >= g.protein ? "hit" : ""}" style="height:${Math.round((d.protein_g / max) * 100)}%"></div>`).join("")}<span class="goal-line" data-label="${Math.round(g.protein)} g" aria-hidden="true" style="bottom:${Math.round((g.protein / max) * 100)}%"></span></div>
       <div class="bars-x" aria-hidden="true">${last14.map((d) => `<span class="${d.day === localDay() ? "now" : ""}">${+d.day.slice(8)}</span>`).join("")}</div></div>
-    <div class="card"><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
-      ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></div>`}
+    <details class="more"><summary>Day by day</summary><table><tr><th>Day</th><th>Protein</th><th>Water</th><th aria-label="Logged"></th></tr>
+      ${last14.slice().reverse().map((d) => `<tr><td>${esc(document.documentElement.hasAttribute("data-big-type") ? dayShort(d.day) : dayTitle(d.day))}</td><td>${Math.round(d.protein_g)} g</td><td>${Math.round(d.water_oz)} oz</td><td>${d.shot ? `<span aria-label="${pill() ? "Pill" : "Shot"}">${ic(pill() ? "pill" : "syringe", "sm")}</span>` : ""}${d.strength ? `<span aria-label="Strength">${ic("dumbbell", "sm")}</span>` : ""}${Object.keys(d.symptoms || {}).length ? `<span aria-label="Side effects">${ic("alert", "sm")}</span>` : ""}</td></tr>`).join("")}</table></details>`}
+    <div class="card"><div class="weekhead"><b>Milestones</b><span class="small muted">${got.size} of ${BADGES.length}</span></div>
+      <div class="milestones">${milesTop.map(mileRow).join("")}</div>
+      <details class="fold"><summary>All milestones</summary><div class="milestones">${miles.filter((m) => !milesTop.includes(m)).map(mileRow).join("")}</div></details>
+    </div>
     <div class="list">${listRow("doc", "file", "Summary for your doctor")}${listRow("csv", "share", "Export data (CSV)")}</div>
     <p class="small muted center foot-note">Both are free. Your data is yours.</p>${TAB_FOOT}`;
   countUp(screen);

@@ -147,4 +147,6 @@ for (const width of [360, 393, 430]) test(`a logged shot leaves room for its tit
   const lines = await title.evaluate((b) => { const g = document.createRange(); g.selectNodeContents(b); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; });
   expect.soft(lines, "the title fits on one line").toBe(1);
   expect((await pill.boundingBox())!.width, "the Logged pill is only as wide as its words").toBeLessThan(140);
+  expect.soft((await pill.boundingBox())!.height, "a full-size tap area").toBeGreaterThanOrEqual(44);
+  await expect(page.locator(".week").getByRole("img", { name: "Shot day" }), "the week row says which day is the shot").toHaveCount(1);
 });

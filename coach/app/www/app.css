@@ -279,10 +279,10 @@ b.good{color:var(--accent)}b.warn{color:var(--warn)}
 .chip.l3{background:var(--ink);color:var(--surface)}
 .chip .lvl{font-size:var(--t-caption);color:inherit;opacity:.7;margin-left:6px;text-transform:none}
 details.more{margin:var(--s3) 0 0;background:var(--surface);border-radius:var(--r-lg);padding:0 var(--s4)}
-details.more summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:52px;font-weight:500;cursor:pointer;color:var(--ink)}
-details.more summary::-webkit-details-marker{display:none}
-details.more summary:after{content:"";width:8px;height:8px;border-right:1.75px solid var(--ink-3);border-bottom:1.75px solid var(--ink-3);transform:rotate(45deg);transition:transform var(--d-fast) var(--ease);margin-right:4px}
-details.more[open] summary:after{transform:rotate(-135deg)}
+details:is(.more,.fold) summary{list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:52px;font-weight:500;cursor:pointer;color:var(--ink)}
+details:is(.more,.fold) summary::-webkit-details-marker{display:none}
+details:is(.more,.fold) summary:after{content:"";width:8px;height:8px;border-right:1.75px solid var(--ink-3);border-bottom:1.75px solid var(--ink-3);transform:rotate(45deg);transition:transform var(--d-fast) var(--ease);margin-right:4px}
+details:is(.more,.fold)[open] summary:after{transform:rotate(-135deg)}
 details.more[open]{padding-bottom:var(--s4)}
 .idea{border-left:0}
 /* daily pill */
@@ -1405,7 +1405,7 @@ html[data-big-type] .stat{flex-wrap:wrap}
 html[data-big-type] .stat>*{min-width:0}
 html[data-big-type] .stats{grid-template-columns:1fr;row-gap:var(--s2)}
 html[data-big-type] .bars-x{font-size:12px;gap:2px}
-html[data-big-type] .card>table{display:block;overflow-x:auto;max-width:100%}
+html[data-big-type] :is(.card,details.more)>table{display:block;overflow-x:auto;max-width:100%}
 html[data-big-type] button.line{flex-wrap:wrap;row-gap:4px}
 html[data-big-type] button.line>span:first-of-type{flex:1 1 60%;min-width:0}
 html[data-big-type] .sky .dayrow+.greet,html[data-big-type] .sky .greet{font-size:min(var(--t-title2),10.5vw);overflow-wrap:normal;max-width:none}
@@ -1566,7 +1566,7 @@ input::placeholder,textarea::placeholder{color:var(--ink-2);opacity:1}
 .seg.fit span{white-space:nowrap;padding-left:10px;padding-right:10px}
 html[data-big-type] .seg:not(.days){flex-direction:column}
 html[data-big-type] .seg:not(.days) span{white-space:normal}
-html[data-big-type] .card>table td:first-child{white-space:nowrap;overflow-wrap:normal}
+html[data-big-type] :is(.card,details.more)>table td:first-child{white-space:nowrap;overflow-wrap:normal}
 html[data-big-type] .row-item{flex-wrap:wrap;row-gap:var(--s1)}
 html[data-big-type] .row-item .grow1{flex:1 1 100%;min-width:0}
 html[data-big-type] .chip,html[data-big-type] .weekhead b{overflow-wrap:break-word}
@@ -1840,14 +1840,14 @@ html.tab-art .sheet-bar,html.sea-on .sheet-bar{background:transparent!important}
 html.tab-art #screen>:last-child{margin-bottom:150px}
 html.tab-coach #screen>:last-child{margin-bottom:0}
 /* Today's card glass, exactly: 62% light / 52% dark, top highlight, 1 px bright top edge */
-html.tab-art .card,html.tab-art .suggest button,html.tab-art .y-card,html.tab-art .pro-strip,html.tab-art .you-hero,html.tab-art .bubble.ai,html.tab-art .composer,html.tab-art .list,html.tab-art details{
+html.tab-art .card,html.tab-art .suggest button,html.tab-art .y-card,html.tab-art .pro-strip,html.tab-art .you-hero,html.tab-art .bubble.ai,html.tab-art .composer,html.tab-art .list,html.tab-art details:not(.fold){
   background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 40%),color-mix(in srgb,var(--surface) 62%,transparent)!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.45),0 8px 24px rgba(40,60,90,.10)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
 html.tab-progress #screen>.card:first-of-type,html.tab-you .you-hero,html.tab-coach .composer{
   background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) 52%,transparent)!important;
   -webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6)}
 @media (prefers-color-scheme:dark){
- html.tab-art .card,html.tab-art .suggest button,html.tab-art .y-card,html.tab-art .pro-strip,html.tab-art .you-hero,html.tab-art .bubble.ai,html.tab-art .composer,html.tab-art .list,html.tab-art details{
+ html.tab-art .card,html.tab-art .suggest button,html.tab-art .y-card,html.tab-art .pro-strip,html.tab-art .you-hero,html.tab-art .bubble.ai,html.tab-art .composer,html.tab-art .list,html.tab-art details:not(.fold){
   background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),color-mix(in srgb,var(--surface) 52%,transparent)!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 .5px rgba(255,255,255,.10),0 8px 24px rgba(0,0,0,.30)!important}
  html.tab-progress #screen>.card:first-of-type,html.tab-you .you-hero,html.tab-coach .composer{background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 45%),color-mix(in srgb,var(--surface) 45%,transparent)!important}}
@@ -2163,7 +2163,7 @@ html[data-kb] .sheet>.panel{max-height:calc(100% - 12px)}
 html[data-kb]:not(.kb-coach) #screen{padding-bottom:calc(var(--kb-h) + 24px)}
 html[data-kb] #tabs,html[data-kb] #fab-log{display:none}
 /* Codex C3 (Coding; Design may restyle): the Logged pill is a button, and Progress lists recent shots to fix. */
-button.pill-btn{width:auto;border:0;font:inherit;cursor:pointer;min-height:32px}
+button.pill-btn{width:auto;border:6px solid transparent;background-clip:padding-box;margin:-6px;font:inherit;cursor:pointer;min-height:44px} /* 32 to see, 44 to tap */
 .shot-list{list-style:none;margin:var(--s2) 0 0;padding:0}
 .shot-list li+li{border-top:.5px solid var(--line)}
 .shot-row{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:8px 0;background:none;border:0;text-align:left;font:inherit;color:inherit}
@@ -2650,3 +2650,12 @@ html[data-big-type] .weekhead>button{flex:0 1 auto;white-space:normal}
 .you-foot .wordmark{width:132px;height:22px}
 /* the new icon (seven sun rays) in the opening: the rays grow out of their corner instead of a sun rising */
 @media (prefers-reduced-motion:no-preference){.intro-sun{transform:scale(.35);transform-origin:178px 846px}}
+
+/* His picks before launch (Dec 23): the day of the shot, Free and With Pro on Welcome, and folded parts on Progress. */
+.nu-doses.when{grid-template-columns:repeat(7,1fr);margin-bottom:var(--s4)}
+.nu-doses.when button{gap:3px}
+.nu-doses.when button:disabled{opacity:.45}
+.features li b{display:block;font-weight:600}
+html details.fold.fold{background:none;box-shadow:none;border:0;margin:0;padding:0}
+html details.fold.fold summary{min-height:44px;color:var(--ink-2)}
+details.more+.card{margin-top:var(--s3)}
