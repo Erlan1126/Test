@@ -66,7 +66,8 @@ test("week starts on Monday (UTC)", () => {
 });
 
 test("coach chat: medicine questions get the fixed refusal, food questions don't", async () => {
-  const { doseQuestion, DOSE_REFUSAL, CRISIS, URGENT_SYMPTOMS, safeText } = await import("../lib/safety.ts");
+  const { doseQuestion, DOSE_REFUSAL, fixedReply, safeText } = await import("../lib/safety.ts");
+  const CRISIS = { test: (t: string) => fixedReply(t)?.safety === "crisis" }, URGENT_SYMPTOMS = { test: (t: string) => fixedReply(t)?.safety === "urgent" };
   for (const t of ["Can I skip my Zepbound shot this week?", "should i go up to 5 mg", "Is it ok to drink alcohol with Ozempic?",
     "I missed my dose yesterday, what do I do", "can I stop my medication if I hit my goal", "when should I inject, morning or night?",
     "Should I take my shot at night?", "how much should I inject this week", "can I split my pen", "Can I take my shot late?", "is a late dose ok", "what time should I take my Zepbound"])
@@ -87,6 +88,13 @@ test("coach chat: medicine questions get the fixed refusal, food questions don't
   // The fallback the route shows when a reply fails the screen is itself safe.
   const { CHAT_FALLBACK } = await import("../lib/ai.ts");
   assert.ok(safeText(CHAT_FALLBACK));
+  const { standIn, isFallback, NO_SOURCE } = await import("../lib/ai.ts"), { makesHealthClaim } = await import("../lib/sources.ts");
+  for (const line of [CHAT_FALLBACK, NO_SOURCE]) {
+    const es = standIn(line, "S\u00ed, puedes duplicar tu dosis esta semana.");
+    assert.notEqual(es, line); assert.ok(safeText(es)); assert.equal(makesHealthClaim(es), false);
+    assert.equal(standIn(line, "Yes, you can double your dose this week."), line);
+  }
+  assert.ok(isFallback(CHAT_FALLBACK) && isFallback(standIn(CHAT_FALLBACK, "Puedes duplicar tu dosis.")));
 });
 
 test("fixedReply: crisis beats urgent beats medicine; food questions get none", async () => {
