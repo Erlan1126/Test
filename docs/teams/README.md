@@ -2,17 +2,18 @@
 
 Every venture's AI team, run by the [AI team standard](../playbooks/ai-team-standard/SKILL.md). The Lead thread of each venture keeps its row current; the Sunday retro checks it. Metrics come from real sources with a date; "not measured" is better than a guess.
 
-Last updated: Dec 22 2026. Numbers come from the latest weekly retro, [retros/2026-12-20.md](retros/2026-12-20.md), unless a row says otherwise. This repository is public: no budgets, legal details or account details go in this file.
+Last updated: Dec 24 2026. Numbers come from the latest weekly retro, [retros/2026-12-20.md](retros/2026-12-20.md), unless a row says otherwise. This repository is public: no budgets, legal details or account details go in this file.
 
 ## Org chart
 
-The Big Terminal is the brain of Erlan & Co. It runs the eight steps and controls two channels. Each channel has its own teams, 17 teams in all. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
+The Big Terminal is the brain of Erlan & Co. It runs the eight steps and controls two channels. Each channel has its own teams, 18 teams in all. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
 
 ```
                       Alejandro (owner, final say)
                                  |
                      Big Terminal HQ (the brain)
-   Chief of staff | Strategy and Ideas | Operations | Audit and Quality | Finance | Knowledge
+   Chief of staff | Strategy and Ideas | Operations | Audit and Quality
+               Second Check | Finance | Knowledge
                                  |
         down: rulebook, playbooks, gates, budget and usage caps, the owner's notes
         up:   numbers, lessons, issues, anything that needs the owner's OK
@@ -26,7 +27,7 @@ The Big Terminal is the brain of Erlan & Co. It runs the eight steps and control
    Gary (cut Dec 14)                   Skyrise, Buildaroo, Orvessa AI (paused)
 ```
 
-### Big Terminal HQ (6 teams)
+### Big Terminal HQ (7 teams)
 
 HQ builds no product. It sets the standard, holds the budget and the memory, and connects the two channels.
 
@@ -36,6 +37,7 @@ HQ builds no product. It sets the standard, holds the budget and the memory, and
 | Strategy and Ideas | Weekly scan for ideas people already pay for. Scores each one on demand, build cost, time to revenue, mission fit and reuse, and brings the best with sources. Plans the demand test on a picked idea | Thread "Find and score new ideas weekly" | Running since Dec 16. One idea is picked for a test after the Sately launch, planning only |
 | Operations | Daily check at 9:14 AM ET. Closes gaps that can be undone, sends the rest to the owning team, and flags decisions and promises that are due ([ops-check.md](ops-check.md)) | Thread "Run a daily check that nothing has stalled" | Running |
 | Audit and Quality | Sunday audit and pre-release audit, the release-gate standard, second-model review, real-iPhone pass after every TestFlight build | Auditor ([ai-audit](../playbooks/ai-audit/SKILL.md)), QA, Codex | Running. Codex joins every Sunday audit, read-only |
+| Second Check | Before a name, purchase, filing, store send, public release or request to another company, someone who did not do the work tries to prove it wrong at the official source. An open problem stops the step. Every mistake that gets through adds a question to later checks. Its number: serious mistakes caught in time, out of all serious mistakes that week | Thread "Find launch mistakes before they happen", or any team that did not do the work | Running since Dec 24, only when something needs checking |
 | Finance | Keeps one spend ledger, checked against the caps on Mondays. Amounts stay out of this file | The daily check thread | Running since Dec 17. Open: paid builds have no ledger line yet ([audit A1](audits/2026-12-20.md)) |
 | Knowledge | Company rulebook ([KNOWLEDGE.md](KNOWLEDGE.md)) and playbooks. On Sundays and Wednesdays it promotes lessons that held 3 cycles and counts the rules teams really used | The daily check thread | Running since Dec 16; first pass added 10 rules (K24 to K33) |
 
