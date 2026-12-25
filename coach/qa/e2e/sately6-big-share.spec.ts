@@ -1,6 +1,6 @@
 // "Share my week" (row 19): what is written on the picture is right. The gate never read the words inside it,
 // so "NaN lb" (Design, Dec 24) went unseen. Red until fixed.
-import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, SERVER, flip } from "./fixtures";
 import { UI } from "./ui";
 for (const unit of ["lb", "kg"]) test(`the shared picture shows a real weight change in ${unit}, and only when asked`, async ({ app: page }) => {
   await page.addInitScript(() => { const w = window as any; w.__words = []; const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t: any, ...a: any[]) { w.__words.push(String(t)); return (f as any).call(this, t, ...a); }; });
@@ -15,7 +15,7 @@ for (const unit of ["lb", "kg"]) test(`the shared picture shows a real weight ch
   const words = () => page.evaluate(() => (window as any).__words.join(" | "));
   await expect.poll(words).toMatch(/\d/); expect(await words(), "weight stays off the picture until it is switched on").not.toMatch(/\b(lb|kg)\b/);
   await page.evaluate(() => { (window as any).__words = []; });
-  await UI.sheet(page).getByRole("checkbox").or(UI.sheet(page).getByRole("switch")).first().check({ force: true });
+  await flip(UI.sheet(page).getByRole("checkbox").or(UI.sheet(page).getByRole("switch")).first());
   await expect.poll(words).toMatch(new RegExp(`\\d[\\d.]* ?${unit}\\b`)); expect(await words()).not.toMatch(/NaN|undefined|null|Infinity/);
   expect(await words(), "sharing never tells the medicine (his pick, Dec 24)").not.toMatch(/GLP|Wegovy|Zepbound|Ozempic|Mounjaro/i);
 });

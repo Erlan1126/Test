@@ -1,7 +1,7 @@
 // Next big build, item 2 (frozen item 23, Design sheet 20): shot reminders that follow a dose step-up.
 // The first shot on a higher dose offers them once; Save schedules the night before, days 2 and 3 after and the
 // 4-week check-in; Not now changes nothing. Goodserving never changes or suggests a dose.
-import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, SERVER, flip } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
@@ -38,7 +38,7 @@ test("the first shot on a higher dose offers reminders that follow it; Save sche
   if (process.env.QA_SHOT_DIR) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.QA_SHOT_DIR}/batch2-stepup.png` }); }
   // Switch one off: only the others are saved.
   await settled(page);
-  await s.locator('[data-su="month"]').uncheck({ force: true });
+  await flip(s.locator('[data-su="month"]'), false);
   await s.getByRole("button", { name: /save reminders/i }).click();
   await expect(UI.toast(page)).toContainText(/reminders saved/i);
   const ids = (await scheduled(page)).map((n) => n.id).sort((a, b) => a - b);
@@ -54,7 +54,7 @@ test("the first shot on a higher dose offers reminders that follow it; Save sche
   await expect(sheet(page).locator('[data-rem="after"]')).toBeChecked();
   await expect(sheet(page).locator('[data-rem="month"]')).not.toBeChecked();
   await settled(page);
-  await sheet(page).locator('[data-rem="eve"]').uncheck({ force: true });
+  await flip(sheet(page).locator('[data-rem="eve"]'), false);
   await expect.poll(async () => (await scheduled(page)).map((n) => n.id)).not.toContain(6);
 });
 

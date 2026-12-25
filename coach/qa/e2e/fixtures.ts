@@ -1,6 +1,6 @@
 // Shared setup for every gate test: the fake iPhone, a sealed network, and the "nothing looks broken"
 // checks that run after every test (no JS errors, no server errors, nothing sent off the phone).
-import { test as base, expect, type Page, type ConsoleMessage } from "@playwright/test";
+import { test as base, expect, type Page, type Locator, type ConsoleMessage } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { UI } from "./ui";
 
@@ -144,4 +144,11 @@ export async function makePro(page: Page) {
   expect(after.access?.subscribed, "stand-in subscription took").toBe(true);
   await page.reload();
   await expect(UI.tabToday(page)).toBeVisible();
+}
+
+/** Turns a switch, checkbox or choice on or off by tapping its row, like a person does. The input itself is one hidden
+ *  pixel, and `check({ force: true })` missed it while the pop-up was still moving (Dec 24, GitHub's slower computer). */
+export async function flip(input: Locator, on = true) {
+  if ((await input.isChecked()) !== on) await input.locator("xpath=ancestor::label[1]").click();
+  await expect(input).toBeChecked({ checked: on });
 }

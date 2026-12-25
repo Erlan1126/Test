@@ -56,7 +56,9 @@ async function tour(page: Page, states: States, night = false) {
     await must.check(label);
     const issues = [...(await layoutIssues(page)), ...(await a11yIssues(page))];
     if (issues.length) report[label] = issues;
-    await expect.soft(page, `screenshot ${label}`).toHaveScreenshot(`${label}.png`, {
+    // On a computer with other fonts every picture differs, and "18 tours failed, as expected" once hid a real fault (Dec 24).
+    // QA_NO_PICTURES=1 leaves only the picture comparison out, so a red tour there is always a real fault. GitHub always compares.
+    if (!process.env.QA_NO_PICTURES || process.env.CI) await expect.soft(page, `screenshot ${label}`).toHaveScreenshot(`${label}.png`, {
       fullPage: true, mask: [page.getByText(/@example\.com/)],
     });
   };

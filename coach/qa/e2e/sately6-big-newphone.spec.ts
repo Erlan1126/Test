@@ -1,6 +1,6 @@
 // Next big update, row 8: what a person set up comes with them to a new phone. Red until it is built (QA, Dec 24).
 // Coach chat and progress photos stay on the phone on purpose, so they are not here.
-import { test, expect, signUpAndSetup, dismissPaywall, login, SERVER } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, login, SERVER, flip } from "./fixtures";
 import { UI, settled } from "./ui";
 import type { Page } from "@playwright/test";
 const newPhone = async (page: Page, address: string) => { await page.evaluate(() => { localStorage.clear(); localStorage.setItem("introSeen", "1"); }); await login(page, address); await expect(UI.tabToday(page)).toBeVisible(); };
@@ -17,10 +17,10 @@ test("dose schedule, units, reminders and usual foods move to a new phone", asyn
   await expect(page.locator(".easy.usual [data-usual]").first()).toContainText(/lentil soup/i);
   await UI.tabMe(page).click();
   await page.locator("#units").click(); await seg(page, /kilograms/i).click(); await expect(page.locator("#units")).toContainText("kg"); await close(page);
-  await page.locator("#rem").click(); await UI.sheet(page).locator('[data-rem="weigh"]').uncheck({ force: true }); await close(page);
+  await page.locator("#rem").click(); await flip(UI.sheet(page).locator('[data-rem="weigh"]'), false); await close(page);
   await page.locator("#plan").click(); await UI.sheet(page).locator("#sched").click(); await expect(UI.sheet(page).locator("#s-days")).toBeAttached(); await settled(page);
-  await UI.sheet(page).locator('input[name="smode"][value="days"]').check({ force: true });
-  for (const d of [1, 4]) await UI.sheet(page).locator(`input[name="sday"][value="${d}"]`).check({ force: true });
+  await flip(UI.sheet(page).locator('input[name="smode"][value="days"]'));
+  for (const d of [1, 4]) await flip(UI.sheet(page).locator(`input[name="sday"][value="${d}"]`));
   await UI.sheet(page).locator("#s-save").click(); await expect(UI.toast(page)).toContainText(/dose schedule/i);
   const schedule = async () => { await UI.tabToday(page).click(); await UI.tabMe(page).click(); await page.locator("#plan").click(); const t = await UI.sheet(page).locator("#sched-l").innerText(); await page.keyboard.press("Escape"); await expect(UI.sheet(page)).toBeHidden(); return t; };
   await page.waitForTimeout(1200); const was = await schedule(); expect(was, "saved on the old phone").toMatch(/mon.*thu/i);
