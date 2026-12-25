@@ -26,14 +26,20 @@ for (const platform of ["ios", "android"] as const) {
   });
   test.describe(`${platform}: under 18`, () => {
     test.use({ qa: { platform, age: "minor" } as any });
-    test("one calm screen, nothing kept, no request sent, and a later 18 or older answer opens the app", async ({ app: page }) => {
+    test("one calm screen, no request sent, asked at every open, and a later 18 or older answer opens the app", async ({ app: page }) => {
       const sent: string[] = []; page.on("request", (r) => { if (/\/api\//.test(r.url())) sent.push(r.url()); });
       await page.goto("/"); await expect(adults(page)).toBeVisible();
-      await expect(UI.getStarted(page)).toBeHidden(); expect(await kept(page)).toBeNull(); expect(sent).toEqual([]);
+      await expect(UI.getStarted(page)).toBeHidden(); expect(await kept(page)).toBe("under18"); expect(sent).toEqual([]);
       if (process.env.QA_SHOTS) for (const c of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: c }); await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.QA_SHOTS}/adults-${platform}-${c}.png` }); }
       await page.reload(); await expect(adults(page)).toBeVisible(); expect(await asked(page), "asked at every open").toBe(1);
       await page.addInitScript(() => { (window as any).__qa.age = "adult"; });
-      await page.reload(); await expect(UI.getStarted(page)).toBeVisible(); await expect(adults(page)).toHaveCount(0);
+      await page.reload(); await expect(UI.getStarted(page)).toBeVisible(); await expect(adults(page)).toHaveCount(0); expect(await kept(page)).toBe("done");
+    });
+    for (const later of ["none", "error", "notRequired"]) test(`stays on that screen when the next answer is ${later}`, async ({ app: page }) => {
+      await page.goto("/"); await expect(adults(page)).toBeVisible();
+      await page.addInitScript((a) => { (window as any).__qa.age = a; }, later);
+      await page.reload(); await expect(adults(page)).toBeVisible(); await page.waitForTimeout(500);
+      await expect(adults(page)).toBeVisible(); expect(await asked(page)).toBe(1); expect(await kept(page)).toBe("under18");
     });
   });
 }
@@ -43,6 +49,18 @@ test.describe("a phone that answers late", () => {
   test("the app opens without waiting, then the answer still counts", async ({ app: page }) => {
     await page.goto("/"); await expect(UI.getStarted(page)).toBeVisible({ timeout: 3500 });
     await expect(adults(page)).toBeVisible({ timeout: 8000 }); await expect(UI.getStarted(page)).toBeHidden();
+  });
+});
+
+test.describe("under 18, answered late, while the server no longer knows the sign-in", () => {
+  test.use({ qa: { age: "minor", ageWait: 1700 } as any });
+  test("the silent log out behind the screen keeps the note", async ({ app: page }) => {
+    await page.addInitScript(() => { if (!localStorage.getItem("CapacitorStorage.ageAsked")) { localStorage.setItem("CapacitorStorage.token", "gone"); localStorage.setItem("CapacitorStorage.uid", "1"); } });
+    await page.route("**/api/me*", async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.fulfill({ status: 401, contentType: "application/json", body: "{}" }); });
+    await page.goto("/"); await expect(adults(page)).toBeVisible();
+    await page.waitForTimeout(2500);
+    expect(await kept(page)).toBe("under18"); await expect(adults(page)).toBeVisible();
+    await page.reload(); await expect(adults(page)).toBeVisible({ timeout: 1000 });
   });
 });
 
