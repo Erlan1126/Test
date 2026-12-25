@@ -69,6 +69,9 @@ test("a photo meal changes by portion, never by typed numbers", async ({ app: pa
 });
 
 test("a meal's time can be changed: it reorders on Today and stays on its day; older apps' edits leave extras alone", async ({ app: page }) => {
+  // In the first minutes after midnight, 00:05 is not the earliest time yet (GitHub ran this at 12:03 AM, Dec 25). Wait it out.
+  const ny = () => { const [h, m] = new Date().toLocaleTimeString("en-GB", { timeZone: "America/New_York" }).split(":").map(Number); return h * 60 + m; };
+  if (ny() < 6) { test.setTimeout(8 * 60_000); while (ny() < 6) await new Promise((r) => setTimeout(r, 5000)); }
   await signUpAndSetup(page); await dismissPaywall(page);
   await UI.easyLog(page, /protein shake/i).click();
   await expect(page.locator("#sheet")).toBeHidden();

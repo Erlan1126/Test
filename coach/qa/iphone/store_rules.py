@@ -114,39 +114,78 @@ def run(page, k):
     if not find(r"^goodserving", secs=3):
         k.idb("ui", "button", "HOME")
         time.sleep(2)
-    for _ in range(3):
-        k.idb("ui", "tap", "--duration", "2.5", "187", "470")
-        time.sleep(2)
-        if find(r"^edit$|^done$", secs=3):
-            break
-    k.shot("rules-4-edit-home")
-    seen("editing the Home Screen")
-    for step, pattern in (("Edit", r"^edit$"), ("Add Widget", r"^add widget"), ("search", r"search widgets|^search")):
-        e = find(pattern, secs=6)
+    # Apple's own shortcut (iOS 18 and later): hold the app's icon and pick a widget size. It needs no widget gallery,
+    # which stayed blank on GitHub's iPhone for over a minute (Dec 25).
+    SIZE = r"(small|medium).*widget|widget.*(small|medium)|^(system )?(small|medium)$"
+    WORDS = r"grams? of protein to go|grams to go|protein goal reached|open goodserving to start"
+    e = find(r"^goodserving", secs=4)
+    if e:
+        f = e["frame"]
+        x, y = str(round(f["x"] + f["width"] / 2)), str(round(f["y"] + f["height"] / 3))
+        # Held too long, the iPhone goes past the menu into moving icons (1.2 s did, Dec 25). So start short.
+        for hold in ("0.55", "0.7", "0.85"):
+            k.idb("ui", "tap", "--duration", hold, x, y)
+            time.sleep(2)
+            k.shot("rules-4-icon-menu")
+            seen(f"holding the icon for {hold} s")
+            if find(r"edit home screen|remove app|share app|" + SIZE, secs=2):
+                break
+            k.idb("ui", "button", "HOME")
+            time.sleep(2)
+        e = find(SIZE, secs=4)
         if e:
             press(e)
+            time.sleep(4)
+            k.shot("rules-5-widget-placed")
+            k.idb("ui", "button", "HOME")  # the icons still move: a widget can't be read until that stops
+            time.sleep(2)
         else:
-            print(f"  no '{step}' button", flush=True)
-    k.idb("ui", "text", "Goodserving")
-    time.sleep(3)
-    k.shot("rules-5-gallery")
-    seen("widget gallery")
-    e = find(r"goodserving", kind="cell|button|statictext", secs=5)
-    if e:
-        press(e)
-    time.sleep(2)
-    k.shot("rules-6-widget-choice")
-    seen("widget choice")
-    e = find(r"add widget", secs=6)
-    if e:
-        press(e)
-    time.sleep(2)
-    e = find(r"^done$", secs=4)
-    if e:
-        press(e)
+            print("  no widget size in the icon's menu", flush=True)
+            k.idb("ui", "tap", "187", "560")  # close the menu
+            time.sleep(1.5)
+    if not find(WORDS, secs=6):
+        for _ in range(3):
+            k.idb("ui", "tap", "--duration", "2.5", "187", "470")
+            time.sleep(2)
+            if find(r"^edit$|^done$", secs=3):
+                break
+        k.shot("rules-4-edit-home")
+        seen("editing the Home Screen")
+        for go in range(3):
+            for step, pattern in (("Edit", r"^edit$"), ("Add Widget", r"^add widget")):
+                e = find(pattern, secs=6)
+                if e:
+                    press(e)
+                else:
+                    print(f"  no '{step}' button", flush=True)
+            # The list of apps comes from the phone and can take a while: wait for it before searching.
+            e = find(r"^goodserving", kind="cell|button|statictext", secs=45)
+            if not e:  # the search box has no name here, so tap where it is: middle, top of the sheet
+                k.idb("ui", "tap", "187", "116")
+                time.sleep(1.5)
+                k.idb("ui", "text", "Goodserving")
+                e = find(r"^goodserving", kind="cell|button|statictext", secs=30)
+            k.shot("rules-5-gallery")
+            seen(f"widget gallery, try {go + 1}")
+            if e:
+                break
+            k.idb("ui", "swipe", "187", "80", "187", "640", "--duration", "0.3")  # still blank: close it and open it again
+            time.sleep(3)
+        if e:
+            press(e)
+        time.sleep(3)
+        k.shot("rules-6-widget-choice")
+        seen("widget choice")
+        e = find(r"add widget", secs=6)
+        if e:
+            press(e)
+        time.sleep(2)
+        e = find(r"^done$", secs=4)
+        if e:
+            press(e)
     said = None
     for _ in range(15):
-        e = find(r"grams? of protein to go|grams to go|protein goal reached|open goodserving to start", secs=2)
+        e = find(WORDS, secs=2)
         said = e and e["AXLabel"]
         if said and str(want) in said:
             break
@@ -155,5 +194,9 @@ def run(page, k):
     print(f"  widget says {said!r}, Today said {want} g", flush=True)
     if not said or want is None or str(want) not in said:
         k.problems.append(f"Widget: it says {said!r}, Today says {want} g")
+    # This person never logged a shot, so nothing here may say one is due (it said "Shot today", Dec 25).
+    dose = find(r"shot today|next shot", secs=3)
+    if dose:
+        k.problems.append(f"Widget: says {dose['AXLabel']!r} to someone who never logged a shot")
     if len(k.problems) == before:
         k.checked.append("Widget")
