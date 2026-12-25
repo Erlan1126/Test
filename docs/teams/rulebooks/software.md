@@ -42,7 +42,7 @@ Work goes in this order: Research, Design, Coding, Server and AI, Testing, Growt
 - T3. First prove the test is looking at the right app, the right server and the right version. [Sately L74, L88]
 - T4. A test account is used for anything that writes data. [Sately L62]
 - T5. Each phone feature (widget, reminder, camera, purchase) is seen working with a real value in the real app. Made-up numbers and hidden errors prove nothing. [Sately L93]
-- T6. No failure is "expected", and a check that fails now and then is a fault. A pass lists every failure with its reason, or has none. [Sately L81, L94]
+- T6. No failure is "expected", and a check that fails now and then is a fault. A pass has no failures, or names each one and why it isn't a real fault. [Sately L81, L94]
 - T7. Before a version is called final, someone who didn't build it reads every store rule, and every law that starts in the next 60 days, against the exact code. [Sately L95, L97]
 - T8. Everything a paid build needs (signing, permissions, settings file) is first tried in a free run. After the push, someone checks within five minutes that the build started. [Sately L82; two builds stopped in signing, Dec 25]
 
