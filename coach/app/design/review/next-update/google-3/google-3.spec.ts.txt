@@ -1,0 +1,22 @@
+import { test } from "./fixtures";
+import { UI } from "./ui";
+import fs from "node:fs";
+const D = process.env.GDIR!, N = process.env.GNAME!;
+for (const p of ["ios", "android"] as const) test.describe(p, () => {
+  test.use({ qa: { platform: p } });
+  for (const c of ["light", "dark"] as const) for (const [w, h, fs2] of [[393, 852, 0], [375, 667, 0], [320, 568, 0], [393, 852, 1], [360, 740, 1], [320, 568, 1]] as const) test(`g3 ${p} ${c} ${w} ${fs2}`, async ({ app: page }) => {
+    await page.setViewportSize({ width: w, height: h }); await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" });
+    await page.route(/\/config\.js/, async (r) => { const f = await r.fetch(); await r.fulfill({ contentType: "text/javascript", body: (await f.text()).replace('googleIos: ""', 'googleIos: "x.apps.googleusercontent.com"').replace('googleWeb: ""', 'googleWeb: "y.apps.googleusercontent.com"') }); });
+    if (N === "new") await page.route(/\/app\.css/, async (r) => { const f = await r.fetch(); await r.fulfill({ contentType: "text/css", body: (await f.text()) + fs.readFileSync(process.env.GCSS!, "utf8") }); });
+    if (N === "new" && process.env.GSYM) await page.route((u) => u.pathname === "/" || u.pathname.endsWith("index.html"), async (r) => { const f = await r.fetch(); await r.fulfill({ contentType: "text/html", body: (await f.text()).replace(/<symbol id="i-google".*?<\/symbol>/s, () => fs.readFileSync(process.env.GSYM!, "utf8")) }); });
+    const s = async (n: string) => {
+      if (fs2) await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
+      await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(900);
+      const f = `${N}-${p}-${c}-${w}${fs2 ? "-large" : ""}-${n}`; await page.screenshot({ path: `${D}/${f}.png` });
+      const m = await page.evaluate(() => ["#apple", "#google", "#submit"].map((q) => { const b = document.querySelector("#screen " + q) as HTMLElement; if (!b) return ""; const r = b.getBoundingClientRect(); const i = b.querySelector("svg")?.getBoundingClientRect(); const t = [...b.childNodes].find((n) => n.nodeType === 3 && n.textContent!.trim())!; const R = document.createRange(); R.selectNodeContents(t); const x = R.getBoundingClientRect(); return `${q} y${Math.round(r.top)}-${Math.round(r.bottom)} fs${getComputedStyle(b).fontSize} icon ${i ? i.left.toFixed(1) + "+" + i.width.toFixed(1) : "-"} text ${x.left.toFixed(1)}-${x.right.toFixed(1)} of ${r.left}-${r.right}`; }).join(" | "));
+      console.log(f, m);
+    };
+    await page.goto("/"); await UI.haveAccount(page).click(); await s("login"); await page.reload();
+    await UI.getStarted(page).click(); await s("signup");
+  });
+});

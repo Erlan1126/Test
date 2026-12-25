@@ -1,0 +1,8 @@
+/* ---------- Continue with Google, scaled evenly from Google's own button (20 px G, 14 px text, gap 12 on iPhone and 10 on Android) ----------
+   In em, so logos and gaps grow with the text. Apple's logo stays 19 px at normal text, in a column as wide as the G, so both labels line up. */
+button.big.google .g{width:1.4286em;height:1.4286em;margin-block:-.25em} /* the minus margin keeps the button as tall as the others at large text */
+#screen:has(#google) :is(button.big.apple,button.big.google){gap:.857em!important;padding-left:max(16px,calc(50% - 6.1em))}
+html.android #screen:has(#google) button.big.google{gap:.714em!important}
+#screen:has(#google) button.big.apple .i{width:1.1176em;height:1.1176em;margin-inline:.1555em}
+/* One line on every phone: at large text the two buttons shrink together, logo, gap and words alike, instead of breaking the label. */
+#screen:has(#google) :is(button.big.apple,button.big.google){font-size:min(var(--t-body),calc((100vw - 76px)/12.3));white-space:nowrap}
