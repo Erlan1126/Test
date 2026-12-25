@@ -248,8 +248,9 @@ const DOWNTOWN = (() => {
 
   // ---------- Home ----------
   // Their house, a stair door on its roof, and the end of the way. front: only what stands before her.
-  // The pictures made in Blender belong to the new look, which is off unless the address says look=3d. They load the first time they are asked for.
-  if (window.OURS === undefined) window.OURS = /[?&]look=3d/.test(location.search) ? 1 : 0;
+  // The pictures made in Blender are the game's look. They load the first time they are asked for, and until then (or without them) the drawings show.
+  // To compare: look=2d in the address is the old drawn look, look=all adds what is not finished yet (Mr. Heron, who stays a drawing until then).
+  if (window.OURS === undefined) { const k = (/[?&]look=(\w+)/.exec(location.search) || [])[1]; window.OURS = k === "2d" ? 0 : k === "all" ? 1 : 3; }
   const PIC = {}, NAMES = ["shirt", "trousers", "sheet", "sock", "cage_back", "cage_front", "mitten", "kite", "boat", "heron_body", "heron_head", "heron_blink", "room_lit", "room_dark", "man", "woman", "van", "street", "lamp_L", "lamp_D", "car_blue", "lowwall", "awning", "h825L", "h825D", "h862L", "h862D", "h899L", "h899D", "h936L", "h936D"];
   const has = n => { if (!window.OURS) return false; if (!PIC[NAMES[0]]) for (const k of NAMES) { PIC[k] = new Image(); PIC[k].src = `echo/art/downtown/${k}.webp`; } return PIC[n] && PIC[n].complete && PIC[n].naturalWidth > 0; };
   function homeHouse(x, o) {
