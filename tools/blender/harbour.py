@@ -115,17 +115,21 @@ def light():
             z = p.z*r*4.7; vs.append((p.x*r*15.5, p.y*r*9, min(z, 4.05) if abs(p.x*r*15.5) < 6 else z*.92))
     fs = [(j*n+i, (j+1)*n+i, (j+1)*n+(i+1) % n, j*n+(i+1) % n) for j in range(m) for i in range(n)]; idx = [2 if sum(vs[k][2] for k in f)/4 < .9 else 1 if noise.noise(Vector(vs[f[0]])*.5) > .1 else 0 for f in fs]
     o = add('rock', vs, fs, [mat('#5b7c82'), mat('#46656c'), mat('#2c4a4a', rough=.5)], idx, smooth=True); o.modifiers.new('d', 'DECIMATE').ratio = .24; bv = o.modifiers.new('b', 'BEVEL'); bv.width = .1; bv.segments = 3; bv.angle_limit = .2
-    H = 17; ring = [(3.8, 4.6), (7, 4.1), (11.4, 3.72), (H-1.5, 3.36)]
+    H = 17; ring = [(3.6, 5.9), (7, 5.35), (11.2, 4.85), (H-1.9, 4.4)]
     for (a, r), (b, r2), c in zip(ring, ring[1:], ('#dfe7df', '#b5543c', '#dfe7df')): tube((0, 0, a), (0, 0, b), r, c, r2, 72)
-    tube((0, 0, H-1.7), (0, 0, H-.5), 3.5, '#5b7d84', 8.2, 72); tube((0, 0, H-.55), (0, 0, H), 8.8, '#86a5a6', n=72)
-    for i in range(48):
-        a = 2*math.pi*i/48; x, y = 8.6*math.cos(a), 8.6*math.sin(a)
-        if y > 0: tube((x, y, H), (x, y, H+1.3), .07, '#6d8f94', n=6)
-    for a, z in ((-.35, 7.5), (.3, 12.8)): box(4.1*math.sin(a)*.95, -4.1*math.cos(a)*(.98 if z < 10 else .9), z, 1.2, .5, 1.9, '#20363e', .2); box(4.1*math.sin(a)*.95, -4.1*math.cos(a)*(.98 if z < 10 else .9)-.05, z-.25, 1.7, .7, .25, '#c9d4cd', .06)
-    box(0, -4.6, 3.8, 1.9, .5, 3, '#8a4a38', .2); box(0, -5, 3.7, 3, 1.4, .3, '#9db4b5', .08)
-    for i in range(7): box(5.6+i*1.1, -3.5-i*.5, 3.4-i*.42, 1.3, 2, .4, '#8ba5a6', .06)
-    box(8.4, 2, 3, 5, 4, 2.6, '#cfd9d1', .1); add('roof', [(5.5, -.5, 5.6), (11.3, -.5, 5.6), (11.3, 4.5, 5.6), (5.5, 4.5, 5.6), (6.5, 2, 7.4), (10.3, 2, 7.4)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], [mat('#b5543c')], smooth=False); box(8, -.1, 3.7, 1.1, .3, 1.1, '#20363e', .08); box(10, -.1, 3.2, 1.1, .3, 1.9, '#8a4a38', .08)
-    return {'w0': (4.1*math.sin(-.35)*.95, -4.1*math.cos(.35)*.98-.3, 8.45), 'w1': (4.1*math.sin(.3)*.95, -4.1*math.cos(.3)*.9-.3, 13.75), 'w2': (8, -.4, 4.25)}, [], (0, 0, 8), 34, 22, 5
+    # the gallery sits on a stepped ring and stone brackets, with a proper railing: posts, a middle rail and a top rail
+    tube((0, 0, H-2.1), (0, 0, H-1.7), 4.75, '#86a5a6', n=72); tube((0, 0, H-1.7), (0, 0, H-.6), 4.5, '#5b7d84', 5.6, 72); tube((0, 0, H-.6), (0, 0, H), 7.7, '#86a5a6', n=72); tube((0, 0, H-.72), (0, 0, H-.58), 7.5, '#36545c', n=72)
+    for i in range(22):
+        a = 2*math.pi*(i+.5)/22; b = box(0, 0, 0, .5, 2.6, 1.3, '#9db4b5', .08); b.location = (5.9*math.cos(a), 5.9*math.sin(a), H-1.9); b.rotation_euler = (0, 0, a-math.pi/2)
+    R2 = 7.5; at = lambda i, z: (R2*math.cos(math.pi*i/36), R2*math.sin(math.pi*i/36), H+z)
+    for i in range(36):
+        for z, k in ((2.1, .13), (1.1, .07)): tube(at(i, z), at(i+1, z), k, '#b9cdca', n=8)
+    for i in range(0, 37, 3): tube(at(i, 0), at(i, 2.1), .1, '#9db4b5', n=8)
+    for a, z, q in ((-.42, 7.6, 5.15), (.34, 12.4, 4.62)): box(q*math.sin(a), -q*math.cos(a), z, 1.2, .5, 1.9, '#20363e', .2); box(q*math.sin(a), -q*math.cos(a)-.05, z-.25, 1.7, .7, .25, '#c9d4cd', .06)
+    box(0, -5.75, 3.7, 1.9, .5, 3, '#8a4a38', .2); box(0, -6.1, 3.6, 3, 1.4, .3, '#9db4b5', .08)
+    for i in range(7): box(6.2+i*1.05, -4.2-i*.45, 3.3-i*.42, 1.3, 2, .4, '#8ba5a6', .06)
+    box(9.2, 2, 3, 5, 4, 2.6, '#cfd9d1', .1); add('roof', [(6.3, -.5, 5.6), (12.1, -.5, 5.6), (12.1, 4.5, 5.6), (6.3, 4.5, 5.6), (7.3, 2, 7.4), (11.1, 2, 7.4)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], [mat('#b5543c')], smooth=False); box(8.8, -.1, 3.7, 1.1, .3, 1.1, '#20363e', .08); box(10.8, -.1, 3.2, 1.1, .3, 1.9, '#8a4a38', .08)
+    return {'w0': (5.15*math.sin(-.42), -5.45*math.cos(.42), 8.55), 'w1': (4.62*math.sin(.34), -4.9*math.cos(.34), 13.35), 'w2': (8.8, -.4, 4.25)}, [], (0, 0, 8.6), 34, 23.5, 5
 
 kind, _, arg = WHAT.partition(':'); pts, rail, look, wide, tall, elev = {'boat': boat, 'rock': lambda: rock(int(arg)), 'ship': ship, 'light': light}[kind]()
 if kind == 'boat': root.rotation_euler = (0, 0, math.radians(float(arg)))

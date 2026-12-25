@@ -49,7 +49,7 @@ void main(){
     fo=max(fo,smoothstep(1.7+lap*1.1,.1,d+fn*1.3-.3)*smoothstep(.42,.78,hl)*.95); float away=2.4+lap*1.4; fo=max(fo,smoothstep(.45,0.,abs(d-away+fn*1.5))*.4*smoothstep(.5,.82,hl));
     float cx=w.x+n.x*5.; shade=max(shade,smoothstep(k.x-.6,k.x+.6,cx)*smoothstep(k.y+.6,k.y-.6,cx)*step(dz,.4)*smoothstep(-k.w*1.6,0.,dz+n.y*4.)); }
   c=mix(c,vec3(.03,.075,.095),shade*.72);
-  { float cap=smoothstep(.72,1.02,hgt/max(storm,.01)+fn*.55-.05)*smoothstep(1.05,1.7,storm); fo=max(fo,cap*smoothstep(.5,.72,fine+.06)*.32*smoothstep(.86,.6,q)); }
+  { float cap=smoothstep(.72,1.02,hgt/max(storm,.01)+fn*.55-.05)*smoothstep(1.05,1.7,storm); fo=max(fo,cap*smoothstep(.5,.8,fine+.06)*.1*smoothstep(.86,.6,q)); }
   vec3 lit=vec3(.6,.72,.71)*(.62+.38*q); for(int i=0;i<${MAXL};i++){ vec4 l=L[i]; vec2 d=(w-l.xy); lit+=C[i].rgb*C[i].a*1.1/(1.+dot(d,d)/(l.z*l.z*1.4)); } c=mix(c,min(lit,vec3(1.)),clamp(fo,0.,1.)*.92);
   c=mix(vec3(.545,.66,.65),c,smoothstep(0.,26.,v)*.75+.25);   // the haze on the horizon
   c*=mix(1.,.8,smoothstep(.75,1.25,q)); c=mix(c,c*vec3(1.3,1.04,.86)+vec3(.05,.028,.0),warm);
@@ -69,7 +69,7 @@ void main(){
   float surf=h*e+edge*.75+.15, d=surf-m.y; if(d<-2.6||abs(u)>1.25){ gl_FragColor=vec4(0.); return; }
   float rise=clamp(m.y/h,0.,1.), in_=smoothstep(-.06,.06,d);
   // the face: streams bend up towards the lip
-  vec2 g=vec2(xx*.5+m.y*.12*sign(xx),d*.42+t*1.25); g+=vec2(gn(vec2(xx*.3,m.y*.25+t*.4)),gn(vec2(xx*.3+9.,m.y*.25-t*.3)))*1.4;
+  vec2 g=vec2(xx*.5+m.y*.12*clamp(xx*.4,-1.,1.),d*.42+t*1.25); g+=vec2(gn(vec2(xx*.3,m.y*.25+t*.4)),gn(vec2(xx*.3+9.,m.y*.25-t*.3)))*1.4;
   float n1=gn(g*vec2(1.7,.55)), n2=gn(g*vec2(3.6,1.2)+4.), n3=fb(g*vec2(2.2,.7)); float facet=n1*.75+n2*.4;
   vec3 c=mix(vec3(.022,.098,.13),vec3(.07,.285,.305),clamp(rise*.75+facet*.55,0.,1.)); float thin=smoothstep(3.6,.3,d)*e; c+=vec3(.1,.27,.245)*thin*(.65+.6*facet);
   c+=vec3(.3,.42,.41)*smoothstep(.2,.5,facet+.1*rise)*.36*(.35+.65*rise); float side=clamp(-u2*1.5+.25,0.,1.); c*=.8+.32*side;

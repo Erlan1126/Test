@@ -275,7 +275,7 @@ const SW2D = (() => {
     // ---------- Their building, just past the last lantern ----------
     // The lamp post on the roof (it is drawn again in front of her while she is behind it).
     const sinceHome = R.homeAt != null ? t - R.homeAt : -1;
-    const post = front => { const px = X(R.stageLen + HOME.X + HOME.POST), y0 = Y(HOME.H), y1 = Y(HOME.TOP), on = smooth(sinceHome / 0.16), w = 0.17 * s, metal = on > 0.5 ? "#3d2238" : "#142c4c", edge = on > 0.5 ? "#b9744e" : "#3f668e";
+    const post = front => { if (R.sea) return HARBOUR.lampRoom(ctx, { R, s, X, Y, t, since: sinceHome }, smooth(sinceHome / 0.16), front); const px = X(R.stageLen + HOME.X + HOME.POST), y0 = Y(HOME.H), y1 = Y(HOME.TOP), on = smooth(sinceHome / 0.16), w = 0.17 * s, metal = on > 0.5 ? "#3d2238" : "#142c4c", edge = on > 0.5 ? "#b9744e" : "#3f668e";
       if (on > 0 && !front) { const pop = 1 + 0.5 * Math.max(0, 1 - sinceHome / 0.45); shine(ctx, px, y1 - 1.1 * s, 15 * s * pop, "255,176,96", 0.7 * on); shine(ctx, px, y1 - 1.1 * s, 5 * s * pop, "255,232,184", 0.95 * on); }
       ctx.fillStyle = metal; ctx.fillRect(px - w, y1, w * 2, y0 - y1); ctx.fillRect(px - w * 2.6, y0 - 0.9 * s, w * 5.2, 0.9 * s); ctx.fillRect(px - w * 1.8, y0 - 1.5 * s, w * 3.6, 0.6 * s); ctx.fillRect(px - w * 1.7, y1 + 0.35 * s, w * 3.4, 0.16 * s); ctx.fillRect(px - w * 1.9, y1 - 0.02 * s, w * 3.8, 0.22 * s);
       ctx.fillStyle = edge; ctx.fillRect(px - w, y1 + 0.2 * s, w * 0.55, y0 - y1 - 1.7 * s);
