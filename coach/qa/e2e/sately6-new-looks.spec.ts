@@ -10,7 +10,7 @@ const alpha = (page: Page, sel: string, pseudo?: string) => page.evaluate(([q, p
   const col = getComputedStyle(document.querySelector(q!)!, ps || undefined).backgroundColor;
   c.fillStyle = col; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data[3] / 255;
 }, [sel, pseudo] as const);
-const sun = (page: Page) => page.evaluate(() => { const u = document.querySelector("#scene-band circle[r='15']"); return [document.querySelector("#scene-band .b-top")?.getAttribute("height"), u?.getAttribute("cx"), u?.getAttribute("cy")].map((x) => Math.round(Number(x))); });
+const sun = (page: Page) => page.evaluate(() => { const u = document.querySelector("#scene-band .bsun circle, #scene-band circle.mo"); return [document.querySelector("#scene-band .b-top")?.getAttribute("height"), u?.getAttribute("cx"), u?.getAttribute("cy"), u?.getAttribute("r")].map((x) => Math.round(Number(x))); });
 
 test("the menu, the camera button and Coach's box are glass, and tapping a box changes its edge, not its fill", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
@@ -30,15 +30,17 @@ test("the menu, the camera button and Coach's box are glass, and tapping a box c
   expect(await page.evaluate(() => getComputedStyle(document.querySelector(".search-in")!).boxShadow)).not.toBe("none");
 });
 
-test("setup: the horizon and the sun hold still on all four steps", async ({ app: page }) => {
+// The clock is set: at night a moon stands there, so a test on the real clock looked for a sun that wasn't up (found by the gate, Dec 24, 7 PM).
+for (const [hour, what] of [[12, "sun"], [22, "moon"]] as const) test(`setup: the horizon and the ${what} hold still on all four steps`, async ({ app: page }) => {
+  const now = new Date(); now.setHours(hour, 0, 0, 0); await page.clock.setFixedTime(now);
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto("/"); await UI.getStarted(page).click();
-  await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(`still-${Date.now()}@example.com`); await UI.passwordField(page).fill("correct horse 9"); await UI.createAccount(page).click();
-  await expect(page.locator(".steps")).toBeVisible(); await page.waitForTimeout(700); const one = await sun(page);
+  await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(`still-${what}-${Date.now()}@example.com`); await UI.passwordField(page).fill("correct horse 9"); await UI.createAccount(page).click();
+  await expect(page.locator(".steps")).toBeVisible(); await page.waitForTimeout(700); const one = await sun(page); expect(one.every((n) => n > 0), `the ${what} is there: ${one}`).toBe(true);
   await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click(); await page.waitForTimeout(700); expect(await sun(page)).toEqual(one);
   await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click(); await page.waitForTimeout(700); expect(await sun(page)).toEqual(one);
   await UI.confirmProtein(page).click(); await page.waitForTimeout(700); expect(await sun(page)).toEqual(one);
-  expect(one[2], "the whole sun is on the screen").toBeGreaterThanOrEqual(15);
+  expect(one[2], `the whole ${what} is on the screen`).toBeGreaterThanOrEqual(one[3]);
 });
 
 test("a wrong email says so right under its box, and the message goes when they type", async ({ app: page }) => {

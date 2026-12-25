@@ -2792,6 +2792,12 @@ html[data-big-type] details.more>table{display:table;overflow:visible;table-layo
 html[data-big-type] details.more>table :is(td,th){padding-left:2px;padding-right:2px;font-size:min(var(--t-subhead),5.4vw)}
 html[data-big-type] #sheet .list>button>.grow1{font-size:min(1em,9vw);overflow-wrap:normal;hyphens:none}
 html[data-big-type] .ai-tag{font-size:min(1em,20px)}
+/* You, Account at very large text: "Change" goes under the title, so the email keeps the whole row (QA, L92). */
+html[data-big-type] #sheet .list.acct-you>button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:var(--s3)}
+html[data-big-type] .acct-you>button>svg:first-child{grid-area:1/1/span 2}
+html[data-big-type] .acct-you>button>.grow1{grid-area:1/2}
+html[data-big-type] .acct-you>button>.val{grid-area:2/2;justify-self:start;text-align:left;max-width:100%;white-space:normal;overflow:visible;overflow-wrap:anywhere;font-size:min(var(--t-body),9vw)}
+html[data-big-type] .acct-you>button>.chev{grid-area:1/3/span 2}
 .timerow small,.toggle small{text-wrap:balance}
 /* Android at night: the open calendar is one step lighter than the cards behind it. */
 @media (prefers-color-scheme:dark){html.android .dp-card{background:color-mix(in srgb,var(--surface) 88%,#fff)}}

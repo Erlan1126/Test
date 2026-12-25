@@ -168,3 +168,27 @@ test.describe("keyboard up on the smallest iPhone", () => {
     expect(bad).toEqual([]);
   });
 });
+
+// QA, dd451d2: at very large text "Password" and "Change" ran into each other, "Change" was cut, and the email had 97 px.
+for (const px of [28, 40, 53]) for (const scheme of ["light", "dark"] as const)
+  test(`Account rows at ${px} px text, ${scheme}: nothing overlaps or is cut, and the email keeps the row`, async ({ app: page }) => {
+    await page.setViewportSize({ width: 375, height: 812 }); await page.emulateMedia({ colorScheme: scheme });
+    await start(page, own);
+    await page.evaluate((n) => { const st = document.createElement("style"); st.textContent = `html{font-size:${n}px !important}`; document.head.appendChild(st); dispatchEvent(new Event("resize")); }, px);
+    await page.waitForTimeout(400);
+    const bad = await page.evaluate(() => {
+      const out: string[] = [];
+      for (const row of document.querySelectorAll<HTMLElement>("#sheet .acct-you>button")) {
+        const box = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+        const title = row.querySelector(".grow1")!, val = row.querySelector<HTMLElement>(".val"), a = box(title), all = row.getBoundingClientRect();
+        if (a.right > all.right + 1) out.push(`${row.id}: title leaves the row`);
+        if (!val) continue; const b = box(val);
+        if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${row.id}: title and value overlap`);
+        if (val.scrollWidth > val.clientWidth + 1 || b.right > all.right + 1) out.push(`${row.id}: value is cut`);
+        if (row.id === "c-mail" && row.querySelector(".sub")!.getBoundingClientRect().width < all.width * .5) out.push("c-mail: the email has less than half the row");
+      }
+      return out;
+    });
+    expect(bad).toEqual([]);
+    await shot(page, `big-${px}-${scheme}`);
+  });

@@ -85,7 +85,7 @@ test("rename: a different food shows old and new numbers, then replaces every nu
   expect(num(m).slice(0, 3)).toEqual([31, 6, 430]);
   for (const [k, v] of [["carbs_g", 25], ["fat_g", 13], ["sugar_g", 21]] as const) expect(m[k] == null ? null : Number(m[k]), `${k} of the old food is gone`).not.toBe(v);
   expect(m.tip || "", "the old food's tip is gone").not.toMatch(/chocolate/i);
-  const sent = await asked(page); expect(sent, "one estimate").toHaveLength(1); expect(sent[0]).toMatch(/broccoli/i); expect(sent[0], "only the new name and amount are sent").not.toMatch(/chocolate|230/i);
+  const sent = await asked(page); expect(sent, "one estimate").toHaveLength(1); expect(sent[0]).toMatch(/broccoli/i); const { client_id: _, day: __, ...body } = JSON.parse(sent[0]); expect(body, "only the new name is sent").toEqual({ text: "Broccoli", preview: true });
   const book = (await prefs(page)).book; expect(book.broccoli).toMatchObject({ protein_g: 31, calories: 430 }); expect(book.chocolate?.off || !book.chocolate, "the old name leaves the usuals").toBeTruthy();
 });
 
