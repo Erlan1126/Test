@@ -141,7 +141,7 @@ const SW2D = (() => {
     // ---------- The city: cold ahead, warm where you have been, and warm everywhere once you arrive ----------
     const C = cityFor(W, dist, !!P.blackout), came = smooth((R.px + 4) / 26), home = R.homeAt != null ? smooth((t - R.homeAt - 0.15) / 1.1) : 0;
     const seam = mix(mix(-SOFT, R.streets ? -SOFT : hx - 14, came) , W + SOFT + 20, R.streets ? 0 : home) + (R.town ? 9999 : 0), q = ctx.getTransform().a || 1;
-    if (!R.sea) { if (seam < W + SOFT) paintCity(ctx, C, 0, W, H, cam.x, cam.y, W); else paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); }
+    if (!R.sea) { const far = cam.x - (R.town ? 12 : 0); if (seam < W + SOFT) paintCity(ctx, C, 0, W, H, far, cam.y, W); else paintCity(ctx, C, 1, W, H, far, cam.y, W); }   // 12: so no far tower stands between the boy and his mother at the end
     if (!R.sea && !R.town && R.streets && (R.awake || home > 0)) { const k = 0.7 * (R.awake || 0) / (R.streets.length - 1); skyW += (k - skyW) * ease(1.6); ctx.globalAlpha = mix(skyW, 1, home); paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); ctx.globalAlpha = 1; } else if (!R.awake) skyW = 0;   // the far city warms a little with every street she wakes
     if (!R.sea && seam > -SOFT && seam < W + SOFT) {
       const vw = Math.round(W * q), vh = Math.round(H * q); if (!veil || veil.width !== vw || veil.height !== vh) { veil = document.createElement("canvas"); veil.width = vw; veil.height = vh; }

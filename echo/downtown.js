@@ -193,12 +193,12 @@ const DOWNTOWN = (() => {
     const r = clamp(rot + 0.05, -0.7, 1.7), c = Math.cos(r), n = Math.sin(r), a0 = ON.cage[0], q = { near: ON.near.map((p, i) => [p[0], p[1] + (i > 1 ? kick : 0)]), hold: ON.hold, cage: ON.cage.map(p => { const a = p[0] - a0[0], b = p[1] - a0[1]; return [a0[0] + a * c + b * n, a0[1] - a * n + b * c]; }) }, h = q.cage[2];
     kid(x, q, { hide: hide >= 0.5, happy: R.happy > 0 }); x.translate(h[0], h[1]); x.rotate(-rot - 0.05 + sw); cage(x, T, t, calm); x.restore();
   }
-  // His mother, 100 units tall, looking right. e: 0 stands with her arms open, 1 kneels with her arms round him. walk: her step.
-  function mother(x, e, walk, part) {
-    const C1 = "#7a4a78", C2 = "#5a3460", s0 = "#e7ae84", drop = 21 * e, tl = 0.3 * e, c = Math.cos(tl), n = Math.sin(tl), J = (a, b) => [a * c - (b + 46) * n, a * n + (b + 46) * c - 46 + drop], L = (a, b) => a.map((p, i) => [mix(p[0], b[i][0], e), mix(p[1], b[i][1], e)]);
+  // His mother, 100 units tall, looking right. e: 0 stands, 1 kneels. hold: 0 arms open, 1 arms round him; they come down before he is there. walk: her step.
+  function mother(x, e, walk, part, hold) {
+    const C1 = "#7a4a78", C2 = "#5a3460", s0 = "#e7ae84", drop = 21 * e, tl = 0.3 * e, c = Math.cos(tl), n = Math.sin(tl), J = (a, b) => [a * c - (b + 46) * n, a * n + (b + 46) * c - 46 + drop], L = (a, b, k = e) => a.map((p, i) => [mix(p[0], b[i][0], k), mix(p[1], b[i][1], k)]);
     const arm = (p, col) => { S(x, p, 8, col); O(x, p[2][0], p[2][1], 3.6, s0); }, w = Math.sin(walk || 0) * (walk ? 1 : 0); x.lineCap = x.lineJoin = "round";
-    if (part === "front") { arm([J(5, -74), ...L([[18, -69], [31, -74]], [[24, -43], [36, -36]])], C1); return; }
-    arm([J(-1, -76), ...L([[12, -84], [26, -94]], [[24, -56], [37, -51]])], C2);
+    if (part === "front") { arm([J(5, -74), ...L([[18, -69], [31, -74]], [[24, -43], [36, -36]], hold)], C1); return; }
+    arm([J(-1, -76), ...L([[12, -84], [26, -94]], [[24, -56], [37, -51]], hold)], C2);
     for (const [l, k] of [[[[-3, -46], [-4 - 6 * w, -24], [-5 - 11 * w, -3]], [[-2, -22], [-2, -5], [-22, -4]]], [[[4, -46], [5 + 6 * w, -24], [5 + 11 * w, -3]], [[3, -22], [4, -5], [-15, -3.4]]]]) { const p = L(l, k); S(x, p, 8.4, "#2a2140"); B(x, p[2][0] - 4, p[2][1] - 2, 13, 5.4, 2.4, "#1c1426"); }
     const hem = mix(-22, -2, e), hb = mix(-14, -19, e), hf = mix(14, 13, e), P2 = (a, b, d) => x.bezierCurveTo(...J(...a), ...J(...b), ...J(...d));
     x.fillStyle = lg(x, -14, 0, 14, 0, [[0, C2], [0.6, C1], [1, C1]]); x.beginPath(); x.moveTo(...J(-5, -80)); P2([-14, -78], [-13, -62], [-10, -54]); x.lineTo(hb, hem); x.quadraticCurveTo(0, hem + 4, hf, hem); x.lineTo(...J(10, -54)); P2([13, -62], [14, -78], [5, -80]); x.closePath(); x.fill();
@@ -210,14 +210,15 @@ const DOWNTOWN = (() => {
   // Home, in front of her: his mother comes out, the boy slides down from her back, runs over, and his mother kneels and holds him.
   const MUM = 0.037, SLIDE = 0.5, RUN = 0.72, HELD = SLIDE + RUN;
   function arrive(x, o) {
-    const { R, X, Y, s, t, calm, hip, fs } = o, T = R.town, E = T.end, since = t - R.homeAt, D = R.stageLen + HOME.X + DOOR, y = Y(HOME.H), come = smooth((since - 1.35) / 0.8); if (since < 1.12) return;
-    const off = E ? since - E.off : -1, mx = D + 1.9 - 2 * come, e = smooth((off - SLIDE - RUN * 0.55) / 0.5), step = come > 0 && come < 1 && !calm ? t * 9 : 0, M = part => { x.save(); x.translate(X(mx), y); x.scale(-s * MUM, s * MUM); x.globalAlpha = smooth((since - 1.12) / 0.16); mother(x, e, step, part); x.restore(); };
+    const { R, X, Y, s, t, calm, hip, fs } = o, T = R.town, E = T.end, since = t - R.homeAt, D = R.stageLen + HOME.X + DOOR, y = Y(HOME.H), come = smooth((since - 1.42) / 0.75); if (since < 1.4) return;   // only once the door stands open
+    const off = E ? since - E.off : -1, mx = D + 1.9 - 2 * come, e = smooth((off - SLIDE - RUN * 0.55) / 0.5), step = come > 0 && come < 1 && !calm ? t * 9 : 0, M = part => { x.save(); x.translate(X(mx), y); x.scale(-s * MUM, s * MUM); x.globalAlpha = smooth((since - 1.4) / 0.1); mother(x, e, step, part, smooth((off - SLIDE - RUN * 0.2) / 0.3)); x.restore(); };
     M("back"); if (off < 0) { M("front"); return; }
     const k = clamp(off / SLIDE), d = k * k, u = clamp((off - SLIDE) / RUN), g = smooth((off - HELD + 0.12) / 0.3), x0 = hip[0] - 9.4 * fs, y0 = hip[1] - 3.4 * fs, x1 = hip[0] - 13 * fs, x2 = X(mx) - 1.02 * s, yg = y - 17 * fs;
     const ru = u * u * (3 - 2 * u), a = off * 17, blend = Math.min(smooth(u / 0.15), 1 - smooth((u - 0.86) / 0.14)), hop = calm ? 0 : Math.abs(Math.cos(a)) * 1.3 * blend, px = u > 0 ? mix(x1, x2, ru) : mix(x0, x1, smooth(k)), py = u > 0 ? yg - hop * fs : mix(y0, yg, d);
     const q = u > 0 ? between(between(UP, HUG, g), run2(calm ? 0.8 : a), blend * (1 - g)) : between(ON, UP, smooth((k - 0.2) / 0.8));
-    const drawCage = () => { const c = q.cage[2], gx = -13, gy = 17 - 13.8, w = smooth((off - HELD + 0.18) / 0.28); x.save(); x.translate(px, py); x.scale(fs, fs); x.translate(mix(w ? UP.cage[2][0] : c[0], gx, w), mix(w ? UP.cage[2][1] : c[1], gy, w) + (w > 0 ? hop : 0)); x.rotate(calm ? 0 : Math.sin(t * 6) * 0.1 * (1 - w) * clamp(off * 4)); cage(x, T, t, calm, w); x.restore(); };
-    x.save(); x.translate(px, py); x.scale(fs, fs); x.rotate(0.05 + 0.1 * blend * (1 - g) + 0.07 * g); kid(x, q, { far: true, behind: u > 0.3, happy: 1, shut: g > 0.7 }); x.restore(); drawCage(); M("front");
+    // He sets the cage down on the roof just before he gets to her.
+    const w = smooth((off - HELD + 0.32) / 0.22), c = q.cage[2]; x.save(); x.translate(mix(px + (w ? UP.cage[2][0] : c[0]) * fs, x2 - 15.5 * fs, w), mix(py + (w ? UP.cage[2][1] : c[1]) * fs, y - 13.8 * fs, w)); x.scale(fs, fs); x.rotate(calm ? 0 : Math.sin(t * 6) * 0.1 * (1 - w) * clamp(off * 4)); cage(x, T, t, calm, w); x.restore();
+    x.save(); x.translate(px, py); x.scale(fs, fs); x.rotate(0.05 + 0.1 * blend * (1 - g) + 0.07 * g); kid(x, q, { far: true, behind: u > 0.3, happy: 1, shut: g > 0.7 }); x.restore(); M("front");
   }
   // The cage hangs straight down from his hand. What she finds for him goes in it; the kite flies behind on its string.
   function cage(x, T, t, calm, up = 0) {
@@ -241,7 +242,7 @@ const DOWNTOWN = (() => {
     const open = smooth((since - 1.0) / 0.4), E = T.end, D = x0 + DOOR, y = Y(HOME.H); x.save(); x.translate(X(D), y); x.scale(s * 1.5, s * 1.5);
     B4(x, -0.2, -3.4, 3.4, 3.4, "#7a3a48"); B4(x, -0.4, -3.65, 3.8, 0.3, IR); B4(x, 0.5, -2.75, 1.7, 2.75, IR); if (open > 0) { x.fillStyle = lg(x, 0, -2.7, 0, 0, [[0, "#ffe0a4"], [1, "#f29a57"]]); x.fillRect(0.62, -2.65, 1.46 * open, 2.65); shine(x, 1.3, -1.3, 4.5, AMB, 0.6 * open); }
     if (open < 1) B4(x, 0.62 + 1.46 * open, -2.65, 1.46 * (1 - open), 2.65, "#4a2440"); x.restore();
-    if (E || since >= 0) teacher(x, Object.assign(E ? E.him : { tap: -9 }, { x: x0 + 2.5, y: HOME.H }), s, X, Y, t, 1, calm); else teacher(x, { tap: -9, x: x0 + 2.5, y: HOME.H }, s, X, Y, t, -1, calm);
+    if (E || since >= 0) teacher(x, Object.assign(E ? E.him : { tap: -9 }, { x: x0 + 3.2, y: HOME.H }), s, X, Y, t, 1, calm); else teacher(x, { tap: -9, x: x0 + 3.2, y: HOME.H }, s, X, Y, t, -1, calm);
   }
   // After her: her own two flares, and a ring on her lantern while he waits for an answer.
   function answer(x, R, lamp, s, t, calm) {
