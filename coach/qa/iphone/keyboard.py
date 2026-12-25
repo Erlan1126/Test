@@ -136,8 +136,14 @@ def check(page, name, open_sheet, field_css, save_css, saved):
     hidden = s["bottom"] > v["vh"] + 1 or s["top"] < 0
     print(f"  keyboard up: visible {v['vh']:.0f} of {v['inner']:.0f} pt; Save {s['top']:.0f}-{s['bottom']:.0f} pt -> {'HIDDEN' if hidden else 'visible'}", flush=True)
     idb("ui", "tap", str(round(s["x"])), str(round(min(s["y"], v["vh"] - 2))))
-    time.sleep(1.5)
+    # A busy Mac can need longer than 1.5 s to save and close the sheet (Dec 25: read as "did not respond", while the
+    # picture taken right after it said Saved). One tap only: a tap that did nothing still fails after 10 s.
+    end = time.time() + 10
+    time.sleep(1)
     after = page.js(VIEW)
+    while not saved(after) and time.time() < end:
+        time.sleep(0.5)
+        after = page.js(VIEW)
     shot(f"{slug}-after-save")
     ok = saved(after)
     if hidden or not ok:
