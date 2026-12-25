@@ -6,7 +6,7 @@ Last updated: Dec 24 2026. Numbers come from the latest weekly retro, [retros/20
 
 ## Org chart
 
-The Big Terminal is the brain of Erlan & Co. It runs the eight steps and controls three channels. Each channel has its own teams, 21 teams in all. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
+The Big Terminal is the brain of Erlan & Co. It runs the eight steps and controls three channels. Each channel has its own teams, 22 teams in all. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
 
 ```
                       Alejandro (owner, final say)
@@ -41,15 +41,25 @@ HQ builds no product. It sets the standard, holds the budget and the memory, and
 | Finance | Keeps one spend ledger, checked against the caps on Mondays. Amounts stay out of this file | The daily check thread | Running since Dec 17. Open: paid builds have no ledger line yet ([audit A1](audits/2026-12-20.md)) |
 | Knowledge | Company rulebook ([KNOWLEDGE.md](KNOWLEDGE.md)) and playbooks. On Sundays and Wednesdays it promotes lessons that held 3 cycles and counts the rules teams really used | The daily check thread | Running since Dec 16; first pass added 10 rules (K24 to K33) |
 
-### The three channels (14 teams)
+### The three channels (15 teams)
+
+Teams belong to the company, never to one product. Each one works for any app, game, film or future project, under the general rulebooks: [Media](rulebooks/media.md) and [Software](rulebooks/software.md).
 
 | Channel | Goal | Teams | What it runs |
 | --- | --- | --- | --- |
 | Media Channel | Lift a channel from the ground up and earn as many views, likes and as much interaction as possible. What it learns becomes the playbook for every app launch | Research, Script, Visuals, Production, QA, Growth | Walter & Bruce, 2 episodes a day, fully automatic behind the gates. Gary was cut on Dec 14 2026; its lessons are kept |
-| Software Channel | Turn picked ideas into apps and games that are premium, tested and ready for the store | Coding, Design, QA, Platform and AI, Growth | Sately comes first, launch Jan 12 2027. Lumen Rush is building its new-look update. Skyrise, Buildaroo and Orvessa AI are paused |
+| Software Channel | Turn picked ideas into apps and games that are premium, tested and ready for the store | Research, Design, Coding, Platform and AI, QA, Growth | Sately comes first, launch Jan 12 2027. Lumen Rush is building its new-look update. Skyrise, Buildaroo and Orvessa AI are paused |
 | Automation Channel | The company runs without the owner's hands. It works on our own company first and sells nothing | Hands-off, Access, Handoffs | Started Dec 24. Counts every step the owner does by hand, then removes it for good. Operations finds what stalled today; Automation changes the way of working so it can't come back |
 
 "Product" is kept for physical products later. Only one new product gets built at a time.
+
+**Software Research (since Dec 24).** Finds out what users of any app or game want, love and quit over, before we build. It also runs the rough-version test with people who didn't build the thing. Gate: no new product, big update or rebuild starts without its page. Number: things we built that users or the owner said missed the point, aim for zero. Strategy and Ideas picks what to make; Media Research studies what people watch.
+
+**Who answers customers.** Platform and AI owns the company inbox and customer answers. Growth keeps public comments and passes on what people ask for.
+
+**Who says stop.** Strategy and Ideas writes a time limit and a stopping result before work starts. Audit and Quality calls the stop, the Chief of staff carries it out, and only the owner can extend it.
+
+**Finish first.** The project closest to release gets help before anything new starts. No more new teams until the Sately launch.
 
 **How experience flows.** Small projects are practice. A channel, a game or an experiment runs and teaches lessons, the brain keeps the ones that hold as rules, and every other team starts from those rules.
 
