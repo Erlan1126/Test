@@ -150,13 +150,13 @@ function roofPlan(R) {
 // One long street. No roofs to run on: nothing but a swing keeps her up. Catch a lantern early and she swings high past the
 // top floors, safe and in the dark. Wait, and she catches it falling fast: the line runs out through her hands, she drops in
 // front of the houses, close to the ground, and comes up fast. How long she waits is the whole game.
-const DIVE = { STEP: 48, Y: 36, FALL: 0.6, BASE: 12, OUT: 1.3, FLOOR: 6, HAUL: 17, UP: 7, KEEP: 1, LOW: 12, HOUSE: 30, HALL: 8, HALF: 9, SKIM: 14, HOP: 11, FIRST: 44, PAST: 9 };
+const DIVE = { STEP: 48, Y: 36, FALL: 0.6, BASE: 12, OUT: 1.3, FLOOR: 7, HAUL: 17, UP: 7, KEEP: 1, LOW: 14, BACK: 14, FAR: 10, OVER: 10, HALLOUT: 1.1, HOUSE: 30, HALL: 8, HALF: 9, SKIM: 14, HOP: 11, FIRST: 44, PAST: 9 };
 function diveGen(R) {
   if (R.streets) return;
   const r = runR, FA = R.stageLen - 16, n = 1 + Math.round((FA - 28 - DIVE.FIRST) / DIVE.STEP), step = (FA - 28 - DIVE.FIRST) / (n - 1); R.streets = []; R.gN = 0;
   for (let i = 0; i <= n; i++) {
-    const x = i ? DIVE.FIRST + step * (i - 1) : 2, to = i === n ? R.stageLen + 6 : i ? x + step / 2 : DIVE.FIRST - step / 2, from = i ? x - step / 2 : -34;
-    if (i) R.anchors.push({ x, y: DIVE.Y + (i % 2 ? 1.5 : -1.5) + r(), kind: "lamp", id: ++R.gN, ph: r() * 6, type: "", sec: "dive" });
+    const x = i ? DIVE.FIRST + step * (i - 1) : 2, to = i === n ? R.stageLen + 6 : (i ? x + step : DIVE.FIRST) - DIVE.BACK, from = i ? x - DIVE.BACK : -34;   // a street begins just before its lantern, so what she wakes at the bottom lies ahead of her
+    if (i) R.anchors.push({ x, y: DIVE.Y + (i % 2 ? 1.5 : -1.5) + r(), kind: "lamp", id: ++R.gN, ph: r() * 6, type: "", sec: "dive", hall: i > 3 && DIVE.HALLS.includes(i) });
     // A market hall in the middle of the street: dropping deep there ends the try, and a high swing is low enough to wake it. You see it coming.
     const hall = i > 3 && DIVE.HALLS.includes(i) ? { x0: x - DIVE.HALF, x1: x + DIVE.HALF, h: DIVE.HALL + (i % 2 ? 0 : 1), style: "brick", litT: -1, n: 200 + i, seed: r(), kind: "warehouse", dist: 1, hall: true } : null; if (hall) R.blds.push(hall);
     // Two or three houses stand over each lantern's stretch of street, and wake together.
@@ -165,22 +165,23 @@ function diveGen(R) {
   R.anchors.push({ x: FA, y: 46, kind: "lamp", id: ++R.gN, ph: 0, type: "", final: true, sec: "dive" });
   R.lastA = { x: FA + 46, y: 42, kind: "lamp", id: ++R.gN, ph: 0, type: "" }; R.anchors.push(R.lastA); R.genX = R.stageLen + HOME.X + HOME.W + 4;
 }
-DIVE.HALLS = [4, 7, 10];
+DIVE.HALLS = [4, 7, 8, 10, 12];
 // Only she lights this city. Windows wake where her lantern passes close; go deep enough and the whole street wakes, and the blocks beside it.
 function diveLight(R, dt) {
   for (const S of R.streets) {
     if (S.woke != null) S.woke += dt;
     if (R.cleared || R.px < S.x0 - 1 || R.px > S.x1 + 1) continue;
     { const q = S.path || (S.path = []), l = q[q.length - 1]; if (!l || Math.hypot(l.x - R.px, l.y - R.py) > 1.2) { q.push({ x: R.px, y: R.py + 1, t: R.t }); if (!R.attract && S.woke == null && q.length % 2) sfx.wake(q.length + S.n * 2); } }
-    if (S.n && R.teth && R.py < (S.hall ? S.hall.h + DIVE.SKIM : DIVE.LOW) && S.woke == null && R.vy > -4) {
+    if (S.n && S.woke == null && R.teth && !R.teth.final && R.py < DIVE.LOW + 6 && R.vy > -2 && !S.hall) S.near = R.t;   // nearly: the street lamps flicker
+    if (S.n && R.teth && R.py < (S.hall ? S.hall.h + DIVE.SKIM : DIVE.LOW) && S.woke == null && (R.vy > -4 || !S.hall)) {
       S.woke = 0; S.wx = R.px; S.wy = R.py; R.awake = (R.awake || 0) + 1; R.awakeRow = (R.awakeRow || 0) + 1; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null, big: true }); tuneUp(R, 0.14);
       R.lit++; if (S.hall) S.hall.litT = 0;
       if (!R.attract) { sfx.perfect(Math.min(8, R.awakeRow)); buzz(18); }
     }
   }
   // The two things to know, said once a try until she has done them.
-  if (!R.attract && !R.cleared) { const seen = save.tipsSeen || {}, H = R.streets.find(S => S.hall && S.woke == null && R.px > S.x0 - 34 && R.px < S.x0 - 6);
-    if (!seen.drop) { if (R.awake >= 2) tipOnce("drop"); else if (!R.dropTip && R.px > 6) { R.dropTip = true; runMsg("Fall, then catch", "A low swing wakes the street.", 2.6); } }
+  if (!R.attract && !R.cleared) { const seen = save.tipsSeen || {}, H = R.streets.find(S => S.hall && S.woke == null && R.px > S.x0 - 46 && R.px < S.x0 - 10);
+    if (!seen.drop) { if (R.awake >= 2) tipOnce("drop"); else if (!R.dropTip) { R.dropTip = true; R.banner = 0; runMsg("Fall, then catch", "A low swing wakes the street.", 2.6); } }
     if (!seen.hall) { if (R.streets.some(S => S.hall && S.woke != null)) tipOnce("hall"); else if (H && !R.hallTip) { R.hallTip = true; runMsg("Market ahead", "Catch early and pass over it.", 2); } } }
   for (const S of R.streets) if (S.woke == null && !S.miss && R.px > S.x1 + 1) { S.miss = true; if (S.n) R.awakeRow = 0; }
 }
@@ -288,10 +289,10 @@ function swingAim(R) {
     if (a.broken || a.off || a === R.teth || a === R.lastLet || a.x < R.px - (a.final ? 12 : R.streets ? DIVE.PAST : 1)) continue;   // the last lantern is hard to miss: it can be caught from further away, and just after passing it
     if (!near || a.x < near.x) near = a;
     const d = Math.hypot(a.x - R.px, a.y - R.py);
-    if (d <= reach + (a.final ? 12 : 0) && d >= 1.5 && a.y > R.py + 1) { ok.push(a); if (!best || a.x < best.x) best = a; }
+    if (d <= reach + (a.final ? 12 : a.hall ? DIVE.FAR : 0) && d >= 1.5 && a.y > R.py + (R.streets ? -DIVE.OVER : 1)) { ok.push(a); if (!best || a.x < best.x) best = a; }
   }
   R.aim = best || near; R.aimOk = !!best;
-  R.aimWhy = best || !near ? "" : near.y <= R.py + 1 ? "below" : "far";
+  R.aimWhy = best || !near ? "" : near.y <= R.py + (R.streets ? -DIVE.OVER : 1) ? "below" : "far";
   return best;
 }
 function swingFindAnchor(R) { swingAim(R); return R.aimOk ? R.aim : null; }
@@ -439,7 +440,7 @@ function swingDash() {
 const WIRE_WHY = "The live wire caught you";
 // Falling below the rooftops ends the try, from stage 3 on. Not while learning, in calm mode, in Free swing or the menu's
 // demo; the boss rush, one set of hearts for many stages, takes a heart instead.
-const STREET_WHY = "You reached the street", FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
+const STREET_WHY = "You reached the street", HALL_WHY = "You hit the market", FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
 const fallEnds = R => !!R.stageInfo && !R.attract && !R.free && !R.gentle && !R.rush && !R.tut && !R.cleared && (R.stageInfo.daily || R.stageInfo.n >= SWING.FALLS);
 // How much of the music you have earned on this try, 0 to 1.
 const tuneUp = (R, by) => { R.tune = Math.max(0, Math.min(1, (R.tune || 0) + by)); };
@@ -476,7 +477,7 @@ function runnerUpdate(dt) {
       if (R.fell.wall && R.px > R.fell.wall - 2) R.px += (R.fell.wall - 2 - R.px) * Math.min(1, dt * 16);
     }
     R.py = Math.max(R.fell ? -30 : 0.3, R.py + R.vy * dt);
-    if (R.fell && R.py <= 0.4 && !runnerTheme(R.px).water) { R.fell.g = (R.fell.g || 0) + dt; R.py = 0; R.vy = 0; R.vx *= 0.7; }   // the street: her knees give, then her light flares over her and goes out
+    if (R.fell && (R.py <= 0.4 || R.fell.floor && R.py <= R.fell.floor) && !runnerTheme(R.px).water) { R.fell.g = (R.fell.g || 0) + dt; R.py = R.fell.floor || 0; R.vy = 0; R.vx *= 0.7; }   // the street: her knees give, then her light flares over her and goes out
     R.px += R.vx * dt; R.vx *= 0.97; return; }
   R.inv = Math.max(0, R.inv - dt); R.flash = Math.max(0, R.flash - dt * 2); R.banner = Math.max(0, R.banner - dt);
   R.shake = Math.max(0, (R.shake || 0) - dt * 2.5); R.happy = Math.max(0, (R.happy || 0) - dt); R.fizzle = Math.max(0, R.fizzle - dt); R.kick = Math.max(0, R.kick - dt * 2);
@@ -543,7 +544,7 @@ function runnerUpdate(dt) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // The line has to reach the lantern before it holds her. Then it takes her weight with a little stretch, and is firm.
       // (Slack line starts the stretch over, so it never goes tight with a snap.)
-      if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); if (R.streets && !a.final) { R.let = Math.min(a.y - DIVE.FLOOR, DIVE.BASE + DIVE.OUT * Math.max(0, -R.vy)); R.L = Math.max(d, R.let); R.let = d > R.let ? R.let : 0; } } }
+      if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); if (R.streets && !a.final) { R.let = Math.min(a.y - DIVE.FLOOR, DIVE.BASE + (a.hall ? DIVE.HALLOUT : DIVE.OUT) * Math.max(0, -R.vy)); R.L = Math.max(d, R.let); R.let = d > R.let ? R.let : 0; } } }
       else if ((R.catchT = d < R.L - 0.3 ? 0 : R.catchT + h) < 0.22) { if (d > R.L) { const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, f = ((d - R.L) * 260 + Math.max(0, rv) * 16) * h; R.vx -= ux * f; R.vy -= uy * f; if (R.streets && !a.final && rv > 0) { const g = Math.min(f, rv) * DIVE.KEEP, T = R.vx * -uy + R.vy * ux < 0 ? -1 : 1; R.vx += -uy * T * g; R.vy += ux * T * g; } } if (R.catchT + h >= 0.22) R.L = Math.max(R.L, Math.hypot(R.px - a.x, R.py - a.y)); }
       else if (d > R.L) { R.px = a.x + dx / d * R.L; R.py = a.y + dy / d * R.L; const rv = (R.vx * dx + R.vy * dy) / d; if (rv > 0) { R.vx -= rv * dx / d; R.vy -= rv * dy / d; } }
     }
@@ -552,6 +553,7 @@ function runnerUpdate(dt) {
     // Rooftops and walls.
     const b = swingBldAt(R, R.px);
     if (R.roof && (R.px > R.roof.x1 || R.px < R.roof.x0)) R.roof = null;
+    if (b && b.hall && R.py < b.h && fallEnds(R)) { R.py = Math.max(R.py, b.h - 1); swingFall(R, HALL_WHY); R.fell.floor = R.py; return; }   // a market hall: that is the end of the try
     if (b && R.py < b.h) {
       if (oy >= b.h - 0.25 || R.roof === b) {
         if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: b.h, t: 0, k: Math.min(1, -R.vy / 20) };

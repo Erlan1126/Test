@@ -22,11 +22,13 @@ function stageInfo(n) {
   // tightest, because they are shorter; after that the longer way home does the rest.
   const c01 = q => Math.max(0, Math.min(1, q)), m = daily ? 14 : n, reach = m < 5 ? 1 - hard * 0.15 : 0.92 - (0.27 + 0.07 * c01((30 - m) / 10)) * c01((m - 5) / 6) - 0.02 * c01((m - 20) / 40) - 0.03 * ((m - 1) % 10) / 9;
   const dive = !daily && n === 14;   // the Long Drop: see diveGen
-  return { n, daily, dive, len, hard, reach: dive ? 1.4 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  return { n, daily, dive, len, hard, reach: dive ? 1.65 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
   S.best = S.best || {}; S.ghosts = S.ghosts || {}; S.unlocked = S.unlocked || 1;
+  // Level 14 was rebuilt: a best run from the old course can't race on the new one, and its time gives way to the first new win. Stars stay.
+  if (!S.drop14) { S.drop14 = 1; delete S.ghosts[14]; if (S.best[14] && S.best[14].stars) S.best[14].calm = 1; }
   return S;
 }
 function stageNext() { const S = stageSave(); for (let n = 1; n <= S.unlocked; n++) if (!(S.best[n] && S.best[n].stars)) return n; return Math.min(STAGES_N, S.unlocked); }
@@ -255,6 +257,7 @@ const FAIL_TIPS = {
   "A night bird hit you": "The night birds keep to their path. Wait for one to pass, or swing above it.",
   [WIRE_WHY]: "Live wires spark between the rooftops. Let go a little later to fly over them.",
   "Too close to the street": "Grab the next bright lantern before you fall too low.",
+  [HALL_WHY]: "At a market, catch early and pass over it.",
   [STREET_WHY]: "Catch the next lantern a moment sooner.",
   [FELL_WHY]: "Hold the next lantern before you drop below the rooftops.",
   [WALL_WHY]: "Let go a little higher to clear the edge.",

@@ -36,7 +36,7 @@ const SW2D = (() => {
     for (let i = 0; i < 3; i++) { const c = C.st[warm][i], tw = c.tile * k, dy = (c.topY + (camY - 32) * DU * PARY[i]) * k, h = c.hh * k; let X = -((camX * DU * PARX[i] * k) % tw); if (X > 0) X -= tw; for (; X < x1; X += tw) x.drawImage(c, X, dy, tw + 0.5, h); }
   }
   // The soft edge between the two, wider in the sky than at the street.
-  let mask = null, veil = null;
+  let mask = null, veil = null, skyW = 0;
   const SOFT = 170;
   function maskFor(W) {
     if (mask && mask.W === W) return mask; const w = W + SOFT * 2, [c, x] = L.canvas(w, L.REF / 2, 0.5); x.fillRect(0, 0, W, L.REF);
@@ -95,7 +95,7 @@ const SW2D = (() => {
     // A new run: forget the last run's scarf trail and camera.
     if (draw.lastR !== R) { hist.length = 0; cam = null; draw.lastR = R; draw.lt = null; rot = 0; air = 0; flipA = 0; lifeS = 1; }
     // ---------- Camera: frames you and your next anchor, zooms out a little with speed ----------
-    const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / ((R.attract ? 33 : R.streets ? 41 : 36) + (R.homeAt != null ? 0 : Math.min(8, Math.max(0, spd - 17) * 0.45)) + (R.homeAt == null && !R.attract && (R.cleared || R.teth && R.teth.final || R.lastLet && R.lastLet.final) ? 7 : 0) - (R.homeAt != null ? 5 * smooth((t - R.homeAt) / 0.9) + 5 * smooth((t - R.homeAt - 1.25) / 0.95) : 0)) * punch;
+    const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / ((R.attract ? 33 : R.streets ? 41 + (R.cleared ? 0 : Math.max(0, R.py - 32)) : 36) + (R.homeAt != null ? 0 : Math.min(8, Math.max(0, spd - 17) * 0.45)) + (R.homeAt == null && !R.attract && (R.cleared || R.teth && R.teth.final || R.lastLet && R.lastLet.final) ? 7 : 0) - (R.homeAt != null ? 5 * smooth((t - R.homeAt) / 0.9) + 5 * smooth((t - R.homeAt - 1.25) / 0.95) : 0)) * punch;
     // Smoothing by time, not by frame, so it feels the same at 30 or 60 frames per second.
     const fdt = Math.min(0.1, Math.max(0, t - (draw.lt ?? t))); draw.lt = t; const ease = k => 1 - Math.exp(-k * fdt);
     if (!cam) sCur = sTarget; sCur += (sTarget - sCur) * ease(punch > 1.01 ? 7 : 2.5); const s = sCur;
@@ -105,7 +105,7 @@ const SW2D = (() => {
     let tx = R.px + halfW * (R.attract || R.cleared ? 0.3 : 0.52) + Math.max(0, Math.min(25, R.vx)) * 0.08, ty = R.py + 3;
     if (aim) ty = ty * 0.8 + (aim.y - 3) * 0.2;
     // The Long Drop: the picture hardly moves up and down, so you see the lantern, the pavement and how far she is from it.
-    if (R.streets && !R.cleared) ty = 19.5 + (R.py - 19.5) * 0.22;
+    if (R.streets && !R.cleared) ty = Math.min(19.5 + (R.py - 19.5) * 0.22, halfH - 1.4);
     // The last swing: the camera looks ahead, so you see their home while you still hold the lantern.
     const lastOne = !R.cleared && !R.attract && !R.fell && (R.teth && R.teth.final || R.lastLet && R.lastLet.final); if (lastOne) { tx = R.px + halfW * 0.68; ty -= 5; }
     // Then it goes along with her, and settles on their home: the lamp she lit and the window, both whole.
@@ -114,7 +114,7 @@ const SW2D = (() => {
     if (!cam || Math.abs(cam.x - tx) > 80) cam = { x: tx, y: ty };
     // In a fall the camera stays with the city, and she drops out of the picture.
     if (!R.fell) { cam.x += (tx - cam.x) * ease(4); cam.y += (ty - cam.y) * ease(2.6); }
-    if (!R.cleared && !R.fell) { cam.x = Math.max(R.px + halfW * 0.1, Math.min(R.px + halfW * 0.68, cam.x)); cam.y = Math.max(R.py - halfH * 0.5, Math.min(R.py + halfH * 0.55, cam.y)); }
+    if (!R.cleared && !R.fell) { cam.x = Math.max(R.px + halfW * 0.1, Math.min(R.px + halfW * 0.68, cam.x)); cam.y = Math.max(R.py - halfH * (R.streets ? 0.84 : 0.5), Math.min(R.py + halfH * 0.55, cam.y)); }
     const sh = R.shake > 0 && !calm ? R.shake * 6 : 0, ox = W / 2 + (Math.random() - 0.5) * sh, oy = H / 2 + (Math.random() - 0.5) * sh + (calm ? 0 : (R.kick || 0) * 8);
     const X = x => ox + (x - cam.x) * s, Y = y => oy - (y - cam.y) * s, du = s / DU, LS = s * 0.05;
     const dist = district(R), hx = X(R.px), body = Y(R.py + 1.1);
@@ -123,6 +123,7 @@ const SW2D = (() => {
     const C = cityFor(W, dist, !!P.blackout), came = smooth((R.px + 4) / 26), home = R.homeAt != null ? smooth((t - R.homeAt - 0.15) / 1.1) : 0;
     const seam = mix(mix(-SOFT, R.streets ? -SOFT : hx - 14, came) , W + SOFT + 20, R.streets ? 0 : home), q = ctx.getTransform().a || 1;
     if (seam < W + SOFT) paintCity(ctx, C, 0, W, H, cam.x, cam.y, W); else paintCity(ctx, C, 1, W, H, cam.x, cam.y, W);
+    if (R.streets && R.awake && home < 1) { const k = 0.7 * R.awake / (R.streets.length - 1); skyW += (k - skyW) * ease(1.6); ctx.globalAlpha = skyW; paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); ctx.globalAlpha = 1; } else if (!R.awake) skyW = 0;   // the far city warms a little with every street she wakes
     if (seam > -SOFT && seam < W + SOFT) {
       const vw = Math.round(W * q), vh = Math.round(H * q); if (!veil || veil.width !== vw || veil.height !== vh) { veil = document.createElement("canvas"); veil.width = vw; veil.height = vh; }
       const v = veil.getContext("2d"), x1 = Math.min(W, seam + SOFT); v.setTransform(q, 0, 0, q, 0, 0); v.globalCompositeOperation = "source-over"; paintCity(v, C, 1, W, H, cam.x, cam.y, x1);
@@ -152,7 +153,7 @@ const SW2D = (() => {
           const cw = 1.25, g = 1.62, nx = Math.floor((b.x1 - b.x0) / cw), im = bldImg(b, "W", dist), z = DU * NQ, cells = b.cells || (b.cells = new Map()), q = S.path || [];
           for (b.done = b.done || 0; b.done < q.length; b.done++) { const p = q[b.done], a = 3.6; for (let gx = Math.max(0, Math.floor((p.x - a - b.x0) / cw)); gx < nx && gx <= (p.x + a - b.x0) / cw; gx++) for (let gy = Math.max(0, Math.floor((b.h - p.y - a) / g)); gy <= (b.h - p.y + a) / g; gy++) { const e = Math.hypot(b.x0 + (gx + 0.5) * cw - p.x, b.h - (gy + 0.5) * g - p.y), key = gx * 100 + gy; if (e < a && !cells.has(key)) cells.set(key, p.t + e * 0.07); } }
           for (const [key, at] of cells) { const k = clamp((t - at) / 0.12); if (k <= 0) continue; const gx = Math.floor(key / 100), gy = key % 100; ctx.globalAlpha = k; ctx.drawImage(im, (gx * cw * DU + PAD) * NQ, (gy * g * DU + UP) * NQ, cw * z, g * z, x0 + gx * cw * s, top + gy * g * s, cw * s, g * s); } ctx.globalAlpha = 1;
-          if (S.woke != null) { const a = 46 * smooth(S.woke / 1.1) * s; ctx.save(); ctx.beginPath(); ctx.arc(X(S.wx), Y(S.wy), a, 0, 7); ctx.clip(); put(im); ctx.restore(); }
+          if (S.woke != null) { const a = (6 + 56 * smooth(S.woke / 1.1)) * s; ctx.save(); ctx.beginPath(); ctx.arc(X(S.wx + 14 * S.woke), Y(S.wy), a, 0, 7); ctx.clip(); put(im); ctx.restore(); }
         }
         if (w > 0) { ctx.globalAlpha = w; put(bldImg(b, true, dist)); ctx.globalAlpha = 1; }
         if (S.woke != null && S.woke < 1.1) shine(ctx, X(S.wx), Y(S.wy), (6 + 18 * S.woke) * s, AMBER, 0.5 * (1 - S.woke / 1.1));
@@ -189,7 +190,7 @@ const SW2D = (() => {
     }
     // The pavement in front of the houses: lamps and doors that wake with their street.
     if (R.streets && gy < H) { ctx.fillStyle = "rgba(150,180,210,.16)"; ctx.fillRect(0, gy, W, 1.5);
-      for (const S of R.streets) { const a = X(S.x0), z = X(S.x1); if (z < -40 || a > W + 40) continue; const w = S.woke == null ? 0 : smooth(S.woke / 0.6);
+      for (const S of R.streets) { const a = X(S.x0), z = X(S.x1); if (z < -40 || a > W + 40) continue; const w = S.woke != null ? smooth(S.woke / 0.6) : S.near && t - S.near < 0.9 ? 0.55 * (1 - (t - S.near) / 0.9) * (calm ? 1 : 0.6 + 0.4 * Math.sin(t * 38)) : 0;
         if (w > 0) { const g = L.lg(ctx, 0, gy, 0, Math.min(H, gy + 9 * s), [[0, `rgba(255,170,96,${0.42 * w})`], [1, "rgba(255,170,96,0)"]]); ctx.fillStyle = g; const e = 5 * s, n = 10, d = Math.ceil(e / n), ga = ctx.globalAlpha; ctx.fillRect(a + n * d, gy, z - a - 2 * n * d, 9 * s); for (let i = 0; i < n; i++) { ctx.globalAlpha = ga * smooth((i + 0.5) / n); ctx.fillRect(a + i * d, gy, d, 9 * s); ctx.fillRect(z - (i + 1) * d, gy, d, 9 * s); } ctx.globalAlpha = ga; }   // the light fades out at both ends of the street
         for (let i = 0; i < 4; i++) { const lx = S.x0 + (S.x1 - S.x0) * (i + 0.5) / 4; if (S.hall && lx > S.hall.x0 - 1 && lx < S.hall.x1 + 1) continue; const x = X(lx), y = Y(4.6); ctx.fillStyle = w > 0.5 ? INK_WARM : INK_COLD; ctx.fillRect(x - 1, y, 2, gy - y + 1); L.lantern(ctx, x, y - 4 * LS, LS * 0.7, w); } } }
     // The Rising Tide: water in front of the buildings, climbing.
@@ -229,7 +230,7 @@ const SW2D = (() => {
     // ---------- Their window, far ahead: one dark window with light on its edges, closer as you go. In front of the roofs, so none of them cuts the name ----------
     if (R.stageLen && !R.cleared && !R.attract && typeof stagePerson === "function") {
       const left = R.stageLen - R.px, fade = clamp((left - 30) / 40);
-      if (fade > 0) { const bx = W * 0.5 + W * 0.4 * Math.min(1, left / Math.max(120, R.stageLen * 0.6)), by = H * 0.6, pulse = calm ? 0.8 : 0.72 + 0.28 * Math.sin(t * 2.2); ctx.globalAlpha = fade; shine(ctx, bx, by, 34, "255,214,150", 0.55 * pulse); ctx.fillStyle = "#081429"; ctx.fillRect(bx - 5, by - 7, 10, 14); ctx.strokeStyle = `rgba(255,224,170,${0.6 + 0.4 * pulse})`; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 5, by - 7, 10, 14);
+      if (fade > 0) { const bx = W * 0.5 + W * 0.4 * Math.min(1, left / Math.max(120, R.stageLen * 0.6)), by = R.streets ? H - 74 : H * 0.6, pulse = calm ? 0.8 : 0.72 + 0.28 * Math.sin(t * 2.2); ctx.globalAlpha = fade; shine(ctx, bx, by, 34, "255,214,150", 0.55 * pulse); ctx.fillStyle = "#081429"; ctx.fillRect(bx - 5, by - 7, 10, 14); ctx.strokeStyle = `rgba(255,224,170,${0.6 + 0.4 * pulse})`; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 5, by - 7, 10, 14);
         ctx.font = L.font(16, 500); ctx.textAlign = "center"; const nm = stagePerson(R.stageInfo.n)[0], hw = ctx.measureText(nm).width / 2, nx = Math.min(bx, W - hw - 18); ctx.save(); ctx.translate(nx, by + 24); ctx.scale((hw + 34) / 40, 0.62); ctx.globalAlpha = fade * 0.62; ctx.drawImage(smoke, -40, -40, 80, 80); ctx.restore(); ctx.fillStyle = "#FFEFD6"; ctx.fillText(nm, nx, by + 29); ctx.globalAlpha = 1; }
     }
 
@@ -370,7 +371,7 @@ const SW2D = (() => {
     // A fall: the night closes over her, and opens again on the next try.
     if (R.fadeIn > 0) R.fadeIn = Math.max(0, R.fadeIn - fdt * 3.2);
     { const k = R.again ? clamp((R.fell.t - 0.3) / 0.25) : R.fadeIn || 0; if (k > 0) { ctx.fillStyle = `rgba(5,11,26,${k})`; ctx.fillRect(0, 0, W, H); } }
-    { const a = R.teth ? after : R.aim; R.scrAim = a && !R.fell && !(R.fadeIn > 0.4) ? [X(a.x), Y(a.y)] : null; } R.scrDark = dx;
+    { const a = R.teth ? after : R.aim; R.scrAim = a && !R.fell && !(R.fadeIn > 0.4) ? [X(a.x), Y(a.y), a.hall] : null; } R.scrDark = dx;
     return () => [hx, Y(R.py + 2.6)];
   }
   return { draw, warm, get pxU() { return 1; } };

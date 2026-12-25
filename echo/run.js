@@ -332,13 +332,13 @@ function runDraw(ctx, W, H) {
     const a = R.cleared ? null : R.scrAim;
     if (a && (a[0] < 16 || a[0] > W - 16 || a[1] < 16 || a[1] > H - 16)) {
       const cx = Math.max(0, Math.min(W, a[0])), cy = Math.max(cx > 0 && cx < W ? 0 : 60, Math.min(H, a[1])), far = Math.hypot(a[0] - cx, a[1] - cy), side = cx <= 0 || cx >= W, k = Math.min(1, far / 26 + 0.25) * (calmFx ? 0.85 : 0.75 + 0.2 * Math.sin(R.t * 4));
-      ctx.save(); ctx.translate(cx, cy); ctx.scale(side ? 0.42 : 1, side ? 1 : 0.42); LOOK.shine(ctx, 0, 0, 120, "255,190,110", k); LOOK.shine(ctx, 0, 0, 52, "255,232,190", k); ctx.restore();
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(side ? 0.42 : 1, side ? 1 : 0.42); LOOK.shine(ctx, 0, 0, 120, a[2] ? "255,96,84" : "255,190,110", k); LOOK.shine(ctx, 0, 0, 52, a[2] ? "255,170,150" : "255,232,190", k); ctx.restore();
     }
   }
   // Where you are and who is waiting, as a run starts.
   if (R.banner > 0 && !R.attract && !R.paused) {   // never under the pause menu
     const a = Math.min(1, R.banner, (3 - R.banner) * 2), si = R.stageInfo;
-    if (si) speak(si.daily ? "Today" : si.boss ? `${stageChapter(si.n)}, the last window` : stageChapter(si.n), SCENES.dark(si.n), R.gentle ? "Calm mode. Take your time." : R.attempt > 1 && (R.extraHeart || R.assist) ? "The dark is slower this time." : "", a, 0);
+    if (si) speak(si.daily ? "Today" : si.boss ? `${stageChapter(si.n)}, the last window` : stageChapter(si.n), SCENES.dark(si.n), R.gentle ? "Calm mode. Take your time." : R.attempt > 1 && (R.extraHeart || R.assist) ? (R.streets ? "The lanterns are easier to reach this time." : "The dark is slower this time.") : "", a, 0);
     else speak("", runnerTheme(R.biome * RUN.BIOME_M).name, "", a, 0);
   }
 }
@@ -419,7 +419,7 @@ function runLoop(now) {
 function runPauseInfo() {
   runQuitReset();
   const R = run, who = $("pzWho"), ul = $("pzGoals"); if (!who || !ul) return;
-  if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the bright lantern. Stay on to reel in. Tap again to fly." : "Hold to grab the bright lantern. Keep holding to reel in. Let go to fly.";
+  if ($("pzHow")) $("pzHow").textContent = R && R.streets ? `${save.settings.tapMode ? "Tap" : "Hold"} to grab the bright lantern. Catch late to swing low, early to stay high. ${save.settings.tapMode ? "Tap again" : "Let go"} to fly.` : save.settings.tapMode ? "Tap to grab the bright lantern. Stay on to reel in. Tap again to fly." : "Hold to grab the bright lantern. Keep holding to reel in. Let go to fly.";
   if (!R || !R.stageInfo) { who.textContent = ""; ul.innerHTML = ""; return; }
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
   who.textContent = `${stageWaiting(R.stageInfo.n)}.`;
