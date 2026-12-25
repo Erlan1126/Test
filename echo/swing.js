@@ -183,7 +183,7 @@ function diveLight(R, dt) {
   // The two things to know, said once a try until she has done them.
   if (!R.attract && !R.cleared) { const seen = save.tipsSeen || {}, H = R.streets.find(S => S.hall && S.woke == null && R.px > S.x0 - 46 && R.px < S.x0 - 10);
     if (!seen.drop) { if (R.awake >= 2) tipOnce("drop"); else if (!R.dropTip) { R.dropTip = true; R.banner = 0; runMsg("Fall, then catch", R.sea ? "A low swing lights the rocks for the boat." : "A low swing wakes the street.", 2.6); } }
-    if (!seen.hall) { if (R.streets.some(S => S.hall && S.woke != null)) tipOnce("hall"); else if (H && !R.hallTip) { R.hallTip = true; runMsg(R.sea ? "Big wave ahead" : "Market ahead", "Catch early and pass over it.", 2); } } }
+    if (!seen.hall) { if (R.streets.some(S => S.hall && S.woke != null)) tipOnce("hall"); else if (H && !R.hallTip && R.px > H.x0 - 34 && R.vy > 0) { R.hallTip = true; runMsg(R.sea ? "Big wave ahead" : "Market ahead", "Catch early and pass over it.", 2); } } }
   for (const S of R.streets) if (S.woke == null && !S.miss && R.px > S.x1 + 1) { S.miss = true; if (S.n) R.awakeRow = 0; }
 }
 function swingGen(R, toX) {

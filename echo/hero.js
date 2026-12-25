@@ -19,11 +19,11 @@ const HERO = (() => {
   // The key poses of one swing, drawn first as a sheet and only then set in motion. ga, gl: where the near hand is, as an angle
   // from the shoulder (0 up, plus: ahead) and a distance; on the line the angle is counted from the line itself.
   const KEYS = {
-    reach: { rot: 0.62, ga: 0.12, gl: 25, open: 1, lean: 0.16, bend: -0.5, hip: -0.1, look: -0.55, tw: 0.1, sh: 0.8, eb: -1, lx: 13, ly: 0, nx: -13, ny: 21, fx: -4, fy: 25.5, tn: 1.5, tf: 1.35 },
+    reach: { rot: 0.62, ga: 0.12, gl: 25, open: 1, lean: 0.16, bend: -0.5, hip: -0.1, look: -0.55, tw: 0.1, sh: 0.8, eb: -1, lx: 17, ly: -3, nx: -13, ny: 21, fx: -4, fy: 25.5, tn: 1.5, tf: 1.35 },
     wind: { rot: 0.22, ga: -1.05, gl: 17, lean: -0.12, bend: -0.55, hip: 0.1, look: -0.1, tw: 0.7, sh: 0.3, eb: 1, lx: 17, ly: -19, nx: 13, ny: 8.5, fx: -11, fy: 22, tn: 0.5, tf: 1.45 },
-    throw: { rot: 0.32, ga: 0, gl: 25, lean: 0.5, bend: 0.55, hip: -0.15, look: -0.42, tw: 0.2, sh: 0.5, eb: -1, lx: 9, ly: -1, nx: 8, ny: 22, fx: -19, fy: 14, tn: 0.3, tf: 1.75 },
-    catch: { rot: 0.55, ga: 0, gl: 18.5, lean: 0.12, bend: 0.45, hip: 0.1, look: -0.3, tw: -0.05, sh: 0.5, eb: 1, lx: 13, ly: -5, nx: 9.5, ny: 12, fx: -1, fy: 17, tn: 0.7, tf: 1.2 },
-    stretch: { rot: 0.62, ga: 0, gl: 26, lean: 0.02, bend: -0.12, hip: -0.06, look: 0.3, tw: -0.15, sh: 1, eb: 1, lx: 9, ly: 0, nx: -1.5, ny: 25, fx: -6, fy: 24.2, tn: 1.45, tf: 1.6, dy: 1.6 },
+    throw: { rot: 0.32, ga: 0, gl: 25, lean: 0.5, bend: 0.55, hip: -0.15, look: -0.42, tw: 0.2, sh: 0.5, eb: -1, lx: 15, ly: -4, nx: 8, ny: 22, fx: -19, fy: 14, tn: 0.3, tf: 1.75 },
+    catch: { rot: 0.55, ga: 0, gl: 18.5, lean: 0.12, bend: 0.45, hip: 0.1, look: -0.3, tw: -0.05, sh: 0.5, eb: 1, lx: 16.5, ly: -6, nx: 9.5, ny: 12, fx: -1, fy: 17, tn: 0.7, tf: 1.2 },
+    stretch: { rot: 0.62, ga: 0, gl: 26, lean: 0.02, bend: -0.12, hip: -0.06, look: 0.3, tw: -0.15, sh: 1, eb: 1, lx: 14.5, ly: -3, nx: -1.5, ny: 25, fx: -6, fy: 24.2, tn: 1.45, tf: 1.6, dy: 1.6 },
     sweep: { rot: 0.34, ga: 0, gl: 26, lean: 0.1, bend: -0.95, hip: -0.12, look: -0.05, tw: 0.05, sh: 0.9, eb: -1, lx: 13, ly: -20, nx: -14, ny: 20, fx: -19.5, fy: 13.5, tn: 1.5, tf: 2 },
     bottom: { rot: -0.02, ga: 0, gl: 26, lean: 0.12, bend: 0.55, hip: 0.2, look: 0.1, tw: 0.15, sh: 1, eb: -1, lx: 14, ly: -8, nx: 7.5, ny: 13, fx: -2.5, fy: 16.5, tn: 1.1, tf: 1.6 },
     kick: { rot: -0.42, ga: 0, gl: 26, lean: -0.05, bend: 0.4, hip: -0.1, look: 0.22, tw: 0.35, sh: 0.8, eb: -1, lx: 18.5, ly: -13, nx: 24.6, ny: 1.5, fx: 22.5, fy: 8.5, tn: -0.7, tf: -0.3 },
@@ -31,7 +31,7 @@ const HERO = (() => {
     letgo: { rot: -0.12, ga: -1.35, gl: 25, open: 1, lean: 0.02, bend: -0.9, hip: 0, look: -0.4, tw: 0.9, sh: 0.2, eb: 1, lx: 16.5, ly: -29, nx: 11, ny: 21, fx: -12.5, fy: 21.5, tn: 1.2, tf: 1.7 },
     stride: { rot: 0.12, ga: -2.3, gl: 20, open: 1, lean: 0.22, bend: 0.1, hip: 0.05, look: -0.08, tw: 0.4, eb: 1, lx: 18, ly: -15, nx: 14.5, ny: 11.5, fx: -17, fy: 16.5, tn: 0.1, tf: 1.6 },
     dive: { rot: 1.02, ga: -1.1, gl: 25, open: 1, lean: 0.02, bend: -0.7, hip: 0, look: -0.75, tw: 0.6, eb: 1, lx: 10, ly: -36, nx: -4, ny: 25, fx: -12, fy: 20.5, tn: 1.5, tf: 1.75 },
-    tuck: { rot: 2.5, ga: 2.35, gl: 19, lean: 0.5, bend: 0.95, hip: 0.2, look: 0.4, tw: 0.2, eb: 1, lx: 21, ly: -7, nx: 13.5, ny: 6, fx: 8, fy: 10.5, tn: 0.5, tf: 0.9 },
+    tuck: { rot: 2.5, ga: 2.35, gl: 19, lean: 0.5, bend: 0.95, hip: 0.2, look: 0.4, tw: 0.2, eb: 1, lx: 21, ly: -9, nx: 18, ny: 8, fx: 12.5, fy: 14, tn: 0.5, tf: 0.9 },
     fall: { rot: 0.2, ga: -0.75, gl: 24, open: 1, lean: 0.2, bend: -0.35, hip: 0.1, look: -0.3, tw: 0.5, eb: 1, lx: 19, ly: -26, nx: 11, ny: 15.5, fx: -9, fy: 18, tn: 0.6, tf: 1.5 },
     // too long on the line: she swings back, folded, legs in front
     back: { rot: 0, ga: 0, gl: 25, lean: 0.12, bend: 0.4, hip: 0.1, look: 0.15, tw: 0.1, sh: 0.8, eb: -1, lx: 14, ly: -10, nx: 13, ny: 18, fx: 5, fy: 21.5, tn: 0.4, tf: 0.8 },
@@ -48,16 +48,17 @@ const HERO = (() => {
       const w = clamp(o.w || 0, -4, 4), a = o.angle - 0.05 * w, th = o.calm ? 1 : o.th; let p = onLine(a); for (const k in LATE) p[k] = onLine(a + LATE[k])[k];
       const bk = ease((-w - 0.15) / 0.9); if (bk) p = lerp(p, KEYS.back, bk * 0.85);
       // Caught: knees still up and the elbow bent, then her weight comes and pulls all of her long.
-      const c = o.calm ? 1 : o.ct, ca = 1 - ease((c - 0.03) / 0.08), st = ease(o.angle / 0.3) * (1 - ease((c - 0.13) / 0.16)); if (st) p = lerp(p, KEYS.stretch, st); if (ca) p = lerp(p, KEYS.catch, ca); if (o.free) p = lerp(p, KEYS.throw, o.free);
+      const c = o.calm ? 1 : o.ct, ca = 1 - ease((c - 0.03) / 0.08), st = ease(o.angle / 0.3) * (1 - ease((c - 0.13) / 0.16)); if (st) p = lerp(p, KEYS.stretch, st); if (ca) p = lerp(p, o.still ? { ...KEYS.catch, gl: 24, eb: -1 } : KEYS.catch, ca); if (o.free) p = lerp(p, o.still ? { ...KEYS.reach, ga: 0, gl: 25 } : KEYS.throw, o.free);
       if (!o.calm) { const q = o.t * 3.1; p.nx += 1 * Math.sin(q); p.ny -= 0.5 * Math.cos(q); p.fx += 1 * Math.sin(q + 2.2); } if (o.reel) { p.nx += 1; p.ny -= 1; }
       // The arm points at the lantern. Throwing: it goes back, whips over past the lantern, and settles onto the rope.
-      const off = th < 0.045 ? -1.15 : th < 0.13 ? mix(-1.15, 0.5, ease((th - 0.045) / 0.075)) : 0.5 * (1 - ease((th - 0.13) / 0.2)); p.lean += th < 0.045 ? -0.2 : th < 0.2 ? 0.1 : 0;
-      return grip(p, clamp(o.angle - o.rot, -2.6, 2.6) + off + p.ga * (1 - (o.free || 0)), p.gl - (th < 0.06 ? 6 : 0)); },
+      // Reaching already: the hand only closes. The arm stays out ahead until her weight draws it onto the line.
+      const off = o.still ? 0.5 * (o.free ? 1 : 1 - ease(c / 0.26)) : th < 0.045 ? -1.15 : th < 0.13 ? mix(-1.15, 0.5, ease((th - 0.045) / 0.075)) : 0.5 * (1 - ease((th - 0.13) / 0.2)); p.lean += o.still ? 0 : th < 0.045 ? -0.2 : th < 0.2 ? 0.1 : 0;
+      return grip(p, clamp(o.angle - o.rot, -2.6, 2.6) + off + p.ga * (1 - (o.free || 0)), p.gl - (th < 0.06 && !o.still ? 6 : 0)); },
     // In the air: thrown open by the swing, then a stride, a dive or a tight turn over, by how fast and high she goes; then the fall,
     // legs running and the coat up. With a lantern in reach she stretches for it, or whirls the line.
-    fly: o => { const k = o.calm ? 0.4 : 1, air = o.air || 0, q = ease((-o.vy - 1) / 9), a = air * 8.5; let p = lerp(o.kind === 1 ? KEYS.dive : KEYS.stride, KEYS.fall, o.kind === 1 ? q * 0.55 : q);
+    fly: o => { const k = o.calm ? 0.4 : 1, air = o.air || 0, q = ease((-o.vy - 1) / 9), a = air * 6; let p = lerp(o.kind === 1 ? KEYS.dive : KEYS.stride, KEYS.fall, o.kind === 1 ? q * 0.55 : q);
       const run = k * ease(air / 0.2) * (o.kind === 1 ? 0.25 + 0.5 * q : 0.6 + 0.4 * q), hop = o.kind === 1 ? 0 : (1 - q) * ease((air - 0.12) / 0.3);
-      p.nx += (5.5 * Math.sin(a) - 9 * hop) * run; p.ny -= 3.6 * Math.max(0, Math.cos(a)) * run; p.fx -= (5.5 * Math.sin(a) - 9 * hop) * run; p.fy -= 3.6 * Math.max(0, -Math.cos(a)) * run; p.ga += 0.28 * Math.sin(a * 0.7) * run; p.gl += 1.5 * Math.cos(a * 0.7) * run; p.lx += 1.6 * Math.cos(a * 0.6) * run; p.ly += 1.8 * Math.sin(a * 0.6) * run; p.lean += 0.05 * Math.sin(a * 0.5) * run; p.bend += 0.12 * Math.sin(a * 0.5 + 1) * run; p.hip += 0.08 * Math.sin(a + 0.8) * run;
+      p.nx += (3 * Math.sin(a) - 7 * hop) * run; p.ny -= 2 * Math.max(0, Math.cos(a)) * run; p.fx -= (3 * Math.sin(a) - 7 * hop) * run; p.fy -= 2 * Math.max(0, -Math.cos(a)) * run; p.ga += 0.28 * Math.sin(a * 0.7) * run; p.gl += 1.5 * Math.cos(a * 0.7) * run; p.lx += 1.6 * Math.cos(a * 0.6) * run; p.ly += 1.8 * Math.sin(a * 0.6) * run; p.lean += 0.05 * Math.sin(a * 0.5) * run; p.bend += 0.12 * Math.sin(a * 0.5 + 1) * run; p.hip += 0.08 * Math.sin(a + 0.8) * run;
       const f = o.fling || 0; if (f) p = lerp(p, KEYS.letgo, f); if (o.tuck) p = lerp(p, KEYS.tuck, o.tuck);
       const r = (o.reach || 0) * ease((air - 0.2) / 0.2) * ease((5 - o.vy) / 7) * (1 - (o.tuck || 0)); if (r) { const to = o.aim - o.rot, K = o.still ? KEYS.reach : KEYS.wind, c = o.t * 14; p = lerp(p, K, r * k ** 0.5); if (o.still) p.ga = mix(p.ga, clamp(to, -0.7, 0.75), r); else { p.ga += 0.32 * Math.cos(c) * r; p.gl += 2.5 * Math.sin(c) * r; } p.look = mix(p.look, clamp((to - 1.5) * 0.45, -0.6, 0.1), r * 0.7); p.open = o.still ? 1 : 1 - r; }
       return grip(p, p.ga, p.gl); },
@@ -93,9 +94,9 @@ const HERO = (() => {
     const air = near(Math.atan2(X, Y) + rot, -0.35), pull = clamp(len, 0.35, 2), fl = (o.calm ? 0 : 1) * clamp(Math.hypot(vx, vy) / 18), b = S.cb, f = S.cf;
     const go = (A, V, i, to, w, z) => { V[i] += ((to - A[i]) * w * w - 2 * z * w * V[i]) * h; A[i] += V[i] * h; };
     for (let i = 0; i < 3; i++) { const wave = Math.sin(S.t * 11 - i * 1.5) * (0.03 + 0.06 * i) * fl + gust * (1 + i * 0.5), free = clamp(air, i ? -2.7 : -1.7, i ? 1.2 : 0.35), up = i ? b[i - 1] : Math.min(lo * 0.7 - 0.1, 0.1), to = i ? mix(up, free, 0.55) : Math.min(mix(-0.24, free, 0.6), up); go(b, S.cbv, i, mix(to + wave, -1.25, seat), (15 - i * 2.6) * mix(0.8, 1.2, pull / 2), 0.42); }
-    for (let i = 0; i < 2; i++) { const wave = Math.sin(S.t * 10 - i * 1.7 + 2) * (0.03 + 0.05 * i) * fl + gust, free = clamp(air, -0.7, 1.9), th = hi * mix(run ? 0.86 : 0.72, 0.98, seat) + 0.04, to = i ? mix(f[0], Math.max(free, -0.5), 0.45) : Math.max(mix(0.16, free, 0.4), th, b[0] + 0.3); go(f, S.cfv, i, to + wave, 14 - i * 3, 0.45); }
+    for (let i = 0; i < 2; i++) { const wave = Math.sin(S.t * 10 - i * 1.7 + 2) * (0.03 + 0.05 * i) * fl + gust, free = clamp(air, -0.7, 1.9), th = hi * mix(run ? 0.86 : 0.72, 0.98, seat) + 0.04, to = i ? mix(f[0], Math.max(free, -0.5), 0.45) : mix(Math.max(mix(0.16, free, 0.4), th, b[0] + 0.3), b[0] + 0.3, o.tuck || 0); go(f, S.cfv, i, to + wave, 14 - i * 3, 0.45); }
     if (f[1] < b[2] + 0.12 && b[2] > -1.8) f[1] = b[2] + 0.12; S.p.hemF = f[0]; S.p.hemB = b[0]; S.v.hemB = S.cbv[0];
-    const lx = G[0] - vx * 0.012, ly = G[1] + vy * 0.012, sway = o.calm ? 0 : Math.sin(S.t * 1.7) * 0.05; S.v.lamp = (S.v.lamp || 0) + (56 * (lx * Math.cos(S.p.lamp) - ly * Math.sin(S.p.lamp) + sway) - 2.2 * S.v.lamp) * h; S.p.lamp = clamp(S.p.lamp + S.v.lamp * h, -2.6, 2.6); if (Math.abs(S.p.lamp) >= 2.6) S.v.lamp *= -0.3;
+    const lx = G[0] - vx * 0.012, ly = G[1] + vy * 0.012, sway = o.calm ? 0 : Math.sin(S.t * 1.7) * 0.05; S.v.lamp = (S.v.lamp || 0) + (56 * (lx * Math.cos(S.p.lamp) - ly * Math.sin(S.p.lamp) + sway) - 2.2 * S.v.lamp) * h; { const over = S.p.lamp > 0.95 ? S.p.lamp - 0.95 : S.p.lamp < -0.6 ? S.p.lamp + 0.6 : 0; if (over) S.v.lamp -= (420 * over + 16 * S.v.lamp) * h; } S.p.lamp = clamp(S.p.lamp + S.v.lamp * h, -1, 1.35);   // it trails and swings, but never floats up beside her hand
   }
   function make() { return { p: null, load: 1, tk: 0, w: 0, v: {}, ph: 0, mode: "", hair: [0, 0, 0, 0], hv: [0, 0, 0, 0], tail: [0, 0, 0, 0, 0, 0], tv: [0, 0, 0, 0, 0, 0], blinkAt: 2.2, t: 0 }; }
   // o: { mode, t, vx, vy (metres a second, up is plus), rot, angle, reel, calm }
@@ -106,7 +107,7 @@ const HERO = (() => {
     const free = held && o.caught === false ? 1 : 0, st = held && !free && !o.calm ? ease((S.load - 1.5) / 2) : 0; S.tk = held ? Math.max(st, S.tk - dt / 0.42) : 0; S.st = st;
     S.th = held ? (S.was === "swing" ? (S.th || 0) + dt : 0) : 0;
     S.ct = held && !free ? (S.was === "swing" ? (S.ct ?? 0) + dt : 0) : 0; if (o.mode === "fly" && S.was === "swing") { const big = vy > 15; S.kind = big && !S.dived ? 1 : 0; S.dived = big ? !S.dived : S.dived; } else if (o.mode !== "fly" && o.mode !== "swing") S.kind = 0;
-    const want = { ...base, ...WANT[o.mode]({ th: S.th, ct: S.ct, kind: S.kind || 0, tuck: o.tuck || 0, still: o.calm || o.still, w: S.w, st, tk: ease(S.tk) - st, free, t: o.t || 0, vx: Math.abs(vx), vy, angle: o.angle || 0, rot, reel: o.reel, ph: S.ph, air: S.air, calm: o.calm, up: o.up, fling: ease(S.fl || 0) * clamp(Math.hypot(vx, vy) / 24, 0.4, 1), reach: S.re, aim: o.aim || 0 }) };
+    const want = { ...base, ...WANT[o.mode]({ th: S.th, ct: S.ct, kind: S.kind || 0, tuck: o.tuck || 0, still: held ? S.from : (S.from = !!(o.calm || o.still)), w: S.w, st, tk: ease(S.tk) - st, free, t: o.t || 0, vx: Math.abs(vx), vy, angle: o.angle || 0, rot, reel: o.reel, ph: S.ph, air: S.air, calm: o.calm, up: o.up, fling: ease(S.fl || 0) * clamp(Math.hypot(vx, vy) / 24, 0.4, 1), reach: S.re, aim: o.aim || 0 }) };
     // A near miss: she pulls in, knees up and the light against her, then opens out again.
     const fl = o.calm ? 0 : o.flinch || 0; if (fl && o.mode !== "run") { want.ny = mix(want.ny, 4, fl); want.fy = mix(want.fy, 7, fl); want.nx = mix(want.nx, 10, fl); want.fx = mix(want.fx, 2, fl); want.lean += 0.5 * fl; want.look = mix(want.look, 0.5, fl); want.lx = mix(want.lx, 11, fl); want.ly = mix(want.ly, -5, fl); if (o.mode === "fly") { want.gx = mix(want.gx, 9, fl); want.gy = mix(want.gy, -25, fl); } }
     if (!S.p) { S.p = { ...want, hemF: 0.2, hemB: -0.35, lamp: 0 }; S.cb = [-0.3, -0.35, -0.4]; S.cbv = [0, 0, 0]; S.cf = [0.2, 0.2]; S.cfv = [0, 0]; for (const k in S.p) S.v[k] = 0; }
