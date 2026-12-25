@@ -1,5 +1,15 @@
 # Sately releases (TestFlight)
 
+## Goodserving 1.1.0 last build (Dec 25 2026), iPhone build 2612252105
+Lessons applied: L49, L82, L83, L86, L87, L88, L101, L102
+Cost: about $0.69 (7.3 min x $0.095, list price), glp-coach-ios, 3a0cd0a2, 2026-12-25
+- 2.5 of those minutes went to waiting for duplicate GitHub runs of the gate to stop. Two tries before it (16cd8af, 53cc274) stopped in signing, about $0.29 together, nothing uploaded.
+- Usage counts and crash reports are off until the person turns them on. No Apple ad code.
+- Adults only: where a US law asks for it, the app asks the iPhone for an age range and keeps only a short note on the phone.
+- The widget gets the app's real numbers. One photo can be picked without opening the whole library. Progress photos stay out of iCloud Backup.
+- "Report this answer" in Coach. "Shot today" shows only on a day a shot is known to be due.
+- TestFlight only. Nothing sent to App Review. Not seen on a real iPhone yet.
+
 ## Goodserving 1.1.0 for Android with its own permanent ID (Dec 25 2026), build 516622, Google Play internal testing only
 Lessons applied: L49, L82, L83, L86, L87, L88
 Cost: about $0.16 (3.5 min x $0.045, list price), sately-android, 57729bfa, 2026-12-25
@@ -8,7 +18,7 @@ Cost: about $0.16 (3.5 min x $0.045, list price), sately-android, 57729bfa, 2026
 - Adults only: where a US law asks for it, the app asks Google Play for an age range and keeps only a short note on the phone.
 - "Report this answer" in Coach. The app explains the microphone and camera before Android asks.
 - "Shot today" shows only on a day a shot is known to be due.
-- Nothing sent to Google's review. The iPhone version of the same app has two stopped tries (16cd8af and 53cc274, about $0.29 together, nothing uploaded): see L101 and L102.
+- Nothing sent to Google's review. The iPhone version of the same app is 2612252105.
 
 ## Goodserving 1.1.0 final (Dec 24 2026), iPhone build 2612250013 and Android build 515537
 Lessons applied: L49, L82, L83, L86, L87, L88
