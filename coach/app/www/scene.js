@@ -126,6 +126,21 @@ function pinSky(sky) {
   sky.dataset.pin = "1";
 }
 
+/** Log in, sign-up and setup at large text or on a narrow phone: when the sun or moon would come within 8 px of a word or a button,
+ *  it moves to the nearest free place on the right half of the sky, never lower than `low`. With no free place it isn't drawn. */
+function offWords(screen, sun, low) {
+  const at = [...screen.querySelectorAll("button, input, select")].map(R), tw = document.createTreeWalker(screen, NodeFilter.SHOW_TEXT), rg = document.createRange();
+  while (tw.nextNode()) if (tw.currentNode.data.trim() && !tw.currentNode.parentElement.closest("button, select")) { rg.selectNodeContents(tw.currentNode); at.push(...rg.getClientRects()); }
+  const near = at.filter((b) => b.width > 1 && b.height > 1).map((b) => ({ left: b.left, right: b.right, top: b.top + scrollY, bottom: b.bottom + scrollY }));
+  const gap = (x, y) => Math.min(...near.map((b) => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)))) - sun.r;
+  if (!near.length || gap(sun.x, sun.y) >= 8) return sun;
+  let best = null;
+  for (let y = Math.min(sun.y, ...near.map((b) => b.top + sun.r)); y <= low; y += 2) for (let x = innerWidth / 2; x <= innerWidth - 28; x += 2) {
+    const far = Math.hypot(x - sun.x, y - sun.y); if ((!best || far < best.far) && gap(x, y) >= 12) best = { x, y, r: sun.r, far };
+  }
+  return best || { x: sun.x, y: sun.y, r: 0, none: true };
+}
+
 /* ---------- Coach, Progress, You, Welcome, Setup: the same scene behind the whole page ---------- */
 function drawBand(tab, tod) {
   const W = innerWidth, screen = document.getElementById("screen");
@@ -151,6 +166,7 @@ function drawBand(tab, tod) {
     // at the right edge and 12 pt clear of the title's top (never clamped onto the text).
     const still = tab === "setup" && screen.querySelector(".steps") && innerHeight >= 740 && !("bigType" in root.dataset); // same screens as the css: the sun holds still
     sun = want <= W - 30 && !still ? { x: want, y: sy + scrollY, r: 15 } : { x: W - 34, y: (hb.top ?? hb.bottom - 40) - 15 - 12 + scrollY, r: 15 };
+    if (tab === "setup") sun = offWords(screen, sun, hb.bottom - 22 + scrollY);
   }
   const Hb = innerHeight;
   const sug = document.querySelector(".suggest"), msgs = [...document.querySelectorAll(".chat > *")], last = msgs[msgs.length - 1];
@@ -169,7 +185,7 @@ function drawBand(tab, tod) {
   const RX = tab === "coach" ? 16 : tab === "welcome" ? 10 : 14, L = tab === "coach" ? 70 : tab === "welcome" ? 26 : 300;
   // On Welcome the headline sits right under the mark: in the dark the glow read as a smudge behind the words.
   const smudge = tab === "welcome" && matchMedia("(prefers-color-scheme: dark)").matches;
-  const col = smudge ? "" : `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
+  const col = smudge || sun.none ? "" : `<path d="M${sun.x - RX * 0.7} ${hz} L${sun.x + RX * 0.7} ${hz} L${sun.x + RX * 2} ${hz + L} L${sun.x - RX * 2} ${hz + L} Z" fill="url(#bcol)" filter="url(#bblur)"/>`;
   // Setup only: the beach at the foot of the screen. Its crest stays 20 px under the last button or line, so it never runs
   // through words; where there is less room (small phone, large text) it sits lower, and under 56 px it is left out.
   let beach = 0;
@@ -273,6 +289,9 @@ function start() {
   // its ripples never move. One class flip (app.css 65), no per-frame work.
   addEventListener("scroll", () => root.classList.toggle("scrolled", scrollY > 24), { passive: true });
   document.fonts?.ready.then(redrawScene);
+  // Back from iOS Settings with another text size: the words moved, but the page height may not have, so draw again.
+  let size = ""; const sizeNow = () => getComputedStyle(root).fontSize; size = sizeNow();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && sizeNow() !== size) { size = sizeNow(); redrawScene(); } });
   // Light/dark switched while the app is open: the remembered sky colours belong to the old mode. Forget them and redraw.
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
     memo.sk = null; [1, 2, 3].forEach((i) => root.style.removeProperty("--sk" + i)); redrawScene(); });
