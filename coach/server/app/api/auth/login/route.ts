@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { q } from "@/lib/db.ts";
 import { verifyPassword, sha256, dummyHash } from "@/lib/crypto.ts";
-import { limit, ipKey } from "@/lib/limits.ts";
+import { limit, forgive, ipKey } from "@/lib/limits.ts";
 import { startSession, HttpError } from "@/lib/auth.ts";
 import { handle, preflight, body } from "@/lib/http.ts";
 
@@ -25,6 +25,8 @@ export const POST = handle(async (req) => {
   // Check a dummy hash when there's no such account, so the answer takes as long either way.
   const ok = (await verifyPassword(password, u?.password_hash ?? dummy)) && !!u;
   if (!ok) throw new HttpError(401, "Email or password is wrong.");
+  // Only wrong passwords count for the network: many people can share one address (a phone company, an office).
+  if (ip) await forgive(`login-ip:${ip}`, 900);
   // Old sessions of this person that have run out are no use to anyone.
   await q("delete from sessions where user_id = $1 and expires_at < now()", [u.id]);
   return { token: await startSession(u.id, { hash: u.password_hash, email }), userId: u.id };

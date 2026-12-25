@@ -19,6 +19,10 @@ export async function limit(key: string, max: number, windowSec: number, message
   if ((await hit(key, windowSec)) > max) throw new HttpError(429, message, code);
 }
 
+/** Takes one hit back, for a try that turned out fine. */
+export const forgive = (key: string, windowSec: number) =>
+  q("update rate_limits set hits = hits - 1 where key = $1 and window_start = $2 and hits > 0", [key, new Date(Math.floor(Date.now() / (windowSec * 1000)) * windowSec * 1000)]);
+
 /**
  * Trusts x-forwarded-for, which is only safe behind Vercel's edge (it overwrites the header with the real
  * client IP). Don't reuse this on a host where the caller can set that header themselves.
@@ -29,4 +33,12 @@ export function ipKey(req: Request): string | null {
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || (req.headers.get("x-real-ip") ?? "").trim();
   if (!ip || /^(127\.|::1$|::ffff:127\.)/.test(ip)) return null;
   return sha256(ip).slice(0, 24);
+}
+
+/**
+ * New accounts from one network in an hour. A phone company puts hundreds of phones behind one address, so 10 turned
+ * real people away on a busy day. The low number is only needed where a new account gets free AI (apps before plan 2).
+ */
+export async function limitNewAccounts(ip: string | null, noFreeAi: boolean): Promise<void> {
+  if (ip) await limit(`${noFreeAi ? "signup-paid" : "signup"}:${ip}`, noFreeAi ? 200 : 10, 3600, "Too many new accounts from this network. Please try again in an hour.");
 }

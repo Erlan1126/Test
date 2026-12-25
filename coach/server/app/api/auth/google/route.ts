@@ -20,7 +20,7 @@ export const OPTIONS = preflight;
 export const POST = handle(async (req) => {
   if (!googleClientIds().length) throw new HttpError(404, "Sign in with Google isn't available yet. Please use your email.", "google_off");
   const ip = ipKey(req);
-  if (ip) await limit(`google:${ip}`, 30, 900, "Too many tries. Please wait 15 minutes and try again.");
+  if (ip) await limit(`google:${ip}`, 200, 900, "Too many tries. Please wait 15 minutes and try again.");
   const b = await body(req, Body);
   const c = await verifyGoogleToken(b.identityToken, { nonce: b.nonce });
   const { email, vouched } = googleEmail(c);

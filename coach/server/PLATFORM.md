@@ -6,8 +6,9 @@ Owned by the Platform & AI team. Plain-language runbook.
 
 | What | Limit | Why |
 | --- | --- | --- |
-| Login | Per 15 min: 10 tries per email from one network, 30 per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
-| Signup | 10 accounts per network per hour | Each account gets free AI checks |
+| Login | Per 15 min: 10 tries per email from one network, 30 wrong ones per network, 50 per email overall | Stops password guessing without letting strangers lock someone out |
+| Signup | 200 new accounts per network per hour; 10 for apps before plan 2 | Phone companies put hundreds of phones behind one address. The low number stays where a new account gets free AI checks |
+| Sign in with Apple | 200 per network in 15 min | Same reason; Apple signs every token, so there is nothing to guess |
 | AI per person | 60 calls a day (`AI_CALLS_PER_USER_DAY`) | A stolen token or script can't drain the budget |
 | AI for free use | Pauses at $15 of free use in a UTC day (`AI_DAILY_BUDGET_USD`), at $144 of free use in a UTC month (`AI_FREE_MONTHLY_BUDGET_USD`), or when everyone together reaches 80% of the monthly limit (`AI_MONTHLY_BUDGET_USD`, $180 by default) | A cost ceiling for people who don't pay. The first two count only free use and our own jobs (`ai_calls.paying` is saved with each call), so more paying users never switch free use off; the last 20% is kept for people who pay |
 | AI for paying users | Never paused by us; each person is still held to 60 calls a day | His decision, Dec 21 2026. The real ceiling is the Anthropic account: its credit balance and its monthly spend limit ($500 on the Start tier) stop every request, paying users included. Keep `AI_MONTHLY_BUDGET_USD` no higher than what that account can spend |
@@ -91,13 +92,30 @@ AI cost today/7/30 days and AI users. Aggregates only. The team dashboard reads 
 
 ## Backups and restore
 
-Tables backed up: users, meals, logs, feedback, ai_calls, events, coach_prefs, insights (eval_runs is regenerable and skipped).
+Tables backed up: users, meals, logs, feedback, ai_calls, events, coach_prefs, insights, user_settings, waitlist. Left out: eval_runs
+(can be made again), sessions and password_resets (everyone logs in again), deletions (only a 60-day list).
 
 - Nightly at 08:00 UTC (`vercel.json` cron -> `/api/cron/backup`): every table, gzip, AES-256-GCM with
   `BACKUP_KEY`, saved to the private Blob store as `backups/sately-YYYY-MM-DD.bin`, read back and checked,
   35 nights kept. Neon's free plan only rewinds 6 hours, so this is the real safety net.
+- Tables are read in pages (Neon refuses an answer over 64 MB), users last, so people using the app meanwhile can't break it.
 - Restore test: `BACKUP_KEY=... RESTORE_DATABASE_URL=postgres://...@127.0.0.1/restore_test node scripts/restore-test.ts file.bin`
-  (refuses any non-local database). Passed on Dec 11 2026 against a QA database.
+  (refuses any database that isn't local, or isn't empty).
+- The whole backup is held in memory: about 1.3 GB at 5,000 people with 30 meals and 30 logs each. Look at it again at 3,000 people.
+
+### Restoring for real
+
+Only with the owner's OK: it replaces what everyone sees. The old database is never written to.
+
+1. If the mistake is under 6 hours old, rewind in Neon instead (Restore, to a time just before it). That loses less.
+2. Make a list of who left since the backup, one per line, in `gone.txt`: the ids in the last nightly
+   `[deletion] last 60 days` log line and in every "Deleted account" email since (or the `deletions` table, if it can still be
+   read), and any waitlist email removed on request. Without it, deleted people come back.
+3. Create a NEW, empty Neon database. Download the newest good `backups/sately-YYYY-MM-DD.bin` from the private Blob store.
+4. `BACKUP_KEY=... RESTORE_DATABASE_URL=<new database> RESTORE_HOST_OK=<its host> GONE_FILE=gone.txt node scripts/restore-test.ts file.bin`.
+   Every line must say ok.
+5. Point `DATABASE_URL` in Vercel at the new database and redeploy. Check `/api/health`, then log in with our own account.
+6. Everyone has to log in again. Whatever was logged after the backup is gone from the server; tell people if it is more than a few hours.
 
 ## Alerts
 

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { dump, seal, open, restore, TABLES } from "../../server/lib/backup.ts";
+import { dump, seal, open, restore, without, TABLES } from "../../server/lib/backup.ts";
 
 const BASE = process.env.QA_API || `http://127.0.0.1:${process.env.QA_SERVER_PORT || 3100}/api`;
 const DB = process.env.QA_DATABASE_URL || "postgres://postgres:postgres@127.0.0.1:5432/sately_qa";
@@ -67,4 +67,59 @@ test("a backup of every table restores completely into an empty database, coach 
     await dst.end();
     const a2 = await connect(DB); await a2.query("drop database if exists sately_restore_qa"); await a2.end();
   }
+});
+
+test("people signing up, logging and leaving while the backup runs never leave a row without its person", async () => {
+  const src = await connect(DB), run = Date.now().toString(36), left = [], joined = [];
+  const add = async (i) => {
+    const [u] = (await src.query("insert into users (email, password_hash) values ($1, 'x') returning id", [`mid-${run}-${i}@example.com`])).rows;
+    await src.query("insert into meals (user_id, day, name) values ($1, current_date, 'Eggs')", [u.id]);
+    await src.query("insert into logs (user_id, day, kind, amount) values ($1, current_date, 'water', 8)", [u.id]);
+    await src.query("insert into ai_calls (user_id, kind, model, cost_usd) values ($1, 'mid', 'test', 0.01)", [u.id]);
+    return u.id;
+  };
+  try {
+    for (let i = 0; i < 20; i++) left.push(await add(i));
+    const leaving = [...left];
+    let n = 20;
+    const b = await dump(async (t, v = []) => {
+      const rows = (await src.query(t, v)).rows;
+      joined.push(await add(n++)); // someone joins, and someone else leaves, after every single read
+      if (leaving.length) await src.query("delete from users where id = $1", [leaving.shift()]);
+      return rows;
+    });
+    const ids = new Set(b.tables.users.map((u) => u.id));
+    for (const t of TABLES) {
+      assert.equal(b.counts[t], b.tables[t].length, t);
+      if (t !== "users" && t !== "waitlist") assert.deepEqual(b.tables[t].filter((r) => r.user_id && !ids.has(r.user_id)), [], `${t}: every row has its person`);
+    }
+    assert.ok(b.tables.meals.some((m) => joined.includes(m.user_id)), "a meal of someone who joined during the backup is in it");
+  } finally {
+    await src.query("delete from ai_calls where kind = 'mid'"); await src.query("delete from users where email like $1", [`mid-${run}-%`]); await src.end();
+  }
+});
+
+test("a table is read in pages, and no page repeats or skips a row", async () => {
+  const all = Array.from({ length: 12001 }, (_, i) => ({ id: i + 1, email: `w${i}@example.com` }));
+  const asked = [];
+  const b = await dump(async (t, v = []) => {
+    if (!/from waitlist/.test(t)) return [];
+    const limit = +/limit (\d+)/.exec(t)[1]; asked.push(limit);
+    return all.filter((r) => !v.length || r.id > v[0]).slice(0, limit);
+  });
+  assert.equal(asked.length, 3); assert.ok(Math.max(...asked) <= 5000);
+  assert.deepEqual(b.tables.waitlist.map((r) => r.id), all.map((r) => r.id));
+});
+
+test("someone who deleted their account after the backup stays deleted when it is restored", () => {
+  const T = Object.fromEntries(TABLES.map((t) => [t, []]));
+  const old = { version: 1, made_at: "2026-12-01T08:00:00.000Z", counts: {}, tables: { ...T, users: [{ id: "a" }, { id: "b" }], meals: [{ id: 1, user_id: "a" }, { id: 2, user_id: "b" }],
+    ai_calls: [{ id: 1, user_id: "a", cost_usd: "0.5" }], events: [{ id: 1, user_id: null }, { id: 2, user_id: "a" }], waitlist: [{ id: 1, email: "x@example.com" }, { id: 2, email: "y@example.com" }] } };
+  const b = without(old, ["A ", "", "X@example.com"]);
+  assert.deepEqual(b.tables.users, [{ id: "b" }]); assert.deepEqual(b.tables.meals, [{ id: 2, user_id: "b" }]);
+  assert.deepEqual(b.tables.events, [{ id: 1, user_id: null }]); assert.deepEqual(b.tables.waitlist, [{ id: 2, email: "y@example.com" }]);
+  assert.deepEqual(b.tables.ai_calls, [{ id: 1, user_id: null, cost_usd: "0.5" }], "the cost stays in our totals, without the person");
+  assert.equal(b.counts.users, 1);
+  delete old.tables.waitlist; // a backup from before the waitlist was in it still opens
+  assert.deepEqual(without(old).tables.waitlist, []);
 });

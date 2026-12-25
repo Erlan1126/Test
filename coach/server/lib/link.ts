@@ -10,8 +10,8 @@ import { q } from "./db.ts";
 import { hashPassword } from "./crypto.ts";
 import { startSession } from "./auth.ts";
 import { HttpError } from "./errors.ts";
-import { limit } from "./limits.ts";
-import { newUserFreeChecks, newUserWeekChecks } from "./subscription.ts";
+import { limitNewAccounts } from "./limits.ts";
+import { aiIsPro, newUserFreeChecks, newUserWeekChecks } from "./subscription.ts";
 
 const COLUMN = { apple: "apple_sub", google: "google_sub" } as const;
 
@@ -43,7 +43,7 @@ export async function signInWith(company: keyof typeof COLUMN, who: { sub: strin
       if (who.name) await q("update users set name = $2 where id = $1 and name = ''", [u.id, who.name]);
       return { token: await startSession(u.id), userId: u.id, created: false };
     }
-    if (ip && !i) await limit(`signup:${ip}`, 10, 3600, "Too many new accounts from this network. Please try again in an hour.");
+    if (!i) await limitNewAccounts(ip, aiIsPro(who.plan));
     [u] = await q<{ id: string }>(
       `insert into users (email, password_hash, name, ${col}, week_checks_used, free_checks_left, password_set, email_confirmed_at) values ($1, $2, $3, $4, $5, $6, false, case when $7::boolean then now() end) on conflict do nothing returning id`,
       [who.email ?? `${who.sub}@${company}.sately.invalid`, noPassword, who.name ?? "", who.sub, newUserWeekChecks(who.plan), newUserFreeChecks(who.plan), company === "google" && !!who.email]);

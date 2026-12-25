@@ -26,11 +26,11 @@ export const GET = handle(async (req) => {
   const pro = await proCounts(`created_at > ${since}`);
   const meal = await firstMeal24h(days);
 
-  // Retention: a person is active on a day if they logged anything or opened the app (event) that day.
+  // Retention: a person is active on a day if they logged anything themselves (not Apple Health) or opened the app (event) that day.
   // D1 = active the day after signup, D7 = active on day 7, among people whose day 1 / day 7 has passed.
   const [ret] = await q<{ d1_base: number; d1: number; d7_base: number; d7: number }>(
     `with act as (
-       select user_id, created_at::date as d from meals union select user_id, created_at::date from logs
+       select user_id, created_at::date as d from meals union select user_id, created_at::date from logs where source <> 'health'
        union select user_id, created_at::date from events where user_id is not null
      ), u as (select id, created_at::date as d0 from users where created_at > ${since})
      select count(*) filter (where u.d0 <= current_date - 1)::int as d1_base,

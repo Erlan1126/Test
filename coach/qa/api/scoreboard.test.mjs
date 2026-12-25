@@ -135,3 +135,18 @@ test("coming back within 72 hours and on day 7: opening the app and Apple Health
   const d = (k, base) => count(after, k, base) - count(before, k, base);
   assert.deepEqual([d("return_72h_pct", "return_72h_people"), d("return_72h_logged_pct", "return_72h_people"), d("d7_logged_pct", "d7_logged_people")], [2, 1, 1]);
 });
+
+test("day 1 and day 7: an Apple Health entry alone doesn't count as coming back, a glass of water does", async () => {
+  const K = ["d1_people", "d7_people"];
+  const count = async () => { const b = await board(), m = await metrics(); return { ...diff(Object.fromEntries(K.map((k) => [k, 0])), b, K),
+    d1: Math.round(b.d1_pct * b.d1_people / 100) || 0, d7: Math.round(b.d7_pct * b.d7_people / 100) || 0, retention: JSON.stringify(m.retention) }; };
+  const before = await count();
+  const [health, water] = [await user(), await user()];
+  await sql("update users set created_at = now() - interval '9 days' where id = any($1)", [[health.id, water.id]]);
+  await sql("delete from events where user_id = any($1)", [[health.id, water.id]]);
+  for (const [u, source] of [[health, "health"], [water, "manual"]]) for (const day of [1, 7])
+    await sql("insert into logs (user_id, day, kind, amount, source, created_at) select id, current_date, 'water', 8, $2, created_at + make_interval(days => $3) from users where id = $1", [u.id, source, day]);
+  const after = await count();
+  assert.deepEqual({ d1_people: after.d1_people - before.d1_people, d7_people: after.d7_people - before.d7_people, d1: after.d1 - before.d1, d7: after.d7 - before.d7 }, { d1_people: 2, d7_people: 2, d1: 1, d7: 1 });
+  assert.notEqual(after.retention, before.retention);
+});

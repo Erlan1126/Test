@@ -83,3 +83,27 @@ test("the health check warns before the free limit and before the total", async 
   await spent(11, true);
   assert.equal(await budgetOk(), false, "70% of $500 for everyone");
 });
+
+test("a shared network (a phone company, an office) lets many new people in; only accounts that get free AI are held to 10", async () => {
+  const net = `203.0.113.${1 + Math.floor(Math.random() * 250)}`;
+  await sql("delete from rate_limits where key like 'signup%'");
+  const join = (plan) => fetch(`${BASE}/auth/signup`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": net },
+    body: JSON.stringify({ email: `net-${Date.now().toString(36)}-${n++}@example.com`, password: "correct horse 42", ...(plan ? { plan } : {}) }) }).then((r) => r.status);
+  for (let i = 0; i < 40; i++) assert.equal(await join(2), 200, `new person ${i + 1} on the same network`);
+  for (let i = 0; i < 10; i++) assert.equal(await join(), 200, "the old app, with free checks");
+  assert.equal(await join(), 429, "the 11th account with free checks waits");
+  assert.equal(await join(1), 429);
+  assert.equal(await join(2), 200, "and doesn't block the new app");
+  await sql("update rate_limits set hits = 200 where key like 'signup-paid:%'");
+  assert.equal(await join(2), 429, "there is still a ceiling");
+  await sql("delete from rate_limits where key like 'signup%'");
+});
+
+test("a shared network can log in as often as it likes; 30 wrong passwords still close it", async () => {
+  const net = `198.51.100.${1 + Math.floor(Math.random() * 250)}`, email = (i) => `in-${run}-${i}@example.com`, run = Date.now().toString(36);
+  const login = (i, password) => fetch(`${BASE}/auth/login`, { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": net }, body: JSON.stringify({ email: email(i), password }) }).then((r) => r.status);
+  for (let i = 0; i < 8; i++) assert.equal((await call("/auth/signup", { body: { email: email(i), password: "correct horse 42", plan: 2 } })).status, 200);
+  for (let i = 0; i < 40; i++) assert.equal(await login(i % 8, "correct horse 42"), 200, `login ${i + 1}`);
+  for (let i = 0; i < 30; i++) assert.equal(await login(100 + i, "wrong horse 42"), 401, `wrong ${i + 1}`);
+  assert.equal(await login(200, "wrong horse 42"), 429); assert.equal(await login(0, "correct horse 42"), 429);
+});

@@ -17,10 +17,10 @@ export async function scoreboard() {
   const rows = await q<{ name: string; n: number }>(
     `select name, count(distinct anon_id)::int as n from events where created_at > now() - interval '30 days' and name = any($1) group by name`, [STEPS]);
   const funnel_30d = Object.fromEntries(STEPS.map((s) => [s, rows.find((r) => r.name === s)?.n ?? 0]));
-  // Same retention rule as /api/admin/metrics: active = logged or opened the app; people who signed up in 30 days.
+  // Same retention rule as /api/admin/metrics: active = logged something themselves (Apple Health entries don't count) or opened the app; people who signed up in 30 days.
   const [ret] = await q<{ d1_base: number; d1: number; d7_base: number; d7: number }>(
     `with act as (
-       select user_id, created_at::date as d from meals union select user_id, created_at::date from logs
+       select user_id, created_at::date as d from meals union select user_id, created_at::date from logs where source <> 'health'
        union select user_id, created_at::date from events where user_id is not null
      ), u as (select id, created_at::date as d0 from users where created_at > now() - interval '30 days' and not review_access)
      select count(*) filter (where u.d0 <= current_date - 1)::int as d1_base,

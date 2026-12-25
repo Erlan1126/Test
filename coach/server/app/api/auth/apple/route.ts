@@ -18,7 +18,7 @@ const Body = z.object({
 export const OPTIONS = preflight;
 export const POST = handle(async (req) => {
   const ip = ipKey(req);
-  if (ip) await limit(`apple:${ip}`, 30, 900, "Too many tries. Please wait 15 minutes and try again.");
+  if (ip) await limit(`apple:${ip}`, 200, 900, "Too many tries. Please wait 15 minutes and try again.");
   const b = await body(req, Body);
   const c = await verifyAppleToken(b.identityToken, { nonce: b.nonce });
   const email = c.email && truthy(c.email_verified ?? true) ? c.email.trim().toLowerCase() : null;
