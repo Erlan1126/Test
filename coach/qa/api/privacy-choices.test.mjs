@@ -40,8 +40,9 @@ test("turning it off keeps what was counted before and adds nothing", async () =
 
 test("the privacy page says what the switch does", async () => {
   const html = await page("/privacy");
-  assert.match(html, /From then on we count nothing, on our server or at PostHog/);
+  assert.match(html, /From then on we count none of these steps, on our server or at PostHog/);
   assert.doesNotMatch(html, /stay on our server only/);
+  assert.match(html, /where you heard about [\s\S]{0,60}we pass that answer to RevenueCat, our subscription provider, also when usage stats are off/); // rcSource in app.js
 });
 
 test("the consumer health data policy has its own homepage link and says what the law asks for", async () => {

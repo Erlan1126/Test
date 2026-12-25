@@ -23,7 +23,7 @@ export default function HealthDataPrivacy() {
         <li><strong>Strength sessions:</strong> we use them to show your week and your progress.</li>
         <li><strong>Meal photos, meal descriptions and Coach messages:</strong> we use them to estimate a meal or answer you. We do not store the photos or the Coach conversation on our servers.</li>
         <li><strong>Feedback and reported Coach answers,</strong> if they mention your health: we use them to fix and improve {BRAND}.</li>
-        <li><strong>That you use {BRAND}:</strong> your account, waitlist sign-up, subscription status, usage counts and error reports. They hold none of the health details above, but they can show that you use an app made for people taking GLP-1 medicines. We use them to run your account and subscription, tell you about the launch, fix problems and improve the app.</li>
+        <li><strong>That you use {BRAND}:</strong> your account, waitlist sign-up, subscription status, how you found us, usage counts and error reports. They hold none of the health details above, but they can show that you use an app made for people taking GLP-1 medicines. We use them to run your account and subscription, tell you about the launch, fix problems and improve the app.</li>
       </ul>
 
       <h2>Where it comes from</h2>
@@ -42,7 +42,7 @@ export default function HealthDataPrivacy() {
         <li><strong>Database, hosting and backup providers (Neon and Vercel):</strong> everything we store, listed above.</li>
         <li><strong>Usage count provider (PostHog):</strong> usage counts, unless you turn off &quot;Share usage stats&quot;.</li>
         <li><strong>Error report provider (Sentry):</strong> error reports.</li>
-        <li><strong>Subscription and sign-in providers (RevenueCat, Apple and Google):</strong> your subscription, and your sign-in if you use theirs.</li>
+        <li><strong>Subscription and sign-in providers (RevenueCat, Apple and Google):</strong> your subscription, how you found us, and your sign-in if you use theirs.</li>
         <li><strong>Email provider (Resend):</strong> your email address and the emails about your account.</li>
       </ul>
 
