@@ -1,0 +1,85 @@
+diff --git a/coach/app/www/app.css b/coach/app/www/app.css
+index d38e05e4..48ba3047 100644
+--- a/coach/app/www/app.css
++++ b/coach/app/www/app.css
+@@ -3019,3 +3019,20 @@ html .acct-f button.big{margin-top:12px}
+ @font-face{font-family:"Google Sans Label";src:url("fonts/google-sans-label.woff2") format("woff2");font-weight:500;font-display:block}
+ button.big.google{font-family:"Google Sans Label",-apple-system,system-ui,sans-serif;font-weight:500}
+ html:not(.android) button.big.google{gap:12px!important} /* Google: 12 on iPhone, 10 on Android */
++
++/* ---------- Ask before counting (Design, Dec 24 2026): setup's last step and the pop-up for people who already use the app ----------
++   The two answers share one rule on purpose: same size, same fill, same weight. Never style one of them alone. */
++.ask-card{padding:4px var(--s4);margin:var(--s4) 0 var(--s5)}
++.ask-row{display:flex;gap:var(--s3);align-items:flex-start;padding:14px 0;line-height:1.35;font-size:var(--t-subhead);color:var(--ink)}
++.ask-row+.ask-row{border-top:.5px solid var(--sep)}
++.ask-row>span{text-wrap:pretty}
++.ask-row .i{flex:none;width:1.2em;height:1.2em;margin-top:.1em;color:var(--ink)}
++.ask-row b{display:block;font-weight:600;font-size:var(--t-body);margin-bottom:2px}
++.ask-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
++button.big.ask-btn{margin:0;background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink);font-weight:600;padding-inline:8px}
++button.big.ask-btn.is-pressed{background:var(--surface)}
++.ask-foot{margin:var(--s4) auto 0;max-width:36ch;color:var(--ink)}
++.ask-foot a{color:inherit;white-space:nowrap}
++.panel .ask-why{margin-top:0}
++html[data-big-type] .ask-two{grid-template-columns:1fr}
++html.android button.big.ask-btn{background:var(--surface)}
+diff --git a/coach/app/www/app.js b/coach/app/www/app.js
+index 7ce8afeb..563683d2 100644
+--- a/coach/app/www/app.js
++++ b/coach/app/www/app.js
+@@ -1323,6 +1323,18 @@ async function companySignIn(company, proof) {
+ const googleSignIn = () => companySignIn("google", googleProof);
+ const appleSignIn = () => companySignIn("apple", appleProof);
+ 
++// ---------- asks before counting (Design drawing): the same words in setup's last step and in the pop-up for people who already use the app ----------
++const askWords = () => `<p class="muted ask-why">It shows us where people get stuck.</p>
++    <div class="card ask-card">
++      <div class="ask-row">${ic("check", "sm")}<span><b>What we count</b>Steps like opening the app, logging a meal or starting Pro, and app errors.</span></div>
++      <div class="ask-row">${ic("x", "sm")}<span><b>What we never count</b>What you eat, weigh or take, or anything you write.</span></div>
++    </div>`;
++const askEnd = () => `<div class="ask-two"><button type="button" class="big ask-btn" data-count="no">No thanks</button><button type="button" class="big ask-btn" data-count="yes">Yes, share</button></div>
++    <p class="small muted center ask-foot">${BRAND} works the same either way. Change it any time in You, AI and privacy. <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
++function askSheet() {
++  return openSheet(`<h1>Share how you use the app?</h1>${askWords()}${askEnd()}`, "Close", { bar: true });
++}
++window.__askSheet = askSheet;
+ // ---------- setup: four short steps, then the plan and the paywall ----------
+ const STATUS = [["on", "Taking it"], ["tapering", "Tapering"], ["stopped", "Stopped"]];
+ const seg = (name, opts, value) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${v === value ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>`;
+@@ -1333,7 +1345,7 @@ function setup(step = 1, draft = {}) {
+   $("#tabs").hidden = true;
+   const me = state.me;
+   const d = { medication: me.medication || "", medStatus: state.prefs.medStatus, weight: "", goalWeight: state.prefs.goalWeight || "", proteinGoal: me.proteinGoal, ...draft };
+-  const dots = `<div class="steps" role="progressbar" aria-label="Setup" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${step}">${[1, 2, 3, 4].map((i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
++  const dots = `<div class="steps" role="progressbar" aria-label="Setup" aria-valuemin="1" aria-valuemax="5" aria-valuenow="${step}">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= step ? "on" : ""}"></i>`).join("")}</div>`;
+   const back = step > 1 ? `<button class="link back" id="back">${ic("chevron-left", "sm")}Back</button>` : "";
+   let html = "";
+   if (step === 1) html = `<h1>Which medicine are you on?</h1>
+@@ -1366,7 +1378,9 @@ function setup(step = 1, draft = {}) {
+     </div>
+     <button class="big" id="allow">Turn on reminders</button>
+     <p class="center"><button class="link" id="skip">Not now</button></p>`;
++  if (step === 5) html = `<h1>Share how you use the app?</h1>${askWords()}${askEnd()}`;
+   screen.innerHTML = `${dots}${back}${html}`;
++  screen.querySelectorAll("[data-count]").forEach((b) => (b.onclick = () => { select(); savePrefs({ shareStats: b.dataset.count === "yes", countAsked: true }); finishSetup(); }));
+   // Back keeps what was typed on this step (Codex review of the Android candidate, PR 145): weights in pounds, an edited goal.
+   $("#back")?.addEventListener("click", () => {
+     const f2 = $("#s"), v = f2 ? Object.fromEntries(new FormData(f2).entries()) : {}, kept = {};
+@@ -1408,7 +1422,7 @@ function setup(step = 1, draft = {}) {
+     if (step === 2) return setup(3, d);
+     // "Not now" means none, also on a phone that already lets the app send them (a second account, a reinstall).
+     await savePrefs({ reminders: Object.fromEntries(Object.keys(state.prefs.reminders).map((k) => [k, false])) });
+-    finishSetup();
++    setup(5, d);
+   });
+   document.querySelectorAll("[data-wu]").forEach((b) => (b.onclick = async () => { select(); await savePrefs({ measure: { ...(state.prefs.measure || {}), w: b.dataset.wu } }); setup(2, d); }));
+   $("#how")?.addEventListener("click", () => howProtein(+$("#proteinGoal")?.value || undefined));
+@@ -1427,7 +1441,7 @@ function setup(step = 1, draft = {}) {
+     const r = {}; document.querySelectorAll("[data-rem]").forEach((c) => (r[c.dataset.rem] = c.checked));
+     await savePrefs({ reminders: r });
+     if (await notifyAllowed(true)) await scheduleReminders();
+-    finishSetup();
++    setup(5, d);
+   });
+ }
+ const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>`;
