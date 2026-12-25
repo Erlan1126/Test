@@ -29,6 +29,10 @@ const TOUR_NIGHT: States = {
 };
 
 // Pins the clock and returns the picture taker with its list of problems.
+const popUpBox = async (page: Page) => {
+  const b = (await UI.sheet(page).locator(".panel").boundingBox())!, v = page.viewportSize()!, y = Math.max(0, Math.ceil(b.y));
+  return { x: 0, y, width: v.width, height: v.height - y };
+};
 async function tour(page: Page, states: States, night = false) {
   await page.clock.setFixedTime(new Date(night ? "2026-12-14T21:30:00-05:00" : "2026-12-14T13:00:00-05:00"));
   const must = strict(page, states, { night });
@@ -61,7 +65,9 @@ async function tour(page: Page, states: States, night = false) {
     if (!process.env.QA_NO_PICTURES || process.env.CI) await expect.soft(page, `screenshot ${label}`).toHaveScreenshot(`${label}.png`, {
       // With a pop-up open, the picture is what a phone shows: in a full-page picture a tall pop-up slid out of view, so
       // the Pro page after the first meal (08) and Log your last shot (14) were never really compared (Dec 25).
-      fullPage: await UI.sheet(page).isHidden(), mask: [page.getByText(/@example\.com/)],
+      // Those two open from the middle of Today, which can sit a little higher or lower behind them (GitHub, Dec 25: only
+      // the blurred page differed). So their picture is the pop-up itself; the others also show the dimmed page behind.
+      fullPage: await UI.sheet(page).isHidden(), clip: /^(08|14)-/.test(label) ? await popUpBox(page) : undefined, mask: [page.getByText(/@example\.com/)],
     });
   };
   return { report, shot, must };
@@ -125,7 +131,7 @@ test("screen tour", async ({ app: page }, info) => {
   await expect(page.locator("html")).toHaveClass(/scrolled/);
   await page.waitForTimeout(600); // the sky fade
   await must.check("12b-today-scrolled");
-  await expect.soft(page, "screenshot 12b-today-scrolled").toHaveScreenshot("12b-today-scrolled.png", { mask: [page.getByText(/@example\.com/)] });
+  if (!process.env.QA_NO_PICTURES || process.env.CI) await expect.soft(page, "screenshot 12b-today-scrolled").toHaveScreenshot("12b-today-scrolled.png", { mask: [page.getByText(/@example\.com/)] });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator("html")).not.toHaveClass(/scrolled/);
 
