@@ -59,13 +59,21 @@ def call(method, path, body=None):
 
 bid = sys.argv[1]
 have = [c["attributes"]["capabilityType"] for c in call("GET", f"/bundleIds/{bid}/bundleIdCapabilities").get("data", [])]
-if "APPLE_ID_AUTH" in have:
-    print("Sign in with Apple already on")
-    sys.exit(0)
-call("POST", "/bundleIdCapabilities", {"data": {
-    "type": "bundleIdCapabilities",
-    "attributes": {"capabilityType": "APPLE_ID_AUTH", "settings": [
-        {"key": "APPLE_ID_AUTH_APP_CONSENT", "options": [{"key": "PRIMARY_APP_CONSENT"}]}]},
-    "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}}},
-}})
-print("Sign in with Apple on (primary App ID)")
+
+
+def turn_on(kind, label, settings=None):
+    if kind in have:
+        print(f"{label} already on")
+        return
+    attributes = {"capabilityType": kind, **({"settings": settings} if settings else {})}
+    call("POST", "/bundleIdCapabilities", {"data": {
+        "type": "bundleIdCapabilities", "attributes": attributes,
+        "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bid}}},
+    }})
+    print(f"{label} on")
+
+
+turn_on("APPLE_ID_AUTH", "Sign in with Apple", [{"key": "APPLE_ID_AUTH_APP_CONSENT", "options": [{"key": "PRIMARY_APP_CONSENT"}]}])
+# Not in Apple's API page (Dec 24 2026); the name is the one fastlane uses. If Apple refuses it, the build stops here,
+# in its first minute, and the capability is turned on by hand on the developer website.
+turn_on("DECLARED_AGE_RANGE", "Declared Age Range")

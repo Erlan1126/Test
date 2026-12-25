@@ -23,6 +23,7 @@
 		6F3C7A81E6A0431C66B002E6 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3C2C211AAB899D85CB700A43 /* SwiftUI.framework */; };
 		7161E07B63A8319CEC9CA376 /* SatelyWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8680735663F9612D45126EB3 /* SatelyWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5A7E1F0700000000000000A2 /* SatelyPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E1F0700000000000000A1 /* SatelyPhotos.swift */; };
+		5A7E1F0900000000000000A2 /* SatelyAge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E1F0900000000000000A1 /* SatelyAge.swift */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		A1B2C3D42FF0000100000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42FF0000100000001 /* PrivacyInfo.xcprivacy */; };
 		DD358E3D5699263342BE57E7 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AD336FC27E7CB791024CF7AE /* WidgetKit.framework */; };
@@ -72,6 +73,7 @@
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		A1B2C3D42FF0000100000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		5A7E1F0700000000000000A1 /* SatelyPhotos.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SatelyPhotos.swift; sourceTree = "<group>"; };
+		5A7E1F0900000000000000A1 /* SatelyAge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SatelyAge.swift; sourceTree = "<group>"; };
 		A8610B4AAC37E35E8AC7EEE0 /* SatelyWidgetBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SatelyWidgetBridge.swift; sourceTree = "<group>"; };
 		AD336FC27E7CB791024CF7AE /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/WidgetKit.framework; sourceTree = DEVELOPER_DIR; };
 		CA92F7B0571E855E8009F855 /* SatelySnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SatelySnapshot.swift; sourceTree = "<group>"; };
@@ -153,6 +155,7 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 				A8610B4AAC37E35E8AC7EEE0 /* SatelyWidgetBridge.swift */,
 				5A7E1F0700000000000000A1 /* SatelyPhotos.swift */,
+				5A7E1F0900000000000000A1 /* SatelyAge.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -283,6 +286,7 @@
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				23C1ECB605A8BF0881D21C2B /* SatelyWidgetBridge.swift in Sources */,
 				5A7E1F0700000000000000A2 /* SatelyPhotos.swift in Sources */,
+				5A7E1F0900000000000000A2 /* SatelyAge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -39,6 +39,7 @@ class SatelyBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(SatelyWidgetPlugin())
         bridge?.registerPluginInstance(SatelyPhotosPlugin())
+        bridge?.registerPluginInstance(SatelyAgePlugin())
         ProgressPhotos.keepOutOfBackup()
     }
 

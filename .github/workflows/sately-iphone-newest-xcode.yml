@@ -1,0 +1,32 @@
+name: Sately iPhone newest Xcode check
+# The age request (SatelyAge.swift, US app age laws) is only compiled by Xcode 26.4 or later. The other iPhone checks use
+# older ones, so this compiles the app for a real iPhone, unsigned, and fails if the request isn't inside the app.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-f6lwmj, claude/project-thread-2de2bd, claude/goodserving-big-update]
+    paths: [coach/app/ios/**, .github/workflows/sately-iphone-newest-xcode.yml]
+permissions:
+  contents: read
+jobs:
+  compile:
+    name: Sately iPhone newest Xcode check
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Compile for iPhone and look for the age request inside
+        working-directory: coach/app
+        run: |
+          xcodebuild -version; xcrun swift --version
+          npm ci --no-audit --no-fund && npx cap sync ios
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath "$RUNNER_TEMP/dd" \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/xcb.log" | grep -E "error:|SatelyAge.*warning:|BUILD (SUCCEEDED|FAILED)" | head -60
+          grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/xcb.log"
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app/App"
+          xcrun dyld_info -imports "$APP" > "$RUNNER_TEMP/imports.txt"
+          grep "DeclaredAgeRange" "$RUNNER_TEMP/imports.txt" | head
+          for s in requiredRegulatoryFeatures requestAgeRange isEligibleForAgeFeatures; do grep -q "$s" "$RUNNER_TEMP/imports.txt" || { echo "::error::$s is not in the app"; exit 1; }; done

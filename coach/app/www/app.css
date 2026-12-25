@@ -2671,3 +2671,10 @@ button.report-row{text-decoration:underline;text-underline-offset:2px;text-decor
 .report-why label input[type=radio]{appearance:none;-webkit-appearance:none;width:22px;height:22px;min-width:22px;min-height:0;flex:none;margin:0;padding:0;border:1.5px solid var(--ink-2);border-radius:50%;background:none;box-shadow:none}
 .report-why label input[type=radio]:checked{border-color:var(--ink);background:radial-gradient(circle,var(--ink) 0 5px,transparent 5.6px)}
 .report-quote{max-height:180px;overflow-y:auto;padding:var(--s3);border-radius:14px;border:.5px solid var(--sep);font-size:var(--t-footnote);line-height:1.45;color:var(--ink);overflow-wrap:break-word}
+/* "For adults": the only thing on screen when the phone says the person is under 18 (US app age laws). */
+body.adults-only>*:not(#adults){visibility:hidden!important}
+#adults{position:fixed;inset:0;z-index:40;overflow:auto;background:var(--bg);outline:0;
+  padding:calc(var(--safe-top) + var(--s4)) var(--gutter) calc(var(--safe-bottom) + var(--s4))}
+#adults .hero{height:auto}
+#adults .cta{padding-top:var(--s5)}
+#adults .link{display:inline-flex;align-items:center;min-height:48px;padding:0 var(--s3);color:var(--ink);font-weight:600}
