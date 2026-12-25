@@ -31,7 +31,7 @@ export default function HealthDataPrivacy() {
         <li>You, when you type, tap, speak or take a photo.</li>
         <li>Apple Health, only if you turn it on: your weight and strength workouts.</li>
         <li>Your phone and the app: usage counts and error reports.</li>
-        <li>Apple, Google and our subscription provider: whether your subscription is active.</li>
+        <li>Apple, Google and our subscription provider: whether your subscription is active, and whether an App Store ad brought you here.</li>
         <li>Our own calculations from what you log, such as your plan for the day, and answers from the AI.</li>
       </ul>
 

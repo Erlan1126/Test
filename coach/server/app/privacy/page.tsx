@@ -71,7 +71,7 @@ export default function Privacy() {
       <p>If you ask to reset your password, we send a one-time code to your email through our email provider, Resend. It receives only your email address and the code. The code works for 30 minutes and we keep only a scrambled copy of it.</p>
       <h2>Security and backups</h2>
       <p>Everything travels encrypted (HTTPS) and is stored encrypted by our database provider. Each night we save an encrypted backup so your log survives a mistake or outage. Backups are kept for 35 days and then deleted.</p>
-      <p>If your data is ever exposed, we tell you by email and in the app. If you would rather get a letter, write to us with your address.</p>
+      <p>If your data is ever exposed, we tell you by email and post a notice on this website. If you would rather get a letter, write to us with your address.</p>
       <h2>Deleting your data</h2>
       <p>In the app: the You tab, then Account, then Delete account. Without the app: see <a href="/delete-account">how to delete your account</a>. Your account, every log and any feedback you sent are deleted right away from the live service, and drop out of the encrypted backups within 35 days.</p>
       <h2>Contact</h2>
