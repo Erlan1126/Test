@@ -11,16 +11,20 @@ class Fake:
         s.items, s.vid = [], "v1"
         s.demo, s.build, s.writes, s.loc, s.shots, s.attached, s.notes = demo, build, [], {"locale": "en-US"}, [], None, "old"
         s.age = {"socialMedia": None, "sharedLocation": None, "gambling": False, "kidsAgeBand": None}
-        s.subs = {"g": {"name": "Sately Pro", "customAppName": None}, "m": {"name": "Pro Monthly", "description": "All AI features in Sately."}, "y": {"name": "Sately Pro (yearly)", "description": "All AI features."}}
+        s.info = {"6845858798": {"productId": "m", "reviewNote": "old"}, "y": {"productId": "sately_pro_yearly", "reviewNote": "old"}}; s.pics, s.refuse = {}, False
+        s.subs = {"g": {"name": "Sately Pro", "customAppName": None}, "6845858798": {"name": "Pro Monthly", "description": "All AI features in Sately."}, "y": {"name": "Sately Pro (yearly)", "description": "All AI features."}}
         if second: s.v.append({"id": "v1", "attributes": {"versionString": "1.1.0", "appVersionState": second}})
 
     def __call__(s, m, path, body=None, ok=None):
         p = path.split("?")[0]; at = body and isinstance(body["data"], dict) and body["data"].get("attributes")
         if m != "GET": s.writes.append((m, p, at))
         d = lambda x: {"data": x}
+        if s.refuse is True and m != "GET" and "ubscription" in p and "eview" not in p.split("/")[2]: raise RuntimeError("409: can't be edited in its current state")
         if m == "DELETE" and p.startswith("/v1/appScreenshots/"): s.shots = [x for x in s.shots if x["id"] != p[len("/v1/appScreenshots/"):]]; return {}
-        if p == "/v1/subscriptionGroups/22690455/subscriptions": return d([{"id": "m"}, {"id": "y"}])
+        if p == "/v1/subscriptionGroups/22690455/subscriptions": return d([{"id": k, "attributes": dict(v)} for k, v in s.info.items()])
         if p == "/v1/subscriptionGroups/22690455/subscriptionGroupLocalizations": return d([{"id": "g", "attributes": s.subs["g"]}])
+        if p.endswith("/appStoreReviewScreenshot"): return d(s.pics.get(p.split("/")[3]))
+        if p.startswith("/v1/subscriptions/") and m == "PATCH": s.info[p.split("/")[3]].update(at); return d({})
         if p.startswith("/v1/subscriptions/"): k = p.split("/")[3]; return d([{"id": k, "attributes": s.subs[k]}])
         if p.startswith(("/v1/subscriptionLocalizations/", "/v1/subscriptionGroupLocalizations/")): s.subs[p.split("/")[3]].update(at); return d({})
         if p == "/v1/apps": return d([{"id": "a", "attributes": {"bundleId": "b"}}])
@@ -54,8 +58,13 @@ class Fake:
         s.shots.append({"id": path, "attributes": {"assetDeliveryState": {"state": "COMPLETE"}, "sourceFileChecksum": hashlib.md5(open(path, "rb").read()).hexdigest()}})
 
 
+    def put_review(s, call, sub, path):
+        if s.refuse == "picture": raise RuntimeError("upload failed")
+        s.pics[sub] = {"id": "p", "attributes": {"assetDeliveryState": {"state": "COMPLETE"}, "sourceFileChecksum": hashlib.md5(open(path, "rb").read()).hexdigest()}}
+
+
 def go(f, mode, asks=True):
-    try: return u.run(f, L, mode, "b", f.put, sleep=lambda n: None, ask_again=lambda: asks)
+    try: return u.run(f, L, mode, "b", f.put, sleep=lambda n: None, ask_again=lambda: asks, put_review=f.put_review)
     except SystemExit as e: return str(e.code)
 
 
@@ -71,17 +80,17 @@ assert not sent(f) and len(f.shots) == 6 and f.age["sharedLocation"] is False
 new = next(a for me, p, a in f.writes if p == "/v1/appStoreVersions"); assert new["releaseType"] == "MANUAL"
 for me, p, a in f.writes:
     assert not any(w in p.lower() for w in ("price", "offer", "availab", "review-account")), p
-    if "ubscription" in p: assert me == "PATCH" and "Localizations/" in p and set(a) <= {"name", "description"}, (me, p, a)
+    if "ubscription" in p: assert me == "PATCH" and ("Localizations/" in p and set(a) <= {"name", "description"} or set(a) == {"reviewNote"}), (me, p, a)
     assert not any("password" in k.lower() for k in (a or {})), p
 # Buyers must not see the old name on Apple's payment sheet.
-assert f.subs == {"g": {"name": "Goodserving Pro", "customAppName": None}, "m": {"name": "Pro Monthly", "description": "All AI features in Goodserving."}, "y": {"name": "Goodserving Pro (yearly)", "description": "All AI features."}}, f.subs
+assert f.subs == {"g": {"name": "Goodserving Pro", "customAppName": None}, "6845858798": {"name": "Pro Monthly", "description": "All AI features in Goodserving."}, "y": {"name": "Goodserving Pro (yearly)", "description": "All AI features."}}, f.subs
 assert go(f, "submit") == [] and sent(f)
 f.subs["g"]["name"] = "Sately Pro"; assert "old name" in go(f, "submit")
 f = Fake(demo=False); m = go(f, "fill"); assert any("sign-in" in x for x in m), m
 r = go(f, "submit"); assert "NOT SENT" in r and not sent(f)
 f = Fake(second="PREPARE_FOR_SUBMISSION"); r = go(f, "submit"); assert "NOT SENT" in r and not f.writes
 # The build from before the fixes (old name, no sources) can't be sent, and neither can an empty build number.
-for old in ("2612230116", "2612140204", ""):
+for old in ("2612230116", "2612140204", "2612240908", ""):
     u.BUILD = old; f = Fake(first="REJECTED"); r = go(f, "fill"); assert "build" in r and not f.writes, r
 u.BUILD = "2612990000"
 # 1.0 was rejected and never released (Dec 23 2026): the same page and the same submission are used again.
@@ -96,4 +105,12 @@ assert go(f, "submit") == [] and sent(f)
 w = [(m, p, a) for m, p, a in f.writes if "eviewSubmission" in p]
 assert w == [("PATCH", "/v1/reviewSubmissionItems/app", {"resolved": True}), ("PATCH", "/v1/reviewSubmissions/old", {"submitted": True})], w
 assert not any(m == "DELETE" and "eviewSubmission" in p for m, p, _ in f.writes)
+# The reviewer reads the current notes and sees the current Pro page beside both plans.
+assert f.info["6845858798"]["reviewNote"] == L["subscriptionReviewNote"] and f.info["y"]["reviewNote"] == L["yearly"]["reviewNote"] and len(f.pics) == 2
+# Apple can refuse changes to a plan that is "Ready for Review": the rest is still filled in, and nothing can be sent.
+f = Fake(first="REJECTED"); f.refuse = True; m = go(f, "fill")
+assert len(f.shots) == 6 and f.notes == L["reviewNotesDemo"] and f.attached and not f.pics, m
+assert sum("old name" in x for x in m) == 3 and sum("reviewer note" in x for x in m) == 2 and len(m) == 5, m
+assert "NOT SENT" in go(f, "submit") and not sent(f)
+f = Fake(first="REJECTED"); f.refuse = "picture"; f.subs = {k: {"name": "x"} for k in f.subs}; m = go(f, "fill"); assert sum("picture" in x for x in m) == 2, m
 print("ok")

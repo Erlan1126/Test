@@ -15,6 +15,14 @@ test("1.1.0 texts fit Apple's limits", () => {
     assert.ok(L[k]?.trim() && L[k].length <= max, `${k}: ${L[k]?.length} of ${max}`);
 });
 
+test("1.1.0 texts never say more goes to the AI than the app and the privacy page say (5.1.2(i))", () => {
+  // Dec 24: the store text said the Monday note sends weights; the app says weight is never sent.
+  const privacy = readFileSync(coach + "server/app/privacy/page.tsx", "utf8");
+  assert.match(privacy, /We never send Anthropic your email, password, last name, weight/);
+  const line = L.description.split("\n").find((x) => /our AI provider/.test(x));
+  assert.match(line, /The privacy policy lists exactly what is sent/); assert.doesNotMatch(L.description, /weights and shot days|uses your week's/i);
+});
+
 test("1.1.0 texts: no medical claims, not medical advice, plans and links, same limits and prices as the app", () => {
   const all = [L.subtitle, L.description, L.promotionalText, L.keywords, L.whatsNew].join("\n");
   assert.doesNotMatch(all.replace(/never calculates doses/gi, ""), /\b(cures?|treats?|treatment for|prevents?|diagnos\w*|guarantee\w*|clinically proven|unlimited|dose calculator|calculates? (your )?doses?)\b/i);

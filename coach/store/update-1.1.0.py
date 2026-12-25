@@ -20,8 +20,9 @@ import hashlib, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERSION = "1.1.0"
 BUILD = os.environ.get("BUILD", "").strip()  # always named: the old builds carry the old name and what Apple rejected
-FIRST_FIXED = 2612230117
+FIRST_FIXED = 2612250013  # the final build; 2612240908 and older must never reach Apple (safety gap, old name)
 SHOTS = os.path.join(HERE, "screenshots-1.1.0")
+REVIEW_SHOT = os.path.join(HERE, "paywall-review.png")
 RELEASED = {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
 TEXTS = ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl", "whatsNew")
@@ -48,12 +49,31 @@ def old_named(call, group):
     return out
 
 
+def old_review_info(call, listing):
+    """Plans whose reviewer note or picture on Apple's side is not ours: (subscription id, name, note)."""
+    pic = hashlib.md5(open(REVIEW_SHOT, "rb").read()).hexdigest()
+    out = []
+    for x in call("GET", f"/v1/subscriptionGroups/{listing['subscriptionGroupId']}/subscriptions?limit=50")["data"]:
+        a = x["attributes"]
+        if x["id"] == listing["subscriptionId"]:
+            name, note = "Pro Monthly", listing["subscriptionReviewNote"]
+        elif a.get("productId") == listing["yearly"]["productId"]:
+            name, note = "Pro Yearly", listing["yearly"]["reviewNote"]
+        else:
+            continue
+        shot = (call("GET", f"/v1/subscriptions/{x['id']}/appStoreReviewScreenshot", ok=(200, 404)).get("data") or {}).get("attributes") or {}
+        done = (shot.get("assetDeliveryState") or {}).get("state") == "COMPLETE" and shot.get("sourceFileChecksum") == pic
+        if (a.get("reviewNote") or "").strip() != note.strip() or not done:
+            out.append((x["id"], name, note))
+    return out
+
+
 def state_of(v):
     a = v["attributes"]
     return a.get("appVersionState") or a.get("appStoreState")
 
 
-def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None):
+def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None, put_review=None):
     """Returns the list of things still missing. `call` is the signed App Store Connect client."""
     assert mode in ("check", "fill", "submit"), f"unknown MODE {mode}"
     app = next(a for a in call("GET", f"/v1/apps?filter[bundleId]={bundle}")["data"] if a["attributes"]["bundleId"] == bundle)
@@ -117,8 +137,22 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None):
              "attributes": {k: listing[k] for k in ("name", "subtitle", "privacyPolicyUrl")}}})
         print("OK   texts and What's New")
         for kind, i, new in old_named(call, listing["subscriptionGroupId"]):
-            call("PATCH", f"/v1/{kind}/{i}", {"data": {"type": kind, "id": i, "attributes": new}})
-            print("OK   subscription text:", new)
+            # Apple may refuse text changes while a plan is "Ready for Review". Then nothing else stops, and the
+            # check below keeps it on the missing list, so it can't be sent by mistake.
+            try:
+                call("PATCH", f"/v1/{kind}/{i}", {"data": {"type": kind, "id": i, "attributes": new}})
+                print("OK   subscription text:", new)
+            except Exception as e:
+                print("REFUSED by Apple, subscription text:", new, "|", str(e)[:300])
+        for i, name, note in old_review_info(call, listing):
+            # The picture only follows a note Apple accepted: the old one is deleted first, and must not be lost.
+            try:
+                if put_review:
+                    call("PATCH", f"/v1/subscriptions/{i}", {"data": {"type": "subscriptions", "id": i, "attributes": {"reviewNote": note}}})
+                    put_review(call, i, REVIEW_SHOT)
+                    print("OK   reviewer note and picture:", name)
+            except Exception as e:
+                print("REFUSED by Apple, reviewer note or picture:", name, "|", str(e)[:300])
         call("PATCH", f"/v1/appStoreVersions/{VER}/relationships/build", {"data": {"type": "builds", "id": build["id"]}})
         print("OK   build", BUILD)
         ar = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")["data"]
@@ -173,6 +207,7 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None):
             missing.append(f"age rating answers: {blank}")
 
     missing += [f"old name in a subscription text: {new}" for _, _, new in old_named(call, listing["subscriptionGroupId"])]
+    missing += [f"old reviewer note or picture on {name}" for _, name, _ in old_review_info(call, listing)]
 
     if mode == "submit":
         if missing:
@@ -215,15 +250,30 @@ def main():
         call("PATCH", f"/v1/appScreenshots/{res['id']}", {"data": {"type": "appScreenshots", "id": res["id"],
              "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
 
+    def put_review(call, sub, path):
+        old = call("GET", f"/v1/subscriptions/{sub}/appStoreReviewScreenshot", ok=(200, 404)).get("data")
+        if old:
+            call("DELETE", f"/v1/subscriptionAppStoreReviewScreenshots/{old['id']}")
+        data = open(path, "rb").read()
+        res = call("POST", "/v1/subscriptionAppStoreReviewScreenshots", {"data": {"type": "subscriptionAppStoreReviewScreenshots",
+              "attributes": {"fileName": os.path.basename(path), "fileSize": len(data)},
+              "relationships": {"subscription": {"data": {"type": "subscriptions", "id": sub}}}}})["data"]
+        for op in res["attributes"]["uploadOperations"]:
+            r = requests.request(op["method"], op["url"], data=data[op["offset"]:op["offset"] + op["length"]],
+                                 headers={h["name"]: h["value"] for h in op["requestHeaders"]}, timeout=120)
+            r.raise_for_status()
+        call("PATCH", f"/v1/subscriptionAppStoreReviewScreenshots/{res['id']}", {"data": {"type": "subscriptionAppStoreReviewScreenshots", "id": res["id"],
+             "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}})
+
     def ask_again():
         base = os.environ.get("SATELY_API_ORIGIN", "https://sately.vercel.app").rstrip("/")
         r = ns["S"].post(base + "/api/admin/review-account", json={"ask_ai_again": True}, headers={"Authorization": f"Bearer {ns['token']()}"}, timeout=60)
         return r.ok and r.json().get("askAiAgain") is True  # an older server says OK but clears nothing
 
     listing = json.load(open(os.path.join(HERE, "listing-1.1.0.json")))
-    missing = run(ns["call"], listing, os.environ.get("MODE", "check").strip() or "check", ns["BUNDLE"], put, ask_again=ask_again)
+    missing = run(ns["call"], listing, os.environ.get("MODE", "check").strip() or "check", ns["BUNDLE"], put, ask_again=ask_again, put_review=put_review)
     print("\n===== Goodserving 1.1.0 =====\n" + ("\n".join("MISSING  " + m for m in missing) or "Everything Apple's API can show is ready."))
-    print("By hand on the website: App Privacy, add Crash Data (App Functionality, not linked, no tracking).")
+    print("By hand on the website: App Privacy, add Crash Data (App Functionality, not linked, no tracking) and Search History (App Functionality, not linked, no tracking).")
 
 
 if __name__ == "__main__":
