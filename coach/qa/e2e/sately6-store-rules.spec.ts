@@ -94,9 +94,9 @@ test("a crash report never carries words a person typed", async ({ app: page }) 
   await page.addInitScript(() => { let real: any; Object.defineProperty(window, "Sentry", { configurable: true, get: () => real, set: (v) => { real = { ...v, init: (o: any) => { (window as any).__sentryOpts = o; }, close: () => {} }; } }); });
   await signUpAndSetup(page); await dismissPaywall(page); await statsOn(page);
   const out = await page.evaluate(() => { const send = (type: string, value: string) => (window as any).__sentryOpts.beforeSend({ message: value, extra: { value }, exception: { values: [{ type, value, stacktrace: { frames: [{ filename: "app.js?q=lentil" }] } }] } });
-    return { typed: [send("SyntaxError", 'Unexpected token, "lentil soup" is not valid JSON'), send("Error", "lentil soup failed"), send("TypeError", "Load failed: lentil")], code: send("TypeError", "undefined is not an object (evaluating 'a.b')") }; });
-  expect(JSON.stringify(out.typed)).not.toMatch(/lentil/); expect(out.typed[0].exception.values[0].type).toBe("SyntaxError");
-  expect(out.code.exception.values[0].value).toContain("evaluating 'a.b'");
+    return [send("SyntaxError", 'Unexpected token, "lentil soup" is not valid JSON'), send("Error", "lentil soup failed"), send("TypeError", "Cannot read properties of undefined (reading 'lentil')")]; });
+  expect(JSON.stringify(out)).not.toMatch(/lentil/); expect(out[0].exception.values[0].type).toBe("SyntaxError");
+  expect(out[2].exception.values[0].stacktrace.frames[0].filename, "the place in our code stays").toBe("app.js");
 });
 
 test("AI and privacy links the two health data pages, and steps carry the person's yes", async ({ app: page }) => {

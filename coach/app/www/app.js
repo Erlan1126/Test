@@ -1480,9 +1480,8 @@ addEventListener("scroll", () => { const on = window.scrollY > 6; if (on !== scr
  *  no replay, no tracing, no user, no breadcrumbs, no request bodies, no query strings, no app state. */
 let sentryOn = false;
 const noQuery = (u) => String(u || "").split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, "/:id");
-/** An error's own words can hold something the person typed (a food in a failed answer), so only the phone's messages
- *  about our code are kept, like "undefined is not an object (evaluating 'x.y')". The type and the place always stay. */
-const codeError = (ex) => /^(TypeError|ReferenceError|RangeError)$/.test(ex.type) && /is not (a |an |defined|iterable)|undefined|null|call stack/i.test(ex.value || "");
+/** An error's own words can repeat what a person typed (a food in a failed answer), so they are never sent: only the kind
+ *  of error and its place in our code. */
 function crashReports(on) {
   const S = window.Sentry;
   if (!S || DEMO || !Cap?.isNativePlatform?.() || !CFG.sentryDsn) return;
@@ -1497,7 +1496,7 @@ function crashReports(on) {
         if (e.contexts) e.contexts = { os: e.contexts.os, device: e.contexts.device, app: e.contexts.app };
         for (const ex of e.exception?.values || []) {
           for (const f of ex.stacktrace?.frames || []) f.filename = noQuery(f.filename);
-          if (!codeError(ex)) ex.value = "";
+          ex.value = "";
         }
         delete e.message; delete e.logentry;
         return e;
