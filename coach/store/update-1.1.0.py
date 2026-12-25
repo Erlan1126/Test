@@ -20,7 +20,7 @@ import hashlib, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERSION = "1.1.0"
 BUILD = os.environ.get("BUILD", "").strip()  # always named: the old builds carry the old name and what Apple rejected
-FIRST_FIXED = 2612250014  # the next build; 2612250013 (counts without asking) and older must never reach Apple
+FIRST_FIXED = 2612252105  # the final build; 2612250013 (counts without asking) and older must never reach Apple
 SHOTS = os.path.join(HERE, "screenshots-1.1.0")
 REVIEW_SHOT = os.path.join(HERE, "paywall-review.png")
 RELEASED = {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}
@@ -28,6 +28,7 @@ EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADAT
 TEXTS = ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl", "whatsNew")
 # Apple's required age rating answers (all apps, before Jan 12 2027). Sately has none of these.
 AGE_NO = ("socialMedia", "sharedLocation", "datingAndRelationships")
+AGE_MIN = "EIGHTEEN_PLUS"  # our terms say 18 or older, so Apple wants its rating raised to match (ageRatingOverrideV2)
 AGE_OPTIONAL = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl"}  # empty is fine
 
 
@@ -217,9 +218,11 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None, put_
         print("OK   build", BUILD)
         ar = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")["data"]
         ans = {k: False for k in AGE_NO if k in ar["attributes"] and ar["attributes"][k] is None}
+        if ar["attributes"].get("ageRatingOverrideV2") != AGE_MIN:
+            ans["ageRatingOverrideV2"] = AGE_MIN
         if ans:
             call("PATCH", f"/v1/ageRatingDeclarations/{ar['id']}", {"data": {"type": "ageRatingDeclarations", "id": ar["id"], "attributes": ans}})
-        print("OK   age rating:", f"answered no to {sorted(ans)}" if ans else "nothing new to answer")
+        print("OK   age rating:", f"set {ans}" if ans else "nothing new to answer")
         sets = call("GET", f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"]
         s = next((x for x in sets if x["attributes"]["screenshotDisplayType"] == "APP_IPHONE_67"), None)
         if s:
@@ -268,6 +271,13 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None, put_
         blank = [k for k, v in age.items() if v is None and k not in AGE_OPTIONAL]
         if blank:
             missing.append(f"age rating answers: {blank}")
+        if age.get("ageRatingOverrideV2") != AGE_MIN:
+            missing.append(f"age rating: not raised to 18+ (Apple has {age.get('ageRatingOverrideV2')})")
+    else:
+        missing.append("app information page that can be edited (name and age rating not checked)")
+    now = next((v for v in call("GET", f"/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS&limit=10")["data"] if v["id"] == VER), ver)
+    if now["attributes"].get("releaseType") != "MANUAL":
+        missing.append(f"manual release: Apple has {now['attributes'].get('releaseType')}, so an approval could publish by itself")
 
     missing += [f"old name in a subscription text: {new}" for _, _, new in old_named(call, listing["subscriptionGroupId"])]
     missing += [f"old reviewer note or picture on {name}" for _, name, _ in old_review_info(call, listing)]
@@ -348,7 +358,7 @@ def main():
     listing = json.load(open(os.path.join(HERE, "listing-1.1.0.json")))
     missing = run(ns["call"], listing, os.environ.get("MODE", "check").strip() or "check", ns["BUNDLE"], put, ask_again=ask_again, put_review=put_review)
     print("\n===== Goodserving 1.1.0 =====\n" + ("\n".join("MISSING  " + m for m in missing) or "Everything Apple's API can show is ready."))
-    print("By hand on the website: App Privacy, add Crash Data (App Functionality, not linked, no tracking) and Search History (App Functionality, not linked, no tracking).")
+    print("By hand on the website: App Privacy (the full list is in the send card file) and the country list.")
 
 
 if __name__ == "__main__":

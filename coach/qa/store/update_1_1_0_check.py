@@ -14,14 +14,14 @@ APP_ITEM = item("appStoreVersion", "REJECTED", "v0")
 
 class Fake:
     def __init__(s, first="READY_FOR_DISTRIBUTION", second=None, demo=True, build="VALID"):
-        s.v = [{"id": "v0", "attributes": {"versionString": "1.0", "appVersionState": first}}]
+        s.v = [{"id": "v0", "attributes": {"versionString": "1.0", "appVersionState": first, "releaseType": "AFTER_APPROVAL"}}]
         s.demo, s.build, s.writes, s.loc, s.shots, s.attached, s.notes = demo, build, [], {"locale": "en-US"}, [], None, "old"
-        s.age = {"socialMedia": None, "sharedLocation": None, "gambling": False, "kidsAgeBand": None}
+        s.age = {"socialMedia": None, "sharedLocation": None, "gambling": False, "kidsAgeBand": None, "ageRatingOverrideV2": "NONE"}
         s.info = {"6845858798": {"productId": "m", "reviewNote": "old"}, "y": {"productId": "sately_pro_yearly", "reviewNote": "old"}}; s.pics, s.refuse = {}, False
         s.il, s.prices, s.plan_state = {"locale": "en-US", "name": "Sately: GLP-1 AI Meal Coach"}, {"6845858798": "9.99", "y": "49.99"}, "READY_FOR_REVIEW"
         s.items = [item(k, "READY_FOR_REVIEW", v) for k, v in PLANS]
         s.subs = {"g": {"name": "Sately Pro", "customAppName": None}, "6845858798": {"name": "Pro Monthly", "description": "All AI features in Sately."}, "y": {"name": "Sately Pro (yearly)", "description": "All AI features."}}
-        if second: s.v.append({"id": "v1", "attributes": {"versionString": "1.1.0", "appVersionState": second}})
+        if second: s.v.append({"id": "v1", "attributes": {"versionString": "1.1.0", "appVersionState": second, "releaseType": "MANUAL"}})
 
     def __call__(s, m, path, body=None, ok=None):
         p = path.split("?")[0]; at = body and isinstance(body["data"], dict) and body["data"].get("attributes")
@@ -44,9 +44,9 @@ class Fake:
         if p == "/v1/apps/a/appStoreVersions": return d(list(s.v))
         if p == "/v1/builds": return d([{"id": "bld", "attributes": {"processingState": s.build}}])
         if p == "/v1/appStoreVersions":
-            s.v.append({"id": "v1", "attributes": {"versionString": "1.1.0", "appVersionState": "PREPARE_FOR_SUBMISSION"}}); return d(s.v[-1])
+            s.v.append({"id": "v1", "attributes": {"versionString": "1.1.0", "appVersionState": "PREPARE_FOR_SUBMISSION", "releaseType": at["releaseType"]}}); return d(s.v[-1])
         if p == "/v1/appStoreVersions/v0" and m == "PATCH":
-            if "versionString" in at: s.v[0]["attributes"]["versionString"] = at["versionString"]
+            s.v[0]["attributes"].update({k: at[k] for k in ("versionString", "releaseType") if k in at})
             return d(s.v[0])
         if p.endswith("/appStoreVersionLocalizations"): return d([{"id": "l", "attributes": s.loc}])
         if p == "/v1/appStoreVersionLocalizations/l" and "whatsNew" in at and len(s.v) == 1: raise AssertionError("Apple refuses What's New on a first version")
@@ -106,7 +106,7 @@ f = Fake(demo=False); m = go(f, "fill"); assert any("sign-in" in x for x in m), 
 r = go(f, "submit"); assert "NOT SENT" in r and not sent(f)
 f = Fake(second="PREPARE_FOR_SUBMISSION"); r = go(f, "submit"); assert "NOT SENT" in r and not f.writes
 # The build from before the fixes (old name, no sources) can't be sent, and neither can an empty build number.
-for old in ("2612230116", "2612140204", "2612240908", ""):
+for old in ("2612230116", "2612140204", "2612240908", "2612250013", ""):
     u.BUILD = old; f = Fake(first="REJECTED"); r = go(f, "fill"); assert "build" in r and not f.writes, r
 u.BUILD = "2612990000"
 # 1.0 was rejected and never released (Dec 23 2026): the same page and the same submission are used again.
@@ -154,4 +154,11 @@ for n in (f.notes, f.info["6845858798"]["reviewNote"], f.info["y"]["reviewNote"]
     assert "9.99 before that" not in n and "change to" not in n and "earlier prices" not in n and ("$12.99" in n or "$79.99" in n), n
 assert len(f.notes) <= 4000 and go(f, "submit") == [] and sent(f)
 f = Fake(first="REJECTED"); f.prices["y"] = "79.99"; r = go(f, "fill"); assert "US prices are" in r and not f.writes, r
+# Our terms say 18 or older, so Apple's rating must say 18+: fill sets it, and nothing is sent without it.
+f = Fake(first="REJECTED"); f.items.append(APP_ITEM); assert go(f, "fill") == [] and f.age["ageRatingOverrideV2"] == "EIGHTEEN_PLUS"
+for low in ("NONE", "SIXTEEN_PLUS", None):
+    f.age["ageRatingOverrideV2"] = low; assert any("18+" in x for x in go(f, "check")); assert "18+" in go(f, "submit") and not sent(f), low
+# An approval must never publish by itself (never public under a personal name): nothing is sent unless release is manual.
+f = Fake(first="REJECTED"); f.items.append(APP_ITEM); assert go(f, "fill") == []; f.v[0]["attributes"]["releaseType"] = "AFTER_APPROVAL"
+assert any("manual" in x for x in go(f, "check")); assert "manual" in go(f, "submit") and not sent(f)
 print("ok")

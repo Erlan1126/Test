@@ -25,7 +25,7 @@ ONE CLEAR FOCUS EACH DAY
 SUPPORT MUSCLE WHILE YOU LOSE
 • A suggested daily protein goal to start from, plus how much to aim for at each meal
 • Snap your plate and get a protein, fiber and calorie estimate in seconds, or scan a barcode
-• Easy protein and your usual meals in one tap
+• Easy protein and your usual meals in two taps
 • Track two strength sessions a week
 
 KNOW YOUR DOSE WEEK
