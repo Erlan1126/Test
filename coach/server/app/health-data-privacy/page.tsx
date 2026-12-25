@@ -13,7 +13,7 @@ export default function HealthDataPrivacy() {
   return (
     <main className="wrap">
       <h1>Consumer health data privacy policy</h1>
-      <p className="muted">Last updated December 24, 2026. {BRAND} is operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 25, 2026. {BRAND} is operated by Erlan &amp; Co. LLC.</p>
       <p>This policy is for people in Washington State and people whose health data is collected there, under the Washington My Health My Data Act.</p>
 
       <h2>What we collect, and why</h2>

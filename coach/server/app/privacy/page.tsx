@@ -6,7 +6,7 @@ export default function Privacy() {
   return (
     <main className="wrap">
       <h1>{BRAND} privacy policy</h1>
-      <p className="muted">Last updated December 24, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 25, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>What we collect, how and why</h2>
       <p>You give us most of it by typing, tapping, speaking or taking a photo in the app. Some comes from Apple Health if you turn it on, and the app itself sends usage counts and error reports if you turn them on. We use it to run your log and your coach, keep your account safe, fix problems and improve the app. Nothing is used to show you ads.</p>
       <ul>

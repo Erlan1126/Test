@@ -12,7 +12,7 @@ export default function NevadaHealthDataPrivacy() {
   return (
     <main className="wrap">
       <h1>Nevada consumer health data privacy policy</h1>
-      <p className="muted">In effect from December 24, 2026. {BRAND} is operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">In effect from December 25, 2026. {BRAND} is operated by Erlan &amp; Co. LLC.</p>
       <p>This policy is for people in Nevada and people whose health data is collected there, under Nevada law (NRS 603A.400 to 603A.550).</p>
 
       <h2>What we collect, and how we use it</h2>

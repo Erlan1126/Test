@@ -6,7 +6,7 @@ export default function Terms() {
   return (
     <main className="wrap">
       <h1>{BRAND} terms of use</h1>
-      <p className="muted">Last updated December 24, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <p className="muted">Last updated December 25, 2026. Operated by Erlan &amp; Co. LLC.</p>
       <h2>Who can use {BRAND}</h2>
       <p>{BRAND} is for people 18 or older.</p>
       <h2>Not medical advice</h2>
