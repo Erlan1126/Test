@@ -30,8 +30,8 @@ if (ANDROID) {
 const OS = ANDROID ? {
   store: "Google Play", acct: "Google account", payer: "Google Play", health: "Health Connect", healthApp: "Health Connect", phone: "phone",
   settings: "your phone's Settings", cancel: "in Google Play, your profile, Payments and subscriptions", cancelBy: "cancel before",
-  subs: "https://play.google.com/store/account/subscriptions?package=com.erlenco.sately",
-  review: "market://details?id=com.erlenco.sately", healthHint: `check Health Connect, App permissions, ${BRAND}`,
+  subs: "https://play.google.com/store/account/subscriptions?package=com.erlanandco.goodserving",
+  review: "market://details?id=com.erlanandco.goodserving", healthHint: `check Health Connect, App permissions, ${BRAND}`,
 } : {
   store: "App Store", acct: "Apple ID", payer: "Apple", health: "Apple Health", healthApp: "Health", phone: "iPhone",
   settings: "iPhone Settings", cancel: "in Settings, your name, Subscriptions", cancelBy: "cancel at least 24 hours before",
