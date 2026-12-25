@@ -600,6 +600,41 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     check("no page errors in the pictures", errs.length === 0, errs[0]);
   }
 
+  section("Lumen Rush: nothing sinks, floats or covers");
+  {
+    const { page, errors } = await openGame(browser); await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const DU = 25.8, bad = [], N = LOOK.NEAR, gx = 9.6 * N.k, ww = 4.6 * N.k, gy = 14 * N.k, wh = 7.2 * N.k; let houses = 0, birds = 0, big = 0; const real = window.requestAnimationFrame; window.requestAnimationFrame = () => 0;
+      const rs = runSave(); rs.tutDone = true; stageSave().unlocked = 60; save.chapSeen = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
+      for (let n = 1; n <= 60; n++) {
+        startStage(n); const R = run, d = Math.floor((n - 1) / 10); if (R.sea) continue; swingGen(R, R.stageLen + 60);
+        for (const b of R.blds) {
+          if (b.hall) continue; const w = (b.x1 - b.x0) * DU, h = b.h * DU;
+          for (const [name, list, rx, ry] of [["lantern", R.anchors.filter(a => !a.tree && !a.hall), 0.5, 0.7], ["ring", R.boosts, 0.6, 1.7], ["pickup", R.ups, 0.7, 0.7], ["spark", R.motes, 0.15, 0.15]]) for (const o of list) if (o.x + rx > b.x0 && o.x - rx < b.x1 && o.y - ry < b.h) bad.push(`${name} in a wall, stage ${n}`);
+          for (const c of R.blds) if (c !== b && !c.hall && c.x0 >= b.x0 && c.x0 < b.x1 - 0.05) bad.push(`house in a house, stage ${n}`);
+          if (b.tree) continue; houses++;
+          // On the roof: inside the edges, apart from each other, and no bird inside any of it.
+          const K = SW2D.kit(b, d).slice().sort((p, q) => p[0] - q[0]); K.forEach((k, i) => { if (k[0] < 0 || k[1] > w || i && k[0] < K[i - 1][1]) bad.push(`roof, stage ${n}`); }); if (b.pad && K.length) bad.push(`awning over roof things, stage ${n}`);
+          const m = 3 + b.n % 3; for (let i = 0; i < m; i++) if (SW2D.perch(b, d, i, m)) { birds++; const x = w * (0.2 + i * 0.6 / m); if (K.some(k => x > k[0] - 8 && x < k[1] + 8)) bad.push(`bird in a tank, stage ${n}`); }
+          // The big window with someone in it starts and ends exactly on small ones, inside the wall.
+          for (const u of [0, 0.3, 0.7, 1]) { const p = LOOK.panes(w, h, w * u, 40, 3, 3); if (!p) continue; big++; const q = LOOK.panes(w, h, 0, 0, 1, 1), a = (p.x - q.x) / gx, c = (p.y - q.y) / gy; if (Math.abs(a - Math.round(a)) > 1e-6 || Math.abs(c - Math.round(c)) > 1e-6 || Math.abs(p.w - 2 * gx - ww) > 1e-6 || Math.abs(p.h - 2 * gy - wh) > 1e-6 || p.x < 2 || p.x + p.w > w - 2 || p.y + p.h > h) bad.push(`big window, stage ${n}`); }
+        }
+      }
+      // Small windows: every one whole, none under the hole a bigger window makes.
+      const seen = [], fake = { set fillStyle(v) {}, set globalAlpha(v) {}, beginPath() {}, arc() {}, fill() {}, fillRect(x, y, w, h) { if (h > 5) seen.push([x, y, w, h]); } }, hole = [60, 60, 140, 160];
+      LOOK.windows(fake, { x: 0, w: 300, top: 4, s: 7, hole }, N, true, 300, false); const cut = seen.filter(p => p[1] + p[3] > 300 || p[0] < hole[2] && p[0] + p[2] > hole[0] && p[1] < hole[3] && p[1] + p[3] > hole[1]).length;
+      window.requestAnimationFrame = real; return { bad: [...new Set(bad)], houses, birds, big, panes: seen.length, cut };
+    });
+    check("in all stages nothing to catch or grab sits inside a wall, and roofs, birds and windows never overlap", r.houses > 1000 && r.birds > 200 && r.big > 1000 && !r.bad.length, `${r.houses} houses, ${r.birds} birds, ${r.big} windows ${r.bad.slice(0, 5).join(", ")}`);
+    check("small windows are never cut by the pavement or by a bigger window", r.panes > 60 && r.cut === 0, `${r.panes} windows, ${r.cut} cut`);
+    // The join between the warm and the cold sky must not show as a line, at any screen width.
+    // The mask must only ever fade out from left to right: a dip where its two halves join is that line.
+    const line = await page.evaluate(() => [375, 390, 393, 402, 430, 375.5].map(W => { const m = SW2D.maskFor(W), x = m.getContext("2d"); let worst = 0; for (const y of [10, 60, 120, 300]) { const d = x.getImageData(0, Math.min(y, m.height - 1), m.width, 1).data; for (let i = 1; i < m.width; i++) worst = Math.max(worst, d[i * 4 + 3] - d[i * 4 - 1]); } return worst; }));
+    check("no line down the sky where warm meets cold", line.every(v => v <= 2), line.join(" "));
+    check("no errors while checking the maps", errors.length === 0, errors.slice(0, 2).join("|"));
+    await page.close();
+  }
+
   section("Lumen Rush: days, clocks and broken saves");
   {
     // A player in New York who plays at 6 pm one day and 8 pm the next has played two days

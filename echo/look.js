@@ -44,7 +44,7 @@ const LOOK = (() => {
   ];
   const NEAR = { k: 1.7, cold: ["#0a1a35", "#0f2442"], warm: ["#2c1833", "#3b2038"], lit: 0.42, wa: 1, wd: "rgba(16,6,20,.5)", cd: "rgba(40,70,100,.28)" };
   const REF = 852, BELOW = 190;   // how far a strip goes on below the screen, for when the camera drops
-  function layout(L) { const r = seeded(L.seed), o = []; let x = 0; while (x < L.tile) { let w = mix(L.w[0], L.w[1], r()); const h = mix(L.h[0], L.h[1], Math.pow(r(), 1.3)); if (L.tile - x - w < L.w[0]) w = L.tile - x; o.push({ x, w, top: REF - h, roof: Math.floor(r() * 6), s: Math.floor(r() * 1e6) }); x += w + (r() < 0.25 ? mix(3, 8, r()) : 0); } return o; }
+  function layout(L) { const r = seeded(L.seed), o = []; let x = 0; while (x < L.tile) { let w = mix(L.w[0], L.w[1], r()); const h = mix(L.h[0], L.h[1], Math.pow(r(), 1.3)); if (L.tile - x - w < L.w[0]) w = L.tile - x; const b = { x, w, top: REF - h, roof: Math.floor(r() * 6), s: Math.floor(r() * 1e6), gap: 0 }; o.push(b); b.gap = r() < 0.25 ? mix(3, 8, r()) : 0; x += w + b.gap; } return o; }
   function tank(x, cx, t, q) { x.beginPath(); x.moveTo(cx - 8 * q, t - 22 * q); x.lineTo(cx, t - 31 * q); x.lineTo(cx + 8 * q, t - 22 * q); x.closePath(); x.fill(); x.fillRect(cx - 7 * q, t - 22 * q, 14 * q, 13 * q); x.fillRect(cx - 6 * q, t - 10 * q, 1.3 * q, 11 * q); x.fillRect(cx + 4.7 * q, t - 10 * q, 1.3 * q, 11 * q); x.fillRect(cx - 0.6 * q, t - 10 * q, 1.2 * q, 11 * q); }
   function mast(x, cx, t, k) { x.fillRect(cx, t - 34 * k, 1.1 * k, 35 * k); x.fillRect(cx, t - 30 * k, 12 * k, k); for (let i = 0; i < 4; i++) x.fillRect(cx + (3 + i * 2.7) * k, t - 32.4 * k, 0.8 * k, 5.4 * k); }   // a rooftop aerial: one arm, to one side
   // Rooflines: the same six everywhere, and each district adds one of its own.
@@ -71,14 +71,26 @@ const LOOK = (() => {
   function windows(x, b, L, warm, bottom, dark) {
     const r = seeded(b.s), k = L.k, ww = 4.6 * k, wh = 7.2 * k, gx = 9.6 * k, gy = 14 * k, n = Math.floor((b.w - 6 * k) / gx); if (n < 1) return;
     const off = (b.w - (n * gx - (gx - ww))) / 2, lit = dark ? L.lit * 0.18 : L.lit;
-    for (let y = b.top + 11 * k; y < bottom; y += gy) for (let i = 0; i < n; i++) {
-      const q = r(), X = b.x + off + i * gx, t = r();
+    // Only whole windows: none is cut by the pavement, and none shows under a bigger window (b.hole).
+    for (let y = b.top + 11 * k; y + wh < bottom - 2 * k; y += gy) for (let i = 0; i < n; i++) {
+      const q = r(), X = b.x + off + i * gx, t = r(), H = b.hole; if (H && X + ww > H[0] && X < H[2] && y + wh > H[1] && y < H[3]) continue;
       if (!warm) { x.fillStyle = L.cd; x.globalAlpha = 0.35 + 0.65 * t; x.fillRect(X, y, ww, wh); x.globalAlpha = 1; continue; }
       if (q >= lit) { x.fillStyle = L.wd; x.fillRect(X, y, ww, wh); continue; }
       x.fillStyle = `rgba(${t < 0.6 ? "255,214,146" : t < 0.85 ? "255,184,104" : "255,236,200"},${L.wa})`; x.fillRect(X, y, ww, wh);
       if (k > 1.3) { x.fillStyle = "rgba(60,28,40,.55)"; x.fillRect(X, y + wh * 0.48, ww, 0.7);
         if (t > 0.93) { x.fillStyle = "rgba(50,22,34,.9)"; x.beginPath(); x.arc(X + ww * 0.45, y + wh * 0.5, 1.08 * k, 0, 7); x.fill(); x.fillRect(X + ww * 0.45 - 1.36 * k, y + wh * 0.66, 2.72 * k, wh * 0.34); } }
     }
+  }
+  // Where those windows sit, for a bigger one that takes the place of cols by rows of them. Null when the wall is too small.
+  function panes(w, h, X, Y, cols, rows) {
+    const k = NEAR.k, ww = 4.6 * k, wh = 7.2 * k, gx = 9.6 * k, gy = 14 * k, n = Math.floor((w - 6 * k) / gx), off = (w - (n * gx - (gx - ww))) / 2, y0 = 4 + 11 * k, m = Math.floor((h - 2 * k - wh - y0) / gy) + 1; if (n < cols || m < rows) return null;
+    return { x: off + clamp(Math.round((X - off) / gx), 0, n - cols) * gx, y: y0 + clamp(Math.round((Y - y0) / gy), 0, m - rows) * gy, w: (cols - 1) * gx + ww, h: (rows - 1) * gy + wh };
+  }
+  // What stands behind the roofs: the harbour cranes and the big wheel. Drawn first, so no leg of theirs runs down a house front.
+  function behind(x, warm, d, bottom) {
+    const c = (warm ? ["#94504f", "#c97a5c"] : ["#2c5070", "#3f6783"]).map(v => tint(v, warm, d)); x.fillStyle = x.strokeStyle = lg(x, 0, 430, 0, REF, [[0, c[0]], [1, c[1]]]);
+    if (d === 2) for (const X of [330, 780]) { x.save(); x.translate(0, -30); x.lineWidth = 4; x.beginPath(); x.moveTo(X, bottom); x.lineTo(X + 9, 452); x.lineTo(X + 18, bottom); x.moveTo(X - 46, 462); x.lineTo(X + 74, 440); x.moveTo(X + 9, 424); x.lineTo(X + 9, 456); x.stroke(); x.lineWidth = 1.4; x.beginPath(); x.moveTo(X + 9, 425); x.lineTo(X - 44, 462); x.moveTo(X + 9, 425); x.lineTo(X + 72, 440); x.moveTo(X - 38, 461); x.lineTo(X - 38, 520); x.stroke(); x.restore(); }
+    if (d === 4) { const X = 390, Y = 442, R = 62; x.lineWidth = 3; x.beginPath(); x.arc(X, Y, R, 0, 7); x.stroke(); x.lineWidth = 1.2; x.beginPath(); x.arc(X, Y, R - 8, 0, 7); for (let q = 0; q < 12; q++) { x.moveTo(X, Y); x.lineTo(X + Math.cos(q * Math.PI / 6) * R, Y + Math.sin(q * Math.PI / 6) * R); } x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(X, Y); x.lineTo(X - 34, bottom); x.moveTo(X, Y); x.lineTo(X + 34, bottom); x.stroke(); for (let q = 0; q < 12; q++) { x.fillStyle = warm ? "#FFDFA6" : "rgba(150,185,208,.5)"; x.beginPath(); x.arc(X + Math.cos(q * Math.PI / 6) * R, Y + Math.sin(q * Math.PI / 6) * R + 3, 3.6, 0, 7); x.fill(); } }
   }
   // Buildings you learn to know: the clock tower and the radio dish everywhere, and one more per district.
   function landmarks(x, warm, d, bottom) {
@@ -89,16 +101,16 @@ const LOOK = (() => {
     x.fillStyle = warm ? "#FFE6B4" : "rgba(150,185,208,.62)"; x.beginPath(); x.arc(112, 436, 9.6, 0, 7); x.fill(); x.strokeStyle = warm ? "#7a3d44" : "#1b3a5a"; x.lineWidth = 1.3; x.lineCap = "round"; x.beginPath(); x.moveTo(112, 436); x.lineTo(112, 429.5); x.moveTo(112, 436); x.lineTo(116.4, 438.6); x.stroke(); if (warm) shine(x, 112, 436, 44, "255,206,130", 0.5);
     x.save(); x.translate(260, 0); x.fillStyle = lg(x, 0, 470, 0, REF, [[0, c[0]], [1, c[1]]]); f(318, 520, 66, bottom); f(314, 516, 74, 5); f(349, 494, 4, 24); x.save(); x.translate(351, 492); x.rotate(0.6); x.beginPath(); x.arc(0, -4, 21, 0, Math.PI); x.fill(); x.fillRect(-0.8, -22, 1.6, 20); x.fillStyle = warm ? "#FFDFA6" : "rgba(150,185,208,.5)"; x.beginPath(); x.arc(0, -23, 2.6, 0, 7); x.fill(); x.restore(); for (let y = 536; y < bottom; y += 24) for (let i = 0; i < 4; i++) { x.fillStyle = win; f(326 + i * 14, y, 6.5, 12); } x.restore();
     const g = lg(x, 0, 430, 0, REF, [[0, c[0]], [1, c[1]]]); x.fillStyle = x.strokeStyle = g;
-    if (d === 2) for (const X of [330, 780]) { x.lineWidth = 4; x.beginPath(); x.moveTo(X, bottom); x.lineTo(X + 9, 452); x.lineTo(X + 18, bottom); x.moveTo(X - 46, 462); x.lineTo(X + 74, 440); x.moveTo(X + 9, 424); x.lineTo(X + 9, 456); x.stroke(); x.lineWidth = 1.4; x.beginPath(); x.moveTo(X + 9, 425); x.lineTo(X - 44, 462); x.moveTo(X + 9, 425); x.lineTo(X + 72, 440); x.moveTo(X - 38, 461); x.lineTo(X - 38, 520); x.stroke(); }
-    if (d === 4) { const X = 390, Y = 500, R = 62; x.lineWidth = 3; x.beginPath(); x.arc(X, Y, R, 0, 7); x.stroke(); x.lineWidth = 1.2; x.beginPath(); x.arc(X, Y, R - 8, 0, 7); for (let q = 0; q < 12; q++) { x.moveTo(X, Y); x.lineTo(X + Math.cos(q * Math.PI / 6) * R, Y + Math.sin(q * Math.PI / 6) * R); } x.stroke(); x.lineWidth = 4; x.beginPath(); x.moveTo(X, Y); x.lineTo(X - 34, bottom); x.moveTo(X, Y); x.lineTo(X + 34, bottom); x.stroke(); for (let q = 0; q < 12; q++) { x.fillStyle = warm ? "#FFDFA6" : "rgba(150,185,208,.5)"; x.beginPath(); x.arc(X + Math.cos(q * Math.PI / 6) * R, Y + Math.sin(q * Math.PI / 6) * R + 3, 3.6, 0, 7); x.fill(); } }
     if (d === 5) { const X = 400; for (const [h, y] of [[27, 440], [21, 372], [15, 318], [9, 286]]) f(X - h, y, h * 2, bottom); x.fillStyle = win; for (let y = 330; y < bottom; y += 16) for (const q of [-9, 3]) f(X + q, y, 6, 6); }
-    if (d === 3) for (const [X, Y, w, h] of [[250, 520, 64, 26], [420, 470, 84, 30]]) { f(X + 8, Y + h, 3, bottom); f(X + w - 11, Y + h, 3, bottom); f(X, Y, w, h); sign(x, X + 4, Y + 4, w - 8, h - 8, warm, X); }
   }
   // One layer of the city as a strip that repeats without a seam.
   function strip(i, warm, d, q, dark) {
     const L = LAYERS[i], topY = i === 1 && d === 5 ? 200 : REF - L.h[1] - 80, bottom = REF + BELOW, [c, x] = canvas(L.tile, bottom - topY, q); x.translate(0, -topY);
     const col = (warm ? L.warm : L.cold).map(v => tint(v, warm, d));
-    for (const b0 of layout(L)) for (const dx of [0, -L.tile, L.tile]) { const b = dx ? { ...b0, x: b0.x + dx } : b0; if (b.x + b.w < -20 || b.x > L.tile + 20) continue; x.fillStyle = lg(x, 0, b.top, 0, REF, [[0, col[0]], [1, col[1]]]); x.fillRect(b.x, b.top, b.w + 0.4, bottom - b.top); roof(x, b, L.k, d); windows(x, b, L, warm, bottom, dark); }
+    if (i === 1) behind(x, warm, d, bottom);
+    const all = layout(L); all.forEach((b, n) => { if (!b.gap) return; const to = all[(n + 1) % all.length], y = Math.max(b.top, to.top) + 16; x.fillStyle = lg(x, 0, b.top, 0, REF, [[0, col[0]], [1, col[1]]]); x.fillRect(b.x + b.w, y, b.gap + 0.4, bottom); x.fillStyle = warm ? L.wd : L.cd; x.fillRect(b.x + b.w, y, b.gap + 0.4, bottom); });   // between two houses there is a darker wall, not a strip of sky
+    for (const b0 of all) for (const dx of [0, -L.tile, L.tile]) { const b = { ...b0, x: b0.x + dx }, board = i === 1 && d === 3 && (b0.x < 190 && b0.x + b0.w > 190 || b0.x < 440 && b0.x + b0.w > 440); if (board) b.roof = 9; if (b.x + b.w < -20 || b.x > L.tile + 20) continue; x.fillStyle = lg(x, 0, b.top, 0, REF, [[0, col[0]], [1, col[1]]]); x.fillRect(b.x, b.top, b.w + 0.4, bottom - b.top); roof(x, b, L.k, d); windows(x, b, L, warm, bottom, dark);
+      if (board) { const X = b.x + 3, w = b.w - 6, h = 24, Y = b.top - h - 9; x.fillStyle = col[0]; x.fillRect(X + 7, Y + h, 2.6, 10); x.fillRect(X + w - 9.6, Y + h, 2.6, 10); x.fillRect(X, Y, w, h); sign(x, X + 3, Y + 3, w - 6, h - 6, warm, b.x); } }   // a painted sign stands on one roof, on its own two feet
     if (i === 1) landmarks(x, warm, d, bottom);
     const f = warm ? "255,176,112" : "112,150,176", y0 = REF * 0.42; x.fillStyle = lg(x, 0, y0, 0, REF, [[0, `rgba(${f},0)`], [0.55, `rgba(${f},${L.fog * 0.45})`], [1, `rgba(${f},${L.fog})`]]); x.fillRect(0, Math.max(topY, y0), L.tile, bottom);
     grain(x, 0, 0, 0.08, "source-atop"); return Object.assign(c, { tile: L.tile, topY, hh: bottom - topY });
@@ -205,5 +217,5 @@ const LOOK = (() => {
   function wire(x, a, b, sag, col, w = 1) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag * 2, b[0], b[1]); x.stroke(); }
   const onWire = (a, b, sag, t) => { const u = 1 - t; return [u * u * a[0] + u * t * (a[0] + b[0]) + t * t * b[0], u * u * a[1] + 2 * u * t * ((a[1] + b[1]) / 2 + sag * 2) + t * t * b[1]]; };
   const font = (px, wt = 400) => `${wt} ${px}px Jost, system-ui, sans-serif`;
-  return { print, get printing() { return printing; }, sign, mix, clamp, ease, canvas, lg, rgb, tint, glow, shine, grain, LAYERS, NEAR, REF, BELOW, strip, sky, still, skyLife, drawLife, windows, tank, mast, limb, melt, box, at, scarf, lantern, wire, onWire, font };
+  return { print, get printing() { return printing; }, sign, mix, clamp, ease, canvas, lg, rgb, tint, glow, shine, grain, LAYERS, NEAR, REF, BELOW, strip, panes, sky, still, skyLife, drawLife, windows, tank, mast, limb, melt, box, at, scarf, lantern, wire, onWire, font };
 })();

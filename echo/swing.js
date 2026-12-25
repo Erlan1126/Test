@@ -273,6 +273,8 @@ function swingGen(R, toX) {
     // A live wire between two rooftops of a similar height.
     const prev = R.blds[R.blds.length - 1];
     if (prev && (R.stageLen ? hard > 0.04 && x0 > 50 && x0 < R.stageLen : x0 > 250) && r() < 0.14 + hard * 0.22 && stageTeaches(R, "wires") && !tree && !prev.tree && !prev.run && Math.abs(prev.h - b.h) < 5 && gap < 9) R.haz.push({ kind: "wire", x0: prev.x1 - 0.4, x1: x0 + 0.4, y: Math.min(prev.h, b.h) + 2.4 });
+    // Nothing to catch is left inside a wall: it moves up to just over the roof.
+    for (const o of [...R.motes, ...R.ups]) if (o.x > b.x0 - 0.8 && o.x < b.x1 + 0.8 && o.y < b.h + 0.9) o.y = b.h + 1.3;
     R.blds.push(b); R.genX = b.x1;
   }
 }

@@ -39,27 +39,41 @@ const SW2D = (() => {
   let mask = null, veil = null, skyW = 0;
   const SOFT = 170;
   function maskFor(W) {
-    if (mask && mask.W === W) return mask; const w = W + SOFT * 2, [c, x] = L.canvas(w, L.REF / 2, 0.5); x.fillRect(0, 0, W, L.REF);
-    for (let y = 0; y < L.REF / 2; y += 2) { const s = mix(60, SOFT, Math.max(0, 1 - y / (L.REF * 0.31))), st = []; for (let i = 0; i <= 12; i++) { const t = i / 12; st.push([t, `rgba(0,0,0,${1 - t * t * (3 - 2 * t)})`]); } x.clearRect(W, y, SOFT * 2, 2); x.fillStyle = L.lg(x, W + SOFT - s, 0, W + SOFT + s, 0, st); x.fillRect(W, y, SOFT * 2, 2); }
-    c.W = W; c.w = w; return (mask = c);
+    if (mask && mask.W === W) return mask; const W1 = Math.ceil(W / 2) * 2, w = W1 + SOFT * 2, [c, x] = L.canvas(w, L.REF / 2, 0.5); x.fillRect(0, 0, W1, L.REF);   // W1 is even: on half a pixel the join shows as a thin line down the sky
+   
+    for (let y = 0; y < L.REF / 2; y += 2) { const s = mix(60, SOFT, Math.max(0, 1 - y / (L.REF * 0.31))), st = []; for (let i = 0; i <= 12; i++) { const t = i / 12; st.push([t, `rgba(0,0,0,${1 - t * t * (3 - 2 * t)})`]); } x.clearRect(W1, y, SOFT * 2, 2); x.fillStyle = L.lg(x, W1 + SOFT - s, 0, W1 + SOFT + s, 0, st); x.fillRect(W1, y, SOFT * 2, 2); }
+    c.W = W; c.W1 = W1; c.w = w; return (mask = c);
   }
 
   // ---------- The buildings you swing over ----------
   const bld = new Map(), PAD = 10, UP = 96, NQ = 1.25;
+  // What stands on a roof, as [from, to, kind] along it. Nothing overlaps, sticks out over the edge, or stands where a springy awning or a lamp post does.
+  function kit(b, d) {
+    if (b.kit) return b.kit; const w = (b.x1 - b.x0) * DU, r = seeded(Math.floor((b.seed || 0.5) * 1e6) + 3), roll = r(), A = [];
+    if (d === 2 && roll < 0.6) { const n = Math.max(2, Math.round(w / 74)); for (let q = 0; q < n; q++) A.push([w * (q + 0.12) / n, w * (q + 0.8) / n, "tooth"]); }
+    else if (d === 3 && roll < 0.5) { const bw = Math.min(w * 0.7, 130); A.push([(w - bw) / 2, (w + bw) / 2, "sign"]); }
+    else if (roll < 0.34 && w > 150) { const c = w * (0.22 + r() * 0.5); A.push([c - 13.6, c + 13.6, "tank"]); }
+    else if (roll < 0.62) { const c = w * (0.2 + r() * 0.6); A.push([c, c + 21, "mast"], [w * 0.12, w * 0.12 + 20, 9]); }
+    else A.push([w * 0.16, w * 0.16 + 15, 15], [w * 0.16 + 21, w * 0.16 + 31, 10], [w * 0.68, w * 0.68 + 26, 12]);
+    const ok = []; if (!b.pad) for (const a of A) if (a[0] >= 2 && a[1] <= w - 2 && !ok.some(o => a[0] < o[1] + 3 && a[1] > o[0] - 3) && !(b.keep && a[0] < b.keep[1] && a[1] > b.keep[0])) ok.push(a);
+    return (b.kit = ok);
+  }
+  // Which birds have a free place on the roof to sit.
+  const perch = (b, d, i, n) => { const x = (b.x1 - b.x0) * DU * (0.2 + i * 0.6 / n); return !b.pad && !kit(b, d).some(a => x > a[0] - 14 && x < a[1] + 14); };
   function bldImg(b, lit, d) {
     const key = b.n + (lit === "W" ? "W" : lit ? "L" : "D") + d + b.x0.toFixed(1); let c = bld.get(key); if (c) return c;
     const w = (b.x1 - b.x0) * DU, h = Math.max(10, b.h * DU), N = L.NEAR, k = N.k, col = (lit ? N.warm : N.cold).map(v => L.tint(v, lit, d, 0.16)), seed = Math.floor((b.seed || 0.5) * 1e6); let x;
     [c, x] = L.canvas(w + PAD * 2, h + UP + 4, NQ); x.translate(PAD, UP); x.fillStyle = L.lg(x, 0, 0, 0, Math.min(h, 520), [[0, col[0]], [1, col[1]]]); x.fillRect(0, 0, w, h + 4);
-    if (lit === "W") { x.clearRect(-PAD, -UP, w + PAD * 2, h + UP + 4); L.windows(x, { x: 0, w, top: 4, s: seed }, N, true, h, false); bld.set(key, c); return c; }   // only the lit panes, for a house she has just passed
-    const r = seeded(seed + 3), f = (a, y, q, e) => x.fillRect(a, y, q, e), roll = r();
+    if (lit === "W") { x.clearRect(-PAD, -UP, w + PAD * 2, h + UP + 4); L.windows(x, { x: 0, w, top: 4, s: seed, hole: b.hole }, N, true, h, false); bld.set(key, c); return c; }   // only the lit panes, for a house she has just passed
+    const f = (a, y, q, e) => x.fillRect(a, y, q, e);
     f(-1.6 * k, -1.5 * k, w + 3.2 * k, 3.4 * k);   // the roof edge you can land on
     if (d === 1) { x.beginPath(); x.moveTo(1, 2); x.lineTo(-9, 13); x.lineTo(-9, 17); x.lineTo(1, 14); x.moveTo(w - 1, 2); x.lineTo(w + 9, 13); x.lineTo(w + 9, 17); x.lineTo(w - 1, 14); x.fill(); }
-    if (d === 2 && roll < 0.6) { const n = Math.max(2, Math.round(w / 74)); for (let q = 0; q < n; q++) { x.beginPath(); x.moveTo(w * (q + 0.12) / n, 0); x.lineTo(w * (q + 0.12) / n, -15); x.lineTo(w * (q + 0.8) / n, 0); x.fill(); } }
-    else if (d === 3 && roll < 0.5) { const bw = Math.min(w * 0.7, 130), bx = (w - bw) / 2; f(bx + 10, -34, 3, 34); f(bx + bw - 13, -34, 3, 34); f(bx, -58, bw, 28); x.strokeStyle = lit ? "rgba(255,206,136,.9)" : "rgba(120,160,190,.35)"; x.lineWidth = 1.6; x.strokeRect(bx + 5, -53, bw - 10, 18); L.sign(x, bx + 5, -53, bw - 10, 18, lit, seed); x.fillStyle = col[0]; }
-    else if (roll < 0.34 && w > 150) L.tank(x, w * (0.22 + r() * 0.5), 0, 1.7);
-    else if (roll < 0.62) { L.mast(x, w * (0.2 + r() * 0.6), 0, 1.7); f(w * 0.12, -9, 20, 10); }
-    else { f(w * 0.16, -15, 15, 16); f(w * 0.16 + 21, -10, 10, 11); f(w * 0.68, -12, 26, 13); }
-    L.windows(x, { x: 0, w, top: 4, s: seed }, N, lit, h, false);
+    for (const [a, z, what] of kit(b, d)) {
+      if (what === "tooth") { x.beginPath(); x.moveTo(a, 0); x.lineTo(a, -15); x.lineTo(z, 0); x.fill(); }
+      else if (what === "sign") { const bw = z - a; f(a + 10, -34, 3, 34); f(z - 13, -34, 3, 34); f(a, -58, bw, 28); x.strokeStyle = lit ? "rgba(255,206,136,.9)" : "rgba(120,160,190,.35)"; x.lineWidth = 1.6; x.strokeRect(a + 5, -53, bw - 10, 18); L.sign(x, a + 5, -53, bw - 10, 18, lit, seed); x.fillStyle = col[0]; }
+      else if (what === "tank") L.tank(x, (a + z) / 2, 0, 1.7); else if (what === "mast") L.mast(x, a, 0, 1.7); else f(a, -what, z - a, what + 1);
+    }
+    L.windows(x, { x: 0, w, top: 4, s: seed, hole: b.hole }, N, lit, h, false);
     if (lit) { x.fillStyle = "rgba(255,205,140,.5)"; f(-1.6 * k, -1.5 * k, w + 3.2 * k, 1.4); }
     x.fillStyle = L.lg(x, 0, h - 260, 0, h, [[0, lit ? "rgba(255,150,90,0)" : "rgba(80,120,150,0)"], [1, lit ? "rgba(255,150,90,.2)" : "rgba(80,120,150,.2)"]]); x.fillRect(0, Math.max(0, h - 260), w, 264);
     L.grain(x, 0, 0, 0.07, "source-atop"); bld.set(key, c); if (bld.size > 34) bld.delete(bld.keys().next().value); return c;
@@ -130,7 +144,7 @@ const SW2D = (() => {
     if (!R.sea && seam > -SOFT && seam < W + SOFT) {
       const vw = Math.round(W * q), vh = Math.round(H * q); if (!veil || veil.width !== vw || veil.height !== vh) { veil = document.createElement("canvas"); veil.width = vw; veil.height = vh; }
       const v = veil.getContext("2d"), x1 = Math.min(W, seam + SOFT); v.setTransform(q, 0, 0, q, 0, 0); v.globalCompositeOperation = "source-over"; paintCity(v, C, 1, W, H, cam.x, cam.y, x1);
-      const m = maskFor(W); v.globalCompositeOperation = "destination-in"; v.drawImage(m, seam - SOFT - W, 0, m.w, H); ctx.drawImage(veil, 0, 0, Math.ceil(x1 * q), vh, 0, 0, Math.ceil(x1 * q) / q, H);
+      const m = maskFor(W); v.globalCompositeOperation = "destination-in"; v.drawImage(m, seam - SOFT - m.W1, 0, m.w, H); ctx.drawImage(veil, 0, 0, Math.ceil(x1 * q), vh, 0, 0, Math.ceil(x1 * q) / q, H);
     }
     const streetAt = x => { const g = cam.x + (x - ox) / s; for (const S of R.streets) if (S.woke != null && g > S.x0 - 10 && g < S.x1 + 10) return smooth(S.woke / 0.7); return 0; }, warmAt = x => R.streets && home < 1 ? Math.max(streetAt(x), cam.x + (x - ox) / s > R.stageLen + 4 ? home : 0) : smooth((seam + 60 - x) / 120);   // 0 cold, 1 warm, at a place on the screen
 
@@ -139,7 +153,7 @@ const SW2D = (() => {
     if (R.sea) HARBOUR.draw(ctx, { R, W, H, s, X, Y, cam, t, calm, fdt});
     else if (gy < H) { const g = L.lg(ctx, seam - 90, 0, seam + 90, 0, water ? [[0, "#5a3550"], [1, "#14304e"]] : [[0, "#241229"], [1, "#081429"]]); ctx.fillStyle = g; ctx.fillRect(0, gy, W, H - gy + 1);
       if (water) { ctx.lineWidth = 1.2; for (let i = 0; i < 9; i++) { const yy = gy + 7 + i * 9, w = 30 + (i * 37) % 60, xx = ((i * 97 + t * (7 + i)) % (W + w)) - w; ctx.fillStyle = `rgba(${xx < seam ? "255,196,130" : "150,190,215"},${0.26 - i * 0.02})`; ctx.fillRect(xx, yy, w, 1.3); } }
-      if (!R.streets) for (let lx = Math.floor((cam.x - halfW) / 16) * 16; lx < cam.x + halfW + 16; lx += 16) { if (swingBldAt(R, lx)) continue; const x = X(lx), w = warmAt(x), top = Y(6.2); ctx.fillStyle = w > 0.5 ? INK_WARM : INK_COLD; ctx.fillRect(x - 1, top, 2, gy - top + 1); L.lantern(ctx, x, top - 4 * LS, LS * 0.8, w); } }
+      if (!R.streets) for (let lx = Math.floor((cam.x - halfW) / 16) * 16; lx < cam.x + halfW + 16; lx += 16) { if (swingBldAt(R, lx) || swingBldAt(R, lx - 1.2) || swingBldAt(R, lx + 1.2)) continue; const x = X(lx), w = warmAt(x), top = Y(6.2); ctx.fillStyle = w > 0.5 ? INK_WARM : INK_COLD; ctx.fillRect(x - 1, top, 2, gy - top + 1); L.lantern(ctx, x, top - 4 * LS, LS * 0.8, w); } }
 
     // ---------- The buildings under you ----------
     let spare = 1;
@@ -154,15 +168,15 @@ const SW2D = (() => {
         const w = S.woke == null ? 0 : smooth((S.woke - 0.1) / 0.9);
         if (w < 1) {
           // Each pane is found once, when she passes it, then only drawn.
-          const cw = 1.25, g = 1.62, nx = Math.floor((b.x1 - b.x0) / cw), im = bldImg(b, "W", dist), z = DU * NQ, cells = b.cells || (b.cells = new Map()), q = S.path || [];
-          for (b.done = b.done || 0; b.done < q.length; b.done++) { const p = q[b.done], a = 3.6; for (let gx = Math.max(0, Math.floor((p.x - a - b.x0) / cw)); gx < nx && gx <= (p.x + a - b.x0) / cw; gx++) for (let gy = Math.max(0, Math.floor((b.h - p.y - a) / g)); gy <= (b.h - p.y + a) / g; gy++) { const e = Math.hypot(b.x0 + (gx + 0.5) * cw - p.x, b.h - (gy + 0.5) * g - p.y), key = gx * 100 + gy; if (e < a && !cells.has(key)) cells.set(key, p.t + e * 0.07); } }
-          for (const [key, at] of cells) { const k = clamp((t - at) / 0.12); if (k <= 0) continue; const gx = Math.floor(key / 100), gy = key % 100; ctx.globalAlpha = k; ctx.drawImage(im, (gx * cw * DU + PAD) * NQ, (gy * g * DU + UP) * NQ, cw * z, g * z, x0 + gx * cw * s, top + gy * g * s, cw * s, g * s); } ctx.globalAlpha = 1;
+          const p1 = L.panes((b.x1 - b.x0) * DU, b.h * DU, 0, 0, 1, 1), bx = p1 ? (p1.x - 4.2) / DU : 0, by = p1 ? (p1.y - 5.8) / DU : 0, cw = 2 * 9.6 * L.NEAR.k / DU, g = 2 * 14 * L.NEAR.k / DU, nx = Math.ceil((b.x1 - b.x0 - bx) / cw),   /* two by two whole windows, never half of one */ im = bldImg(b, "W", dist), z = DU * NQ, cells = b.cells || (b.cells = new Map()), q = S.path || [];
+          for (b.done = b.done || 0; b.done < q.length; b.done++) { const p = q[b.done], a = 3.6; for (let gx = Math.max(0, Math.floor((p.x - a - b.x0 - bx) / cw)); gx < nx && gx <= (p.x + a - b.x0 - bx) / cw; gx++) for (let gy = Math.max(0, Math.floor((b.h - p.y - a - by) / g)); gy <= (b.h - p.y + a - by) / g; gy++) { const e = Math.hypot(b.x0 + bx + (gx + 0.5) * cw - p.x, b.h - by - (gy + 0.5) * g - p.y), key = gx * 100 + gy; if (e < a && !cells.has(key)) cells.set(key, p.t + e * 0.07); } }
+          for (const [key, at] of cells) { const k = clamp((t - at) / 0.12); if (k <= 0) continue; const gx = Math.floor(key / 100), gy = key % 100; ctx.globalAlpha = k; ctx.drawImage(im, ((bx + gx * cw) * DU + PAD) * NQ, ((by + gy * g) * DU + UP) * NQ, cw * z, g * z, x0 + (bx + gx * cw) * s, top + (by + gy * g) * s, cw * s, g * s); } ctx.globalAlpha = 1;
           if (S.woke != null) { const a = (6 + 56 * smooth(S.woke / 1.1)) * s; ctx.save(); ctx.beginPath(); ctx.arc(X(S.wx + 14 * S.woke), Y(S.wy), a, 0, 7); ctx.clip(); put(im); ctx.restore(); }
         }
         if (w > 0) { ctx.globalAlpha = w; put(bldImg(b, true, dist)); ctx.globalAlpha = 1; }
         if (S.woke != null && S.woke < 1.1) shine(ctx, X(S.wx), Y(S.wy), (6 + 18 * S.woke) * s, AMBER, 0.5 * (1 - S.woke / 1.1));
         // Someone comes to a window on her floor, and waves.
-        if (S.woke > 0.5 && !R.attract) { const r = seeded(b.n * 31 + 7), fade = clamp((S.woke - 0.5) / 0.35), ww = 2 * s, wh = 2.6 * s, wx = x0 + (x1 - x0) * (0.18 + r() * 0.5), wy = Y(9 + r() * 5); ctx.globalAlpha = fade; shine(ctx, wx + ww / 2, wy + wh / 2, 3 * s, AMBER, 0.5); ctx.fillStyle = "#24142a"; ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4); ctx.fillStyle = "#ffd99a"; ctx.fillRect(wx, wy, ww, wh); ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip(); SCENES.neighbour(ctx, b.n, wx + ww * 0.4, wy + wh, wh / 205, "#43202f", calm ? 0 : t); ctx.restore(); ctx.globalAlpha = 1; }
+        if (S.woke > 0.5 && !R.attract) { const r = seeded(b.n * 31 + 7), fade = clamp((S.woke - 0.5) / 0.35), pw = L.panes((b.x1 - b.x0) * DU, b.h * DU, (b.x1 - b.x0) * DU * (0.18 + r() * 0.5), (b.h - 9 - r() * 5) * DU, 3, 3); if (!pw) continue; const ww = pw.w * du, wh = pw.h * du, wx = x0 + pw.x * du, wy = top + pw.y * du; ctx.globalAlpha = fade; shine(ctx, wx + ww / 2, wy + wh / 2, 3 * s, AMBER, 0.5); ctx.fillStyle = "#24142a"; ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4); ctx.fillStyle = "#ffd99a"; ctx.fillRect(wx, wy, ww, wh); ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip(); SCENES.neighbour(ctx, b.n, wx + ww * 0.4, wy + wh, wh / 205, "#43202f", calm ? 0 : t); ctx.restore(); ctx.globalAlpha = 1; }
       } }
     }
     if (!R.sea) for (const b of R.blds) {
@@ -186,11 +200,12 @@ const SW2D = (() => {
       if (k < 1) put(bldImg(b, false, dist)); if (k > 0) { ctx.globalAlpha = k; put(bldImg(b, true, dist)); ctx.globalAlpha = 1; }
       if (k > 0 && k < 1) shine(ctx, cxp, mix(bot, top, k), (x1 - x0) * 0.6, AMBER, Math.sin(k * Math.PI) * 0.5);
       // Someone wakes with their building: for a few seconds they come to a window and wave.
-      if (b.litT > 0.8 && b.litT < 6.5 && bot - top > 5 * s && !R.attract) { const r = seeded(b.n * 31 + 7), fade = clamp((b.litT - 0.8) / 0.4) * clamp(6.5 - b.litT), ww = 1.35 * s, wh = 1.75 * s, wx = x0 + (x1 - x0) * (0.2 + r() * 0.45), wy = top + 1.1 * s + r() * 1.5 * s; ctx.globalAlpha = fade; shine(ctx, wx + ww / 2, wy + wh / 2, 2.2 * s, AMBER, 0.5); ctx.fillStyle = "#24142a"; ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4); ctx.fillStyle = "#ffd99a"; ctx.fillRect(wx, wy, ww, wh); ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip(); SCENES.neighbour(ctx, b.n, wx + ww * 0.4, wy + wh, wh / 205, "#43202f", calm ? 0 : t); ctx.restore(); ctx.fillStyle = "#24142a"; ctx.fillRect(wx, wy + wh * 0.13, ww, 0.05 * s); ctx.globalAlpha = 1; }
+      if (b.litT > 0.8 && b.litT < 6.5 && bot - top > 5 * s && !R.attract) { const r = seeded(b.n * 31 + 7), fade = clamp((b.litT - 0.8) / 0.4) * clamp(6.5 - b.litT), pw = L.panes((b.x1 - b.x0) * DU, b.h * DU, (b.x1 - b.x0) * DU * (0.2 + r() * 0.45), (1.1 + r() * 1.5) * DU, 3, 3); if (pw) { const ww = pw.w * du, wh = pw.h * du, wx = x0 + pw.x * du, wy = top + pw.y * du;   /* their window takes the place of nine small ones, so it never cuts through any */
+        ctx.globalAlpha = fade; shine(ctx, wx + ww / 2, wy + wh / 2, 2.2 * s, AMBER, 0.5); ctx.fillStyle = "#24142a"; ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4); ctx.fillStyle = "#ffd99a"; ctx.fillRect(wx, wy, ww, wh); ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip(); SCENES.neighbour(ctx, b.n, wx + ww * 0.4, wy + wh, wh / 205, "#43202f", calm ? 0 : t); ctx.restore(); ctx.fillStyle = "#24142a"; ctx.fillRect(wx, wy + wh * 0.13, ww, 0.05 * s); ctx.globalAlpha = 1; } }
       // A springy awning: it throws you back up.
       if (b.pad) { const hit = Math.max(0, 1 - (t - (b.padHit ?? -9)) * 3), w = (x1 - x0) * 0.34, y = top - 2, sag = (0.35 + hit * 0.6) * s; ctx.strokeStyle = ctx.fillStyle = "#F7B468"; shine(ctx, cxp, y - 0.6 * s, 2.6 * s, AMBER, 0.45 + hit * 0.5); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cxp - w, y); ctx.lineTo(cxp - w, y - 0.8 * s); ctx.moveTo(cxp + w, y); ctx.lineTo(cxp + w, y - 0.8 * s); ctx.stroke(); ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(cxp - w, y - 0.8 * s); ctx.quadraticCurveTo(cxp, y - 0.8 * s + sag * 1.6, cxp + w, y - 0.8 * s); ctx.stroke(); ctx.lineWidth = 2; const up = calm ? 0 : ((t * 1.3) % 1) * 0.5 * s; for (const o of [0, 0.55]) { ctx.globalAlpha = 0.9 - o; ctx.beginPath(); ctx.moveTo(cxp - 0.4 * s, y - (1.25 + o) * s - up); ctx.lineTo(cxp, y - (1.6 + o) * s - up); ctx.lineTo(cxp + 0.4 * s, y - (1.25 + o) * s - up); ctx.stroke(); } ctx.globalAlpha = 1; }
       // Birds on some rooftops: they scatter into the sky when you swing close.
-      if (b.n % 3 === 1 && b.h > 9 && !R.attract) { if (b.birdT == null && Math.abs(R.px - (b.x0 + b.x1) / 2) < 9 && R.py < b.h + 12) b.birdT = t; const n = 3 + b.n % 3, fl = b.birdT == null ? 0 : t - b.birdT; if (fl < 4) { ctx.strokeStyle = ctx.fillStyle = k > 0.5 ? "#2c1833" : "#0a1a35"; ctx.lineWidth = Math.max(1.3, 0.09 * s); ctx.lineCap = "round"; for (let i = 0; i < n; i++) { const x = X(b.x0 + (b.x1 - b.x0) * (0.2 + i * 0.6 / n) - fl * (5 + i * 1.3)), y = Y(b.h + 0.3 + fl * (6 + i) + (fl ? Math.sin(fl * 3 + i) * 0.5 : 0)), sp = 0.42 * s; ctx.beginPath(); if (!fl) { ctx.ellipse(x, y - sp * 0.4, sp * 0.6, sp * 0.36, -0.25, 0, 7); ctx.arc(x + sp * 0.5, y - sp * 0.8, sp * 0.24, 0, 7); ctx.fill(); } else { const f = Math.sin(fl * 20 + i * 2) * sp * 0.7; ctx.moveTo(x - sp, y - f); ctx.quadraticCurveTo(x - sp * 0.4, y - sp * 0.4, x, y); ctx.quadraticCurveTo(x + sp * 0.4, y - sp * 0.4, x + sp, y - f); ctx.stroke(); } } } }
+      if (b.n % 3 === 1 && b.h > 9 && !R.attract) { if (b.birdT == null && Math.abs(R.px - (b.x0 + b.x1) / 2) < 9 && R.py < b.h + 12) b.birdT = t; const n = 3 + b.n % 3, fl = b.birdT == null ? 0 : t - b.birdT; if (fl < 4) { ctx.strokeStyle = ctx.fillStyle = k > 0.5 ? "#2c1833" : "#0a1a35"; ctx.lineWidth = Math.max(1.3, 0.09 * s); ctx.lineCap = "round"; for (let i = 0; i < n; i++) { if (!perch(b, dist, i, n)) continue; const x = X(b.x0 + (b.x1 - b.x0) * (0.2 + i * 0.6 / n) - fl * (5 + i * 1.3)), y = Y(b.h + 0.3 + fl * (6 + i) + (fl ? Math.sin(fl * 3 + i) * 0.5 : 0)), sp = 0.42 * s; ctx.beginPath(); if (!fl) { ctx.ellipse(x, y - sp * 0.4, sp * 0.6, sp * 0.36, -0.25, 0, 7); ctx.arc(x + sp * 0.5, y - sp * 0.8, sp * 0.24, 0, 7); ctx.fill(); } else { const f = Math.sin(fl * 20 + i * 2) * sp * 0.7; ctx.moveTo(x - sp, y - f); ctx.quadraticCurveTo(x - sp * 0.4, y - sp * 0.4, x, y); ctx.quadraticCurveTo(x + sp * 0.4, y - sp * 0.4, x + sp, y - f); ctx.stroke(); } } } }
     }
     // The pavement in front of the houses: lamps and doors that wake with their street.
     if (R.streets && !R.sea && gy < H) { ctx.fillStyle = "rgba(150,180,210,.16)"; ctx.fillRect(0, gy, W, 1.5);
@@ -233,8 +248,8 @@ const SW2D = (() => {
 
     // ---------- Their window, far ahead: one dark window with light on its edges, closer as you go. In front of the roofs, so none of them cuts the name ----------
     if (!R.sea && R.stageLen && !R.cleared && !R.attract && typeof stagePerson === "function") {
-      const left = R.stageLen - R.px, fade = clamp((left - 30) / 40);
-      if (fade > 0) { const bx = W * 0.5 + W * 0.4 * Math.min(1, left / Math.max(120, R.stageLen * 0.6)), by = R.streets ? H - 74 : H * 0.6, pulse = calm ? 0.8 : 0.72 + 0.28 * Math.sin(t * 2.2); ctx.globalAlpha = fade; shine(ctx, bx, by, 34, "255,214,150", 0.55 * pulse); ctx.fillStyle = "#081429"; ctx.fillRect(bx - 5, by - 7, 10, 14); ctx.strokeStyle = `rgba(255,224,170,${0.6 + 0.4 * pulse})`; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 5, by - 7, 10, 14);
+      const left = R.stageLen - R.px, bx = W * 0.5 + W * 0.4 * Math.min(1, left / Math.max(120, R.stageLen * 0.6)), by = R.streets ? H - 74 : H * 0.6, clear = R.over ? 0 : clamp(Math.max((Math.abs(bx - hx) - 74) / 26, (Math.abs(by + 10 - body) - 62) / 26)), fade = clamp((left - 30) / 40) * clear;   // it steps aside while she swings past, so the name is never written across her
+      if (fade > 0) { const pulse = calm ? 0.8 : 0.72 + 0.28 * Math.sin(t * 2.2); ctx.globalAlpha = fade; shine(ctx, bx, by, 34, "255,214,150", 0.55 * pulse); ctx.fillStyle = "#081429"; ctx.fillRect(bx - 5, by - 7, 10, 14); ctx.strokeStyle = `rgba(255,224,170,${0.6 + 0.4 * pulse})`; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 5, by - 7, 10, 14);
         ctx.font = L.font(16, 500); ctx.textAlign = "center"; const nm = stagePerson(R.stageInfo.n)[0], hw = ctx.measureText(nm).width / 2, nx = Math.min(bx, W - hw - 18); ctx.save(); ctx.translate(nx, by + 24); ctx.scale((hw + 34) / 40, 0.62); ctx.globalAlpha = fade * 0.62; ctx.drawImage(smoke, -40, -40, 80, 80); ctx.restore(); ctx.fillStyle = "#FFEFD6"; ctx.fillText(nm, nx, by + 29); ctx.globalAlpha = 1; }
     }
 
@@ -287,7 +302,7 @@ const SW2D = (() => {
       const HX = R.stageLen + HOME.X, bx = X(HX), ex = X(HX + HOME.W);
       if (ex > -40 && bx < W + 40) {
         // The light goes from her to the lamp first, then down to the window.
-        const lit = smooth((sinceHome - 0.32) / 0.45), top = Y(HOME.H), b = { n: "home" + R.stageInfo.n, x0: 0, x1: HOME.W, h: HOME.H, seed: 0.37 + R.stageInfo.n * 0.013 }, put = im => ctx.drawImage(im, bx - PAD * du, top - UP * du, im.width / NQ * du, im.height / NQ * du);
+        const lit = smooth((sinceHome - 0.32) / 0.45), top = Y(HOME.H), b = { n: "home" + R.stageInfo.n, x0: 0, x1: HOME.W, h: HOME.H, seed: 0.37 + R.stageInfo.n * 0.013, hole: [6.15 * DU, (HOME.H - 14.7) * DU, 11.85 * DU, (HOME.H - 8.3) * DU], keep: [(HOME.POST - 2) * DU, (HOME.POST + 2) * DU] }, put = im => ctx.drawImage(im, bx - PAD * du, top - UP * du, im.width / NQ * du, im.height / NQ * du);
         if (R.sea) { post(); } else { put(bldImg(b, false, dist)); if (lit > 0) { ctx.globalAlpha = lit; put(bldImg(b, true, dist)); ctx.globalAlpha = 1; }
         const wx = X(HX + 6.9), ww = 4.2 * s, wy = Y(13.8), wh = 5 * s, fr = lit > 0.5 ? "#6d4550" : "#1c3554"; R.winBox = { y0: wy, y1: wy + wh };
         if (lit > 0) shine(ctx, wx + ww / 2, wy + wh / 2, 12 * s, "255,170,96", 0.75 * lit);
@@ -331,7 +346,7 @@ const SW2D = (() => {
     }
     // The line. Thrown, it flies out in a loose curve; when it takes her weight it snaps straight and shivers; what is left runs out through her hand.
     { const held = !!(R.teth && R.caught); if (held && !wasHeld) bowV += calm ? 0 : 1.1; wasHeld = held; const n = Math.max(1, Math.ceil(fdt / 0.006)), h = fdt / n, to = held && !calm ? clamp(-me.w * 0.004, -0.008, 0.008) : 0; for (let i = 0; i < n; i++) { bowV += ((to - bow) * 900 - bowV * 11) * h; bow += bowV * h; } if (!R.teth) bow = bowV = 0; }
-    const ROPE = R.sea ? 2.3 : 1.7; if (R.teth) { const u = clamp((R.tethT || 0) / (R.flyT || 0.08)), fo = R.caught ? 1 : 1 - (1 - u) ** 2, ax = mix(hand[0], X(R.teth.x), fo), ay = mix(hand[1], Y(R.teth.y) + 8 * LS, fo), dx = ax - hand[0], dy = ay - hand[1], b = R.caught || calm ? bow : 0.24 * (1 - fo * 0.8), sag = R.caught && !R.brake ? clamp((R.L - Math.hypot(R.px - R.teth.x, R.py - R.teth.y)) / R.L - 0.02, 0, 0.5) * Math.hypot(dx, dy) * 1.1 : 0, reel = R.hold && R.tethT > 0.12 && !R.brake && !R.streets && R.L > SWING.LMIN + 0.05;
+    const ROPE = R.sea ? 2.3 : 1.7; if (R.teth && R.over) { /* she has let go: no line hangs in the air without her */ } else if (R.teth) { const u = clamp((R.tethT || 0) / (R.flyT || 0.08)), fo = R.caught ? 1 : 1 - (1 - u) ** 2, ax = mix(hand[0], X(R.teth.x), fo), ay = mix(hand[1], Y(R.teth.y) + 8 * LS, fo), dx = ax - hand[0], dy = ay - hand[1], b = R.caught || calm ? bow : 0.24 * (1 - fo * 0.8), sag = R.caught && !R.brake ? clamp((R.L - Math.hypot(R.px - R.teth.x, R.py - R.teth.y)) / R.L - 0.02, 0, 0.5) * Math.hypot(dx, dy) * 1.1 : 0, reel = R.hold && R.tethT > 0.12 && !R.brake && !R.streets && R.L > SWING.LMIN + 0.05;
       const line = () => { ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); if (R.caught) ctx.quadraticCurveTo(hand[0] + dx * 0.5 - dy * b * 2, hand[1] + dy * 0.5 + dx * b * 2 + sag, ax, ay); else ctx.bezierCurveTo(hand[0] + dx * 0.3 - dy * b * 1.6, hand[1] + dy * 0.3 + dx * b * 1.6, hand[0] + dx * 0.72 + dy * b * 1.2, hand[1] + dy * 0.72 - dx * b * 1.2, ax, ay); };
       ctx.lineCap = "round"; ctx.strokeStyle = "rgba(255,190,110,.28)"; ctx.lineWidth = (reel ? 6 : 4) * du; line(); ctx.stroke(); ctx.strokeStyle = "#FFF4DE"; ctx.lineWidth = Math.max(1.4, ROPE * du); ctx.stroke();
       const left = R.brake ? clamp((R.let - R.L) / 12) : 0; if (left > 0.02) { const l = left * 58 * du, k = Math.sin(t * 23) * 7 * du; ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); { const g = clamp((-R.vy - 8) / 14) * 1.1 - 0.95; ctx.bezierCurveTo(hand[0] - l * 0.3 + k, hand[1] - l * 0.25 * g, hand[0] - l * (0.3 + 0.45 * Math.abs(g)) - k, hand[1] - l * 0.5 * g, hand[0] - l * (0.3 + 0.6 * Math.abs(g)), hand[1] - l * g + k); } ctx.lineWidth = Math.max(1.1, 1.3 * du); ctx.stroke(); }
@@ -389,5 +404,5 @@ const SW2D = (() => {
     { const a = R.teth ? after : R.aim; R.scrAim = a && !R.fell && !(R.fadeIn > 0.4) ? [X(a.x), Y(a.y), a.hall] : null; } R.scrDark = dx;
     return () => [hx, Y(R.py + 2.6)];
   }
-  return { draw, warm, get pxU() { return 1; } };
+  return { draw, warm, kit, perch, maskFor, get pxU() { return 1; } };
 })();

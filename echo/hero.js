@@ -200,6 +200,8 @@ const HERO = (() => {
 
   // rot turns the whole body; flip looks left. o.tail draws her scarf too (the swing view draws its own).
   function draw(x, S, px, py, s, rot = 0, flip = false, o = {}) { const seam = SEAM; if (LOOK.printing) SEAM = "rgba(0,0,0,0)"; try { return drawn(x, S, px, py, s, rot, flip, o); } finally { SEAM = seam; } }
+  // Sitting or kneeling, her scarf lies down her back and rests on the ledge. It never hangs through it or out under the coat.
+  const rest = (S, P) => { const sit = S.mode === "sit"; if (!sit && S.mode !== "kneel") return P; const floor = sit ? 1.6 : 12; let over = 0; return P.map((q, i) => { over = Math.max(over, q[1] - floor); return [Math.min(q[0], P[0][0] - i * 0.6) - i * (sit ? 1.1 : 1.9) - Math.max(0, over) * 0.8, Math.min(q[1], floor), q[2]]; }); };
   function drawn(x, S, px, py, s, rot, flip, o) { if (S.ball) return drawBall(x, S, px, py, s, rot, flip);
     const p = S.p, j = joints(p), f = flip ? -1 : 1, down = rot * f; x.save(); x.translate(px, py); x.rotate(rot); x.scale(s * f, s); x.translate(0, p.dy); x.lineJoin = "round";
     const la = p.lamp + down, lampAt = [j.hf[0] + 2.1, j.hf[1] + 1]; LX = lampAt[0] + Math.sin(la) * 7; LY = lampAt[1] + Math.cos(la) * 7; const on = j.on, coat = lit(x, COAT), rim = "rgba(240,168,112,.8)";
@@ -218,7 +220,7 @@ const HERO = (() => {
     if (C.lampBack) put(x, lampAt[0], lampAt[1] - 0.6, -la, x => C.lampBack(x, S)); arm(j.sf, j.ef, j.hf, [2.6, 2.3, 2, 1.7, 1.35], lit(x, C.coatFar || ["#d6c4b4", "#fff0d4", "#9d8a98"]));
     put(x, lampAt[0], lampAt[1] - 0.6, -la, x => { if (C.ringBack) C.ringBack(x, S); lantern(x); if (C.lampFront) C.lampFront(x, S); }); put(x, j.hf[0], j.hf[1], 0.1, x => { x.fillStyle = lg(x, 4, 1, 0, -2, [[0, SKIN[1]], [1, SKIN[0]]]); x.fill(HOLD); x.strokeStyle = SKIN[2]; x.lineWidth = 0.22; x.stroke(HOLDK); });
     const nk = j.neck, ht = p.look + (p.lean + p.bend * 0.65) * 0.35, hb = (X, Y) => [nk[0] + (X *= HEAD) * Math.cos(ht) - (Y *= HEAD) * Math.sin(ht), nk[1] + X * Math.sin(ht) + Y * Math.cos(ht)];
-    if (o.tail && C.trail) C.trail(x, S, chain(S.tail, [nk[0] - 1.6, nk[1] + 0.4], 8.6, [1, 1, 1, 1, 1, 1, 1], down)); if (o.tail && !C.noTail) tube(x, chain(S.tail, [nk[0] - 1.6, nk[1] + 0.4], 5.6, [1.7, 2, 2.3, 2.1, 2.3, 1.9, 1.1], down), lg(x, nk[0], nk[1], nk[0] - 30, nk[1] + 6, (C.scarf || ["#ffc678", "#f3a04e", "#dc6c40"]).map((c, i) => [i / 2, c])), null, false);
+    if (o.tail && C.trail) C.trail(x, S, chain(S.tail, [nk[0] - 1.6, nk[1] + 0.4], 8.6, [1, 1, 1, 1, 1, 1, 1], down)); if (o.tail && !C.noTail) tube(x, rest(S, chain(S.tail, [nk[0] - 1.6, nk[1] + 0.4], 5.6, [1.7, 2, 2.3, 2.1, 2.3, 1.9, 1.1], down)), lg(x, nk[0], nk[1], nk[0] - 30, nk[1] + 6, (C.scarf || ["#ffc678", "#f3a04e", "#dc6c40"]).map((c, i) => [i / 2, c])), null, false);
     if (C.tail !== 0) tube(x, chain(S.hair, hb(-3.6, -7), C.tail || 3.3, C.tailW || [1.9, 2, 1.7, 1.1, 0.25], down), C.tailC || "#231c38", null); if (C.back) { x.save(); x.translate(...on(0, 0)); x.rotate(p.lean); C.back(x, S); x.restore(); } const face = () => put(x, nk[0], nk[1], ht, x => head(x, S), HEAD), up = (!(p.open > 0.5) || (S.re || 0) > 0.3 || S.mode === "fly") && Math.min(j.hn[1], j.en[1] + 2) < -20; if (!up) face();
     // The coat, one shape from collar to hem.
     const wd = C.wide || 1, tw = p.tw || 0, P = (u, v) => on(u, v * wd), br = 0.18 * Math.sin(S.t * 1.7), sr = (p.sh || 0) * 1.8, T = new Path2D(), B = new Path2D(), F = new Path2D();
