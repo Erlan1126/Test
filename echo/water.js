@@ -67,7 +67,7 @@ ${NOISE}
 float top(float u){ float e=exp(-pow(abs(u)/.56,3.2)); return h*e; }
 void main(){
   vec2 f=vec2(gl_FragCoord.x,size.y*px-gl_FragCoord.y)/px, m=vec2(f.x-at.x,at.y-f.y)/s; float u=m.x/13.;
-  float curl=smoothstep(h*.3,h*1.05,m.y); float xx=m.x+curl*curl*5.2-2.2; float u2=xx/13.;   // she leans over the boat: steep in front, a long back
+  float curl=smoothstep(h*.3,h*1.05,m.y); float xx=m.x+curl*curl*4.2-1.8; float u2=xx/13.;   // she leans over the boat: steep in front, a long back
   float e=exp(-pow(abs(u2)/(u2<0.?.4:.6),u2<0.?3.6:2.3)), edge=gn(vec2(xx*.3-t*.5,t*.4))*1.1*(.35+.65*e);
   float surf=h*e+edge*.75+.15, d=surf-m.y; if(d<-2.6||abs(u)>1.25){ gl_FragColor=vec4(0.); return; }
   float rise=clamp(m.y/h,0.,1.), in_=smoothstep(-.06,.06,d);
@@ -78,8 +78,8 @@ void main(){
   float thin=smoothstep(4.2,.3,d)*e, n=facet*.75+rise*.5+thin*.45-.32; vec3 c=INK0; c=mix(c,INK1,cut(-.12,n)); c=mix(c,INK2,cut(.2,n)); c=mix(c,INK3,cut(.6,n));
   float wm=low*exp(-pow((m.x+5.)/6.,2.)); c=mix(c,WARM1,cut(.3,wm*(.6+facet))*cut(-.12,n));
   // foam: the lip, tongues falling from it, and streaks left on the face
-  float fall=vn(vec2(xx*.42+gn(vec2(xx*.3,t*.4)),m.y*.12+t*.9))*3.6-.7; float lip=smoothstep(.35,-.25,d-fall*e*1.05); float lace=0.;
-  float foot=smoothstep(2.6,-.2,m.y+gn(vec2(m.x*.28-t*.2,t*.5))*2.6)*smoothstep(-.25,.3,gn(vec2(m.x*.3-t*.35,m.y*.55+t*.3))+.16); float fo=max(max(lip,lace),foot*.85); c=mix(c,mix(INK3,LIGHT,.75),cut(.5,fo)); c=mix(c,WARM2,cut(.5,fo)*cut(.45,wm));
+  float fq=xx*.62+gn(vec2(xx*.2,t*.25))*.9+.9, fall=-.35+3.5*pow(abs(sin(fq)),.5)*(.7+.3*sin(floor(fq/3.1416)*2.4+t*.9)); float lip=smoothstep(.3,-.3,d-fall*e)*smoothstep(h*.3,h*.42,m.y+gn(vec2(m.x*.6,t*.4)));   // two or three blunt pieces, not lace
+  float ft=gn(vec2(m.x*.23-t*.3,t*.22))*5.5+gn(vec2(m.x*.61-t*.4+3.,t*.3))*1.6-.35, fb0=-1.+gn(vec2(m.x*.31-t*.3+7.,t*.3))*1.2; float foot=smoothstep(-.3,.3,ft-m.y)*smoothstep(-.3,.3,m.y-fb0); float fo=max(lip,foot); c=mix(c,mix(INK3,LIGHT,.75),cut(.5,fo)); c=mix(c,WARM2,cut(.5,fo)*cut(.45,wm));
   float a=in_*cut(.5,smoothstep(1.02,.74,abs(u)+gn(vec2(m.y*.5,t*.6))*.12))*cut(.5,smoothstep(-2.6,-.4,m.y+gn(vec2(m.x*.4,t*.7))*1.6));
   // spray thrown off the top
   float sp=0.; if(d<.4){ for(int i=0;i<2;i++){ float k=float(i); vec2 q=vec2(xx*(1.5+k)+t*(2.6+k),m.y*(1.5+k)-t*(.7+k*.4)); vec2 id=floor(q); vec2 r=fract(q)-.5-.32*vec2(h1(id)-.5,h1(id+7.)-.5); float on=step(.62,h1(id+3.)); sp=max(sp,on*smoothstep(.17+.08*h1(id+5.),.05,length(r))); } sp*=smoothstep(-2.4,-.1,d)*smoothstep(.35,.9,e)*.8; }
