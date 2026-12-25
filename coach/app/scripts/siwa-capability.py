@@ -74,6 +74,5 @@ def turn_on(kind, label, settings=None):
 
 
 turn_on("APPLE_ID_AUTH", "Sign in with Apple", [{"key": "APPLE_ID_AUTH_APP_CONSENT", "options": [{"key": "PRIMARY_APP_CONSENT"}]}])
-# Not in Apple's API page (Dec 24 2026); the name is the one fastlane uses. If Apple refuses it, the build stops here,
-# in its first minute, and the capability is turned on by hand on the developer website.
-turn_on("DECLARED_AGE_RANGE", "Declared Age Range")
+# Declared Age Range is not turned on here: Apple's API refuses it (409 on the build of Dec 25 2026, not in its list of
+# types). It is switched on once, by hand, on the App ID's page at developer.apple.com; ci-signing.py checks the profile.
