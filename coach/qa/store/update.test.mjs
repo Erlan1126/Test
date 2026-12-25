@@ -37,6 +37,12 @@ test("1.1.0 texts: no medical claims, not medical advice, plans and links, same 
   assert.doesNotMatch(L.name + L.subtitle + L.keywords, /ozempic|wegovy|mounjaro|zepbound|rybelsus|foundayo/i);
 });
 
+test("Dec 25: the notes explain the age question, the text says two taps and links both state health pages", () => {
+  for (const n of [L.reviewNotes, L.reviewNotesDemo]) { assert.match(n, /adults 18 and older/); assert.match(n, /Declared Age Range/); assert.match(n, /never sent to us/); assert.ok(n.length <= 4000); }
+  assert.doesNotMatch(L.description, /one tap/); assert.match(L.description, /in two taps/);
+  for (const u of ["health-data-privacy", "nevada-health-data-privacy"]) assert.ok(L.description.includes("https://goodserving.app/" + u));
+});
+
 test("the old name is only where Apple's reviewer needs it", () => {
   // Dec 23: "SATELY PRO" and one "Sately is a food..." were still in the description after the rename.
   const { reviewNotes, reviewNotesDemo, ...shown } = L;
