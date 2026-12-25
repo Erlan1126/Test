@@ -179,6 +179,8 @@
       async logout(a) { log("SocialLogin", "logout", a); },
     },
     // Home Screen widget bridge (Goodserving 6.3): records what the app hands the widget.
+    // iPhone's one-photo picker: no permission, so it works with camera and library access denied.
+    SatelyPhotos: { async pick(a) { log("SatelyPhotos", "pick", a); await wait(50); if (qa.camera === "cancel") throw new Error("User cancelled"); return { data: photo().split(",")[1] }; } },
     SatelyWidget: {
       async update(a) { log("SatelyWidget", "update", a); qa.widget = a?.snapshot ?? null; return {}; },
       async clear() { log("SatelyWidget", "clear", {}); qa.widget = null; return {}; },

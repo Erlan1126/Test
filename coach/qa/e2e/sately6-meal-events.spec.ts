@@ -1,6 +1,6 @@
 // Dec 22 (Codex report): food search, barcode, quick foods and usuals never counted as a logged meal in our numbers.
 // Every meal the server saved counts exactly once, with only the way it was logged: no food, grams or health values.
-import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
+import { test, expect, signUpAndSetup, dismissPaywall, statsOn } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
@@ -13,14 +13,14 @@ async function watch(page: Page) {
 }
 
 test("a quick food counts once, with only how it was logged", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await statsOn(page);
   const ev = await watch(page);
   await UI.easyLog(page).click();
   await expect.poll(ev.meals, { timeout: 10_000 }).toEqual([{ name: "meal_logged", props: { source: "quick" } }]);
 });
 
 test("a described meal counts once, when it is logged and not when it is only estimated", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await statsOn(page);
   const ev = await watch(page);
   await UI.typeMeal(page).click(); await UI.allowAi(page).click();
   await UI.mealText(page).fill("chicken bowl"); await UI.checkIt(page).click();
@@ -31,7 +31,7 @@ test("a described meal counts once, when it is logged and not when it is only es
 });
 
 test("logged with no signal: not counted while it waits on the phone, counted once when it is saved", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page); await dismissPaywall(page); await statsOn(page);
   const ev = await watch(page);
   await page.route("**/api/meals", (r) => r.abort("internetdisconnected"));
   await UI.easyLog(page).click();

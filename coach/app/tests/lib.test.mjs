@@ -503,6 +503,17 @@ test("row 32: damaged milestone dates and days are left out, and 1,000 days are 
   assert.deepEqual(pickSettings({ earned: {}, goalDays: [] }), {});
 });
 
+test("the answer to the usage question travels with the account, and a no is never turned into a yes", () => {
+  assert.deepEqual(pickSettings({ usageShare: false }), { usageShare: false });
+  assert.deepEqual(pickSettings({ usageShare: "yes", shareStats: true }), {}, "the old switch is not an answer to the new question");
+  assert.deepEqual(joinSettings(null, {}, { usageShare: true }), { settings: { usageShare: true }, set: {} }, "a new phone gets the answer");
+  assert.deepEqual(joinSettings(null, { usageShare: false }, {}).set, { usageShare: false }, "a no is kept too, so nobody is asked twice");
+  assert.deepEqual(joinSettings(null, { usageShare: false }, { usageShare: true }).set, { usageShare: false });
+  assert.equal(joinSettings(null, { usageShare: true }, { usageShare: false }).settings.usageShare, false);
+  assert.equal(joinSettings({ usageShare: true }, { usageShare: true }, { usageShare: false }).settings.usageShare, false, "turned off on the other phone");
+  assert.equal(joinSettings({ usageShare: true }, { usageShare: false }, { usageShare: true }).settings.usageShare, false, "turned off here");
+});
+
 test("settings: a wrong value is left out, so it never blocks the rest", () => {
   const p = pickSettings({ ...START, glass: 13, keepRange: { low: 160, high: 160 }, reminderTimes: { dose: "25:00", weigh: "07:30" }, measure: { w: "stone" }, book: { "": food("", 1), ok: food("Ok", 2.4, { calories: -3 }) } });
   assert.deepEqual(Object.keys(p).sort(), ["book", "reminderTimes", "reminders", "schedule"]);

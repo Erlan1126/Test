@@ -4,7 +4,7 @@ import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
 import { UI } from "./ui";
 
 test("usage stats off: no step leaves the phone; on again: they are sent", async ({ app: page }) => {
-  await signUpAndSetup(page); await dismissPaywall(page);
+  await signUpAndSetup(page, { share: true }); await dismissPaywall(page);
   let sent = 0;
   page.on("request", (r) => { if (r.url().endsWith("/api/events") && r.method() === "POST") sent++; });
   const flush = async () => { await page.evaluate(() => { const set = (v: string) => Object.defineProperty(document, "visibilityState", { value: v, configurable: true }); set("hidden"); document.dispatchEvent(new Event("visibilitychange")); set("visible"); }); await page.waitForTimeout(300); };

@@ -49,6 +49,8 @@ export const UI = {
   confirmProtein: (p: Page) => btn(p, /looks good|use this goal/i),
   remindersOn: (p: Page) => btn(p, /turn on reminders/i),
   remindersNotNow: (p: Page) => btn(p, /not now/i),
+  shareNo: (p: Page) => p.locator('[data-count="no"]'),
+  shareYes: (p: Page) => p.locator('[data-count="yes"]'),
   // tabs
   tabToday: (p: Page) => p.locator("#tabs").getByRole("button", { name: /today/i }),
   tabProgress: (p: Page) => p.locator("#tabs").getByRole("button", { name: /progress/i }),

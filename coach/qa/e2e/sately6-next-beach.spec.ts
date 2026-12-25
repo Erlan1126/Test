@@ -36,7 +36,8 @@ test("setup has the beach under its last button on every step, Today and Welcome
   await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await clear("weight, typing");
   await UI.next(page).click(); await expect(UI.confirmProtein(page)).toBeVisible(); await clear("protein goal");
   await UI.confirmProtein(page).click(); await expect(UI.remindersOn(page)).toBeVisible(); await clear("reminders");
-  await UI.remindersOn(page).click();
+  await UI.remindersOn(page).click(); await expect(UI.shareNo(page)).toBeVisible(); await clear("share");
+  await UI.shareNo(page).click();
   await expect(UI.tabToday(page)).toBeVisible(); await expect(page.locator("#scene-sea")).toBeAttached();
   await expect(page.locator(".sand")).toHaveCount(0);
 });

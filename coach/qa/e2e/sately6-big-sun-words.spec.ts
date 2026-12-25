@@ -31,6 +31,7 @@ for (const [w, h] of [[393, 852], [375, 667], [360, 740], [320, 568]] as const) 
   await expect(UI.medicineSelect(page)).toBeVisible(); await look("medicine"); await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click();
   await expect(UI.weightNow(page)).toBeVisible(); await look("weight"); await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click();
   await expect(UI.confirmProtein(page)).toBeVisible(); await look("protein"); await UI.confirmProtein(page).click();
-  await expect(UI.remindersNotNow(page)).toBeVisible(); await look("reminders");
+  await expect(UI.remindersNotNow(page)).toBeVisible(); await look("reminders"); await UI.remindersNotNow(page).click();
+  await expect(UI.shareNo(page)).toBeVisible(); await look("share");
   expect(bad).toEqual([]);
 });

@@ -93,6 +93,8 @@ test("screen tour", async ({ app: page }, info) => {
   await expect(UI.remindersOn(page)).toBeVisible();
   await shot("06-setup-reminders");
   await UI.remindersOn(page).click();
+  await expect(UI.shareNo(page)).toBeVisible(); await shot("06b-setup-share");
+  await UI.shareNo(page).click();
   // Next update item 7: no plan or paywall after setup any more; Pro opens after the first meal (08 below).
   await expect(UI.sheet(page)).toBeHidden();
   await shot("09-today-empty");
@@ -204,7 +206,7 @@ test("screen tour, night", async ({ app: page }, info) => {
   await shot("31-night-setup");
   await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click();
   await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await UI.next(page).click();
-  await UI.confirmProtein(page).click(); await UI.remindersOn(page).click();
+  await UI.confirmProtein(page).click(); await UI.remindersOn(page).click(); await UI.shareNo(page).click();
   await expect(UI.sheet(page)).toBeHidden();
   await shot("32-night-today");
   await UI.addMeal(page).click();

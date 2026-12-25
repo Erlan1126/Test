@@ -1245,7 +1245,7 @@ export function trialReminderPlan({ expiresAt, now = Date.now(), store = "ios" }
 
 // ---------- settings that follow the account to a new phone (row 8). The server keeps them whole (GET/PUT /settings);
 // this side decides what changed on this phone and joins it with what another phone saved. No DOM, no network. ----------
-export const SETTING_KEYS = ["schedule", "measure", "glass", "reminders", "reminderTimes", "keepRange", "book", "earned", "goalDays"];
+export const SETTING_KEYS = ["schedule", "measure", "glass", "reminders", "reminderTimes", "keepRange", "book", "earned", "goalDays", "usageShare"];
 const SETTING_START = { schedule: { every: 7 }, reminders: { dose: true, protein: true, weigh: true, eve: false, after: false, month: false } };
 const sorted = (v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => [k, sorted(v[k])])) : v);
 export const sameSetting = (a, b) => JSON.stringify(sorted(a) ?? null) === JSON.stringify(sorted(b) ?? null);
@@ -1277,6 +1277,7 @@ export function pickSettings(p = {}) {
   out.earned = onlyIf(Object.fromEntries(Object.entries(p.earned || {}).filter(([id, d]) => /^[a-z0-9][a-z0-9-]{0,39}$/.test(id) && isDayText(d)).slice(0, 100)));
   const goal = [...new Set((Array.isArray(p.goalDays) ? p.goalDays : []).filter(isDayText))].sort().slice(-1000);
   if (goal.length) out.goalDays = goal;
+  if (typeof p.usageShare === "boolean") out.usageShare = p.usageShare; // the answer to "Share how you use the app?"
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out;
 }
@@ -1334,7 +1335,8 @@ export function joinSettings(base, mine = {}, theirs = {}) {
         if (v !== undefined) o[f] = v;
       }
       out[k] = onlyIf(o);
-    } else out[k] = joinValue(b[k], mine[k], theirs[k], SETTING_START[k], first);
+    } else if (k === "usageShare" && first && mine[k] !== undefined && theirs[k] !== undefined) out[k] = mine[k] && theirs[k]; // two answers and no telling which is newer: the no counts
+    else out[k] = joinValue(b[k], mine[k], theirs[k], SETTING_START[k], first);
     if (out[k] === undefined) delete out[k];
     // A value nobody touched yet stays off the server, so a later default still reaches the person.
     if (!sameSetting(out[k], theirs[k]) && !(theirs[k] === undefined && sameSetting(out[k], SETTING_START[k]))) set[k] = out[k] ?? null;

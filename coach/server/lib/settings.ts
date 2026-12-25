@@ -48,6 +48,8 @@ const Values = {
   book: Book,
   earned: Earned,
   goalDays: GoalDays,
+  /** The answer to "Share how you use the app?", so a new phone does not ask again. Never set: not asked yet. */
+  usageShare: z.boolean(),
 };
 /** Every key is optional and replaced whole; null clears it. Keys this server doesn't know are ignored. */
 export const SettingsInput = z.object({
@@ -56,7 +58,7 @@ export const SettingsInput = z.object({
     schedule: Values.schedule.nullable().optional(), measure: Values.measure.nullable().optional(), glass: Values.glass.nullable().optional(),
     reminders: Values.reminders.nullable().optional(), reminderTimes: Values.reminderTimes.nullable().optional(),
     keepRange: Values.keepRange.nullable().optional(), book: Values.book.nullable().optional(),
-    earned: Values.earned.nullable().optional(), goalDays: Values.goalDays.nullable().optional(),
+    earned: Values.earned.nullable().optional(), goalDays: Values.goalDays.nullable().optional(), usageShare: Values.usageShare.nullable().optional(),
   }),
 });
 export type SettingsChange = z.infer<typeof SettingsInput>;

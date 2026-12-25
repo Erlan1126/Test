@@ -70,9 +70,6 @@ public class SatelyWidgetPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// The app's web view. Same as Capacitor's, plus the in-app widget plugin.
-class MainViewController: CAPBridgeViewController {
-    override func capacitorDidLoad() {
-        bridge?.registerPluginInstance(SatelyWidgetPlugin())
-    }
-}
+/// The storyboard's screen. SceneDelegate starts SatelyBridgeViewController itself, so the app's own plugins are
+/// registered there; this only keeps the storyboard on the same class.
+class MainViewController: SatelyBridgeViewController {}

@@ -3027,3 +3027,24 @@ html.android #screen:has(#google) button.big.google{gap:.714em!important}
 #screen:has(#google) button.big.apple .i{width:1.1176em;height:1.1176em;margin-inline:.1555em}
 /* One line on every phone: at large text the two buttons shrink together, logo, gap and words alike, instead of breaking the label. */
 #screen:has(#google) :is(button.big.apple,button.big.google){font-size:min(var(--t-body),calc((100vw - 76px)/12.3));white-space:nowrap}
+
+/* ---------- Ask before counting (Design, Dec 24 2026): setup's last step and the pop-up for people who already use the app ----------
+   The two answers share one rule on purpose: same size, same fill, same weight. Never style one of them alone. */
+.ask-card{padding:4px var(--s4);margin:var(--s4) 0 var(--s5)}
+.ask-row{display:flex;gap:var(--s3);align-items:flex-start;padding:14px 0;line-height:1.35;font-size:var(--t-subhead);color:var(--ink)}
+.ask-row+.ask-row{border-top:.5px solid var(--sep)}
+.ask-row>span{text-wrap:pretty}
+.ask-row .i{flex:none;width:1.2em;height:1.2em;margin-top:.1em;color:var(--ink)}
+.ask-row b{display:block;font-weight:600;font-size:var(--t-body);margin-bottom:2px}
+.ask-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button.big.ask-btn{margin:0;background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink);font-weight:600;padding-inline:8px}
+button.big.ask-btn.is-pressed{background:var(--surface)}
+.ask-foot{margin:var(--s4) auto 0;max-width:36ch;color:var(--ink)}
+.ask-foot a{color:inherit;white-space:nowrap}
+.panel .ask-why{margin-top:0}
+html[data-big-type] .ask-two{grid-template-columns:1fr}
+html.android button.big.ask-btn{background:var(--surface)}
+html.tab-setup #screen h1:has(+.ask-why){margin-bottom:40px} /* clear of the hills on every phone and text size */
+.ask-row span i{display:block;font-style:normal}
+.ask-row span i+i{margin-top:.45em} /* one fact per line */
+@media (max-height:700px){html:not([data-big-type]) .ask-row{padding:10px 0}html:not([data-big-type]) .ask-card{margin:var(--s3) 0 var(--s4)}html:not([data-big-type]).tab-setup #screen h1:has(+.ask-why){margin-bottom:36px}} /* both answers stay in view on the small iPhone */

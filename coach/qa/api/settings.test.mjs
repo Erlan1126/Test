@@ -65,6 +65,13 @@ test("the day count and milestones come back on a new phone", async () => {
   assert.ok(back.schedule, "the other settings stay");
 });
 
+test("the answer to the usage question is kept with the account, and only yes or no is taken", async () => {
+  const { token } = (await call("/auth/login", { body: { email, password } })).data;
+  const read = async () => (await call("/settings", { token })).data;
+  for (const usageShare of [true, false]) { assert.equal((await put(token, (await read()).rev, { usageShare })).status, 200); assert.equal((await read()).settings.usageShare, usageShare); }
+  assert.equal((await put(token, (await read()).rev, { usageShare: "yes" })).status, 400);
+});
+
 test("two phones saving at the same moment: exactly one wins, the other is told", async () => {
   const { token } = (await call("/auth/login", { body: { email, password } })).data;
   const { rev } = (await call("/settings", { token })).data;

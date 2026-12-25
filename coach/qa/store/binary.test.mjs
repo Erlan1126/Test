@@ -5,7 +5,7 @@
 // The manual part (screenshots look like the app, review notes, demo login) is in store/README.md.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -43,6 +43,7 @@ test("iOS purpose strings cover every use of the camera and photos (5.1.1)", () 
   assert.ok(cam && lib, "camera and photo library purpose strings exist");
   // The camera and library are used for meal photos and for progress photos; the library also for feedback screenshots.
   assert.match(cam, /meal/i); assert.match(cam, /progress/i, `camera purpose string doesn't mention progress photos: "${cam}"`);
+  assert.match(cam, /barcode/i, `camera purpose string doesn't mention barcodes: "${cam}"`); assert.match(cam, /label/i, `camera purpose string doesn't mention food labels: "${cam}"`);
   assert.match(lib, /meal/i); assert.match(lib, /progress/i, `photo library purpose string doesn't mention progress photos: "${lib}"`);
   assert.match(lib, /screenshot|feedback/i, `photo library purpose string doesn't mention feedback screenshots: "${lib}"`);
   assert.match(purpose("NSHealthShareUsageDescription"), /Apple Health/);
@@ -79,6 +80,42 @@ test("the privacy manifest says the same as the App Privacy answers of Dec 24, 2
   const app = "AppFunctionality", an = "Analytics", me = "ProductPersonalization";
   assert.deepEqual(has, { EmailAddress: `linked, ${app}`, Name: `linked, ${app}`, Health: `linked, ${app}, ${me}`, Fitness: `linked, ${app}`, PhotosorVideos: `linked, ${app}`, OtherUserContent: `linked, ${app}, ${me}`,
     CustomerSupport: `linked, ${app}`, UserID: `linked, ${app}, ${an}`, PurchaseHistory: `linked, ${app}, ${an}`, ProductInteraction: `linked, ${an}`, OtherDiagnosticData: `linked, ${app}`, CrashData: `not linked, ${app}`,
-    SearchHistory: `not linked, ${app}`, CoarseLocation: `linked, ${app}`, AdvertisingData: `linked, ${an}`, OtherDataTypes: `linked, ${an}` });
+    SearchHistory: `not linked, ${app}`, CoarseLocation: `linked, ${app}`, OtherDataTypes: `linked, ${an}` });
   assert.doesNotMatch(x, /Tracking<\/key>\s*<true/);
+});
+
+test("no Apple ad code: the app never asks for the AdServices token (Apple 5.1.1(ii), Dec 24)", () => {
+  assert.doesNotMatch(read("app/www/app.js"), /AdServices/);
+});
+
+// L93, Dec 24: the widget's bridge was registered in MainViewController, but SceneDelegate starts another screen, so the widget
+// never got a number. The browser tests use a fake phone, and the app hides the error on purpose, so nothing showed it.
+test("every phone feature written in the app itself is hooked to the screen that really starts", () => {
+  const dir = "app/ios/App/App/", swift = readdirSync(coach + dir).filter((f) => f.endsWith(".swift")).map((f) => read(dir + f)).join("\n").replace(/^\s*\/\/.*$/gm, "");
+  const own = [...swift.matchAll(/class (\w+): CAPPlugin[\s\S]*?jsName = "(\w+)"/g)].map(([, cls, js]) => ({ cls, js }));
+  assert.ok(own.some((p) => p.js === "SatelyWidget"), "the widget's bridge is in the app");
+  let screen = swift.match(/rootViewController = (\w+)\(/)?.[1], hooked = "";
+  assert.ok(screen, "SceneDelegate starts a screen this test can read");
+  const started = screen;
+  for (let hops = 0; screen && screen !== "CAPBridgeViewController" && hops < 5; hops++) {
+    const at = swift.search(new RegExp(`class ${screen}: \\w+`)); assert.ok(at >= 0, `${screen} is in the app`);
+    hooked += swift.slice(at, at + swift.slice(at).search(/\n}/)); screen = swift.slice(at).match(/class \w+: (\w+)/)[1];
+  }
+  for (const { cls, js } of own) if (app.includes(`plugin("${js}")`))
+    assert.match(hooked, new RegExp(`registerPluginInstance\\(${cls}\\(`), `the app calls ${js}, but ${started}, the screen that starts, never registers ${cls}`);
+});
+
+// Apple 5.1.3(ii), Dec 24: iCloud Backup copied the progress photos, though the app says they stay on this phone.
+test("progress photos are kept out of iCloud Backup, in the folder the app really writes to", () => {
+  const swift = read("app/ios/App/App/SatelyPhotos.swift").replace(/^\s*\/\/.*$/gm, "");
+  assert.match(swift, /\.documentDirectory[^]*?"photos"[^]*?isExcludedFromBackup = true[^]*?setResourceValues/);
+  assert.match(read("app/ios/App/App/SceneDelegate.swift"), /capacitorDidLoad\(\) \{[^}]*ProgressPhotos\.keepOutOfBackup\(\)/);
+  assert.match(app, /path: \(id\) => `photos\/\$\{id\}\.jpg`/); assert.match(app, /photoFiles[^]*?writeFile\(\{ path: this\.path\(id\), data: b64, directory: "DATA"/);
+});
+
+// Apple 5.1.1(iii), Dec 24: choosing one photo asked for the whole library first, and a "no" blocked it.
+test("iPhone picks one photo with Apple's own picker, never asking for the library", () => {
+  const swift = read("app/ios/App/App/SatelyPhotos.swift").replace(/^\s*\/\/.*$/gm, "");
+  assert.match(swift, /PHPickerConfiguration\(\)/); assert.doesNotMatch(swift, /PHPhotoLibrary|requestAuthorization/);
+  assert.match(app, /if \(source === "photos" && !ANDROID\) return pickOnePhoto\(max\);/);
 });

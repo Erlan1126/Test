@@ -48,7 +48,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const b = spawnSync("npx", ["next", "build"], { cwd: SERVER, env: serverEnv, stdio: "inherit" });
     if (b.status !== 0) process.exit(b.status ?? 1);
   }
-  const p = spawn("npx", ["next", "start", "-p", String(PORTS.server), "-H", "127.0.0.1"], { cwd: SERVER, stdio: "inherit",
+  // Next itself, not through npx: stopping npx left the real server running (L88).
+  const p = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORTS.server), "-H", "127.0.0.1"], { cwd: SERVER, stdio: "inherit",
     env: { ...serverEnv, NODE_OPTIONS: `${process.env.NODE_OPTIONS || ""} --import ${new URL("./apple-keys.mjs", import.meta.url)}` } });
   const stop = () => p.kill("SIGTERM");
   process.on("SIGTERM", stop); process.on("SIGINT", stop);
