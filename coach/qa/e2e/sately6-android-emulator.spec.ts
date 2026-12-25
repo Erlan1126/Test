@@ -75,6 +75,7 @@ test.describe("Android emulator findings", () => {
     await page.addInitScript(() => { (window as any).__qa.camera = "denied"; });
     await signUpAndSetup(page); await dismissPaywall(page);
     await UI.addMeal(page).click(); await UI.scanBarcode(page).click();
+    await page.locator("#why-go").click(); // our reason first, once (Google, Dec 24)
     await expect(sheet(page).getByRole("heading")).toHaveText(/type the barcode/i);
     await expect(sheet(page)).toContainText(/can't use your camera/i);
     const scans = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.method === "scanBarcode").length);

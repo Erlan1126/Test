@@ -56,7 +56,7 @@ test.describe("Android says why before the system asks (Google, health apps)", (
     expect(await calls(page, "requestPermissions")).toBe(0);
     await page.locator("#mic").click(); await page.locator("#why-go").click();
     await expect(page.locator("#cmsg")).toHaveValue(/lentil soup/);
-    await page.locator("#mic").click(); await page.waitForTimeout(400); await expect(page.locator("#sheet")).toBeHidden();
+    await page.locator("#cmsg").fill(""); await page.locator("#mic").click(); await page.waitForTimeout(400); await expect(page.locator("#sheet")).toBeHidden();
   });
   test("camera: the barcode scanner waits for Continue", async ({ app: page }) => {
     await signUpAndSetup(page); await dismissPaywall(page);

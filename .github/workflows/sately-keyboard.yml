@@ -6,8 +6,11 @@ name: Sately keyboard check
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-f6lwmj]
+    branches: [claude/project-thread-f6lwmj, claude/project-thread-2de2bd]
     paths:
+      - coach/app/ios/App/App/**
+      - coach/app/ios/App/SatelyWidget/**
+      - coach/qa/iphone/store_rules.py
       - coach/qa/iphone/keyboard.sh
       - coach/qa/iphone/keyboard.py
       - .github/workflows/sately-keyboard.yml
@@ -15,13 +18,21 @@ permissions:
   contents: read
 jobs:
   keyboard:
-    name: Sately iPhone keyboard and sheets check
+    name: ${{ matrix.name }}
     runs-on: macos-15
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Sately iPhone keyboard and sheets check, check: keyboard }
+          # Dec 24: photo picker without library access, no iCloud copy of progress photos, the widget's real numbers.
+          - { name: Sately iPhone photos and widget check, check: store-rules }
     env:
       TZ: America/New_York
       QA_DATABASE_URL: postgres://postgres@127.0.0.1:5432/sately_qa
       NEXT_TELEMETRY_DISABLED: 1
+      CHECK: ${{ matrix.check }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,4 +71,4 @@ jobs:
         run: tail -40 "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/stubs.log" || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: sately-keyboard-and-sheets, path: keyboard/*.png, if-no-files-found: ignore }
+        with: { name: "sately-${{ matrix.check }}", path: keyboard/*.png, if-no-files-found: ignore }

@@ -400,17 +400,22 @@ try:
             break
         time.sleep(1)
     shot("today")
-    phone_features(page)
-    # Weigh in comes filled in with the last weight: Save closes the sheet.
-    check(page, "Weigh in", lambda: tap(page, "#screen #weigh", "Weigh in"), "#sheet #lb", "#sheet #save", lambda a: not a["sheet"])
-    # "Enter numbers" was removed with his Dec 17 amounts-only rule (L59): nobody types nutrition numbers any more.
-    # Edit plan (tall form, the field low in the sheet): Save in the bar closes it.
-    check(page, "Edit plan", lambda: (tap(page, '#tabs [data-tab="settings"]', "You tab"), tap(page, "#screen #plan", "Edit plan")),
-          "#sheet #proteinGoal", "#sheet .sheet-bar .ok, #sheet button[type=submit]", lambda a: not a["sheet"])
-    coach(page)
-    page.js("document.activeElement?.blur()")  # if Coach stopped early, its keyboard must not hide the tabs
-    time.sleep(1.5)
-    tabs_and_sheets(page)
+    if os.environ.get("CHECK") == "store-rules":
+        import store_rules
+        phone_features(page)
+        store_rules.run(page, sys.modules["__main__"])
+    else:
+        phone_features(page)
+        # Weigh in comes filled in with the last weight: Save closes the sheet.
+        check(page, "Weigh in", lambda: tap(page, "#screen #weigh", "Weigh in"), "#sheet #lb", "#sheet #save", lambda a: not a["sheet"])
+        # "Enter numbers" was removed with his Dec 17 amounts-only rule (L59): nobody types nutrition numbers any more.
+        # Edit plan (tall form, the field low in the sheet): Save in the bar closes it.
+        check(page, "Edit plan", lambda: (tap(page, '#tabs [data-tab="settings"]', "You tab"), tap(page, "#screen #plan", "Edit plan")),
+              "#sheet #proteinGoal", "#sheet .sheet-bar .ok, #sheet button[type=submit]", lambda a: not a["sheet"])
+        coach(page)
+        page.js("document.activeElement?.blur()")  # if Coach stopped early, its keyboard must not hide the tabs
+        time.sleep(1.5)
+        tabs_and_sheets(page)
 except Exception as e:  # noqa: BLE001
     problems.append(f"could not finish: {e}")
     shot("error")
@@ -437,4 +442,4 @@ print(f"\nkeyboard check: checked {checked}")
 if problems:
     print("FAILED:\n- " + "\n- ".join(problems))
     sys.exit(1)
-print("passed: Save stays above the keyboard, Coach works with the real keyboard, every tab and sheet opens and closes by touch")
+print("passed: photos and widget work in the real app" if os.environ.get("CHECK") == "store-rules" else "passed: Save stays above the keyboard, Coach works with the real keyboard, every tab and sheet opens and closes by touch")

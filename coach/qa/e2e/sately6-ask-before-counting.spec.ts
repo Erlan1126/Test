@@ -51,7 +51,7 @@ test.describe("photos not allowed", () => {
     await UI.sheet(page).locator("#lib").click();
     const allow = UI.allowAi(page);
     if (await allow.isVisible({ timeout: 2000 }).catch(() => false)) await allow.click();
-    await expect.poll(async () => (await calls(page)).filter((c) => /^Camera\./.test(c)), { timeout: 8000 }).toContain("Camera.chooseFromGallery");
-    expect(await calls(page)).not.toContain("Camera.requestPermissions");
+    await expect.poll(async () => (await calls(page)).filter((c) => /^SatelyPhotos\./.test(c)), { timeout: 8000 }).toContain("SatelyPhotos.pick"); // Apple's own picker: the camera plugin asks for the library by itself
+    for (const c of ["Camera.requestPermissions", "Camera.chooseFromGallery", "Camera.getPhoto"]) expect(await calls(page)).not.toContain(c);
   });
 });

@@ -254,6 +254,9 @@ if (API) {
 
   stage = "Type the barcode";
   await openLog("#bar"); await sleep(2500);
+  // Google, Dec 24: our own reason comes before Android's camera question, once.
+  await until("Scan a barcode did not say why it needs the camera first", `!!document.querySelector('#sheet #why-go')`, 15000);
+  await click("#sheet #why-go"); await sleep(2500);
   // On the emulator the scanner opens the camera; the phone's Back cancels it and the app offers Type the barcode.
   if (!(await js(`!!document.querySelector('#sheet #bc')`))) { adb("shell", "input", "keyevent", "4"); await sleep(2500); }
   await until("Type the barcode did not open (scan, then Back to cancel)", `!!document.querySelector('#sheet #bc')`, 15000);
