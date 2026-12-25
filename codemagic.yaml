@@ -70,6 +70,14 @@ workflows:
     # Goodserving 1.1.0: built from 75fdca8 on Dec 24 UTC as 2612240908 (Codemagic build 6b2ce0a398e7d42732437069; gate and keyboard check green 75fdca8; his OK Dec 23 10:21 PM ET in the project chat). Trigger removed (L49).
     # Goodserving 1.1.0 final (app code 4fdb81b, QA pass; his card tap Dec 24 6:39 PM ET, "Yes, build it"). One build, started from fc43659 Dec 24 7:12 PM ET. Build 2612250013. Trigger removed (L49).
     # Goodserving 1.1.0 last build, adults only (app code 494d5b3, QA pass; Alejandro's yes in the project chat Dec 25 11:54 AM ET). The build from 16cd8af stopped in its signing step after 1.6 minutes, nothing uploaded: Apple's API can't turn on Declared Age Range. Built again from 53cc274 after it was switched on by hand: stopped after 1.5 minutes in the same step, nothing uploaded, because our own check looked for the profile in Xcode's old folder (L102). Trigger removed (L49).
+    # Third try, same app, with the check fixed and run against pretend Apple tools first (tests/ci-signing.test.mjs); trigger removed in the next commit (L49):
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
     integrations:
       app_store_connect: App Store Connect key
     environment:
