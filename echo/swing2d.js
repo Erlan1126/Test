@@ -95,7 +95,7 @@ const SW2D = (() => {
     // A new run: forget the last run's scarf trail and camera.
     if (draw.lastR !== R) { hist.length = 0; cam = null; draw.lastR = R; draw.lt = null; rot = 0; air = 0; flipA = 0; lifeS = 1; }
     // ---------- Camera: frames you and your next anchor, zooms out a little with speed ----------
-    const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / ((R.attract ? 33 : R.streets ? (R.sea ? 45 : 41) + (R.cleared ? 0 : Math.max(0, R.py - 32)) : 36) + (R.homeAt != null ? 0 : Math.min(8, Math.max(0, spd - 17) * 0.45)) + (R.homeAt == null && !R.attract && (R.cleared || R.teth && R.teth.final || R.lastLet && R.lastLet.final) ? 7 : 0) - (R.homeAt != null ? 5 * smooth((t - R.homeAt) / 0.9) + 5 * smooth((t - R.homeAt - 1.25) / 0.95) : 0)) * punch;
+    const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / ((R.attract ? 33 : R.streets ? (R.sea ? 45 : 41) + (R.cleared ? 0 : Math.max(0, R.py - 32)) : 36) + (R.homeAt != null ? 0 : Math.min(8, Math.max(0, spd - 17) * 0.45)) + (R.homeAt == null && !R.attract && (R.cleared || R.teth && R.teth.final || R.lastLet && R.lastLet.final) ? 7 : 0) - (R.homeAt != null && !R.sea ? 5 * smooth((t - R.homeAt) / 0.9) + 5 * smooth((t - R.homeAt - 1.25) / 0.95) : 0)) * punch;
     // Smoothing by time, not by frame, so it feels the same at 30 or 60 frames per second.
     const fdt = Math.min(0.1, Math.max(0, t - (draw.lt ?? t))); draw.lt = t; const ease = k => 1 - Math.exp(-k * fdt);
     if (!cam) sCur = sTarget; sCur += (sTarget - sCur) * ease(punch > 1.01 ? 7 : 2.5); const s = sCur;
@@ -109,11 +109,12 @@ const SW2D = (() => {
     // The last swing: the camera looks ahead, so you see their home while you still hold the lantern.
     const lastOne = !R.cleared && !R.attract && !R.fell && (R.teth && R.teth.final || R.lastLet && R.lastLet.final); if (lastOne) { tx = R.px + halfW * 0.68; ty -= 5; }
     // Then it goes along with her, and settles on their home: the lamp she lit and the window, both whole.
-    if (R.cleared && R.stageLen) { const k = smooth((t - (R.clearAt ?? t)) / 0.8); tx = mix(tx, R.stageLen + HOME.X + 9, k); const dn = R.homeAt != null ? smooth((t - R.homeAt - 1.25) / 0.95) : 0; ty = mix(ty, R.homeAt != null ? mix(18.5, 17, dn) : Math.max(17.5, R.py * 0.62 + 6), k); }
+    if (R.cleared && R.stageLen) { const k = smooth((t - (R.clearAt ?? t)) / 0.8); tx = mix(tx, R.stageLen + HOME.X + (R.sea ? mix(11, 5.5, R.homeAt != null ? smooth((t - R.homeAt - 0.5) / 1.5) : 0) : 9), k); const dn = R.homeAt != null ? smooth((t - R.homeAt - 1.25) / 0.95) : 0; ty = mix(ty, R.homeAt != null ? mix(18.5, 17, dn) : Math.max(17.5, R.py * 0.62 + 6), k); }
     if (!R.cleared) ty = Math.max(9, Math.min(60, ty));
     if (!cam || Math.abs(cam.x - tx) > 80) cam = { x: tx, y: ty };
     // In a fall the camera stays with the city, and she drops out of the picture.
     if (!R.fell) { cam.x += (tx - cam.x) * ease(4); cam.y += (ty - cam.y) * ease(2.6); }
+    if (R.sea && R.cleared) cam.x = Math.max(cam.x, R.px - halfW * 0.66);   // she never leaves the picture on the way to the lamp
     if (!R.cleared && !R.fell) { cam.x = Math.max(R.px + halfW * 0.1, Math.min(R.px + halfW * 0.68, cam.x)); cam.y = Math.max(R.py - halfH * (R.streets ? 0.84 : 0.5), Math.min(R.py + halfH * 0.55, cam.y)); }
     const sh = R.shake > 0 && !calm ? R.shake * 6 : 0, ox = W / 2 + (Math.random() - 0.5) * sh, oy = H / 2 + (Math.random() - 0.5) * sh + (calm ? 0 : (R.kick || 0) * 8);
     const X = x => ox + (x - cam.x) * s, Y = y => oy - (y - cam.y) * s, du = s / DU, LS = s * 0.05;

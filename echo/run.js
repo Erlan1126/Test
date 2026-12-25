@@ -303,9 +303,11 @@ function runDraw(ctx, W, H) {
     const show = () => { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(sheet.c, 0, sheet.y + rise, sheet.c.width / q, sheet.c.height / q); ctx.restore(); }; if (sheet.key === key) return show();
     // The words and their shade are painted together once, so they fade as one and never leave dark ghosts of letters.
     { const ctx = sheet.c.getContext("2d");
-    const x = W > 700 ? Math.max(24, W / 2 - 460) : 24, mw = Math.min(W - 48, 430), y0 = Math.max(H * 0.135, 92) + ($("toasts").childElementCount ? 44 : 0); let y = y0;
+    const x = W > 700 ? Math.max(24, W / 2 - 460) : 24, mw = Math.min(W - 48, 430); let y0 = Math.max(H * 0.135, 92) + ($("toasts").childElementCount ? 44 : 0), y = y0;
     const lines = (t, font) => { ctx.font = font; const out = []; let l = ""; for (const w of t.split(" ")) { const n = l ? l + " " + w : w; if (ctx.measureText(n).width > mw && l) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; };
     ctx.textAlign = "left"; const F = (px, wt) => LOOK.font(Math.round(px * TS), wt), L2 = lines(big, F(27, 400)), L3 = sub ? lines(sub, F(17, 400)) : [];
+    // Over the sea she swings high and the water low in front is empty, so the words go there and never cover her.
+    if (R.sea) y = y0 = Math.max(y0, H - 46 - ((small ? 31 : 0) + (L2.length - 1) * 32 + L3.length * 23) * TS);
     const h = (small ? 26 : 0) + L2.length * 32 * TS + L3.length * 23 * TS + 40, top = Math.floor(y0 - 78); sheet.y = top; sheet.key = key; sheet.c.width = Math.ceil(W * q); sheet.c.height = Math.ceil((h + 119) * q); ctx.setTransform(q, 0, 0, q, 0, -top * q); ctx.textAlign = "left"; const g = LOOK.lg(ctx, 0, y0 - 78, 0, y0 + h + 40, [[0, "rgba(6,14,30,0)"], [0.3, "rgba(6,14,30,.5)"], [0.68, "rgba(6,14,30,.5)"], [1, "rgba(6,14,30,0)"]]); ctx.fillStyle = g; ctx.fillRect(0, y0 - 78, W, h + 118);
     if (small) { ctx.font = F(16); ctx.fillStyle = "rgba(214,226,238,.88)"; ctx.fillText(small, x, y); y += 31 * TS; }
     // A dark edge under the letters, so a lantern passing behind never makes them hard to read.

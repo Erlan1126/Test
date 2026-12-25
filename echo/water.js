@@ -45,11 +45,11 @@ void main(){
   if(B.z>0.){ vec2 d=w-B.xy; float along=B.z-d.x; // from the bow, back
     float hull=length(vec2(d.x/(B.z+.5),d.y/3.)); fo=max(fo,smoothstep(1.2,.9,hull+fn*.3)*smoothstep(.3,.66,fine)*.8);
     float v2=abs(abs(d.y)-1.2-along*.34); float arm=smoothstep(.55+along*.035,0.,v2+fn*.6-.25)*smoothstep(0.,1.5,along)*exp(-along*.075); float mid=smoothstep(2.4,0.,abs(d.y)+fn*2.2)*smoothstep(B.z,B.z*1.9,along)*exp(-along*.05); fo=max(fo,B.w*max(arm,mid*.8)*smoothstep(.25,.5,fine+.1)); }
-  float shade=0.; for(int i=0;i<3;i++){ vec4 k=H[i]; if(k.w<=0.) continue; float dx=max(max(k.x-w.x,w.x-k.y),0.), dz=w.y-k.z; float lap=.5+.5*sin(t*1.3+w.x*.35); float d=length(vec2(dx,dz>0.?dz*2.:dz*.75));
-    fo=max(fo,smoothstep(1.5+lap*1.1,.15,d+fn*1.7-.45)*smoothstep(.24,.5,fine+.12)); float away=2.4+lap*1.4; fo=max(fo,smoothstep(.45,0.,abs(d-away+fn*1.5))*.45*smoothstep(.38,.56,fine));
+  float hl=lacy(vec2(w.x*1.25-t*.35,(v-E)/s*1.7+t*.45)+vec2(gn(vec2(w.x*.6,t*.5)),gn(vec2(w.x*.6+7.,(v-E)/s-t*.4)))*.55); float shade=0.; for(int i=0;i<3;i++){ vec4 k=H[i]; if(k.w<=0.) continue; float dx=max(max(k.x-w.x,w.x-k.y),0.), dz=w.y-k.z; float lap=.5+.5*sin(t*1.3+w.x*.35); float d=length(vec2(dx,dz>0.?dz*2.:dz*.75));
+    fo=max(fo,smoothstep(1.7+lap*1.1,.1,d+fn*1.3-.3)*smoothstep(.42,.78,hl)*.95); float away=2.4+lap*1.4; fo=max(fo,smoothstep(.45,0.,abs(d-away+fn*1.5))*.4*smoothstep(.5,.82,hl));
     float cx=w.x+n.x*5.; shade=max(shade,smoothstep(k.x-.6,k.x+.6,cx)*smoothstep(k.y+.6,k.y-.6,cx)*step(dz,.4)*smoothstep(-k.w*1.6,0.,dz+n.y*4.)); }
   c=mix(c,vec3(.03,.075,.095),shade*.72);
-  { float cap=smoothstep(.72,1.02,hgt/max(storm,.01)+fn*.55-.05)*smoothstep(1.05,1.7,storm); fo=max(fo,cap*smoothstep(.36,.56,fine+.08)*near); }
+  { float cap=smoothstep(.72,1.02,hgt/max(storm,.01)+fn*.55-.05)*smoothstep(1.05,1.7,storm); fo=max(fo,cap*smoothstep(.5,.72,fine+.06)*.32*smoothstep(.86,.6,q)); }
   vec3 lit=vec3(.6,.72,.71)*(.62+.38*q); for(int i=0;i<${MAXL};i++){ vec4 l=L[i]; vec2 d=(w-l.xy); lit+=C[i].rgb*C[i].a*1.1/(1.+dot(d,d)/(l.z*l.z*1.4)); } c=mix(c,min(lit,vec3(1.)),clamp(fo,0.,1.)*.92);
   c=mix(vec3(.545,.66,.65),c,smoothstep(0.,26.,v)*.75+.25);   // the haze on the horizon
   c*=mix(1.,.8,smoothstep(.75,1.25,q)); c=mix(c,c*vec3(1.3,1.04,.86)+vec3(.05,.028,.0),warm);
