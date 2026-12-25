@@ -1,5 +1,5 @@
 diff --git a/coach/app/www/app.css b/coach/app/www/app.css
-index dda066a4..53829516 100644
+index dda066a4..6eb52bef 100644
 --- a/coach/app/www/app.css
 +++ b/coach/app/www/app.css
 @@ -3040,3 +3040,16 @@ html.tab-setup #screen h1:has(+.ask-why){margin-bottom:40px} /* clear of the hil
@@ -15,12 +15,12 @@ index dda066a4..53829516 100644
 +.ask-row button.link{padding-inline:0;margin:0;text-align:left}
 +.ask-row a.link{color:inherit;text-decoration:underline;padding:0;font-weight:600}
 +.ask-more{display:flex;justify-content:center;flex-wrap:wrap;gap:0 var(--s4)}
-+@media (min-height:701px) and (max-height:760px){html.tab-setup:not([data-big-type]) #screen h1:has(+.ask-why){font-size:28px}}
++@media (max-height:760px){html.tab-setup:not([data-big-type]) #screen h1:has(+.ask-why){font-size:28px}html:not([data-big-type]) .ask-row{padding:10px 0}}
 +@media (max-height:700px){html:not([data-big-type]) .ask-stack{gap:8px}html:not([data-big-type]) .ask-row:not(#x){padding:7px 0}}
 +@media (max-height:600px){html:not([data-big-type]) #screen .ask-why{font-size:15px;line-height:1.3}}
 +@media (max-height:600px){html.tab-setup:not([data-big-type]) #screen h1:has(+.ask-why){font-size:25px;min-height:0;margin-bottom:26px}html:not([data-big-type]) .ask-stack{gap:8px}html:not([data-big-type]) .ask-row{padding:7px 0;font-size:14px;line-height:1.28}html:not([data-big-type]) .ask-row b{font-size:15px;margin:0}html:not([data-big-type]) .ask-row span i+i{margin-top:0}html:not([data-big-type]) .ask-card{margin:var(--s2) 0 var(--s3)}} /* both answers in view on the smallest phone */
 diff --git a/coach/app/www/app.js b/coach/app/www/app.js
-index fc5c3e6c..e1f9cb6b 100644
+index fc5c3e6c..31657681 100644
 --- a/coach/app/www/app.js
 +++ b/coach/app/www/app.js
 @@ -1230,7 +1230,7 @@ function authForm(mode) {
@@ -56,10 +56,10 @@ index fc5c3e6c..e1f9cb6b 100644
 +    <p class="muted ask-why">To show your progress, we save what you log, with your account on our server.</p>
 +    <div class="card ask-card">
 +      <div class="ask-row">${ic("file", "sm")}<span><b>What we save</b><i>Meals, water, weight, waist, medicine, shots, side effects, strength sessions, goals, and the food likes and notes you save for Coach.</i><i>This includes what you import from ${OS.health}.</i></span></div>
-+      <div class="ask-row">${ic("shield", "sm")}<span><b>What it's for</b><i>To run the app for you. We also count totals, like how many people log each week. We never sell it.</i></span></div>
++      <div class="ask-row">${ic("shield", "sm")}<span><b>What it's for</b><i>To run the app for you. We also count totals, like how many people log each week. We never sell it.</i><i>You can stop any time in You, AI and privacy, and we delete it.</i></span></div>
 +    </div>
 +    <div class="ask-stack"><button type="button" class="big ask-btn" data-health="yes">Yes, keep my health data</button><button type="button" class="big ask-btn" data-health="no">Not now</button></div>
-+    <p class="small muted center ask-foot">You can stop any time in You, AI and privacy, and we delete it. <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
++    <p class="small muted center ask-foot"><a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
 +  screen.querySelector("[data-health=yes]").onclick = async () => { select(); await savePrefs({ healthYes: true }); if (old === true) { state.tab = "today"; render(); } else setup(); };
 +  screen.querySelector("[data-health=no]").onclick = () => { select(); healthNo(old); };
 +  scrollTo(0, 0);

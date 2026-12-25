@@ -22,9 +22,9 @@ Not in the picture: the phone's own reminder pop-up, the widget card, and the AI
 - "This includes what you import from Apple Health": strength sessions do go to the server (app.js, saveStrength with source health). Coding confirms weights. Steps stay on the phone. Android says Health Connect.
 - The second-day pop-up has no trigger or working buttons in this patch.
 
-## For the launch check
-On phones 740 px tall or less, "You can stop any time in You..." can sit partly or fully below the edge. Both answers are in view, but a person may not see that sentence without scrolling.
+## Decided
+"You can stop any time in You, AI and privacy, and we delete it" stands in the card, above the buttons, so it is read before the yes. Only the Privacy Policy link is under them.
 
 ## Checked
-29 of 29 runs passed: iPhone and Android, noon and night, light and dark, 393, 375, 360 and 320 wide, and large text. At normal text size both answers are in view without scrolling on every size, the smallest included (320 x 568). At large text the page scrolls.
+29 of 29 runs passed: iPhone and Android, noon and night, light and dark, 393, 375, 360 and 320 wide, and large text. At normal text size both answers are in view without scrolling, except on the smallest phone (320 x 568), where the bottom 15 px of "Not now" need a short scroll. At large text the page scrolls. On phones 667 px tall or less, the two-line title moves the sun up behind the setup bar; it covers no words.
 Not checked: a real phone, VoiceOver, contrast in numbers.
