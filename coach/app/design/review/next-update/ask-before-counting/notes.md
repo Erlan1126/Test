@@ -4,7 +4,8 @@ Pictures: iphone.png, small-android-large-text.png. Values and words: drawing.pa
 Its own short step, the last one in setup, after Reminders. One tap and the person is on Today. Not on the Reminders step: that one already has its own yes and no, and two questions on one screen get mixed up. Setup shows 5 bars instead of 4.
 ## Words
 Share how you use the app? / It shows us where people get stuck.
-What we count (iPhone and Android): Steps like opening the app, logging a meal or starting Pro, and app errors. PostHog counts the steps and Sentry gets the errors, only for us.
+What we count, iPhone: Steps like opening the app, logging a meal or starting Pro, app errors, and which App Store ad, if any, brought you here. / PostHog gets the steps, Sentry the app errors, and RevenueCat the ad.
+What we count, Android: Steps like opening the app, logging a meal or starting Pro, and app errors. / PostHog gets the steps and Sentry the app errors.
 What we never count: What you eat, weigh or take, or anything you write.
 No thanks | Yes, share
 Goodserving works the same either way. Change it any time in You, AI and privacy. Privacy Policy
@@ -15,8 +16,8 @@ Goodserving works the same either way. Change it any time in You, AI and privacy
 1. Off today means "not passed to PostHog", but our own server still saves every step (api/events). With a no, nothing may be sent or saved.
 2. The app counts before anyone could answer: welcome, sign-up, each setup step. Steps taken before the answer are not held and not sent later, even after a yes: a yes covers only what comes next.
 3. The switch is on unless turned off (shareStats !== false). It must be off until a yes. Same for crash reports (Sentry), which use the same switch.
-4. Apple's ad code (RevenueCat, AdServices) is NOT covered by this yes, so it must not run in a build with these words. Removing it is Alejandro's choice, still open. If it stays, the words must change first.
-   "Where did you hear about us" stays as it is and must be on the privacy page. Its answer goes to RevenueCat; Platform wants a line under it saying so. The counted step "source_picked" follows rule 2.
+4. Apple's ad code (RevenueCat, AdServices, iPhone only) starts only after a yes, never at app start as today. The launch check recommends removing it; if it is removed, take the ad words out too.
+   "Where did you hear about us" stays as it is and must be on the privacy page. Its answer goes to RevenueCat; Platform suggests a line under it saying so. The counted step "source_picked" follows rule 2.
 5. People who already turned the switch off are not asked. Everyone else is asked once, after an update, never on top of another pop-up. Nothing is counted while they haven't answered.
 6. Save the answer with the account's settings, so a new phone doesn't ask again.
 7. The "Share usage stats" row in You, AI and privacy and the privacy page should use the same words.
