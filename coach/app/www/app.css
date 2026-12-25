@@ -2678,3 +2678,6 @@ body.adults-only>*:not(#adults){visibility:hidden!important}
 #adults .hero{height:auto}
 #adults .cta{padding-top:var(--s5)}
 #adults .link{display:inline-flex;align-items:center;min-height:48px;padding:0 var(--s3);color:var(--ink);font-weight:600}
+/* sources under a "go gentle" line: smaller than the line itself, each link with a full tap area */
+.gentle-src{display:block;font-family:var(--font);font-size:var(--t-footnote);font-weight:400;line-height:1.4;color:var(--ink-2)}
+.gentle-src a.src{display:inline-block;padding:13px 4px;margin:0 -4px}

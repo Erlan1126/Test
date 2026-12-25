@@ -230,7 +230,7 @@ export function proWeek({ lastShotDay = null, schedule, today = localDay(), pill
   const lines = [];
   if (shotAt === 0) {
     lines.push({ when: `${names[days[0].dow]}, shot day`, what: "A protein-first breakfast before your shot" });
-    lines.push({ when: `${names[days[1].dow]} and ${names[days[2].dow]}`, what: "Gentle days: cool, easy foods in 15–20 g bites" });
+    lines.push({ when: `${names[days[1].dow]} and ${names[days[2].dow]}`, what: "Gentle days: cool, easy foods in small bites" });
   } else lines.push({ when: "Every day", what: "An AI coach that remembers what you like" });
   lines.push({ when: "Mon", what: "Your first Monday note from your AI coach" });
   return { days, lines };
@@ -323,11 +323,21 @@ export function toCSV(days, weights = []) {
 }
 
 /** Half-life in days by medicine (FDA labels: semaglutide ~1 week, tirzepatide ~5 days). */
-export const knownDrug = (medication = "") => /ozempic|wegovy|semaglutide|mounjaro|zepbound|tirzepatide/i.test(medication) && !/pill|rybelsus|oral/i.test(medication);
+export const knownDrug = (medication = "") => /ozempic|wegovy|semaglutide|mounjaro|zepbound|tirzepatide/i.test(medication) && !/pill|rybelsus|oral|compounded/i.test(medication); // compounded medicine has no label of its own, so no curve
 export function halfLife(medication = "") {
   if (/ozempic|wegovy|semaglutide/i.test(medication)) return 7;
   if (/mounjaro|zepbound|tirzepatide/i.test(medication)) return 5;
   return 6;
+}
+
+/** What each FDA label says about the half-life, and where to read it (DailyMed, section 12.3). null: no curve. */
+export function curveLabel(medication = "") {
+  if (!knownDrug(medication)) return null;
+  const at = (setid) => `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${setid}`;
+  if (/zepbound/i.test(medication)) return { name: "Zepbound", says: "about 5 to 6 days", note: " The curve uses 5.", url: at("487cd7e7-434c-4925-99fa-aa80b1cc776b") };
+  if (/mounjaro|tirzepatide/i.test(medication)) return { name: "Mounjaro", says: "about 5 days", url: at("d2d7da5d-ad07-4228-955f-cf7e355c8cc0") };
+  if (/wegovy/i.test(medication)) return { name: "Wegovy", says: "about 1 week", url: at("ee06186f-2aa3-4990-a760-757579d8f77b") };
+  return { name: "Ozempic", says: "about 1 week", url: at("adec4fd2-6858-4c99-91d4-531f5f2a2d79") };
 }
 
 /** The milligrams in a dose like "2.5 mg" or ".5 mg"; null for units, clicks or no number. */
@@ -900,9 +910,9 @@ export function focusFor({ isToday = true, shotDue = false, shotLogged = false, 
       return `${l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`} to be harder. Keep easy protein close.`; })(), null],
     [goal > 0 && protein < goal * 0.25 && hour >= 14 && mealsCount > 0, "low", `You're at ${Math.round(protein)} of ${goal} g. A shake or yogurt gets you 20 to 30 g fast.`, "meal"],
     [!mealsCount, "first", `Start with protein at your first meal, about ${perMeal} g.`, "meal"],
-    [strengthWeek === 0 && (weekday >= 4 || weekday === 0), "strength", "One short strength session this week protects muscle.", "strength"],
+    [strengthWeek === 0 && (weekday >= 4 || weekday === 0), "strength", "Fit in a short strength session this week. Two a week is the target.", "strength"],
     [goal > 0 && protein < goal, "left", `${Math.ceil(goal - protein)} g to go. Aim for about ${perMeal} g at your next meal.`, null],
-    [true, "done", "Protein goal reached. Water and an early night are your focus now.", null],
+    [true, "done", "Protein goal reached. Nice work today.", null],
   ];
   const hit = list.find(([on, key]) => on && !skip.includes(key));
   return { key: hit[1], text: hit[2], act: hit[3] };

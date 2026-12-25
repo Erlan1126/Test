@@ -3,7 +3,7 @@
 import { tagFood,
   esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, activityDay, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
-  BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
+  BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, curveLabel, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
   PORTIONS, portionOf, bigMeal, sourceLabel, chatCompact, chatHistory, loggedLine, reachesGoal, countFrom, rescaleMeal, pillReminderDays, shotWeekPlan, bookKey,
   trialReminderPlan,
 } from "./lib.js";
@@ -533,9 +533,9 @@ async function showPaywall(fromSetup, page = 1, why = "", { firstMeal = null } =
     const gw = state.prefs.goalWeight, med = state.me?.medication || "";
     const p1 = openSheet(`${anchor("check-circle")}<h1 class="center">Your plan is ready</h1>
       <div class="plan">
-        <div><b>${ic("target")}</b><p><strong>${goal} g of protein a day</strong>About ${proteinPerMeal(goal)} g a meal, a starting point that supports muscle</p></div>
+        <div><b>${ic("target")}</b><p><strong>${goal} g of protein a day</strong>About ${proteinPerMeal(goal)} g a meal, a starting point that supports muscle.${sourceLink(GLP1_SOURCE)}</p></div>
         <div><b>${ic(pill() ? "pill" : "syringe")}</b><p><strong>${pill() ? "Your daily pill" : "Your shot week"}</strong>${pill() ? (waitToEat(med) ? "With the 30-minute timer" : "A quick daily check-in") : "Site rotation and the days that tend to be harder"}</p></div>
-        <div><b>${ic("dumbbell")}</b><p><strong>Two strength sessions a week</strong>Tracked on Today</p></div>
+        <div><b>${ic("dumbbell")}</b><p><strong>Two strength sessions a week</strong>Tracked on Today.${sourceLink(STRENGTH_SOURCE)}</p></div>
         <div><b>${ic("chart")}</b><p><strong>${gw ? `A trend line to ${W(gw)} ${WU()}` : "Your weight trend"}</strong>Then a range to stay in</p></div>
       </div>`, "Not now");
     const b = document.createElement("button"); b.className = "big"; b.textContent = "Continue";
@@ -911,17 +911,17 @@ function keepPlan() {
   openSheet(`<h1>Your plan to hold steady</h1>
     <p class="muted">When people stop a GLP-1, hunger usually comes back and weight tends to follow: in one study, people regained about two-thirds of what they lost within a year of stopping. The habits below are the part you keep.</p>
     <div class="plan">
-      <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It keeps you full and helps keep muscle.</p></div>
+      <div><b>1</b><p><strong>Protein first, ${g} g a day</strong>About ${proteinPerMeal(g)} g at each meal. It helps keep muscle.</p></div>
       <div><b>2</b><p><strong>Strength twice a week</strong>Strength work helps you keep muscle as you lose weight.</p></div>
       <div><b>3</b><p><strong>Weigh in weekly${range ? `, and stay between ${W(range.low)} and ${W(range.high)} ${WU()}` : ""}</strong>If you drift above it, ${BRAND} shows it early, while it's small.</p></div>
-      <div><b>4</b><p><strong>Fiber, water, slow meals</strong>Stop at comfortable, not full. It's what the medicine taught you.</p></div>
+      <div><b>4</b><p><strong>Fiber, water, slow meals</strong>Stop at comfortable, not full.</p></div>
     </div>
     ${sourcesHtml([STOP_SOURCE, ...GLP1_SOURCE])}
     <p class="legal">Any change to your medicine is a decision for you and your doctor.</p>`, "Done");
 }
 function rangeSheet() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), r = keepRange(ws) || { low: "", high: "" };
-  const panel = openSheet(`<h1>Your steady range</h1><p class="muted">A few pounds of room is normal: water and salt move the scale day to day. Most people use about ${WU() === "kg" ? "1.5 kg" : "3 lb"} either side of their goal.</p>
+  const panel = openSheet(`<h1>Your steady range</h1><p class="muted">Pick the range that feels right to you. We start you at ${WU() === "kg" ? "about 1.4 kg" : "3 lb"} either side of your goal.</p>
     <div class="row"><div><label for="lo">Low (${WU()})</label><input id="lo" type="number" inputmode="decimal" step="any" value="${W(r.low)}"></div><div><label for="hi">High (${WU()})</label><input id="hi" type="number" inputmode="decimal" step="any" value="${W(r.high)}"></div></div>
     <button class="big" id="save">Save range</button>`);
   panel.querySelector("#save").onclick = async () => {
@@ -940,9 +940,12 @@ function howProtein(goal = state.me?.proteinGoal || 100) {
     <p class="legal">Source: Mozaffarian et al., Nutritional priorities to support GLP-1 therapy for obesity, joint advisory of ACLM, ASN, OMA and TOS, 2025. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/" target="_blank">Read it</a></p>`);
 }
 function howLevels() {
+  const med = state.me?.medication || "", l = curveLabel(med);
+  if (!l) return;
   openSheet(`<h1>How this curve works</h1>
-    <p>Each shot you log is drawn with the medicine's published half-life (about 7 days for semaglutide, about 5 days for tirzepatide), and the shots are added together. The dashed part is where it heads if you don't log another.</p>
-    <p class="muted">It's a shape to help you spot your rough days, not a blood test. It can't tell you your real level, and it's never a reason to change a dose. That's for your doctor.</p>`);
+    <p>Each shot you log is drawn with the half-life in the ${esc(l.name)} label: ${esc(l.says)}.${esc(l.note || "")} We assume the level rises over the first 2 to 3 days, and add the shots together. The dashed part is the next 7 days with no new shot logged.</p>
+    <p class="muted">It's an average shape, not your real level and not a blood test, and it's never a reason to change a dose. Ask your doctor about that.</p>
+    ${sourcesHtml([{ title: `${l.name} label, section 12.3`, publisher: "DailyMed, National Library of Medicine", url: l.url }])}`);
 }
 
 // ---------- sheet ----------
@@ -1079,7 +1082,7 @@ function welcome() {
     <h1>${BRAND} makes protein simple.</h1>
     <p class="muted">A calm AI meal coach for people taking <span class="nb">GLP-1</span> medicines. Protein, strength and your dose week, in one place.</p>
     <ul class="features">
-      <li>${ic("search")}<span><b>Free</b>Search foods, scan barcodes, and track your protein, dose, weight and strength</span></li>
+      <li>${ic("search")}<span><b>Free</b>Search packaged foods, scan barcodes, and track your protein, dose, weight and strength</span></li>
       <li>${ic("camera")}<span><b>With Pro</b>Photograph a meal for a protein estimate, and ask your AI coach what to eat</span></li>
     </ul>
     <div class="cta">
@@ -1551,6 +1554,17 @@ const cleanSources = (list) => (Array.isArray(list) ? list : []).filter((x) => x
 const GLP1_SOURCE = [{ title: "Nutritional priorities to support GLP-1 therapy for obesity", publisher: "ACLM, ASN, OMA and The Obesity Society, 2025", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC12304835/" }];
 /** The study behind "about two-thirds of what they lost" on the plan for reaching the goal. */
 const STOP_SOURCE = { title: "Weight regain and cardiometabolic effects after withdrawal of semaglutide: The STEP 1 trial extension", publisher: "Wilding et al., Diabetes, Obesity and Metabolism, 2022", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9542252/" };
+const MEDLINE = "MedlinePlus, National Library of Medicine";
+/** Small meals, bland foods, fluids and when to call: behind every "go gentle" line. */
+const NAUSEA_SOURCE = [{ title: "When you have nausea and vomiting", publisher: MEDLINE, url: "https://medlineplus.gov/ency/patientinstructions/000122.htm" }];
+/** Two adult strength days a week. */
+const STRENGTH_SOURCE = [{ title: "Adult activity: an overview", publisher: "CDC", url: "https://www.cdc.gov/physical-activity-basics/guidelines/adults.html" }];
+/** Under a "go gentle" line: MedlinePlus backs small meals, fluids and when to call; the advisory backs small protein meals. */
+const gentleSources = () => ` <span class="gentle-src">Sources: ${[[NAUSEA_SOURCE, "MedlinePlus"], [GLP1_SOURCE, "GLP-1 advisory"]].map(([l, t]) => sourceLink(l).trim().replace(">Source<", `>${t}<`)).join(", ")}</span>`;
+/** The label behind the shot curve, for this medicine. */
+const curveSource = (med) => { const l = curveLabel(med); return l ? [{ title: `${l.name} label`, publisher: "DailyMed, National Library of Medicine", url: l.url }] : []; };
+/** The empty stomach and the 30 minutes on the pill card. */
+const PILL_SOURCE = [{ title: "Semaglutide tablets", publisher: MEDLINE, url: "https://medlineplus.gov/druginfo/meds/a619057.html" }];
 /** One short "Source" link for a single line of advice on Today; the full list is in the meal's own sheet. */
 const sourceLink = (list) => cleanSources(list).slice(0, 1).map((x) => ` <a class="src" href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="Source: ${esc(x.title)}">Source</a>`).join("");
 const sourcesHtml = (list) => { const l = cleanSources(list); return l.length ? `<div class="sources"><b>${l.length === 1 ? "Source" : "Sources"}</b><ul>${l.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener"><u>${esc(x.title)}</u>${x.publisher ? `<span>${esc(x.publisher)}</span>` : ""}</a></li>`).join("")}</ul></div>` : ""; };
@@ -1899,7 +1913,7 @@ async function today(opts) {
     protein: t.protein_g, goal: g.protein, perMeal: proteinPerMeal(g.protein), mealsCount: meals.length, strengthWeek: strength, weekday: new Date().getDay(), hour: new Date().getHours(),
     skip: ["strength", ...(showList && !allDone ? [...(!steps[0].done ? ["first"] : []), ...(steps[1].id === "cl-shot" && !steps[1].done ? ["shot"] : [])] : [])] });
   const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Log strength"] };
-  const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}</p>${focus.act && focus.act !== "easy" ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
+  const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}${focus.key === "gentle" ? gentleSources() : ""}</p>${focus.act && focus.act !== "easy" ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
   const easyUnderFocus = focus?.act === "easy"; // item 31: Easy protein is shown once, right under the focus that names it
   const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
   // Monday note (spec 11 §1): right after the focus card, while unseen or kept. Never replaces the focus card.
@@ -1914,7 +1928,7 @@ async function today(opts) {
   if (swDay >= 2 && swDay <= 4 && isPro() && !state.coach) { await loadCoach(); if (gen !== state.gen) return; }
   const sw = swDay ? shotWeekPlan({ dayOfWeek: swDay, likes: state.coach?.likes, avoid: state.coach?.avoid }) : null;
   const swCard = !sw ? "" : isPro() ? `<section class="card shotplan" aria-labelledby="sw-h"><span class="eyebrow">Shot week</span>
-      <h3 id="sw-h" aria-level="2">${esc(sw.label)}</h3><p class="small">Small, simple meals, about ${sw.protein_g} g protein in all. Eat slowly and stop when you're full.</p>
+      <h3 id="sw-h" aria-level="2">${esc(sw.label)}</h3><p class="small">Small, simple meals, about ${sw.protein_g} g protein in all. Eat slowly and stop when you're full.${sourceLink(GLP1_SOURCE)}</p>
       <ul class="sw-ideas">${sw.ideas.map((f) => `<li><span>${esc(f.name)}</span><b>${f.protein_g} g</b></li>`).join("")}</ul>
       <button class="small" id="sw-ask">More meal ideas</button></section>`
     : `<section class="card shotplan locked" role="button" tabindex="0" data-see-pro="shotplan" aria-labelledby="sw-h"><span class="eyebrow">Shot week</span>
@@ -1924,7 +1938,7 @@ async function today(opts) {
   const phase = !plan ? null : gentle ? "gentle" : plan.phase === "gentle" ? "steady" : plan.phase;
   const planShown = isToday && phase && phase !== "steady" && !gentle && !(focus && ["shot", "gentle", "rough"].includes(focus.key));
   const planLine = planShown ? `<p class="plan-line" data-phase="${esc(phase)}">${ic(phase === "gentle" ? "drop" : "calendar")}<span><b>${esc(plan.label)}:</b> ${esc(plan.note)}${sourceLink(plan.sources)}</span></p>` : "";
-  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? (phase === "gentle" ? "<small>small 15–20 g bites</small>" : `<small>${Math.round(plan.max_protein_per_meal)} g a meal today</small>`) : "";
+  const perMealCap = pct < 1 && isToday && phase && phase !== "steady" && plan.phase === phase && plan.max_protein_per_meal ? (phase === "gentle" ? "<small>small bites</small>" : `<small>${Math.round(plan.max_protein_per_meal)} g a meal today</small>`) : "";
   // The ring animates from where it was on this day, so a new meal fills it in place. Motion rule: only a change of
   // 10% of the goal or more moves it; small taps (a sip, a string cheese) update quietly with haptics alone.
   const off = 100 - Math.min(100, pct * 100);
@@ -1936,7 +1950,7 @@ async function today(opts) {
   // Goal reached plays once a day, guarded against re-renders (spec 17 §5).
   const reached = isToday && pct >= 1 && lastRingDay === state.day && lastPct !== null && lastPct < 1 && state.goalDay !== state.day;
   if (reached) state.goalDay = state.day;
-  const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">One tap, no photo</span></div>
+  const easy = `<section class="card easy"><div class="weekhead"><b>Easy protein</b><span class="small muted">Two taps, no photo</span></div>
       <div class="scroller">${easyList.map((f, i) => `<button data-easy="${i}">${esc(f.name)}<b>${f.protein_g} g</b></button>`).join("")}</div></section>`;
   { let book = state.prefs.book || {}; const before = book;
     for (const m of meals) if (!String(m.id).startsWith("local-") && !goneMeals.has(String(m.id))) book = remember(book, m, { bump: false });
@@ -1987,7 +2001,7 @@ async function today(opts) {
   const moodCard = isToday ? `<section class="nu-check checkin" aria-labelledby="feel-l"><b id="feel-l" class="feel-label">${esc(feelLabel)}</b>
     <p class="sub">${BRAND} adjusts today's foods and goals to it.</p>
     <div class="seg" role="radiogroup" aria-labelledby="feel-l">${FEELINGS.map(([k, l]) => `<button role="radio" data-f="${k}" aria-checked="${feeling === k}">${l}</button>`).join("")}</div>
-    ${gentle ? `<div class="what">${ic("drop", "sm")}<div><b>Gentle day on. Today ${BRAND}:</b><ul><li>puts cool, easy foods first</li><li>moves fluids to the top</li><li>suggests small 15–20 g bites</li></ul></div></div>` : ""}</section>` : "";
+    ${gentle ? `<div class="what">${ic("drop", "sm")}<div><b>Gentle day on. Today ${BRAND}:</b><ul><li>puts cool, easy foods first</li><li>moves fluids to the top</li><li>suggests small bites</li></ul></div></div>` : ""}</section>` : "";
   // Item 9: after the first logged meal, one optional card at a time: where did you hear about Sately, then the widget.
   // Like every card, it never appears on the quiet re-render after a log (spec 17); one already on screen stays.
   const won = meals.length > 0 || !!hist?.days.some((d) => d.protein_g > 0);
@@ -2023,7 +2037,7 @@ async function today(opts) {
         <div class="mid"><b data-count="${Math.round(t.protein_g)}" data-from="${countStart}">${Math.round(t.protein_g)}</b><span>of ${g.protein} g${pct >= 1 ? "" : perMealCap || " protein"}</span></div>
       </div>
       ${planLine}
-      ${focus ? "" : `<p class="status">${esc(status)}</p>`}
+      ${focus ? "" : `<p class="status">${esc(status)}${/^Go gentle/.test(status) ? gentleSources() : ""}</p>`}
     </section>
     ${day1 ? `<button class="big nu-cta" id="logmeal">${ic("camera", "sm")}Log a meal</button>${checklist}` : ""}
     ${moodCard}
@@ -2128,7 +2142,7 @@ function pillCard(t) {
   const wait = waitToEat(state.me.medication);
   const at = state.prefs.pillAt && state.prefs.pillAt.day === state.day ? state.prefs.pillAt.t : null;
   return `<div class="card"><div class="weekhead"><b>${state.day === localDay() ? "Today's pill" : `Pill, ${esc(dayTitle(state.day))}`}</b>${t.shot ? `<span class="pill">${ic("check", "sm")}Logged</span>` : `<button class="small" id="pill">Took my pill</button>`}</div>
-    ${wait ? `<p class="small muted" id="pilltimer">${at ? "" : "Follow your prescription label. For oral semaglutide that usually means an empty stomach, a small sip of water, then 30 minutes before food, drinks or other pills."}</p>` : `<p class="small muted">Same time each day keeps it simple.</p>`}</div>`;
+    ${wait ? `<p class="small muted" id="pilltimer">${at ? "" : "Follow your prescription label. For oral semaglutide that usually means an empty stomach, a small sip of water, then at least 30 minutes before food, drinks or other pills."}</p><p class="small muted">${sourceLink(PILL_SOURCE)}</p>` : `<p class="small muted">Same time each day keeps it simple.</p>`}</div>`;
 }
 let pillTimer;
 function tickPillTimer() {
@@ -3108,7 +3122,7 @@ async function sendMeal(body, waitMsg) {
     panel.innerHTML = `<div class="grab"></div><h1>${esc(m.name)}</h1><p class="small muted">Saved to ${esc(dayTitle(state.day).toLowerCase() === "today" ? "today" : dayTitle(state.day))}.</p><p class="small muted">${body.image ? "AI estimates food and portions." : "AI estimate."}</p>
       ${rangeHtml}
       <div class="card"><div class="stats"><div>${ranged ? `<b><span class="range" id="m-range">${lo}–${hi}</span> g</b>` : `<b><span data-count="${Math.round(m.protein_g)}">${Math.round(m.protein_g)}</span> g</b>`}<span>Protein</span></div><div><b>${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b>${m.calories}</b><span>Calories</span></div></div>
-      ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
+      ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach${m.sources?.length ? "" : sourceLink(GLP1_SOURCE)}</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}${m.sources?.length ? "" : sourceLink(GLP1_SOURCE)}</p>` : ""}</div>
       ${m.tip ? `<p class="hint">${ic("info")}<span>${esc(m.tip)}</span></p>` : ""}${sourcesHtml(m.sources)}
       <div class="actions"><button class="big" id="done">Done</button><button class="ghost" id="pin">${ic(starred ? "star-fill" : "star", "sm")}${starred ? "Pinned" : "Pin to usuals"}</button></div>
       <p class="center"><button class="link" id="fix">Ate more or less? Change the amount</button></p>`;
@@ -3169,7 +3183,7 @@ function previewMeal(panel, m, body) {
     ${ranged ? `${confidenceWord(m, false) ? `<div class="range-row"><span class="pill neutral">${confidenceWord(m, false)}</span></div>` : ""}
       ${m.question ? `<div class="clarify"><p id="m-q">${esc(m.question)}</p><div class="chips" role="group" aria-labelledby="m-q">${[["less", "Smaller"], ["same", "About that"], ["more", "Bigger"]].map(([v, l]) => `<button type="button" class="chip" data-size="${v}" aria-pressed="false">${l}</button>`).join("")}</div></div>` : ""}` : ""}
     <div class="card"><div class="stats"><div>${ranged ? `<b><span class="range" id="m-range">${lo}–${hi}</span> g</b>` : `<b><span id="pv-p">${Math.round(m.protein_g)}</span> g</b>`}<span>Protein</span></div><div><b id="pv-f">${Math.round(m.fiber_g)} g</b><span>Fiber</span></div><div><b id="pv-c">${m.calories}</b><span>Calories</span></div></div>
-    ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}</p>` : ""}</div>
+    ${m.gentle === true ? `<p class="gentle ok">${ic("check", "sm")}Usually gentle on a GLP-1 stomach${m.sources?.length ? "" : sourceLink(GLP1_SOURCE)}</p>` : m.gentle === false ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(m.gentle_note || "This one may sit heavy. Eat slowly and stop at comfortable.")}${m.sources?.length ? "" : sourceLink(GLP1_SOURCE)}</p>` : ""}</div>
     ${m.tip ? `<p class="hint">${ic("info")}<span>${esc(m.tip)}</span></p>` : ""}${sourcesHtml(m.sources)}
     <div class="actions"><button class="big" id="pv-log">Log it</button><button class="ghost" id="pv-edit">${ic("type", "sm")}Change my words</button></div><button data-close>Don't log</button>`;
   if (ranged) panel.querySelectorAll("[data-size]").forEach((b) => (b.onclick = () => {
@@ -3496,7 +3510,7 @@ async function progress() {
         <button class="small" id="weigh">Weigh in</button></div>
         ${lineChart(weights.map((w) => ({ x: new Date(`${w.day}T12:00:00`).getTime(), y: W(w.lb) })), { goal: W(state.prefs.goalWeight) })}
         ${ws.toGo != null ? `<p class="small muted">${ws.toGo > 0 ? `${W(ws.toGo)} ${WU()} to your ${W(state.prefs.goalWeight)} ${WU()} goal.` : "You reached your goal weight."}</p>` : ""}
-        ${ws.regain && !keep ? `<p class="hint">${ic("info")}<span>Up a little from your low of ${W(ws.lowest)} ${WU()}. Common when doses change. Keep protein and strength steady, and tell your doctor if it keeps climbing.</span></p>` : ""}`
+        ${ws.regain && !keep ? `<p class="hint">${ic("info")}<span>Up a little from your low of ${W(ws.lowest)} ${WU()}. Tell your doctor if it keeps climbing.</span></p>` : ""}`
       : `<div class="weekhead"><b>Weight</b></div><div class="empty">${ic("scale")}Weigh in once a week. Your trend shows up here, smoothed so one day never worries you.</div><div class="center"><button class="small" id="weigh">Weigh in</button></div>`}
     </div>
     ${fewDays ? startCard : `<div class="card"><div class="weekhead"><b>Protein goal, last 4 weeks</b>${streak ? `<span class="pill">${streak}-day streak</span>` : `<span class="pill neutral">${hits28} of 28 days</span>`}</div>
@@ -3504,8 +3518,8 @@ async function progress() {
       <div class="stats"><div><b>${streak}</b><span>Current streak</span></div><div><b>${best}</b><span>Best streak</span></div><div><b>${goalDays}</b><span>Goal days</span></div></div>
     </div>`}
     ${showLevel ? `<div class="card"><div class="weekhead"><b>Your shot cycle</b><span class="small muted">${esc(state.me.medication || "")}</span></div>
-      ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, where the half-life is published."}</p>`}
-      <p class="small muted">A rough estimate from your logged shots and the medicine's published half-life. Not a blood test. <button class="link small" id="howlv">How this works</button></p>
+      ${levelChart(shots, state.me.medication) || `<p class="small muted">${knownDrug(state.me.medication) ? "Log a shot to see your curve." : "The curve is only drawn for Ozempic, Wegovy, Mounjaro and Zepbound, from the half-life on their labels."}</p>`}
+      <p class="small muted">A rough estimate from your logged shots and the medicine's half-life on its label. Not a blood test.${sourceLink(curveSource(state.me.medication))} <button class="link small" id="howlv">How this works</button></p>
       ${pattern.text ? `<p class="hint">${ic("info")}<span>${esc(pattern.text)}</span></p>` : `<p class="small muted">Log how you feel for 2 shot weeks and ${BRAND} shows which days tend to be harder.</p>`}</div>` : ""}
     ${shots.length && !pill() ? `<div class="card" id="recent-shots"><div class="weekhead"><b>Recent shots</b><span class="small muted">Tap one to fix it</span></div>
       <ul class="shot-list">${shots.slice(0, 5).map((x, i) => { const p = parseShot(x.label); return `<li><button type="button" class="shot-row" data-shot="${i}"${x.id == null ? " disabled" : ""}><span><b>${esc(shortDate(x.day))}</b><small>${esc([p.dose, p.site].filter(Boolean).join(" · ") || "No site or dose")}</small></span>${ic("chevron-right", "sm")}</button></li>`; }).join("")}</ul></div>` : ""}
@@ -3513,7 +3527,7 @@ async function progress() {
     ${keep ? `<div class="card"><div class="weekhead"><b>Holding steady</b><button class="link small" id="range">${range ? `${W(range.low)}–${W(range.high)} ${WU()}` : "Set range"}</button></div>
       ${ms ? `<p><b class="${ms.state === "in" ? "good" : "warn"}">${ms.state === "in" ? "In your range" : ms.state === "above" ? `${W(ms.over)} ${WU()} above your range` : "Below your range"}</b></p>
       <p class="small muted">In range on ${ms.inRange} of ${ms.of} weigh-in${ms.of === 1 ? "" : "s"} in the last 4 weeks.</p>
-      ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Small and early is the easy time to steer: protein first, two strength days, and tell your doctor if it keeps climbing.</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
+      ${ms.state === "above" ? `<p class="hint">${ic("info")}<span>Keep to your protein and strength plan, and tell your doctor if it keeps climbing.${sourceLink(GLP1_SOURCE)}</span></p>` : ""}` : `<p class="small muted">Weigh in weekly to see how often you stay in range.</p>`}
       <div class="actions"><button class="ghost" id="plan">My plan to hold steady</button></div></div>` : ""}
     ${myWeights().some((w) => w.ids.length) ? `<div class="card" id="weigh-ins"><div class="weekhead"><b>Weigh-ins</b><span class="small muted">Tap one to fix it</span></div>
       <ul class="shot-list">${myWeights().slice(-5).reverse().map((w) => `<li><button type="button" class="shot-row" data-wday="${esc(w.day)}"${w.ids.length ? "" : " disabled"}><span><b>${esc(shortDate(w.day))}</b><small>${esc(`${W(w.lb)} ${WU()}${w.waist != null ? ` · waist ${L(w.waist)} ${LU()}` : ""}`)}</small></span>${ic("chevron-right", "sm")}</button></li>`).join("")}</ul></div>` : ""}
@@ -4087,7 +4101,8 @@ function remindersSheet() {
       ${toggleRow("eve", "Night before", pr.reminders.eve, "7 PM the day before a dose is due")}
       ${toggleRow("after", "After a dose step-up", pr.reminders.after, "Gentle-food nudges on days 2 and 3, for 4 weeks")}
       ${toggleRow("month", "4 weeks on a new dose", pr.reminders.month, "A nudge to check in with your doctor")}</div>
-      <p class="hint">${ic("info")}<span>${BRAND} never changes or suggests a dose. It only follows the one you log.</span></p>`}`, "Close", { bar: true });
+      <p class="hint">${ic("info")}<span>${BRAND} never changes or suggests a dose. It only follows the one you log.</span></p>
+      <p class="hint">${ic("drop")}<span>The gentle-food nudges suggest small meals, protein and fluids.${gentleSources()}</span></p>`}`, "Close", { bar: true });
   panel.querySelectorAll("[data-rem]").forEach((c) => (c.onchange = async () => {
     select();
     await savePrefs({ reminders: { ...state.prefs.reminders, [c.dataset.rem]: c.checked } });
@@ -4108,6 +4123,7 @@ function stepUpSheet(up) {
       ${row("after", "Days 2 and 3 after", "A gentle-food and fluids nudge at noon, for 4 weeks")}
       ${row("month", "In 4 weeks", "“Talk to your doctor before any next step-up.”")}</div>
     <p class="hint">${ic("info")}<span>${BRAND} never changes or suggests a dose. It only follows the one you log.</span></p>
+    <p class="hint">${ic("drop")}<span>The gentle-food nudges suggest small meals, protein and fluids.${gentleSources()}</span></p>
     <div class="actions"><button class="big" id="su-save">Save reminders</button></div>`, "Not now");
   savePrefs({ stepSeen: up.key });
   panel.querySelector("#su-save").onclick = guard(async () => {
