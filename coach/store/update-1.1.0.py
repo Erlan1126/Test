@@ -32,6 +32,7 @@ AGE_OPTIONAL = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "kore
 
 
 OLD_NAME = "Sately"
+OLD_PRICES, NEW_PRICES = {"monthly": "9.99", "yearly": "49.99"}, {"monthly": "12.99", "yearly": "79.99"}
 
 
 def old_named(call, group):
@@ -66,6 +67,59 @@ def old_review_info(call, listing):
         if (a.get("reviewNote") or "").strip() != note.strip() or not done:
             out.append((x["id"], name, note))
     return out
+
+
+def with_prices(call, listing):
+    """The listing with the notes that match Apple's US prices today, and what is wrong with those prices (or None).
+
+    The notes say the new prices start at release. If they are changed before the review, those words are not true any more."""
+    today, now = time.strftime("%Y-%m-%d"), {}
+    for x in call("GET", f"/v1/subscriptionGroups/{listing['subscriptionGroupId']}/subscriptions?limit=50")["data"]:
+        name = "monthly" if x["id"] == listing["subscriptionId"] else "yearly" if x["attributes"].get("productId") == listing["yearly"]["productId"] else None
+        if name:
+            r = call("GET", f"/v1/subscriptions/{x['id']}/prices?filter[territory]=USA&include=subscriptionPricePoint&limit=50")
+            points = {i["id"]: i["attributes"]["customerPrice"] for i in r.get("included", []) if i["type"] == "subscriptionPricePoints"}
+            live = [y for y in r["data"] if (y["attributes"].get("startDate") or "") <= today and y["attributes"].get("planType") in (None, "UPFRONT")]
+            if live:
+                y = max(live, key=lambda y: y["attributes"].get("startDate") or "")
+                now[name] = f"{float(points[y['relationships']['subscriptionPricePoint']['data']['id']]):.2f}"
+    print("US prices on Apple's side today:", now)
+    if now == OLD_PRICES:
+        return listing, None
+    if now != NEW_PRICES:
+        return listing, f"US prices are {now}: the notes fit only {OLD_PRICES} or {NEW_PRICES}"
+
+    def swap(v):
+        if isinstance(v, dict):
+            return {k: swap(x) for k, x in v.items()}
+        for old, new in listing["whenNewPricesAreLive"] if isinstance(v, str) else ():
+            v = v.replace(old, new)
+        return v
+    return {k: v if k == "whenNewPricesAreLive" else swap(v) for k, v in listing.items()}, None
+
+
+def plans_to_send(call, listing):
+    """The group and the two plans that Apple has not approved yet: {name: ids of its open versions}."""
+    group, out = listing["subscriptionGroupId"], {}
+    places = {"the subscription group": f"/v1/subscriptionGroups/{group}/versions?limit=50"}
+    for x in call("GET", f"/v1/subscriptionGroups/{group}/subscriptions?limit=50")["data"]:
+        if x["id"] == listing["subscriptionId"]:
+            places["Pro Monthly"] = f"/v1/subscriptions/{x['id']}/versions?limit=50"
+        elif x["attributes"].get("productId") == listing["yearly"]["productId"]:
+            places["Pro Yearly"] = f"/v1/subscriptions/{x['id']}/versions?limit=50"
+    for name in ("the subscription group", "Pro Monthly", "Pro Yearly"):
+        vs = call("GET", places[name])["data"] if name in places else []
+        still = {v["id"] for v in vs if v["attributes"]["state"] not in ("APPROVED", "REPLACED_WITH_NEW_VERSION")}
+        if still or not vs:
+            out[name] = still
+    return out
+
+
+def sent_ids(call, rs):
+    """Ids of the app version, plans and group inside one review submission, and its items."""
+    items = call("GET", f"/v1/reviewSubmissions/{rs['id']}/items?include=appStoreVersion,subscriptionVersion,subscriptionGroupVersion&limit=50")["data"]
+    items = [i for i in items if i.get("attributes", {}).get("state") != "REMOVED"]
+    return {(v.get("data") or {}).get("id") for i in items for v in i.get("relationships", {}).values()} - {None}, items
 
 
 def state_of(v):
@@ -106,6 +160,12 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None, put_
         missing.append(f"build {BUILD} is not ready to use")
         if mode != "check":
             sys.exit(f"STOPPED, nothing changed: build {BUILD} is not ready to use")
+
+    listing, wrong_price = with_prices(call, listing)
+    if wrong_price:
+        missing.append(wrong_price)
+        if mode != "check":
+            sys.exit("STOPPED, nothing changed: " + wrong_price)
 
     if mode == "fill" and redo:
         ver = call("PATCH", f"/v1/appStoreVersions/{redo['id']}", {"data": {"type": "appStoreVersions", "id": redo["id"],
@@ -201,6 +261,9 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None, put_
     if ok != want:
         missing.append(f"pictures: {len(ok)} finished on the page, {len(want)} wanted")
     if info:
+        il = next((l for l in call("GET", f"/v1/appInfos/{info['id']}/appInfoLocalizations")["data"] if l["attributes"]["locale"] == listing["locale"]), None)
+        ia = il["attributes"] if il else {}
+        missing += [f"app {k}: Apple has '{ia.get(k)}'" for k in ("name", "subtitle", "privacyPolicyUrl") if ia.get(k) != listing[k]]
         age = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration")["data"]["attributes"]
         blank = [k for k, v in age.items() if v is None and k not in AGE_OPTIONAL]
         if blank:
@@ -209,6 +272,16 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None, put_
     missing += [f"old name in a subscription text: {new}" for _, _, new in old_named(call, listing["subscriptionGroupId"])]
     missing += [f"old reviewer note or picture on {name}" for _, name, _ in old_review_info(call, listing)]
 
+    # Apple wants a first subscription and its group in the same submission as the app version. Its API guide says to do
+    # that on the website, so this never adds a plan: it refuses until the group and both plans are in the submission.
+    plans = plans_to_send(call, listing)
+    subs = call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES")["data"] or []
+    lacks = lambda ids: [n for n, versions in plans.items() if not versions & ids]
+    rs = min(subs, key=lambda x: len(lacks(sent_ids(call, x)[0])), default=None)
+    out = lacks(sent_ids(call, rs)[0] if rs else set())
+    if out:
+        missing.append(f"in the review submission: {', '.join(out)}. Add on the website: version page > In-App Purchases and Subscriptions, then Add for Review")
+
     if mode == "submit":
         if missing:
             sys.exit("NOT SENT, still missing: " + "; ".join(missing))
@@ -216,17 +289,19 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None, put_
         if not ask_again or not ask_again():
             sys.exit("NOT SENT: the reviewer account's AI answer could not be cleared (is the new server live?)")
         print("OK   reviewer account will be asked about AI")
-        rs = (call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW,UNRESOLVED_ISSUES")["data"] or [None])[0]
         rs = rs or call("POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
                         "relationships": {"app": {"data": {"type": "apps", "id": APP}}}}})["data"]
-        items = call("GET", f"/v1/reviewSubmissions/{rs['id']}/items")["data"]
+        ids, items = sent_ids(call, rs)
         for it in items:  # sent again after a rejection: say it is fixed, never remove anything
             if it.get("attributes", {}).get("state") == "REJECTED":
                 call("PATCH", f"/v1/reviewSubmissionItems/{it['id']}", {"data": {"type": "reviewSubmissionItems", "id": it["id"], "attributes": {"resolved": True}}})
-        if not items:
+        if VER not in ids:
             call("POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
                  "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": rs["id"]}},
                  "appStoreVersion": {"data": {"type": "appStoreVersions", "id": VER}}}}})
+        ids, _ = sent_ids(call, rs)  # read again: the last look before it goes
+        if VER not in ids or lacks(ids):
+            sys.exit("NOT SENT: Apple's submission does not hold the app version" + "".join(" and " + n for n in lacks(ids)))
         call("PATCH", f"/v1/reviewSubmissions/{rs['id']}", {"data": {"type": "reviewSubmissions", "id": rs["id"], "attributes": {"submitted": True}}})
         print("SENT to App Review:", VERSION, "build", BUILD)
     return missing

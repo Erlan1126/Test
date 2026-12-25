@@ -5,13 +5,21 @@ sp = importlib.util.spec_from_file_location("u", os.path.join(S, "update-1.1.0.p
 L = json.load(open(os.path.join(S, "listing-1.1.0.json")))
 
 
+def item(kind, state, vid): return {"id": "i-" + vid, "attributes": {"state": state}, "relationships": {kind: {"data": {"id": vid}}, "x": {"links": {}}}}
+
+
+PLANS = [("subscriptionGroupVersion", "vg"), ("subscriptionVersion", "v6845858798"), ("subscriptionVersion", "vy")]
+APP_ITEM = item("appStoreVersion", "REJECTED", "v0")
+
+
 class Fake:
     def __init__(s, first="READY_FOR_DISTRIBUTION", second=None, demo=True, build="VALID"):
         s.v = [{"id": "v0", "attributes": {"versionString": "1.0", "appVersionState": first}}]
-        s.items, s.vid = [], "v1"
         s.demo, s.build, s.writes, s.loc, s.shots, s.attached, s.notes = demo, build, [], {"locale": "en-US"}, [], None, "old"
         s.age = {"socialMedia": None, "sharedLocation": None, "gambling": False, "kidsAgeBand": None}
         s.info = {"6845858798": {"productId": "m", "reviewNote": "old"}, "y": {"productId": "sately_pro_yearly", "reviewNote": "old"}}; s.pics, s.refuse = {}, False
+        s.il, s.prices, s.plan_state = {"locale": "en-US", "name": "Sately: GLP-1 AI Meal Coach"}, {"6845858798": "9.99", "y": "49.99"}, "READY_FOR_REVIEW"
+        s.items = [item(k, "READY_FOR_REVIEW", v) for k, v in PLANS]
         s.subs = {"g": {"name": "Sately Pro", "customAppName": None}, "6845858798": {"name": "Pro Monthly", "description": "All AI features in Sately."}, "y": {"name": "Sately Pro (yearly)", "description": "All AI features."}}
         if second: s.v.append({"id": "v1", "attributes": {"versionString": "1.1.0", "appVersionState": second}})
 
@@ -23,6 +31,11 @@ class Fake:
         if m == "DELETE" and p.startswith("/v1/appScreenshots/"): s.shots = [x for x in s.shots if x["id"] != p[len("/v1/appScreenshots/"):]]; return {}
         if p == "/v1/subscriptionGroups/22690455/subscriptions": return d([{"id": k, "attributes": dict(v)} for k, v in s.info.items()])
         if p == "/v1/subscriptionGroups/22690455/subscriptionGroupLocalizations": return d([{"id": "g", "attributes": s.subs["g"]}])
+        if p.endswith("/versions"): k = p.split("/")[3]; return d([{"id": "v" + ("g" if k == "22690455" else k), "attributes": {"state": s.plan_state}}])
+        if p.endswith("/prices"):
+            assert "filter[territory]=USA" in path; k = p.split("/")[3]
+            row = lambda pid, start: {"attributes": {"startDate": start, "planType": "UPFRONT"}, "relationships": {"subscriptionPricePoint": {"data": {"id": pid}}}}
+            return {"data": [row("now", None), row("later", "2099-01-01")], "included": [{"type": "subscriptionPricePoints", "id": i, "attributes": {"customerPrice": v}} for i, v in (("now", s.prices[k]), ("later", "1.0"))]}
         if p.endswith("/appStoreReviewScreenshot"): return d(s.pics.get(p.split("/")[3]))
         if p.startswith("/v1/subscriptions/") and m == "PATCH": s.info[p.split("/")[3]].update(at); return d({})
         if p.startswith("/v1/subscriptions/"): k = p.split("/")[3]; return d([{"id": k, "attributes": s.subs[k]}])
@@ -39,7 +52,8 @@ class Fake:
         if p == "/v1/appStoreVersionLocalizations/l" and "whatsNew" in at and len(s.v) == 1: raise AssertionError("Apple refuses What's New on a first version")
         if p == "/v1/appStoreVersionLocalizations/l": s.loc.update(at); return d({})
         if p.endswith("/appInfos"): return d([{"id": "i", "attributes": {"state": "PREPARE_FOR_SUBMISSION"}}])
-        if p.endswith("/appInfoLocalizations"): return d([{"id": "il", "attributes": {"locale": "en-US"}}])
+        if p.endswith("/appInfoLocalizations"): return d([{"id": "il", "attributes": s.il}])
+        if p == "/v1/appInfoLocalizations/il": s.il.update(at); return d({})
         if p.endswith("/relationships/build"): s.attached = body["data"]["id"]; return {}
         if p.endswith(("v1/build", "v0/build")): return d(s.attached and {"id": s.attached})
         if p.endswith("/ageRatingDeclaration"): return d({"id": "ar", "attributes": dict(s.age)})
@@ -51,7 +65,8 @@ class Fake:
             return d({"id": "r", "attributes": {"demoAccountRequired": s.demo, "demoAccountName": "n", "demoAccountPassword": "p" if s.demo else None, "notes": s.notes}})
         if p == "/v1/reviewSubmissions" and m == "GET": return d([{"id": "old"}] if s.items and "UNRESOLVED_ISSUES" in path else [])
         if p == "/v1/reviewSubmissions": return d({"id": "rs"})
-        if p.endswith("/items"): return d(s.items)
+        if p.endswith("/items"): assert "include=" in path; return d(s.items)
+        if p == "/v1/reviewSubmissionItems": s.items.append(item("appStoreVersion", "READY_FOR_REVIEW", body["data"]["relationships"]["appStoreVersion"]["data"]["id"])); return d({})
         return d({})
 
     def put(s, call, sid, path):
@@ -79,6 +94,7 @@ f = Fake(); m = go(f, "fill"); assert m == [], m
 assert not sent(f) and len(f.shots) == 6 and f.age["sharedLocation"] is False
 new = next(a for me, p, a in f.writes if p == "/v1/appStoreVersions"); assert new["releaseType"] == "MANUAL"
 for me, p, a in f.writes:
+    assert f.il["name"] == L["name"] and f.il["privacyPolicyUrl"] == L["privacyPolicyUrl"]
     assert not any(w in p.lower() for w in ("price", "offer", "availab", "review-account")), p
     if "ubscription" in p: assert me == "PATCH" and ("Localizations/" in p and set(a) <= {"name", "description"} or set(a) == {"reviewNote"}), (me, p, a)
     assert not any("password" in k.lower() for k in (a or {})), p
@@ -94,7 +110,7 @@ for old in ("2612230116", "2612140204", "2612240908", ""):
     u.BUILD = old; f = Fake(first="REJECTED"); r = go(f, "fill"); assert "build" in r and not f.writes, r
 u.BUILD = "2612990000"
 # 1.0 was rejected and never released (Dec 23 2026): the same page and the same submission are used again.
-f = Fake(first="REJECTED"); f.items = [{"id": "app", "attributes": {"state": "REJECTED"}}, {"id": "pro", "attributes": {"state": "READY_FOR_REVIEW"}}]
+f = Fake(first="REJECTED"); f.items = [APP_ITEM] + f.items
 go(f, "check"); assert not f.writes
 r = go(f, "submit"); assert "NOT SENT" in r or "STOPPED" in r or isinstance(r, list); assert not sent(f), r
 m = go(f, "fill"); assert m == [], m
@@ -103,7 +119,7 @@ assert go(f, "fill") == []  # running it twice is safe
 r = go(f, "submit", asks=False); assert "NOT SENT" in r and not sent(f), r  # the reviewer must meet the AI question
 assert go(f, "submit") == [] and sent(f)
 w = [(m, p, a) for m, p, a in f.writes if "eviewSubmission" in p]
-assert w == [("PATCH", "/v1/reviewSubmissionItems/app", {"resolved": True}), ("PATCH", "/v1/reviewSubmissions/old", {"submitted": True})], w
+assert w == [("PATCH", "/v1/reviewSubmissionItems/i-v0", {"resolved": True}), ("PATCH", "/v1/reviewSubmissions/old", {"submitted": True})], w
 assert not any(m == "DELETE" and "eviewSubmission" in p for m, p, _ in f.writes)
 # The reviewer reads the current notes and sees the current Pro page beside both plans.
 assert f.info["6845858798"]["reviewNote"] == L["subscriptionReviewNote"] and f.info["y"]["reviewNote"] == L["yearly"]["reviewNote"] and len(f.pics) == 2
@@ -113,4 +129,29 @@ assert len(f.shots) == 6 and f.notes == L["reviewNotesDemo"] and f.attached and 
 assert sum("old name" in x for x in m) == 3 and sum("reviewer note" in x for x in m) == 2 and len(m) == 5, m
 assert "NOT SENT" in go(f, "submit") and not sent(f)
 f = Fake(first="REJECTED"); f.refuse = "picture"; f.subs = {k: {"name": "x"} for k in f.subs}; m = go(f, "fill"); assert sum("picture" in x for x in m) == 2, m
+# The old app name on Apple's side is never missed.
+f = Fake(first="REJECTED"); f.items.append(APP_ITEM); assert go(f, "fill") == []; f.il["name"] = "Sately: GLP-1 AI Meal Coach"
+assert "app name" in go(f, "submit") and not sent(f)
+# A first subscription goes in the same submission as the app: with the group or a plan left out, or a new empty
+# submission (after cancelling the rejected one), nothing is sent and nothing on Apple's side is changed.
+for gone in ("vg", "v6845858798", "vy", "all", "removed"):
+    f = Fake(first="REJECTED"); f.items.append(APP_ITEM); assert go(f, "fill") == []; f.writes = []
+    if gone == "removed": f.items[0] = item("subscriptionGroupVersion", "REMOVED", "vg")
+    else: f.items = [] if gone == "all" else [i for i in f.items if i["id"] != "i-" + gone]
+    r = go(f, "submit"); assert "NOT SENT" in r and "in the review submission" in r and not f.writes, (gone, r)
+    assert any("Add on the website" in x for x in go(f, "check"))
+# Plans added again on the website, app version not yet: the script adds only the version, then sends all four.
+f = Fake(first="REJECTED"); assert go(f, "fill") == []; f.writes = []; assert go(f, "submit") == [] and sent(f)
+assert [p for _, p, _ in f.writes] == ["/v1/reviewSubmissionItems", "/v1/reviewSubmissions/old"] and len(f.items) == 4, f.writes
+# Once Apple has approved the plans, an update goes alone.
+f = Fake(); f.plan_state, f.items = "APPROVED", []; assert go(f, "fill") == [] and go(f, "submit") == [] and sent(f)
+# The notes follow Apple's real US prices, and a mix of old and new prices stops everything.
+f = Fake(first="REJECTED"); f.items.append(APP_ITEM); assert go(f, "fill") == []
+assert "$9.99 before that" in f.info["6845858798"]["reviewNote"] and "Our US prices change to" in f.notes
+f.prices = {"6845858798": "12.99", "y": "79.99"}; assert "NOT SENT" in go(f, "submit") and not sent(f)  # the old notes would be wrong
+assert go(f, "fill") == []
+for n in (f.notes, f.info["6845858798"]["reviewNote"], f.info["y"]["reviewNote"]):
+    assert "9.99 before that" not in n and "change to" not in n and "earlier prices" not in n and ("$12.99" in n or "$79.99" in n), n
+assert len(f.notes) <= 4000 and go(f, "submit") == [] and sent(f)
+f = Fake(first="REJECTED"); f.prices["y"] = "79.99"; r = go(f, "fill"); assert "US prices are" in r and not f.writes, r
 print("ok")
