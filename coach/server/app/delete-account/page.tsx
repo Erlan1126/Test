@@ -29,8 +29,8 @@ export default function DeleteAccount() {
       <ul>
         <li>Encrypted backups: up to 35 days.</li>
         <li>Photos and words sent to our AI provider, Anthropic: 30 days, or up to 2 years if its safety systems flag them, or longer if the law requires it.</li>
-        <li>Usage counts already passed to PostHog stay there under a random ID, without your name, email or anything you logged. Ask us and we remove those too.</li>
-        <li>Purchase records at Apple, Google and RevenueCat, under a random ID on our side.</li>
+        <li>Usage counts at PostHog and your customer record at RevenueCat, both under a random ID: up to 30 days, until we have them deleted.</li>
+        <li>Purchase records at Apple and Google, which they keep under their own rules.</li>
       </ul>
       <h2>Cancel your subscription separately</h2>
       <p>Deleting your account doesn&apos;t cancel a {BRAND} Pro subscription. On iPhone: Settings, your name, Subscriptions. On Android: Google Play, your profile, Payments and subscriptions.</p>

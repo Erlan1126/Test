@@ -1,7 +1,7 @@
 // Product funnels in PostHog, fed only from /api/events: the same named steps we already keep (setup steps,
 // first meal, paywall view, purchase, opens), with their small allowlisted props. No PostHog code runs in the
 // app, so nothing else can leave: no screens, no taps, no meal or health content, no device ids, no IP.
-// Off unless env POSTHOG_KEY is set; for a person who turned off "Share usage stats", /api/events drops the steps before this.
+// Off unless env POSTHOG_KEY is set; /api/events drops the steps before this unless the person turned on "Share usage stats".
 export const POSTHOG_TIMEOUT_MS = 2000;
 type Ev = { name: string; props?: Record<string, string | number | boolean> | null };
 
