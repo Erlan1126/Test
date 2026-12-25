@@ -1,5 +1,27 @@
 # Sately releases (TestFlight)
 
+## Goodserving 1.1.0 final (Dec 24 2026), iPhone build 2612250013 and Android build 515537
+Lessons applied: L49, L82, L83, L86, L87, L88
+Cost: about $0.52 (iPhone 3.8 min x $0.095 = $0.36, Android 3.5 min x $0.045 = $0.16, list price), glp-coach-ios and sately-android, fc43659a, 2026-12-24
+- Coach shows help first when a message sounds urgent, on every plan and with AI on or off, in English and Spanish.
+- After "Don't allow", Coach says how to reach a person. Its first screen no longer names the AI company; the permission question, You and the privacy page still do.
+- After a log out, nothing of the last person reaches the next one on the same phone.
+- "Share my week" shows the weight change as a number, and You counts days from the first logged day.
+- Android: a day with some protein no longer has the colour of a day that reached the goal.
+- iPhone on TestFlight, Android on Google Play internal testing only (published Dec 24, 7:26 PM ET). Nothing sent to App Review or to Google's review.
+
+## Goodserving 1.1.0 (Dec 24 2026), build 2612240908, TestFlight test build
+Lessons applied: L49, L76, L77, L78, L79, L80, L81, L82
+Cost: about $0.47 (5.0 min x $0.095, list price), glp-coach-ios, 75fdca89, 2026-12-24
+- New name and look: Goodserving, the seven sun rays icon, the new name logo and goodserving.app links. Accounts, meals and Pro stay as they are.
+- Before anything goes to the AI, the app shows exactly what is sent and to whom, and asks. You can take the yes back in You.
+- Coach shows sources with links under its health advice.
+- Log a shot for any of the last seven days. The first one says "Log your last shot".
+- Welcome says what is free and what comes with Pro.
+- Progress is shorter: the shot cycle moved up, Milestones show the newest and the next one, and the day table folds away.
+- Dragging the Coach chat puts the keyboard away every time.
+- Uses the server update that went live Dec 23, 9:47 PM ET. Not sent to App Review.
+
 ## Sately 1.1.0 for Android (Dec 23 2026), build 512934, Google Play internal testing only
 Lessons applied: L49, L59, L68, L74, L75
 Cost: about $0.15 (3.4 min x $0.045, list price), sately-android, 72a77d32, 2026-12-23

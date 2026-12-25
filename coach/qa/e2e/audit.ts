@@ -77,6 +77,20 @@ export async function layoutIssues(page: Page): Promise<Issue[]> {
         window.scrollTo(0, 0);
       }
     }
+    // 8. A word broken in the middle: its box is squeezed ("Shot day" stood one letter per line on Dec 23, and no rule saw it).
+    // Not visible(): the squeezed box can be 0 px wide while its letters still show.
+    const shown = (el: Element) => { const s = getComputedStyle(el); return el.getBoundingClientRect().height > 0 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !el.closest("[hidden],[inert]"); };
+    const forReaders = (el: Element | null) => { for (; el && el !== root; el = el.parentElement) if ((el as HTMLElement).offsetWidth === 1 && getComputedStyle(el).position === "absolute") return true; return false; };
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !shown(el) || el.closest("script,style,textarea,select,.sr-only,[aria-hidden=true]") || forReaders(el)) continue;
+      for (const m of n.textContent!.matchAll(/[\p{L}\p{N}']{2,24}/gu)) {
+        const at = (i: number) => { const g = document.createRange(); g.setStart(n!, m.index! + i); g.setEnd(n!, m.index! + i + 1); return g.getBoundingClientRect(); };
+        const a = at(0), b = at(m[0].length - 1);
+        if (a.height && b.height && b.top > a.top + a.height * 0.6) out.push({ rule: "squeezed-text", detail: `the word "${m[0]}" in "${name(el)}" breaks over two lines (${Math.round(el.getBoundingClientRect().width)}px wide)` });
+      }
+    }
     // De-duplicate.
     const seen = new Set<string>();
     return out.filter((i) => { const k = i.rule + i.detail; if (seen.has(k)) return false; seen.add(k); return true; });

@@ -14,6 +14,12 @@ const stop = () => procs.forEach((p) => p.kill("SIGTERM"));
 process.on("SIGINT", () => { stop(); process.exit(130); });
 
 let code = 1;
+// A server left over from another folder or branch would be tested in place of this one, and everything could look green
+// (it happened on Dec 24 2026: L88). So the gate starts only on free ports.
+for (const [name, port] of [["stand-ins", PORTS.stub], ["server", PORTS.server], ["app", PORTS.app ?? 5173]]) {
+  const busy = await fetch(`http://127.0.0.1:${port}/`).then(() => true, (e) => e.cause?.code !== "ECONNREFUSED");
+  if (busy) { console.error(`GATE NOT RUN: something already answers on port ${port} (${name}). Stop it first, or the wrong code gets tested.`); process.exit(1); }
+}
 try {
   start(["harness/stubs.mjs"]);
   start(["harness/server.mjs"]);

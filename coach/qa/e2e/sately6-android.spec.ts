@@ -119,6 +119,29 @@ for (const colorScheme of ["dark", "light"] as const) test.describe(`Samsung siz
   });
 });
 
+// QA Dec 24 (L83): Android paints see-through fills solid. "Some protein" (42% of the accent) came out as the goal's own colour.
+for (const colorScheme of ["dark", "light"] as const) test.describe(`Progress colours, ${colorScheme}`, () => {
+  test.use({ qa: { platform: "android" }, viewport: { width: 360, height: 780 }, colorScheme, reducedMotion: "reduce" });
+  test("a day with some protein never looks like a day that reached the goal, and stays a solid fill", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
+    for (const [n, protein_g] of [[1, 190], [2, 30], [3, 190], [4, 40]]) {
+      const day = new Date(Date.now() - n * 864e5).toLocaleDateString("en-CA");
+      const r = await fetch(`${SERVER}/api/meals`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ day, quick: { name: "Chicken", protein_g, fiber_g: 0, calories: 400 } }) });
+      expect(r.ok).toBe(true);
+    }
+    await page.reload(); await tab(page, "progress").click();
+    await expect(page.locator(".grid28 .some").first()).toBeAttached();
+    await page.waitForTimeout(300); // the Android repaint runs on the next frame
+    const rgba = async (sel: string) => (await page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor)).match(/^rgba?\(([^)]+)\)$/)![1].split(",").map(Number);
+    for (const [some, goal] of [[".grid28 .some", ".grid28 .hit"], [".grid28-key i.some", ".grid28-key i.hit"], [".bars div:not(.hit)", ".bars div.hit"]]) {
+      const a = await rgba(some), b = await rgba(goal);
+      expect.soft(a[3] ?? 1, `${some} is solid, so the web view keeps no stale copies`).toBe(1);
+      expect.soft(Math.max(...a.slice(0, 3).map((v, i) => Math.abs(v - b[i]))), `${some} is clearly not the goal colour`).toBeGreaterThan(60);
+    }
+  });
+});
+
 // Dec 23 hunt: a small pop-up covers the tab bar fully, whatever the phone leaves free at the bottom (Android gestures 24, iPhone 34, buttons 48).
 test("no slice of the tab bar shows under a small pop-up (L78)", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
@@ -132,4 +155,21 @@ test("no slice of the tab bar shows under a small pop-up (L78)", async ({ app: p
     }, safe);
     expect.soft(gap, `${safe} px free at the bottom`).toBeLessThanOrEqual(0);
   }
+});
+
+// Dec 23 hunt: after logging a shot, "Logged" filled the row and "Shot day" stood one letter per line. No picture shows a logged shot day.
+for (const width of [360, 393, 430]) test(`a logged shot leaves room for its title, ${width} px`, async ({ app: page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await signUpAndSetup(page); await dismissPaywall(page);
+  const token = await page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
+  const r = await fetch(`${SERVER}/api/logs`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ day: new Date().toLocaleDateString("en-CA"), kind: "shot", label: "Belly, left" }) });
+  expect(r.ok).toBe(true);
+  await page.reload();
+  const pill = page.locator("#shot-edit"), title = page.locator(".weekhead", { has: pill }).locator("b");
+  await expect(pill).toBeVisible();
+  const lines = await title.evaluate((b) => { const g = document.createRange(); g.selectNodeContents(b); return new Set([...g.getClientRects()].map((q) => Math.round(q.top))).size; });
+  expect.soft(lines, "the title fits on one line").toBe(1);
+  expect((await pill.boundingBox())!.width, "the Logged pill is only as wide as its words").toBeLessThan(140);
+  expect.soft((await pill.boundingBox())!.height, "a full-size tap area").toBeGreaterThanOrEqual(44);
+  await expect(page.locator(".week").getByRole("img", { name: "Shot day" }), "the week row says which day is the shot").toHaveCount(1);
 });

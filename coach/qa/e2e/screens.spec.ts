@@ -17,7 +17,7 @@ const TOUR: States = {
   "04-setup-weight": screen(/where are you now/i), "05-setup-protein": screen(/your protein goal/i), "06-setup-reminders": screen(/reminders, only/i),
   "08-pro-first-meal": sheet(/your week with pro/i), "09-today-empty": onTab("today", ".sky .greet"), "10-ai-consent": sheet(/share data with Anthropic/i),
   "11-meal-result": (p) => UI.sheet(p).locator("#pv-state"), "12-today-with-meal": onTab("today", "#meals"), "12b-today-scrolled": onTab("today", "#meals"),
-  "13-add-meal": sheet(/log a meal/i), "14-log-shot": sheet(/log your shot/i), "15-progress": onTab("progress"), "16-me": onTab("settings"),
+  "13-add-meal": sheet(/log a meal/i), "14-log-shot": sheet(/log your last shot/i), "17-today-shot-logged": onTab("today", ".sky .greet"), "15-progress": onTab("progress"), "15b-progress-open": onTab("progress", "details[open]"), "16-me": onTab("settings"),
 };
 const TOUR_NEW: States = {
   "20-new-today": onTab("today", ".sky .greet"), "21-new-log-a-meal": sheet(/log a meal/i), "22-new-paywall-from-photo": (p) => UI.buy(p), "23-new-coach": onTab("coach", ".coach-pro"),
@@ -133,8 +133,22 @@ test("screen tour", async ({ app: page }, info) => {
   await UI.tabProgress(page).click();
   await page.waitForLoadState("networkidle");
   await shot("15-progress");
+  await page.locator("#screen summary", { hasText: "All milestones" }).click(); // folded, so on no other picture
+  await shot("15b-progress-open");
   await UI.tabMe(page).click();
   await shot("16-me");
+
+  // Today once the shot is logged. No picture showed this state, so a squeezed "Shot day" row got through (Dec 23).
+  // "You're set up." takes itself away after 2 s. On a slow machine the picture came later than that (Dec 24), so hold it.
+  await page.evaluate(() => { const later = window.setTimeout; (window as any).setTimeout = (f: any, ms?: number, ...a: any[]) => (ms === 2000 && String(f).includes("#checklist") ? 0 : later(f, ms, ...a)); });
+  await UI.tabToday(page).click();
+  await UI.logShot(page).click();
+  await UI.sheet(page).getByRole("radio", { name: /^5\s*mg$/ }).click();
+  await UI.saveShot(page).click();
+  await expect(UI.sheet(page)).toBeHidden();
+  await page.locator("#toast").evaluate((t) => { (t as HTMLElement).hidden = true; }); // as if its Undo had run out
+  await expect(page.locator("#checklist")).toHaveText(/You're set up/);
+  await shot("17-today-shot-logged");
 
   await finish(report, info, must);
 });
