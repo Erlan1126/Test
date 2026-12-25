@@ -44,3 +44,9 @@ test("browser tests write the name with its capital, so a rename reaches them to
     .map((l, i) => [`${f}:${i + 1}`, l]).filter(([, l]) => new RegExp(` ${low}( [a-z]|/i)`).test(l)).map(([w]) => w));
   assert.deepEqual(bad, []);
 });
+
+test("no personal name ships inside the app, comments included", () => {
+  const files = readdirSync(`${COACH}app/www`).filter((f) => /\.(js|css|html|svg)$/.test(f));
+  assert.ok(files.length > 5, "found the app files");
+  for (const f of files) assert.doesNotMatch(read(`app/www/${f}`), /alejandro|erlan ?rios/i, f);
+});

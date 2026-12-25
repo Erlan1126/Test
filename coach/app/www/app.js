@@ -1381,7 +1381,7 @@ async function companySignIn(company, proof) {
 const googleSignIn = () => companySignIn("google", googleProof);
 const appleSignIn = () => companySignIn("apple", appleProof);
 
-// ---------- asks before counting (Alejandro's pick, Dec 24): the same words in setup's last step and in the pop-up for people who already use the app ----------
+// ---------- asks before counting (the owner's pick, Dec 24): the same words in setup's last step and in the pop-up for people who already use the app ----------
 const askWords = () => `<p class="muted ask-why">It helps us find problems and fix them.</p>
     <div class="card ask-card">
       <div class="ask-row">${ic("check", "sm")}<span><b>What we collect</b><i>Steps like opening the app, logging a meal or starting Pro. We keep them and send them to PostHog.</i><i>They carry your account number, not your name or email, and show you use an app for people on <span class="nb">GLP-1</span> medicines.</i><i>App errors, with your phone model and system version, go to Sentry.</i></span></div>
