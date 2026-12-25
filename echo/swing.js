@@ -178,6 +178,10 @@ function diveLight(R, dt) {
       if (!R.attract) { sfx.perfect(Math.min(8, R.awakeRow)); buzz(18); }
     }
   }
+  // The two things to know, said once a try until she has done them.
+  if (!R.attract && !R.cleared) { const seen = save.tipsSeen || {}, H = R.streets.find(S => S.hall && S.woke == null && R.px > S.x0 - 34 && R.px < S.x0 - 6);
+    if (!seen.drop) { if (R.awake >= 2) tipOnce("drop"); else if (!R.dropTip && R.px > 6) { R.dropTip = true; runMsg("Fall, then catch", "A low swing wakes the street.", 2.6); } }
+    if (!seen.hall) { if (R.streets.some(S => S.hall && S.woke != null)) tipOnce("hall"); else if (H && !R.hallTip) { R.hallTip = true; runMsg("Market ahead", "Catch early and pass over it.", 2); } } }
   for (const S of R.streets) if (S.woke == null && !S.miss && R.px > S.x1 + 1) { S.miss = true; if (S.n) R.awakeRow = 0; }
 }
 function swingGen(R, toX) {
