@@ -34,6 +34,14 @@ class SatelyBridgeViewController: CAPBridgeViewController {
             : UIColor(red: 0xF7 / 255.0, green: 0xF4 / 255.0, blue: 0xEF / 255.0, alpha: 1)
     }
 
+    /// The app's own plugins. They must be registered on the screen that really starts (this one): registered on the
+    /// storyboard's screen, the widget never got a number (L93).
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(SatelyWidgetPlugin())
+        bridge?.registerPluginInstance(SatelyPhotosPlugin())
+        ProgressPhotos.keepOutOfBackup()
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Self.warm

@@ -113,6 +113,7 @@ test("after the first meal, Today asks where you heard about Goodserving once: a
 test("the X closes the source card and then the widget card for good, with no event", async ({ app: page }) => {
   const ev = events(page);
   await signUpAndSetup(page);
+  await statsOn(page);
   await UI.easyLog(page, /protein shake/i).click();
   await page.locator("#sheet #pw-free").click();
   await revisitToday(page);
@@ -129,13 +130,13 @@ test("the X closes the source card and then the widget card for good, with no ev
   expect(ev.filter((e) => e.name === "source_picked")).toEqual([]);
 });
 
-test("with usage stats off, the \"where did you hear\" answer stays on the phone", async ({ app: page }) => {
+test("with usage stats off, Today never asks where you heard about us: the widget comes first", async ({ app: page }) => {
   const ev = events(page);
   await signUpAndSetup(page);
   await UI.easyLog(page, /protein shake/i).click();
   await page.locator("#sheet #pw-free").click(); await revisitToday(page);
-  await page.locator('#afterwin[data-k="src"]').getByRole("button", { name: /a creator/i }).click();
-  await expect(UI.toast(page)).toContainText(/thanks/i);
+  await expect(page.locator('#afterwin[data-k="widget"]')).toBeVisible();
+  await expect(page.locator('#afterwin[data-k="src"]')).toHaveCount(0);
   await setVis(page, "hidden"); await page.waitForTimeout(400);
   expect(ev).toEqual([]);
   expect(await calls(page, "setAttributes")).toEqual([]); expect(await calls(page, "setMediaSource")).toEqual([]);

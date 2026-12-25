@@ -345,7 +345,7 @@ async function flushEvents() {
     await fetch(CFG.api + "/events", {
       method: "POST", keepalive: true,
       headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
-      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), share: true, events }),
+      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), share: true, optedIn: true, events }),
     });
   } catch { /* analytics never gets in the way */ }
 }
@@ -1480,6 +1480,9 @@ addEventListener("scroll", () => { const on = window.scrollY > 6; if (on !== scr
  *  no replay, no tracing, no user, no breadcrumbs, no request bodies, no query strings, no app state. */
 let sentryOn = false;
 const noQuery = (u) => String(u || "").split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, "/:id");
+/** An error's own words can hold something the person typed (a food in a failed answer), so only the phone's messages
+ *  about our code are kept, like "undefined is not an object (evaluating 'x.y')". The type and the place always stay. */
+const codeError = (ex) => /^(TypeError|ReferenceError|RangeError)$/.test(ex.type) && /is not (a |an |defined|iterable)|undefined|null|call stack/i.test(ex.value || "");
 function crashReports(on) {
   const S = window.Sentry;
   if (!S || DEMO || !Cap?.isNativePlatform?.() || !CFG.sentryDsn) return;
@@ -1492,7 +1495,11 @@ function crashReports(on) {
       beforeSend: (e) => {
         delete e.request; delete e.user; delete e.extra;
         if (e.contexts) e.contexts = { os: e.contexts.os, device: e.contexts.device, app: e.contexts.app };
-        for (const ex of e.exception?.values || []) for (const f of ex.stacktrace?.frames || []) f.filename = noQuery(f.filename);
+        for (const ex of e.exception?.values || []) {
+          for (const f of ex.stacktrace?.frames || []) f.filename = noQuery(f.filename);
+          if (!codeError(ex)) ex.value = "";
+        }
+        delete e.message; delete e.logentry;
         return e;
       },
     });
@@ -1560,7 +1567,26 @@ function bubble(m, i) {
   const live = meal && !meal.undone && newest && Date.now() - (m.at || 0) < 600000;
   const logged = !meal ? "" : meal.undone ? `<div class="logged">${ic("x")}<span>Removed</span></div>`
     : `<div class="logged">${ic("check-circle")}<span>Logged: <b>about <span class="nb">${Math.round(meal.protein_g)} g</span></b></span><button class="undo" data-edit="${i}">Edit</button>${live ? `<button class="undo" data-undo="${i}">Undo</button>` : ""}</div>`;
-  return `<div class="bubble ai">${nbsp(m.text)}${sourcesHtml(m.sources)}${logged}</div>`;
+  return `<div class="bubble ai">${nbsp(m.text)}${sourcesHtml(m.sources)}${logged}</div>${m.fixed ? "" : m.reported ? `<p class="report-row">Reported. Thank you.</p>` : `<button class="report-row" data-report="${i}">Report this answer</button>`}`;
+}
+/** Google asks AI chat apps for this. Only the one answer and the reason go to our own server, never the person's messages. */
+const REPORT_WHY = [["wrong", "It's wrong"], ["unsafe", "It could be unsafe"], ["unkind", "It's unkind"], ["other", "Something else"]];
+function reportAnswer(m) {
+  const panel = openSheet(`<h1>Report this answer</h1><p class="muted" id="rp-l">What's wrong with it?</p>
+    <div class="report-why" role="radiogroup" aria-labelledby="rp-l">${REPORT_WHY.map(([v, l]) => `<label><input type="radio" name="why" value="${v}"><span>${l}</span></label>`).join("")}</div>
+    <p class="field-label">What you send</p><div class="report-quote">${nbsp(m.text)}</div>
+    <p class="small muted">Only this answer and your reason go to the ${BRAND} team. Your own messages don't.</p>
+    <p class="err" id="rp-err" role="alert"></p><button class="big" id="rp-send" disabled>Send report</button>`, "Cancel");
+  const btn = panel.querySelector("#rp-send"), why = () => panel.querySelector("[name=why]:checked")?.value;
+  panel.querySelectorAll("[name=why]").forEach((x) => (x.onchange = () => { select(); btn.disabled = false; }));
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      await api("/feedback", { body: { kind: "answer", text: m.text.slice(0, 2000), reason: why(), screen: "coach", build: appBuild() } });
+      m.reported = true; await saveChat(); closeSheet(); notify("SUCCESS"); toast("Thanks. Your report was sent.", "check");
+      if (state.tab === "coach") coach();
+    } catch (e) { if (e.gone) return; panel.querySelector("#rp-err").textContent = e.message; btn.disabled = false; btn.textContent = "Send report"; }
+  };
 }
 async function coach() {
   const msgs = await loadChat();
@@ -1633,6 +1659,7 @@ async function coach() {
     if (state.data?.meals) { const meals = state.data.meals.filter((x) => String(x.id) !== String(m.meal.id)); state.data = { ...state.data, meals, totals: dayTotals(meals, state.data.logs) }; }
     toast("Meal removed", "check"); coach();
   })));
+  chat.querySelectorAll("[data-report]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.report]; if (m) reportAnswer(m); }));
   chat.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const m = state.chat[+b.dataset.edit]; if (m?.meal) editMeal({ tip: "", ...m.meal }); }));
   clearTimeout(undoTimer);
   requestAnimationFrame(() => {
@@ -1640,8 +1667,8 @@ async function coach() {
     coachNote = false;
     window.scrollTo(0, document.body.scrollHeight);
     // A new answer taller than the room starts at its first line, just under the header: a safety answer opens with what to do now.
-    const last = coachBusy ? null : chat.querySelector(":scope > .bubble.ai:last-child");
-    const over = last ? last.getBoundingClientRect().top - parseFloat(getComputedStyle(last).scrollMarginTop) : 0; // the room for the clock, app.css
+    const last = coachBusy ? null : [...chat.querySelectorAll(":scope > .bubble")].pop();
+    const over = last?.matches(".ai") ? last.getBoundingClientRect().top - parseFloat(getComputedStyle(last).scrollMarginTop) : 0; // the room for the clock, app.css
     if (over < 0) window.scrollBy(0, over);
   });
   // iPhone pass Dec 16 (finding 8): from "Describe a meal" the box asks for the meal, not a general question.
@@ -1679,7 +1706,7 @@ async function askCoach(text, retryOf, ours) { // ours: one of our own suggested
   if (help) {
     const local = aiAllowed() ? {} : { local: true }; // written while AI is off: it never joins a later chat with the AI
     Object.assign(userMsg, local);
-    state.chat.push({ role: "coach", text: help.reply, at: Date.now(), meal: null, sources: cleanSources(help.sources), ...local });
+    state.chat.push({ role: "coach", text: help.reply, fixed: true, at: Date.now(), meal: null, sources: cleanSources(help.sources), ...local });
     tap(); await saveChat(); if (state.tab === "coach") coach();
     return;
   }
@@ -1691,7 +1718,7 @@ async function askCoach(text, retryOf, ours) { // ours: one of our own suggested
     // Past about 20 hours the server would refuse that day (it allows 36 h around UTC noon), so an old retry goes to today.
     const day = userMsg.day && Date.now() - (userMsg.at || 0) < 20 * 3600e3 ? userMsg.day : localDay();
     const r = await api("/coach", { body: { day, message: userMsg.text, history, client_id: userMsg.cid, plan: PLAN }, quietPro: true });
-    state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null, ...(r.sources?.length ? { sources: cleanSources(r.sources) } : {}) });
+    state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null, ...(r.safety ? { fixed: true } : {}), ...(r.sources?.length ? { sources: cleanSources(r.sources) } : {}) });
     if (r.meal) { mealLogged("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
     if (away()) return;
@@ -1720,13 +1747,32 @@ addEventListener("online", () => {
 });
 // Dictation (spec 16 §2): native speech on the phone; the words land in the box to check, never sent on their own.
 let listening = false;
+/** Android's own question has no reason in it, and Google wants health apps to say what is used and why first. Shown once
+ *  for each, before the system question; "Not now" asks nothing and shows it again next time. iPhone's question has our words. */
+const WHY_FIRST = {
+  mic: ["Use your microphone?", `${BRAND} uses your microphone to turn your words into text. Your phone's speech service, usually Google's, does this. Nothing goes to Coach until you tap send.`],
+  camera: ["Use your camera?", `${BRAND} uses your camera to scan barcodes and food labels, and to take the photos you choose.`],
+};
+async function explainFirst(kind) {
+  if (!ANDROID || !native || (await store.get(`why:${kind}`))) return true;
+  const [title, text] = WHY_FIRST[kind];
+  const yes = await new Promise((resolve) => {
+    const panel = openSheet(`<h1>${title}</h1><p>${text}</p><button class="big" id="why-go">Continue</button>`, "Not now");
+    const gone = new MutationObserver(() => { if (!panel.isConnected) { gone.disconnect(); resolve(false); } });
+    gone.observe($("#sheet"), { childList: true });
+    panel.querySelector("#why-go").onclick = () => { gone.disconnect(); closeSheet(); resolve(true); };
+  });
+  if (yes) await store.set(`why:${kind}`, "1");
+  return yes;
+}
 async function dictate(box, sync) {
   const S = P.Speech;
   if (!S || DEMO) { box.focus(); return toast("Use the microphone on your keyboard to talk to your AI coach.", "mic"); }
   if (listening) { listening = false; await S.stop().catch(() => {}); $("#mic")?.classList.remove("on"); return; }
   try {
+    if (!(await explainFirst("mic"))) return;
     const perm = await S.requestPermissions();
-    if (perm?.speechRecognition !== "granted") return toast(`${BRAND} can't use the microphone. Turn on Microphone and Speech Recognition in Settings → ${BRAND}.`, "mic");
+    if (perm?.speechRecognition !== "granted") return toast(ANDROID ? `${BRAND} can't use the microphone. Turn it on in Settings, Apps, ${BRAND}, Permissions.` : `${BRAND} can't use the microphone. Turn on Microphone and Speech Recognition in Settings → ${BRAND}.`, "mic");
     const base = box.value ? box.value.replace(/\s*$/, " ") : "";
     listening = true; $("#mic")?.classList.add("on"); $("#mic")?.setAttribute("aria-label", "Stop dictation");
     await S.removeAllListeners().catch(() => {});
@@ -1945,7 +1991,7 @@ async function today(opts) {
   // Item 9: after the first logged meal, one optional card at a time: where did you hear about Sately, then the widget.
   // Like every card, it never appears on the quiet re-render after a log (spec 17); one already on screen stays.
   const won = meals.length > 0 || !!hist?.days.some((d) => d.protein_g > 0);
-  const winKind = !isToday || !state.prefs.afterWin || !won ? "" : !state.prefs.sourceAsked && !state.prefs.source ? "src" : CFG.widget && !ANDROID && !su.widget && !state.prefs.widgetAsked ? "widget" : "";
+  const winKind = !isToday || !state.prefs.afterWin || !won ? "" : statsOn() && !state.prefs.sourceAsked && !state.prefs.source ? "src" : CFG.widget && !ANDROID && !su.widget && !state.prefs.widgetAsked ? "widget" : "";
   const winCard = !winKind || (state.quiet && !$(`#afterwin[data-k="${winKind}"]`)) ? ""
     : winKind === "src" ? `<section class="nu-card nu-src" id="afterwin" data-k="src" aria-labelledby="src-h"><button class="icon nu-x" id="winx" aria-label="Dismiss">${ic("x", "sm")}</button>
       <span class="eyebrow">One quick question</span><h3 id="src-h" aria-level="2">Where did you hear about ${BRAND}?</h3>
@@ -2753,6 +2799,7 @@ async function scanFood() {
     if (!P.Barcode) return typeBarcode(`Scanning needs the latest ${BRAND}. You can type the barcode instead.`);
     // Android: ask for the camera first, so a "no" lands on Sately's own sheet, not the scanner's stock dialog.
     if (ANDROID && P.Camera?.requestPermissions) {
+      if (!(await explainFirst("camera"))) return;
       const perm = await P.Camera.requestPermissions({ permissions: ["camera"] }).catch(() => null);
       if (perm && perm.camera !== "granted" && perm.camera !== "limited") return typeBarcode(`${BRAND} can't use your camera. Turn it on in Settings, Apps, ${BRAND}, or type the barcode.`);
     }
@@ -2920,6 +2967,8 @@ async function capture(source) {
 
 // Camera or photo library → shrunk JPEG as base64 (null if cancelled).
 async function pickImage(source, max = 1024) {
+  if (source === "photos" && !ANDROID) return pickOnePhoto(max);
+  if (source === "camera" && !(await explainFirst("camera"))) return null;
   const opts = { quality: 70, targetWidth: 1024, targetHeight: 1024, correctOrientation: true };
   let b64;
   try {
@@ -2943,6 +2992,12 @@ async function pickImage(source, max = 1024) {
     }
   }
   return b64 || null;
+}
+
+// iPhone: Apple's own picker, one photo, no question about the whole library (ios/App/App/SatelyPhotos.swift).
+async function pickOnePhoto(max) {
+  try { return await shrink(`data:image/jpeg;base64,${(await plugin("SatelyPhotos").pick({ max: Math.max(max, 1200) })).data}`, max); }
+  catch (e) { if (!/cancel/i.test(e?.message || "")) toast("Couldn't open that photo. Try another one."); return null; }
 }
 
 function pickFileInBrowser(max = 1024) {
@@ -3317,7 +3372,7 @@ async function maybeSurvey(isToday) {
     <p class="small muted">1 is hard, 5 is easy.</p>
     <label id="q2">Did the protein numbers look right?</label>${opts("numbers", [["yes", "Yes"], ["mostly", "Mostly"], ["no", "No"]])}
     <label for="q-stop">What almost made you stop using it?</label><textarea id="q-stop" maxlength="500" rows="2"></textarea>
-    <label id="q4">Would you pay $12.99 a month or $79.99 a year?</label>${opts("pay", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]])}
+    <label id="q4">Would you pay for ${BRAND} Pro?</label>${opts("pay", [["yes", "Yes"], ["maybe", "Maybe"], ["no", "No"]])}
     <label for="q-change">One thing you'd change</label><textarea id="q-change" maxlength="500" rows="2"></textarea>
     <p class="err" id="sv-err" role="alert"></p><button class="big" id="sv-send">Send answers</button>`, "Not now");
   const answers = {};
@@ -3571,7 +3626,7 @@ function photosCard() {
   const list = state.prefs.photos || [], last = list.slice(-4).reverse(), pair = photoPair(list);
   return `<div class="card"><div class="weekhead"><b>Progress photos</b><span class="pill neutral">${ic("lock", "sm")}On this phone</span></div>
     ${list.length ? `<div class="thumbs">${last.map((p) => `<button data-ph="${esc(p.id)}" aria-label="Photo from ${esc(photoDay(p.day))}"><img alt=""><span>${esc(photoDay(p.day).replace(/,? \d{4}$/, ""))}</span></button>`).join("")}</div>`
-      : `<p class="small muted">Same spot, same light, once a month. The scale misses a lot; photos show it. They stay on this phone and are never uploaded.</p>`}
+      : `<p class="small muted">Same spot, same light, once a month. The scale misses a lot; photos show it. They stay on this phone and are never uploaded or backed up, so a new phone may not have them.</p>`}
     <div class="actions"><button class="ghost" id="addph">${ic("plus", "sm")}Add a photo</button>${pair ? `<p class="center"><button class="link" id="cmp">Compare</button></p>` : ""}</div></div>`;
 }
 function wirePhotos() {
@@ -3598,7 +3653,7 @@ function addProgressPhoto() {
     } catch (e) { fail(`Couldn't save the photo: ${e?.message || "unknown error"}`); }
   };
   if (!native) return go("photos");
-  const panel = openSheet(`<h1>Progress photo</h1><p class="muted">Tip: same spot, same light, same clothes each time. It stays on this phone.</p>
+  const panel = openSheet(`<h1>Progress photo</h1><p class="muted">Tip: same spot, same light, same clothes each time. It stays on this phone and isn't backed up, so a new phone may not have it.</p>
     <div class="list"><button id="cam">${ic("camera")}<span>Take a photo</span>${ic("chevron-right", "sm")}</button><button id="lib">${ic("photos")}<span>Choose from photos</span>${ic("chevron-right", "sm")}</button></div>`);
   panel.querySelector("#cam").onclick = () => go("camera");
   panel.querySelector("#lib").onclick = () => go("photos");
@@ -4081,6 +4136,8 @@ function aiSheet() {
       <label class="toggle"><span>Share usage stats<small>Which screens are used, where you heard about us and crash reports, to fix and improve ${BRAND}. Never your meals, weight or health data.</small></span><input type="checkbox" id="share" ${statsOn() ? "checked" : ""}><i></i></label>
       </div>${aiWhatList()}
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
+      <a href="${CFG.site}/health-data-privacy" target="_blank">${ic("file")}<span class="grow1">Consumer Health Data Privacy</span>${ic("external", "chev")}</a>
+      <a href="${CFG.site}/nevada-health-data-privacy" target="_blank">${ic("file")}<span class="grow1">Nevada Health Data Privacy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
       <button id="clearchat">${ic("message")}<span class="grow1">Clear AI coach conversation</span></button></div>`, "Close", { bar: true });
   panel.querySelector("#aiok").onchange = async (e) => {
@@ -4100,7 +4157,7 @@ function accountSheet() {
   const panel = openSheet(`<h1>Account</h1><p class="muted">${esc(me.email)}</p>
     <div class="list">${native && CFG.rcKey && !a.subscribed ? `<button id="restore">${ic("refresh")}<span class="grow1">Restore purchase</span></button>` : ""}
       ${canRedeem() && !a.subscribed ? `<button id="redeem">${ic("sparkle")}<span class="grow1">Redeem a code</span></button>` : ""}
-      ${CFG.rcKey && a.subscribed ? `<a href="${OS.subs}">${ic("sparkle")}<span class="grow1">Manage subscription</span>${ic("external", "chev")}</a>` : ""}
+      ${CFG.rcKey && (a.subscribed || ANDROID) ? `<a href="${OS.subs}">${ic("sparkle")}<span class="grow1">Manage subscription</span>${ic("external", "chev")}</a>` : ""}
       <button id="out">${ic("person")}<span class="grow1">Log out</span></button>
       <button id="delete" class="bad">${ic("x")}<span class="grow1">Delete account</span></button></div>`, "Close", { bar: true });
   panel.querySelector("#restore")?.addEventListener("click", restore);
@@ -4111,9 +4168,17 @@ function accountSheet() {
       ${a.subscribed ? `<p class="small"><b>Your ${OS.store} subscription is separate.</b> Cancel it ${OS.cancel}, so you aren't charged again.</p>` : ""}
       <div class="actions"><button class="danger" id="confirm">Delete everything</button></div>`, "Close", { bar: true });
     p2.querySelector("#confirm").onclick = guard(async () => {
-      try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of [...ACCOUNT_KEYS, "days", "lastOpen"]) await store.del(K(k)); state.outbox = []; closeSheet(true); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }
+      try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of [...ACCOUNT_KEYS, "days", "lastOpen"]) await store.del(K(k)); state.outbox = []; closeSheet(true); await signOut(true); accountGone(); } catch (err) { fail(err.message); }
     });
   };
+}
+// Everything is deleted. An account made with Apple is still listed in the person's Apple Account, and only they can take
+// it off there (Apple TN3194, the way for apps that keep no Apple tokens), so iPhone shows the steps.
+function accountGone() {
+  if (ANDROID) return toast("Account deleted");
+  openSheet(`<h1>Account deleted</h1><p>Your account and everything in it are gone.</p>
+    <h3>Did you use Sign in with Apple?</h3><p>${BRAND} is still listed in your Apple Account. To take it off, open iPhone Settings, tap your name, tap Sign in with Apple, choose ${BRAND}, then tap Delete.</p>
+    <div class="list"><a href="https://support.apple.com/en-us/102571" target="_blank">${ic("info")}<span class="grow1">Apple's steps</span>${ic("external", "chev")}</a></div>`, "Done");
 }
 function helpSheet() {
   const panel = openSheet(`<h1>Help and feedback</h1><div class="list">

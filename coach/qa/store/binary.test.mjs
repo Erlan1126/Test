@@ -86,6 +86,7 @@ test("the privacy manifest says the same as the App Privacy answers of Dec 24, 2
 
 test("no Apple ad code: the app never asks for the AdServices token (Apple 5.1.1(ii), Dec 24)", () => {
   assert.doesNotMatch(read("app/www/app.js"), /AdServices/);
+});
 
 // L93, Dec 24: the widget's bridge was registered in MainViewController, but SceneDelegate starts another screen, so the widget
 // never got a number. The browser tests use a fake phone, and the app hides the error on purpose, so nothing showed it.
@@ -102,4 +103,19 @@ test("every phone feature written in the app itself is hooked to the screen that
   }
   for (const { cls, js } of own) if (app.includes(`plugin("${js}")`))
     assert.match(hooked, new RegExp(`registerPluginInstance\\(${cls}\\(`), `the app calls ${js}, but ${started}, the screen that starts, never registers ${cls}`);
+});
+
+// Apple 5.1.3(ii), Dec 24: iCloud Backup copied the progress photos, though the app says they stay on this phone.
+test("progress photos are kept out of iCloud Backup, in the folder the app really writes to", () => {
+  const swift = read("app/ios/App/App/SatelyPhotos.swift").replace(/^\s*\/\/.*$/gm, "");
+  assert.match(swift, /\.documentDirectory[^]*?"photos"[^]*?isExcludedFromBackup = true[^]*?setResourceValues/);
+  assert.match(read("app/ios/App/App/SceneDelegate.swift"), /capacitorDidLoad\(\) \{[^}]*ProgressPhotos\.keepOutOfBackup\(\)/);
+  assert.match(app, /path: \(id\) => `photos\/\$\{id\}\.jpg`/); assert.match(app, /photoFiles[^]*?writeFile\(\{ path: this\.path\(id\), data: b64, directory: "DATA"/);
+});
+
+// Apple 5.1.1(iii), Dec 24: choosing one photo asked for the whole library first, and a "no" blocked it.
+test("iPhone picks one photo with Apple's own picker, never asking for the library", () => {
+  const swift = read("app/ios/App/App/SatelyPhotos.swift").replace(/^\s*\/\/.*$/gm, "");
+  assert.match(swift, /PHPickerConfiguration\(\)/); assert.doesNotMatch(swift, /PHPhotoLibrary|requestAuthorization/);
+  assert.match(app, /if \(source === "photos" && !ANDROID\) return pickOnePhoto\(max\);/);
 });

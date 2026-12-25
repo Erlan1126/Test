@@ -29,7 +29,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo of a meal so Goodserving can estimate its protein, fiber and calories, or a progress photo that stays on this phone.</string>
+	<string>Take a photo of a meal so Goodserving can estimate its protein, fiber and calories, scan a barcode or a food label, or take a progress photo that stays on this phone.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Goodserving reads your weight, steps and workouts from Apple Health so your trend, activity and muscle check-ins fill in on their own.</string>
 	<key>NSHealthUpdateUsageDescription</key>
