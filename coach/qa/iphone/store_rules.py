@@ -84,7 +84,7 @@ def run(page, k):
     left = lambda: page.js("(() => { const m = /(\\d+)\\s*g\\s+(?:to go|left)/i.exec(document.querySelector('#screen').innerText); return m && +m[1]; })()")
     k.tap(page, '#tabs [data-tab="today"]', "Today tab")
     time.sleep(2)
-    page.js('window.__qaWidget = ""; Capacitor.registerPlugin("SatelyWidget").update({ snapshot: "{}" }).then(() => { window.__qaWidget = "saved"; }, (e) => { window.__qaWidget = "refused: " + (e.message || e); }); 1')
+    page.js('window.__qaWidget = ""; (async () => (Capacitor.registerPlugin ? Capacitor.registerPlugin("SatelyWidget") : Capacitor.Plugins.SatelyWidget).update({ snapshot: "{}" }))().then(() => { window.__qaWidget = "saved"; }, (e) => { window.__qaWidget = "refused: " + (e.message || e); }); 1')
     k.wait(page, "!!window.__qaWidget")
     print(f"  shared storage: {page.js('window.__qaWidget')}", flush=True)
     k.centre(page, "#screen [data-easy]")
