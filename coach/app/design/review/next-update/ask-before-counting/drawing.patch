@@ -1,8 +1,8 @@
 diff --git a/coach/app/www/app.css b/coach/app/www/app.css
-index d38e05e4..48ba3047 100644
+index d38e05e4..c88d4b73 100644
 --- a/coach/app/www/app.css
 +++ b/coach/app/www/app.css
-@@ -3019,3 +3019,20 @@ html .acct-f button.big{margin-top:12px}
+@@ -3019,3 +3019,21 @@ html .acct-f button.big{margin-top:12px}
  @font-face{font-family:"Google Sans Label";src:url("fonts/google-sans-label.woff2") format("woff2");font-weight:500;font-display:block}
  button.big.google{font-family:"Google Sans Label",-apple-system,system-ui,sans-serif;font-weight:500}
  html:not(.android) button.big.google{gap:12px!important} /* Google: 12 on iPhone, 10 on Android */
@@ -23,8 +23,9 @@ index d38e05e4..48ba3047 100644
 +.panel .ask-why{margin-top:0}
 +html[data-big-type] .ask-two{grid-template-columns:1fr}
 +html.android button.big.ask-btn{background:var(--surface)}
++html.tab-setup #screen h1:has(+.ask-why){margin-bottom:40px} /* clear of the hills on every phone and text size */
 diff --git a/coach/app/www/app.js b/coach/app/www/app.js
-index 7ce8afeb..563683d2 100644
+index 7ce8afeb..9a51e743 100644
 --- a/coach/app/www/app.js
 +++ b/coach/app/www/app.js
 @@ -1323,6 +1323,18 @@ async function companySignIn(company, proof) {
@@ -34,7 +35,7 @@ index 7ce8afeb..563683d2 100644
 +// ---------- asks before counting (Design drawing): the same words in setup's last step and in the pop-up for people who already use the app ----------
 +const askWords = () => `<p class="muted ask-why">It shows us where people get stuck.</p>
 +    <div class="card ask-card">
-+      <div class="ask-row">${ic("check", "sm")}<span><b>What we count</b>Steps like opening the app, logging a meal or starting Pro, and app errors.</span></div>
++      <div class="ask-row">${ic("check", "sm")}<span><b>What we count</b>Steps like opening the app, logging a meal or starting Pro, and app errors. PostHog counts the steps and Sentry gets the errors, only for us.</span></div>
 +      <div class="ask-row">${ic("x", "sm")}<span><b>What we never count</b>What you eat, weigh or take, or anything you write.</span></div>
 +    </div>`;
 +const askEnd = () => `<div class="ask-two"><button type="button" class="big ask-btn" data-count="no">No thanks</button><button type="button" class="big ask-btn" data-count="yes">Yes, share</button></div>
