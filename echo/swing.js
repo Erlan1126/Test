@@ -544,7 +544,7 @@ function runnerUpdate(dt) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // The line has to reach the lantern before it holds her. Then it takes her weight with a little stretch, and is firm.
       // (Slack line starts the stretch over, so it never goes tight with a snap.)
-      if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); if (R.streets && !a.final) { R.let = Math.min(a.y - DIVE.FLOOR, DIVE.BASE + (a.hall ? DIVE.HALLOUT : DIVE.OUT) * Math.max(0, -R.vy)); R.L = Math.max(d, R.let); R.let = d > R.let ? R.let : 0; } } }
+      if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); if (R.streets && !a.final) { R.let = Math.min(a.y - DIVE.FLOOR, DIVE.BASE + (a.hall ? DIVE.HALLOUT * (1 - 0.6 * (R.assist || 0)) : DIVE.OUT) * Math.max(0, -R.vy)); R.L = Math.max(d, R.let); R.let = d > R.let ? R.let : 0; } } }
       else if ((R.catchT = d < R.L - 0.3 ? 0 : R.catchT + h) < 0.22) { if (d > R.L) { const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, f = ((d - R.L) * 260 + Math.max(0, rv) * 16) * h; R.vx -= ux * f; R.vy -= uy * f; if (R.streets && !a.final && rv > 0) { const g = Math.min(f, rv) * DIVE.KEEP, T = R.vx * -uy + R.vy * ux < 0 ? -1 : 1; R.vx += -uy * T * g; R.vy += ux * T * g; } } if (R.catchT + h >= 0.22) R.L = Math.max(R.L, Math.hypot(R.px - a.x, R.py - a.y)); }
       else if (d > R.L) { R.px = a.x + dx / d * R.L; R.py = a.y + dy / d * R.L; const rv = (R.vx * dx + R.vy * dy) / d; if (rv > 0) { R.vx -= rv * dx / d; R.vy -= rv * dy / d; } }
     }

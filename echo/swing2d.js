@@ -123,7 +123,7 @@ const SW2D = (() => {
     const C = cityFor(W, dist, !!P.blackout), came = smooth((R.px + 4) / 26), home = R.homeAt != null ? smooth((t - R.homeAt - 0.15) / 1.1) : 0;
     const seam = mix(mix(-SOFT, R.streets ? -SOFT : hx - 14, came) , W + SOFT + 20, R.streets ? 0 : home), q = ctx.getTransform().a || 1;
     if (seam < W + SOFT) paintCity(ctx, C, 0, W, H, cam.x, cam.y, W); else paintCity(ctx, C, 1, W, H, cam.x, cam.y, W);
-    if (R.streets && R.awake && home < 1) { const k = 0.7 * R.awake / (R.streets.length - 1); skyW += (k - skyW) * ease(1.6); ctx.globalAlpha = skyW; paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); ctx.globalAlpha = 1; } else if (!R.awake) skyW = 0;   // the far city warms a little with every street she wakes
+    if (R.streets && (R.awake || home > 0)) { const k = 0.7 * (R.awake || 0) / (R.streets.length - 1); skyW += (k - skyW) * ease(1.6); ctx.globalAlpha = mix(skyW, 1, home); paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); ctx.globalAlpha = 1; } else if (!R.awake) skyW = 0;   // the far city warms a little with every street she wakes
     if (seam > -SOFT && seam < W + SOFT) {
       const vw = Math.round(W * q), vh = Math.round(H * q); if (!veil || veil.width !== vw || veil.height !== vh) { veil = document.createElement("canvas"); veil.width = vw; veil.height = vh; }
       const v = veil.getContext("2d"), x1 = Math.min(W, seam + SOFT); v.setTransform(q, 0, 0, q, 0, 0); v.globalCompositeOperation = "source-over"; paintCity(v, C, 1, W, H, cam.x, cam.y, x1);
