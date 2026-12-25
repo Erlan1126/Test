@@ -27,6 +27,7 @@ jobs:
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/xcb.log" | grep -E "error:|SatelyAge.*warning:|BUILD (SUCCEEDED|FAILED)" | head -60
           grep -q "BUILD SUCCEEDED" "$RUNNER_TEMP/xcb.log"
           APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app/App"
-          xcrun dyld_info -imports "$APP" > "$RUNNER_TEMP/imports.txt"
+          # Swift shortens repeated words in these names, so they are read back in full before looking for them.
+          xcrun dyld_info -imports "$APP" | xcrun swift-demangle > "$RUNNER_TEMP/imports.txt"
           grep "DeclaredAgeRange" "$RUNNER_TEMP/imports.txt" | head
           for s in requiredRegulatoryFeatures requestAgeRange isEligibleForAgeFeatures; do grep -q "$s" "$RUNNER_TEMP/imports.txt" || { echo "::error::$s is not in the app"; exit 1; }; done
