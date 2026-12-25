@@ -8,7 +8,7 @@ const DOWNTOWN = (() => {
   const smooth = k => { k = clamp(k); return k * k * (3 - 2 * k); }, DU = 25.8;
   const IR = "#3a1c36", FR = "#e8bf98", GLASS = "#2f2148";
   // Carrying someone: she falls slower and swings on a longer line.
-  const HEAVY = { G: 0.84 }, LEN = 790, REACHED = 3.2, FIRST = 44, N = 16;
+  const LINE = 11.9, HEAVY = { G: 0.84 }, LEN = 790, REACHED = 3.2, FIRST = 44, N = 16;
   const THINGS = [{ k: "mitten", x: 233, y: 11.4, say: "His mitten" }, { k: "kite", x: 350, y: 41, say: "His kite" }, { k: "boat", x: 490, y: 14.2, say: "His paper boat" }];
   // The houses, left to right: width, height, colours, what is on the roof, the shop below, a fire escape, then the gap after it.
   const HOUSES = [[9, 18, 0, "hatch", "Laundry", 1, 0], [8, 14.5, 1, "", "Newspapers", 0, 3.5], [10, 20.6, 0, "tank", "All night diner", 1, 3.5], [9, 16, 3, "loft", "Shoe repair", 0, 0], [8, 13, 1, "garden", "Flowers", 0, 3.5], [10.5, 19, 2, "chimney", "Records", 1, 0], [8.5, 15.5, 4, "mast", "Pharmacy", 0, 3.5], [9, 21, 0, "tank", "Tailor", 1, 0], [8, 14, 3, "hatch", "Barber", 0, 3.5], [10, 17.5, 1, "chimney", "Hardware", 1, 0], [9, 13.6, 4, "garden", "Keys cut", 0, 3.5]];
@@ -45,9 +45,8 @@ const DOWNTOWN = (() => {
   }
   // Home: she lights the lamp, the door opens, the boy runs to his mother. Then her teacher taps twice, and waits.
   function ending(R, T) {
-    const a = R.t - R.homeAt, off = 1.9 + 0.3 * ((R.homeFly || {}).turns - 1 || 0), E = T.end || (T.end = { off, ask: off + 2.3, me: { tap: -9 }, him: { tap: -9 } });
-    if (a > E.off + 1.25 && !E.knock) { E.knock = true; if (E.back == null) knock(T, R, E.him); }
-    if (E.back == null && a > E.ask + 2.6 && !E.said && !R.attract) { E.said = true; runMsg("Tap twice", "He is waiting for your answer.", 4, true); }
+    const a = R.t - R.homeAt, off = 1.9 + 0.3 * ((R.homeFly || {}).turns - 1 || 0), E = T.end || (T.end = { off, ask: off + 2.9, me: { tap: -9 }, him: { tap: -9 } });
+    if (a > E.off + 1.75 && !E.knock) { E.knock = true; if (E.back == null) knock(T, R, E.him); }
     if (E.back == null && a > E.ask + 8) E.back = R.t;   // no answer: he doesn't mind
     if (E.back != null && R.t - E.back > (T.taps > 1 ? 1.5 : 0) && !E.card) { E.card = true; if (!R.attract && run === R) showStageCard(true); }
   }
@@ -119,7 +118,7 @@ const DOWNTOWN = (() => {
     x.fillStyle = lg(x, -14, 0, 16, 0, [[0, "#35424F"], [0.6, c], [1, c2]]); x.beginPath(); x.moveTo(-10, -96); x.bezierCurveTo(-5, -101, 8, -101, 13, -95); x.bezierCurveTo(16, -80, 14, -58, 18, -30); x.quadraticCurveTo(2, -25, -14, -30); x.bezierCurveTo(-13, -55, -14, -80, -10, -96); x.fill(); P(x, [[6, -99], [13, -95], [12, -72]], "#D9D2C0"); S(x, [[10.8, -92], [11.2, -77]], 1.5, G); S(x, [[6, -99], [12, -72], [14, -29]], 0.7, "rgba(0,0,0,.35)"); S(x, [[-3, -52], [-4, -30]], 0.6, "rgba(0,0,0,.25)"); for (const v of [-62, -51, -40]) O(x, 9.4, v, 0.9, "#c9b27c"); { x.save(); x.translate(-3.6, -60); x.rotate(-0.12); shine(x, 0, -3, 12, JAR, 0.8); B(x, -2.6, -5, 5.2, 10, 1.4, "#cfeeb0"); B(x, -1.2, -8.6, 2.4, 4, 0.5, "#a9cf92"); B(x, -1.5, -10.4, 3, 2.4, 0.6, "#8a6a4c"); R(x, -1.7, -4, 0.8, 6, "rgba(255,255,255,.7)"); x.restore(); B(x, -9.4, -58.6, 11.6, 12, 1.4, "#40505e"); R(x, -9.4, -58.6, 11.6, 1.2, "rgba(170,194,210,.4)"); }
     head(x, 6, -112, 1.1, 0); S(x, [[3, -90], [17, -76], [30, -86]], 6.8, c2); hand(x, 32.6, -88, -0.7, G, 1, "#3f7564"); SKIN = s0; HAIR = h0; }
   return normal; })();
-  const TK = 0.0235, teacherImg = () => once("teacher", 100, 190, 1.7, x => { x.translate(40, 178); teacherArt(x, 0); });
+  const DOOR = 12.4, TK = 0.0235, teacherImg = () => once("teacher", 100, 190, 1.7, x => { x.translate(40, 178); teacherArt(x, 0); });
 
   // ---------- His three things ----------
   function thing(x, k, X, Y, z, t, tilt = 0) {
@@ -131,7 +130,7 @@ const DOWNTOWN = (() => {
 
   // ---------- The place ----------
   function draw(x, o) {
-    const { R, W, H, s, X, Y, t, calm } = o, T = R.town, gy = Y(0), home = R.homeAt != null ? t - R.homeAt : -1; let spare = 1;
+    const { R, W, H, s, X, Y, t, calm } = o, T = R.town, gy = Y(0), home = R.homeAt != null ? t - R.homeAt : -1; let spare = 1; T.me = [X(R.px), Y(R.py + 1.4)];
     const at = (a, b, f) => { x.save(); x.translate(X(a), Y(b)); x.scale(s, s); f(); x.restore(); };
     // Evening haze lies over the far city, so the street stands clear of it.
     if (gy > 0) { x.fillStyle = lg(x, 0, gy - 17 * s, 0, gy, [[0, "rgba(236,150,110,0)"], [1, "rgba(236,150,110,.62)"]]); x.fillRect(0, gy - 17 * s, W, 17 * s); }
@@ -151,7 +150,7 @@ const DOWNTOWN = (() => {
     }
     for (const b of R.blds) if (b.pad) awning(x, b, s, X, Y, t);
     // The washing line with the mitten on it, between two houses.
-    { const a = T.houses.find(h => h.post), m = T.things[0]; if (a) { const p = [X(a.x0 + a.w), Y(13)], q = [X(a.x0 + a.w + a.gap), Y(14.2)]; if (q[0] > -20 && p[0] < W + 20) { x.save(); x.translate(p[0], p[1]); x.scale(s, s); laundry(x, [0, 0], [a.gap, -1.2], 0.35, [["shirt", "#e9dcc8"], ["trousers", "#34507a"], ["none", "#0000"], ["sheet", "#c8dcd8", 0.8, "#7aa6a4"]], calm ? 0 : t, "#3a1c36"); x.restore(); } } }
+    { const a = T.houses.find(h => h.post), m = T.things[0]; if (a) { const l = a.x0 + a.w, p = [X(l), Y(LINE)], q = X(l + a.gap); if (q > -20 && p[0] < W + 20) { x.save(); x.translate(p[0], p[1]); x.scale(s, s); laundry(x, [0, 0], [a.gap, -0.6], 0.35, [["shirt", "#e9dcc8"], ["trousers", "#34507a"], m.got == null ? ["mitten", "#d8473f"] : ["none", "#0000"], ["sheet", "#c8dcd8", 0.8, "#7aa6a4"], ["sock", "#c0664a"]], calm ? 0 : t, "#3a1c36"); x.restore(); } } }
     for (const o1 of T.things) loose(x, o1, R, s, X, Y, t, calm);
     for (const p of T.posts) teacher(x, p, s, X, Y, t, R.px < p.x ? -1 : 1, calm);
   }
@@ -160,35 +159,74 @@ const DOWNTOWN = (() => {
   const W0 = x => x.canvas.width;
   function pond(x, h, s, X, Y, t, T, calm) { const a = X(h.x0 + 12.4), y = Y(h.h + 0.28), w = 8 * s; B(x, a, y - 0.75 * s, w, 0.75 * s, 0.1 * s, "#5f6f86"); B4(x, a - 0.1 * s, y - 0.86 * s, w + 0.2 * s, 0.16 * s, "#94a4b4"); }
   function loose(x, o, R, s, X, Y, t, calm) {
-    if (o.got != null) return; const px = X(o.x), py = Y(o.y); if (px < -4 * s || px > W0(x)) return; const sw = calm ? 0 : Math.sin(t * 1.7 + o.x), near = 0.8 + (calm ? 0 : 0.2 * Math.sin(t * 3));
+    if (o.got != null) { if (!o.at) { const m = x.getTransform(), z = { mitten: 1.15, kite: 1.2, boat: 1.05 }[o.k]; o.at = [m.a * X(o.fx) + m.e, m.d * Y(o.fy) + m.f, z * s * m.a, o.k === "kite" ? 0.35 : 0]; } return; } const px = X(o.x), py = Y(o.y); if (px < -4 * s || px > W0(x)) return; const sw = calm ? 0 : Math.sin(t * 1.7 + o.x), near = 0.8 + (calm ? 0 : 0.2 * Math.sin(t * 3));
     shine(x, px, py, 3.4 * s, CRM, 0.55 * near);
-    if (o.k === "mitten") { thing(x, o.k, px, py - 0.2 * s, 1.15 * s, t, sw * 0.12); B4(x, px - 0.05 * s, py - 0.62 * s, 0.1 * s, 0.34 * s, "#e8c9a0"); }
-    else if (o.k === "kite") thing(x, o.k, px, py, 1.2 * s, t, 0.35 + sw * 0.08); else thing(x, o.k, px + sw * 0.4 * s, py - 0.18 * s + Math.sin(t * 2.3) * 0.05 * s, 1.05 * s, t, sw * 0.05);
+    if (o.k === "mitten") return;   // it hangs on the washing line, drawn with it
+    if (o.k === "kite") thing(x, o.k, px, py, 1.2 * s, t, 0.35 + sw * 0.08); else thing(x, o.k, px + sw * 0.4 * s, py - 0.18 * s + Math.sin(t * 2.3) * 0.05 * s, 1.05 * s, t, sw * 0.05);
   }
   // Two short flares, a quarter second apart.
   const flare = (t, at) => { const a = t - at; return a < 0 || a > 0.8 ? 0 : Math.max(0, 1 - Math.abs(a - 0.08) / 0.12, 1 - Math.abs(a - 0.36) / 0.16); };
   function teacher(x, p, s, X, Y, t, dir, calm) { const px = X(p.x), py = Y(p.y); if (px < -4 * s || px > W0(x)) return; const im = teacherImg(), k = TK * s, f = flare(t, p.tap), nod = p.nod ? Math.sin(clamp((t - p.nod) / 0.5) * Math.PI) * 0.05 : 0; x.save(); x.translate(px, py); x.scale(dir * k, k * (1 - nod)); x.drawImage(im.c, -40, -178, im.w, im.h); x.restore(); if (f > 0) { const lx = px - dir * 25 * k, ly = py - 31 * k; shine(x, lx, ly, (3 + 2.5 * f) * s, AMB, 0.9 * f); shine(x, lx, ly, 1.5 * s, "255,250,226", f); } }
 
-  // ---------- The boy on her back, with his cage ----------
-  // Drawn in her own units, after her: he moves with her back. px, py: her hips.
-  function boy(x, R, px, py, fs, rot, t, calm) {
-    const T = R.town, u = T.bump ? t - T.bump : 9, hide = smooth(u / 0.12) * (1 - smooth((u - 1.3) / 0.4)), sw = clamp(-(R.vx || 0) * 0.012 - rot * 0.35, -0.9, 0.7), kick = calm ? 0 : Math.sin(t * 5) * (R.teth ? 0.6 : 1.3);
-    const X = x; X.save(); X.translate(px, py); X.rotate(rot); X.scale(fs, fs);
-    X.save(); X.translate(-9.4, -3.4); X.rotate(0.05); X.lineCap = X.lineJoin = "round";
-    S(X, [[-1, 5], [4, 8.6], [9.6, 7.4 + kick]], 4, "#34507a"); S(X, [[9.6, 7.4 + kick], [12, 8.4 + kick]], 3.4, "#8e3440");
+  // ---------- The boy, with his cage ----------
+  // One drawing in her own units for every place he is in: hips at 7, sole at 17 when he stands. q: the points of his arms and legs.
+  const ON = { near: [[-1, 5], [4, 8.6], [9.6, 7.4], [12, 8.4]], far: [[-1, 5], [4, 8.6], [9.6, 7.4], [12, 8.4]], hold: [[0, -7], [5, -6.4], [9.4, -8]], cage: [[-3.4, -7.4], [-10.6, -10.8], [-18.4, -14]] };
+  const UP = { near: [[1, 5], [1.2, 10], [1, 15], [4, 15.4]], far: [[-2.4, 5], [-2.6, 10], [-3, 15], [0, 15.4]], hold: [[0.4, -7], [3.6, -2.6], [6.6, 0.4]], cage: [[-2.4, -7.4], [-7.4, -4.6], [-12.4, -6.4]] };
+  const HUG = { near: [[1, 5], [1.6, 10], [0.4, 14.6], [3.4, 15.4]], far: [[-2.4, 5], [-2.6, 10], [-3.4, 14.8], [-0.4, 15.4]], hold: [[0.4, -7], [5.4, -9.4], [10.4, -10.4]], cage: [[1, -7.4], [6, -11.6], [11, -13.4]] };
+  const run2 = a => { const L = (h, b) => { const kx = h + Math.sin(b) * 5, ky = 5 + Math.cos(b) * 5, c = b - 0.35 - 0.75 * Math.max(0, -Math.sin(b + 0.5)), ax = kx + Math.sin(c) * 5.4, ay = ky + Math.cos(c) * 5.4; return [[h, 5], [kx, ky], [ax, ay], [ax + 2.9 * Math.cos(c), ay - 2.9 * Math.sin(c) * 0.9 + 0.3]]; }; return { near: L(1, 0.95 * Math.sin(a)), far: L(-1.6, -0.95 * Math.sin(a)), hold: [[0.4, -7], [4 - 3 * Math.sin(a), -2.8], [8 - 5 * Math.sin(a), -4.4 - Math.sin(a)]], cage: UP.cage }; };
+  const between = (a, b, k) => { const o = {}; for (const n in a) o[n] = a[n].map((p, i) => [mix(p[0], b[n][i][0], k), mix(p[1], b[n][i][1], k)]); return o; };
+  function kid(X, q, o = {}) {
+    X.lineCap = X.lineJoin = "round"; const leg = (l, c, b) => { S(X, l.slice(0, 3), 4, c); S(X, l.slice(2), 3.4, b); }, arm = (a, c, w) => { S(X, a, w, c); O(X, a[2][0], a[2][1], 1.9, "#e7ae84"); };
+    if (o.far) { leg(q.far, "#29406a", "#6f2a36"); if (o.behind) arm(q.cage, "#d08f34", 3.3); } leg(q.near, "#34507a", "#8e3440");
     X.fillStyle = lg(X, 5, -8, -7, 6, [[0, "#ffd873"], [0.6, "#eba53c"], [1, "#a8603c"]]); X.beginPath(); X.moveTo(-1.4, -10); X.bezierCurveTo(-7, -8, -7.6, 1, -5.4, 7); X.quadraticCurveTo(-1, 9, 3.4, 7); X.bezierCurveTo(4.4, 0, 4, -7, 2, -10); X.closePath(); X.fill();
-    if (hide < 0.5) { S(X, [[0, -7], [5, -6.4], [9.4, -8]], 3.4, "#f2b247"); O(X, 10, -8.1, 1.7, "#e7ae84"); }
+    if (!o.hide) arm(q.hold, "#f2b247", 3.4);
     O(X, 0.6, -14.4, 5, "#e7ae84", 5.3); X.fillStyle = "#eba53c"; X.beginPath(); X.moveTo(4.6, -18.6); X.bezierCurveTo(0, -23, -7.6, -19.6, -6, -10.6); X.lineTo(-0.6, -9); X.bezierCurveTo(-3, -13, -1, -17, 4.6, -18.6); X.fill(); S(X, [[3.6, -18], [1.4, -16.8]], 1.3, "#4a2a30");
-    const happy = R.happy > 0; O(X, 3.6, -14.8, 0.62, "#2a1a28"); S(X, happy ? [[2.4, -12.2], [3.8, -11], [5.3, -12.4]] : [[2.8, -11.9], [4, -11.3], [5, -12]], 0.6, "#8e3440"); O(X, 1.8, -12.7, 1.1, "rgba(236,110,86,.35)");
-    if (hide >= 0.5) { S(X, [[0, -7], [5.6, -9.6], [3.8, -14.4]], 3.4, "#f2b247"); O(X, 3.8, -14.9, 1.9, "#e7ae84"); }
-    S(X, [[-3.4, -7.4], [-10, -12.4], [-17.6, -14.6]], 3.3, "#ffce62"); O(X, -19, -15, 2, "#e7ae84"); X.restore();
-    X.translate(-28.6 + 0.2, -18.6 + 0.4); X.rotate(-rot + sw); cage(X, T, t, calm); X.restore();
+    if (o.shut) S(X, [[2.6, -14.9], [3.6, -14.3], [4.6, -14.9]], 0.6, "#2a1a28"); else O(X, 3.6, -14.8, 0.62, "#2a1a28"); S(X, o.happy ? [[2.4, -12.2], [3.8, -11], [5.3, -12.4]] : [[2.8, -11.9], [4, -11.3], [5, -12]], 0.6, "#8e3440"); O(X, 1.8, -12.7, 1.1, "rgba(236,110,86,.35)");
+    if (o.hide) { S(X, [[0, -7], [5.6, -9.6], [3.8, -14.4]], 3.4, "#f2b247"); O(X, 3.8, -14.9, 1.9, "#e7ae84"); }
+    if (!o.behind) arm(q.cage, "#ffce62", 3.3);
+  }
+  // On her back he moves with her, but the arm with the cage always points back and a little up in the picture, however she leans:
+  // so the cage hangs behind him and never across his own arm. px, py: her hips.
+  function boy(x, R, px, py, fs, rot, t, calm) {
+    const T = R.town, u = T.bump ? t - T.bump : 9, hide = smooth(u / 0.12) * (1 - smooth((u - 1.3) / 0.4)), sw = clamp((R.vx || 0) * 0.011, -0.2, 0.42) + (calm ? 0 : 0.05 * Math.sin(t * 3)), kick = calm ? 0 : Math.sin(t * 5) * (R.teth ? 0.6 : 1.3);
+    x.save(); x.translate(px, py); x.rotate(rot); x.scale(fs, fs); x.translate(-9.4, -3.4); x.rotate(0.05);
+    const r = clamp(rot + 0.05, -0.7, 1.7), c = Math.cos(r), n = Math.sin(r), a0 = ON.cage[0], q = { near: ON.near.map((p, i) => [p[0], p[1] + (i > 1 ? kick : 0)]), hold: ON.hold, cage: ON.cage.map(p => { const a = p[0] - a0[0], b = p[1] - a0[1]; return [a0[0] + a * c + b * n, a0[1] - a * n + b * c]; }) }, h = q.cage[2];
+    kid(x, q, { hide: hide >= 0.5, happy: R.happy > 0 }); x.translate(h[0], h[1]); x.rotate(-rot - 0.05 + sw); cage(x, T, t, calm); x.restore();
+  }
+  // His mother, 100 units tall, looking right. e: 0 stands with her arms open, 1 kneels with her arms round him. walk: her step.
+  function mother(x, e, walk, part) {
+    const C1 = "#7a4a78", C2 = "#5a3460", s0 = "#e7ae84", drop = 21 * e, tl = 0.3 * e, c = Math.cos(tl), n = Math.sin(tl), J = (a, b) => [a * c - (b + 46) * n, a * n + (b + 46) * c - 46 + drop], L = (a, b) => a.map((p, i) => [mix(p[0], b[i][0], e), mix(p[1], b[i][1], e)]);
+    const arm = (p, col) => { S(x, p, 8, col); O(x, p[2][0], p[2][1], 3.6, s0); }, w = Math.sin(walk || 0) * (walk ? 1 : 0); x.lineCap = x.lineJoin = "round";
+    if (part === "front") { arm([J(5, -74), ...L([[18, -69], [31, -74]], [[24, -43], [36, -36]])], C1); return; }
+    arm([J(-1, -76), ...L([[12, -84], [26, -94]], [[24, -56], [37, -51]])], C2);
+    for (const [l, k] of [[[[-3, -46], [-4 - 6 * w, -24], [-5 - 11 * w, -3]], [[-2, -22], [-2, -5], [-22, -4]]], [[[4, -46], [5 + 6 * w, -24], [5 + 11 * w, -3]], [[3, -22], [4, -5], [-15, -3.4]]]]) { const p = L(l, k); S(x, p, 8.4, "#2a2140"); B(x, p[2][0] - 4, p[2][1] - 2, 13, 5.4, 2.4, "#1c1426"); }
+    const hem = mix(-22, -2, e), hb = mix(-14, -19, e), hf = mix(14, 13, e), P2 = (a, b, d) => x.bezierCurveTo(...J(...a), ...J(...b), ...J(...d));
+    x.fillStyle = lg(x, -14, 0, 14, 0, [[0, C2], [0.6, C1], [1, C1]]); x.beginPath(); x.moveTo(...J(-5, -80)); P2([-14, -78], [-13, -62], [-10, -54]); x.lineTo(hb, hem); x.quadraticCurveTo(0, hem + 4, hf, hem); x.lineTo(...J(10, -54)); P2([13, -62], [14, -78], [5, -80]); x.closePath(); x.fill();
+    x.strokeStyle = "rgba(255,196,130,.75)"; x.lineWidth = 1.3; x.beginPath(); x.moveTo(...J(6, -79)); P2([13, -76], [12.6, -62], [10, -54]); x.lineTo(hf - 0.6, hem); x.stroke();
+    x.save(); x.translate(0, drop - 46); x.rotate(tl); x.translate(0, 46); const hy = -92; B4(x, -3, -86, 6.4, 8, "#96594f"); x.translate(1, hy); x.rotate(0.16 * e); x.translate(-1, -hy); O(x, 1, hy, 8.4, s0, 9.2); O(x, 9, hy + 1.4, 1.7, s0);
+    x.fillStyle = "#2a1d2c"; x.beginPath(); x.moveTo(6.6, hy - 6.6); x.bezierCurveTo(4, hy - 14, -10, hy - 13, -9.4, hy - 1); x.bezierCurveTo(-9.4, hy + 5, -7, hy + 7, -4.4, hy + 6); x.bezierCurveTo(-3.6, hy, 0, hy - 4, 6.6, hy - 6.6); x.fill(); O(x, -10, hy - 8, 5.2, "#2a1d2c");
+    if (e > 0.6) S(x, [[4, hy - 0.9], [5.6, hy + 0.1], [7, hy - 0.9]], 0.9, "#2a1a28"); else O(x, 5.6, hy - 0.6, 1.05, "#2a1a28"); S(x, [[4.6, hy + 4], [6.4, hy + 5], [8, hy + 3.8]], 0.9, "#7a3b3b"); O(x, 3.6, hy + 2.6, 1.9, "rgba(236,110,86,.3)"); x.restore();
+  }
+  // Home, in front of her: his mother comes out, the boy slides down from her back, runs over, and his mother kneels and holds him.
+  const MUM = 0.037, SLIDE = 0.5, RUN = 0.72, HELD = SLIDE + RUN;
+  function arrive(x, o) {
+    const { R, X, Y, s, t, calm, hip, fs } = o, T = R.town, E = T.end, since = t - R.homeAt, D = R.stageLen + HOME.X + DOOR, y = Y(HOME.H), come = smooth((since - 1.35) / 0.8); if (since < 1.12) return;
+    const off = E ? since - E.off : -1, mx = D + 1.9 - 2 * come, e = smooth((off - SLIDE - RUN * 0.55) / 0.5), step = come > 0 && come < 1 && !calm ? t * 9 : 0, M = part => { x.save(); x.translate(X(mx), y); x.scale(-s * MUM, s * MUM); x.globalAlpha = smooth((since - 1.12) / 0.16); mother(x, e, step, part); x.restore(); };
+    M("back"); if (off < 0) { M("front"); return; }
+    const k = clamp(off / SLIDE), d = k * k, u = clamp((off - SLIDE) / RUN), g = smooth((off - HELD + 0.12) / 0.3), x0 = hip[0] - 9.4 * fs, y0 = hip[1] - 3.4 * fs, x1 = hip[0] - 13 * fs, x2 = X(mx) - 1.02 * s, yg = y - 17 * fs;
+    const ru = u * u * (3 - 2 * u), a = off * 17, blend = Math.min(smooth(u / 0.15), 1 - smooth((u - 0.86) / 0.14)), hop = calm ? 0 : Math.abs(Math.cos(a)) * 1.3 * blend, px = u > 0 ? mix(x1, x2, ru) : mix(x0, x1, smooth(k)), py = u > 0 ? yg - hop * fs : mix(y0, yg, d);
+    const q = u > 0 ? between(between(UP, HUG, g), run2(calm ? 0.8 : a), blend * (1 - g)) : between(ON, UP, smooth((k - 0.2) / 0.8));
+    const drawCage = () => { const c = q.cage[2], gx = -13, gy = 17 - 13.8, w = smooth((off - HELD + 0.18) / 0.28); x.save(); x.translate(px, py); x.scale(fs, fs); x.translate(mix(w ? UP.cage[2][0] : c[0], gx, w), mix(w ? UP.cage[2][1] : c[1], gy, w) + (w > 0 ? hop : 0)); x.rotate(calm ? 0 : Math.sin(t * 6) * 0.1 * (1 - w) * clamp(off * 4)); cage(x, T, t, calm, w); x.restore(); };
+    x.save(); x.translate(px, py); x.scale(fs, fs); x.rotate(0.05 + 0.1 * blend * (1 - g) + 0.07 * g); kid(x, q, { far: true, behind: u > 0.3, happy: 1, shut: g > 0.7 }); x.restore(); drawCage(); M("front");
   }
   // The cage hangs straight down from his hand. What she finds for him goes in it; the kite flies behind on its string.
-  function cage(x, T, t, calm, up) {
-    const [m, k, b] = T.things; if (m.got != null) thing(x, "mitten", -2, 9.6, 3.1, t, 0.3); if (b.got != null) thing(x, "boat", 1, 12, 3, t); 
+  function cage(x, T, t, calm, up = 0) {
+    const [m, k, b] = T.things, here = x.getTransform();
+    // A thing just caught flies from where it hung to its place with him, and grows small on the way.
+    const put = (o, X, Y, z, tilt) => { const u = o.at ? clamp((t - o.got) / 0.45) : 1; if (u >= 1) return thing(x, o.k, X, Y, z, t, tilt); const e = smooth(u), a = here.a * X + here.c * Y + here.e, c = here.b * X + here.d * Y + here.f, r = Math.atan2(here.b, here.a) + tilt; x.save(); x.setTransform(1, 0, 0, 1, mix(o.at[0], a, e), mix(o.at[1], c, e) - Math.sin(u * Math.PI) * 12); thing(x, o.k, 0, 0, mix(o.at[2], z * Math.hypot(here.a, here.b), e), t, mix(o.at[3], r, e)); x.restore(); };
+    if (m.got != null) put(m, -2, 9.6, 3.1, 0.3); if (b.got != null) put(b, 1, 12, 3, 0);
     x.strokeStyle = "#ffe0a4"; x.lineWidth = 0.75; x.beginPath(); x.arc(0, 6, 4.6, Math.PI, 0); x.lineTo(4.6, 13); x.lineTo(-4.6, 13); x.closePath(); x.stroke(); for (const a of [-2.3, 0, 2.3]) S(x, [[a, 1.8 + Math.abs(a) * 0.3], [a, 13]], 0.55, "#ffe0a4"); S(x, [[-5.4, 13.2], [5.4, 13.2]], 1.3, "#c9893e"); S(x, [[0, 1.4], [0, -0.8]], 0.8, "#c9893e");
-    if (k.got != null) { const w = calm ? 0 : Math.sin(t * 2.6) * 3; const q = up ? [[0, -0.8], [-1, -16], [-5 + w * 0.6, -40]] : [[0, -0.8], [-12, -3 + w * 0.4], [-25, -13 + w]]; S(x, q, 0.4, "#fff0d2"); thing(x, "kite", q[2][0] - 2, q[2][1] - 4, 8, t, (up ? -0.35 : -0.9) + w * 0.03); }
+    if (k.got != null) { const w = calm ? 0 : Math.sin(t * 2.6) * 3, A = [[0, -0.8], [-12, -3 + w * 0.4], [-25, -13 + w]], U = [[0, -0.8], [-1, -16], [-5 + w * 0.6, -40]], q = A.map((p, i) => [mix(p[0], U[i][0], up), mix(p[1], U[i][1], up)]), f = k.at ? clamp((t - k.got - 0.3) / 0.15) : 1; if (f > 0) { const l = x.globalAlpha; x.globalAlpha = l * f; S(x, q, 0.4, "#fff0d2"); x.globalAlpha = l; } put(k, q[2][0] - 2, q[2][1] - 4, 8, mix(-0.9, -0.35, up) + w * 0.03); }
   }
 
   // ---------- Home ----------
@@ -196,30 +234,27 @@ const DOWNTOWN = (() => {
   function homeHouse(x, o) {
     const { R, s, X, Y, t, calm, since, fs } = o, T = R.town, x0 = R.stageLen + HOME.X, lit = smooth((since - 0.32) / 0.45), h = T.home || (T.home = { x0, w: HOME.W, h: HOME.H - 0.28, c: 0, roof: "", shop: "Hardware", esc: 0, seed: 7001, home: true, lit: -1 });
     if (X(x0) > W0(x)) return; const put = im => x.drawImage(im.c, X(x0) - PX * s, Y(h.h + TOP), im.w / DU * s, im.h / DU * s); put(houseImg(h, false)); if (lit > 0) { x.globalAlpha = lit; put(houseImg(h, true)); x.globalAlpha = 1; }
-    // His room: a bed, a shelf with an empty hook where the cage hangs.
+    // His room: a bed, a shelf, a lamp over it.
     { const a = X(x0 + 6.9), b = Y(13.8), w = 4.2 * s, q = 5 * s; R.winBox = { y0: b, y1: b + q }; if (lit) shine(x, a + w / 2, b + q / 2, 10 * s, AMB, 0.6 * lit); x.save(); x.translate(a, b); x.scale(s, s); B4(x, -0.3, -0.3, 4.8, 5.6, FR); B4(x, 0, 0, 4.2, 5, GLASS); if (lit) { x.globalAlpha = lit; x.fillStyle = lg(x, 0, 0, 0, 5, [[0, "#ffe0a4"], [1, "#f29a57"]]); x.fillRect(0, 0, 4.2, 5); }
-      B4(x, 0.35, 1.5, 1.5, 0.1, "#7a4146"); for (let i = 0; i < 5; i++) B4(x, 0.42 + i * 0.2, 1.5 - 0.5 - (i % 2) * 0.12, 0.15, 0.5 + (i % 2) * 0.12, ["#7a3b45", "#3f6a72", "#b5603f", "#53406b", "#7f8a4e"][i]); S(x, [[3.3, 0], [3.3, 1.1]], 0.05, "#5a2f3a"); S(x, [[3.3, 1.1], [3.42, 1.25], [3.25, 1.35]], 0.06, "#5a2f3a"); B(x, 0.5, 3.5, 3.4, 0.9, 0.12, "#5f7a92"); B(x, 0.55, 3.15, 1, 0.5, 0.18, "#fff0d6"); B4(x, 0.4, 4.3, 0.16, 0.7, "#7a4146"); B4(x, 3.8, 3.1, 0.16, 1.9, "#7a4146"); x.globalAlpha = 1; B4(x, 2.05, 0, 0.1, 5, FR); B4(x, 0, 2.1, 4.2, 0.09, FR); B4(x, -0.5, 5.2, 5.2, 0.24, FR); x.restore(); }
+      B4(x, 0.35, 1.5, 1.5, 0.1, "#7a4146"); for (let i = 0; i < 5; i++) B4(x, 0.42 + i * 0.2, 1.5 - 0.5 - (i % 2) * 0.12, 0.15, 0.5 + (i % 2) * 0.12, ["#7a3b45", "#3f6a72", "#b5603f", "#53406b", "#7f8a4e"][i]); S(x, [[3.3, 0], [3.3, 1.1]], 0.05, "#5a2f3a"); shine(x, 3.3, 1.5, 1.5, CRM, 0.7 * lit); O(x, 3.3, 1.52, 0.16, "#fff6dc"); P(x, [[2.8, 1.5], [3.1, 1.02], [3.5, 1.02], [3.8, 1.5]], "#c0504a"); B(x, 0.5, 3.5, 3.4, 0.9, 0.12, "#5f7a92"); B(x, 0.55, 3.15, 1, 0.5, 0.18, "#fff0d6"); B4(x, 0.4, 4.3, 0.16, 0.7, "#7a4146"); B4(x, 3.8, 3.1, 0.16, 1.9, "#7a4146"); x.globalAlpha = 1; B4(x, 2.05, 0, 0.1, 5, FR); B4(x, 0, 2.1, 4.2, 0.09, FR); B4(x, -0.5, 5.2, 5.2, 0.24, FR); x.restore(); }
     // The stair door on the roof, and his mother behind it.
-    const open = smooth((since - 1.0) / 0.4), E = T.end, off = E ? since - E.off : -1, D = x0 + 13.1, y = Y(HOME.H); x.save(); x.translate(X(D), y); x.scale(s * 1.28, s * 1.28);
+    const open = smooth((since - 1.0) / 0.4), E = T.end, D = x0 + DOOR, y = Y(HOME.H); x.save(); x.translate(X(D), y); x.scale(s * 1.5, s * 1.5);
     B4(x, -0.2, -3.4, 3.4, 3.4, "#7a3a48"); B4(x, -0.4, -3.65, 3.8, 0.3, IR); B4(x, 0.5, -2.75, 1.7, 2.75, IR); if (open > 0) { x.fillStyle = lg(x, 0, -2.7, 0, 0, [[0, "#ffe0a4"], [1, "#f29a57"]]); x.fillRect(0.62, -2.65, 1.46 * open, 2.65); shine(x, 1.3, -1.3, 4.5, AMB, 0.6 * open); }
     if (open < 1) B4(x, 0.62 + 1.46 * open, -2.65, 1.46 * (1 - open), 2.65, "#4a2440"); x.restore();
-    if (open > 0.3) { const go = smooth((since - 1.35) / 0.8), mx = D + 1.7 - 2 * go, run1 = go > 0 && go < 1; x.save(); x.translate(X(mx), y); x.scale(s, s); x.globalAlpha = smooth((open - 0.3) / 0.4); person(x, 0, 0, 3.3, { flip: 1, coat: "#7a4a78", coat2: "#5a3460", long: 1, style: "bun", skin: 3, happy: 1, pose: run1 ? "walk" : off > 0.85 ? "hold" : "open", bob: t * 3 }); x.restore(); T.mum = mx; }
-    if (off >= 0) { // the boy: down from her back, a short run, and into her arms
-      const h0 = clamp(off / 0.28), u = clamp((off - 0.28) / 0.6), a = mix(R.px - 0.1, (T.mum || D) - 1.1, smooth(u)), lift = (1 - h0) * 1.1, done = u >= 1, hop = u > 0 && u < 1 && !calm ? Math.abs(Math.sin(u * 14)) * 0.12 : 0; x.save(); x.translate(X(a), y - (lift + hop) * s); x.scale(s, s);
-      person(x, 0, 0, 2.05, { coat: "#eba53c", coat2: "#a8603c", hat: "hood", hair: "#2a1d2c", dark: "#34507a", skin: 3, happy: 1, pose: done ? "reach" : u > 0 ? "run" : "stand", tilt: done ? 0.06 : 0 }); x.save(); x.translate(-0.53, -1.2); x.scale(0.075, 0.075); x.rotate(calm ? 0 : Math.sin(t * 6) * 0.12 * (done ? 0.3 : 1)); cage(x, T, t, calm, done); x.restore(); x.restore(); }
-    if (E || since >= 0) teacher(x, Object.assign(E ? E.him : { tap: -9 }, { x: x0 + 3.6, y: HOME.H }), s, X, Y, t, 1, calm); else teacher(x, { tap: -9, x: x0 + 3.6, y: HOME.H }, s, X, Y, t, -1, calm);
+    if (E || since >= 0) teacher(x, Object.assign(E ? E.him : { tap: -9 }, { x: x0 + 2.5, y: HOME.H }), s, X, Y, t, 1, calm); else teacher(x, { tap: -9, x: x0 + 2.5, y: HOME.H }, s, X, Y, t, -1, calm);
   }
   // After her: her own two flares, and a ring on her lantern while he waits for an answer.
   function answer(x, R, lamp, s, t, calm) {
     const T = R.town, E = T.end; if (!E) return; const f = clamp(1 - (t - (E.me.one ?? -9)) / 0.24); if (f > 0) { shine(x, lamp[0], lamp[1], (3 + 3 * f) * s, AMB, f); shine(x, lamp[0], lamp[1], 1.8 * s, "255,250,226", f); }
     const a = t - R.homeAt - E.ask + 0.2; if (E.back != null || a < 0) return; const k = smooth(a / 0.4), beat = calm ? 0 : (t * 1.0) % 1.4; x.save(); x.globalAlpha = k; for (const d of [0, 0.26]) { const u = clamp((beat - d) / 0.55); if (u > 0 && u < 1) { x.strokeStyle = `rgba(255,244,214,${0.9 * (1 - u)})`; x.lineWidth = 2; x.beginPath(); x.arc(lamp[0], lamp[1], (0.5 + 1.5 * u) * s, 0, 7); x.stroke(); } }
-    // Two dots under her lantern: one fills with each tap.
-    for (const i of [0, 1]) { const q = lamp[0] + (i ? 9 : -9), y = lamp[1] + 1.9 * s; O(x, q, y, 6, "rgba(40,16,40,.55)"); O(x, q, y, 4.2, i < T.taps ? "#fff3d2" : "rgba(255,243,210,.28)"); } x.restore();
+    // The words hang from the lantern itself, with two lights to fill, one for each tap.
+    const fz = 19, w = 118, h = 62, bx = clamp(lamp[0] - w / 2, 12, W0(x) / (x.getTransform().a || 1) - w - 12), by = lamp[1] + 2.05 * s; x.fillStyle = "rgba(34,14,44,.9)"; B(x, bx, by, w, h, 13, "rgba(34,14,44,.9)"); P(x, [[lamp[0] - 8, by + 0.5], [lamp[0], lamp[1] + 1.05 * s], [lamp[0] + 8, by + 0.5]], "rgba(34,14,44,.9)"); x.font = LOOK.font(fz, 500); x.textAlign = "center"; x.fillStyle = "#fff3de"; x.fillText("Tap twice", bx + w / 2, by + 26);
+    for (const i of [0, 1]) { const q = bx + w / 2 + (i ? 13 : -13), y = by + 44, on = i < T.taps, b2 = calm ? 0 : clamp(1 - Math.abs(beat - 0.1 - i * 0.26) / 0.14); if (on || b2) shine(x, q, y, 15, AMB, on ? 0.9 : 0.8 * b2); O(x, q, y, 6, on ? "#fff3d2" : `rgba(255,214,140,${0.35 + 0.6 * b2})`); } x.restore();
   }
   // What he dropped, small in the corner: dim until she finds it.
   function pockets(x, R, X0, Y0, calm) {
-    const T = R.town, t = R.t, z = [15, 12, 15]; for (const [i, o] of T.things.entries()) { const a = o.got == null ? 0 : clamp((t - o.got) / 0.4), pop = calm ? 0 : Math.sin(a * Math.PI) * 0.35; x.save(); x.globalAlpha = 0.38 + 0.62 * a; if (a > 0) shine(x, X0 + 14 + i * 44, Y0, 24, AMB, 0.5 * a); thing(x, o.k, X0 + 14 + i * 44, Y0 - (i ? 0 : 4) + (i > 1 ? 3 : 0), z[i] * (1 + pop), 0, i === 1 ? 0.35 : 0); x.restore(); }
+    const T = R.town, t = R.t, z = [15, 12, 15], me = T.me || [-999, 0], far = Math.hypot(Math.max(X0 - me[0], 0, me[0] - X0 - 116), Math.max(Y0 - 24 - me[1], 0, me[1] - Y0 - 34)), clear = 0.1 + 0.9 * smooth((far - 44) / 60); for (const [i, o] of T.things.entries()) { const a = o.got == null ? 0 : clamp((t - o.got) / 0.4), pop = calm ? 0 : Math.sin(a * Math.PI) * 0.35; x.save(); x.globalAlpha = (0.38 + 0.62 * a) * clear; if (a > 0) shine(x, X0 + 14 + i * 44, Y0, 24, AMB, 0.5 * a * clear); thing(x, o.k, X0 + 14 + i * 44, Y0 - (i ? 0 : 4) + (i > 1 ? 3 : 0), z[i] * (1 + pop), 0, i === 1 ? 0.35 : 0); x.restore(); }
   }
   const carrying = R => !R.town.end || R.t - R.homeAt < R.town.end.off;
-  return { HEAVY, LEN, gen, tick, tap, draw, boy, homeHouse, answer, carrying, thing, house, pockets };
+  return { HEAVY, LEN, gen, tick, tap, draw, boy, homeHouse, arrive, answer, carrying, thing, house, pockets };
 })();

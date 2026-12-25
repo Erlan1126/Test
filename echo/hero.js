@@ -174,7 +174,7 @@ const HERO = (() => {
   }
   // The lantern hangs from the hand and swings on its own.
   const SMILE = D("M4.4 -4.9 C4.7 -4.3 5.4 -4.1 6.1 -4.35"), MOUTH = D("M4.7 -4.5 C5.2 -4.35 5.7 -4.35 6.15 -4.45"), GLASS = D("M-1.9 3.7 C-5 5.2 -4.6 9.2 -1.8 10.8 H1.8 C4.6 9.2 5 5.2 1.9 3.7 Z");
-  function lantern(x) { shine(x, 0, 7, 17, C.glow || "255,204,124", 0.8); x.strokeStyle = "#3a2030"; x.lineWidth = 0.5; x.stroke(D("M-1.5 3 C-1.4 0.4 1.4 0.4 1.5 3")); x.fillStyle = "#3a2030"; x.fill(D("M-2.2 2.6 H2.2 V3.7 H-2.2 Z M-2 10.8 H2 V11.8 H-2 Z")); const h = x.createRadialGradient(0, 7.4, 0, 0, 7.4, 5); (C.glass || ["#fffef6", "#fff0c4", "#ffc873"]).forEach((c, i) => h.addColorStop([0, .6, 1][i], c)); x.fillStyle = LOOK.printing ? "#fff3cf" : h; x.fill(GLASS); }
+  function lantern(x) { shine(x, 0, 7, 17, C.glow || "255,204,124", 0.8); x.strokeStyle = "#3a2030"; x.lineWidth = 0.5; x.stroke(D("M-1.5 3 C-1.4 0.4 1.4 0.4 1.5 3")); x.fillStyle = "#3a2030"; x.fill(D("M-2.2 2.6 H2.2 V3.7 H-2.2 Z M-2 10.8 H2 V11.8 H-2 Z")); const h = x.createRadialGradient(0, 7.4, 0, 0, 7.4, 5); (C.glass || ["#fffef6", "#fff0c4", "#ffc873"]).forEach((c, i) => h.addColorStop([0, .6, 1][i], c)); x.fillStyle = LOOK.printing ? "#fff3cf" : h; x.fill(GLASS); x.strokeStyle = "rgba(58,32,48,.75)"; x.lineWidth = 0.42; x.stroke(GLASS); }
   const chain = (A, a, len, w, turn) => { const P = [[a[0], a[1], w[0]]]; let [X, Y] = a; A.forEach((an, i) => { X += Math.sin(an + turn) * len; Y += Math.cos(an + turn) * len; P.push([X, Y, w[i + 1]]); }); return P; };
 
   // Where the hand, the neck and the light are on the screen.
