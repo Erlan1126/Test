@@ -334,7 +334,7 @@ function runDraw(ctx, W, H) {
     const a = R.cleared ? null : R.scrAim;
     if (a && (a[0] < 16 || a[0] > W - 16 || a[1] < 16 || a[1] > H - 16)) {
       const cx = Math.max(0, Math.min(W, a[0])), cy = Math.max(cx > 0 && cx < W ? 0 : 60, Math.min(H, a[1])), far = Math.hypot(a[0] - cx, a[1] - cy), side = cx <= 0 || cx >= W, k = Math.min(1, far / 26 + 0.25) * (calmFx ? 0.85 : 0.75 + 0.2 * Math.sin(R.t * 4));
-      ctx.save(); ctx.translate(cx, cy); ctx.scale(side ? 0.42 : 1, side ? 1 : 0.42); const was = LOOK.print(!!R.sea); LOOK.shine(ctx, 0, 0, 120, a[2] ? "255,96,84" : "255,190,110", k); LOOK.shine(ctx, 0, 0, 52, a[2] ? "255,170,150" : "255,232,190", k); LOOK.print(was); ctx.restore();
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(side ? 0.42 : 1, side ? 1 : 0.42); LOOK.shine(ctx, 0, 0, 120, a[2] ? "255,96,84" : "255,190,110", k); LOOK.shine(ctx, 0, 0, 52, a[2] ? "255,170,150" : "255,232,190", k); ctx.restore();
     }
   }
   // Where you are and who is waiting, as a run starts.
