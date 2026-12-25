@@ -173,7 +173,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             </div>
             <div className="col">
               <div><dt>Is this medical advice?</dt> <dd>No. {BRAND} is a food and habit tracker. It never tells you what dose to take. Follow your doctor&apos;s plan. Can&apos;t keep fluids down? Call your doctor.</dd></div>
-              <div><dt>What happens to my photos and chats?</dt> <dd>Meal photos and coach messages, with what the answer needs (like your goals, recent protein and where you are in your shot week), are sent to our AI provider, Anthropic, to write the answer, and aren&apos;t used to train its models. We don&apos;t keep your photos or your coach chat on our servers; the chat history is saved only on your phone. We never sell data or show ads. <a href="/privacy">Privacy policy</a></dd></div>
+              <div><dt>What happens to my photos and chats?</dt> <dd>Meal photos and coach messages, with what the answer needs (like your goals, recent protein and where you are in your shot week), are sent to our AI provider, Anthropic, to write the answer, and aren&apos;t used to train its models. We don&apos;t keep your photos or your coach chat on our servers; the chat history is saved on your phone and in its backup, if you make one. We never sell data or show ads. <a href="/privacy">Privacy policy</a></dd></div>
               <div><dt>Is there an Android version?</dt> <dd>Not yet. {BRAND} is iPhone only for now. {state.live ? "Leave your email below and we'll write once, when the Android app is out." : state.preorder ? "Pre-order now; it downloads on January 12, 2027." : "It arrives in January 2027."}</dd></div>
             </div>
           </dl>

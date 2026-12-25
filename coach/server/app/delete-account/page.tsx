@@ -24,7 +24,7 @@ export default function DeleteAccount() {
         <li>Your food preferences, coach notes and Monday notes, and any feedback you sent.</li>
         <li>Our usage counts and AI request records linked to your account.</li>
       </ul>
-      <p>Progress photos and the Coach conversation are only on your phone. Deleting in the app removes them there too.</p>
+      <p>Progress photos and the Coach conversation are on your phone, not on our servers. Deleting in the app removes them there too, but an older backup of your phone can still include them.</p>
       <h2>What stays for a while</h2>
       <ul>
         <li>Encrypted backups: up to 35 days.</li>
