@@ -13,7 +13,7 @@ Screenshots go to $OUT and a contact sheet is printed as base64 into the log.
 
 Usage: keyboard.py UDID OUTDIR
 """
-import base64, json, os, subprocess, sys, time, urllib.request
+import base64, json, os, re, subprocess, sys, time, urllib.request
 import websocket  # websocket-client
 
 UDID, OUT = sys.argv[1], sys.argv[2]
@@ -367,6 +367,32 @@ def tabs_and_sheets(page):
             sheet(page, *s)
 
 
+def phone_features(page):
+    """Every phone feature the app calls must exist in the real app, not only in the browser tests' fake phone (L93: the
+    Home Screen widget got no numbers for twelve days, because its bridge was hooked to a screen that never starts)."""
+    print("Phone features", flush=True)
+    www = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/www/app.js")
+    names = sorted(set(re.findall(r'plugin\("([A-Za-z]+)"\)', open(www, encoding="utf8").read())) - {"App"})  # App: Android's Back button only
+    if len(names) < 10 or "SatelyWidget" not in names:
+        problems.append(f"Phone features: the list read from app.js looks wrong ({names})")
+    missing = [n for n in names if page.js(f"Capacitor.isPluginAvailable({json.dumps(n)})") is not True]
+    print(f"  {len(names)} features the app calls: {', '.join(names)}; missing: {missing or 'none'}", flush=True)
+    if missing:
+        problems.append(f"Phone features: the app calls {', '.join(missing)}, but the real iPhone app doesn't have it")
+    page.js('window.__qaWidget = ""; Capacitor.registerPlugin("SatelyWidget").update({ snapshot: "{}" }).then(() => { window.__qaWidget = "saved"; }, (e) => { window.__qaWidget = "refused: " + (e.message || e); }); 1')
+    said = ""
+    for _ in range(20):
+        said = page.js("window.__qaWidget")
+        if said:
+            break
+        time.sleep(0.5)
+    print(f"  widget numbers: {said or 'no answer'}", flush=True)
+    # This test build is not signed, so the shared keychain may refuse to save. That part is on the iPhone list. No answer or "not implemented" is a fault.
+    if said != "saved" and "Could not save for the widget" not in (said or ""):
+        problems.append(f"Widget: the app can't hand its numbers to the Home Screen widget ({said or 'no answer'})")
+    checked.append("Phone features")
+
+
 try:
     page = Page()
     for _ in range(20):
@@ -374,6 +400,7 @@ try:
             break
         time.sleep(1)
     shot("today")
+    phone_features(page)
     # Weigh in comes filled in with the last weight: Save closes the sheet.
     check(page, "Weigh in", lambda: tap(page, "#screen #weigh", "Weigh in"), "#sheet #lb", "#sheet #save", lambda a: not a["sheet"])
     # "Enter numbers" was removed with his Dec 17 amounts-only rule (L59): nobody types nutrition numbers any more.
