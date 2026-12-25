@@ -58,14 +58,14 @@ test("the consumer health data policy has its own homepage link and says what th
 test("Nevada has its own page and link, with its 30 days for deletions, and shares the same lists as Washington's", async () => {
   assert.match(await page("/"), /<a href="\/nevada-health-data-privacy">Nevada health data privacy<\/a>/);
   const [wa, nv] = [await page("/health-data-privacy"), await page("/nevada-health-data-privacy")];
-  for (const part of ["within 30 days", "Appeal", "Nevada Attorney General", "Changes to this policy", "across other websites", "In effect from"]) assert.ok(nv.includes(part), part);
+  for (const part of ["within 30 days", "Appeal", "Nevada Attorney General", "Changes to this policy", "across different websites", "In effect from"]) assert.ok(nv.includes(part), part);
   assert.ok(!wa.includes("Nevada")); // Washington's page may hold only what its law lists
-  for (const html of [wa, nv]) for (const who of ["Anthropic", "Neon and Vercel", "PostHog", "Sentry", "RevenueCat", "Resend", "speech service"]) assert.ok(html.includes(who), who);
+  for (const html of [wa, nv]) for (const who of ["Anthropic", "Neon and Vercel", "PostHog", "Sentry", "RevenueCat", "Resend", "ImprovMX and Google", "speech service"]) assert.ok(html.includes(who), who);
   const privacy = await page("/privacy");
   for (const link of ["/health-data-privacy", "/nevada-health-data-privacy"]) assert.ok(privacy.includes(`href="${link}"`), link);
 });
 
-test("a deleted account leaves only its random id, in one email to our own inbox, to pass the deletion on", async () => {
+test("a deleted account leaves only its random id, in our database and one email to our own inbox, to pass the deletion on", async () => {
   const email = `gone-${Date.now().toString(36)}@example.com`, name = "Zelda";
   const post = async (path, method, body, token) => { const r = await fetch(`${ORIGIN}/api${path}`, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: r.status, data: await r.json().catch(() => ({})) }; };
   const made = await post("/auth/signup", "POST", { email, password: "long-enough-1", name });
@@ -77,6 +77,7 @@ test("a deleted account leaves only its random id, in one email to our own inbox
   assert.equal((await post("/me", "GET", null, made.data.token)).data.signIn.apple, true);
   assert.equal((await post("/account", "DELETE", null, made.data.token)).status, 200);
   assert.equal((await sql("select 1 from users where id = $1", [id])).length, 0);
+  assert.equal((await sql("select 1 from deletions where user_id = $1", [id])).length, 1); // not lost if the email is
   const inbox = await (await fetch(`${STUB}/__mail/inbox`)).json();
   const mine = (Array.isArray(inbox) ? inbox : inbox.mail ?? inbox.messages).filter((m) => JSON.stringify(m).includes(id));
   assert.equal(mine.length, 1);

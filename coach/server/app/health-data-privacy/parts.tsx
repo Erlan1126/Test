@@ -35,6 +35,7 @@ export const Shared = () => (
         <li><strong>Error report provider (Sentry):</strong> error reports from our server, and from the app only while &quot;Share usage stats&quot; is on.</li>
         <li><strong>Subscription and sign-in providers (RevenueCat, Apple and Google):</strong> your subscription, and your sign-in if you use theirs. RevenueCat also gets how you found us, only while &quot;Share usage stats&quot; is on.</li>
         <li><strong>Email provider (Resend):</strong> your email address and the emails about your account, and the random ID of an account you delete.</li>
+        <li><strong>Email inbox providers (ImprovMX and Google):</strong> what you write to us by email, and the random ID of an account you delete.</li>
       </ul>
     </>
 );
