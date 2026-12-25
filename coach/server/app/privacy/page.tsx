@@ -59,7 +59,7 @@ export default function Privacy() {
         <li><strong>Vercel:</strong> runs our server and keeps the encrypted nightly backups.</li>
         <li><strong>PostHog:</strong> usage counts, only if you turn them on, never what you log.</li>
         <li><strong>Sentry:</strong> error reports, never what you log.</li>
-        <li><strong>RevenueCat, Apple and Google:</strong> your subscription. RevenueCat also gets what we list under &quot;How you found us&quot;.</li>
+        <li><strong>RevenueCat, Apple and Google:</strong> your subscription. RevenueCat also gets what we list under &quot;How you found us&quot;. With each request it also gets your phone&apos;s model, its system and app version, your language, your app store&apos;s country and your internet address.</li>
         <li><strong>Resend:</strong> your email address, for password reset codes, and the random ID of an account you delete.</li>
         <li><strong>Email inbox providers (ImprovMX and Google):</strong> what you write to us by email, and the random ID of an account you delete.</li>
         <li><strong>USDA FoodData Central:</strong> the food words or barcode you look up, with nothing about you.</li>
