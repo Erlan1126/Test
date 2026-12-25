@@ -71,7 +71,7 @@ const SWING_STORY = [
 const perfectWindow = R => { const h = R && R.stageInfo ? R.stageInfo.hard : 0; return [27 + h * 4, 47 - h * 3, 10 + h * 4]; };   // a narrow moment, so it means something: about one release in four for a new player
 const SWING = { G: 28, REACH: 24, MAXV: 36, CRUISE: 30, PULL: 6, HAUL: 0.6, LMIN: 5.5, ROPE: 13,
   // Timing pays. Speed above her pace fades; a Perfect raises the pace a step, a bad release takes two away.
-  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, FALLS: 3, AGAIN: 0.6, EDGE: 3, EDGE_RUN: 7, PERFECT: 5, GOOD: 1.5, BAD: 0.72, STREET: 0.6, DARK: 7.5 };
+  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, FALLS: 3, AGAIN: 0.6, EDGE: 3, EDGE_RUN: 7, PERFECT: 5, GOOD: 1.5, BAD: 0.72, KEEP: 0.5, STREET: 0.6, DARK: 7.5 };
 
 function runnerStart(R) {
   Object.assign(R, {
@@ -150,7 +150,7 @@ function roofPlan(R) {
 // One long street. No roofs to run on: nothing but a swing keeps her up. Catch a lantern early and she swings high past the
 // top floors, safe and in the dark. Wait, and she catches it falling fast: the line runs out through her hands, she drops in
 // front of the houses, close to the ground, and comes up fast. How long she waits is the whole game.
-const DIVE = { STEP: 48, Y: 36, FALL: 0.6, BASE: 12, OUT: 1.3, FLOOR: 7, HAUL: 17, UP: 7, KEEP: 1, LOW: 14, BACK: 14, FAR: 10, OVER: 10, HALLOUT: 1.1, HOUSE: 30, HALL: 8, HALF: 9, SKIM: 14, HOP: 11, FIRST: 44, PAST: 9 };
+const DIVE = { STEP: 48, Y: 36, FALL: 0.6, BASE: 12, OUT: 1.3, FLOOR: 7, HAUL: 17, UP: 7, KEEP: 0.33, BRAKE: 90, RUN: 1, AIR: 19, DRAG: 3, LOW: 14, BACK: 14, FAR: 10, OVER: 10, HALLOUT: 1.1, HOUSE: 30, HALL: 8, HALF: 9, SKIM: 14, HOP: 11, FIRST: 44, PAST: 9 };
 function diveGen(R) {
   if (R.streets) return;
   const r = runR, FA = R.stageLen - 16, n = 1 + Math.round((FA - 28 - DIVE.FIRST) / DIVE.STEP), step = (FA - 28 - DIVE.FIRST) / (n - 1); R.streets = []; R.gN = 0;
@@ -316,7 +316,7 @@ function swingFx(R, kind, x, y) {
 function swingAttach(R) {
   const a = swingFindAnchor(R);
   if (!a) return false;
-  R.idle = 0; R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; if (R.streets && !a.final && !R.attract && R.vy < -9) { sfx.whoosh(Math.min(1.6, -R.vy / 16)); R.dropT = 0.5; } R.flyT = Math.min(0.09, R.L / 260); R.caught = false; R.grabBuf = 0; R.lastLet = null;
+  R.idle = 0; R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; if (R.streets && !a.final && !R.attract && R.vy < -9) { sfx.whoosh(Math.min(1.6, -R.vy / 16)); R.dropT = 0.5; } R.flyT = Math.min(0.11, R.L / 220); R.caught = false; R.brake = 0; R.grabBuf = 0; R.lastLet = null;
   R.bursts.push({ x: a.x, y: a.y, t: 0, c: a.type === "gold" ? 0xffd25a : null }); swingFx(R, "grab", a.x, a.y);
   if (a.type === "gold" && !a.paid) { a.paid = true; R.lights += 5; swingFlow(R, 0.15); if (!R.attract) { runBonus("Gold! +5 ✦", 0, R.dist + 2, R.x); sfx.unlock(); } }
   R.grabs = (R.grabs || 0) + 1; (R.route || (R.route = [])).push({ x: a.x, y: a.y, t: R.t, gold: a.type === "gold" }); if (R.route.length > 24) R.route.shift(); (R.routeAll || (R.routeAll = [])).length < 400 && R.routeAll.push({ x: a.x, y: a.y, gold: a.type === "gold" });
@@ -387,7 +387,7 @@ function swingHold(down) {
   const [pwLo, pwHi, pwV] = perfectWindow(R);
   if (R.vx > 2.5 && ang > pwLo && ang < pwHi && spd > pwV) {
     // The boost tapers off at high speed, so a Perfect chain feels fast without getting out of hand.
-    const k = Math.min(SWING.MAXV, spd + SWING.PERFECT * (runnerPerk("Volt") ? 1.3 : 1)) / spd; R.vx *= k; R.vy *= k; R.dashes = 1; R.pace = Math.min(SWING.STEPS, (R.pace || 0) + 1); tuneUp(R, 0.12); R.perfects++; R.spinV = 9; R.flipT = 0.5;
+    const k = Math.min(SWING.MAXV, spd + SWING.PERFECT * (runnerPerk("Volt") ? 1.3 : 1)) / spd; R.vx *= k; R.vy *= k; R.dashes = 1; R.pace = Math.min(SWING.STEPS, (R.pace || 0) + 1); tuneUp(R, 0.12); R.perfects++; R.spinV = 9; R.flipT = 0.6;
     swingFx(R, "perfect", R.px, R.py + 1); R.perfT = 0.45; const big = !R.pChain || (R.pChain + 1) % 5 === 0; if (big) R.slowT = Math.max(R.slowT, 0.18); swingFlow(R, 0.17); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffffff, big: true });
     if (!R.attract) buzz(15);
     R.combo++; R.comboT = 2; R.comboBest = Math.max(R.comboBest, R.combo);
@@ -529,16 +529,17 @@ function runnerUpdate(dt) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // Holding pulls you in. A shorter rope spins faster (angular momentum is kept), so reeling in
       // at the bottom of a swing is how you gain speed. No other forces: just gravity and the rope.
-      if (R.streets && R.caught && !a.final) {   // how fast she was falling decides how much line she gets; caught early, she hauls it in short
-        if (R.let) { R.L = Math.max(R.let, R.L - DIVE.HAUL * h); if (R.L <= R.let) R.let = 0; }
-        else if (R.px > a.x && R.vx > 0) { const L2 = Math.max(9, R.L - DIVE.UP * h); if (d > L2 - 0.1) { const k = Math.min(1.02, R.L / L2); R.vx *= k; R.vy *= k; } R.L = L2; }
+      if (R.brake) { /* the line is still running out */ } else if (R.streets && R.caught && !a.final) {
+        if (R.haul && R.L > R.haul) R.L = Math.max(R.haul, R.L - DIVE.HAUL * h); else   // how fast she was falling decides how much line she gets; caught early, she hauls it in short
+        if (R.px > a.x && R.vx > 0) { const L2 = Math.max(9, R.L - DIVE.UP * h); if (d > L2 - 0.1) { const k = Math.min(1.02, R.L / L2); R.vx *= k; R.vy *= k; } R.L = L2; }
       } else if (R.caught && R.hold && R.tethT > 0.12 && R.L > (R.teth.final ? 20 : SWING.LMIN)) {
-        const L2 = Math.max(SWING.LMIN, R.L - (SWING.PULL + Math.max(0, R.L - SWING.ROPE) * SWING.HAUL) * h), k = R.L / L2;
+        const L2 = Math.max(SWING.LMIN, R.L - Math.min(d < R.L - 0.3 ? 99 : 4.5 + Math.hypot(R.vx, R.vy) * 0.5, SWING.PULL + Math.max(0, R.L - SWING.ROPE) * SWING.HAUL) * h), k = R.L / L2;
         if (d > L2) { const rv = R.vx * dx / d + R.vy * dy / d; R.vx = (R.vx - rv * dx / d) * k + rv * dx / d; R.vy = (R.vy - rv * dy / d) * k + rv * dy / d; }
         R.reelAcc = (R.reelAcc || 0) + (R.L - L2); R.L = L2;
         if (R.reelAcc > 1.4) { R.reelAcc = 0; if (!R.attract) { sfx.reel(Math.max(0, Math.min(1, 1 - (R.L - SWING.LMIN) / 14))); buzz(3); } }
       }
     } else R.vx *= 1 - (0.03 + 1.1 * (1 - go)) * h;
+    if (R.streets && !R.teth && !R.roof && R.vx > DIVE.AIR && !(R.lastLet && R.lastLet.final)) R.vx -= (R.vx - DIVE.AIR) * DIVE.DRAG * h;   // the air slows a long flight, so she comes down in front of the next lantern and not on top of it
     for (const w of R.winds) if (R.px > w.x0 && R.px < w.x1) { R.vx += w.f * h; break; }
     for (const u of R.updrafts) if (R.px > u.x0 && R.px < u.x1 && R.py < 55) { R.vy += u.f * h; break; }
     R.px += R.vx * h; R.py += R.vy * h;
@@ -546,9 +547,20 @@ function runnerUpdate(dt) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // The line has to reach the lantern before it holds her. Then it takes her weight with a little stretch, and is firm.
       // (Slack line starts the stretch over, so it never goes tight with a snap.)
-      if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); if (R.streets && !a.final) { R.let = Math.min(a.y - DIVE.FLOOR, DIVE.BASE + (a.hall ? DIVE.HALLOUT * (1 - 0.6 * (R.assist || 0)) : DIVE.OUT) * Math.max(0, -R.vy)); R.L = Math.max(d, R.let); R.let = d > R.let ? R.let : 0; } } }
-      else if ((R.catchT = d < R.L - 0.3 ? 0 : R.catchT + h) < 0.22) { if (d > R.L) { const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, f = ((d - R.L) * 260 + Math.max(0, rv) * 16) * h; R.vx -= ux * f; R.vy -= uy * f; if (R.streets && !a.final && rv > 0) { const g = Math.min(f, rv) * DIVE.KEEP, T = R.vx * -uy + R.vy * ux < 0 ? -1 : 1; R.vx += -uy * T * g; R.vy += ux * T * g; } } if (R.catchT + h >= 0.22) R.L = Math.max(R.L, Math.hypot(R.px - a.x, R.py - a.y)); }
-      else if (d > R.L) { R.px = a.x + dx / d * R.L; R.py = a.y + dy / d * R.L; const rv = (R.vx * dx + R.vy * dy) / d; if (rv > 0) { R.vx -= rv * dx / d; R.vy -= rv * dy / d; } }
+      // Taking her weight: the line runs out through her hand and brakes her, always tight, and the speed of the fall
+      // turns into speed along the arc. It never pulls her back up, so all her height comes from swinging.
+      if (!R.caught) { if (!(R.tethT < R.flyT)) {
+        const out = Math.max(0, (R.vx * dx + R.vy * dy) / d), deep = R.streets && !a.final; R.caught = true; R.catchT = 0; R.hitV = Math.max(out, 0); R.L = Math.max(4, d);
+        const run = deep ? Math.max(0.6, Math.min(a.y - DIVE.FLOOR, DIVE.BASE + (a.hall ? DIVE.HALLOUT * (1 - 0.6 * (R.assist || 0)) : DIVE.OUT) * Math.max(0, -R.vy)) - d) : Math.max(0.3, Math.min(1.6, out * 0.07));
+        R.haul = a.hall ? Math.max(9, DIVE.BASE + DIVE.HALLOUT * Math.max(0, -R.vy)) : 0;   // over a wave or a market she climbs the line at once
+        R.out = deep ? Math.max(out, 3, -R.vy * DIVE.RUN) : out; R.let = R.L + run; R.brake = R.out > 0.5 ? deep ? Math.max(DIVE.BRAKE, R.out * R.out / (2 * run)) : out * out / (2 * run) : 0; R.keep = deep ? DIVE.KEEP : SWING.KEEP; } }
+      else if (R.brake) {
+        const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, T = R.vx * -uy + R.vy * ux < 0 ? -1 : 1; R.catchT += h; R.L = Math.min(R.L, d); R.out = Math.min(R.out, Math.sqrt(2 * R.brake * Math.max(0, R.let - R.L))); R.L += R.out * h;
+        if (d > R.L) { R.px = a.x + ux * R.L; R.py = a.y + uy * R.L; } if (rv > R.out) { const f = rv - R.out; R.vx += -ux * f - uy * T * f * R.keep; R.vy += -uy * f + ux * T * f * R.keep; }
+        if (R.out < 1 || (R.haul || !R.streets || R.px > a.x + 2) && rv < 0.5) { R.brake = 0; R.L = Math.min(R.L, Math.hypot(R.px - a.x, R.py - a.y) + 0.05); } }
+      else if (d > R.L) { const rv = (R.vx * dx + R.vy * dy) / d, give = Math.min(Math.max(0.3, Math.min(1.6, rv * 0.07)), R.streets && !a.final ? Math.max(0.3, a.y - DIVE.FLOOR - d) : 9);
+        if (rv > 4) { R.hitV = Math.max(R.hitV || 0, rv); R.L = d; R.out = rv; R.let = d + give; R.brake = rv * rv / (2 * give); R.keep = R.streets && !a.final ? DIVE.KEEP : SWING.KEEP; }   // it was loose and goes tight: it gives a little here too
+        else R.px = a.x + dx / d * R.L, R.py = a.y + dy / d * R.L; if (rv > 0 && !R.brake) { R.vx -= rv * dx / d; R.vy -= rv * dy / d; } }
     }
     { const top = SWING.PACE + SWING.STEP * (R.pace || 0), v = Math.hypot(R.vx, R.vy); if (v > top && !(R.od > 0) && !R.attract) { const k = 1 - Math.min(0.5, SWING.FADE * h * (v - top) / v); R.vx *= k; R.vy *= k; } }
     const sp = Math.hypot(R.vx, R.vy); if (sp > SWING.MAXV) { R.vx *= SWING.MAXV / sp; R.vy *= SWING.MAXV / sp; }
