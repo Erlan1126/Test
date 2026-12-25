@@ -52,7 +52,7 @@ const STAGE_PEOPLE = [
   ["Bea", "She counts the coins she couldn't see."], ["Little Juno", "Her goldfish is fine. She checked."], ["Mrs. Halloran", "She sings while she sweeps the stall."],
   ["Dev", "His food truck neon flickers, then holds."], ["Rosa", "Her flowers looked grey. Now they're red."], ["Kofi", "He fixed the old clock by your light."],
   ["The market singers", "Every stall lights up, row after row."],
-  ["Captain Ide", "The lighthouse is turning again."], ["Nell", "She sees her father's boat coming in."], ["Rafa", "The fish market hums awake."],
+  ["Captain Ide", "The lighthouse is turning again."], ["June", "She sees her father's boat coming in."], ["Rafa", "The fish market hums awake."],
   ["Signe", "She'd been waiting at the pier all night."], ["Bo", "His dog stopped howling at the water."], ["Mila", "She can see the stars on the water again."],
   ["Old Fenn", "He hasn't fished at night in years. He will now."], ["Pip", "His paper boat has a lamp on it now."], ["Esme", "The ferry horn blows, and she's on it."],
   ["The harbour crews", "Every crane lights up like a ship's mast."],
@@ -62,7 +62,7 @@ const STAGE_PEOPLE = [
   ["The arcade crowd", "Every screen flashes INSERT COIN at once."],
   ["Wren", "The old oak lights up like a lantern."], ["Hugo", "He finds the bench where he proposed."], ["Tali", "Fireflies follow your light down the path."],
   ["Ms. Adeyemi", "She can finally see the chess board."], ["Kit", "His kite has a light on its tail now."], ["Noor", "The pond reflects the city back."],
-  ["The Ellis family", "They finish their picnic at midnight."], ["Avi", "The carousel creaks and turns."], ["June", "She plants a seed and watches it glow."],
+  ["The Ellis family", "They finish their picnic at midnight."], ["Avi", "The carousel creaks and turns."], ["Hazel", "She plants a seed and watches it glow."],
   ["Everyone in the park", "The whole park glows like daybreak."],
   ["The lift operator", "The tower lift rises again."], ["Ada", "Her telescope finds the moon."], ["Basil", "The radio tower calls the city back."],
   ["Iris", "She opens every window on the top floor."], ["Mateo", "His drum echoes down the stairwell."], ["Sol", "The rooftop garden blooms in light."],
@@ -88,7 +88,7 @@ const STAGE_SAYS = [
 // Today's rule for the daily stage (the same for everyone, a different one each day).
 // How each person looks in their window (matching their story); others get a look from their stage number.
 const PEOPLE_LOOK = { "Mara": "bun", "Old Tomas": "hat", "Ines": "long", "The twins": "twins", "Sami": "child", "Grandma Rue": "elder", "Theo": "short", "Little Juno": "child", "Mrs. Halloran": "elder",
-  "Captain Ide": "hat", "Nell": "long", "Pip": "child", "Old Fenn": "hat", "Kit": "child", "Hugo": "elder", "Mo and Ari": "couple", "The Ellis family": "group", "Ms. Adeyemi": "elder", "June": "long", "Vera": "elder", "Elio": "child",
+  "Captain Ide": "hat", "June": "long", "Pip": "child", "Old Fenn": "hat", "Kit": "child", "Hugo": "elder", "Mo and Ari": "couple", "The Ellis family": "group", "Ms. Adeyemi": "elder", "Hazel": "long", "Vera": "elder", "Elio": "child",
   "Hana": "bob", "Priya": "long", "Odette": "bun", "Ayla": "long", "Cleo": "curly", "Saoirse": "long", "Gus": "hat", "Mr. Duarte": "elder" };
 const DAILY_MODS = [
   { id: "moon", name: "Moon day", text: "Lighter gravity: long, floaty jumps" },

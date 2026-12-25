@@ -101,7 +101,7 @@ def boat():
     for x, z, c in ((-32, 7, '#c08a4e'), (-22, 7, '#a56f3f'), (-28, 15, '#c08a4e')): box(x, 9, z, 10, 9, 8, c, .7)
     for x in (-44, -16, 14): tube((x, -26.4-(.4 if x > -30 else -2.6), 13), (x, -26.4-(.4 if x > -30 else -2.6), 1), 2.7, '#e6d6bc'); 
     for x in (-32, -4): torus(x, -23.6, 7, 3.6, 1, CREAM)
-    text('Nell', 43, -24.2, 8.5, 12.5, '#f3f6f0').rotation_euler = (math.pi/2+.1, 0, .17)
+    text('June', 43, -24.2, 8.5, 12.5, '#f3f6f0').rotation_euler = (math.pi/2+.1, 0, .17)
     p = {'father': (18, -6, 7), 'mate': (-8, -2, 7), 'masthead': (8, 0, 126), 'boom': (-34, 0, 76), 'boomroot': (8, 0, 92), 'flag': (8, 0, 114), 'stack': (53, 6, 63), 'window': (44, -14, 32), 'net0': (-44, 0, 16), 'net1': (-10, 0, 16), 'stern': (-72, 0, 33), 'bow': (74, 0, 30), 'cut': (74, 0, -6)}
     rail = [(half(i/24)[0], -half(i/24)[1], sheer(i/24)) for i in range(25)]
     return p, rail, (0, 0, 52), 206, 176, 10

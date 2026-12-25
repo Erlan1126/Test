@@ -1,4 +1,4 @@
-// The harbour level (Nell, window 22): her father's boat is coming in, and the lighthouse is dark. Rocks lie in the way, each with a
+// The harbour level (June, window 22): her father's boat is coming in, and the lighthouse is dark. Rocks lie in the way, each with a
 // warning lamp nobody lit tonight. Swing low past one and it lights, and the boat sees it and steers round. This file lays out the
 // course, sails the boat and draws the place; the sea itself is water.js, and she swings as in every other level (swing.js).
 "use strict";
@@ -137,7 +137,7 @@ const HARBOUR = (() => {
   // ---------- The boat, alive: hull and house are one picture, everything that moves is drawn on it ----------
   function hullPic() { return once("hull", 176, 74, 4, x => { x.translate(88, 58);
     B(x, 36, -50, 27, 32, 3, "#e6eeea"); B(x, 32, -55, 35, 7, 2, "#a9503a"); B(x, 41, -45, 15, 14, 2, "#ffd99a");
-    x.fillStyle = lg(x, 0, -28, 0, 10, [[0, "#2f7f80"], [0.55, "#1c5058"], [1, "#0f2f38"]]); x.beginPath(); x.moveTo(-74, -34); x.quadraticCurveTo(-30, -21, 30, -24); x.lineTo(76, -30); x.quadraticCurveTo(74, 0, 58, 10); x.lineTo(-44, 10); x.quadraticCurveTo(-64, -4, -74, -34); x.fill(); S(x, [[-73, -33], [-30, -22.4], [30, -23.4], [75, -29.4]], 3, "#e6eeea"); words(x, "Nell", 30, -10, 12, "#e6eeea"); for (const X of [-36, -14]) { O(x, X, -10, 6, "#a9503a"); O(x, X, -10, 2.8, "#1c5058"); } }); }
+    x.fillStyle = lg(x, 0, -28, 0, 10, [[0, "#2f7f80"], [0.55, "#1c5058"], [1, "#0f2f38"]]); x.beginPath(); x.moveTo(-74, -34); x.quadraticCurveTo(-30, -21, 30, -24); x.lineTo(76, -30); x.quadraticCurveTo(74, 0, 58, 10); x.lineTo(-44, 10); x.quadraticCurveTo(-64, -4, -74, -34); x.fill(); S(x, [[-73, -33], [-30, -22.4], [30, -23.4], [75, -29.4]], 3, "#e6eeea"); words(x, "June", 30, -10, 12, "#e6eeea"); for (const X of [-36, -14]) { O(x, X, -10, 6, "#a9503a"); O(x, X, -10, 2.8, "#1c5058"); } }); }
   function boat(x, X, Y, k, rot, t, o) {
     x.save(); x.translate(X, Y); x.scale(k, k); x.rotate(rot); const D = A0() && A0().boat, yaw = clamp((o.yaw || 0) / 3 + 8, 0, 16), i = Math.min(15, Math.floor(yaw)), f = yaw - i, ready = D && img("boat");
     const at = n => { const a = D.f[i].pts[n], b = D.f[i + 1].pts[n], q = D.f[i].o; return [mix(a[0], b[0], f) - q[0], mix(a[1], b[1], f) - q[1]]; }, P0 = { father: [24, -14], mate: [-8, -12], boom: [-34, -76], boomroot: [8, -92], flag: [8, -114], stack: [59, -66], window: [48, -38], masthead: [8, -126], net0: [-44, -22], net1: [-10, -22] }, p = n => ready ? at(n) : P0[n];
