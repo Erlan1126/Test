@@ -50,7 +50,7 @@ function startRun(opts = {}) {
   if (opts.stage != null) { const si = stageInfo(opts.stage); Object.assign(run, { stage: opts.stage, stageInfo: si, rng: seeded(si.seed), seed: si.seed, ghostTrace: opts.ghost || null, ghostLabel: opts.ghostLabel || "", raceTime: opts.raceTime || 0 }); }
   runnerStart(run);
   if (opts.attract) { run.hearts = 1e9; return run; }
-  if (!r.tutDone && !daily && !run.free) run.tut = 1;
+  if (!r.tutDone && !daily && !run.free) { run.tut = 1; run.msgs.length = 0; run.banner = 0; }   // the lesson speaks first
   if (run.hard) run.hearts = 1;
   // Without a seed, pick one now, so the run can be shared as a challenge.
   if (!run.rng) { run.seed = 1 + Math.floor(Math.random() * 1e9); run.rng = seeded(run.seed); }
@@ -307,7 +307,7 @@ function runDraw(ctx, W, H) {
     const lines = (t, font) => { ctx.font = font; const out = []; let l = ""; for (const w of t.split(" ")) { const n = l ? l + " " + w : w; if (ctx.measureText(n).width > mw && l) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; };
     ctx.textAlign = "left"; const F = (px, wt) => LOOK.font(Math.round(px * TS), wt), L2 = lines(big, F(27, 400)), L3 = sub ? lines(sub, F(17, 400)) : [];
     // Over the sea she swings high and the water low in front is empty, so the words go there and never cover her.
-    if (R.sea) y = y0 = Math.max(y0, H - 46 - ((small ? 31 : 0) + (L2.length - 1) * 32 + L3.length * 23) * TS);
+    if (R.sea || R.town) y = y0 = Math.max(y0, H - 46 - ((small ? 31 : 0) + (L2.length - 1) * 32 + L3.length * 23) * TS);
     const h = (small ? 26 : 0) + L2.length * 32 * TS + L3.length * 23 * TS + 40, top = Math.floor(y0 - 78); sheet.y = top; sheet.key = key; sheet.c.width = Math.ceil(W * q); sheet.c.height = Math.ceil((h + 119) * q); ctx.setTransform(q, 0, 0, q, 0, -top * q); ctx.textAlign = "left"; const g = LOOK.lg(ctx, 0, y0 - 78, 0, y0 + h + 40, [[0, "rgba(6,14,30,0)"], [0.3, "rgba(6,14,30,.5)"], [0.68, "rgba(6,14,30,.5)"], [1, "rgba(6,14,30,0)"]]); ctx.fillStyle = g; ctx.fillRect(0, y0 - 78, W, h + 118);
     if (small) { ctx.font = F(16); ctx.fillStyle = "rgba(214,226,238,.88)"; ctx.fillText(small, x, y); y += 31 * TS; }
     // A dark edge under the letters, so a lantern passing behind never makes them hard to read.
@@ -317,6 +317,7 @@ function runDraw(ctx, W, H) {
   };
   const msg = R.paused ? null : R.msgs[0];   // a paused picture shows only the pause card
   if (msg && !(R.banner > 0)) { const age = msg.dur - msg.t; speak("", msg.text, msg.sub || "", Math.min(1, msg.t * 2.5, age * 5), Math.max(0, 0.2 - age) * 40); }
+  if (R.town && !R.attract && !R.over && !R.cleared && !R.paused) DOWNTOWN.pockets(ctx, R, W > 700 ? Math.max(24, W / 2 - 460) : 24, Math.max(H * 0.065, 46), calmFx);
   // The first run teaches by doing: where to press, and when.
   if (R.tutText && !R.paused) {
     const cx = W / 2, cy = H * 0.76, rr = 27, held = R.tut === 1 && !save.settings.tapMode ? !!R.tutHeld : R.hold || !!R.teth, now = R.tut === 1 && R.tutNow, pulse = calmFx ? 1 : 1 + 0.1 * Math.sin(R.t * (now ? 11 : 5));
@@ -426,6 +427,7 @@ function runPauseInfo() {
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
   who.textContent = `${stageWaiting(R.stageInfo.n)}.`;
   const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}${now.length > 8 ? " long" : ""}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
+  if (R.town) { const n = R.town.got, on = `${n} of 3`; who.textContent = "A boy is lost."; ul.innerHTML = g("★", "Take him home", `${pct}%`, false) + g("★★", "Find one of his things", on, n > 0) + g("★★★", "Find his mitten, kite and paper boat", on, n > 2, !R.town.things.some(o => o.got == null && R.px > o.x + 12)); return; }
   if (R.streets) { const all = R.streets.length - 1, on = R.awake || 0; ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Wake half the streets", `${on} of ${all}`, on >= all / 2) + g("★★★", "Wake every street", `${on} of ${all}`, on >= all, !R.streets.some(q => q.n && q.miss)); return; }
   ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Let go in time on half your swings", `${Math.round(timedShare(R) * 100)}%`, !!R.lets && timedShare(R) >= 0.5) +
     g("★★★", `Catch 35% of the sparks, unhurt, in ${Math.floor(par)} seconds`, R.hitsTaken ? "Hurt" : `${Math.floor(R.stageT || 0)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);

@@ -198,6 +198,7 @@ const sfx = {
   // A Perfect rings the current chord of the music, a step higher with each one in a chain.
   perfect(n = 1) { if (music.on) { const up = Math.min(6, n - 1); [0, 2, 4].forEach((d, i) => note(beatHz(music.root + d + up, 2), { at: i * 0.045, dur: 0.26, vol: 0.08, type: "triangle", echo: 0.4 })); return; } const p = Math.min(14, (n - 1) * 2); [0, 4, 7].forEach((d, i) => note(784 * Math.pow(2, (d + p) / 12), { at: i * 0.045, dur: 0.22, vol: 0.08, type: "triangle", echo: 0.35 })); },
   flip() { [0, 7, 12].forEach((d, i) => note(659 * Math.pow(2, d / 12), { at: i * 0.06, dur: 0.22, vol: 0.075, type: "triangle", echo: 0.35 })); },
+  tap(i = 0) { note(i ? 1760 : 1480, { dur: 0.16, vol: 0.09, type: "triangle", attack: 0.001, echo: 0.3 }); note(i ? 3520 : 2960, { dur: 0.05, vol: 0.03, attack: 0.001, echo: 0 }); },   // a knuckle on lantern glass
   bump() { note(140, { dur: 0.16, vol: 0.12, glide: 70, echo: 0.2 }); },
   light() { [0, 2, 4, 7].forEach((d, i) => note(pitch(d, 1), { at: i * 0.07, dur: 0.6, vol: 0.09, type: "triangle", echo: 0.5 })); },
   fail() { [4, 3, 2, 0].forEach((d, i) => note(pitch(d, 0), { at: i * 0.18, dur: 0.7, vol: 0.09, type: "triangle" })); },

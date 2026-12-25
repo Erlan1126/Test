@@ -492,7 +492,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     const s = await page.evaluate(() => {
       const out = {}, on = id => document.getElementById(id).classList.contains("on");
       save.run = null; runSave(); save.run.tutDone = 1; save.glow = 600; showTitle();
-      out.homeShowsTheNextStage = on("titleScreen") && $("heroWho").textContent === "Mara’s window is dark." && $("playLabel").textContent === "Bring it to her" && $("stagesBtn").hidden;
+      out.homeShowsTheNextStage = on("titleScreen") && $("heroWho").textContent === "A boy is lost." && $("playLabel").textContent === "Take him home" && $("stagesBtn").hidden;
       out.theHomeNeverSpeaksOfTheShop = !/shop|lights|coins|level|✦|★/i.test($("titleScreen").innerText);
       out.theNightShiftWaitsForDowntown = $("hardBtn").classList.contains("locked");
       // The tab bar and the sheets.
@@ -561,7 +561,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     }
     // On a wide screen (a computer, a phone on its side) the stage banner stays a sensible size.
     { const p4 = await browser.newPage({ viewport: { width: 1440, height: 900 } }); await p4.goto(URL); await p4.evaluate(() => { localStorage.clear(); save.opening = 1; });
-      const big = await p4.evaluate(() => { startStage(1); const c = document.createElement("canvas").getContext("2d"); let max = 0; const real = c.__proto__.fillText; CanvasRenderingContext2D.prototype.fillText = function (...a) { max = Math.max(max, parseFloat(this.font.match(/(\d+(?:\.\d+)?)px/)[1])); return real.apply(this, a); }; runDraw($("runCanvas").getContext("2d"), 1440, 900); CanvasRenderingContext2D.prototype.fillText = real; return max; });
+      const big = await p4.evaluate(() => { stageSave().unlocked = 2; runSave().tutDone = true; startStage(2); const c = document.createElement("canvas").getContext("2d"); let max = 0; const real = c.__proto__.fillText; CanvasRenderingContext2D.prototype.fillText = function (...a) { max = Math.max(max, parseFloat(this.font.match(/(\d+(?:\.\d+)?)px/)[1])); return real.apply(this, a); }; runDraw($("runCanvas").getContext("2d"), 1440, 900); CanvasRenderingContext2D.prototype.fillText = real; return max; });
       check("stage text stays readable, not huge, on a wide screen", big > 20 && big < 45, `${big}px`);
       const pr = await p4.goto(URL.replace("echo.html", "lumen-rush-privacy.html")); check("the privacy policy page is there", pr.ok() && /collect/i.test(await p4.textContent("main"))); await p4.close(); }
     check("nothing loads from other sites (the font comes with the game)", requests.length === 0, requests[0]);
@@ -607,7 +607,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       const DU = 25.8, bad = [], N = LOOK.NEAR, gx = 9.6 * N.k, ww = 4.6 * N.k, gy = 14 * N.k, wh = 7.2 * N.k; let houses = 0, birds = 0, big = 0; const real = window.requestAnimationFrame; window.requestAnimationFrame = () => 0;
       const rs = runSave(); rs.tutDone = true; stageSave().unlocked = 60; save.chapSeen = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
       for (let n = 1; n <= 60; n++) {
-        startStage(n); const R = run, d = Math.floor((n - 1) / 10); if (R.sea) continue; swingGen(R, R.stageLen + 60);
+        startStage(n); const R = run, d = Math.floor((n - 1) / 10); if (R.sea || R.town) continue; swingGen(R, R.stageLen + 60);
         for (const b of R.blds) {
           if (b.hall) continue; const w = (b.x1 - b.x0) * DU, h = b.h * DU;
           for (const [name, list, rx, ry] of [["lantern", R.anchors.filter(a => !a.tree && !a.hall), 0.5, 0.7], ["ring", R.boosts, 0.6, 1.7], ["pickup", R.ups, 0.7, 0.7], ["spark", R.motes, 0.15, 0.15]]) for (const o of list) if (o.x + rx > b.x0 && o.x - rx < b.x1 && o.y - ry < b.h) bad.push(`${name} in a wall, stage ${n}`);
@@ -701,7 +701,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     const firstSeen = { gold: 4, springs: 5, crumble: 7, rings: 6, wires: 13, drift: 16, drones: 18 }, introduced = Object.entries(firstSeen).every(([k, n]) => learn[n][k] > 0 && Object.entries(learn).every(([m, v]) => +m >= n || v[k] === 0));
     check("stage 1 is only hold and let go", noneIn1, JSON.stringify(L1));
     check("the first district has three ideas, the later ones one new thing at a time", introduced, JSON.stringify(learn));
-    check("fewer, bigger lights: 3 along each swing", Object.values(learn).every(v => v.perArc === 3), JSON.stringify(Object.values(learn).map(v => v.perArc)));
+    check("fewer, bigger lights: 3 along each swing", Object.entries(learn).every(([n, v]) => n === "1" ? v.perArc === null || v.perArc === -Infinity : v.perArc === 3), JSON.stringify(Object.values(learn).map(v => v.perArc)));
     // Nobody wins by leaving the game alone: no touch at all, one long hold, or one tap and then nothing, on every stage.
     const idle = await page.evaluate(() => { const S = stageSave(), raf = window.requestAnimationFrame, won = []; window.requestAnimationFrame = () => 0; S.unlocked = 60; save.opening = 1; save.chapSeen = { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 };
       for (let n = 1; n <= 60; n++) for (const how of ["nothing", "holding", "one tap", "one tap, first time"]) { runSave().tutDone = how !== "one tap, first time"; run = null; startStage(n); const R = run; R.paused = false; if (how === "holding") swingHold(true);
@@ -756,12 +756,12 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     check("every stage from 4 on but the Long Drop and the Harbour has its roof run: long, clear, inside the stage, with a lantern in reach at the end", roofs.length === 0, roofs.join(" | "));
     // Every stage has an idea of its own, a rest, a twist, and one long swing home.
     const shapes = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; stageSave().unlocked = 60; const bad = [], seen = [];
-      for (let n = 1; n <= 60; n++) { if (n === 14 || n === 22) continue; run = null; startStage(n); const R = run; swingGen(R, R.stageLen + 60); const sh = stageShape(R), f = R.anchors.filter(a => a.final)[0], main = R.anchors.filter(a => !a.low && !a.tree && a.id < 5000).sort((x, y) => x.x - y.x), i = main.indexOf(f), prev = main[i - 1], next = main[i + 1];
+      for (let n = 1; n <= 60; n++) { if (n === 1 || n === 14 || n === 22) continue; run = null; startStage(n); const R = run; swingGen(R, R.stageLen + 60); const sh = stageShape(R), f = R.anchors.filter(a => a.final)[0], main = R.anchors.filter(a => !a.low && !a.tree && a.id < 5000).sort((x, y) => x.x - y.x), i = main.indexOf(f), prev = main[i - 1], next = main[i + 1];
         seen.push(sh.join("+")); const secs = new Set(main.map(a => a.sec)), gaps = main.slice(1).map((a, k) => a.x - main[k].x).filter(g => g < 45);
         const under = f && R.blds.filter(b => b.x1 > f.x - 20 && b.x0 < f.x + 18 && b.h > f.y - 24);
         if (!f || Math.abs(R.stageLen - 16 - f.x) > 1 || !prev || f.x - prev.x > 29 || f.x - prev.x < 27 || !next || next.x < R.stageLen + 24 || (under.length && !under.every(b => b.run)) || Math.max(...gaps) > 32 || (!["flow", "medley", "roofs"].includes(sh[0]) && !secs.has(sh[0]))) bad.push(`${n}: ${JSON.stringify([sh, f && f.x - R.stageLen, prev && f && f.x - prev.x, next && next.x - R.stageLen, under && under.map(b => b.h), Math.max(...gaps)])}`); }
-      window.requestAnimationFrame = raf; run = null; return { bad, first: new Set(seen.slice(0, 10)).size, twins: seen.filter((s, i) => i && s === seen[i - 1]).length }; });
-    check("every stage has its own idea and ends on one long swing home", shapes.bad.length === 0 && shapes.first === 10 && shapes.twins === 0, shapes.bad.join(" | ") + ` ${shapes.first} ${shapes.twins}`);
+      window.requestAnimationFrame = raf; run = null; return { bad, first: new Set(seen.slice(0, 9)).size, twins: seen.filter((s, i) => i && s === seen[i - 1]).length }; });
+    check("every stage has its own idea and ends on one long swing home", shapes.bad.length === 0 && shapes.first === 9 && shapes.twins === 0, shapes.bad.join(" | ") + ` ${shapes.first} ${shapes.twins}`);
     // The Long Drop (14): the street wakes only where she swings low, a market hall punishes a deep drop, and nobody gets through without swinging.
     const drop = await page.evaluate(() => { const raf = window.requestAnimationFrame, to = window.setTimeout; window.requestAnimationFrame = () => 0; stageSave().unlocked = 60;
       const when = lim => R => { if (R.teth) { if (R.px > R.teth.x && R.vx > 2 && Math.atan2(R.vy, R.vx) >= 0.66 || R.px > R.teth.x + 1 && R.vx < 1 && R.tethT > 0.3 || R.tethT > 3.2) swingHold(false); return; } if (R.hold) { swingHold(false); return; } if (R.roof) { if (R.roof.x1 - R.px < 4) swingHold(true); return; } const a = R.aim; if (R.aimOk && (R.vy < lim || a.x - R.px < -0.2 || R.py < 9)) swingHold(true); };
@@ -771,6 +771,20 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     check("the Long Drop: no way through without swinging", !drop.nothing.won && !drop.taps.won && !drop.roofs.won, JSON.stringify(drop));
     check("the Long Drop: choosing each drop wakes more of the street than always staying high", drop.mix.won && drop.mix.awake > drop.early.awake + 2 && !(drop.wait.won && drop.wait.awake >= drop.mix.awake), JSON.stringify(drop));
     // The Harbour (22): she lights the rocks for the boat. Who never swings low loses the boat; a restart from halfway keeps it whole.
+    // The first mission: a late catch finds the mitten and the boat, an early one the kite; never catching gets nobody home; two taps end it.
+    const town = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; stageSave().unlocked = 60;
+      const go = (how, taps) => { run = null; startStage(1); const R = run, up = () => Math.atan2(R.vy, R.vx) * 180 / Math.PI; let f = 0, pressed = 0; for (; f < 60 * 90 && !R.over && !(R.town.end && R.town.end.card); f++) {
+          if (R.cleared) { const q = R.town.end ? R.t - R.homeAt - R.town.end.ask : -1; if (pressed < taps && q > 1 + pressed * 0.3) { pressed++; swingHold(true); swingHold(false); } }
+          else if (how === "none") { if (R.teth && f > 30) swingHold(false); }
+          else if (R.teth) { if (R.px > R.teth.x && R.vx > 2 && up() >= (how === "early" ? 36 : 40)) swingHold(false); }
+          else { if (R.hold) swingHold(false); if (R.aimOk && (R.roof ? R.px > R.roof.x1 - 9 : R.aim.final ? R.vy < 1 : how === "early" ? R.vy < 4 : R.vy < -20 || R.py < 13 || R.aim.x - R.px < 4)) swingHold(true); }
+          runUpdate(1 / 60); }
+        const D = document.createElement("canvas").getContext("2d"); runDraw(D, 393, 852); return { won: !!R.cleared, got: R.town.things.filter(o => o.got != null).map(o => o.k).join(), stars: R.stageStars, taps: R.town.taps, wait: R.town.end ? +(R.t - R.homeAt - R.town.end.ask).toFixed(1) : null, lit: R.town.houses.filter(h => h.lit >= 0).length, of: R.town.houses.length }; };
+      const out = { late: go("late", 2), early: go("early", 0), none: go("none", 0) }; window.requestAnimationFrame = raf; run = null; return out; });
+    check("the boy: a low swing finds the mitten and the boat, a high one the kite", town.late.won && town.late.got === "mitten,boat" && town.early.won && town.early.got === "kite", JSON.stringify(town));
+    check("the boy: nobody gets home without the lanterns", !town.none.won, JSON.stringify(town.none));
+    check("the boy: two taps back end the mission, and it ends by itself without them", town.late.taps === 2 && town.late.wait < 4 && town.early.taps === 0 && town.early.wait > 7 && town.early.wait < 9, JSON.stringify([town.late, town.early]));
+    check("the boy: her way lights most of the street", town.late.lit > town.late.of * 0.6, JSON.stringify(town.late));
     const sea = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; stageSave().unlocked = 60;
       const go = (lazy, cp) => { run = null; stageSave().fails = {}; startStage(22, cp ? { cp } : {}); const R = run, k0 = R.sea.boat.x; let f = 0; for (; f < 60 * 70 && !R.cleared && !R.over && !R.failed; f++) { const a = R.aim; if (R.teth) { if (R.px > R.teth.x && R.vx > 2 && Math.atan2(R.vy, R.vx) >= (R.teth.hall ? 0.6 : 0.7)) swingHold(false); } else if (R.hold) swingHold(false); else if (R.aimOk && (a.final || a.hall || lazy ? R.vy < 2 : R.vy < -17 || R.py < a.y - 20 && R.vy < 0 || a.x - R.px < 5)) swingHold(true); runUpdate(1 / 60); } clearTimeout(R.cardTO);
         const D = document.createElement("canvas").getContext("2d"); runDraw(D, 393, 852); return { won: !!R.cleared, lit: R.sea.rocks.filter(k => k.lit != null).length, of: R.sea.rocks.length, hits: R.sea.boat.hits, stars: R.cleared ? R.stageStars : 0, why: R.lastWhy || "", cp: R.cp, start: k0 - R.stageLen * 0.5 }; };

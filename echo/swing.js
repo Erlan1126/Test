@@ -62,10 +62,10 @@ function openCapsule() {
 }
 // A little story as you go: who put the city out, and why it's coming back.
 const SWING_STORY = [
-  ["The Hush took every light in one night.", "Swing on. The city remembers how to shine."],
+  ["The big lamp in the tower went out.", "Swing on. The city remembers how to shine."],
   ["The markets were the last to go dark.", "Their lanterns are waiting for you."],
   ["The harbour lights guided ships home.", "Something below the water is listening."],
-  ["The Hush hates music and neon most.", "Make the arcade loud again."],
+  ["The arcade has been quiet for too long.", "Make the arcade loud again."],
   ["The park's old trees still hold the light.", "Dawn is close. Don't let the Heart catch you."],
 ];
 const perfectWindow = R => { const h = R && R.stageInfo ? R.stageInfo.hard : 0; return [27 + h * 4, 47 - h * 3, 10 + h * 4]; };   // a narrow moment, so it means something: about one release in four for a new player
@@ -182,12 +182,13 @@ function diveLight(R, dt) {
   }
   // The two things to know, said once a try until she has done them.
   if (!R.attract && !R.cleared) { const seen = save.tipsSeen || {}, H = R.streets.find(S => S.hall && S.woke == null && R.px > S.x0 - 46 && R.px < S.x0 - 10);
-    if (!seen.drop) { if (R.awake >= 2) tipOnce("drop"); else if (!R.dropTip) { R.dropTip = true; R.banner = 0; runMsg("Fall, then catch", R.sea ? "A low swing lights the rocks for the boat." : "A low swing wakes the street.", 2.6); } }
+    if (!seen.drop && !R.tut) { if (R.awake >= 2 || R.town && R.grabs > 3) tipOnce("drop"); else if (!R.dropTip) { R.dropTip = true; R.banner = 0; runMsg("Fall, then catch", R.sea ? "A low swing lights the rocks for the boat." : R.town ? "Catch late and you swing low. Catch early and you fly high." : "A low swing wakes the street.", 2.6); } }
     if (!seen.hall) { if (R.streets.some(S => S.hall && S.woke != null)) tipOnce("hall"); else if (H && !R.hallTip && R.px > H.x0 - 34 && R.vy > 0) { R.hallTip = true; runMsg(R.sea ? "Big wave ahead" : "Market ahead", "Catch early and pass over it.", 2); } } }
   for (const S of R.streets) if (S.woke == null && !S.miss && R.px > S.x1 + 1) { S.miss = true; if (S.n) R.awakeRow = 0; }
 }
 function swingGen(R, toX) {
   if (R.stageInfo && R.stageInfo.sea) return HARBOUR.gen(R);
+  if (R.stageInfo && R.stageInfo.town) return DOWNTOWN.gen(R);
   if (R.stageInfo && R.stageInfo.dive) return diveGen(R);
   const r = runR;
   while (R.genX < toX) {
@@ -357,6 +358,7 @@ function swingHold(down) {
   const R = run;
   if (!R || !R.mode3) return;
   if (R.cleared) { R.hold = false;   /* home: nothing to grab any more. Once you've landed, a tap skips to the results. */
+    if (down && R.town) DOWNTOWN.tap(R);
     if (down && R.cardTO && R.clearAt != null && R.homeAt != null && R.t - R.homeAt > 0.35) { clearTimeout(R.cardTO); R.cardTO = null; showStageCard(true); }
     return; }
   if (!down && (R.over || R.paused)) { R.hold = false; R.grabBuf = 0; R.kHold = false; return; }
@@ -406,7 +408,7 @@ function swingHold(down) {
 function runnerTutStep() {
   const R = run;
   R.tut++; R.slow = 1; R.tutText = "";
-  if (R.tut > 3) { R.tut = 0; const s = runSave(); s.tutDone = true; persist(); runMsg("Keep going", "Holding also pulls you up the line. Catch the sparks on your way.", 3.2, true); }
+  if (R.tut > 3) { R.tut = 0; const s = runSave(); s.tutDone = true; persist(); runMsg("Keep going", R.town ? "His mitten, his kite and his paper boat are out here." : "Holding also pulls you up the line. Catch the sparks on your way.", 3.2, true); }
 }
 // The Flow bar lives in the page (not the canvas), touched only when it changes.
 const flowEls = {};
@@ -520,7 +522,7 @@ function runnerUpdate(dt) {
   for (let s = 0; s < N; s++) {
     const ox = R.px, oy = R.py;
     if (comet) { R.teth = null; R.vx += (32 - R.vx) * Math.min(1, h * 3); R.vy = (34 - R.py) * 2; R.px += R.vx * h; R.py += R.vy * h; continue; }
-    R.vy -= SWING.G * (R.mod === "moon" ? 0.72 : 1) * h;
+    R.vy -= SWING.G * (R.mod === "moon" ? 0.72 : R.town ? DOWNTOWN.HEAVY.G : 1) * h;
     if (R.streets && !R.teth && !R.roof && R.vy < 0 && !(R.lastLet && R.lastLet.final)) R.vy -= SWING.G * DIVE.FALL * h;   // past the top she drops like a stone, until she catches
     // Two swings always carry far enough: the last one home, and the one onto a long roof. After letting go she drifts just enough to get there.
     if (!R.teth && !R.roof && R.stageInfo && !R.stageInfo.daily && R.lastLet && (R.vx > 0 || R.lastLet.final)) {
@@ -567,7 +569,7 @@ function runnerUpdate(dt) {
     { const top = SWING.PACE + SWING.STEP * (R.pace || 0), v = Math.hypot(R.vx, R.vy); if (v > top && !(R.od > 0) && !R.attract) { const k = 1 - Math.min(0.5, SWING.FADE * h * (v - top) / v); R.vx *= k; R.vy *= k; } }
     const sp = Math.hypot(R.vx, R.vy); if (sp > SWING.MAXV) { R.vx *= SWING.MAXV / sp; R.vy *= SWING.MAXV / sp; }
     // Rooftops and walls.
-    const b = swingBldAt(R, R.px);
+    let b = swingBldAt(R, R.px); if (b && b.thin && R.roof !== b && (oy < b.h - 0.25 || R.vy > 0)) b = null;   // a roof or an awning in front of the houses: she only lands on it from above
     if (R.roof && (R.px > R.roof.x1 || R.px < R.roof.x0)) R.roof = null;
     if (b && b.hall && R.py < b.h && fallEnds(R)) { R.py = Math.max(R.py, b.h - 1); swingFall(R, b.wave ? WAVE_WHY : HALL_WHY); R.fell.floor = R.py; return; }   // a market hall: that is the end of the try
     if (b && R.py < b.h) {
@@ -643,6 +645,7 @@ function runnerUpdate(dt) {
   if (R.px < R.darkX + 1 && !R.attract && !R.cleared && !R.free) { R.darkX = R.px - 38; swingHit(R, "The dark caught you"); R.vx = Math.max(R.vx, 16); R.vy = Math.max(R.vy, 10); }
   // Buildings light back up as you pass.
   for (const b of R.blds) if (b.litT >= 0) b.litT += dt;
+  if (R.town) DOWNTOWN.tick(R, dt);
   if (R.streets) diveLight(R, dt); else for (const b of R.blds) if (b.litT < 0 && R.px > b.x0 - 3) { b.litT = 0; R.lit++; if (!R.stageInfo && !R.attract && R.weekBest > 0 && R.lit === R.weekBest + 1) { runMsg("Your best this week", "", 1.6, true); sfx.star(2); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffd25a, big: true }); } if (!R.attract) { runMission("free", R.lit); progressEvent("free"); if (!b.tree) sfx.wake(R.lit); } }
   // Lights.
   const mag = R.power && R.power.kind === "magnet";

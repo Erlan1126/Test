@@ -63,7 +63,7 @@ function renderTitle() {
   { const open = endlessOpen(); $("hardBtn").classList.toggle("locked", !open); $("hardBtn").classList.toggle("free", !open); $("tileEndlessName").textContent = open ? "Night shift" : "Free swing"; $("tileEndless").textContent = !open ? "Just swing" : rs.night && rs.night.week === weekNumber() && rs.night.best ? `Week: ${rs.night.best} windows` : rs.best ? `Best ${rs.best.toLocaleString()}` : "Light the city"; }
   $("todayDot").hidden = calState().claimed;
   { const n = stageNext(), hl = homesLit(), all = hl >= STAGES_N;
-    $("heroWho").textContent = all ? "Every window is lit." : SCENES.dark(n); $("playLabel").textContent = all ? "Swing it once more" : `Bring it to ${SCENES.them(n)}`;
+    $("heroWho").textContent = all ? "Every window is lit." : SCENES.dark(n); $("playLabel").textContent = all ? "Swing it once more" : n === 1 ? "Take him home" : `Bring it to ${SCENES.them(n)}`;
     $("heroLine").textContent = all ? "The city is awake, and it knows your name." : !hl ? "One light left in the city, and you have it." : hl === 1 ? "One window is lit. Fifty-nine to go." : `${hl} windows are lit, ${STAGES_N - hl} to go.`; }
   if (stageRace && !stageRace.done) { $("playLabel").textContent = "Race your friend"; $("heroLine").textContent = `Your friend took ${stageRace.time.toFixed(1)} seconds.`; }
   else if (challengeFrom) { $("playLabel").textContent = "Swing their street"; $("heroLine").textContent = `Your friend scored ${challengeFrom.score.toLocaleString()}.`; }

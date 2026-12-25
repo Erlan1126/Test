@@ -21,8 +21,8 @@ function stageInfo(n) {
   // from stage 5 to 11 and a little across each district, so its last window is its hardest. Stages 11 to 30 are the
   // tightest, because they are shorter; after that the longer way home does the rest.
   const c01 = q => Math.max(0, Math.min(1, q)), m = daily ? 14 : n, reach = m < 5 ? 1 - hard * 0.15 : 0.92 - (0.27 + 0.07 * c01((30 - m) / 10)) * c01((m - 5) / 6) - 0.02 * c01((m - 20) / 40) - 0.03 * ((m - 1) % 10) / 9;
-  const sea = !daily && n === 22, dive = sea || !daily && n === 14;   // the Long Drop: see diveGen
-  return { n, daily, dive, sea, len, hard, reach: dive ? 1.65 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !sea && !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  const sea = !daily && n === 22, town = !daily && n === 1, dive = sea || !daily && n === 14;   // the Long Drop: see diveGen
+  return { n, daily, dive, sea, town, len: town ? DOWNTOWN.LEN : len, hard, reach: dive || town ? 1.65 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !sea && !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
@@ -30,6 +30,8 @@ function stageSave() {
   // Level 14 was rebuilt: a best run from the old course can't race on the new one, and its time gives way to the first new win. Stars stay.
   if (!S.drop14) { S.drop14 = 1; delete S.ghosts[14]; if (S.best[14] && S.best[14].stars) S.best[14].calm = 1; }
   // So was level 22, the Harbour.
+  // And level 1: carrying the boy home.
+  if (!S.town1) { S.town1 = 1; delete S.ghosts[1]; if (S.best[1] && S.best[1].stars) S.best[1].calm = 1; }
   if (!S.sea22) { S.sea22 = 1; delete S.ghosts[22]; if (S.best[22] && S.best[22].stars) S.best[22].calm = 1; }
   return S;
 }
@@ -38,7 +40,7 @@ const stageStars = n => ((stageSave().best[n] || {}).stars) || 0;
 const starText = k => "★".repeat(k) + "☆".repeat(3 - k);
 
 // ---------- The people: why you swing ----------
-// The Hush put out every light in the city. At the end of each stage someone is waiting in a dark
+// The big lamp went out, and the city with it. At the end of each stage someone is waiting in a dark
 // window; you bring the light back to them. Relight all 60 homes and dawn comes back to the city.
 const STAGE_CHAPTERS = ["Downtown", "The Markets", "The Harbour", "The Arcade", "The Park", "The Tower"];
 const STAGE_PEOPLE = [
@@ -105,10 +107,10 @@ const stageWaiting = n => { const w = stagePerson(n)[0]; return `${w} ${/^(The t
 // The weekly outage: one district a week flickers (some anchors go dark for moments) but every light there counts double.
 // Each district's chapter of the story, shown the first time you arrive there.
 const CHAPTER_STORY = [
-  "The Hush took every light in one night. Start where it began: Downtown.",
+  "The big lamp is out, so someone has to light the streets by hand. It starts Downtown.",
   "The Markets were the last to go dark. Their lanterns are waiting.",
   "The Harbour's lights guided every ship home. Something below the water is listening.",
-  "The Hush hates music and neon most. Make the Arcade loud again.",
+  "The Arcade has been quiet for too long. Make it loud again.",
   "The Park's old trees still remember the light. Dawn is close.",
   "The Tower holds the city's last lamp. Climb it, and bring back the dawn.",
 ];
@@ -203,7 +205,7 @@ const timedShare = R => ((R.perfects || 0) + (R.goods || 0)) / Math.max(1, R.let
 function stageClear(R) {
   R.cleared = true; R.msgs.length = 0; R.clearAt = R.t; R.clearFrom = { x: R.px, y: R.py + 1.2 }; R.inv = 9; R.homeFly = homePlan(R);
   const total = Math.max(1, R.motesTotal), share = R.motesGot / total, time = R.stageT;
-  const stars = R.cpUsed || R.gentle ? 1 : R.sea ? 1 + (R.sea.boat.hits <= 1 ? 1 : 0) + (R.sea.boat.hits === 0 ? 1 : 0) : R.streets ? 1 + (R.awake >= (R.streets.length - 1) / 2 ? 1 : 0) + (R.awake >= R.streets.length - 1 ? 1 : 0) : 1 + (timedShare(R) >= 0.5 ? 1 : 0) + (share >= 0.35 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
+  const stars = R.cpUsed || R.gentle ? 1 : R.town ? 1 + (R.town.got >= 1 ? 1 : 0) + (R.town.got === 3 ? 1 : 0) : R.sea ? 1 + (R.sea.boat.hits <= 1 ? 1 : 0) + (R.sea.boat.hits === 0 ? 1 : 0) : R.streets ? 1 + (R.awake >= (R.streets.length - 1) / 2 ? 1 : 0) + (R.awake >= R.streets.length - 1 ? 1 : 0) : 1 + (timedShare(R) >= 0.5 ? 1 : 0) + (share >= 0.35 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
   R.stageStars = stars; R.stageTime = time;
   if (R.attract) return;
   if (R.rush) { rushCleared(R); return; }
@@ -237,6 +239,7 @@ function stageClear(R) {
   sfx.unlock(); buzz([20, 40, 20]);
   if (!info.daily && n % 10 === 0) runMsg(`${stageChapter(n)} is lit again`, n === STAGES_N ? "Dawn has come back to the city" : `On to ${stageChapter(n + 1)}`, 2.6, true);
   else { /* the picture says it: their window is lit */ }
+  if (R.town) return;   /* the boy goes in and her teacher taps: downtown.js opens the card */
   R.cardTO = setTimeout(() => { R.cardTO = null; if (run === R) showStageCard(true); }, (R.homeFly.tf + HOME.HOLD) * 1000);   /* only for this run, not one you started since */
 }
 function stageFail() {
@@ -291,6 +294,7 @@ function showStageCard(won) {
 }
 // Your street as you left it: one house for each lantern, lit or still dark.
 function streetRow(el, R, won) {
+  if (R.town) { const N = { mitten: "his mitten", kite: "his kite", boat: "his paper boat" }, f = R.town.things.filter(o => o.got != null).map(o => N[o.k]), m = R.town.things.filter(o => o.got == null).map(o => N[o.k]), and = l => l.length > 2 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : l.join(" and "); el.innerHTML = `<p>${!m.length ? "You found everything he dropped." : f.length ? `You found ${and(f)}. ${and(m).replace(/^h/, "H")} ${m.length > 1 ? "are" : "is"} still out there.` : "His mitten, his kite and his paper boat are still out there."}</p>`; return; }
   if (R.sea) { const K = R.sea.rocks, lit = K.filter(k => k.lit != null).length; el.innerHTML = `<div class="st-row" aria-hidden="true">${K.map((k, i) => `<i class="${k.lit != null ? "on" : ""}" style="height:${18 + (i * 7) % 11}px"></i>`).join("")}</div><p>${lit < K.length ? `You lit ${lit} of ${K.length} rocks.` : "You lit every rock. The boat came home without a scratch."}</p>`; return; }
   const S = R.streets.filter(q => q.n), on = S.filter(q => q.woke != null).length, dark = S.length - on;
   el.innerHTML = `<div class="st-row" aria-hidden="true">${S.map(q => `<i class="${q.woke != null ? "on" : ""}${q.hall ? " hall" : ""}" style="height:${q.hall ? 20 : 30 + (q.n * 7) % 13}px"></i>`).join("")}</div><p>${dark ? `You woke ${on} of ${S.length} streets.` : "You woke the whole street."}</p>`;
@@ -421,6 +425,7 @@ function showRushCard(won) {
 const STAGE_LEARN = { gold: 4, springs: 5, crumble: 7, rings: 6, wires: 13, powers: 15, letters: 15, drift: 16, drones: 18 };
 const stageTeaches = (R, k) => !R.stageInfo || R.stageInfo.daily || R.stageInfo.n >= (STAGE_LEARN[k] || 1);
 const STAGE_NEW = {
+  1: ["Take the boy home", "He dropped his mitten, his kite and his paper boat on the way."],
   2: ["Up we go", "The lanterns climb here."],
   3: ["Let go on the way up", "When the dots turn gold, you fly furthest."], 4: ["Run the roofs", "Land, run, then jump off the end."],
   5: ["Sprung lanterns", "They throw you upward when you let go."], 6: ["Fly through the hoops", "Each one gives you a push."], 7: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 8: ["The street hurts now", "Stay up. Every touch dims your light."], 9: ["High, then low", "Every lantern changes height."],
@@ -446,7 +451,7 @@ function playOpening(done) {
   if (!el.hidden) return;   // already playing (a second Play press)
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   el.hidden = false; go.hidden = true; let t0 = performance.now(), ended = false, lastCap = -1;
-  const caps = ["Every night, the city glowed.", "Then the Hush came, and put out every light.", "Every light but one.", "Mara can see it from her window."];
+  const caps = ["Every night, the city glowed.", "Then the big lamp in the tower went out.", "One street at a time, she lights it again.", "Tonight, a boy can’t find his way home."];
   const finish = () => { if (ended) return; ended = true; el.hidden = true; save.opening = 1; persist(); done(); };
   skip.onclick = e => { e.stopPropagation(); finish(); };
   go.onclick = e => { e.stopPropagation(); audio(); finish(); };
@@ -466,7 +471,7 @@ function playFinale(done) {
   el.hidden = false; go.hidden = true; $("fnSkip").hidden = false; cr.innerHTML = ""; cr.classList.remove("roll"); save.finaleSeen = 1; persist();
   if (typeof musicStop === "function") musicStop(); if (typeof sfx !== "undefined" && sfx.unlock) sfx.unlock();
   const t0 = performance.now(); let ended = false, lastCap = -1;
-  const caps = ["Every window is lit.", "The Hush is gone.", "Good morning."];
+  const caps = ["Every window is lit.", "The big lamp is burning.", "Good morning."];
   // Credits: everyone you brought the light to.
   cr.innerHTML = `<h3>You brought the light to</h3>` + STAGE_PEOPLE.map(([who, line], i) => `<p><b>${who}</b><span>${line}</span></p>`).join("") + `<h3>Thank you for bringing the light.</h3>`;
   const finish = () => { if (ended) return; ended = true; el.hidden = true; done(); };

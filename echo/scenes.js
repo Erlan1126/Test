@@ -802,9 +802,9 @@ const SCENES = (() => {
   // ---------- Copy ----------
   const tie = w => w.replace(/ /g, "\u00a0"), own = who => tie(who) + "’s";
   // "Mara’s window is dark." / "The twins are still in the dark."
-  const dark = (n, still) => { const who = stagePerson(n)[0]; return n === STAGES_N ? `${still ? "The last" : "One"} window is still dark.` : isGroup(who) ? `${stageWaiting(n).replace(/ waiting$/, "")} ${still ? "still " : ""}in the dark.` : `${own(who)} window is ${still ? "still " : ""}dark.`; };
+  const dark = (n, still) => { if (n === 1) return still ? "The boy is still lost." : "A boy is lost."; const who = stagePerson(n)[0]; return n === STAGES_N ? `${still ? "The last" : "One"} window is still dark.` : isGroup(who) ? `${stageWaiting(n).replace(/ waiting$/, "")} ${still ? "still " : ""}in the dark.` : `${own(who)} window is ${still ? "still " : ""}dark.`; };
   const them = n => { const [who, line] = stagePerson(n), a = /\b(she|her)\b/i.exec(line), b = /\b(he|his|him)\b/i.exec(line); return isGroup(who) ? "them" : a && (!b || a.index < b.index) ? "her" : b ? "him" : "them"; };
-  const home = n => { const who = stagePerson(n)[0]; return n === STAGES_N ? "Everyone is home." : /nurses/i.test(who) ? "The ward is lit." : isGroup(who) ? `${tie(who)} ${/^Everyone/.test(who) ? "is" : "are"} home.` : `${tie(who)} is home.`; };
+  const home = n => { if (n === 1) return "The boy is home."; const who = stagePerson(n)[0]; return n === STAGES_N ? "Everyone is home." : /nurses/i.test(who) ? "The ward is lit." : isGroup(who) ? `${tie(who)} ${/^Everyone/.test(who) ? "is" : "are"} home.` : `${tie(who)} is home.`; };
   const says = n => n && STAGE_SAYS[n - 1] ? `“${STAGE_SAYS[n - 1]}”` : stagePerson(n)[1];
   const NUM = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"], count = k => `${NUM[k] || k} lantern${k === 1 ? "" : "s"}, one night`;
 
