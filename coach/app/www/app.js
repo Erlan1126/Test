@@ -508,7 +508,8 @@ async function rcSetup() {
   if (!native || !CFG.rcKey || !P.Purchases || !state.me) return;
   try {
     if (!rcReady) {
-      await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id }); rcReady = true;
+      // MANUAL_ONLY: by default the kit also sends the phone's vendor ID, which our privacy page and App Privacy don't list (Dec 24).
+      await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id, deviceIdentifierCollectionMode: "MANUAL_ONLY" }); rcReady = true;
     }
     else await P.Purchases.logIn({ appUserID: state.me.id });
   } catch (e) { console.warn("RevenueCat", e); }

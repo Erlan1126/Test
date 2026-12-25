@@ -39,6 +39,8 @@ test("a fresh install, sign-up, setup, a meal and the Pro page: nothing is count
   expect(got).toEqual([]);
   expect(await sentry(page), "crash reports not started").toEqual([]);
   expect(await calls(page, "configure"), "Pro still works: RevenueCat started").toBeGreaterThan(0);
+  const setups = await page.evaluate(() => (window as any).__qa.calls.filter((c: any) => c.plugin === "Purchases" && c.method === "configure").map((c: any) => (c.args ?? c.arg ?? c.data)));
+  for (const c of setups) expect(JSON.stringify(c), "RevenueCat gets no phone ID").toContain('"deviceIdentifierCollectionMode":"MANUAL_ONLY"');
   expect(await calls(page, "enableAdServicesAttributionTokenCollection")).toBe(0);
 });
 
