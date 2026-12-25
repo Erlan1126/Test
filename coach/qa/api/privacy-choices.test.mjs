@@ -92,3 +92,10 @@ test("a deleted account leaves only its random id, in our database and one email
   assert.deepEqual(mine[0].to, ["hello@erlanandco.com"]);
   for (const secret of [email, name]) assert.ok(!JSON.stringify(mine[0]).includes(secret));
 });
+
+test("the privacy page says what happens with the age range", async () => {
+  const html = await page("/privacy");
+  assert.match(html, /may ask your phone or its app store for your age range/);
+  assert.match(html, /does not keep the range, and does not send it to us or anyone else/);
+  assert.match(html, /a note that the check is done, after an answer of 18 or older, or the day it last checked/);
+});

@@ -52,6 +52,8 @@ export default function Privacy() {
       <p>Progress photos stay on your phone. They are never uploaded.</p>
       <h2>Apple Health</h2>
       <p>Apple Health is off unless you turn it on in the app. If you do, {BRAND} saves the weights you log to Apple Health, and reads your weight and strength workouts from it to fill in days you didn't log. Those entries are stored with your other logs. {BRAND} also reads your steps and the day's workouts to show them on Today. Steps, and workouts other than strength, stay on your phone and are not sent to our servers. Nothing read from Apple Health is sent to the AI, used for advertising or marketing, or sold. The weights and strength workouts you import are held only by the companies that store our data for us (Neon and Vercel, below). You can turn it off in the app or in the Health app at any time.</p>
+      <h2>Your age range</h2>
+      <p>Where a law requires it, {BRAND} may ask your phone or its app store for your age range. The app uses the answer only to follow that law. It does not keep the range, and does not send it to us or anyone else. The only thing it keeps, on your phone, is a note that the check is done, after an answer of 18 or older, or the day it last checked.</p>
       <h2>Your data, your copy</h2>
       <p>You can export your last three months as a spreadsheet, or share a summary with your doctor, from the Progress tab at no cost.</p>
       <h2>What we never do</h2>
