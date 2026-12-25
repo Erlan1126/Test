@@ -253,7 +253,7 @@ export function mergeGoalDays(prev, days, goal) {
 export function statusLine({ isToday = true, dayName = "", proteinLeft = 0, perMeal = 30, queasy = false, lowAppetite = false, week = null, shotLogged = false, mealsCount = 0, status = "on", roughDays = [], roughDay = false, regain = false, hour = 12 }) {
   if (!isToday) return ""; // a past day says its result under its own title (skyBand)
   if (queasy || lowAppetite) return "Go gentle today: small, cool, high-protein bites. Can't keep fluids down? Call your doctor.";
-  if (status !== "stopped" && week?.due && !shotLogged) return "Shot day. Log it when it's done.";
+  if (status !== "stopped" && week?.dueToday && !shotLogged) return "Shot day. Log it when it's done.";
   if (roughDay) {
     const l = roughDays.length ? roughDays : [week?.dayOfWeek].filter(Boolean);
     const span = l.length > 1 ? `Days ${l.slice(0, -1).join(", ")} and ${l[l.length - 1]} after your shot tend` : `Day ${l[0]} after your shot tends`;

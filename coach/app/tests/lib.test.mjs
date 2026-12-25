@@ -51,7 +51,8 @@ test("shot week", () => {
 test("status line is plain and picks the first match", () => {
   assert.equal(statusLine({ proteinLeft: 0, mealsCount: 3 }), "Goal reached. Nice work today.");
   assert.match(statusLine({ queasy: true, proteinLeft: 40, mealsCount: 1 }), /cool, high-protein bites/);
-  assert.equal(statusLine({ week: { due: true }, proteinLeft: 40 }), "Shot day. Log it when it's done.");
+  assert.equal(statusLine({ week: { due: true, dueToday: true }, proteinLeft: 40 }), "Shot day. Log it when it's done.");
+  assert.doesNotMatch(statusLine({ week: shotWeek(null, "2026-12-11"), proteinLeft: 40 }), /shot day/i, "no shot known: never called shot day");
   assert.equal(statusLine({ isToday: false, dayName: "Tuesday" }), "", "a past day says its result under its title");
   assert.equal(statusLine({ proteinLeft: 58, perMeal: 30, mealsCount: 1, hour: 15 }), "58 g to go. Aim for about 30 g at your next meal.");
   assert.equal(statusLine({ proteinLeft: 100, perMeal: 25, mealsCount: 0, hour: 8 }), "Start with protein at breakfast, about 25 g.");
