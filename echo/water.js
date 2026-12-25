@@ -39,6 +39,8 @@ void main(){
   hgt*=storm; sl*=storm;
   // The smaller waves. Far away they melt together, so nothing flickers.
   vec3 A=oa(w), Q=(ob(w)*.72+ob2(w)*.62)*mix(.3,1.,smoothstep(60.,170.,v)); if(v<150.){ vec3 a=oa(vec2(w.x*.87-w.y*.5,w.x*.5+w.y*.87)*.39+11.); A=mix(A,A*.6+vec3(a.x*.87+a.y*.5,-a.x*.5+a.y*.87,a.z)*.95,smoothstep(150.,70.,v)); } vec2 bend=A.xy*4.; vec2 n=sl*.75+(A.xy+Q.xy)*mix(.5,1.,smoothstep(8.,95.,v))*mix(1.,.45+1.1*fb(w*vec2(.011,.006)+t*.02),smoothstep(150.,60.,v)); float b1=clamp(.5+A.z*1.2+Q.z*.9,0.,1.);
+  // Below the horizon single ripples can't be told apart: only long flat glints are left, never a repeating square.
+  float hz=smoothstep(100.,52.,v); if(hz>0.){ float r=58.*log(v+14.)-t*.6; vec2 u=vec2(x*.09+t*.05,r); float a=vn(u+vec2(r*.31,0.))*.6+vn(vec2(u.x*2.3-r*.23,r*1.7)+19.)*.4-.5; float patchy=.55+.9*vn(vec2(x*.011,r*.22)+t*.02); n=mix(n,vec2(a*.12,a*.5*patchy)*smoothstep(2.,45.,v)+sl*.2,hz); }
   float zp=${EYE.toFixed(1)}/q, graze=clamp(18./sqrt(zp*zp+324.),0.,1.), up=clamp(graze*1.05-n.y*1.15+abs(n.x)*.25,0.,1.3), fr=mix(.2,1.,pow(1.-clamp(graze-n.y*.55,0.,1.),2.6));
   vec3 deep=mix(vec3(.02,.075,.105),vec3(.05,.2,.225),clamp(.5+hgt*.62+n.y*.9,0.,1.)); vec3 c=mix(deep,sky(up),fr*.92);
   c+=vec3(.05,.12,.12)*smoothstep(.25,.95,hgt/ max(storm,.4))*near*(.5+.5*b1);   // light through the top of a swell
