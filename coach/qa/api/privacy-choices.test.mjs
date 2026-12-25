@@ -97,5 +97,14 @@ test("the privacy page says what happens with the age range", async () => {
   const html = await page("/privacy");
   assert.match(html, /may ask your phone or its app store for your age range/);
   assert.match(html, /does not keep the range, and does not send it to us or anyone else/);
-  assert.match(html, /a note that the check is done, after an answer of 18 or older, or the day it last checked/);
+  assert.match(html, /that the check is done, after an answer of 18 or older/);
+});
+
+test("the pages say the app is for adults, and nobody is told to change their age", async () => {
+  assert.match(await page("/terms"), /is for people 18 or older/);
+  const privacy = await page("/privacy");
+  assert.match(privacy, /for people 18 or older/); assert.match(privacy, /or that the answer was under 18/);
+  const support = await page("/support");
+  assert.match(support, /We don(&#x27;|')t see or set that answer/);
+  assert.doesNotMatch(support, /(change|update|correct|edit) (your|the) (age|birth)/i);
 });

@@ -11,6 +11,7 @@ on:
       - coach/app/ios/App/App/**
       - coach/app/ios/App/SatelyWidget/**
       - coach/qa/iphone/store_rules.py
+      - coach/qa/iphone/read-words.swift
       - coach/qa/iphone/keyboard.sh
       - coach/qa/iphone/keyboard.py
       - .github/workflows/sately-keyboard.yml

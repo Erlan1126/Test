@@ -7,6 +7,8 @@ export default function Terms() {
     <main className="wrap">
       <h1>{BRAND} terms of use</h1>
       <p className="muted">Last updated December 24, 2026. Operated by Erlan &amp; Co. LLC.</p>
+      <h2>Who can use {BRAND}</h2>
+      <p>{BRAND} is for people 18 or older.</p>
       <h2>Not medical advice</h2>
       <p>{BRAND} and its Coach give general food and habit suggestions and AI estimates of nutrition, which can be wrong. It does not diagnose, treat or advise on any medicine or dose.
         Always follow your doctor. In an emergency call 911.</p>
