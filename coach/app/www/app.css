@@ -3041,6 +3041,7 @@ button.big.ask-btn{margin:0;background:color-mix(in srgb,var(--surface) 72%,tran
 button.big.ask-btn.is-pressed{background:var(--surface)}
 .ask-foot{margin:var(--s4) auto 0;max-width:36ch;color:var(--ink)}
 .ask-foot a{color:inherit;white-space:nowrap}
+.ask-why{text-wrap:balance}
 .panel .ask-why{margin-top:0}
 html[data-big-type] .ask-two{grid-template-columns:1fr}
 html.android button.big.ask-btn{background:var(--surface)}

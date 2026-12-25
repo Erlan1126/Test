@@ -16,15 +16,22 @@ jobs:
         id: h
         run: |
           set +e
-          body=$(curl -s -m 30 -w '\n%{http_code}' https://sately.vercel.app/api/health)
-          code=$(echo "$body" | tail -1); json=$(echo "$body" | head -n -1)
-          echo "$json"
+          # Both addresses: new versions of the app use goodserving.app, phones with an older version still use the first one.
+          code=200; json=""; url=""
+          for u in https://goodserving.app/api/health https://sately.vercel.app/api/health; do
+            body=$(curl -s -m 30 -w '\n%{http_code}' "$u")
+            c=$(echo "$body" | tail -1); j=$(echo "$body" | head -n -1)
+            echo "$u $c $j"
+            if [ "$code" = 200 ]; then code=$c; json=$j; url=$u; fi
+          done
+          echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           { echo 'json<<EOF'; echo "$json"; echo EOF; } >> "$GITHUB_OUTPUT"
       - name: Open or close the alert issue
         uses: actions/github-script@v7
         env:
           CODE: ${{ steps.h.outputs.code }}
+          URL: ${{ steps.h.outputs.url }}
           JSON: ${{ steps.h.outputs.json }}
         with:
           script: |
@@ -38,7 +45,7 @@ jobs:
               }
               return;
             }
-            const body = `The health check at https://sately.vercel.app/api/health answered HTTP ${process.env.CODE}.\n\n\`\`\`\n${process.env.JSON}\n\`\`\`\n\n` +
+            const body = `The health check at ${process.env.URL} answered HTTP ${process.env.CODE}.\n\n\`\`\`\n${process.env.JSON}\n\`\`\`\n\n` +
               "db false = database down. ai_errors_ok false = more than a third of AI calls failed in the last 2 hours. " +
               "ai_budget_ok false = today's AI spend passed 80% of the daily cap (the AI pauses at 100%).";
             if (open.length) await github.rest.issues.createComment({ ...context.repo, issue_number: open[0].number, body });

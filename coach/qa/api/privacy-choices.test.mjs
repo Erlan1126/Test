@@ -44,6 +44,12 @@ test("the privacy page says what the switch does", async () => {
   assert.match(html, /From then on we count none of these steps, on our server or at PostHog/);
   assert.doesNotMatch(html, /stay on our server only/);
   assert.match(html, /is off until you turn it on/);
+  assert.doesNotMatch(html, /count nothing/); // our own totals read the log whatever the switch says (lib/scoreboard.ts)
+  assert.match(html, /we also count totals from what our server already keeps/);
+  assert.match(html, /whether a medicine is saved, and the dates of log entries/);
+  for (const state of ["health-data-privacy", "nevada-health-data-privacy"]) {
+    assert.match(await (await fetch(`http://127.0.0.1:3100/${state}`)).text(), /we count how many people finish setup, log and come back/, state);
+  }
   assert.match(html, /The app asks you once, at the end of setup or after an update/); // the question's own rules: ask-before-counting/notes.md
   assert.match(html, /steps from before your answer are never sent/);
   assert.match(html, /pass it to RevenueCat, our subscription provider, but only while/); // rcSource in app.js

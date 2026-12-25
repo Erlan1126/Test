@@ -11,6 +11,7 @@ export const Collected = () => (
         <li><strong>Meal photos, meal descriptions and Coach messages:</strong> we use them to estimate a meal or answer you. We do not store the photos or the Coach conversation on our servers.</li>
         <li><strong>Feedback and reported Coach answers,</strong> if they mention your health: we use them to fix and improve {BRAND}.</li>
         <li><strong>That you use {BRAND}:</strong> your account, waitlist sign-up, subscription status, how you found us, usage counts and error reports. They hold none of the health details above, but they can show that you use an app made for people taking GLP-1 medicines. We use them to run your account and subscription, tell you about the launch, fix problems and improve the app.</li>
+        <li><strong>Totals:</strong> from sign-ups, whether a medicine is saved, and the dates of log entries, we count how many people finish setup, log and come back. The results are sums, without names. We use them to improve {BRAND}.</li>
       </ul>
 );
 

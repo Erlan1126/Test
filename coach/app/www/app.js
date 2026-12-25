@@ -2235,7 +2235,7 @@ async function today(opts) {
   const mine = usuals(state.prefs.book);
   // Row 5: usuals and easy protein are one row, right under Meals. A gentle day still puts the cool, easy foods first.
   const quickEasy = easyList.map((f, i) => (mine.some((u) => bookKey(u.name) === bookKey(f.name)) ? "" : foodTile(`data-easy="${i}"`, f))).join(""); // a pinned one is already among the usuals
-  const quickCard = `<section class="card easy usual" aria-labelledby="qa-h"><div class="weekhead"><b id="qa-h">Quick add</b><span class="small muted">One tap, no photo</span></div>
+  const quickCard = `<section class="card easy usual" aria-labelledby="qa-h"><div class="weekhead"><b id="qa-h">Quick add</b><span class="small muted">Two taps, no photo</span></div>
       <div class="scroller">${gentle ? quickEasy + usualTiles(mine) : usualTiles(mine) + quickEasy}</div></section>`;
   const keepCard = state.prefs.medStatus !== "on" || (ws && ws.toGo != null && ws.toGo <= 0) ? (() => {
     const m = maintainStatus(myWeights(), keepRange(ws));
