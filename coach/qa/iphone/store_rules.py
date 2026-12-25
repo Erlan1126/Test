@@ -39,6 +39,32 @@ def run(page, k):
     def folder():
         return os.path.join(sim("get_app_container", k.UDID, BUNDLE, "data").stdout.strip(), "Documents", "photos")
 
+    # Someone who had the app before the usage question gets it once, on top of Today. Answer it with a real tap first:
+    # left open, it took the tap meant for the Progress tab (Dec 25). If it never comes, or a No is not kept, that is a fault.
+    www = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/www/app.js")
+    if "function askSharing" in open(www, encoding="utf8").read():
+        print("Usage question", flush=True)
+        no = '#sheet [data-count="no"]'
+        if k.wait(page, f"!!document.querySelector('{no}')", 20):
+            time.sleep(1.5)  # it slides in
+            k.tap(page, no, "No thanks")
+            if not k.wait(page, 'document.getElementById("sheet").hidden', 6):
+                k.problems.append("Usage question: a tap on No thanks did not close it")
+            elif k.wait(page, f"!!document.querySelector('{no}')", 5):
+                k.problems.append("Usage question: it came back after No thanks")
+            else:
+                k.tap(page, '#tabs [data-tab="settings"]', "You tab")
+                k.centre(page, "#screen #ai")
+                k.tap(page, "#screen #ai", "AI and privacy")
+                on = page.js('(() => { const s = document.querySelector("#sheet #share"); return s && s.checked; })()')
+                k.tap(page, k.CLOSE, "close AI and privacy")
+                if on is not False:
+                    k.problems.append(f"Usage question: after No thanks the switch in AI and privacy reads {on}, not off")
+                else:
+                    k.checked.append("Usage question")
+        else:
+            k.problems.append("Usage question: it never came up on Today")
+
     print("Photos", flush=True)
     before = len(k.problems)
     old = set(os.listdir(folder()))
