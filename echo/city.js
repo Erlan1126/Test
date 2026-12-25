@@ -7,7 +7,7 @@ let cityPanel = "upgrades";
 function openSheet(kind) { cityPanel = kind; renderShop(); $("todayPanel").hidden = true; $("sheet").hidden = false; }
 function renderShop() {
   const glow = save.glow || 0;
-  const head = { upgrades: ["Shop", `Upgrades for every run. You have ${glow.toLocaleString()} lights.`], stages: ["The city", ""], cast: ["Characters", "Everyone swings the same. The harder the district, the more special the person."], locker: ["Locker", `Forms of light, glows, scarves and tethers. You have ✦ ${glow.toLocaleString()}.`], ranks: ["Ranks", "Your records on this phone"], awards: ["Awards", `${Object.keys(save.runAch || {}).length} of ${RUN_ACHS.length} earned`] }[cityPanel];
+  const head = { upgrades: ["Shop", `Upgrades for every run. You have ${glow.toLocaleString()} lights.`], stages: ["The city", ""], cast: ["Characters", "Everyone swings the same. Harder districts bring rarer characters."], locker: ["Locker", `Forms of light, glows, scarves and tethers. You have ✦ ${glow.toLocaleString()}.`], ranks: ["Ranks", "Your records on this phone"], awards: ["Awards", `${Object.keys(save.runAch || {}).length} of ${RUN_ACHS.length} earned`] }[cityPanel];
   $("shopTitle").textContent = head[0]; $("shopSub").textContent = head[1];
   if (cityPanel === "cast" && castNew) { $("shopTitle").textContent = "Someone new"; $("shopSub").textContent = castNew.d != null ? `${STAGE_CHAPTERS[castNew.d]} is lit, and someone wants to help.` : "Every star in the city is yours."; }
   if (cityPanel === "upgrades") $("shopList").innerHTML = runShopHtml();
@@ -95,7 +95,7 @@ document.getElementById("shopList").addEventListener("click", e => {
 // ---------- Characters: who carries the light, their rank, and what brings the next one ----------
 let castSeen = null, castNew = null, castThen = null; const castPics = {};
 const castHow = p => p.d != null ? `Light every window ${p.d ? "in " + STAGE_CHAPTERS[p.d].replace("The ", "the ") : "Downtown"}` : "Get three stars on every window";
-const castGot = p => p.d != null ? `${districtHomes(p.d)} of 10` : `${CAST.allStars()} of ${STAGES_N * 3} stars`;
+const castGot = p => p.d != null ? `${districtHomes(p.d)} of 10` : `${CAST.allStars()} of ${STAGES_N * 3}`;
 // One person mid-swing on their rank's color. Someone still secret is only a shape with a light.
 function castScene(x, W, H, p, S, angle, k) {
   const [, a, b] = CAST.RANKS[p.rank], g = x.createRadialGradient(W * 0.52, H * 0.55, 4, W * 0.52, H * 0.55, Math.max(W, H) * 0.72);
@@ -104,7 +104,7 @@ function castScene(x, W, H, p, S, angle, k) {
   x.strokeStyle = "#FFF4DE"; x.lineWidth = 0.85 * z; x.lineCap = "round"; x.beginPath(); x.moveTo(h[0], h[1]); x.lineTo(h[0] + Math.sin(angle) * H, h[1] - Math.cos(angle) * H); x.stroke();
   const hid = p.secret && !CAST.owns(p); CAST.wear(p);
   if (!hid) HERO.draw(x, S, px, py, z, rot, false, { tail: 1, line: 1 });
-  else { const m = x.getTransform().a, c = document.createElement("canvas"); c.width = W * m; c.height = H * m; const y = c.getContext("2d"); y.scale(m, m); CAST.wear(CAST.LIST[0]); HERO.draw(y, S, px, py, z, rot, false, { tail: 1 }); y.globalCompositeOperation = "source-in"; y.fillStyle = "#0b1430"; y.fillRect(0, 0, W, H); x.drawImage(c, 0, 0, W, H); LOOK.shine(x, S.lamp[0], S.lamp[1], 16 * z, "255,206,150", 0.95); }
+  else { const m = x.getTransform().a, c = document.createElement("canvas"); c.width = W * m; c.height = H * m; const y = c.getContext("2d"); y.scale(m, m); HERO.draw(y, S, px, py, z, rot, false, { tail: 1 }); y.globalCompositeOperation = "source-in"; y.fillStyle = "#0b1430"; y.fillRect(0, 0, W, H); x.drawImage(c, 0, 0, W, H); LOOK.shine(x, S.lamp[0], S.lamp[1], 16 * z, "255,206,150", 0.95); }
   CAST.wear();
 }
 function castPic(p) {

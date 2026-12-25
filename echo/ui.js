@@ -113,7 +113,7 @@ for (const [id, kind] of [["tabShop", "upgrades"], ["tabFriends", "ranks"], ["to
 tap("tabHome", () => showTitle());
 tap("sheetClose", () => { $("sheet").hidden = true; castDone(); });
 // Tapping the dimmed backdrop closes a sheet.
-for (const id of ["sheet", "todayPanel"]) $(id).addEventListener("click", e => { if (e.target.id === id) $(id).hidden = true; });
+for (const id of ["sheet", "todayPanel"]) $(id).addEventListener("click", e => { if (e.target.id === id) { $(id).hidden = true; if (id === "sheet") castDone(); } });
 // A soft tick when a switch changes, so settings feel alive.
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".toggle")) sfx.tick(); });
 
