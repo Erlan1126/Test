@@ -91,7 +91,9 @@ extension WidgetModel {
             return
         }
         let sameDay = gap == 0
-        let kind: DoseKind = s.doseKind == "pill" ? .pill : s.doseKind == "shot" ? .shot : .none
+        // A due day that has passed (the app wasn't opened since) shows no dose line: never "Shot today" on another day.
+        let overdue = s.nextDoseDay.flatMap { Days.between(today, $0) }.map { $0 < 0 } ?? false
+        let kind: DoseKind = s.doseKind == "pill" ? .pill : s.doseKind == "shot" && s.nextDoseDay != nil && !overdue ? .shot : .none
         let logged = sameDay && s.doseLoggedToday
         var due = false, short = "", long = "", week: Int? = nil
         switch kind {

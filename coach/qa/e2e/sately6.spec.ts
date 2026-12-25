@@ -259,13 +259,22 @@ test.describe("Home Screen widget", () => {
     await signUpAndSetup(page, { name: "Maria", medication: "Zepbound" }); await dismissPaywall(page);
     await expect.poll(() => widget(page)).not.toBeNull();
     const w1 = await widget(page);
-    expect(w1).toMatchObject({ v: 1, day: localDay(), proteinG: 0, doseKind: "shot" });
+    expect(w1).toMatchObject({ v: 1, day: localDay(), proteinG: 0 });
+    // Nobody who never logged a shot may read "Shot today" on their Home Screen (this test expected it until Dec 25).
+    expect(w1, "no shot logged, so no dose line").toMatchObject({ doseKind: "none", lastDoseDay: null, nextDoseDay: null });
     expect(w1.proteinGoalG).toBeGreaterThan(0);
     const raw = await page.evaluate(() => (window as any).__qa.widget as string);
     expect(raw, "no medicine or person name on the widget").not.toMatch(/zepbound|tirzepatide|semaglutide|ozempic|wegovy|mounjaro|maria|@/i);
     // Logging protein updates it.
     await UI.easyLog(page, /protein shake/i).click();
     await expect.poll(async () => (await widget(page))?.proteinG).toBeGreaterThan(0);
+    // A logged shot brings the dose line, one week ahead.
+    await UI.logShot(page).click();
+    await UI.sheet(page).getByRole("radio", { name: /^5\s*mg$/ }).click();
+    await UI.saveShot(page).click();
+    await expect.poll(async () => (await widget(page))?.doseKind).toBe("shot");
+    const w2 = await widget(page), week = new Date(Date.parse(`${localDay()}T12:00:00Z`) + 7 * 864e5).toISOString().slice(0, 10);
+    expect(w2).toMatchObject({ lastDoseDay: localDay(), nextDoseDay: week, doseLoggedToday: true });
     // The setup list offers the widget, and its sheet says how to add it.
     const cl = page.locator("#cl-widget");
     if (await cl.count()) { await cl.click(); await expect(page.locator("#sheet")).toContainText(/add the Goodserving widget/i); await page.locator("#sheet").getByRole("button", { name: /not now/i }).click(); }

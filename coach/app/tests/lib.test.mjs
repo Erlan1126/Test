@@ -124,6 +124,18 @@ test("widget snapshot: shot, pill, stopped, rounding", async () => {
   assert.deepEqual(s, { v: 1, day: "2026-12-12", proteinG: 52, proteinGoalG: 110, doseKind: "shot", lastDoseDay: "2026-12-08", nextDoseDay: "2026-12-15", doseLoggedToday: false, gentle: true, updatedAt: 1 });
   const p = widgetSnapshot({ day: "2026-12-12", protein: 10, goal: 90, pill: true, lastDoseDay: "2026-12-12", nextDoseDay: "2026-12-13", doseLoggedToday: true });
   assert.equal(p.doseKind, "pill"); assert.equal(p.nextDoseDay, null); assert.equal(p.doseLoggedToday, true);
+  // Someone who never logged a shot is never told that one is due (GitHub's pretend iPhone showed "Shot today", Dec 25).
+  const n = widgetSnapshot({ day: "2026-12-12", protein: 30, goal: 110, nextDoseDay: "2026-12-12" });
+  assert.equal(n.doseKind, "none"); assert.equal(n.nextDoseDay, null); assert.equal(n.proteinG, 30);
+  // Nor someone whose due day has passed; on the day itself it still says so.
+  const late = widgetSnapshot({ day: "2026-12-12", goal: 110, lastDoseDay: "2026-12-01", nextDoseDay: "2026-12-08" });
+  assert.equal(late.doseKind, "none"); assert.equal(late.nextDoseDay, null);
+  assert.equal(widgetSnapshot({ day: "2026-12-12", goal: 110, lastDoseDay: "2026-12-05", nextDoseDay: "2026-12-12" }).doseKind, "shot");
+  // The same rule for Today's focus card ("It's shot day").
+  assert.equal(shotWeek(null, "2026-12-12").dueToday, false);
+  assert.equal(shotWeek("2026-12-01", "2026-12-12").dueToday, false);
+  assert.equal(shotWeek("2026-12-05", "2026-12-12").dueToday, true);
+  assert.equal(shotWeek("2026-12-12", "2026-12-12").dueToday, false);
   const x = widgetSnapshot({ day: "2026-12-12", protein: -3, goal: 90, stopped: true, lastDoseDay: "2026-12-01", doseLoggedToday: true });
   assert.equal(x.doseKind, "none"); assert.equal(x.proteinG, 0); assert.equal(x.lastDoseDay, null); assert.equal(x.doseLoggedToday, false);
   assert.ok(!JSON.stringify(p).match(/zepbound|ozempic|wegovy|mounjaro|rybelsus/i));
@@ -536,7 +548,7 @@ test("row 16: after 14 days without a weekly shot the words point to the prescri
   assert.equal(weeklyGap(24, { every: 7 }), 24); assert.equal(weeklyGap(24, { weekdays: [1] }), 24);
   assert.equal(weeklyGap(24, { every: 14 }), 0); assert.equal(weeklyGap(24, { weekdays: [1, 4] }), 0); assert.equal(weeklyGap(null, { every: 7 }), 0);
   assert.equal(focusFor({ shotDue: true, gapDays: 13 }).key, "shot");
-  const f = focusFor({ shotDue: true, gapDays: 24 });
+  const f = focusFor({ gapDays: 24 }); // the due day passed long ago, so shotDue is false by then
   assert.equal(f.key, "gap"); assert.match(f.text, /24 days.*prescriber or pharmacist/); assert.ok(!/take|restart|skip|shot day/i.test(f.text));
 });
 
