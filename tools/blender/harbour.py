@@ -54,6 +54,35 @@ def hull(stations, rows, half, sheer, keel, colour, thick, flare=.62, closed=Tru
     if closed: fs.append(tuple(at(0, 0, j) for j in range(rows, -1, -1)) + tuple(at(0, 1, j) for j in range(1, R))); idx.append(idx[rows//2])
     return add('hull', vs, fs, ms, idx, solid=thick)
 
+# ---- Windows and doors are built ON their wall: every point is given as (along the wall, height, out of the wall), and the wall says
+# where that is. So they follow a round, leaning wall all the way, instead of being straight boxes that sink in on one side.
+PANE = '#24434d'
+def loop(w, h, r, z=0, n=5):
+    out = []; c = [(w/2-r, h-r, 0), (-w/2+r, h-r, 90), (-w/2+r, r, 180), (w/2-r, r, 270)]
+    for x, y, a in c: out += [(x+r*math.cos(math.radians(a+90*i/n)), z+y+r*math.sin(math.radians(a+90*i/n))) for i in range(n+1)]
+    fine = []
+    for (a, b), (c2, d) in zip(out, out[1:]+out[:1]): k = max(1, int(math.hypot(c2-a, d-b)/.12)); fine += [(a+(c2-a)*i/k, b+(d-b)*i/k) for i in range(k)]
+    return fine
+def rings(wall, ls, c, cap=False, glow=0):
+    # ls: [(outline, how far out)], every outline with as many points as the first
+    n = len(ls[0][0]); vs = [wall(u, z, d) for l, d in ls for u, z in l]; fs = [(j*n+i, j*n+(i+1) % n, (j+1)*n+(i+1) % n, (j+1)*n+i) for j in range(len(ls)-1) for i in range(n)]
+    if cap: fs.append(tuple((len(ls)-1)*n+i for i in range(n)))
+    o = add('onwall', vs, fs, [mat(c, glow, .35 if c == PANE else .75)], smooth=True); e = o.modifiers.new('e', 'EDGE_SPLIT'); e.split_angle = .6; return o
+def shrink(l, k, q=None):
+    u0 = (min(p[0] for p in l)+max(p[0] for p in l))/2; z0 = (min(p[1] for p in l)+max(p[1] for p in l))/2; return [(u0+(u-u0)*k, z0+(z-z0)*(k if q is None else q)) for u, z in l]
+def inset(l, m): w = max(p[0] for p in l)-min(p[0] for p in l); h = max(p[1] for p in l)-min(p[1] for p in l); return shrink(l, 1-2*m/w, 1-2*m/h)
+def slab(wall, l, d0, d1, c, b=.04): return rings(wall, [(l, d0), (l, d1-b), (inset(l, b), d1)] + [(shrink(inset(l, b), k), d1) for k in (.75, .5, .25)], c, cap=True)
+def window(wall, w, h, z, frame, k=.17, out=.2, sill=True):
+    l = loop(w, h, .16, z); a = inset(l, k); rings(wall, [(l, -.3), (l, out-.04), (inset(l, .04), out), (inset(l, k-.03), out), (a, out-.05), (a, .03)], frame)
+    rings(wall, [(a, .04)] + [(shrink(a, q), .04) for q in (.75, .5, .25)], PANE, cap=True)
+    if sill: slab(wall, loop(w+.5, .24, .05, z-.2), -.3, out+.2, frame)
+def door(wall, w, h, z, frame, leaf, dark):
+    l = loop(w, h, .12, z); a = inset(l, .2); rings(wall, [(l, -.3), (l, .18), (inset(l, .04), .22), (inset(l, .17), .22), (a, .17), (a, .02)], frame)
+    slab(wall, a, 0, .06, leaf, .02); m = (w-.4)/5
+    for i in (-1.5, -.5, .5, 1.5): slab(wall, [(u+i*m, q) for u, q in loop(.035, h-.5, .01, z+.25)], 0, .075, dark, .005)
+    for q in (.62, h-.85): slab(wall, loop(w-.5, .16, .04, z+q), 0, .1, dark, .02)
+    k = wall(w/2-.42, z+h*.47, .16); ball(*k, .09, '#d8b06a')
+
 def boat():
     TEAL, CREAM, RED, DARK, WOOD = '#2b8486', '#e9efe8', '#b5543c', '#33282c', '#9a6f55'
     half = lambda u: (-74+150*u, 25*(max(0, 1-u**5.5)**.62)*(.8+.2*min(1, u*5)), 10*u*u)
@@ -100,9 +129,11 @@ def ship():
             a, b = i/90*.97, (i+1.4)/90*.97; f = lambda u: (half(u)[0]+half(u)[2]*(k-1), -(half(u)[1]*k**.62+.2), keel(u)+(sheer(u)-keel(u))*k); tube(f(a), f(b), .1, '#6d5550', n=6)
     n = 40; vs = []; [vs.extend([(half(i/n)[0]-.4, -half(i/n)[1]*.95, sheer(i/n)-1), (half(i/n)[0]-.4, half(i/n)[1]*.95, sheer(i/n)-1)]) for i in range(n+1)]; add('deck', vs, [(2*i, 2*i+2, 2*i+3, 2*i+1) for i in range(n)], [mat('#8a6a58')])
     for i in range(10):
-        u = .1+.082*i; k = .73; z = keel(u)+(sheer(u)-keel(u))*k; y = -(half(u)[1]*k**.62+.3); x = half(u)[0]+half(u)[2]*(k-1); on = i % 4 == 1; tube((x, y+.2, z), (x, y-.08, z), .44, GOLD, n=24); tube((x, y, z), (x, y-.14, z), .3, '#ffd99a' if on else '#16242c', n=24, glow=2 if on else 0)
+        # each porthole lies flat on the planks: turned to face the way the hull faces there
+        u = .1+.082*i; k = .73; skin = lambda u, k: Vector((half(u)[0]+half(u)[2]*(k-1), -half(u)[1]*k**.62, keel(u)+(sheer(u)-keel(u))*k)); q = skin(u, k); nn = (skin(u+.005, k)-skin(u-.005, k)).cross(skin(u, k+.01)-skin(u, k-.01)).normalized(); on = i % 4 == 1
+        tube(q, q+nn*.23, .44, GOLD, .4, 32); tube(q, q+nn*.25, .29, '#ffd99a' if on else '#16242c', n=32, glow=2 if on else 0)
     box(-27.6, 0, 5, 7.6, 8.2, 2.2, '#6b5148', .15); box(-27.6, 0, 7.1, 8.4, 9, .4, GOLD, .1)
-    for i in range(3): box(-30+i*2.4, -4.2, 5.6, 1.1, .2, 1, '#ffd99a', .06, 1.6)
+    for i in range(3): box(-30+i*2.4, -4.1, 6.28, 1.3, .16, .8, '#4a3730', .05); box(-30+i*2.4, -4.14, 6.38, 1.1, .16, .6, '#ffd99a', .04, 1.6)
     tube((7, 0, 6.6), (14, 0, 9.4), .34, DK, .16); box(-9, 0, 3.6, 4, 4, 1.4, '#6b5148', .12); box(-20, 0, 3.8, 3, 4, 1.4, '#6b5148', .12)
     return {}, [], (-8.5, 0, 3.6), 48, 15, 8
 
@@ -125,11 +156,15 @@ def light():
     for i in range(36):
         for z, k in ((2.1, .13), (1.1, .07)): tube(at(i, z), at(i+1, z), k, '#b9cdca', n=8)
     for i in range(0, 37, 3): tube(at(i, 0), at(i, 2.1), .1, '#9db4b5', n=8)
-    for a, z, q in ((-.42, 7.6, 5.15), (.34, 12.4, 4.62)): box(q*math.sin(a), -q*math.cos(a), z, 1.2, .5, 1.9, '#20363e', .2); box(q*math.sin(a), -q*math.cos(a)-.05, z-.25, 1.7, .7, .25, '#c9d4cd', .06)
-    box(0, -5.75, 3.7, 1.9, .5, 3, '#8a4a38', .2); box(0, -6.1, 3.6, 3, 1.4, .3, '#9db4b5', .08)
+    def round_wall(a):
+        def at_(u, z, d):
+            zz = min(max(z, ring[0][0]), ring[-1][0]); R = next(r+(r2-r)*(zz-q)/(q2-q) for (q, r), (q2, r2) in zip(ring, ring[1:]) if zz <= q2); t = a+u/R; return ((R+d)*math.sin(t), -(R+d)*math.cos(t), z)
+        return at_
+    STONE = '#9db4b5'; W0, W1 = round_wall(-.42), round_wall(.34); window(W0, 1.3, 1.95, 7.7, STONE); window(W1, 1.3, 1.95, 12.3, STONE)
+    D0 = round_wall(0); door(D0, 2.1, 3.05, 3.95, STONE, '#8a4a38', '#6b3528'); slab(D0, loop(3, .3, .05, 3.68), -.3, .75, STONE)
     for i in range(7): box(6.2+i*1.05, -4.2-i*.45, 3.3-i*.42, 1.3, 2, .4, '#8ba5a6', .06)
-    box(9.2, 2, 3, 5, 4, 2.6, '#cfd9d1', .1); add('roof', [(6.3, -.5, 5.6), (12.1, -.5, 5.6), (12.1, 4.5, 5.6), (6.3, 4.5, 5.6), (7.3, 2, 7.4), (11.1, 2, 7.4)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], [mat('#b5543c')], smooth=False); box(8.8, -.1, 3.7, 1.1, .3, 1.1, '#20363e', .08); box(10.8, -.1, 3.2, 1.1, .3, 1.9, '#8a4a38', .08)
-    return {'w0': (5.15*math.sin(-.42), -5.45*math.cos(.42), 8.55), 'w1': (4.62*math.sin(.34), -4.9*math.cos(.34), 13.35), 'w2': (8.8, -.4, 4.25)}, [], (0, 0, 8.6), 34, 23.5, 5
+    box(9.2, 2, 3, 5, 4, 2.6, '#cfd9d1', .1); add('roof', [(6.3, -.5, 5.6), (12.1, -.5, 5.6), (12.1, 4.5, 5.6), (6.3, 4.5, 5.6), (7.3, 2, 7.4), (11.1, 2, 7.4)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], [mat('#b5543c')], smooth=False); flat = lambda x0: (lambda u, z, d: (x0+u, -d, z)); window(flat(8.2), 1.1, 1.15, 3.85, STONE, .13, .12); door(flat(10.5), 1.25, 2.1, 3.05, STONE, '#8a4a38', '#6b3528')
+    return {'w0': W0(0, 8.67, .04), 'w1': W1(0, 13.27, .04), 'w2': (8.2, -.04, 4.42)}, [], (0, 0, 8.6), 34, 23.5, 5
 
 kind, _, arg = WHAT.partition(':'); pts, rail, look, wide, tall, elev = {'boat': boat, 'rock': lambda: rock(int(arg)), 'ship': ship, 'light': light}[kind]()
 if kind == 'boat': root.rotation_euler = (0, 0, math.radians(float(arg)))
@@ -139,7 +174,7 @@ def sun(name, d, c, p, soft): l = bpy.data.lights.new(name, 'SUN'); l.color = li
 moon = [sun('moon', (.9, .55, -.75), '#cfe9e6', 2.3, .3), sun('fill', (-.5, 1, .05), '#4f8790', .7, 1.2)]; lamp = [sun('lamp', (-.55, .95, -.8), '#ffb765', 3.6, .25)]
 wd = bpy.data.worlds.new('w'); sc.world = wd; wd.use_nodes = True; bg = wd.node_tree.nodes['Background']
 r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; r.film_transparent = True; sc.view_settings.view_transform = 'Standard'; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; r.threads_mode = 'FIXED'; r.threads = int(os.environ.get('THREADS', '4'))
-W = {'boat': 620, 'rock': 420, 'ship': 1600, 'light': 1100}[kind]; r.resolution_x = W; r.resolution_y = round(W*tall/wide); r.resolution_percentage = 100
+W = {'boat': 620, 'rock': 420, 'ship': 1600, 'light': 1700}[kind]; r.resolution_x = W; r.resolution_y = round(W*tall/wide); r.resolution_percentage = 100
 name = f"{kind}{arg.replace('-', 'm')}"
 bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
 def pr(p): v = world_to_camera_view(sc, cam, root.matrix_world @ Vector(p)); return [round(v.x*wide, 2), round((1-v.y)*tall, 2)]
@@ -150,3 +185,7 @@ for tag, on, off, w in (('', moon, lamp, ('#2d5f68', .75)), ('_warm', lamp, moon
     bg.inputs[0].default_value = (*lin(w[0]), 1); bg.inputs[1].default_value = w[1]
     if tag: [setattr(m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], 'default_value', 0) for m in MATS.values()]
     r.filepath = f'{OUT}/{name}{tag}.png'; bpy.ops.render.render(write_still=True)
+if kind == 'light':   # a third picture: only what the lit windows give, laid over the others when the lamp is lit
+    for o in lamp: o.hide_render = True
+    P = mat(PANE, 0, .35).node_tree.nodes['Principled BSDF']; P.inputs['Emission Color'].default_value = (*lin('#ffdfa4'), 1); P.inputs['Base Color'].default_value = (0, 0, 0, 1); P.inputs['Emission Strength'].default_value = 1
+    r.filepath = f'{OUT}/{name}_glow.png'; bpy.ops.render.render(write_still=True)

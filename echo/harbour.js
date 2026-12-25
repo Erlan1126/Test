@@ -59,7 +59,7 @@ const HARBOUR = (() => {
   // it as light when she comes near. HARBOUR_ART (echo/art/harbour/art.js) says where everything sits in them.
   const imgs = {}, img = n => { let a = imgs[n]; if (!a) { a = imgs[n] = new Image(); a.onload = () => { a.ok = true; }; a.src = window.ART_IN && window.ART_IN[n] || ART + n + ".webp"; } return a.ok ? a : null; }, A0 = () => typeof HARBOUR_ART === "undefined" ? null : HARBOUR_ART;
   function put(x, n, w, h, ox, oy, warm, cell) { const a = img(n), b = warm > 0.02 && img(n + "_warm"); if (!a) return false; const [sx, sy, sw, sh] = cell || [0, 0, a.width, a.height]; x.drawImage(a, sx, sy, sw, sh, -ox, -oy, w, h); if (b) { x.save(); x.globalCompositeOperation = "lighter"; x.globalAlpha *= Math.min(1, warm); x.drawImage(b, sx, sy, sw, sh, -ox, -oy, w, h); x.restore(); } return true; }
-  function preload() { if (A0()) for (const n of ["boat", "rock0", "rock1", "rock2", "ship", "light"]) { img(n); img(n + "_warm"); } }
+  function preload() { if (A0()) for (const n of ["boat", "rock0", "rock1", "rock2", "ship", "light"]) { img(n); img(n + "_warm"); } if (A0()) img("light_glow"); }
 
   const HZ = 0.53;
   function skyPic(W, H) { const h = Math.ceil(H * HZ) + 2; return once(`sky${W}x${H}`, W, h, 1.5, x => {
@@ -241,9 +241,9 @@ const HARBOUR = (() => {
     const nx = X(c - 8.2), jump = on > 0.4 && !V.calm ? Math.abs(Math.sin(t * 5)) * 0.35 * s : 0; S(x, [[X(c - 10.6), pyy], [X(c - 10.6), Y(8)]], 0.16 * s, "#241f28"); LOOK.lantern(x, X(c - 10.6), Y(8.2), s * 0.035, on > 0.4 ? 1 : 0); if (on > 0.4) shine(x, nx, pyy - 2 * s, 5 * s, AMB, 0.5 * on);
     person(x, nx, pyy - 0.35 * s - jump, 2.5 * s, { flip: 1, pose: on > 0.4 ? "wave" : "stand", bob: t * 8, coat: "#4f7f86", coat2: "#35606a", dark: "#2a2140", style: "long", hair: "#6a3b2c", skin: 0, happy: on > 0.4, scarf: "#c2593f", long: 1 });
     // Rock, tower and gallery: the picture made in Blender, and the lamp light over it when it comes on.
-    const D = A0() && A0().light; x.save(); x.translate(X(c), Y(0)); x.scale(s, s); const ok = D && put(x, "light", D.w, D.h, D.o[0], D.o[1], on * 0.75); x.restore();
+    const D = A0() && A0().light; x.save(); x.translate(X(c), Y(0)); x.scale(s, s); const ok = D && put(x, "light", D.w, D.h, D.o[0], D.o[1], on * 0.75); if (ok && on > 0) { x.globalAlpha *= on; put(x, "light_glow", D.w, D.h, D.o[0], D.o[1], 0); } x.restore();   // light_glow: the lit panes, seen through their frames
     if (!ok) { poly([[-15, -3], [-10, 2.2], [-7, 4], [6.6, 4.2], [13, 1.4], [15.4, -3]], "#1a3841"); poly([[-5.9, 3.8], [-4.4, h - 1.5], [4.4, h - 1.5], [5.9, 3.8]], "#c5d3cb"); poly([[-7.7, h - 0.6], [-7.7, h], [7.7, h], [7.7, h - 0.6]], "#3c5f67"); }
-    if (on > 0.2) for (const n of ["w0", "w1", "w2"]) if (ok && D.pts[n]) { const a = D.pts[n], wx = X(c + a[0] - D.o[0]), wy = Y(D.o[1] - a[1]); B(x, wx - 0.42 * s, wy - 0.72 * s, 0.84 * s, 1.44 * s, 0.14 * s, `rgba(255,222,160,${on})`); shine(x, wx, wy, 3.4 * s, AMB, 0.6 * on); }
+    if (on > 0.2) for (const n of ["w0", "w1", "w2"]) if (ok && D.pts[n]) { const a = D.pts[n], wx = X(c + a[0] - D.o[0]), wy = Y(D.o[1] - a[1]); shine(x, wx, wy, 3.4 * s, AMB, 0.6 * on); }
   }
   // The lamp room on top: a low wall, tall glass with the big lens behind it, and a little roof. She swings in round the middle bar.
   const LENS = 23.2;   // the middle of the lens, 1.4 m under HOME.TOP
