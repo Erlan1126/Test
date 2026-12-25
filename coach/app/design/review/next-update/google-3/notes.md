@@ -18,9 +18,10 @@ Even scaling is our reading of Google's page, not a sentence on it (see google-s
 ## The official G (Dec 24, 9 PM ET)
 Drawn from Google's own file (iOS/SVG/Light, Show text=No, Shape=Pill) with only the button shape around it removed: same outline, colors and 20 by 20 square. Light and Dark hold the same G, pixel for pixel. Against Google's 4x PNG the average difference is about 1 of 255, at the edges. All 24 picture runs were done again with it (official-g.png); now-new.png, all-screens.png and large-text.png still show the older 54 px G.
 ### Google's rules
-Google's page is blocked here, so this is a search tool's summary of developers.google.com/identity/branding-guidelines, not the page itself:
-- Custom buttons are allowed if they follow its size, text, color, font, padding and logo rules. The G must be the standard full-color gradient one, never recolored, stretched or outdated.
-- NOT SETTLED: nothing found says in words that the G may be cut out of the downloaded button.
-- NOT SETTLED: the summary says the G's size can't be changed and that it sits on white. Ours grows with the whole button (20 to 14 px text, the same ratio), and Google's own Dark file puts the G straight on the dark button.
-- The web sign-in pages say a self-made button isn't supported with Google's web library. That matters only if the app uses that library.
-Someone who can open the page should read the custom button part before the build.
+Platform opened developers.google.com/identity/branding-guidelines on Dec 24, 9 PM ET (the page is blocked for Design). What it says, by Platform's reading:
+- The G from the download may be used in our own button: yes.
+- The button may be scaled if its proportions stay and the logo isn't stretched. Two other lines speak of a fixed logo size and padding. Ours keeps Google's ratio (17 to 24.3, theirs 14 to 20); that this keeps to them is our reading, not a sentence on the page.
+- The page contradicts itself on a white background for the G. The dark button is fine if its colors are Google's.
+- Colors compared, in the code and in the pictures, iPhone and Android, all the same as Google's: light fill #FFFFFF, 1 px inside line #747775, text #1F1F1F; dark fill #131314, line #8E918F, text #E3E3E3. Font Google Sans Medium.
+- About as prominent as Apple's: same width, height and text size.
+- Platform found no trace of Google's web sign-in library in the app or server code. Coding confirms it for the final build.
