@@ -8,7 +8,7 @@ const logOut = async (page: Page) => { await tab(page, "You"); await UI.logOut(p
 const second = async (page: Page) => {
   await UI.getStarted(page).click(); await UI.nameField(page).fill("Second"); await UI.emailField(page).fill(`second-${Date.now()}@example.com`); await UI.passwordField(page).fill("correct horse 9"); await UI.createAccount(page).click();
   await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click(); await UI.weightNow(page).fill("200"); await UI.goalWeight(page).fill("160"); await UI.next(page).click(); await UI.confirmProtein(page).click();
-  await page.getByRole("button", { name: /not now/i }).first().click(); await expect(UI.tabToday(page)).toBeVisible(); await dismissPaywall(page);
+  await page.getByRole("button", { name: /not now/i }).first().click(); await UI.shareNo(page).click(); await expect(UI.tabToday(page)).toBeVisible(); await dismissPaywall(page);
 };
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 /** Holds one kind of request until release(), then answers it with `reply`. */

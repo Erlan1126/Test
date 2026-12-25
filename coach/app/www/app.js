@@ -50,7 +50,7 @@ if (ANDROID) { // DARK = light icons (Capacitor's naming), for a dark page.
 }
 const P = DEMO ? window.DEMO_P : native ? {
   Camera: plugin("Camera"), Haptics: plugin("Haptics"), Preferences: plugin("Preferences"), Purchases: plugin("Purchases"),
-  LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: HEALTH_OK ? plugin("Health") : undefined, Filesystem: plugin("Filesystem"),
+  LocalNotifications: plugin("LocalNotifications"), Share: plugin("Share"), Health: HEALTH_OK ? plugin("Health") : undefined, Filesystem: plugin("Filesystem"), Private: ANDROID ? undefined : plugin("SatelyPrivate"),
   Barcode: plugin("CapacitorBarcodeScanner"), KeepAwake: plugin("KeepAwake"), InAppReview: plugin("InAppReview"),
   Speech: plugin("SpeechRecognition"), Apple: ANDROID ? undefined : plugin("SignInWithApple"), Keyboard: plugin("Keyboard"),
   Google: (ANDROID ? CFG.googleWeb : CFG.googleIos) ? plugin("SocialLogin") : undefined,
@@ -118,10 +118,38 @@ document.addEventListener("touchstart", () => {}, { passive: true });
 }
 
 // ---------- storage, haptics, toast ----------
-const store = {
+const plain = {
   async get(k) { return P.Preferences ? (await P.Preferences.get({ key: k })).value : localStorage.getItem(k); },
   async set(k, v) { return P.Preferences ? P.Preferences.set({ key: k, value: v }) : localStorage.setItem(k, v); },
   async del(k) { return P.Preferences ? P.Preferences.remove({ key: k }) : localStorage.removeItem(k); },
+};
+// iPhone: what a person logs and says to Coach is kept in files left out of iCloud Backup (ios/App/App/SatelyPrivate.swift).
+// Android leaves the whole app out of backups. Data saved by an older version moves over the first time it is read.
+const isPrivate = (k) => !!P.Private && /^(outbox|shots|me|day|days|note|chat|hist):/.test(k);
+const turns = new Map(); // one at a time per key, so a move can never land on top of a newer save
+function oneByOne(k, work) {
+  const mine = (turns.get(k) || Promise.resolve()).then(work), done = mine.catch(() => {});
+  turns.set(k, done); done.then(() => { if (turns.get(k) === done) turns.delete(k); });
+  return mine;
+}
+async function privateGet(k) {
+  const read = () => P.Private.get({ key: k });
+  let kept;
+  try { kept = (await read().catch(read))?.value; } catch (e) { console.warn("private storage", e); return plain.get(k); }
+  if (kept != null) return kept;
+  const old = await plain.get(k);
+  if (old != null) await privateSet(k, old);
+  return old;
+}
+async function privateSet(k, v) {
+  try { await P.Private.set({ key: k, value: v }); }
+  catch (e) { console.warn("private storage", e); await P.Private.remove({ key: k }).catch(() => {}); return plain.set(k, v); } // a full phone: better in the old place than lost
+  await plain.del(k);
+}
+const store = {
+  async get(k) { return isPrivate(k) ? oneByOne(k, () => privateGet(k)) : plain.get(k); },
+  async set(k, v) { return isPrivate(k) ? oneByOne(k, () => privateSet(k, v)) : plain.set(k, v); },
+  async del(k) { return isPrivate(k) ? oneByOne(k, async () => { await plain.del(k); await P.Private.remove({ key: k }); }) : plain.del(k); },
   async json(k, d) { try { return JSON.parse((await this.get(k)) || "null") ?? d; } catch { return d; } },
   async put(k, v) { return this.set(k, JSON.stringify(v)); },
 };

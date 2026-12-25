@@ -14,7 +14,7 @@ xcodebuild -version
 
 # The build talks to the local QA server only (a test copy; config.js in the repo is untouched).
 cd "$APP_DIR"
-sed -i '' "s#api: \"https://sately.vercel.app/api\"#api: \"$API\"#" www/config.js
+sed -i '' "s#api: \"https://goodserving.app/api\"#api: \"$API\"#" www/config.js
 grep -q "$API" www/config.js || { echo "could not point the build at the local server"; exit 1; }
 # Test copy only: an inspectable web view so keyboard.py can read where Save is (the repo's config is untouched).
 python3 - <<'CFG'

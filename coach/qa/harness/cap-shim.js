@@ -181,6 +181,12 @@
     // Home Screen widget bridge (Goodserving 6.3): records what the app hands the widget.
     // iPhone's one-photo picker: no permission, so it works with camera and library access denied.
     SatelyPhotos: { async pick(a) { log("SatelyPhotos", "pick", a); await wait(50); if (qa.camera === "cancel") throw new Error("User cancelled"); return { data: photo().split(",")[1] }; } },
+    // Files left out of iCloud Backup, kept apart from Preferences here too, so a test sees which place was used.
+    SatelyPrivate: {
+      async get({ key }) { const v = localStorage.getItem("Private." + key); return v == null ? {} : { value: v }; },
+      async set({ key, value }) { if (qa.privateFull) throw new Error("No space left"); localStorage.setItem("Private." + key, value); return {}; },
+      async remove({ key }) { localStorage.removeItem("Private." + key); return {}; },
+    },
     SatelyWidget: {
       async update(a) { log("SatelyWidget", "update", a); qa.widget = a?.snapshot ?? null; return {}; },
       async clear() { log("SatelyWidget", "clear", {}); qa.widget = null; return {}; },

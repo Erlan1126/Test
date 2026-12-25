@@ -59,7 +59,7 @@ test("signing in on a new phone: reminders follow the schedule and times kept on
 
 test("offline Coach message has the Try again it talks about", async ({ app: page }) => {
   await signUpAndSetup(page); await dismissPaywall(page);
-  await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /^CapacitorStorage\.me:/.test(x))!; const uid = k.split(":")[1]; localStorage.setItem(`CapacitorStorage.chat:${uid}`, JSON.stringify([{ role: "user", text: "What now?", at: Date.now(), cid: "c1" }, { role: "note", kind: "offline", title: "You're offline", text: "You can also tap Try again.", for: "c1", at: Date.now() }])); });
+  await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /^Private\.me:/.test(x))!; const uid = k.split(":")[1]; localStorage.setItem(`Private.chat:${uid}`, JSON.stringify([{ role: "user", text: "What now?", at: Date.now(), cid: "c1" }, { role: "note", kind: "offline", title: "You're offline", text: "You can also tap Try again.", for: "c1", at: Date.now() }])); });
   await page.reload(); await page.locator('#tabs [data-tab="coach"]').click();
   await expect(page.locator(".bubble.note").getByRole("button", { name: "Try again" })).toBeVisible();
 });

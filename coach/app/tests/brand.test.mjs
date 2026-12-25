@@ -31,7 +31,7 @@ test("what accounts, data and subscriptions hang on never changes with the name"
   assert.match(read("app/android/app/build.gradle"), /applicationId "com\.erlenco\.sately"/);
   const ids = read("app/ios/App/App.xcodeproj/project.pbxproj").match(/PRODUCT_BUNDLE_IDENTIFIER = [^;]+/g);
   assert.deepEqual([...new Set(ids)].sort(), ["PRODUCT_BUNDLE_IDENTIFIER = com.erlenco.sately", "PRODUCT_BUNDLE_IDENTIFIER = com.erlenco.sately.widget"]);
-  assert.match(read("app/www/config.js"), /api: "https:\/\/sately\.vercel\.app\/api"/);
+  assert.match(read("app/www/config.js"), /api: "https:\/\/goodserving\.app\/api"/);
 });
 
 test("browser tests write the name with its capital, so a rename reaches them too", () => {

@@ -58,7 +58,7 @@ test("nothing saved on the phone: today's message and Try again stay", async ({ 
 const next = async (page: Page) => { // another person signs up on the same phone, without closing the app
   await UI.getStarted(page).click(); await UI.nameField(page).fill("Second"); await UI.emailField(page).fill(`second-${Date.now()}@example.com`); await UI.passwordField(page).fill("correct horse 9"); await UI.createAccount(page).click();
   await UI.medicineSelect(page).selectOption("Zepbound"); await UI.next(page).click(); await UI.weightNow(page).fill("200"); await UI.goalWeight(page).fill("160"); await UI.next(page).click(); await UI.confirmProtein(page).click();
-  await page.getByRole("button", { name: /not now/i }).first().click(); await expect(page.locator("#meals")).toBeVisible(); await dismissPaywall(page);
+  await page.getByRole("button", { name: /not now/i }).first().click(); await UI.shareNo(page).click(); await expect(page.locator("#meals")).toBeVisible(); await dismissPaywall(page);
 };
 test("sign out clears the saved charts, and the next person on this phone never sees them", async ({ app: page }) => {
   await start(page); expect(await saved(page)).toHaveLength(1);

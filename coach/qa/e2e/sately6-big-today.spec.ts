@@ -101,7 +101,7 @@ test("Log a meal opens with the usual foods, the same tile as Quick add on Today
   await meal(page, "2026-12-16", "Turkey wrap", 31); await again(page);
   await expect(page.locator("#meals")).toContainText("Turkey wrap"); // the usuals are learned from the day the server sends
   await UI.addMeal(page).click();
-  const tile = sheet(page).getByRole("button", { name: "Turkey wrap, 31 grams protein" });
+  const tile = sheet(page).getByRole("button", { name: "Turkey wrap, 31 g protein" });
   await expect(sheet(page).getByText("Eat again")).toBeVisible();
   await tile.click();
   await sheet(page).locator("#qlog").click();

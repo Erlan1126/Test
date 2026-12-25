@@ -79,6 +79,26 @@ def run(page, k):
     if len(k.problems) == before:
         k.checked.append("Photos")
 
+    print("Backup", flush=True)
+    before = len(k.problems)
+    data = sim("get_app_container", k.UDID, BUNDLE, "data").stdout.strip()
+    private = os.path.join(data, "Library", "Application Support", "private")
+    files = sorted(os.listdir(private)) if os.path.isdir(private) else []
+    flag = subprocess.run(["xattr", private], capture_output=True, text=True).stdout
+    print(f"  private files: {files}; marks: {flag.split()}", flush=True)
+    if not any(f.startswith("days_") for f in files):
+        k.problems.append("Backup: the saved days are not in the private folder")
+    if "com_apple_backup_excludeItem" not in flag:
+        k.problems.append("Backup: the private folder is still copied to iCloud Backup")
+    page.js("Capacitor.registerPlugin('Preferences').keys().then((r) => { window.__qaKeys = r.keys.filter((x) => /^(outbox|shots|me|day|days|note|chat|hist):/.test(x)).join(' ') || 'none'; }); 1")
+    k.wait(page, "!!window.__qaKeys")
+    left_behind = page.js("window.__qaKeys")
+    print(f"  still in the backed up part: {left_behind}", flush=True)
+    if left_behind != "none":
+        k.problems.append(f"Backup: still in the backed up part: {left_behind}")
+    if len(k.problems) == before:
+        k.checked.append("Backup")
+
     print("Widget", flush=True)
     before = len(k.problems)
     left = lambda: page.js("(() => { const m = /(\\d+)\\s*g\\s+(?:to go|left)/i.exec(document.querySelector('#screen').innerText); return m && +m[1]; })()")

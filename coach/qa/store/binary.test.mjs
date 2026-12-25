@@ -113,6 +113,16 @@ test("progress photos are kept out of iCloud Backup, in the folder the app reall
   assert.match(app, /path: \(id\) => `photos\/\$\{id\}\.jpg`/); assert.match(app, /photoFiles[^]*?writeFile\(\{ path: this\.path\(id\), data: b64, directory: "DATA"/);
 });
 
+// The same rule for what a person logs and says to Coach: UserDefaults is always backed up, so it can't be kept there.
+test("saved days and Coach chats are kept in a folder left out of iCloud Backup, and written whole or not at all", () => {
+  const swift = read("app/ios/App/App/SatelyPrivate.swift").replace(/^\s*\/\/.*$/gm, "");
+  assert.match(swift, /isExcludedFromBackup = true[^]*?setResourceValues/); assert.match(swift, /\.write\(to: url, options: \[\.atomic/);
+  assert.match(read("app/ios/App/App.xcodeproj/project.pbxproj"), /SatelyPrivate\.swift in Sources \*\/,/);
+  assert.match(app, /Private: ANDROID \? undefined : plugin\("SatelyPrivate"\)/);
+  const kept = app.match(/isPrivate = .*?\/\^\(([^)]*)\):\//)[1].split("|");
+  for (const k of ["outbox", "shots", "me", "day", "days", "note", "chat", "hist"]) assert.ok(kept.includes(k), k);
+});
+
 // Apple 5.1.1(iii), Dec 24: choosing one photo asked for the whole library first, and a "no" blocked it.
 test("iPhone picks one photo with Apple's own picker, never asking for the library", () => {
   const swift = read("app/ios/App/App/SatelyPhotos.swift").replace(/^\s*\/\/.*$/gm, "");
