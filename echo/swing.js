@@ -146,7 +146,42 @@ function roofPlan(R) {
   const k = seeded(I.seed * 17 + 5)(), at = I.n === 4 ? [0.22 + 0.06 * k, 0.55 + 0.06 * k] : [0.36 + 0.16 * k]; if (I.n >= 16 && !I.boss) at.push(0.7 + 0.08 * k);
   return (R.roofRuns = at.map(q => ({ at: q * I.len, done: false })));
 }
+// ---------- The Long Drop (stage 14): falling is the move ----------
+// One long street. No roofs to run on: nothing but a swing keeps her up. Catch a lantern early and she swings high past the
+// top floors, safe and in the dark. Wait, and she catches it falling fast: the line runs out through her hands, she drops in
+// front of the houses, close to the ground, and comes up fast. How long she waits is the whole game.
+const DIVE = { STEP: 48, Y: 36, FALL: 0.6, BASE: 12, OUT: 1.3, FLOOR: 6, HAUL: 17, UP: 7, KEEP: 1, LOW: 12, HOUSE: 30, HALL: 8, HALF: 9, SKIM: 14, HOP: 11, FIRST: 44, PAST: 9 };
+function diveGen(R) {
+  if (R.streets) return;
+  const r = runR, FA = R.stageLen - 16, n = 1 + Math.round((FA - 28 - DIVE.FIRST) / DIVE.STEP), step = (FA - 28 - DIVE.FIRST) / (n - 1); R.streets = []; R.gN = 0;
+  for (let i = 0; i <= n; i++) {
+    const x = i ? DIVE.FIRST + step * (i - 1) : 2, to = i === n ? R.stageLen + 6 : i ? x + step / 2 : DIVE.FIRST - step / 2, from = i ? x - step / 2 : -34;
+    if (i) R.anchors.push({ x, y: DIVE.Y + (i % 2 ? 1.5 : -1.5) + r(), kind: "lamp", id: ++R.gN, ph: r() * 6, type: "", sec: "dive" });
+    // A market hall in the middle of the street: dropping deep there ends the try, and a high swing is low enough to wake it. You see it coming.
+    const hall = i > 3 && DIVE.HALLS.includes(i) ? { x0: x - DIVE.HALF, x1: x + DIVE.HALF, h: DIVE.HALL + (i % 2 ? 0 : 1), style: "brick", litT: -1, n: 200 + i, seed: r(), kind: "warehouse", dist: 1, hall: true } : null; if (hall) R.blds.push(hall);
+    // Two or three houses stand over each lantern's stretch of street, and wake together.
+    const cut = from + (to - from) * (0.42 + 0.16 * r()); R.streets.push({ x0: from, x1: to, n: i, hall, houses: [[from + 0.6, cut - 0.6], [cut + 0.6, to - 0.6]].map(([x0, x1], k) => ({ n: 300 + i * 2 + k, x0, x1, h: DIVE.HOUSE + (r() - 0.5) * 9, seed: r(), kind: "shop" })) });
+  }
+  R.anchors.push({ x: FA, y: 46, kind: "lamp", id: ++R.gN, ph: 0, type: "", final: true, sec: "dive" });
+  R.lastA = { x: FA + 46, y: 42, kind: "lamp", id: ++R.gN, ph: 0, type: "" }; R.anchors.push(R.lastA); R.genX = R.stageLen + HOME.X + HOME.W + 4;
+}
+DIVE.HALLS = [4, 7, 10];
+// Only she lights this city. Windows wake where her lantern passes close; go deep enough and the whole street wakes, and the blocks beside it.
+function diveLight(R, dt) {
+  for (const S of R.streets) {
+    if (S.woke != null) S.woke += dt;
+    if (R.cleared || R.px < S.x0 - 1 || R.px > S.x1 + 1) continue;
+    { const q = S.path || (S.path = []), l = q[q.length - 1]; if (!l || Math.hypot(l.x - R.px, l.y - R.py) > 1.2) { q.push({ x: R.px, y: R.py + 1, t: R.t }); if (!R.attract && S.woke == null && q.length % 2) sfx.wake(q.length + S.n * 2); } }
+    if (S.n && R.teth && R.py < (S.hall ? S.hall.h + DIVE.SKIM : DIVE.LOW) && S.woke == null && R.vy > -4) {
+      S.woke = 0; S.wx = R.px; S.wy = R.py; R.awake = (R.awake || 0) + 1; R.awakeRow = (R.awakeRow || 0) + 1; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null, big: true }); tuneUp(R, 0.14);
+      R.lit++; if (S.hall) S.hall.litT = 0;
+      if (!R.attract) { sfx.perfect(Math.min(8, R.awakeRow)); buzz(18); }
+    }
+  }
+  for (const S of R.streets) if (S.woke == null && !S.miss && R.px > S.x1 + 1) { S.miss = true; if (S.n) R.awakeRow = 0; }
+}
 function swingGen(R, toX) {
+  if (R.stageInfo && R.stageInfo.dive) return diveGen(R);
   const r = runR;
   while (R.genX < toX) {
     const m = Math.max(0, R.genX), th = runnerTheme(m), hard = R.stageInfo ? R.stageInfo.hard : Math.min(1, m / 3000);
@@ -246,7 +281,7 @@ function swingAim(R) {
   // The nearest anchor ahead that you can reach; if none can be reached, the nearest one ahead (shown dim).
   const reach = swingReach(R), ok = []; let best = null, near = null;
   for (const a of R.anchors) {
-    if (a.broken || a.off || a === R.teth || a === R.lastLet || a.x < R.px - (a.final ? 12 : 1)) continue;   // the last lantern is hard to miss: it can be caught from further away, and just after passing it
+    if (a.broken || a.off || a === R.teth || a === R.lastLet || a.x < R.px - (a.final ? 12 : R.streets ? DIVE.PAST : 1)) continue;   // the last lantern is hard to miss: it can be caught from further away, and just after passing it
     if (!near || a.x < near.x) near = a;
     const d = Math.hypot(a.x - R.px, a.y - R.py);
     if (d <= reach + (a.final ? 12 : 0) && d >= 1.5 && a.y > R.py + 1) { ok.push(a); if (!best || a.x < best.x) best = a; }
@@ -274,7 +309,7 @@ function swingFx(R, kind, x, y) {
 function swingAttach(R) {
   const a = swingFindAnchor(R);
   if (!a) return false;
-  R.idle = 0; R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; R.flyT = Math.min(0.09, R.L / 260); R.caught = false; R.grabBuf = 0; R.lastLet = null;
+  R.idle = 0; R.teth = a; R.L = Math.max(4, Math.hypot(R.px - a.x, R.py - a.y)); R.roof = null; R.spinV = 0; R.tethT = 0; if (R.streets && !a.final && !R.attract && R.vy < -9) { sfx.whoosh(Math.min(1.6, -R.vy / 16)); R.dropT = 0.5; } R.flyT = Math.min(0.09, R.L / 260); R.caught = false; R.grabBuf = 0; R.lastLet = null;
   R.bursts.push({ x: a.x, y: a.y, t: 0, c: a.type === "gold" ? 0xffd25a : null }); swingFx(R, "grab", a.x, a.y);
   if (a.type === "gold" && !a.paid) { a.paid = true; R.lights += 5; swingFlow(R, 0.15); if (!R.attract) { runBonus("Gold! +5 ✦", 0, R.dist + 2, R.x); sfx.unlock(); } }
   R.grabs = (R.grabs || 0) + 1; (R.route || (R.route = [])).push({ x: a.x, y: a.y, t: R.t, gold: a.type === "gold" }); if (R.route.length > 24) R.route.shift(); (R.routeAll || (R.routeAll = [])).length < 400 && R.routeAll.push({ x: a.x, y: a.y, gold: a.type === "gold" });
@@ -323,7 +358,7 @@ function swingHold(down) {
     R.hold = true; R.tutHeld = true;
     if (!R.teth && !swingAttach(R)) {
       // On a rooftop with nothing in reach: jump. Keep holding and you grab the bright lantern as soon as it's in reach.
-      if (R.roof) { R.roof = null; R.py += 0.1; R.vy = 16; R.vx = Math.max(R.vx, 12); R.dust = { x: R.px, y: R.py, t: 0, k: 0.8 }; R.jumpT = 0.3; if (!R.attract) { sfx.jump(); buzz(6); } }
+      if (R.roof) { const hop = R.streets; R.roof = null; R.py += 0.1; R.vy = hop ? DIVE.HOP : 16; R.vx = Math.max(R.vx, 12); R.dust = { x: R.px, y: R.py, t: 0, k: 0.8 }; R.jumpT = 0.3; if (!R.attract) { sfx.jump(); buzz(6); } }
       // In the air with nothing in reach: an air dash, forward and up (one per grab). Keep holding to grab.
       else if (R.dashes > 0) { R.dashes--; R.dashT = 0.35; R.vy = Math.max(R.vy, 13); R.vx = Math.min(SWING.MAXV, Math.max(R.vx, 10) + 3); R.spinV = 0; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null }); if (!R.attract) { sfx.whoosh(18); buzz(6); if (!R.dashTip && !R.tut && tipOnce("dash")) { R.dashTip = true; runMsg("One more push", "Tap in the air when nothing is in reach", 1.6); } } }
       else R.grabBuf = 0.25;
@@ -377,7 +412,7 @@ function swingFlowHud(R) {
 }
 // Flow: Perfects, lights and gold anchors fill it; full Flow sets off Overdrive.
 function swingFlow(R, k) {
-  if (R.od > 0) return;
+  if (R.od > 0 || R.streets) return;
   if (weekEvent().id === "rush") k *= 2;
   R.flow = Math.min(1, R.flow + k);
   if (R.flow >= 1) {
@@ -400,7 +435,7 @@ function swingDash() {
 const WIRE_WHY = "The live wire caught you";
 // Falling below the rooftops ends the try, from stage 3 on. Not while learning, in calm mode, in Free swing or the menu's
 // demo; the boss rush, one set of hearts for many stages, takes a heart instead.
-const FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
+const STREET_WHY = "You reached the street", FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
 const fallEnds = R => !!R.stageInfo && !R.attract && !R.free && !R.gentle && !R.rush && !R.tut && !R.cleared && (R.stageInfo.daily || R.stageInfo.n >= SWING.FALLS);
 // How much of the music you have earned on this try, 0 to 1.
 const tuneUp = (R, by) => { R.tune = Math.max(0, Math.min(1, (R.tune || 0) + by)); };
@@ -477,6 +512,7 @@ function runnerUpdate(dt) {
     const ox = R.px, oy = R.py;
     if (comet) { R.teth = null; R.vx += (32 - R.vx) * Math.min(1, h * 3); R.vy = (34 - R.py) * 2; R.px += R.vx * h; R.py += R.vy * h; continue; }
     R.vy -= SWING.G * (R.mod === "moon" ? 0.72 : 1) * h;
+    if (R.streets && !R.teth && !R.roof && R.vy < 0 && !(R.lastLet && R.lastLet.final)) R.vy -= SWING.G * DIVE.FALL * h;   // past the top she drops like a stone, until she catches
     // Two swings always carry far enough: the last one home, and the one onto a long roof. After letting go she drifts just enough to get there.
     if (!R.teth && !R.roof && R.stageInfo && !R.stageInfo.daily && R.lastLet && (R.vx > 0 || R.lastLet.final)) {
       const home = R.lastLet.final, run = home ? null : (R.roofRuns || []).find(q => q.x0 != null && R.px < q.x0 && R.lastLet.x > q.x0 - 14 && R.lastLet.x < q.x0), tx = home ? R.stageLen + 1 : run ? run.x0 + 1 : 0, ty = home ? 4 : run ? run.h : 0;
@@ -486,7 +522,10 @@ function runnerUpdate(dt) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // Holding pulls you in. A shorter rope spins faster (angular momentum is kept), so reeling in
       // at the bottom of a swing is how you gain speed. No other forces: just gravity and the rope.
-      if (R.caught && R.hold && R.tethT > 0.12 && R.L > (R.teth.final ? 20 : SWING.LMIN)) {
+      if (R.streets && R.caught && !a.final) {   // how fast she was falling decides how much line she gets; caught early, she hauls it in short
+        if (R.let) { R.L = Math.max(R.let, R.L - DIVE.HAUL * h); if (R.L <= R.let) R.let = 0; }
+        else if (R.px > a.x && R.vx > 0) { const L2 = Math.max(9, R.L - DIVE.UP * h); if (d > L2 - 0.1) { const k = Math.min(1.02, R.L / L2); R.vx *= k; R.vy *= k; } R.L = L2; }
+      } else if (R.caught && R.hold && R.tethT > 0.12 && R.L > (R.teth.final ? 20 : SWING.LMIN)) {
         const L2 = Math.max(SWING.LMIN, R.L - (SWING.PULL + Math.max(0, R.L - SWING.ROPE) * SWING.HAUL) * h), k = R.L / L2;
         if (d > L2) { const rv = R.vx * dx / d + R.vy * dy / d; R.vx = (R.vx - rv * dx / d) * k + rv * dx / d; R.vy = (R.vy - rv * dy / d) * k + rv * dy / d; }
         R.reelAcc = (R.reelAcc || 0) + (R.L - L2); R.L = L2;
@@ -500,8 +539,8 @@ function runnerUpdate(dt) {
       const a = R.teth, dx = R.px - a.x, dy = R.py - a.y, d = Math.hypot(dx, dy) || 1;
       // The line has to reach the lantern before it holds her. Then it takes her weight with a little stretch, and is firm.
       // (Slack line starts the stretch over, so it never goes tight with a snap.)
-      if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); } }
-      else if ((R.catchT = d < R.L - 0.3 ? 0 : R.catchT + h) < 0.22) { if (d > R.L) { const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, f = ((d - R.L) * 260 + Math.max(0, rv) * 16) * h; R.vx -= ux * f; R.vy -= uy * f; } if (R.catchT + h >= 0.22) R.L = Math.max(R.L, Math.hypot(R.px - a.x, R.py - a.y)); }
+      if (!R.caught) { if (!(R.tethT < R.flyT)) { R.caught = true; R.catchT = 0; R.L = Math.max(4, d); if (R.streets && !a.final) { R.let = Math.min(a.y - DIVE.FLOOR, DIVE.BASE + DIVE.OUT * Math.max(0, -R.vy)); R.L = Math.max(d, R.let); R.let = d > R.let ? R.let : 0; } } }
+      else if ((R.catchT = d < R.L - 0.3 ? 0 : R.catchT + h) < 0.22) { if (d > R.L) { const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, f = ((d - R.L) * 260 + Math.max(0, rv) * 16) * h; R.vx -= ux * f; R.vy -= uy * f; if (R.streets && !a.final && rv > 0) { const g = Math.min(f, rv) * DIVE.KEEP, T = R.vx * -uy + R.vy * ux < 0 ? -1 : 1; R.vx += -uy * T * g; R.vy += ux * T * g; } } if (R.catchT + h >= 0.22) R.L = Math.max(R.L, Math.hypot(R.px - a.x, R.py - a.y)); }
       else if (d > R.L) { R.px = a.x + dx / d * R.L; R.py = a.y + dy / d * R.L; const rv = (R.vx * dx + R.vy * dy) / d; if (rv > 0) { R.vx -= rv * dx / d; R.vy -= rv * dy / d; } }
     }
     { const top = SWING.PACE + SWING.STEP * (R.pace || 0), v = Math.hypot(R.vx, R.vy); if (v > top && !(R.od > 0) && !R.attract) { const k = 1 - Math.min(0.5, SWING.FADE * h * (v - top) / v); R.vx *= k; R.vy *= k; } }
@@ -516,13 +555,13 @@ function runnerUpdate(dt) {
         if (!R.roof && R.vy < -3) { const f = Math.min(1, -R.vy / 26); if (R.vy < -14) R.kick = 0.25 + 0.3 * f; if (!R.attract) { sfx.touch(f); if (f > 0.3) buzz(Math.round(6 + 16 * f)); } }
         if (!R.roof && R.vy < -13 && R.vx > 10 && !b.pad && !b.tree && b.x1 - R.px > R.vx * 0.5) { R.rollT = 0.56; R.rollNew = true; }   // a hard landing with room ahead: she rolls out of it (a picture only: her speed is the same)
         if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, b.h + 0.2);
-        R.py = b.h; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; R.dashes = 1;
+        R.py = b.h; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; if (!R.streets) R.dashes = 1;
         if (b.pad) { R.roof = null; R.vy = 24; R.vx = Math.max(R.vx, 14 * go); R.padT = 0.5; b.padHit = R.t; R.bursts.push({ x: R.px, y: b.h, t: 0, c: 0xff5ad2, big: true }); if (!R.attract) { sfx.jump(); buzz(12); if (!R.padMsg) { R.padMsg = true; runBonus("Boing! Neon pad", 0, R.dist + 2, R.x); } } }
       } else if (ox < b.x0) {
         // Wall run: up the wall and over the top.
         // (The long roof of a roof run is the only way on there, so she runs all the way up to it.)
         // From stage 3 that only works close to the edge: lower than that she has fallen between the buildings.
-        if (fallEnds(R) && !R.teth && b.h - R.py > (b.run ? SWING.EDGE_RUN : SWING.EDGE) + (R.assist || 0) * 10) { R.px = b.x0 - 0.5; swingFall(R, WALL_WHY, b.x0); return; }
+        if (fallEnds(R) && (!R.teth || R.streets) && b.h - R.py > (b.run ? SWING.EDGE_RUN : SWING.EDGE) + (R.assist || 0) * 10) { R.px = b.x0 - 0.5; swingFall(R, WALL_WHY, b.x0); return; }
         R.px = b.x0 - 0.35; R.vx = Math.max(3 * go, R.vx * 0.3); R.vy = Math.max(R.vy, b.run ? 20 : 15); if (b.run) { R.vx = 9; R.wallRun = 0.1; R.idle = 0; } R.teth = null; R.shake = 0.25; R.wallT = 0.4;
         if (!R.attract && !R.wallMsg && tipOnce("wall")) { R.wallMsg = true;  }
       }
@@ -530,7 +569,7 @@ function runnerUpdate(dt) {
     }
     if (R.roof) { R.py = R.roof.h; R.vx = Math.max(R.vx * (1 - ((R.roof.run ? 0.06 : 0.15) + 2.6 * (1 - go)) * h), (R.roof.run ? 15 : 9) * go); }
     // The street.
-    if (R.py < (R.tide || 0) + 0.4 && fallEnds(R)) { swingFall(R, runnerTheme(R.px).water ? WET_WHY : FELL_WHY); return; }
+    if (R.py < (R.tide || 0) + 0.4 && fallEnds(R)) { swingFall(R, runnerTheme(R.px).water ? WET_WHY : R.streets ? STREET_WHY : FELL_WHY); return; }
     if (R.py < (R.tide || 0) + 0.4 && runnerTheme(R.px).water && !R.attract) {
       // The harbour: you splash into the water instead of hitting the street. No heart lost, but it
       // drags your speed down and costs Flow; you bob back up.
@@ -576,13 +615,13 @@ function runnerUpdate(dt) {
   R.motes = R.motes.filter(c => !c.gone && c.x > cut); R.haz = R.haz.filter(z => (z.x1 ?? z.x) > cut); R.ups = R.ups.filter(u => !u.got && u.x > cut);
   // The darkness behind you.
   const surge = R.ev && R.ev.kind === "surge";
-  if (!R.cleared && !R.free) R.darkX += (R.stageLen ? R.stageInfo.pace * (R.stageInfo.boss && R.ev && R.ev.kind === "heart" ? (R.bossK === 5 ? 1.35 : R.bossK ? 1.2 : 1) : 1) * (R.mod === "fast" ? 1.3 : 1) : Math.min(14, 4 + Math.max(0, m - 80) * 0.0035)) * (surge ? 1.6 : 1) * (weekEvent().id === "shadow" ? 1.2 : 1) * (R.tut ? 0 : 1) * (1 - (R.assist || 0)) * (R.stage > 10 ? 1 - 0.12 * Math.min(2, R.hitsTaken || 0) : 1) * dt;   // past stage 10 it gives a hurt player a little room
+  if (R.streets) R.darkX = R.px - 200; else if (!R.cleared && !R.free) R.darkX += (R.stageLen ? R.stageInfo.pace * (R.stageInfo.boss && R.ev && R.ev.kind === "heart" ? (R.bossK === 5 ? 1.35 : R.bossK ? 1.2 : 1) : 1) * (R.mod === "fast" ? 1.3 : 1) : Math.min(14, 4 + Math.max(0, m - 80) * 0.0035)) * (surge ? 1.6 : 1) * (weekEvent().id === "shadow" ? 1.2 : 1) * (R.tut ? 0 : 1) * (1 - (R.assist || 0)) * (R.stage > 10 ? 1 - 0.12 * Math.min(2, R.hitsTaken || 0) : 1) * dt;   // past stage 10 it gives a hurt player a little room
   R.darkX = Math.max(R.darkX, R.px - (R.stageLen ? R.stageInfo.leash : 60));
   if (R.gentle) R.darkX = Math.min(R.darkX, R.px - (R.ev && R.ev.kind === "heart" ? 9 : 60));   // it keeps its distance; at a district's last window it is seen, and no more
   if (R.px < R.darkX + 1 && !R.attract && !R.cleared && !R.free) { R.darkX = R.px - 38; swingHit(R, "The dark caught you"); R.vx = Math.max(R.vx, 16); R.vy = Math.max(R.vy, 10); }
   // Buildings light back up as you pass.
   for (const b of R.blds) if (b.litT >= 0) b.litT += dt;
-  for (const b of R.blds) if (b.litT < 0 && R.px > b.x0 - 3) { b.litT = 0; R.lit++; if (!R.stageInfo && !R.attract && R.weekBest > 0 && R.lit === R.weekBest + 1) { runMsg("Your best this week", "", 1.6, true); sfx.star(2); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffd25a, big: true }); } if (!R.attract) { runMission("free", R.lit); progressEvent("free"); if (!b.tree) sfx.wake(R.lit); } }
+  if (R.streets) diveLight(R, dt); else for (const b of R.blds) if (b.litT < 0 && R.px > b.x0 - 3) { b.litT = 0; R.lit++; if (!R.stageInfo && !R.attract && R.weekBest > 0 && R.lit === R.weekBest + 1) { runMsg("Your best this week", "", 1.6, true); sfx.star(2); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xffd25a, big: true }); } if (!R.attract) { runMission("free", R.lit); progressEvent("free"); if (!b.tree) sfx.wake(R.lit); } }
   // Lights.
   const mag = R.power && R.power.kind === "magnet";
   for (const c of R.motes) {

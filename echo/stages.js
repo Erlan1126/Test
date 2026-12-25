@@ -21,7 +21,8 @@ function stageInfo(n) {
   // from stage 5 to 11 and a little across each district, so its last window is its hardest. Stages 11 to 30 are the
   // tightest, because they are shorter; after that the longer way home does the rest.
   const c01 = q => Math.max(0, Math.min(1, q)), m = daily ? 14 : n, reach = m < 5 ? 1 - hard * 0.15 : 0.92 - (0.27 + 0.07 * c01((30 - m) / 10)) * c01((m - 5) / 6) - 0.02 * c01((m - 20) / 40) - 0.03 * ((m - 1) % 10) / 9;
-  return { n, daily, len, hard, reach, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  const dive = !daily && n === 14;   // the Long Drop: see diveGen
+  return { n, daily, dive, len, hard, reach: dive ? 1.4 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
@@ -197,7 +198,7 @@ const timedShare = R => ((R.perfects || 0) + (R.goods || 0)) / Math.max(1, R.let
 function stageClear(R) {
   R.cleared = true; R.msgs.length = 0; R.clearAt = R.t; R.clearFrom = { x: R.px, y: R.py + 1.2 }; R.inv = 9; R.homeFly = homePlan(R);
   const total = Math.max(1, R.motesTotal), share = R.motesGot / total, time = R.stageT;
-  const stars = R.cpUsed || R.gentle ? 1 : 1 + (timedShare(R) >= 0.5 ? 1 : 0) + (share >= 0.35 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
+  const stars = R.cpUsed || R.gentle ? 1 : R.streets ? 1 + (R.awake >= (R.streets.length - 1) / 2 ? 1 : 0) + (R.awake >= R.streets.length - 1 ? 1 : 0) : 1 + (timedShare(R) >= 0.5 ? 1 : 0) + (share >= 0.35 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
   R.stageStars = stars; R.stageTime = time;
   if (R.attract) return;
   if (R.rush) { rushCleared(R); return; }
@@ -254,6 +255,7 @@ const FAIL_TIPS = {
   "A night bird hit you": "The night birds keep to their path. Wait for one to pass, or swing above it.",
   [WIRE_WHY]: "Live wires spark between the rooftops. Let go a little later to fly over them.",
   "Too close to the street": "Grab the next bright lantern before you fall too low.",
+  [STREET_WHY]: "Catch the next lantern a moment sooner.",
   [FELL_WHY]: "Hold the next lantern before you drop below the rooftops.",
   [WALL_WHY]: "Let go a little higher to clear the edge.",
   [WET_WHY]: "Hold the next lantern before you drop to the water.",
@@ -275,10 +277,16 @@ function showStageCard(won) {
   const next = $("stNext"), on = won && !info.daily; next.textContent = on && last ? "Watch the dawn" : on ? `Next, ${midName(stagePerson(n + 1)[0])}` : won ? "Back to the city" : "Try again"; next.dataset.go = on && last ? "dawn" : on ? String(n + 1) : won ? "home" : String(n);
   const pts = R.routeAll || [], sky = won && pts.length >= 3; $("stSky").hidden = !sky; $("stRetry").hidden = !won; $("stFromCp").hidden = !!(won || !R.cp);
   if (sky) { $("skyTitle").textContent = `The way to ${midName(who)}`; $("skyCount").textContent = SCENES.count(pts.length); $("skyNote").textContent = `${starWords(R.stageStars)} of three, in ${R.stageTime.toFixed(1)} seconds${R.gentle ? ", in calm mode" : R.newBest && R.hadStars ? ", your fastest yet" : ""}.`; }
+  const row = $("stStreet"); row.hidden = !R.streets; if (R.streets) streetRow(row, R, won);
   // Two misses in a row on this stage: calm mode is offered, once, quietly.
   $("stCalm").hidden = won || !!R.race || !!R.rush || !!R.gentle || info.daily || ((stageSave().fails || {})[n] || 0) < 2;
   $("stageCard").hidden = false; stageScene("window"); if (won) sfx.star(2);
   runHud();
+}
+// Your street as you left it: one house for each lantern, lit or still dark.
+function streetRow(el, R, won) {
+  const S = R.streets.filter(q => q.n), on = S.filter(q => q.woke != null).length, dark = S.length - on;
+  el.innerHTML = `<div class="st-row" aria-hidden="true">${S.map(q => `<i class="${q.woke != null ? "on" : ""}${q.hall ? " hall" : ""}" style="height:${q.hall ? 20 : 30 + (q.n * 7) % 13}px"></i>`).join("")}</div><p>${dark ? `You woke ${on} of ${S.length} streets.` : "You woke the whole street."}</p>`;
 }
 // The constellation card: the shape your run drew across the sky (every lantern you took hold of,
 // joined by light) over the city you woke. Every run draws a different one, and it gives nothing

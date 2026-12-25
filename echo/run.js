@@ -424,6 +424,7 @@ function runPauseInfo() {
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
   who.textContent = `${stageWaiting(R.stageInfo.n)}.`;
   const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}${now.length > 8 ? " long" : ""}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
+  if (R.streets) { const all = R.streets.length - 1, on = R.awake || 0; ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Wake half the streets", `${on} of ${all}`, on >= all / 2) + g("★★★", "Wake every street", `${on} of ${all}`, on >= all, !R.streets.some(q => q.n && q.miss)); return; }
   ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Let go in time on half your swings", `${Math.round(timedShare(R) * 100)}%`, !!R.lets && timedShare(R) >= 0.5) +
     g("★★★", `Catch 35% of the sparks, unhurt, in ${Math.floor(par)} seconds`, R.hitsTaken ? "Hurt" : `${Math.floor(R.stageT || 0)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
 }
