@@ -1,0 +1,135 @@
+diff --git a/coach/app/www/app.css b/coach/app/www/app.css
+index dda066a4..15aa8f5a 100644
+--- a/coach/app/www/app.css
++++ b/coach/app/www/app.css
+@@ -3040,3 +3040,10 @@ html.tab-setup #screen h1:has(+.ask-why){margin-bottom:40px} /* clear of the hil
+ .ask-row span i{display:block;font-style:normal}
+ .ask-row span i+i{margin-top:.45em} /* one fact per line */
+ @media (max-height:700px){html:not([data-big-type]) .ask-row{padding:10px 0}html:not([data-big-type]) .ask-card{margin:var(--s3) 0 var(--s4)}html:not([data-big-type]).tab-setup #screen h1:has(+.ask-why){margin-bottom:36px}} /* both answers stay in view on the small iPhone */
++
++/* ---------- A yes for keeping health details (Design, Dec 24 2026): both answers look the same, one above the other because the words are longer ---------- */
++.ask-stack{display:grid;gap:12px}
++#screen>.steps[hidden]{display:none}
++#screen .ask-why{text-wrap:balance}
++.panel p+.ask-stack{margin-top:var(--s5)}
++.ask-row button.link{padding-inline:0;margin:0;text-align:left}
+diff --git a/coach/app/www/app.js b/coach/app/www/app.js
+index fc5c3e6c..c1374d83 100644
+--- a/coach/app/www/app.js
++++ b/coach/app/www/app.js
+@@ -1230,7 +1230,7 @@ function authForm(mode) {
+       state.token = r.token; await store.set("token", r.token);
+       track(signup ? "signup_done" : "login_done");
+       await loadMe(); await sync().catch(() => {});
+-      if (signup) setup(); else { state.tab = "today"; render(); remindersBack(); }
++      if (signup) startSetup(); else { state.tab = "today"; render(); remindersBack(); }
+     } catch (err) { $("#err").textContent = err.message; btn.disabled = false; btn.textContent = label; }
+   };
+ }
+@@ -1288,7 +1288,7 @@ async function signInWith(company, body) {
+     state.token = r.token; await store.set("token", r.token);
+     track(r.created ? "signup_done" : "login_done", { via: company });
+     await loadMe(); await sync().catch(() => {});
+-    if (r.created) setup(); else { state.tab = "today"; render(); remindersBack(); }
++    if (r.created) startSetup(); else { state.tab = "today"; render(); remindersBack(); }
+   } catch (err) { if ($("#err")) $("#err").textContent = err.message; }
+ }
+ // Sign in with Google (row 40): only name, email and profile are asked for. Google keeps no session in the app afterwards,
+@@ -1335,6 +1335,56 @@ function askSheet() {
+   return openSheet(`<h1>Share how you use the app?</h1>${askWords()}${askEnd()}`, "Close", { bar: true });
+ }
+ window.__askSheet = askSheet;
++// ---------- a yes for keeping health data (Design drawing; words: launch check's health-data-yes.md) ----------
++// Everyone sees it: right after the account is made and before the first health question. People who already have an
++// account see it once as a full step at the next opening (old = true). The real yes lives on the server, not in prefs.
++const healthBar = (old) => old ? `<div class="steps" aria-label="Setup" hidden></div>` : `<div class="steps" role="progressbar" aria-label="Setup" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">${"<i></i>".repeat(5)}</div>`; // the bar also brings setup's sky
++const needsHealthYes = () => state.prefs.healthYes !== true;
++function healthAsk(old = false) {
++  $("#tabs").hidden = true;
++  screen.innerHTML = `${healthBar(old)}<h1>Can ${BRAND} keep your health data?</h1>
++    <p class="muted ask-why">To show your progress, we save what you log.</p>
++    <div class="card ask-card">
++      <div class="ask-row">${ic("file", "sm")}<span><b>What we save</b><i>Meals, weight, medicine, shots and side effects. It's kept with your account on our server.</i></span></div>
++      <div class="ask-row">${ic("shield", "sm")}<span><b>What it's for</b><i>We use it only to run the app for you. We never sell it.</i></span></div>
++    </div>
++    <div class="ask-stack"><button type="button" class="big ask-btn" data-health="yes">Yes, keep my health data</button><button type="button" class="big ask-btn" data-health="no">Not now</button></div>
++    <p class="small muted center ask-foot">You can stop any time in You, AI and privacy, and we delete it. <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
++  screen.querySelector("[data-health=yes]").onclick = async () => { select(); await savePrefs({ healthYes: true }); if (old === true) { state.tab = "today"; render(); } else setup(); };
++  screen.querySelector("[data-health=no]").onclick = () => { select(); healthNo(old); };
++  scrollTo(0, 0);
++}
++window.__healthAsk = healthAsk;
++function healthNo(old = false) {
++  $("#tabs").hidden = true;
++  screen.innerHTML = `${healthBar(old)}<h1>${old === "gone" ? "All done" : "That's okay"}</h1>
++    <p class="muted ask-why">${old === "gone" ? "To log again, go back and say yes." : "The log needs this to work."}</p>
++    <div class="card ask-card">
++      <div class="ask-row">${ic(old === true ? "file" : "check", "sm")}<span>${old
++        === "gone" ? `<b>Your log is deleted</b><i>We only have your name, your email and how you sign in.</i>` : old ? `<b>Your log is still here</b><i>Nothing new is added until you say yes.</i><i><button type="button" class="link" id="h-copy">Save a copy</button></i>`
++        : `<b>No health data was saved</b><i>We only have your name, your email and how you sign in.</i>`}</span></div>
++    </div>
++    <div class="ask-stack"><button type="button" class="big ask-btn" id="h-back">Go back</button><button type="button" class="big ask-btn" id="h-del">Delete my account</button></div>
++    <p class="center"><button type="button" class="link" id="h-out">Log out</button></p>`;
++  $("#h-back").onclick = () => healthAsk(old);
++  $("#h-out").onclick = () => signOut(false);
++  $("#h-copy")?.addEventListener("click", exportCSV);
++  $("#h-del").onclick = deleteAccountSheet;
++  scrollTo(0, 0);
++}
++// The way to take the yes back: the switch in You, AI and privacy, then this. The big button saves a copy, deleting is the quiet one.
++function healthOffSheet() {
++  const panel = openSheet(`<h1>Stop and delete your log?</h1>
++    <p>This deletes your meals, weight, medicine, shots and side effects.</p>
++    <p class="muted">Your water, strength sessions, goals and what you told Coach go too. It can't be undone. Your account stays.</p>
++    ${state.me.access.subscribed ? `<p class="small"><b>Your ${OS.store} subscription is separate.</b> Cancel it ${OS.cancel}, so you aren't charged again.</p>` : ""}
++    <div class="ask-stack"><button type="button" class="big" id="ho-copy">Save a copy first</button><button type="button" class="big ask-btn" id="ho-keep">Keep my log</button></div>
++    <button type="button" class="danger-link" id="ho-del">Delete my log</button>`, "Close", { bar: true });
++  panel.querySelector("#ho-copy").onclick = exportCSV;
++  panel.querySelector("#ho-keep").onclick = () => closeSheet();
++  panel.querySelector("#ho-del").onclick = async () => { closeSheet(true); await savePrefs({ healthYes: false }); healthNo("gone"); }; // drawing: the server deletes first
++}
++const startSetup = () => (needsHealthYes() ? healthAsk() : setup());
+ // ---------- setup: four short steps, then the plan and the paywall ----------
+ const STATUS = [["on", "Taking it"], ["tapering", "Tapering"], ["stopped", "Stopped"]];
+ const seg = (name, opts, value) => `<div class="seg" role="radiogroup">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" ${v === value ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>`;
+@@ -4556,6 +4606,7 @@ function aiSheet() {
+   const panel = openSheet(`<h1>AI and privacy</h1><div class="card">
+       <label class="toggle"><span>Use AI for meal checks and Coach<small>Shares the data below with Anthropic. Turn it off and nothing more is sent.</small></span><input type="checkbox" id="aiok" ${aiAllowed() ? "checked" : ""}><i></i></label>
+       <label class="toggle"><span>Share usage stats<small>Which screens are used and crash reports, to fix and improve ${BRAND}. Never your meals, weight or health data.</small></span><input type="checkbox" id="share" ${state.prefs.shareStats !== false ? "checked" : ""}><i></i></label>
++      <label class="toggle"><span>Keep my health data<small>${BRAND} needs it to work. Turn it off and we delete your log.</small></span><input type="checkbox" id="hkeep" checked><i></i></label>
+       </div>${aiWhatList()}
+     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
+       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
+@@ -4569,6 +4620,7 @@ function aiSheet() {
+       return toast(ok ? "AI is on." : "AI is still off. Check your connection and try again.");
+     }
+     await savePrefs({ aiOk: false }); const sent = await syncConsent(false); toast(sent ? "AI is off. Nothing is sent to the AI." : `AI is off on this phone. ${BRAND} will tell the server when you're back online.`); };
++  panel.querySelector("#hkeep").onchange = (e) => { select(); e.target.checked = true; healthOffSheet(); }; // stays on until the delete is confirmed
+   panel.querySelector("#share").onchange = async (e) => { select(); await savePrefs({ shareStats: e.target.checked }); crashReports(e.target.checked); toast(e.target.checked ? "Thanks. Usage stats are on." : "Usage stats are off."); };
+   panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(); closeSheet(true); toast("Coach conversation cleared", "check"); });
+ }
+@@ -4591,14 +4643,16 @@ function accountSheet(done) {
+   panel.querySelector("#c-name")?.addEventListener("click", nameSheet);
+   panel.querySelector("#c-mail")?.addEventListener("click", () => emailSheet());
+   panel.querySelector("#c-pass")?.addEventListener("click", () => (l.password === false ? addPasswordSheet() : passwordSheet()));
+-  panel.querySelector("#delete").onclick = () => {
+-    const p2 = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
+-      ${a.subscribed ? `<p class="small"><b>Your ${OS.store} subscription is separate.</b> Cancel it ${OS.cancel}, so you aren't charged again.</p>` : ""}
+-      <div class="actions"><button class="danger" id="confirm">Delete everything</button></div>`, "Close", { bar: true });
+-    p2.querySelector("#confirm").onclick = guard(async () => {
+-      try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of [...ACCOUNT_KEYS, "days", "lastOpen"]) await store.del(K(k)); state.outbox = []; closeSheet(true); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }
+-    });
+-  };
++  panel.querySelector("#delete").onclick = deleteAccountSheet;
++}
++function deleteAccountSheet() {
++  const a = state.me.access;
++  const p2 = openSheet(`<h1>Delete your account?</h1><p>This deletes your account and every meal and log right away. It can't be undone.</p>
++    ${a.subscribed ? `<p class="small"><b>Your ${OS.store} subscription is separate.</b> Cancel it ${OS.cancel}, so you aren't charged again.</p>` : ""}
++    <div class="actions"><button class="danger" id="confirm">Delete everything</button></div>`, "Close", { bar: true });
++  p2.querySelector("#confirm").onclick = guard(async () => {
++    try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of [...ACCOUNT_KEYS, "days", "lastOpen"]) await store.del(K(k)); state.outbox = []; closeSheet(true); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }
++  });
+ }
+ // ---------- Account: name, email and password (row 23, Dec 24). Rules and words: Platform's rules.md. ----------
+ /** How this person gets in, from /me. A server that doesn't send it can't change these yet, so the rows stay away (null).

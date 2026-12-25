@@ -1,0 +1,32 @@
+import { test, expect, email, PASSWORD, dismissPaywall } from "./fixtures";
+import { UI } from "./ui";
+const D = process.env.GDIR!;
+const join = async (page: any, e = email()) => { await page.goto("/"); await UI.getStarted(page).click(); await UI.nameField(page).fill("Maria"); await UI.emailField(page).fill(e); await UI.passwordField(page).fill(PASSWORD); await UI.createAccount(page).click(); await expect(page.locator("[data-health=yes]")).toBeVisible(); };
+const setupAll = async (page: any, shot = async (_: string) => {}) => {
+  await UI.medicineSelect(page).selectOption("Zepbound"); await shot("4-medicine"); await UI.next(page).click(); await UI.weightNow(page).fill("212"); await UI.goalWeight(page).fill("170"); await shot("5-weight"); await UI.next(page).click(); await expect(UI.confirmProtein(page)).toBeVisible(); await shot("6-protein"); await UI.confirmProtein(page).click();
+  await expect(UI.remindersNotNow(page)).toBeVisible(); await shot("7-reminders"); await UI.remindersNotNow(page).click(); await expect(page.locator("[data-count=yes]")).toBeVisible(); await shot("8-usage"); await page.locator("[data-count=yes]").click(); await expect(UI.tabToday(page)).toBeVisible(); };
+for (const p of ["ios", "android"] as const) test.describe(p, () => { test.use({ qa: { platform: p } });
+  for (const hour of [12, 22]) for (const [w, h, big] of [[393, 852, 0], [375, 667, 0], [360, 740, 0], [320, 568, 0], [393, 852, 28], [375, 667, 53]] as const) test(`health ${p} ${hour} ${w} ${big}`, async ({ app: page }) => {
+    await page.setViewportSize({ width: w, height: h }); await page.addInitScript((n: number) => { Date.prototype.getHours = () => n; }, hour);
+    await join(page); const grow = async () => { if (big) await page.addStyleTag({ content: `html{font-size:${big}px !important}` }); }; await grow();
+    const s = async (n: string) => { for (const c of ["light", "dark"] as const) { await page.emulateMedia({ colorScheme: c, reducedMotion: "reduce" }); await page.evaluate(() => { if ((document.querySelector("#sheet") as HTMLElement).hidden) scrollTo(0, 0); dispatchEvent(new Event("resize")); }); await page.waitForTimeout(700); await page.screenshot({ path: `${D}/${p}-${hour}-${w}-${big}-${n}-${c}.png` }); }
+      console.log(p, hour, w, big, n, h, await page.evaluate(() => [...document.querySelectorAll("#screen h1,.ask-card,.ask-btn,.ask-foot,#ho-copy,#ho-del")].filter((e) => (e as HTMLElement).offsetParent).map((e) => { const r = e.getBoundingClientRect(); return `${e.textContent!.trim().slice(0, 8)} ${Math.round(r.left)}-${Math.round(r.right)} y${Math.round(r.top)}-${Math.round(r.bottom)}`; }).join(" | ") + ` page ${document.documentElement.scrollHeight} wide ${document.documentElement.scrollWidth}`)); };
+    await s("ask"); await page.locator("[data-health=no]").click(); await expect(page.locator("#h-del")).toBeVisible(); await s("no");
+    await page.locator("#h-back").click(); await page.locator("[data-health=yes]").click(); await setupAll(page); await dismissPaywall(page);
+    await page.evaluate(() => (window as any).__healthAsk(true)); await s("old"); await page.locator("[data-health=no]").click(); await s("oldno"); await page.locator("#h-back").click(); await page.locator("[data-health=yes]").click();
+    await UI.tabMe(page).click(); await page.locator("#screen").getByRole("button", { name: /AI and privacy/ }).click(); await expect(page.locator("#hkeep")).toBeAttached(); await page.waitForTimeout(400); await s("you");
+    await page.locator("label:has(#hkeep)").click(); await expect(page.locator("#ho-del")).toBeVisible(); await s("off");
+    await page.locator("#ho-del").click(); await expect(page.locator("#h-del")).toBeVisible(); await s("gone");
+  });
+  test(`delete ${p}`, async ({ app: page }) => { await join(page); await page.locator("[data-health=no]").click(); await page.locator("#h-del").click(); await page.locator("#confirm").click(); await expect(UI.getStarted(page)).toBeVisible(); });
+});
+test.describe("new", () => { test.use({ qa: { firstPro: true, newAccount: true } });
+test("first minutes", async ({ app: page }) => {
+  await page.setViewportSize({ width: 393, height: 852 }); await page.addInitScript(() => { Date.prototype.getHours = () => 12; }); await page.emulateMedia({ reducedMotion: "reduce" });
+  const shot = async (n: string) => { await page.waitForTimeout(800); await page.screenshot({ path: `${D}/fm-${n}.png` }); };
+  await page.goto("/"); await expect(UI.getStarted(page)).toBeVisible(); await shot("1-welcome"); await UI.getStarted(page).click(); await UI.nameField(page).fill("Maria"); await shot("2-signup"); await UI.emailField(page).fill(email()); await UI.passwordField(page).fill(PASSWORD); await UI.createAccount(page).click();
+  await expect(page.locator("[data-health=yes]")).toBeVisible(); await shot("3-health"); await page.locator("[data-health=yes]").click(); await setupAll(page, shot); await shot("9-today");
+  await UI.easyLog(page, /protein shake/i).click(); const free = page.locator("#sheet #pw-free"); await expect(free).toBeVisible({ timeout: 15000 }); await shot("a-pro"); await free.click(); await page.waitForTimeout(800);
+  await UI.tabProgress(page).click(); await page.waitForTimeout(400); await UI.tabToday(page).click(); await page.waitForTimeout(1200); const card = page.locator("#afterwin"); console.log("card", await card.getAttribute("data-k")); await card.scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, 140)); await shot("b-source");
+});
+});
