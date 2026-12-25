@@ -1,4 +1,4 @@
-package com.erlenco.sately;
+package com.erlanandco.goodserving;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;

@@ -68,7 +68,7 @@ jobs:
           for p in CAMERA RECORD_AUDIO POST_NOTIFICATIONS INTERNET com.android.vending.BILLING; do
             grep -q "$p" "$m" || { echo "::error::Missing permission $p"; exit 1; }
           done
-          grep -q 'package="com.erlenco.sately"' "$m" || { echo "::error::Wrong app id"; exit 1; }
+          grep -q 'package="com.erlanandco.goodserving"' "$m" || { echo "::error::Wrong app id"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: sately-android-debug

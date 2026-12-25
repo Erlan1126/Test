@@ -1,5 +1,15 @@
 # Sately releases (TestFlight)
 
+## Goodserving 1.1.0 for Android with its own permanent ID (Dec 25 2026), build 516622, Google Play internal testing only
+Lessons applied: L49, L82, L83, L86, L87, L88
+Cost: about $0.16 (3.5 min x $0.045, list price), sately-android, 57729bfa, 2026-12-25
+- New permanent ID com.erlanandco.goodserving. It installs as a new app beside the old one.
+- Usage counts and crash reports are off until the person turns them on. No ad code.
+- Adults only: where a US law asks for it, the app asks Google Play for an age range and keeps only a short note on the phone.
+- "Report this answer" in Coach. The app explains the microphone and camera before Android asks.
+- "Shot today" shows only on a day a shot is known to be due.
+- Nothing sent to Google's review. The iPhone version of the same app has two stopped tries (16cd8af and 53cc274, about $0.29 together, nothing uploaded): see L101 and L102.
+
 ## Goodserving 1.1.0 final (Dec 24 2026), iPhone build 2612250013 and Android build 515537
 Lessons applied: L49, L82, L83, L86, L87, L88
 Cost: about $0.52 (iPhone 3.8 min x $0.095 = $0.36, Android 3.5 min x $0.045 = $0.16, list price), glp-coach-ios and sately-android, fc43659a, 2026-12-24
