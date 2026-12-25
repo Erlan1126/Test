@@ -199,8 +199,8 @@ const HARBOUR = (() => {
       if (h.n === 1) { const near = Math.abs(R.px - h.x + 9) < 22; shine(ctx, x - 6 * s, Y(13), 5 * s, AMB, 0.45); person(ctx, x - 5.3 * s, Y(11), 3.7 * s, { flip: 1, pose: near ? "wave" : "hold", bob: T * 7, coat: "#4f7f86", coat2: "#35606a", apron: "#d9d5c0", dark: "#2a2140", style: "bun", hair: "#dfe4df", skin: 0, happy: 1, scarf: "#a9503a", long: 1 }); } }
     // A great wave keeps one size and rolls at one steady pace; it only leans a little faster or slower so that it is there when she is.
     for (const w of A.waves) { const c0 = (w.x0 + w.x1) / 2, d = c0 - R.px; if (Math.abs(d) > 130) { w.c = null; continue; }
-      if (w.c == null) { w.v = -5; w.c = c0 + 5 * d / 17; }
-      if (fdt > 0) { const left = Math.max(0.35, d / 17), want = d > 2 ? clamp((c0 - w.c) / left, -8, -2.5) : -5; w.v += (want - w.v) * Math.min(1, fdt * 1.6); w.c += w.v * fdt; }
+      if (w.c == null) { w.v = -11.5; w.c = c0 + 11.5 * d / 17; }
+      if (fdt > 0) { const left = Math.max(0.35, d / 17), want = d > 2 ? clamp((c0 - w.c) / left, -14, -8) : -11.5; w.v += (want - w.v) * Math.min(1, fdt * 1.6); w.c += w.v * fdt; }
       WATER.wave(ctx, W, H, { hz, E, s, cam: cam.x, t: T, at: w.c, h: w.h * 0.98, low, hx: R.px }); }
     if (left < 40) { homeLight(ctx, V, T, home, px, py); }
     gulls(ctx, W, H, V, T);

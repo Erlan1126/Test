@@ -31,13 +31,15 @@ vec3 ob(vec2 w){ return (texture2D(tb,w/${TILE[1][0].toFixed(1)}).xyz-.5)*vec3($
 // The same square again, turned and larger, so the eye finds no pattern.
 vec3 ob2(vec2 w){ vec3 a=ob(vec2(w.x*.81-w.y*.59,w.x*.59+w.y*.81)*.57+4.3); return vec3(a.x*.81+a.y*.59,-a.x*.59+a.y*.81,a.z); }
 void main(){
-  vec2 f=vec2(gl_FragCoord.x,size.y*px-gl_FragCoord.y)/px; float v=max(f.y,.35), q=v/E, z=${EYE.toFixed(1)}/q, x=cam+(f.x-size.x*.5)/(s*q); vec2 w=vec2(x,z);
+  vec2 f=vec2(gl_FragCoord.x,size.y*px-gl_FragCoord.y)/px; float v=max(f.y,.35), q=v/E;
+  // Far out the water lies deeper than plain perspective says, and forgets the camera's small rises and zooms: the rows at the horizon stay almost still.
+  float far=smoothstep(205.,60.,v), k=v/mix(E,360.,far)*min(1.,pow(v/125.,1.1)), z=${EYE.toFixed(1)}/k, x=cam+(f.x-size.x*.5)/(mix(s,20.3,far)*k); vec2 w=vec2(x,z);
   float near=smoothstep(.06,.5,q), hgt=0.; vec2 sl=vec2(0.);
   ${SWELL.map(([l, a, b, m, sp]) => { const k = (2 * Math.PI / l).toFixed(4); return `{ float ph=dot(w,vec2(${a.toFixed(2)},${b.toFixed(2)}))*${k}-t*${sp.toFixed(2)}; hgt+=${m.toFixed(2)}*sin(ph); sl+=vec2(${a.toFixed(2)},${b.toFixed(2)})*${m.toFixed(2)}*${k}*cos(ph); }`; }).join("\n  ")}
   hgt*=storm; sl*=storm;
   // The smaller waves. Far away they melt together, so nothing flickers.
-  vec3 A=oa(w), Q=ob(w)*.72+ob2(w)*.62; vec2 bend=A.xy*4.; vec2 n=sl*.75+A.xy+Q.xy; float b1=clamp(.5+A.z*1.2+Q.z*.9,0.,1.);
-  float graze=clamp(18./sqrt(z*z+324.),0.,1.), up=clamp(graze*1.05-n.y*1.15+abs(n.x)*.25,0.,1.3), fr=mix(.2,1.,pow(1.-clamp(graze-n.y*.55,0.,1.),2.6));
+  vec3 A=oa(w), Q=(ob(w)*.72+ob2(w)*.62)*mix(.3,1.,smoothstep(60.,170.,v)); if(v<150.){ vec3 a=oa(vec2(w.x*.87-w.y*.5,w.x*.5+w.y*.87)*.39+11.); A=mix(A,A*.6+vec3(a.x*.87+a.y*.5,-a.x*.5+a.y*.87,a.z)*.95,smoothstep(150.,70.,v)); } vec2 bend=A.xy*4.; vec2 n=sl*.75+(A.xy+Q.xy)*mix(.5,1.,smoothstep(8.,95.,v))*mix(1.,.45+1.1*fb(w*vec2(.011,.006)+t*.02),smoothstep(150.,60.,v)); float b1=clamp(.5+A.z*1.2+Q.z*.9,0.,1.);
+  float zp=${EYE.toFixed(1)}/q, graze=clamp(18./sqrt(zp*zp+324.),0.,1.), up=clamp(graze*1.05-n.y*1.15+abs(n.x)*.25,0.,1.3), fr=mix(.2,1.,pow(1.-clamp(graze-n.y*.55,0.,1.),2.6));
   vec3 deep=mix(vec3(.02,.075,.105),vec3(.05,.2,.225),clamp(.5+hgt*.62+n.y*.9,0.,1.)); vec3 c=mix(deep,sky(up),fr*.92);
   c+=vec3(.05,.12,.12)*smoothstep(.25,.95,hgt/ max(storm,.4))*near*(.5+.5*b1);   // light through the top of a swell
   // The moon lies on the water in pieces.
@@ -50,13 +52,13 @@ void main(){
   // Foam: rings that breathe round rocks and hulls, the wake, and the caps of the tallest waves.
   float fo=0.,cap0=hgt/max(storm,.01); bool wet=storm>1.05&&cap0>.1, wall=false; for(int i=0;i<${MAXR};i++){ vec4 k=K[i]; if(k.z>0.&&length((w-k.xy)/vec2(1.,k.w))<k.z+6.) wet=true; } for(int i=0;i<3;i++){ vec4 k=H[i]; if(k.w>0.&&w.x>k.x-7.&&w.x<k.y+7.&&abs(w.y-k.z)<k.w*1.6+12.){ wet=true; wall=true; } }
   if(B.z>0.&&abs(w.y-B.y)<34.&&w.x<B.x+B.z+4.) wet=true;
-  if(wet){ float fn=fb(w*vec2(1.5,.75)+vec2(-t*.35,t*.12)),lc=lacy(w*vec2(1.5,.8)+bend*.5+vec2(-t*.3,t*.1)), fine=lc*.72+.04;
+  if(wet){ float fn=fb(w*vec2(1.5,.75)+vec2(-t*.35,t*.12)),lc=lacy(w*vec2(1.5,.8)+bend*.5+vec2(-t*.3,t*.1)), fine=(lacy(w*vec2(1.7,1.1)+bend*.4+vec2(t*.25,-t*.1))*.5+lacy(w*vec2(3.3,2.1)+bend+vec2(t*.4,0.))*.5)*.62+lc*.1+.04;
   for(int i=0;i<${MAXR};i++){ vec4 k=K[i]; if(k.z<=0.) continue; vec2 d=(w-k.xy)/vec2(1.,k.w); float r=length(d)-k.z, lap=.55+.45*sin(t*1.5+k.x+atan(d.y,d.x)*2.); float ring=smoothstep(1.5+lap*1.3,0.,r+fn*1.9-.5)*step(-1.2,r); float out2=smoothstep(.5,0.,abs(r-2.2-1.5*fract(t*.32+k.x*.1)+fn*1.4))*(1.-fract(t*.32+k.x*.1)); fo=max(fo,max(ring*smoothstep(.2,.42,fine+.12),out2*.5*smoothstep(.36,.52,fine))); }
   if(B.z>0.){ vec2 d=w-B.xy; float along=B.z-d.x; // from the bow, back
     float hull=length(vec2(d.x/(B.z+.5),d.y/3.)); fo=max(fo,smoothstep(1.2,.9,hull+fn*.3)*smoothstep(.3,.66,fine)*.8);
     float v2=abs(abs(d.y)-1.2-along*.34); float arm=smoothstep(.55+along*.035,0.,v2+fn*.6-.25)*smoothstep(0.,1.5,along)*exp(-along*.075); float mid=smoothstep(2.4,0.,abs(d.y)+fn*2.2)*smoothstep(B.z,B.z*1.9,along)*exp(-along*.05); fo=max(fo,B.w*max(arm,mid*.8)*smoothstep(.25,.5,fine+.1)); }
-  if(wall){ float hl=lacy(vec2(w.x*1.25-t*.35,(v-E)/s*1.7+t*.45)+vec2(gn(vec2(w.x*.6,t*.5)),gn(vec2(w.x*.6+7.,(v-E)/s-t*.4)))*.55); float shade=0.; for(int i=0;i<3;i++){ vec4 k=H[i]; if(k.w<=0.) continue; float dx=max(max(k.x-w.x,w.x-k.y),0.), dz=w.y-k.z; float lap=.5+.5*sin(t*1.3+w.x*.35); float d=length(vec2(dx,dz>0.?dz*2.:dz*.75));
-    fo=max(fo,smoothstep(1.7+lap*1.1,.1,d+fn*1.3-.3)*smoothstep(.42,.78,hl)*.95); float away=2.4+lap*1.4; fo=max(fo,smoothstep(.45,0.,abs(d-away+fn*1.5))*.4*smoothstep(.5,.82,hl));
+  if(wall){ vec2 hw=vec2(w.x*1.5+t*.3,(v-E)/s*2.1-t*.35)+bend*.5; float hl=lacy(hw*1.05)*.5+lacy(hw*2.3+4.)*.5; float shade=0.; for(int i=0;i<3;i++){ vec4 k=H[i]; if(k.w<=0.) continue; float dx=max(max(k.x-w.x,w.x-k.y),0.), dz=w.y-k.z; float lap=.5+.5*sin(t*1.3+w.x*.35); float d=length(vec2(dx,dz>0.?dz*2.:dz*.75));
+    fo=max(fo,smoothstep(1.7+lap*1.1,.1,d+fn*1.3-.3)*smoothstep(.3,.95,hl)*.7); float away=2.4+lap*1.4; fo=max(fo,smoothstep(.45,0.,abs(d-away+fn*1.5))*.3*smoothstep(.4,.95,hl));
     float cx=w.x+n.x*5.; shade=max(shade,smoothstep(k.x-.6,k.x+.6,cx)*smoothstep(k.y+.6,k.y-.6,cx)*step(dz,.4)*smoothstep(-k.w*1.6,0.,dz+n.y*4.)); }
   c=mix(c,vec3(.03,.075,.095),shade*.72); }
   { float cap=smoothstep(.72,1.02,hgt/max(storm,.01)+fn*.55-.05)*smoothstep(1.05,1.7,storm); fo=max(fo,cap*smoothstep(.5,.8,fine+.06)*.1*smoothstep(.86,.6,q)); }
@@ -70,9 +72,9 @@ void main(){
   const FW = `precision highp float;
 uniform vec2 size; uniform float px, E, s, cam, t, h, low, at, y0, hx; uniform sampler2D ta, tb;
 ${FS.slice(FS.indexOf("float h1"), FS.indexOf("void main"))}
-float side(float z){ float a=(z-23.)/(z<23.?8.:9.5); return exp(-a*a*a*a*.8); }
-float local(vec2 w){ return w.x-at-(w.y-26.)*.32+sin(w.y*.33+1.)*.9; }
-float hill(vec2 w){ float u=local(w)+4.; float p=u<0.?pow(smoothstep(-13.,0.,u),1.55):exp(-pow(u/19.,2.)); float r=.5*sin(w.x*.62+w.y*.35+t*1.7)+.34*sin(w.x*1.07-w.y*.71+t*2.5)+.2*sin(w.x*1.9+w.y*1.3+t*3.6)+.12*sin(w.x*3.3-w.y*2.1+t*5.); return side(w.y)*p*(h+r*(.55+.75*smoothstep(-6.,0.,u)*smoothstep(7.,0.,u))); }
+float side(float z){ float a=(z-23.)/(z<23.?9.5:10.5); return exp(-a*a*a*a*.8); }
+float local(vec2 w){ return w.x-at-(w.y-26.)*.24+sin(w.y*.21+1.)*.6; }
+float hill(vec2 w){ float u=local(w)+4.; float p=u<0.?pow(smoothstep(-19.,0.,u),1.35):exp(-pow(u/25.,2.)); float r=.5*sin(w.x*.62+w.y*.35+t*1.7)+.34*sin(w.x*1.07-w.y*.71+t*2.5)+.2*sin(w.x*1.9+w.y*1.3+t*3.6)+.12*sin(w.x*3.3-w.y*2.1+t*5.); return side(w.y)*p*(h+r*(.34+.22*smoothstep(-6.,0.,u)*smoothstep(7.,0.,u))); }
 void main(){
   vec2 f=vec2(gl_FragCoord.x,size.y*px-gl_FragCoord.y)/px; float v=f.y+y0, F=s*${EYE.toFixed(1)}, up0=E/s, dx=(f.x-size.x*.5)/F, dy=v/F;
   if(dy<=0.&&up0-dy*24.>h+4.){ gl_FragColor=vec4(0.); return; }
@@ -94,13 +96,13 @@ void main(){
   float d=length(vec2(w.x-hx-3.,(z-26.)*.7)); vec3 lamp=vec3(1.,.7,.38)*low/(1.+d*d/50.); c+=lamp*(.1+.55*smoothstep(.1,.5,-n.x*.4+Q.x*1.4+Q2.x));
   // Foam: thick on the crest, torn into strings as it slides down the front, thin old lace behind.
   vec2 fp=vec2(u*.62+k*1.6+t*.5,w.y*.8)+A.xy*.7+Q2.xy*.35; float ln=lacy(fp*1.3)*.5+lacy(fp*2.9+4.)*.5, fine=lacy(fp*6.3+9.), big=fb(vec2(w.y*.45,t*.35)+Q2.xy*.8), tongue=fb(vec2(w.y*1.25+Q2.x,u*.16+t*.3));
-  float down=clamp(-u/(3.+big*4.+tongue*7.),0.,1.6), cap=smoothstep(1.35,.1,down)*smoothstep(1.8,-.2,u-tongue*2.6), behind=smoothstep(15.,.5,u)*step(0.,u)*.5, toe=smoothstep(-13.,-10.5,u)*smoothstep(-6.5,-9.5,u)*.6;
-  float tex=ln*.62+fine*.38, fo=smoothstep(1.0-cap*.8,1.12-cap*.62,tex*.8+.2); fo=max(fo,behind*smoothstep(.48,.8,tex)); fo=max(fo,toe*smoothstep(.42,.75,tex)); fo*=smoothstep(.1,.5,sd);
+  float down=clamp(-u/(.8+big*1.6+smoothstep(.35,.75,tongue)*6.),0.,1.6), cap=smoothstep(1.3,.1,down)*smoothstep(1.6,-.2,u-tongue*2.), behind=smoothstep(15.,.5,u)*step(0.,u)*.5, threads=smoothstep(-15.,-3.,u)*step(u,0.)*smoothstep(.5,.72,fb(vec2(w.y*1.7+Q2.x*2.,u*.1+t*.25)))*.55;
+  float tex=ln*.62+fine*.38, fo=smoothstep(1.0-cap*.8,1.12-cap*.62,tex*.8+.2); fo=max(fo,behind*smoothstep(.48,.8,tex)); fo=max(fo,threads*smoothstep(.45,.85,tex)); fo*=smoothstep(.1,.5,sd);
   float body=fb(fp*2.6)*.6+fb(fp*6.)*.4; vec3 lit=vec3(.70,.835,.825)*(.60+.40*clamp(dot(normalize(N+vec3(Q.x,0.,Q.y)*1.6),normalize(vec3(-.35,.8,.3))),0.,1.))*(.42+.62*body+.42*smoothstep(.35,.8,tex))*(.78+.26*k)+lamp*.7; c=mix(c,lit,fo*.95);
   c*=mix(1.,.8,smoothstep(.75,1.25,q));
-  float a=smoothstep(.03,.2,k); if(cover<.5){ float edge=smoothstep(1.3,0.,best); vec2 w0=vec2(cam+dx*24.,24.); float u0=local(w0)+4., m=max(0.,up0-dy*24.-hill(w0)), on=smoothstep(-5.,-1.,u0)*smoothstep(5.,0.,u0);
+  float a=smoothstep(.03,.2,k); if(cover<.5){ float edge=smoothstep(2.4,-.2,best); vec2 w0=vec2(cam+dx*24.,24.); float u0=local(w0)+4., m=max(0.,up0-dy*24.-hill(w0)), on=smoothstep(-5.,-1.,u0)*smoothstep(5.,0.,u0);
     // spray torn off the crest and carried back by the wind
-    vec2 g=vec2((w0.x-t*3.-m*1.2)*1.9,(up0-dy*24.)*1.9+t*.8), id=floor(g), e2=fract(g)-.5-.42*vec2(h1(id)-.5,h1(id+7.)-.5); float sp=step(.66,h1(id+3.))*smoothstep(.05+.12*h1(id+5.),.02,length(e2))*smoothstep(2.4,.2,m), mist=smoothstep(2.,0.,m)*smoothstep(.3,.75,fb(vec2(w0.x*.8-t*2.4-m,m*1.1+t*.7)))*.5;
+    vec2 g=vec2((w0.x-t*3.-m*1.2)*1.9,(up0-dy*24.)*1.9+t*.8), id=floor(g), e2=fract(g)-.5-.42*vec2(h1(id)-.5,h1(id+7.)-.5); float sp=step(.55,h1(id+3.))*smoothstep(.05+.12*h1(id+5.),.02,length(e2))*smoothstep(2.4,.2,m), mist=smoothstep(2.8,0.,m)*smoothstep(.28,.72,fb(vec2(w0.x*.8-t*2.4-m,m*1.1+t*.7)))*.5;
     float air=on*max(sp*.8,mist); a=mix(air,a,edge); c=mix(vec3(.6,.74,.74),c,edge); }
   gl_FragColor=vec4(c,1.)*a;
 }`;
@@ -135,12 +137,12 @@ void main(){
   }
   // Right after draw(). o: { hz: horizon on the screen, E, s, cam, t, at: where the wave is in metres, h: height in metres, low: how much of her light falls on it, hx: where she is }
   function wave(ctx, W, H, o) {
-    const mid = W / 2 + (o.at - o.cam) * o.s, q = Math.min(2, ctx.getTransform().a || 1); if (mid < -40 * o.s || mid > W + 40 * o.s) return;
-    if (!gl) { if (!dead) return; const y = o.hz + o.E; ctx.fillStyle = LOOK.lg(ctx, 0, y - o.h * o.s, 0, y, [[0, "#cfe0dc"], [0.12, "#3f8584"], [1, "#0c2f3a"]]); ctx.beginPath(); ctx.moveTo(mid - 17 * o.s, y + 9); for (let u = -17; u <= 34; u++) { const v = u + 4; ctx.lineTo(mid + u * o.s, y - o.s * o.h * (v < 0 ? Math.pow(LOOK.clamp((v + 13) / 13), 2.4) : Math.exp(-(v / 19) * (v / 19)))); } ctx.lineTo(mid + 34 * o.s, y + 9); ctx.fill(); return; }
+    const mid = W / 2 + (o.at - o.cam) * o.s, q = Math.min(2, ctx.getTransform().a || 1); if (mid < -60 * o.s || mid > W + 50 * o.s) return;
+    if (!gl) { if (!dead) return; const y = o.hz + o.E; ctx.fillStyle = LOOK.lg(ctx, 0, y - o.h * o.s, 0, y, [[0, "#cfe0dc"], [0.12, "#3f8584"], [1, "#0c2f3a"]]); ctx.beginPath(); ctx.moveTo(mid - 23 * o.s, y + 9); for (let u = -23; u <= 44; u++) { const v = u + 4; ctx.lineTo(mid + u * o.s, y - o.s * o.h * (v < 0 ? Math.pow(LOOK.clamp((v + 19) / 19), 2) : Math.exp(-(v / 25) * (v / 25)))); } ctx.lineTo(mid + 44 * o.s, y + 9); ctx.fill(); return; }
     const hh = cv.height / q, y0 = Math.max(0, H - hh);
     gl.useProgram(wall); gl.uniform1i(wl.ta, 0); gl.uniform1i(wl.tb, 1); gl.viewport(0, 0, cv.width, cv.height);
     // Only the piece of the picture it can stand in; the rest of the old picture is wiped.
-    const F = o.s * EYE, far = [-19, 40].map(u => [11, 26, 40].map(z => W / 2 + (o.at + u + (z - 26) * 0.32 - o.cam) * F / z)), l = Math.max(0, Math.floor(Math.min(...far[0]))), r = Math.min(W, Math.ceil(Math.max(...far[1]))), top = Math.max(0, Math.floor(o.hz + o.E - (o.h + 5) * o.s * 1.1 - y0)); if (r <= l || top >= hh) return;
+    const F = o.s * EYE, far = [-26, 60].map(u => [11, 26, 40].map(z => W / 2 + (o.at + u + (z - 26) * 0.24 - o.cam) * F / z)), l = Math.max(0, Math.floor(Math.min(...far[0]))), r = Math.min(W, Math.ceil(Math.max(...far[1]))), top = Math.max(0, Math.floor(o.hz + o.E - (o.h + 5) * o.s * 1.1 - y0)); if (r <= l || top >= hh) return;
     gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(l * q), 0, Math.ceil((r - l) * q), Math.ceil((hh - top) * q)); gl.uniform2f(wl.size, W, hh); for (const [n, v] of [["px", q], ["E", o.E], ["s", o.s], ["cam", o.cam], ["t", o.t], ["h", o.h], ["low", o.low || 0], ["at", o.at], ["y0", y0 - o.hz], ["hx", o.hx]]) gl.uniform1f(wl[n], v);
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); const sx = Math.floor(l * q), sy = cv.height - Math.min(cv.height, Math.ceil((hh - top) * q)), sw = Math.min(cv.width - sx, Math.ceil((r - l) * q)), sh = cv.height - sy; ctx.drawImage(cv, sx, sy, sw, sh, sx / q, y0 + sy / q, sw / q, sh / q);
   }
