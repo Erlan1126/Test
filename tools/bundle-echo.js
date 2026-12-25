@@ -15,6 +15,8 @@ const html = fs.readFileSync(path.join(root, "echo.html"), "utf8");
 const bundled = html
   .replace(/<script src="(echo\/[^"]+\.js)"><\/script>/g, (_, file) =>
     `<script>\n${fs.readFileSync(path.join(root, file), "utf8").replace(/<\/script/gi, "<\\/script")}</script>`)
+  // So do the harbour's pictures: harbour.js looks in ART_IN before it asks for a file.
+  .replace("<script>\n// The harbour level", () => { const dir = path.join(root, "echo/art/harbour"), pics = Object.fromEntries(fs.readdirSync(dir).filter(f => f.endsWith(".webp")).map(f => [f.slice(0, -5), "data:image/webp;base64," + fs.readFileSync(path.join(dir, f)).toString("base64")])); return `<script>window.ART_IN = ${JSON.stringify(pics)};</script>\n<script>\n// The harbour level`; })
   // The font goes inside too, so the one file needs nothing else.
   .replace(/<link rel="preload" href="echo\/fonts\/[^"]+"[^>]*>\n?/, "")
   .replace(/url\((echo\/fonts\/[^)]+\.woff2)\)/g, (_, file) =>

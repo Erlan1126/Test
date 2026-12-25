@@ -168,6 +168,7 @@ function diveGen(R) {
 DIVE.HALLS = [4, 7, 8, 10, 12];
 // Only she lights this city. Windows wake where her lantern passes close; go deep enough and the whole street wakes, and the blocks beside it.
 function diveLight(R, dt) {
+  if (R.sea) HARBOUR.sail(R, dt);
   for (const S of R.streets) {
     if (S.woke != null) S.woke += dt;
     if (R.cleared || R.px < S.x0 - 1 || R.px > S.x1 + 1) continue;
@@ -175,17 +176,18 @@ function diveLight(R, dt) {
     if (S.n && S.woke == null && R.teth && !R.teth.final && R.py < DIVE.LOW + 6 && R.vy > -2 && !S.hall) S.near = R.t;   // nearly: the street lamps flicker
     if (S.n && R.teth && R.py < (S.hall ? S.hall.h + DIVE.SKIM : DIVE.LOW) && S.woke == null && (R.vy > -4 || !S.hall)) {
       S.woke = 0; S.wx = R.px; S.wy = R.py; R.awake = (R.awake || 0) + 1; R.awakeRow = (R.awakeRow || 0) + 1; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null, big: true }); tuneUp(R, 0.14);
-      R.lit++; if (S.hall) S.hall.litT = 0;
+      R.lit++; if (S.hall) S.hall.litT = 0; if (S.rock) S.rock.lit = 0;
       if (!R.attract) { sfx.perfect(Math.min(8, R.awakeRow)); buzz(18); }
     }
   }
   // The two things to know, said once a try until she has done them.
   if (!R.attract && !R.cleared) { const seen = save.tipsSeen || {}, H = R.streets.find(S => S.hall && S.woke == null && R.px > S.x0 - 46 && R.px < S.x0 - 10);
-    if (!seen.drop) { if (R.awake >= 2) tipOnce("drop"); else if (!R.dropTip) { R.dropTip = true; R.banner = 0; runMsg("Fall, then catch", "A low swing wakes the street.", 2.6); } }
-    if (!seen.hall) { if (R.streets.some(S => S.hall && S.woke != null)) tipOnce("hall"); else if (H && !R.hallTip) { R.hallTip = true; runMsg("Market ahead", "Catch early and pass over it.", 2); } } }
+    if (!seen.drop) { if (R.awake >= 2) tipOnce("drop"); else if (!R.dropTip) { R.dropTip = true; R.banner = 0; runMsg("Fall, then catch", R.sea ? "A low swing lights the rocks for the boat." : "A low swing wakes the street.", 2.6); } }
+    if (!seen.hall) { if (R.streets.some(S => S.hall && S.woke != null)) tipOnce("hall"); else if (H && !R.hallTip) { R.hallTip = true; runMsg(R.sea ? "Big wave ahead" : "Market ahead", "Catch early and pass over it.", 2); } } }
   for (const S of R.streets) if (S.woke == null && !S.miss && R.px > S.x1 + 1) { S.miss = true; if (S.n) R.awakeRow = 0; }
 }
 function swingGen(R, toX) {
+  if (R.stageInfo && R.stageInfo.sea) return HARBOUR.gen(R);
   if (R.stageInfo && R.stageInfo.dive) return diveGen(R);
   const r = runR;
   while (R.genX < toX) {
@@ -440,7 +442,7 @@ function swingDash() {
 const WIRE_WHY = "The live wire caught you";
 // Falling below the rooftops ends the try, from stage 3 on. Not while learning, in calm mode, in Free swing or the menu's
 // demo; the boss rush, one set of hearts for many stages, takes a heart instead.
-const STREET_WHY = "You reached the street", HALL_WHY = "You hit the market", FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
+const STREET_WHY = "You reached the street", HALL_WHY = "You hit the market", WAVE_WHY = "The wave caught you", FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
 const fallEnds = R => !!R.stageInfo && !R.attract && !R.free && !R.gentle && !R.rush && !R.tut && !R.cleared && (R.stageInfo.daily || R.stageInfo.n >= SWING.FALLS);
 // How much of the music you have earned on this try, 0 to 1.
 const tuneUp = (R, by) => { R.tune = Math.max(0, Math.min(1, (R.tune || 0) + by)); };
@@ -553,7 +555,7 @@ function runnerUpdate(dt) {
     // Rooftops and walls.
     const b = swingBldAt(R, R.px);
     if (R.roof && (R.px > R.roof.x1 || R.px < R.roof.x0)) R.roof = null;
-    if (b && b.hall && R.py < b.h && fallEnds(R)) { R.py = Math.max(R.py, b.h - 1); swingFall(R, HALL_WHY); R.fell.floor = R.py; return; }   // a market hall: that is the end of the try
+    if (b && b.hall && R.py < b.h && fallEnds(R)) { R.py = Math.max(R.py, b.h - 1); swingFall(R, b.wave ? WAVE_WHY : HALL_WHY); R.fell.floor = R.py; return; }   // a market hall: that is the end of the try
     if (b && R.py < b.h) {
       if (oy >= b.h - 0.25 || R.roof === b) {
         if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: b.h, t: 0, k: Math.min(1, -R.vy / 20) };
@@ -609,7 +611,7 @@ function runnerUpdate(dt) {
     // Passing your best: the moment you go further than ever on this stage.
     if (!R.passedBest && !R.attract && !R.cpUsed && !R.stageInfo.daily && !R.cleared) { const bp = ((stageSave().pct || {})[R.stage] || 0); if (bp >= 10 && R.px / R.stageLen * 100 > bp) { R.passedBest = true; R.bestFlash = 1; runMsg("Further than ever", "", 1.3, true); sfx.star(1); buzz(15); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xff9ac8, big: true }); } }
     // The halfway lantern on long stages: fall after it and you can start again from here.
-    if (!R.cp && !R.attract && !R.rush && !R.stageInfo.daily && R.stageLen >= 800 && R.px > R.stageLen * 0.5 && !R.over) { R.cp = { x: R.stageLen * 0.5, t: R.stageT }; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0x8be9ff, big: true }); runMsg("Halfway", "If you fall now, you can start again from here.", 1.6, true); sfx.clear(); }
+    if (!R.cp && !R.attract && !R.rush && !R.stageInfo.daily && R.stageLen >= 800 && R.px > R.stageLen * 0.5 && !R.over) { R.cp = { x: R.stageLen * 0.5, t: R.stageT, sea: R.sea ? { hits: R.sea.boat.hits, lit: R.sea.rocks.map(k => k.lit != null) } : null }; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0x8be9ff, big: true }); runMsg("Halfway", "If you fall now, you can start again from here.", 1.6, true); sfx.clear(); }
   }
   R.dist = Math.max(R.dist, Math.max(0, R.px) * RUN.M);
   R.x = 200; R.tilt = 0;

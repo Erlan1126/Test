@@ -95,7 +95,7 @@ const SW2D = (() => {
     // A new run: forget the last run's scarf trail and camera.
     if (draw.lastR !== R) { hist.length = 0; cam = null; draw.lastR = R; draw.lt = null; rot = 0; air = 0; flipA = 0; lifeS = 1; }
     // ---------- Camera: frames you and your next anchor, zooms out a little with speed ----------
-    const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / ((R.attract ? 33 : R.streets ? 41 + (R.cleared ? 0 : Math.max(0, R.py - 32)) : 36) + (R.homeAt != null ? 0 : Math.min(8, Math.max(0, spd - 17) * 0.45)) + (R.homeAt == null && !R.attract && (R.cleared || R.teth && R.teth.final || R.lastLet && R.lastLet.final) ? 7 : 0) - (R.homeAt != null ? 5 * smooth((t - R.homeAt) / 0.9) + 5 * smooth((t - R.homeAt - 1.25) / 0.95) : 0)) * punch;
+    const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / ((R.attract ? 33 : R.streets ? (R.sea ? 45 : 41) + (R.cleared ? 0 : Math.max(0, R.py - 32)) : 36) + (R.homeAt != null ? 0 : Math.min(8, Math.max(0, spd - 17) * 0.45)) + (R.homeAt == null && !R.attract && (R.cleared || R.teth && R.teth.final || R.lastLet && R.lastLet.final) ? 7 : 0) - (R.homeAt != null ? 5 * smooth((t - R.homeAt) / 0.9) + 5 * smooth((t - R.homeAt - 1.25) / 0.95) : 0)) * punch;
     // Smoothing by time, not by frame, so it feels the same at 30 or 60 frames per second.
     const fdt = Math.min(0.1, Math.max(0, t - (draw.lt ?? t))); draw.lt = t; const ease = k => 1 - Math.exp(-k * fdt);
     if (!cam) sCur = sTarget; sCur += (sTarget - sCur) * ease(punch > 1.01 ? 7 : 2.5); const s = sCur;
@@ -122,9 +122,9 @@ const SW2D = (() => {
     // ---------- The city: cold ahead, warm where you have been, and warm everywhere once you arrive ----------
     const C = cityFor(W, dist, !!P.blackout), came = smooth((R.px + 4) / 26), home = R.homeAt != null ? smooth((t - R.homeAt - 0.15) / 1.1) : 0;
     const seam = mix(mix(-SOFT, R.streets ? -SOFT : hx - 14, came) , W + SOFT + 20, R.streets ? 0 : home), q = ctx.getTransform().a || 1;
-    if (seam < W + SOFT) paintCity(ctx, C, 0, W, H, cam.x, cam.y, W); else paintCity(ctx, C, 1, W, H, cam.x, cam.y, W);
-    if (R.streets && (R.awake || home > 0)) { const k = 0.7 * (R.awake || 0) / (R.streets.length - 1); skyW += (k - skyW) * ease(1.6); ctx.globalAlpha = mix(skyW, 1, home); paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); ctx.globalAlpha = 1; } else if (!R.awake) skyW = 0;   // the far city warms a little with every street she wakes
-    if (seam > -SOFT && seam < W + SOFT) {
+    if (!R.sea) { if (seam < W + SOFT) paintCity(ctx, C, 0, W, H, cam.x, cam.y, W); else paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); }
+    if (!R.sea && R.streets && (R.awake || home > 0)) { const k = 0.7 * (R.awake || 0) / (R.streets.length - 1); skyW += (k - skyW) * ease(1.6); ctx.globalAlpha = mix(skyW, 1, home); paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); ctx.globalAlpha = 1; } else if (!R.awake) skyW = 0;   // the far city warms a little with every street she wakes
+    if (!R.sea && seam > -SOFT && seam < W + SOFT) {
       const vw = Math.round(W * q), vh = Math.round(H * q); if (!veil || veil.width !== vw || veil.height !== vh) { veil = document.createElement("canvas"); veil.width = vw; veil.height = vh; }
       const v = veil.getContext("2d"), x1 = Math.min(W, seam + SOFT); v.setTransform(q, 0, 0, q, 0, 0); v.globalCompositeOperation = "source-over"; paintCity(v, C, 1, W, H, cam.x, cam.y, x1);
       const m = maskFor(W); v.globalCompositeOperation = "destination-in"; v.drawImage(m, seam - SOFT - W, 0, m.w, H); ctx.drawImage(veil, 0, 0, Math.ceil(x1 * q), vh, 0, 0, Math.ceil(x1 * q) / q, H);
@@ -133,14 +133,15 @@ const SW2D = (() => {
 
     // ---------- The street, or the harbour ----------
     const water = !!runnerTheme(R.px).water, gy = Y(R.tide || 0);
-    if (gy < H) { const g = L.lg(ctx, seam - 90, 0, seam + 90, 0, water ? [[0, "#5a3550"], [1, "#14304e"]] : [[0, "#241229"], [1, "#081429"]]); ctx.fillStyle = g; ctx.fillRect(0, gy, W, H - gy + 1);
+    if (R.sea) HARBOUR.draw(ctx, { R, W, H, s, X, Y, cam, t, calm, fdt});
+    else if (gy < H) { const g = L.lg(ctx, seam - 90, 0, seam + 90, 0, water ? [[0, "#5a3550"], [1, "#14304e"]] : [[0, "#241229"], [1, "#081429"]]); ctx.fillStyle = g; ctx.fillRect(0, gy, W, H - gy + 1);
       if (water) { ctx.lineWidth = 1.2; for (let i = 0; i < 9; i++) { const yy = gy + 7 + i * 9, w = 30 + (i * 37) % 60, xx = ((i * 97 + t * (7 + i)) % (W + w)) - w; ctx.fillStyle = `rgba(${xx < seam ? "255,196,130" : "150,190,215"},${0.26 - i * 0.02})`; ctx.fillRect(xx, yy, w, 1.3); } }
       if (!R.streets) for (let lx = Math.floor((cam.x - halfW) / 16) * 16; lx < cam.x + halfW + 16; lx += 16) { if (swingBldAt(R, lx)) continue; const x = X(lx), w = warmAt(x), top = Y(6.2); ctx.fillStyle = w > 0.5 ? INK_WARM : INK_COLD; ctx.fillRect(x - 1, top, 2, gy - top + 1); L.lantern(ctx, x, top - 4 * LS, LS * 0.8, w); } }
 
     // ---------- The buildings under you ----------
     let spare = 1;
     // The Long Drop: the houses at the back of each street. Dark, until her lantern passes their windows.
-    if (R.streets) for (const S of R.streets) {
+    if (R.streets && !R.sea) for (const S of R.streets) {
       for (const b of S.houses) { const x0 = X(b.x0), x1 = X(b.x1), top = Y(b.h), bot = Y(0);
       if (x1 < -30) continue; if (x0 > W + 20) { if (spare && x0 < W * 2.4) for (const lit of [false, "W", true]) if (spare && !bld.has(b.n + (lit === "W" ? "W" : lit ? "L" : "D") + dist + b.x0.toFixed(1))) { bldImg(b, lit, dist); spare = 0; } continue; }
       const put = im => ctx.drawImage(im, x0 - PAD * du, top - UP * du, im.width / NQ * du, im.height / NQ * du);
@@ -161,7 +162,7 @@ const SW2D = (() => {
         if (S.woke > 0.5 && !R.attract) { const r = seeded(b.n * 31 + 7), fade = clamp((S.woke - 0.5) / 0.35), ww = 2 * s, wh = 2.6 * s, wx = x0 + (x1 - x0) * (0.18 + r() * 0.5), wy = Y(9 + r() * 5); ctx.globalAlpha = fade; shine(ctx, wx + ww / 2, wy + wh / 2, 3 * s, AMBER, 0.5); ctx.fillStyle = "#24142a"; ctx.fillRect(wx - 2, wy - 2, ww + 4, wh + 4); ctx.fillStyle = "#ffd99a"; ctx.fillRect(wx, wy, ww, wh); ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip(); SCENES.neighbour(ctx, b.n, wx + ww * 0.4, wy + wh, wh / 205, "#43202f", calm ? 0 : t); ctx.restore(); ctx.globalAlpha = 1; }
       } }
     }
-    for (const b of R.blds) {
+    if (!R.sea) for (const b of R.blds) {
       const x0 = X(b.x0), x1 = X(b.x1); if (x1 < -30) continue;
       const near = R.stageLen && b.x1 > R.stageLen + 2; if (near && b.x0 < R.stageLen + 16) continue;   // their building stands here
       if (x0 > W + 20) { if (spare && x0 < W * 1.9 && !b.tree) for (const lit of [false, true]) if (spare && !bld.has(b.n + (lit ? "L" : "D") + dist + b.x0.toFixed(1))) { bldImg(b, lit, dist); spare = 0; } continue; }   // drawn ahead of time, one a frame
@@ -189,12 +190,12 @@ const SW2D = (() => {
       if (b.n % 3 === 1 && b.h > 9 && !R.attract) { if (b.birdT == null && Math.abs(R.px - (b.x0 + b.x1) / 2) < 9 && R.py < b.h + 12) b.birdT = t; const n = 3 + b.n % 3, fl = b.birdT == null ? 0 : t - b.birdT; if (fl < 4) { ctx.strokeStyle = ctx.fillStyle = k > 0.5 ? "#2c1833" : "#0a1a35"; ctx.lineWidth = Math.max(1.3, 0.09 * s); ctx.lineCap = "round"; for (let i = 0; i < n; i++) { const x = X(b.x0 + (b.x1 - b.x0) * (0.2 + i * 0.6 / n) - fl * (5 + i * 1.3)), y = Y(b.h + 0.3 + fl * (6 + i) + (fl ? Math.sin(fl * 3 + i) * 0.5 : 0)), sp = 0.42 * s; ctx.beginPath(); if (!fl) { ctx.ellipse(x, y - sp * 0.4, sp * 0.6, sp * 0.36, -0.25, 0, 7); ctx.arc(x + sp * 0.5, y - sp * 0.8, sp * 0.24, 0, 7); ctx.fill(); } else { const f = Math.sin(fl * 20 + i * 2) * sp * 0.7; ctx.moveTo(x - sp, y - f); ctx.quadraticCurveTo(x - sp * 0.4, y - sp * 0.4, x, y); ctx.quadraticCurveTo(x + sp * 0.4, y - sp * 0.4, x + sp, y - f); ctx.stroke(); } } } }
     }
     // The pavement in front of the houses: lamps and doors that wake with their street.
-    if (R.streets && gy < H) { ctx.fillStyle = "rgba(150,180,210,.16)"; ctx.fillRect(0, gy, W, 1.5);
+    if (R.streets && !R.sea && gy < H) { ctx.fillStyle = "rgba(150,180,210,.16)"; ctx.fillRect(0, gy, W, 1.5);
       for (const S of R.streets) { const a = X(S.x0), z = X(S.x1); if (z < -40 || a > W + 40) continue; const w = S.woke != null ? smooth(S.woke / 0.6) : S.near && t - S.near < 0.9 ? 0.55 * (1 - (t - S.near) / 0.9) * (calm ? 1 : 0.6 + 0.4 * Math.sin(t * 38)) : 0;
         if (w > 0) { const g = L.lg(ctx, 0, gy, 0, Math.min(H, gy + 9 * s), [[0, `rgba(255,170,96,${0.42 * w})`], [1, "rgba(255,170,96,0)"]]); ctx.fillStyle = g; const e = 5 * s, n = 10, d = Math.ceil(e / n), ga = ctx.globalAlpha; ctx.fillRect(a + n * d, gy, z - a - 2 * n * d, 9 * s); for (let i = 0; i < n; i++) { ctx.globalAlpha = ga * smooth((i + 0.5) / n); ctx.fillRect(a + i * d, gy, d, 9 * s); ctx.fillRect(z - (i + 1) * d, gy, d, 9 * s); } ctx.globalAlpha = ga; }   // the light fades out at both ends of the street
         for (let i = 0; i < 4; i++) { const lx = S.x0 + (S.x1 - S.x0) * (i + 0.5) / 4; if (S.hall && lx > S.hall.x0 - 1 && lx < S.hall.x1 + 1) continue; const x = X(lx), y = Y(4.6); ctx.fillStyle = w > 0.5 ? INK_WARM : INK_COLD; ctx.fillRect(x - 1, y, 2, gy - y + 1); L.lantern(ctx, x, y - 4 * LS, LS * 0.7, w); } } }
     // The Rising Tide: water in front of the buildings, climbing.
-    if (R.tide > 0.2) { const y = Y(R.tide); if (y < H) { ctx.fillStyle = "rgba(16,48,78,.82)"; ctx.fillRect(0, y, W, H - y); ctx.strokeStyle = "rgba(190,220,236,.7)"; ctx.lineWidth = 1.6; ctx.beginPath(); for (let x = 0; x <= W; x += 12) { const yy = y + Math.sin(x * 0.04 + t * 3) * 3; x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); } ctx.stroke(); } }
+    if (R.tide > 0.2 && !R.sea) { const y = Y(R.tide); if (y < H) { ctx.fillStyle = "rgba(16,48,78,.82)"; ctx.fillRect(0, y, W, H - y); ctx.strokeStyle = "rgba(190,220,236,.7)"; ctx.lineWidth = 1.6; ctx.beginPath(); for (let x = 0; x <= W; x += 12) { const yy = y + Math.sin(x * 0.04 + t * 3) * 3; x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); } ctx.stroke(); } }
 
     // ---------- Updrafts and wind: thin pale lines moving with the air ----------
     ctx.lineCap = "round";
@@ -203,7 +204,7 @@ const SW2D = (() => {
 
     // ---------- Wires, and the lanterns that hang on them ----------
     const hang = a => a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS]; let last = null;
-    for (const a of R.anchors) { if (a.tree || a.type === "drift" || a.type === "gold" || a.id >= 5000 || a.broken) continue; const h = hang(a); if (last && h[0] > -30 && last[0] < W + 30 && h[0] > last[0]) { const m = (h[0] + last[0]) / 2; L.wire(ctx, last, h, (h[0] - last[0]) * 0.07 + 3, warmAt(m) > 0.5 ? "rgba(48,22,40,.8)" : "rgba(6,18,38,.85)", 1.1); } last = h; }
+    if (!R.sea) for (const a of R.anchors) { if (a.tree || a.type === "drift" || a.type === "gold" || a.id >= 5000 || a.broken) continue; const h = hang(a); if (last && h[0] > -30 && last[0] < W + 30 && h[0] > last[0]) { const m = (h[0] + last[0]) / 2; L.wire(ctx, last, h, (h[0] - last[0]) * 0.07 + 3, warmAt(m) > 0.5 ? "rgba(48,22,40,.8)" : "rgba(6,18,38,.85)", 1.1); } last = h; }
     const best = !R.teth && R.aimOk ? R.aim : null;
     // The first stages point at things; after that only the lantern itself warms up. Someone who keeps failing gets the pointing back.
     const aids = !R.stageInfo || R.stageInfo.daily ? (R.tut || R.free ? 1 : 0) : R.stageInfo.n <= 4 || R.gentle || R.assist || R.extraHeart ? 1 : clamp((8 - R.stageInfo.n) / 4) * 0.8;
@@ -228,7 +229,7 @@ const SW2D = (() => {
     }
 
     // ---------- Their window, far ahead: one dark window with light on its edges, closer as you go. In front of the roofs, so none of them cuts the name ----------
-    if (R.stageLen && !R.cleared && !R.attract && typeof stagePerson === "function") {
+    if (!R.sea && R.stageLen && !R.cleared && !R.attract && typeof stagePerson === "function") {
       const left = R.stageLen - R.px, fade = clamp((left - 30) / 40);
       if (fade > 0) { const bx = W * 0.5 + W * 0.4 * Math.min(1, left / Math.max(120, R.stageLen * 0.6)), by = R.streets ? H - 74 : H * 0.6, pulse = calm ? 0.8 : 0.72 + 0.28 * Math.sin(t * 2.2); ctx.globalAlpha = fade; shine(ctx, bx, by, 34, "255,214,150", 0.55 * pulse); ctx.fillStyle = "#081429"; ctx.fillRect(bx - 5, by - 7, 10, 14); ctx.strokeStyle = `rgba(255,224,170,${0.6 + 0.4 * pulse})`; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 5, by - 7, 10, 14);
         ctx.font = L.font(16, 500); ctx.textAlign = "center"; const nm = stagePerson(R.stageInfo.n)[0], hw = ctx.measureText(nm).width / 2, nx = Math.min(bx, W - hw - 18); ctx.save(); ctx.translate(nx, by + 24); ctx.scale((hw + 34) / 40, 0.62); ctx.globalAlpha = fade * 0.62; ctx.drawImage(smoke, -40, -40, 80, 80); ctx.restore(); ctx.fillStyle = "#FFEFD6"; ctx.fillText(nm, nx, by + 29); ctx.globalAlpha = 1; }
@@ -284,14 +285,14 @@ const SW2D = (() => {
       if (ex > -40 && bx < W + 40) {
         // The light goes from her to the lamp first, then down to the window.
         const lit = smooth((sinceHome - 0.32) / 0.45), top = Y(HOME.H), b = { n: "home" + R.stageInfo.n, x0: 0, x1: HOME.W, h: HOME.H, seed: 0.37 + R.stageInfo.n * 0.013 }, put = im => ctx.drawImage(im, bx - PAD * du, top - UP * du, im.width / NQ * du, im.height / NQ * du);
-        put(bldImg(b, false, dist)); if (lit > 0) { ctx.globalAlpha = lit; put(bldImg(b, true, dist)); ctx.globalAlpha = 1; }
+        if (R.sea) { post(); } else { put(bldImg(b, false, dist)); if (lit > 0) { ctx.globalAlpha = lit; put(bldImg(b, true, dist)); ctx.globalAlpha = 1; }
         const wx = X(HX + 6.9), ww = 4.2 * s, wy = Y(13.8), wh = 5 * s, fr = lit > 0.5 ? "#6d4550" : "#1c3554"; R.winBox = { y0: wy, y1: wy + wh };
         if (lit > 0) shine(ctx, wx + ww / 2, wy + wh / 2, 12 * s, "255,170,96", 0.75 * lit);
         ctx.fillStyle = fr; ctx.fillRect(wx - 0.35 * s, wy - 0.5 * s, ww + 0.7 * s, wh + 0.6 * s); ctx.fillStyle = lit > 0.5 ? "#8a5a58" : "#27476b"; ctx.fillRect(wx - 0.55 * s, wy - 0.75 * s, ww + 1.1 * s, 0.32 * s); ctx.fillRect(wx - 0.6 * s, wy + wh, ww + 1.2 * s, 0.34 * s); ctx.fillStyle = "#081429"; ctx.fillRect(wx, wy, ww, wh);
         if (lit > 0) { ctx.globalAlpha = lit; ctx.fillStyle = L.lg(ctx, 0, wy, 0, wy + wh, [[0, "#ffd48f"], [0.6, "#ffc074"], [1, "#ef9a58"]]); ctx.fillRect(wx, wy, ww, wh); ctx.globalAlpha = 1; } else { const p = calm ? 0.8 : 0.7 + 0.3 * Math.sin(t * 2.2); ctx.strokeStyle = `rgba(255,224,170,${p})`; ctx.lineWidth = 1.4; ctx.strokeRect(wx, wy, ww, wh); shine(ctx, wx + ww / 2, wy + wh / 2, 5 * s, "255,214,150", 0.3 * p); }
         // Whoever lives here waits at the glass.
         ctx.save(); ctx.beginPath(); ctx.rect(wx, wy, ww, wh); ctx.clip(); SCENES.people(ctx, R.stageInfo.n, wx + ww * 0.46, wy + wh, wh / 230, lit > 0.5 ? "#43202F" : "rgba(120,152,180,.4)"); ctx.fillStyle = lit > 0.5 ? "#24142a" : "#0a1a35"; ctx.fillRect(wx, wy + wh * 0.16, ww, 0.1 * s); ctx.restore();
-        post();
+        post(); }
       }
     }
 
@@ -307,7 +308,7 @@ const SW2D = (() => {
     // She moves on springs (hero.js): here we only say what she is doing and how fast the air goes by.
     HERO.step(me, fdt, { ball, up: rk > 0.5, mode: down || rolling && rk < 0.86 ? "roll" : R.roof ? R.cleared ? R.homePose || "stand" : "run" : R.homePose === "pole" ? "pole" : R.teth && !R.over ? "swing" : R.wallRun > 0 ? "run" : "fly", t, vx: R.vx, vy: R.vy, rot, angle: line, reel: R.hold && R.tethT > 0.12 && R.L > SWING.LMIN + 0.05, calm, near: R.aimOk && R.aim && !R.attract && !R.over, aim: R.aim ? Math.atan2(X(R.aim.x) - hx, body - Y(R.aim.y)) : 0, flinch: clamp((R.flinchT || 0) / 0.16) });
     // Hips go where the body's middle (13 above them) sits a little over the feet.
-    const rr = rot + flip, tall = Math.max(14, (HERO.FOOT + 13) * Math.cos(rr)) * fs, mid = down ? [hx, Y(R.py) - tall] : R.roof || R.homePose === "pole" ? [hx, Y(R.py) - (ball ? HERO.low(rr) : HERO.FOOT + 13) * fs] : [hx, runnerTheme(R.px).water ? body : Math.min(body, Y(0) - tall)], cx = 0, cy = ball ? 0 : -13, hip = [mid[0] - (cx * Math.cos(rr) - cy * Math.sin(rr)) * fs, mid[1] - (cx * Math.sin(rr) + cy * Math.cos(rr)) * fs], { neck, hand, lamp } = HERO.place(me, hip[0], hip[1], fs, rr);
+    const rr = rot + flip, tall = Math.max(14, (HERO.FOOT + 13) * Math.cos(rr)) * fs, mid = down ? [hx, Y(R.py) - tall] : R.roof || R.homePose === "pole" ? [hx, Y(R.py) - (ball ? HERO.low(rr) : HERO.FOOT + 13) * fs] : [hx, runnerTheme(R.px).water ? body : Math.min(body, Y(0) - tall)], cx = 0, cy = ball ? 0 : -13, hip = [mid[0] - (cx * Math.cos(rr) - cy * Math.sin(rr)) * fs, mid[1] - (cx * Math.sin(rr) + cy * Math.cos(rr)) * fs], { neck, hand, lamp } = HERO.place(me, hip[0], hip[1], fs, rr); if (R.sea) HARBOUR.beam(ctx, { R, W, H, s, X, Y, cam }, lamp);
     const blink = !R.cleared && R.inv > 0.3 && Math.floor(R.inv * 9) % 2, show = !R.shatter, chain = R.cleared ? 0 : R.pChain || 0, hotk = clamp((chain - 2) / 5), sunk = R.fell ? clamp((R.py + 2.5) / 2.5) * (R.fell.g > 0.17 ? 0 : 1) : 1, gone = R.fell ? sunk * (1 - clamp(R.fell.t / 0.5) * 0.7) : 1;
     if (show) {
       // The light you carry grows with every spark you catch, and every hit takes some of it, and of your scarf.

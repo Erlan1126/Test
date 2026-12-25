@@ -21,14 +21,16 @@ function stageInfo(n) {
   // from stage 5 to 11 and a little across each district, so its last window is its hardest. Stages 11 to 30 are the
   // tightest, because they are shorter; after that the longer way home does the rest.
   const c01 = q => Math.max(0, Math.min(1, q)), m = daily ? 14 : n, reach = m < 5 ? 1 - hard * 0.15 : 0.92 - (0.27 + 0.07 * c01((30 - m) / 10)) * c01((m - 5) / 6) - 0.02 * c01((m - 20) / 40) - 0.03 * ((m - 1) % 10) / 9;
-  const dive = !daily && n === 14;   // the Long Drop: see diveGen
-  return { n, daily, dive, len, hard, reach: dive ? 1.65 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  const sea = !daily && n === 22, dive = sea || !daily && n === 14;   // the Long Drop: see diveGen
+  return { n, daily, dive, sea, len, hard, reach: dive ? 1.65 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !sea && !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
   S.best = S.best || {}; S.ghosts = S.ghosts || {}; S.unlocked = S.unlocked || 1;
   // Level 14 was rebuilt: a best run from the old course can't race on the new one, and its time gives way to the first new win. Stars stay.
   if (!S.drop14) { S.drop14 = 1; delete S.ghosts[14]; if (S.best[14] && S.best[14].stars) S.best[14].calm = 1; }
+  // So was level 22, the Harbour.
+  if (!S.sea22) { S.sea22 = 1; delete S.ghosts[22]; if (S.best[22] && S.best[22].stars) S.best[22].calm = 1; }
   return S;
 }
 function stageNext() { const S = stageSave(); for (let n = 1; n <= S.unlocked; n++) if (!(S.best[n] && S.best[n].stars)) return n; return Math.min(STAGES_N, S.unlocked); }
@@ -190,6 +192,7 @@ function startStage(n, opts = {}) {
     const R = run, cp = opts.cp; swingGen(R, cp.x + 220);
     const a = R.anchors.filter(q => !q.type && !q.tree && !q.broken && q.x >= cp.x - 2).sort((p, q) => p.x - q.x)[0];
     if (a) { R.px = a.x - 6; R.py = a.y - 8; R.vx = 12; R.vy = 0; R.teth = a; R.L = Math.hypot(6, 8); R.hold = true; }
+    if (R.sea) HARBOUR.resume(R, cp);
     R.darkX = R.px - 55; R.stageT = cp.t; R.cpUsed = true; R.cp = cp; R.tut = 0; R.banner = 0; R.msgs.length = 0;
     for (const m of R.motes) if (m.x < R.px) m.skip = true;
     runMsg("From halfway", "", 1.4, true);
@@ -200,7 +203,7 @@ const timedShare = R => ((R.perfects || 0) + (R.goods || 0)) / Math.max(1, R.let
 function stageClear(R) {
   R.cleared = true; R.msgs.length = 0; R.clearAt = R.t; R.clearFrom = { x: R.px, y: R.py + 1.2 }; R.inv = 9; R.homeFly = homePlan(R);
   const total = Math.max(1, R.motesTotal), share = R.motesGot / total, time = R.stageT;
-  const stars = R.cpUsed || R.gentle ? 1 : R.streets ? 1 + (R.awake >= (R.streets.length - 1) / 2 ? 1 : 0) + (R.awake >= R.streets.length - 1 ? 1 : 0) : 1 + (timedShare(R) >= 0.5 ? 1 : 0) + (share >= 0.35 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
+  const stars = R.cpUsed || R.gentle ? 1 : R.sea ? 1 + (R.sea.boat.hits <= 1 ? 1 : 0) + (R.sea.boat.hits === 0 ? 1 : 0) : R.streets ? 1 + (R.awake >= (R.streets.length - 1) / 2 ? 1 : 0) + (R.awake >= R.streets.length - 1 ? 1 : 0) : 1 + (timedShare(R) >= 0.5 ? 1 : 0) + (share >= 0.35 && R.hitsTaken === 0 && time <= R.stageInfo.par ? 1 : 0);
   R.stageStars = stars; R.stageTime = time;
   if (R.attract) return;
   if (R.rush) { rushCleared(R); return; }
@@ -288,6 +291,7 @@ function showStageCard(won) {
 }
 // Your street as you left it: one house for each lantern, lit or still dark.
 function streetRow(el, R, won) {
+  if (R.sea) { const K = R.sea.rocks, lit = K.filter(k => k.lit != null).length; el.innerHTML = `<div class="st-row" aria-hidden="true">${K.map((k, i) => `<i class="${k.lit != null ? "on" : ""}" style="height:${18 + (i * 7) % 11}px"></i>`).join("")}</div><p>${lit < K.length ? `You lit ${lit} of ${K.length} rocks.` : "You lit every rock. The boat came home without a scratch."}</p>`; return; }
   const S = R.streets.filter(q => q.n), on = S.filter(q => q.woke != null).length, dark = S.length - on;
   el.innerHTML = `<div class="st-row" aria-hidden="true">${S.map(q => `<i class="${q.woke != null ? "on" : ""}${q.hall ? " hall" : ""}" style="height:${q.hall ? 20 : 30 + (q.n * 7) % 13}px"></i>`).join("")}</div><p>${dark ? `You woke ${on} of ${S.length} streets.` : "You woke the whole street."}</p>`;
 }
@@ -421,7 +425,7 @@ const STAGE_NEW = {
   3: ["Let go on the way up", "When the dots turn gold, you fly furthest."], 4: ["Run the roofs", "Land, run, then jump off the end."],
   5: ["Sprung lanterns", "They throw you upward when you let go."], 6: ["Fly through the hoops", "Each one gives you a push."], 7: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 8: ["The street hurts now", "Stay up. Every touch dims your light."], 9: ["High, then low", "Every lantern changes height."],
   11: ["The lanterns sway here", "Time your grab."], 13: ["Mind the live wires", "They spark between the rooftops."], 15: ["Two things to find", "One draws sparks to you, the other takes a hit."],
-  16: ["These ones drift", "Wait for them to come to you."], 18: ["Night birds", "Swing over them, or under."], 22: ["The wind is up", "It pushes you sideways."], 21: ["That’s the harbour below", "The water slows you down."], 31: ["Bright pads on the rooftops", "Land on one and it throws you high."],
+  16: ["These ones drift", "Wait for them to come to you."], 18: ["Night birds", "Swing over them, or under."], 22: ["The boat can’t see the rocks", "Swing low past each one and it lights."], 25: ["The wind is up", "It pushes you sideways."], 21: ["That’s the harbour below", "The water slows you down."], 31: ["Bright pads on the rooftops", "Land on one and it throws you high."],
   41: ["Glowing treetops", "Grab one for a low, fast swing."], 51: ["Warm air between the towers", "It lifts you as you pass."] };
 
 // Star rewards: stars from stages unlock looks for free.
