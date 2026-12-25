@@ -20,12 +20,17 @@ How to use it: the brief starts with `Lessons applied:` and names the rules that
 - V2. Posts must not look alike in the feed. Change the place, the light and the main colour from one to the next. [W&B review, Dec 23]
 - V3. Keep the main thing, hands and words fully inside the frame, and keep captions off faces. [W&B EP124, EP134]
 - V4. Judge it at the size people see it, on a phone. [K21]
+- V5. Hands and other moving parts stay attached, move only for a reason (grab, point, stress a word) and then rest. They are judged in motion and at full size, because small sheets hide it. [ten films redone, Dec 24]
+- V6. Captions and key details stay clear of the buttons and text the apps lay over a video. [W&B, Dec 24]
 
 ## 4. Production
 - P1. Voice first, then picture times from the real voice. Draft times are marked as drafts and never reach a final. [W&B, Dec 24]
 - P2. A caption that would start just before a cut moves to just after it, so no word is lost. [W&B EP131 to EP133]
 - P3. When one time moves, every file that holds that time moves with it. [W&B EP134]
 - P4. Clips of our own games and apps are recorded at 60 frames a second, from the real product, never a mock-up. [game clip, Dec 24]
+- P5. A new look or a new way of moving is finished in one film and passed before the others are made. [ten films with the same bad hands, Dec 24]
+- P6. One heavy job at a time on the owner's computer. [the Mac slowed to a stop, Dec 23]
+- P7. Before saving on a channel's account page, read the title of the box that opened, and look at the public page after. [wrong setting changed for 6 minutes, Dec 24]
 
 ## 5. Review
 - R1. Someone who didn't make it looks at every frame at full size. A weak film is held, even if a slot stays empty. [K1, owner's note Dec 24]
@@ -37,6 +42,8 @@ How to use it: the brief starts with `Lessons applied:` and names the rules that
 - G1. One test at a time, judged by someone outside production, on a date set before it starts.
 - G2. On a new account, post video first. Picture sets got no views on a new Meta account. [Sately L66]
 - G3. The weekly number is shares and follows per 1,000 views, from the platform.
+- G4. One list holds everything booked, with the name, price, link and date each post shows. When one of those changes, every post on the list is checked again. [rename, Dec 23]
+- G5. Before a link is shared, open its preview and check the picture, name and address. [old address in the preview, Dec 25]
 
 ## The same team on different work
 | Work | Research | Script | Visuals and Production | Review | Growth |
