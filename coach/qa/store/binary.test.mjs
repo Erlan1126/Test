@@ -71,3 +71,18 @@ test("privacy manifest names crash reports while the app sends them (Sentry)", (
   if (!/sentryDsn: "https/.test(read("app/www/config.js"))) return;
   assert.match(read("app/ios/App/App/PrivacyInfo.xcprivacy"), /NSPrivacyCollectedDataTypeCrashData/);
 });
+
+test("the privacy manifest says the same as the App Privacy answers of Dec 24, 2026", () => {
+  const x = read("app/ios/App/App/PrivacyInfo.xcprivacy"), T = "NSPrivacyCollectedDataType";
+  const has = Object.fromEntries([...x.matchAll(/<dict>\s*<!--[^]*?-->\s*<key>NSPrivacyCollectedDataType<\/key>[^]*?<\/dict>/g)].map(([b]) => [new RegExp(`<string>${T}(\\w+)<`).exec(b)[1],
+    [/Linked<\/key>\s*<true/.test(b) ? "linked" : "not linked", ...[...b.matchAll(/Purpose(AppFunctionality|Analytics|ProductPersonalization|\w*Advertising)</g)].map((m) => m[1])].join(", ")]));
+  const app = "AppFunctionality", an = "Analytics", me = "ProductPersonalization";
+  assert.deepEqual(has, { EmailAddress: `linked, ${app}`, Name: `linked, ${app}`, Health: `linked, ${app}, ${me}`, Fitness: `linked, ${app}`, PhotosorVideos: `linked, ${app}`, OtherUserContent: `linked, ${app}, ${me}`,
+    CustomerSupport: `linked, ${app}`, UserID: `linked, ${app}, ${an}`, PurchaseHistory: `linked, ${app}, ${an}`, ProductInteraction: `linked, ${an}`, OtherDiagnosticData: `linked, ${app}`, CrashData: `not linked, ${app}`,
+    SearchHistory: `not linked, ${app}`, CoarseLocation: `linked, ${app}`, OtherDataTypes: `linked, ${an}` });
+  assert.doesNotMatch(x, /Tracking<\/key>\s*<true/);
+});
+
+test("no Apple ad code: the app never asks for the AdServices token (Apple 5.1.1(ii), Dec 24)", () => {
+  assert.doesNotMatch(read("app/www/app.js"), /AdServices/);
+});

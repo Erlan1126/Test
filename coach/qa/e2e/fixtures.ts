@@ -69,9 +69,9 @@ export const email = (tag = "u") => `qa-${tag}-${Date.now().toString(36)}-${(n++
 export const PASSWORD = "correct horse 42";
 
 /** Signs up through the real screens and finishes setup. Returns the email used. */
-export async function signUpAndSetup(page: Page, opts: { name?: string; medication?: string; weight?: string; goal?: string; reminders?: boolean } = {}) {
+export async function signUpAndSetup(page: Page, opts: { name?: string; medication?: string; weight?: string; goal?: string; reminders?: boolean; stay?: boolean } = {}) {
   const address = email();
-  await page.goto("/");
+  if (!opts.stay) await page.goto("/"); // stay: the next person signs up without the app being restarted
   await UI.getStarted(page).click();
   await UI.nameField(page).fill(opts.name ?? "Maria");
   await UI.emailField(page).fill(address);
@@ -94,6 +94,15 @@ export async function dismissPaywall(page: Page) {
   await later.waitFor({ state: "visible", timeout: 400 }).catch(() => {}); // next update item 7: no paywall after setup any more
   if (await later.isVisible()) await later.click();
   await expect(page.locator("#sheet")).toBeHidden();
+}
+
+/** Usage stats start off (Dec 24). Tests about our counts turn them on the way a person does, and end on Today. */
+export async function statsOn(page: Page) {
+  await UI.tabMe(page).click(); await page.locator("#screen #ai").click();
+  await page.locator("#sheet label.toggle", { has: page.locator("#share") }).click();
+  await expect(page.locator("#share")).toBeChecked();
+  await page.locator("#sheet [data-close]").last().click(); await expect(page.locator("#sheet")).toBeHidden();
+  await UI.tabToday(page).click();
 }
 
 // Next update item 7: Pro opens after the first logged meal (never after setup). Tests about the paywall get there

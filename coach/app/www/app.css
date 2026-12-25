@@ -696,7 +696,7 @@ body:has(.fab-log.in) #toast{bottom:calc(var(--bar-bottom) - 6px + var(--tabbar)
 html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 
 /* ---------- 21. Warm minimal: the Golden hour palette (spec 13, Dec 13 2026) ----------
-   Alejandro: "all that green", "user friendly and welcoming and minimalistic". Research: warm accents on a calm
+   Owner: "all that green", "user friendly and welcoming and minimalistic". Research: warm accents on a calm
    neutral base read as approachable (UXmatters 2024; Emerald JRIM 2024 on warm vs cool app colours); Headspace's
    warm off-white canvas and warm charcoal text instead of pure white/black (Apple "Behind the Design: Headspace").
    Green is gone: progress is sunrise amber. Every text pair below passes WCAG AA (contrast table in spec 13). */
@@ -1056,12 +1056,12 @@ p.or span{flex:none}
 .sites-note{margin:var(--s2) 0 0}
 @media (prefers-reduced-motion:reduce){.sites .site{transition:none}}
 
-/* ===== 30. Today header spacing (6.8, Alejandro: "big gap between Today and Good afternoon") =====
+/* ===== 30. Today header spacing (6.8, owner: "big gap between Today and Good afternoon") =====
    The greeting sat 20px below the title's line box (about 40px of visible space). It now reads as
    one block with the title: 6px. */
 .sky .greet{margin-top:6px}
 
-/* ===== 31. Today header, greeting first (6.8, Alejandro: date, then greeting, then Today) =====
+/* ===== 31. Today header, greeting first (6.8, owner: date, then greeting, then Today) =====
    Markup (app.js, Today only; past days keep no greeting):
    <section class="sky">
      <div class="sun"></div>
@@ -1081,7 +1081,7 @@ p.or span{flex:none}
 html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 .sky .dayrow .date .pill{text-transform:none;letter-spacing:0}
 
-/* ===== 32. Today header, final (6.8 craft check + Alejandro: the small "Today" "looks pasted") =====
+/* ===== 32. Today header, final (6.8 craft check + owner: the small "Today" "looks pasted") =====
    "Today" joins the date eyebrow in app.js: <span class="date">Today · Monday, Dec 14</span>.
    With a greeting, the titlerow stays in the DOM for VoiceOver but is hidden; the big sun orb is the
    only sun. Past days (no greeting) keep the large title as before. */
@@ -1108,7 +1108,7 @@ html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 .sky .dayrow .date{white-space:normal;flex-wrap:wrap;min-width:0;row-gap:4px}
 .sky .dayrow .nav{flex:none}
 
-/* ===== 33. Today header horizon (6.8, Alejandro picked "Horizon" Dec 13) =====
+/* ===== 33. Today header horizon (6.8, owner picked "Horizon" Dec 13) =====
    The sun (or moon) sits on a soft two-layer horizon across the bottom of the band, echoing the
    icon. app.js adds, as the LAST child of section.sky (Today only, not on past days):
    <svg class="scape" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true">
@@ -1259,7 +1259,7 @@ body.launch main{animation:launch-in .22s ease-out both} @keyframes launch-in{fr
   body.launch main{animation:none}
 }
 
-/* ---------- 36. Polish from Alejandro's 6.11 notes (Dec 14) ----------
+/* ---------- 36. Polish from the owner's 6.11 notes (Dec 14) ----------
    Night header: the moon was 32 px, squeezed onto the hills beside the data line, and read as a flat cut-out;
    the stars were clipped to a sliver. Now: a 44 px crescent in its own space, a soft halo (on ::after,
    because the crescent mask also cuts box-shadow), stars around the moon only, a roomier band and a

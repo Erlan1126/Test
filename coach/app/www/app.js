@@ -319,19 +319,22 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ---------- product analytics: named steps only, sent to our own server (api/events). With "Share usage stats" on
-// (You, AI and privacy; default on) the server passes them on to PostHog; off, they stay on our server only. ----------
+// ---------- product analytics: named steps only, sent to our own server (api/events), which passes them on to PostHog.
+// Only after the person turned "Share usage stats" on (You, AI and privacy). It starts off: until then no step is
+// kept, so none can be sent later either (Apple 5.1.1(ii), Dec 24). ----------
 // No health values, meal names or text ever go in an event. anon_id is a random id made on this phone.
+const statsOn = () => state.prefs?.shareStats === true;
 const evq = [];
 let anonId = null;
 function track(name, props) {
-  if (DEMO) return;
+  if (DEMO || !statsOn()) return;
   evq.push(props ? { name, props } : { name });
   if (evq.length >= 10) flushEvents();
 }
 /** Every meal the server has saved counts once, however it was logged. Only the way it was logged is sent, never the food. */
 const mealLogged = (source) => track("meal_logged", { source: source || "quick" });
 async function flushEvents() {
+  if (!statsOn()) evq.length = 0;
   if (DEMO || !evq.length) return;
   try {
     if (!anonId) {
@@ -342,7 +345,7 @@ async function flushEvents() {
     await fetch(CFG.api + "/events", {
       method: "POST", keepalive: true,
       headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
-      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), share: state.prefs?.shareStats !== false, events }),
+      body: JSON.stringify({ anon_id: anonId, build: String(CFG.build || "web"), share: true, events }),
     });
   } catch { /* analytics never gets in the way */ }
 }
@@ -506,15 +509,14 @@ async function rcSetup() {
   try {
     if (!rcReady) {
       await P.Purchases.configure({ apiKey: CFG.rcKey, appUserID: state.me.id }); rcReady = true;
-      // Apple Ads attribution (Growth, 1.0.1): Apple's AdServices token, no tracking prompt and no device ID.
-      P.Purchases.enableAdServicesAttributionTokenCollection?.().catch?.(() => {});
     }
     else await P.Purchases.logIn({ appUserID: state.me.id });
   } catch (e) { console.warn("RevenueCat", e); }
 }
 // The "where did you hear" answer also goes to RevenueCat, where payers live, so cost per payer can be judged per channel.
+// Only while "Share usage stats" is on; otherwise the answer stays on this phone.
 async function rcSource(source) {
-  if (!source) return;
+  if (!source || !statsOn()) return;
   try {
     if (!rcReady) await rcSetup();
     if (!rcReady) return;
@@ -1360,7 +1362,7 @@ function forgetPerson() {
   for (const kept of [pendingLogs, pendingMeals, goneLogs, pendingGone, goneMeals, noteGone]) kept.clear();
   lastProtein = lastPct = lastRingDay = null; shownProtein = NaN; lastGoal = 0; lastRepeat = { key: null, total: 0, at: 0 }; feelNext = null;
   clearTimeout(proWait); proWait = proDue = null; redeemWatch = 0;
-  coachBusy = coachNote = false; authDraft.name = authDraft.email = "";
+  evq.length = 0; coachBusy = coachNote = false; authDraft.name = authDraft.email = "";
 }
 async function signOut(silent) {
   if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
@@ -1502,7 +1504,7 @@ function markNight() { const n = skyBand({ sun: todaySun() }).tod === "night"; d
 function render() {
   $("#tabs").hidden = false;
   markNight();
-  if (state.prefs) crashReports(state.prefs.shareStats !== false);
+  if (state.prefs) crashReports(statsOn());
   if (state.uid && state.prefs && !state.prefs.firstOpen) savePrefs({ firstOpen: Date.now() });
   fabShow();
   document.querySelectorAll("#tabs button").forEach((b) => { const on = b.dataset.tab === state.tab; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
@@ -4076,7 +4078,7 @@ function healthSheet() {
 function aiSheet() {
   const panel = openSheet(`<h1>AI and privacy</h1><div class="card">
       <label class="toggle"><span>Use AI for meal checks and Coach<small>Shares the data below with Anthropic. Turn it off and nothing more is sent.</small></span><input type="checkbox" id="aiok" ${aiAllowed() ? "checked" : ""}><i></i></label>
-      <label class="toggle"><span>Share usage stats<small>Which screens are used and crash reports, to fix and improve ${BRAND}. Never your meals, weight or health data.</small></span><input type="checkbox" id="share" ${state.prefs.shareStats !== false ? "checked" : ""}><i></i></label>
+      <label class="toggle"><span>Share usage stats<small>Which screens are used, where you heard about us and crash reports, to fix and improve ${BRAND}. Never your meals, weight or health data.</small></span><input type="checkbox" id="share" ${statsOn() ? "checked" : ""}><i></i></label>
       </div>${aiWhatList()}
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
@@ -4090,7 +4092,7 @@ function aiSheet() {
       return toast(ok ? "AI is on." : "AI is still off. Check your connection and try again.");
     }
     await savePrefs({ aiOk: false }); const sent = await syncConsent(false); toast(sent ? "AI is off. Nothing is sent to the AI." : `AI is off on this phone. ${BRAND} will tell the server when you're back online.`); };
-  panel.querySelector("#share").onchange = async (e) => { select(); await savePrefs({ shareStats: e.target.checked }); crashReports(e.target.checked); toast(e.target.checked ? "Thanks. Usage stats are on." : "Usage stats are off."); };
+  panel.querySelector("#share").onchange = async (e) => { select(); await savePrefs({ shareStats: e.target.checked }); if (!e.target.checked) evq.length = 0; crashReports(e.target.checked); toast(e.target.checked ? "Thanks. Usage stats are on." : "Usage stats are off."); };
   panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(); closeSheet(true); toast("Coach conversation cleared", "check"); });
 }
 function accountSheet() {
@@ -4159,12 +4161,12 @@ document.addEventListener("visibilitychange", async () => {
 
 // ---------- start ----------
 (async function start() {
-  track("app_open");
   state.prefs = { ...DEFAULT_PREFS };
   state.token = await store.get("token");
   if (!state.token) return welcome();
   const uid = await store.get("uid");
   if (uid) await useAccount(uid);
+  track("app_open"); // after the account's own answer about usage stats is known
   try { await sync(); await loadMe(); render(); if (!state.offline) scheduleReminders(); }
   catch (e) {
     if (!state.token) return; // a 401 already signed out and showed Welcome

@@ -1,7 +1,7 @@
 // Next update items 7 and 9 (approved Dec 16; Design sheet 06): setup ends on Today with no plan sheet and no
 // "where did you hear" question. After the first logged meal, Pro opens once with a preview of the person's own
 // week, and Today then asks the source question once (one optional tap, with an X), followed by the widget.
-import { test, expect, signUpAndSetup } from "./fixtures";
+import { test, expect, signUpAndSetup, statsOn } from "./fixtures";
 import { UI } from "./ui";
 import type { Page } from "@playwright/test";
 
@@ -20,7 +20,7 @@ const events = (page: Page) => {
 const calls = (page: Page, method: string) => page.evaluate((m) => (window as any).__qa.calls.filter((c: any) => c.method === m), method);
 const revisitToday = async (page: Page) => { await UI.tabProgress(page).click(); await UI.tabToday(page).click(); };
 
-test("setup asks no source question and ends on Today with no sheet; setup_done carries nothing", async ({ app: page }) => {
+test("setup asks no source question and ends on Today with no sheet; nothing is counted", async ({ app: page }) => {
   const ev = events(page);
   await page.goto("/");
   await UI.getStarted(page).click();
@@ -37,14 +37,14 @@ test("setup asks no source question and ends on Today with no sheet; setup_done 
   await expect(page.locator("#sheet"), "no plan sheet or paywall right after setup").toBeHidden();
   await expect(page.locator("#afterwin"), "no source card before the first meal").toHaveCount(0);
   await setVis(page, "hidden");
-  await expect.poll(() => ev.find((e) => e.name === "setup_done")).toBeTruthy();
-  expect(ev.find((e) => e.name === "setup_done").props).toBeUndefined();
-  expect(ev.filter((e) => e.name === "paywall_view")).toEqual([]);
+  await page.waitForTimeout(500);
+  expect(ev, "usage stats start off: no step of setup leaves the phone").toEqual([]);
 });
 
 test("the first logged meal opens Your week with Pro once, after the meal's own sheet, and never again", async ({ app: page }) => {
   const ev = events(page);
   await signUpAndSetup(page);
+  await statsOn(page);
   await UI.easyLog(page, /protein shake/i).click();
   const panel = sheet(page);
   await expect(panel.locator(".nu-week"), "Pro opens after the first meal").toBeVisible({ timeout: 15000 });
@@ -85,6 +85,7 @@ test("Pro waits until the meal's Undo is gone, and an Undo of the first meal mea
 test("after the first meal, Today asks where you heard about Goodserving once: a tap answers it, then the widget is offered", async ({ app: page }) => {
   const ev = events(page);
   await signUpAndSetup(page);
+  await statsOn(page);
   await UI.easyLog(page, /protein shake/i).click();
   await expect(page.locator("#sheet .nu-week")).toBeVisible({ timeout: 15000 });
   await page.locator("#sheet #pw-free").click();
@@ -126,4 +127,16 @@ test("the X closes the source card and then the widget card for good, with no ev
   await setVis(page, "hidden");
   await page.waitForTimeout(300);
   expect(ev.filter((e) => e.name === "source_picked")).toEqual([]);
+});
+
+test("with usage stats off, the \"where did you hear\" answer stays on the phone", async ({ app: page }) => {
+  const ev = events(page);
+  await signUpAndSetup(page);
+  await UI.easyLog(page, /protein shake/i).click();
+  await page.locator("#sheet #pw-free").click(); await revisitToday(page);
+  await page.locator('#afterwin[data-k="src"]').getByRole("button", { name: /a creator/i }).click();
+  await expect(UI.toast(page)).toContainText(/thanks/i);
+  await setVis(page, "hidden"); await page.waitForTimeout(400);
+  expect(ev).toEqual([]);
+  expect(await calls(page, "setAttributes")).toEqual([]); expect(await calls(page, "setMediaSource")).toEqual([]);
 });
