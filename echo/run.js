@@ -328,13 +328,13 @@ function runDraw(ctx, W, H) {
   // The swing: a soft light on the edge of the screen where the next lantern is, and the darkness creeping in.
   if (!R.attract && !R.over) {
     // A perfect release: one warm ring around the figure.
-    if (R.perfT > 0 && !calmFx) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); ctx.strokeStyle = `rgba(255,214,150,${0.8 * (1 - k) * (1 - k)})`; ctx.lineWidth = 2.2 * (1 - k) + 0.4; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.06 + k * 0.24), 0, 7); ctx.stroke(); }
+    if (R.perfT > 0 && !calmFx && !R.sea) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); ctx.strokeStyle = `rgba(255,214,150,${0.8 * (1 - k) * (1 - k)})`; ctx.lineWidth = 2.2 * (1 - k) + 0.4; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.06 + k * 0.24), 0, 7); ctx.stroke(); }
     if (R.od > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, "rgba(255,176,96,0)"); g.addColorStop(1, `rgba(255,176,96,${0.1 + (calmFx ? 0 : 0.03 * Math.sin(R.t * 5))})`); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = "source-over"; }
     if (R.scrDark != null && R.scrDark > -W * 0.6) { const k = Math.max(0, Math.min(1, (R.scrDark + W * 0.6) / (W * 0.8))), g = ctx.createLinearGradient(0, 0, W * (0.15 + 0.35 * k), 0); g.addColorStop(0, `rgba(4,9,22,${0.85 * k})`); g.addColorStop(1, "rgba(4,9,22,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     const a = R.cleared ? null : R.scrAim;
     if (a && (a[0] < 16 || a[0] > W - 16 || a[1] < 16 || a[1] > H - 16)) {
       const cx = Math.max(0, Math.min(W, a[0])), cy = Math.max(cx > 0 && cx < W ? 0 : 60, Math.min(H, a[1])), far = Math.hypot(a[0] - cx, a[1] - cy), side = cx <= 0 || cx >= W, k = Math.min(1, far / 26 + 0.25) * (calmFx ? 0.85 : 0.75 + 0.2 * Math.sin(R.t * 4));
-      ctx.save(); ctx.translate(cx, cy); ctx.scale(side ? 0.42 : 1, side ? 1 : 0.42); LOOK.shine(ctx, 0, 0, 120, a[2] ? "255,96,84" : "255,190,110", k); LOOK.shine(ctx, 0, 0, 52, a[2] ? "255,170,150" : "255,232,190", k); ctx.restore();
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(side ? 0.42 : 1, side ? 1 : 0.42); const was = LOOK.print(!!R.sea); LOOK.shine(ctx, 0, 0, 120, a[2] ? "255,96,84" : "255,190,110", k); LOOK.shine(ctx, 0, 0, 52, a[2] ? "255,170,150" : "255,232,190", k); LOOK.print(was); ctx.restore();
     }
   }
   // Where you are and who is waiting, as a run starts.

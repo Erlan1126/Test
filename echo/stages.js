@@ -425,7 +425,7 @@ const STAGE_NEW = {
   3: ["Let go on the way up", "When the dots turn gold, you fly furthest."], 4: ["Run the roofs", "Land, run, then jump off the end."],
   5: ["Sprung lanterns", "They throw you upward when you let go."], 6: ["Fly through the hoops", "Each one gives you a push."], 7: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 8: ["The street hurts now", "Stay up. Every touch dims your light."], 9: ["High, then low", "Every lantern changes height."],
   11: ["The lanterns sway here", "Time your grab."], 13: ["Mind the live wires", "They spark between the rooftops."], 15: ["Two things to find", "One draws sparks to you, the other takes a hit."],
-  16: ["These ones drift", "Wait for them to come to you."], 18: ["Night birds", "Swing over them, or under."], 22: ["The boat can’t see the rocks", "Swing low past each one and it lights."], 25: ["The wind is up", "It pushes you sideways."], 21: ["That’s the harbour below", "The water slows you down."], 31: ["Bright pads on the rooftops", "Land on one and it throws you high."],
+  16: ["These ones drift", "Wait for them to come to you."], 18: ["Night birds", "Swing over them, or under."], 22: ["Swing low. They can’t see the rocks.", ""], 25: ["The wind is up", "It pushes you sideways."], 21: ["That’s the harbour below", "The water slows you down."], 31: ["Bright pads on the rooftops", "Land on one and it throws you high."],
   41: ["Glowing treetops", "Grab one for a low, fast swing."], 51: ["Warm air between the towers", "It lifts you as you pass."] };
 
 // Star rewards: stars from stages unlock looks for free.

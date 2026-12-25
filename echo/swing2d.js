@@ -223,7 +223,7 @@ const SW2D = (() => {
       if (a.off && Math.sin(t * 40 + a.id) > 0.85) shine(ctx, x, y, 22 * LS, CREAM, 0.7); ctx.globalAlpha = 1;
     }
     // Which one you'd grab: it breathes a warm light; in the first stages a fine ring and a faint line point to it too.
-    if (best && aids < 1 && !R.attract && !R.cleared && !R.over) shine(ctx, X(best.x), Y(best.y), (2.5 + (calm ? 0 : 0.25 * Math.sin(t * 5))) * s, "255,206,136", 0.62 * (1 - aids));
+    if (best && aids < 1 && !R.attract && !R.cleared && !R.over) shine(ctx, X(best.x), Y(best.y), (2.5 + (calm ? 0 : 0.25 * Math.sin(t * 5))) * s, "255,206,136", 0.62 * (1 - aids) * clamp((W + 6 - X(best.x)) / 30));
     if (R.aim && !R.attract && !R.cleared && !R.over) {
       const a = R.aim, ax = X(a.x), ay = Y(a.y);
       if (!R.teth && aids > 0) { ctx.save(); ctx.globalAlpha = aids; ctx.strokeStyle = R.aimOk ? "rgba(255,243,222,.5)" : "rgba(190,206,222,.22)"; ctx.lineWidth = 1.2; ctx.setLineDash([2, 7]); ctx.lineDashOffset = calm ? 0 : -t * 26; const an = Math.atan2(ay - body, ax - hx), l = Math.hypot(ax - hx, ay - body); if (l > 60) { ctx.beginPath(); ctx.moveTo(hx + Math.cos(an) * 1.9 * s, body + Math.sin(an) * 1.9 * s); ctx.lineTo(ax - Math.cos(an) * 1.1 * s, ay - Math.sin(an) * 1.1 * s); ctx.stroke(); } ctx.setLineDash([]);
@@ -317,7 +317,7 @@ const SW2D = (() => {
     if (show) {
       // The light you carry grows with every spark you catch, and every hit takes some of it, and of your scarf.
       const share = R.stageLen ? clamp((R.motesGot || 0) / Math.max(1, R.motesTotal || 1)) : 0.5, pn = R.pNow ? 0.25 : 0, life = R.free || R.gentle || R.attract || R.cleared ? 1 : clamp((R.hearts || 0) / 3, 0, 1); lifeS += (life - lifeS) * ease(3); const dim = 0.45 + 0.55 * lifeS;
-      shine(ctx, lamp[0], lamp[1], (170 + 70 * share + 60 * pn) * du, "255,176,96", (0.4 + 0.16 * share + pn + hotk * 0.12) * gone * dim); shine(ctx, lamp[0], lamp[1], (64 + 26 * share) * du, HERO.look().glow || "255,220,160", (0.55 + pn) * gone * dim);
+      if (!R.sea) shine(ctx, lamp[0], lamp[1], (170 + 70 * share + 60 * pn) * du, "255,176,96", (0.4 + 0.16 * share + pn + hotk * 0.12) * gone * dim); shine(ctx, lamp[0], lamp[1], (64 + 26 * share) * (R.sea ? 1.35 : 1) * du, HERO.look().glow || "255,220,160", (0.55 + pn) * gone * dim);
       // The arc you have just flown.
       { const A = [], B = []; let far = null; const near = [X(R.px), Y(R.py + 0.5)];
         for (let i = 1; i < Math.min(hist.length - 1, 46); i++) { const a = hist[i], b = hist[i + 1], u = (t - a[2]) / 0.75; if (u > 1) break; const x = X(a[0]), y = Y(a[1] - 1.4), dx = X(b[0]) - x, dy = Y(b[1] - 1.4) - y, l = Math.hypot(dx, dy); if (l < 0.01) continue; const w = 1.7 * (1 - u) ** 1.2 * Math.min(1, i / 5) * du * (1 + hotk); A.push([x - dy / l * w, y + dx / l * w]); B.push([x + dy / l * w, y - dx / l * w]); far = [x, y]; }
@@ -363,10 +363,10 @@ const SW2D = (() => {
     // ---------- Air: embers in the Markets, fireflies in the Park, fog on the Harbour ----------
     if ((typeof pace === "undefined" || pace.d2 > 1.3) && !calm) { const v0 = cam.x - halfW;
       if (dist === 1 || dist === 4) for (let i = 0; i < 14; i++) { const r = seeded(i * 31 + 7), wx = v0 + ((r() * 120 - cam.x * 0.4 + i * 9) % (W / s + 8) + W / s + 8) % (W / s + 8), up = dist === 1 ? ((t * 1.6 + r() * 34) % 34) : 4 + r() * 24 + Math.sin(t * 0.8 + i), a = dist === 1 ? 0.6 * Math.sin(up / 34 * Math.PI) : Math.max(0, Math.sin(t * (1.1 + r()) + i * 1.7)) * 0.8, x = X(wx + Math.sin(t * 0.8 + i) * 0.8), y = Y(up); if (a < 0.06) continue; shine(ctx, x, y, 8, dist === 1 ? "255,170,90" : "226,240,160", a); ctx.fillStyle = `rgba(255,240,206,${a})`; ctx.fillRect(x - 0.8, y - 0.8, 1.6, 1.6); }
-      else if (dist === 2 && Y(0) < H + 4 * s) for (let i = 0; i < 2; i++) { const w = W * (1 + i * 0.3), x = ((t * (9 + i * 6) + i * W) % (W * 2)) - W; ctx.globalAlpha = 0.3; ctx.drawImage(glow("170,196,214"), x, Y(0) - 3 * s, w, 5 * s); ctx.globalAlpha = 1; } }
+      else if (dist === 2 && !R.sea && Y(0) < H + 4 * s) for (let i = 0; i < 2; i++) { const w = W * (1 + i * 0.3), x = ((t * (9 + i * 6) + i * W) % (W * 2)) - W; ctx.globalAlpha = 0.3; ctx.drawImage(glow("170,196,214"), x, Y(0) - 3 * s, w, 5 * s); ctx.globalAlpha = 1; } }
     if (P.rain && !calm) { ctx.strokeStyle = "rgba(206,224,238,.26)"; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < 56; i++) { const r = seeded(i * 31), x = (r() * W * 1.2 + t * 40) % (W * 1.2), y = (r() * H + t * (560 + r() * 160)) % (H + 20) - 20; ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 15); } ctx.stroke(); }
     // Festival lanterns rise when there is something to celebrate.
-    for (const f of R.fireworks) { const r = seeded(Math.floor(f.seed * 1e6)); const hm = R.homeAt != null, set = R.fireworks.indexOf(f) % 2; for (let i = 0; i < (hm ? 6 : 9); i++) { const q = r(), side = i % 2, x = hm ? W * (side ? 0.8 + q * 0.13 : 0.07 + q * 0.13) + Math.sin(f.t * 0.9 + i) * 5 : W * q + Math.sin(f.t * 0.9 + i) * 10, y = hm ? H * (0.8 + 0.2 * (i >> 1) + 0.1 * set + 0.05 * side) - f.t * (150 + r() * 10) : H * (0.75 + r() * 0.4) - f.t * (110 + r() * 80), a = clamp(f.t * 2) * clamp((2.6 - f.t) * 1.4); if (a <= 0) continue; ctx.globalAlpha = a; L.lantern(ctx, x, y, LS * (0.7 + r() * 0.5), 1, "drift"); ctx.globalAlpha = 1; } }
+    if (!R.sea) for (const f of R.fireworks) { const r = seeded(Math.floor(f.seed * 1e6)); const hm = R.homeAt != null, set = R.fireworks.indexOf(f) % 2; for (let i = 0; i < (hm ? 6 : 9); i++) { const q = r(), side = i % 2, x = hm ? W * (side ? 0.8 + q * 0.13 : 0.07 + q * 0.13) + Math.sin(f.t * 0.9 + i) * 5 : W * q + Math.sin(f.t * 0.9 + i) * 10, y = hm ? H * (0.8 + 0.2 * (i >> 1) + 0.1 * set + 0.05 * side) - f.t * (150 + r() * 10) : H * (0.75 + r() * 0.4) - f.t * (110 + r() * 80), a = clamp(f.t * 2) * clamp((2.6 - f.t) * 1.4); if (a <= 0) continue; ctx.globalAlpha = a; L.lantern(ctx, x, y, LS * (0.7 + r() * 0.5), 1, "drift"); ctx.globalAlpha = 1; } }
     // The street is close and nothing is in reach: a warm red breath from below.
     if (R.danger > 0.01 && !R.attract) { ctx.fillStyle = L.lg(ctx, 0, H, 0, H * 0.74, [[0, `rgba(226,92,74,${0.42 * R.danger})`], [1, "rgba(226,92,74,0)"]]); ctx.fillRect(0, H * 0.74, W, H * 0.26); }
     // On the line, the lantern after this one: run.js lights the edge of the screen at its height.
@@ -375,9 +375,9 @@ const SW2D = (() => {
     if (show && !R.free && !R.gentle && !R.attract && !R.cleared && !R.over) {
       if (R.pipN !== R.hearts) { R.pipWas = R.pipN; R.pipN = R.hearts; R.pipT = t; R.pipMax = Math.max(R.pipMax || 3, R.hearts); if (R.hard) R.pipMax = 1; }
       const age = t - R.pipT, last = R.hearts === 1 && R.pipMax > 1, a = rolling ? 0 : last ? Math.max(0.8, clamp(3 - age)) : clamp(3 - age), n = R.pipMax, rad = 27 * du, z = Math.max(3.2, 3.6 * du);
-      if (a > 0.01) { ctx.save(); ctx.lineCap = "round"; ctx.globalAlpha = a * 0.22; ctx.strokeStyle = "#FFE3A6"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(lamp[0], lamp[1], rad, 0, 7); ctx.stroke();
+      if (a > 0.01) { ctx.save(); ctx.lineCap = "round"; if (!R.sea) { ctx.globalAlpha = a * 0.22; ctx.strokeStyle = "#FFE3A6"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(lamp[0], lamp[1], rad, 0, 7); ctx.stroke(); }
         for (let i = 0; i < n; i++) { const an = Math.PI * 2 * i / n + Math.PI / 2 + (calm ? 0 : t * 0.7), x = lamp[0] + Math.cos(an) * rad, y = lamp[1] + Math.sin(an) * rad, on = i < R.hearts, lost = !on && i < (R.pipWas || 0), k = clamp(age / 0.6); ctx.globalAlpha = a;
-          if (on) { shine(ctx, x, y, z * 2.6, "255,196,110", 0.45); ctx.fillStyle = "#FFF3D2"; ctx.beginPath(); ctx.arc(x, y, z, 0, 7); ctx.fill(); } else { ctx.fillStyle = "#0b1730"; ctx.beginPath(); ctx.arc(x, y, z * 0.8, 0, 7); ctx.fill(); ctx.strokeStyle = "rgba(222,232,246,.7)"; ctx.lineWidth = 1.1; ctx.stroke(); }
+          if (on) { if (!R.sea) shine(ctx, x, y, z * 2.6, "255,196,110", 0.45); ctx.fillStyle = "#FFF3D2"; ctx.beginPath(); ctx.arc(x, y, z, 0, 7); ctx.fill(); } else { ctx.fillStyle = "#0b1730"; ctx.beginPath(); ctx.arc(x, y, z * 0.8, 0, 7); ctx.fill(); ctx.strokeStyle = "rgba(222,232,246,.7)"; ctx.lineWidth = 1.1; ctx.stroke(); }
           if (lost && k < 1) { const f = k * 26 * du; shine(ctx, x + Math.cos(an) * f, y + Math.sin(an) * f + k * k * 30 * du, z * 4 * (1 - k * 0.5), "255,176,96", 1 - k); } }
         ctx.restore(); }
     }
@@ -387,5 +387,7 @@ const SW2D = (() => {
     { const a = R.teth ? after : R.aim; R.scrAim = a && !R.fell && !(R.fadeIn > 0.4) ? [X(a.x), Y(a.y), a.hall] : null; } R.scrDark = dx;
     return () => [hx, Y(R.py + 2.6)];
   }
-  return { draw, warm, get pxU() { return 1; } };
+  // The Harbour is printed; the other places keep their old look for now.
+  const drawOn = (...a) => { const was = LOOK.print(!!run.sea); try { return draw(...a); } finally { LOOK.print(was); } };
+  return { draw: drawOn, warm, get pxU() { return 1; } };
 })();

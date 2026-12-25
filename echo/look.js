@@ -7,7 +7,9 @@
 const LOOK = (() => {
   const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
   const canvas = (w, h, q = 1) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w * q)); c.height = Math.max(1, Math.ceil(h * q)); const x = c.getContext("2d"); x.scale(q, q); return [c, x]; };
-  const lg = (x, x0, y0, x1, y1, st) => { const g = x.createLinearGradient(x0, y0, x1, y1); for (const [p, c] of st) g.addColorStop(p, c); return g; };
+  // The printed look: every blend becomes flat tones with one hard edge between them, every glow a cut, uneven ring.
+  let printing = false; const print = on => { const was = printing; printing = !!on; return was; };
+  const lg = (x, x0, y0, x1, y1, st) => { const g = x.createLinearGradient(x0, y0, x1, y1); if (printing) st.forEach(([p, c], i) => { const n = st[i + 1]; if (!i) g.addColorStop(0, c); if (!n) return g.addColorStop(1, c); const m = (p + n[0]) / 2; g.addColorStop(Math.max(0, m - 0.012), c); g.addColorStop(Math.min(1, m + 0.012), n[1]); }); else for (const [p, c] of st) g.addColorStop(p, c); return g; };
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   // Each district leans the same two palettes a little its own way.
   const TINT = [null, ["#8c2f3c", "#3a3f78"], ["#b8674a", "#1f6a80"], ["#8a2f78", "#3d3a8c"], ["#a8743c", "#2a6a66"], ["#7a4a8c", "#2f3f7a"]];
@@ -22,7 +24,10 @@ const LOOK = (() => {
     x.fillStyle = gr; x.fillRect(0, 0, 128, 128); glows.set(key, g); return g;
   }
   // Light is added with "screen", so it warms the picture and never burns to white.
-  function shine(x, cx, cy, r, col, a) { if (a <= 0.004) return; const o = x.globalCompositeOperation, ga = x.globalAlpha; x.globalCompositeOperation = "screen"; x.globalAlpha = Math.min(1, a) * ga; x.drawImage(glow(col), cx - r, cy - r, r * 2, r * 2); x.globalAlpha = ga; x.globalCompositeOperation = o; }
+  const RING = [1, 0.9, 1.06, 0.94, 1.03, 0.88, 1.05, 0.97, 0.91, 1.04, 0.93];
+  function shine(x, cx, cy, r, col, a) { if (a <= 0.004) return;
+    if (printing) { const ga = x.globalAlpha; x.globalAlpha = Math.min(1, a) * 0.26 * ga; x.fillStyle = `rgb(${col})`; x.beginPath(); RING.forEach((k, i) => { const an = i / RING.length * Math.PI * 2 + 0.3; x.lineTo(cx + Math.cos(an) * r * 0.36 * k, cy + Math.sin(an) * r * 0.36 * k); }); x.fill(); x.globalAlpha = ga; a *= 0.3; r *= 0.62; }
+    const o = x.globalCompositeOperation, ga = x.globalAlpha; x.globalCompositeOperation = "screen"; x.globalAlpha = Math.min(1, a) * ga; x.drawImage(glow(col), cx - r, cy - r, r * 2, r * 2); x.globalAlpha = ga; x.globalCompositeOperation = o; }
   let noise = null;
   function grain(x, w, h, a = 0.09, op = "overlay") {
     if (!noise) { noise = document.createElement("canvas"); noise.width = noise.height = 256; const g = noise.getContext("2d"), d = g.createImageData(256, 256), r = seeded(9); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = r() * 255; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); }
@@ -183,7 +188,7 @@ const LOOK = (() => {
   };
   const LB = [-14, -4, 28, 36], lanterns = new Map();
   function lanternImg(shape, lit, mark) {
-    const key = shape + lit + mark; let c = lanterns.get(key); if (c) return c; let x; [c, x] = canvas(LB[2], LB[3], 4.5); x.translate(-LB[0], -LB[1]); const ink = lit ? "#3a2030" : "#0b1c36";
+    const key = shape + lit + mark + (printing ? "p" : ""); let c = lanterns.get(key); if (c) return c; let x; [c, x] = canvas(LB[2], LB[3], 4.5); x.translate(-LB[0], -LB[1]); const ink = lit ? "#3a2030" : "#0b1c36";
     x.fillStyle = ink; if (shape === "paper" || shape === "round") { x.fillRect(-0.6, 0, 1.2, 4.6); x.fillRect(-3.4, 3.6, 6.8, 2); } if (shape === "gold") x.fillRect(-0.6, -1, 1.2, 4);
     x.beginPath(); SHAPE[shape](x); x.fillStyle = lit ? lg(x, 0, 4, 0, 20, shape === "gold" ? [[0, "#ffdf8c"], [0.5, "#fff0c4"], [1, "#ffb648"]] : [[0, "#ffe9bf"], [0.5, "#fff3d8"], [1, "#ffc777"]]) : shape === "gold" ? "rgba(214,190,140,.42)" : "rgba(170,206,228,.42)"; x.fill();
     if (mark === "torn") { x.save(); x.beginPath(); SHAPE[shape](x); x.clip(); x.strokeStyle = lit ? "rgba(120,50,40,.85)" : "rgba(8,18,38,.9)"; x.lineWidth = 1.5; x.beginPath(); x.moveTo(-8, 9); x.lineTo(-2, 11.4); x.lineTo(-3.4, 14); x.lineTo(2.4, 13); x.moveTo(8, 8); x.lineTo(3.4, 10); x.lineTo(5, 12.6); x.stroke(); x.restore(); }
@@ -200,5 +205,5 @@ const LOOK = (() => {
   function wire(x, a, b, sag, col, w = 1) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag * 2, b[0], b[1]); x.stroke(); }
   const onWire = (a, b, sag, t) => { const u = 1 - t; return [u * u * a[0] + u * t * (a[0] + b[0]) + t * t * b[0], u * u * a[1] + 2 * u * t * ((a[1] + b[1]) / 2 + sag * 2) + t * t * b[1]]; };
   const font = (px, wt = 400) => `${wt} ${px}px Jost, system-ui, sans-serif`;
-  return { sign, mix, clamp, ease, canvas, lg, rgb, tint, glow, shine, grain, LAYERS, NEAR, REF, BELOW, strip, sky, still, skyLife, drawLife, windows, tank, mast, limb, melt, box, at, scarf, lantern, wire, onWire, font };
+  return { print, get printing() { return printing; }, sign, mix, clamp, ease, canvas, lg, rgb, tint, glow, shine, grain, LAYERS, NEAR, REF, BELOW, strip, sky, still, skyLife, drawLife, windows, tank, mast, limb, melt, box, at, scarf, lantern, wire, onWire, font };
 })();
