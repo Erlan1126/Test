@@ -33,15 +33,17 @@ const HARBOUR = (() => {
   function sail(R, dt) {
     const A = R.sea, b = A.boat; b.bump += dt; for (const k of A.rocks) if (k.lit != null) k.lit += dt;
     if (R.cleared) { const to = R.stageLen + HOME.X - 4; b.vx = Math.max(0, Math.min(15, (to - b.x) * 0.9)); b.x += b.vx * dt; b.yaw = (b.yaw || 0) + ((0.72 - b.q) * -120 - (b.yaw || 0)) * Math.min(1, dt * 2); b.q += (0.72 - b.q) * Math.min(1, dt * 0.8); return; }
-    const want = R.px - 8 + 1.6 * Math.sin(R.t * 0.5), v = Math.max(0, Math.min(30, (want - b.x) * 2.2 + Math.max(0, R.vx) * 0.8)); b.vx += (v - b.vx) * Math.min(1, dt * (b.bump < 0.9 ? 1.2 : 2.6)); b.x += b.vx * dt;
+    const want = R.px - 8 + 1.6 * Math.sin(R.t * 0.5), v = Math.max(0, Math.min(30, (want - b.x) * 2.2 + Math.max(0, R.vx) * 0.8)); b.vx += (v - b.vx) * Math.min(1, dt * (b.bump < 0.5 ? 1.2 : 3)); b.x += b.vx * dt;
     let lane = LANE + 0.045 * Math.sin(R.t * 0.9), late = 0; b.fear = 0;
     for (const k of A.rocks) { const d = k.x - b.x; if (k.lit != null && d < 23 && d > -10) { lane = k.q + k.side * 0.15; late = 1; } else if (k.hit == null && d < 60 && d > 0) { lane = k.q; if (k.lit == null) b.fear = Math.max(b.fear, clamp((44 - d) / 22)); } if (k.lit == null && k.hit == null && d < LONG + k.w * 0.5 && d > -2) hit(R, k); if (k.hit != null && d > -9 && d < 14) lane = LANE + 0.12; }
     b.yaw = (b.yaw || 0) + (clamp((b.q - lane) * 300 + 2.5 * Math.sin(R.t * 0.6), -24, 24) - (b.yaw || 0)) * Math.min(1, dt * (late ? 5 : 2.6));
-    b.lane += (lane - b.lane) * Math.min(1, dt * (late ? 4.6 : 2.6)); b.q += (b.lane - b.q) * Math.min(1, dt * (late ? 4.6 : 2.6)); b.list += (Math.min(0.12, b.hits * 0.05) - b.list) * Math.min(1, dt * 1.6);
+    // a hit throws the boat round the near side of the rock, never through it
+    if (b.bump < 1.3 && b.hitQ) { lane = b.hitQ + 0.13; late = 2; }
+    b.lane += (lane - b.lane) * Math.min(1, dt * (late === 2 ? 11 : late ? 4.6 : 2.6)); b.q += (b.lane - b.q) * Math.min(1, dt * (late === 2 ? 11 : late ? 4.6 : 2.6)); b.list += (Math.min(0.12, b.hits * 0.05) - b.list) * Math.min(1, dt * 1.6);
   }
   const BOAT_WHY = "The boat couldn't see the rocks";
   function hit(R, k) {
-    const b = R.sea.boat; k.hit = R.t; b.hits++; b.bump = 0; b.vx *= 0.25; R.sea.spray = { x: k.x - k.w * 0.5, q: k.q, t: R.t }; R.shake = Math.max(R.shake || 0, 0.3);
+    const b = R.sea.boat; k.hit = R.t; b.hits++; b.bump = 0; b.hitQ = k.q; b.vx *= 0.5; R.hitstop = Math.max(R.hitstop || 0, 0.09); R.sea.spray = { x: k.x - k.w * 0.5, q: k.q, t: R.t }; R.shake = Math.max(R.shake || 0, 0.6);
     if (R.attract) return; sfx.bump(); buzz([20, 40, 20]);
     if (b.hits >= HITS && fallEnds(R)) { swingFall(R, BOAT_WHY); return; }
     runMsg(b.hits === 1 ? "The boat hit a rock" : "One more and it can't go on", "Swing low to light the rocks.", 2, true);
@@ -174,11 +176,15 @@ const HARBOUR = (() => {
     WATER.draw(ctx, W, H, { y: hz, E, s, cam: cam.x, t: T, storm, warm: home * 0.35, moon: W * 0.235, lamps, rocks, boat: [b.x, zq(b.q) - 0.6, LONG * 0.92, clamp(b.vx / 13)], hulls });
 
     // ---- What floats: far things first.
-    const list = vis.map(k => ({ q: k.q, f: () => rockDraw(ctx, k, px(k.x, k.q), py(k.q), s * k.q, t, calm, low, beamX) })); list.push({ q: b.q, f: () => { const k = s * b.q * LONG * 2 / 176, soon = vis.some(r => r.lit != null && r.lit < 1.6 && r.x > b.x), lit1 = low * clamp(1 - Math.abs(beamX - b.x) / 13), jolt = b.bump < 1 ? Math.sin(b.bump * 22) * (1 - b.bump) * 0.12 : 0;
+    const list = vis.map(k => ({ q: k.q, f: () => rockDraw(ctx, k, px(k.x, k.q), py(k.q), s * k.q, t, calm, low, beamX) })); list.push({ q: b.q, f: () => { const k = s * b.q * LONG * 2 / 176, soon = vis.some(r => r.lit != null && r.lit < 1.6 && r.x > b.x), lit1 = low * clamp(1 - Math.abs(beamX - b.x) / 13), jolt = b.bump < 1 ? Math.sin(b.bump * 22) * (1 - b.bump) * 0.24 : 0;
       boat(ctx, px(b.x, b.q), py(b.q) - by.h * s * b.q - 1 * k, k, clamp(-by.s * 0.8, -0.1, 0.1) - 0.02 - clamp(b.vx / 30) * 0.05 + (b.yaw || 0) * 0.005 + b.list + jolt, t, { yaw: b.yaw || 0, warm: Math.max(lit1 * 0.8, home * 0.7, vis.reduce((m, r) => r.lit == null ? m : Math.max(m, 0.5 * clamp(1 - Math.abs(r.x - b.x) / 11)), 0)), home: home > 0.3, point: soon || b.fear > 0.45 ? 1 : 0, fear: b.fear || 0, flinch: b.bump < 0.7 ? 1 - b.bump : 0 }); bow(ctx, px(b.x + LONG * 0.86, b.q), py(b.q) - by.h * s * b.q, s * b.q, b.vx, t, calm); } });
     for (let i = Math.floor((cam.x - 40) / 37); i < (cam.x + 60) / 37; i++) { const r = rnd(i * 7 + 900), k = r(), q = 0.3 + 0.12 * r(), wx = i * 37 + r() * 18; if (k < (wx < R.stageLen * 0.33 ? 0.12 : 0.5) && wx < R.stageLen) list.push({ q, f: () => dinghy(ctx, px(wx, q), py(q) - swell(wx, q).h * s * q, s * q, swell(wx, q).s, t, i) }); else if (k > 0.74 && wx < R.stageLen - 6) { const q2 = 0.86; list.push({ q: q2, f: () => buoy(ctx, px(wx, q2), py(q2) - swell(wx, q2).h * s * q2, s * q2, swell(wx, q2).s, t, Math.abs(i)) }); } }
     list.sort((a, c) => a.q - c.q).forEach(o => o.f());
-    if (A.spray) { const u = t - A.spray.t; if (u < 1.1) { const x0 = px(A.spray.x, A.spray.q), y0 = py(A.spray.q), z = s * A.spray.q, r = rnd(Math.floor(A.spray.t * 10)); for (let i = 0; i < 26; i++) { const a = -Math.PI * (0.12 + 0.76 * r()), v = 5 + r() * 7, xx = x0 + Math.cos(a) * v * u * z * 0.8, yy = y0 + (Math.sin(a) * v * u + 7 * u * u) * z; if (yy < y0 + 4) O(ctx, xx, yy, (0.12 + 0.2 * r()) * z * (1 - u * 0.6), `rgba(230,240,238,${0.9 * (1 - u / 1.1)})`); } } }
+    // a hit: a wall of white water over the bow, and broken planks that fly and then float
+    if (A.spray) { const u = t - A.spray.t; if (u < 2.4) { const x0 = px(A.spray.x, A.spray.q), y0 = py(A.spray.q), z = s * A.spray.q, r = rnd(Math.floor(A.spray.t * 10));
+      if (u < 1.2) { const g = Math.min(1, u / 0.16), f = 1 - u / 1.2; for (let i = 0; i < 16; i++) { const a = (i / 15 - 0.5) * 2, h = (7.6 - 3.8 * a * a) * (0.7 + 0.5 * r()) * g * (1 - u * u * 0.6), X = x0 + a * 3.2 * z * (0.7 + u * 0.7); LOOK.shine(ctx, X, y0 - h * 0.45 * z, (1 + h * 0.42) * z, "226,240,240", 0.34 * f); }
+        for (let i = 0; i < 64; i++) { const a = -Math.PI * (0.1 + 0.8 * r()), v = 8 + r() * 13, xx = x0 + Math.cos(a) * v * u * z * 0.75, yy = y0 + (Math.sin(a) * v * u + 8 * u * u) * z; if (yy < y0 + 4) O(ctx, xx, yy, (0.1 + 0.26 * r()) * z * (1 - u * 0.6), `rgba(234,244,242,${0.95 * f})`); } }
+      for (let i = 0; i < 5; i++) { const a = -Math.PI * (0.22 + 0.5 * r()), v = 7 + r() * 5, T = 2 * -Math.sin(a) * v / 18, w = Math.min(u, T), xx = x0 + Math.cos(a) * v * w * z * 0.8, yy = y0 + (Math.sin(a) * v * w + 9 * w * w) * z; ctx.save(); ctx.globalAlpha = Math.min(1, (2.4 - u) * 2); ctx.translate(xx, yy); ctx.rotate(u < T ? i + u * 9 : 0.1 * Math.sin(t * 3 + i)); ctx.fillStyle = i % 2 ? "#b8643f" : "#2c7a74"; ctx.fillRect(-0.55 * z, -0.1 * z, 1.1 * z, 0.2 * z); ctx.restore(); } } }
 
     // ---- Fog over the water, and her light opens it.
     const fog = smooth((go - 0.36) / 0.06) * (1 - smooth((go - 0.62) / 0.06)) * 0.85 + 0.28; fogDraw(ctx, W, H, hz, E, cam.x * s * 0.5, T, fog * (1 - home * 0.8), [[px(beamX, beamQ), py(beamQ) - 20, 60 + 110 * low], [px(b.x, b.q), py(b.q) - 40, 78], ...vis.filter(k => k.lit != null).map(k => [px(k.x, k.q), py(k.q) - 16, 70])]);
