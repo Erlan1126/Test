@@ -1,0 +1,25 @@
+name: Sately app tests on a Mac
+# The paid iPhone build runs "npm ci && npm test" on its Mac before it signs. Those tests otherwise only run on Linux,
+# so a test that needs Linux would stop a paid build. This runs the same step on a free Mac (L102).
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-f6lwmj, claude/goodserving-big-update]
+    paths: [coach/app/tests/**, coach/app/scripts/**, .github/workflows/sately-mac-unit-tests.yml]
+permissions:
+  contents: read
+jobs:
+  mac-tests:
+    name: Sately app tests on a Mac
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The same install and test step as the paid iPhone build
+        working-directory: coach/app
+        run: |
+          sw_vers; /usr/bin/python3 --version
+          npm ci --no-audit --no-fund
+          npm test
