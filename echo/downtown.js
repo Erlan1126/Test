@@ -64,7 +64,7 @@ const DOWNTOWN = (() => {
     if (!h.home) roofThings(x, h, lit, T, r);
     B4(x, -0.15, T - 0.28, w + 0.3, 0.46, FR); B4(x, 0, T + 0.18, w, 0.14, "rgba(40,10,40,.35)");
     // Windows, floor by floor; in the evening most people are out, and more come on when she lights the lantern outside.
-    const n = Math.max(2, Math.floor((w - 0.9) / 2.15)), step = (w - 0.9) / n, floors = Math.max(1, Math.floor((h.h - 6.6) / 3.3)), pitch = (h.h - 5.4) / (floors + 0.12), ww = 1.2, wh = 1.85; h.wins = [];
+    const n = Math.max(2, Math.floor((w - 0.9) / 2.15)), step = (w - 0.9) / n, floors = Math.max(1, Math.floor((h.h - 6.2) / 3.3)), pitch = (h.h - 5.4) / (floors + 0.12), ww = 1.2, wh = 1.85; h.wins = [];
     for (let j = 0; j < floors; j++) for (let i = 0; i < n; i++) { const X = 0.45 + step * i + (step - ww) / 2, Y = T + 1.2 + j * pitch, u = r(), q = Math.floor(r() * 5), on = u < (lit ? 0.8 : 0.24); if (h.home && X + ww > 6 && X < 12 && Y < T + 9) continue; if (h.home) { win(x, X, Y, ww, wh, { lit: on ? 1 : 0, q, frame: FR, glass: GLASS }); continue; }
       const who = lit && u > 0.62 && u < 0.7, wave = r() < 0.5; win(x, X, Y, ww, wh, { lit: on ? (r() < 0.3 ? 2 : 1) : 0, q, frame: FR, glass: GLASS, open: who, inside: who ? (x, a, b, w0, h0) => person(x, a + 0.55, b + h0 + 1.1, 2.3, { coat: ["#5f7a92", "#8f5a7a", "#5f9a92"][i % 3], hair: j % 2 ? "#d9cbd4" : "#2a1d2c", skin: (i + j) % 4, bust: 1, happy: 1, pose: wave ? "wave" : "hold" }) : null }); }
     if (h.esc) { const a = w - 0.45 - step * 2 + 0.1, z = w - 0.3, L = z - a; for (let j = 0; j < floors; j++) { const y = T + 1.2 + j * pitch + wh + 0.25; B4(x, a, y, L, 0.13, IR); B4(x, a, y - 0.95, L, 0.08, IR); const m = Math.round(L / 0.3); for (let i = 0; i <= m; i++) B4(x, a + i * (L - 0.045) / m, y - 0.95, 0.045, 0.95, IR); if (j === floors - 1) continue; const s0 = j % 2 ? a + 0.25 : z - 0.85, s1 = j % 2 ? z - 1.05 : a + 0.45; for (const d of [0, 0.5]) S(x, [[s0 + d, y + 0.1], [s1 + d, y + pitch]], 0.08, IR); for (let i = 1; i < 9; i++) B4(x, mix(s0, s1, i / 9), y + 0.1 + (pitch - 0.1) * i / 9, 0.5, 0.05, IR); }
@@ -85,7 +85,7 @@ const DOWNTOWN = (() => {
     else if (h.shop === "Laundry") for (let i = 0; i < gw / 1.15; i++) { B(x, 0.65 + i * 1.15, -2.2, 1, 1.3, 0.08, "#efe3d2"); O(x, 1.15 + i * 1.15, -1.5, 0.34, "#7aa6b4"); O(x, 1.2 + i * 1.15, -1.4, 0.2, ["#e07a55", "#fff0d6", "#5f7a92"][i % 3]); }
     x.globalAlpha = 1; if (lit && r() < 0.75) person(x, 0.5 + gw * (0.3 + 0.4 * r()), -0.05, 2.05, { flip: r() < 0.5, coat: ["#8f5a7a", "#3f5f78", "#5f7a4e"][h.seed % 3], style: ["bun", "curly", "short"][h.seed % 3], pose: "hold", skin: h.seed % 4, bust: 1 }); x.restore();
     B4(x, 0, -1.05, 0.5 + gw, 1.05, ["#74394c", "#5d3f58", "#6d3646", "#4b4664", "#7d4a48"][h.c]); B4(x, 0.5 + gw / 2 - 0.045, -3.75, 0.09, 2.7, IR); B4(x, w - dw - 0.5, -1.2, dw, 0.08, IR); B4(x, w - 0.75, -1.9, 0.08, 0.35, "#ffe3b0");
-    const L = Math.min(w - 0.8, 0.9 + h.shop.length * 0.33); B(x, 0.45, -4.9, L, 0.85, 0.12, sign); words(x, h.shop, 0.45 + L / 2, -4.46, 0.56, lit ? "#ffe3b0" : "#b9a08e");
+    if (!h.awn) { const L = Math.min(w - 0.8, 0.9 + h.shop.length * 0.33); B(x, 0.45, -4.9, L, 0.85, 0.12, sign); words(x, h.shop, 0.45 + L / 2, -4.46, 0.56, lit ? "#ffe3b0" : "#b9a08e"); }   // under an awning the window says it
   }
   function roofThings(x, h, lit, T, r) {
     const y = T - 0.26, w = h.w;

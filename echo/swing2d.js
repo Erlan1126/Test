@@ -131,6 +131,7 @@ const SW2D = (() => {
     // In a fall the camera stays with the city, and she drops out of the picture.
     if (!R.fell) { cam.x += (tx - cam.x) * ease(4); cam.y += (ty - cam.y) * ease(2.6); }
     if (R.sea && R.cleared) cam.x = Math.max(cam.x, R.px - halfW * 0.66);   // she never leaves the picture on the way to the lamp
+    else if (R.cleared && !R.fell) { cam.x = Math.max(R.px - halfW * 0.72, Math.min(R.px + halfW * 0.72, cam.x)); cam.y = Math.max(R.py - halfH * 0.74, Math.min(R.py + halfH * 0.6, cam.y)); }
     if (!R.cleared && !R.fell) { cam.x = Math.max(R.px + halfW * mix(0.1, -0.42, sweep), Math.min(R.px + halfW * 0.68, cam.x)); cam.y = Math.max(R.py - halfH * (R.streets ? 0.84 : 0.5), Math.min(R.py + halfH * 0.55, cam.y)); }
     const sh = R.shake > 0 && !calm ? R.shake * 6 : 0, ox = W / 2 + (Math.random() - 0.5) * sh, oy = H / 2 + (Math.random() - 0.5) * sh + (calm ? 0 : (R.kick || 0) * 8);
     const X = x => ox + (x - cam.x) * s, Y = y => oy - (y - cam.y) * s, du = s / DU, LS = s * 0.05;
