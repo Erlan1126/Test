@@ -7,7 +7,7 @@ window.APP_CONFIG = {
   sentryDsn: "https://e11c192f32cc2c522a8dbd7ba1f3d624@o4512614306807808.ingest.us.sentry.io/4512614316572672",
   api: "https://sately.vercel.app/api",
   rcKey: "appl_ynHDTeonFUBdZBKlFFxNuZvutSR",
-  rcKeyAndroid: "goog_EauSKgiIbkWxGmsHGQmwSqkLmQn", // RevenueCat's public Google key, safe to ship
+  rcKeyAndroid: "goog_TguKLfQFCeamzrlUTOMCWavgDiJ", // RevenueCat's public Google key, safe to ship
   site: "https://goodserving.app", // the pages people open: privacy, terms, support. The api address above never changes.
   share: "https://goodserving.app/?src=share", // the link in "Share my week"
   // 1.1.0 prices (his pick, Dec 21). The paywall always shows the store's own price; these keep our texts honest.

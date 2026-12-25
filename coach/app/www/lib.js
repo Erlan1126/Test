@@ -580,15 +580,17 @@ export function mergeDays(days, items) {
 // Only types that are resistance work by definition; mixed cardio types (HIIT, boot camp, barre, cross training) are left out.
 export const STRENGTH_WORKOUTS = new Set(["traditionalStrengthTraining", "functionalStrengthTraining", "strengthTraining", "weightlifting", "calisthenics"]);
 
+/** Our own app in the health stores: Apple's id, and Google Play's (its own since Dec 24, 2026). */
+const OWN_APPS = ["com.erlenco.sately", "com.erlanandco.goodserving"];
 /**
  * What to bring in from Apple Health: the last weight of each day Goodserving has no weight for, and one
  * strength session per day Goodserving has none for. Skips Goodserving's own writes and anything already imported.
  */
-export function healthImports({ samples = [], workouts = [], weightDays = [], strengthDays = [], seen = [], own = "com.erlenco.sately" }) {
+export function healthImports({ samples = [], workouts = [], weightDays = [], strengthDays = [], seen = [], own = OWN_APPS }) {
   const haveW = new Set(weightDays), haveS = new Set(strengthDays), done = new Set(seen);
   const byDay = {};
   for (const s of samples) {
-    if (s.sourceId === own || !(s.value > 20 && s.value < 320)) continue; // kg
+    if (own.includes(s.sourceId) || !(s.value > 20 && s.value < 320)) continue; // kg
     const day = localDay(new Date(s.startDate));
     if (haveW.has(day) || done.has(`w:${day}`)) continue;
     if (!byDay[day] || s.startDate > byDay[day].at) byDay[day] = { at: s.startDate, lb: Math.round(s.value * 2.20462 * 10) / 10 };
@@ -596,7 +598,7 @@ export function healthImports({ samples = [], workouts = [], weightDays = [], st
   const weights = Object.entries(byDay).map(([day, v]) => ({ day, lb: v.lb })).sort((a, b) => (a.day < b.day ? -1 : 1));
   const sDays = {};
   for (const w of workouts) {
-    if (!STRENGTH_WORKOUTS.has(w.workoutType) || w.sourceId === own) continue;
+    if (!STRENGTH_WORKOUTS.has(w.workoutType) || own.includes(w.sourceId)) continue;
     const day = localDay(new Date(w.startDate));
     if (haveS.has(day) || done.has(`s:${day}`)) continue;
     sDays[day] = Math.max(sDays[day] || 0, Math.round((w.duration || 0) / 60));

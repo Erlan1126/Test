@@ -28,7 +28,11 @@ test("every file that has to spell the name out has the same one", () => {
 
 test("what accounts, data and subscriptions hang on never changes with the name", () => {
   assert.equal(JSON.parse(read("app/capacitor.config.json")).appId, "com.erlenco.sately");
-  assert.match(read("app/android/app/build.gradle"), /applicationId "com\.erlenco\.sately"/);
+  assert.match(read("app/android/app/build.gradle"), /applicationId "com\.erlanandco\.goodserving"/);
+  // Google Play's id is its own and permanent: the same in the build, the store links and the native files.
+  assert.match(read("app/android/app/build.gradle"), /namespace = "com\.erlanandco\.goodserving"/);
+  assert.match(read("app/android/app/src/main/java/com/erlanandco/goodserving/MainActivity.java"), /^package com\.erlanandco\.goodserving;/);
+  for (const f of ["app/android/app/src/main/res/values/strings.xml", "app/www/app.js"]) assert.equal(read(f).match(/com\.erlanandco\.goodserving/g)?.length, 2, f);
   const ids = read("app/ios/App/App.xcodeproj/project.pbxproj").match(/PRODUCT_BUNDLE_IDENTIFIER = [^;]+/g);
   assert.deepEqual([...new Set(ids)].sort(), ["PRODUCT_BUNDLE_IDENTIFIER = com.erlenco.sately", "PRODUCT_BUNDLE_IDENTIFIER = com.erlenco.sately.widget"]);
   assert.match(read("app/www/config.js"), /api: "https:\/\/sately\.vercel\.app\/api"/);

@@ -12,7 +12,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 
-const APP = "com.erlenco.sately";
+const APP = "com.erlanandco.goodserving";
 const out = process.argv[2] || "android-check";
 mkdirSync(out, { recursive: true });
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 20000 }); // a stuck adb must not hang the job
@@ -180,12 +180,12 @@ if (API) {
   // Count the presses that reach Goodserving, so a failure says whether the phone or the app lost the press.
   await js(`(()=>{window.__backs=0; Capacitor.Plugins.App.addListener('backButton',()=>{window.__backs++;});})()`);
   const focus = () => (adb("shell", "dumpsys", "window").match(/mCurrentFocus=[^\n]*/) || ["no focused window"])[0].trim();
-  let on = focus(); for (let i = 0; i < 20 && !/com\.erlenco\.sately/.test(on); i++) { await sleep(500); on = focus(); }
-  if (!/com\.erlenco\.sately/.test(on)) fail(`Goodserving was not the focused window before Back (${on})`);
+  let on = focus(); for (let i = 0; i < 20 && !/com\.erlanandco\.goodserving/.test(on); i++) { await sleep(500); on = focus(); }
+  if (!/com\.erlanandco\.goodserving/.test(on)) fail(`Goodserving was not the focused window before Back (${on})`);
   await sleep(500);
   adb("shell", "input", "keyevent", "4"); // the phone's Back
   for (let i = 0; i < 16 && (await step()) !== 1; i++) await sleep(500); // a slow runner may take a few seconds to deliver it
-  if (pid() !== p || !/com\.erlenco\.sately/.test(top())) fail(`the phone's Back on setup step 2 left the app (top: ${top()})`);
+  if (pid() !== p || !/com\.erlanandco\.goodserving/.test(top())) fail(`the phone's Back on setup step 2 left the app (top: ${top()})`);
   if ((await step()) !== 1) fail(`the phone's Back on setup step 2 went to step ${await step()}, not step 1 (keyboard before: ${kb ? "up, closed first" : "down"}; now: ${kbUp() ? "up" : "down"}; presses that reached Goodserving: ${await js("window.__backs")}; focused now: ${focus()})\n${adb("logcat", "-d", "-t", "4000").split("\n").filter((l) => /ANR|not responding|Back(Event|Handler|Callback|Invoked)|InputDispatcher|keycode.?4|KEYCODE_BACK/i.test(l)).slice(-25).join("\n")}`);
   shot("3-back-to-step-1");
   await click("button.big");
@@ -198,7 +198,7 @@ if (API) {
   stage = "turn on reminders";
   await click("#allow");
   await sleep(4000);
-  if (pid() !== p || !/com\.erlenco\.sately/.test(top()) || /settings/i.test(top())) fail(`turning on reminders left Goodserving (top: ${top()})`);
+  if (pid() !== p || !/com\.erlanandco\.goodserving/.test(top()) || /settings/i.test(top())) fail(`turning on reminders left Goodserving (top: ${top()})`);
   stage = "waiting for Today";
   await until("Today did not open after setup", `!document.querySelector('#tabs').hidden`, 30000);
   await sleep(2000);
@@ -305,7 +305,7 @@ if (API) {
 if (pid() !== p) fail("the app restarted or closed during the check");
 const log = adb("logcat", "-d", "-t", "3000");
 writeFileSync(`${out}/logcat.txt`, log);
-if (/FATAL EXCEPTION[\s\S]{0,400}com\.erlenco\.sately/.test(log)) fail("the app crashed (see logcat.txt)");
+if (/FATAL EXCEPTION[\s\S]{0,400}com\.erlanandco\.goodserving/.test(log)) fail("the app crashed (see logcat.txt)");
 if (errors.length) fail(`JavaScript errors: ${errors.slice(0, 5).join(" | ")}`);
 console.log("Android check passed: starts, Welcome drawn, first step opens, no iPhone words, no errors.");
 ws.close();

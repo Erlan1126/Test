@@ -123,6 +123,7 @@ test("apple health imports fill gaps only", () => {
       { value: 90, startDate: at("2026-12-08", 7) }, { value: 89.5, startDate: at("2026-12-08", 20) }, // latest of the day wins
       { value: 91, startDate: at("2026-12-09", 7) },                                                   // Goodserving already has it
       { value: 88, startDate: at("2026-12-10", 7), sourceId: "com.erlenco.sately" },                   // our own write
+      { value: 86, startDate: at("2026-12-06", 7), sourceId: "com.erlanandco.goodserving" },           // our own write, Android
       { value: 87, startDate: at("2026-12-07", 7) },                                                   // imported before
     ],
     workouts: [

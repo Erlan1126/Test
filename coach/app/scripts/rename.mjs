@@ -2,7 +2,8 @@
 // The app's screens read it from www/config.js and the server from server/lib/brand.ts. The phone systems can't read
 // either one (icon label, permission questions, widget), so this writes the name into those files too, and into the tests.
 //
-// NEVER part of a rename, or people lose their accounts, data or subscription: the app id com.erlenco.sately, the product
+// NEVER part of a rename, or people lose their accounts, data or subscription: the app ids com.erlenco.sately (iPhone)
+// and com.erlanandco.goodserving (Android), the product
 // ids sately_pro_monthly and sately_pro_yearly, the App Group, and the addresses sately.vercel.app and sately.app.
 // Not done here: the wordmark and icon drawings, the store pages, and the RESET_FROM setting on Vercel.
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
