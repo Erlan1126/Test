@@ -100,7 +100,7 @@ const castGot = p => p.d != null ? `${districtHomes(p.d)} of 10` : `${CAST.allSt
 function castScene(x, W, H, p, S, angle, k) {
   const [, a, b] = CAST.RANKS[p.rank], g = x.createRadialGradient(W * 0.52, H * 0.55, 4, W * 0.52, H * 0.55, Math.max(W, H) * 0.72);
   g.addColorStop(0, a); g.addColorStop(0.42, b); g.addColorStop(1, "#0d1733"); x.globalAlpha = 1; x.fillStyle = "#0d1733"; x.fillRect(0, 0, W, H); x.globalAlpha = 0.62; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalAlpha = 1;
-  const rot = angle * 0.7, z = k, px = W * 0.52 - Math.sin(angle) * H * 0.1, py = H * 0.6; HERO.place(S, px, py, z, rot); const h = S.hand;
+  S.card = 1; const rot = angle * 0.7, z = k, px = W * 0.52 - Math.sin(angle) * H * 0.1, py = H * 0.6; HERO.place(S, px, py, z, rot); const h = S.hand;
   x.strokeStyle = "#FFF4DE"; x.lineWidth = 0.85 * z; x.lineCap = "round"; x.beginPath(); x.moveTo(h[0], h[1]); x.lineTo(h[0] + Math.sin(angle) * H, h[1] - Math.cos(angle) * H); x.stroke();
   const hid = p.secret && !CAST.owns(p); CAST.wear(p);
   if (!hid) HERO.draw(x, S, px, py, z, rot, false, { tail: 1, line: 1 });
@@ -115,7 +115,7 @@ function castPic(p) {
 function castHtml() {
   const me = CAST.now(), p = castSeen ? CAST.byId(castSeen) : me, own = CAST.owns(p), [rank, color] = CAST.RANKS[p.rank], hid = p.secret && !own;
   return `<li class="cast-top" style="--c:${color}"><canvas id="castLive" aria-hidden="true"></canvas><div class="cast-say"><em>${rank}</em><b>${hid ? "Someone else" : p.name}</b><small>${hid ? "Nobody has seen their face yet." : p.says}</small>${own ? p === me ? `<p>Carrying your light</p>` : `<button class="primary" data-wear="${p.id}">Choose ${p.name.replace("The ", "the ")}</button>${castNew ? `<button class="link" data-later="1">Not now</button>` : ""}` : `<p>${castHow(p)}. ${castGot(p)}.</p>`}</div></li><li class="cast-grid"${castNew ? " hidden" : ""}>` +
-    (castNew ? [] : CAST.LIST).map(q => { const o = CAST.owns(q), n = q.secret && !o ? "Someone else" : q.name.replace("The ", ""); return `<button class="cast-card${q === p ? " on" : ""}${o ? "" : " far"}" data-cast="${q.id}" style="--c:${CAST.RANKS[q.rank][1]}" aria-label="${n}, ${CAST.RANKS[q.rank][0]}, ${o ? q === me ? "carrying your light" : "yours" : castHow(q) + ", " + castGot(q)}"><img src="${castPic(q)}" alt=""><i></i><em>${CAST.RANKS[q.rank][0]}</em><b>${n}</b><small>${o ? q === me ? "Playing now" : "Yours" : castGot(q)}</small></button>`; }).join("") + `</li>`;
+    (castNew ? [] : CAST.LIST).map(q => { const o = CAST.owns(q), n = q.secret && !o ? "Someone else" : q.name.replace("The ", ""); return `<button class="cast-card${q === p ? " on" : ""}${o ? "" : " far"}" data-cast="${q.id}" style="--c:${CAST.RANKS[q.rank][1]}" aria-label="${n}, ${CAST.RANKS[q.rank][0]}, ${o ? q === me ? "carrying your light" : "yours" : castHow(q) + ", " + castGot(q)}"><img src="${castPic(q)}" alt=""><em>${CAST.RANKS[q.rank][0]}</em><b>${n}</b><small>${o ? q === me ? "Playing now" : "Yours" : castGot(q)}</small></button>`; }).join("") + `</li>`;
 }
 // Someone new, shown big and moving, once. What was waiting goes on when you have met them.
 function castReveal(p, then) { castNew = p; castSeen = p.id; castThen = then; openSheet("cast"); sfx.unlock(); buzz([20, 40, 20]); }
