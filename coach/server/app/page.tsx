@@ -12,7 +12,7 @@ import { ProteinList } from "./protein-list.tsx";
 
 export async function generateMetadata(): Promise<Metadata> {
   const live = !!storeUrl("APP_STORE_URL");
-  // 1.1.0's headline puts the name first (Alejandro, Dec 23); GLP-1 stays in the smaller line under it.
+  // 1.1.0's headline puts the name first (Dec 23); GLP-1 stays in the smaller line under it.
   const claim = process.env.SITE_PLAN === "2" ? `${BRAND} makes protein simple.` : "Eat enough protein while losing weight.";
   return {
     title: `${BRAND}: the GLP-1 AI meal coach`,

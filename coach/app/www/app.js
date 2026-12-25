@@ -4233,7 +4233,7 @@ function weekShareData(days, g) {
     letters: dots.map((_, i) => "SMTWTFS"[new Date(`${addDays(start, i)}T12:00:00`).getDay()]),
     trend: change == null ? null : change <= -0.5 ? "down" : change >= 0.5 ? "up" : "steady" };
 }
-// Row 19 (Design, Alejandro's pick of Dec 24): the app's own sky, and no "GLP-1", so sharing never tells the medicine.
+// Row 19 (Design, Dec 24): the app's own sky, and no "GLP-1", so sharing never tells the medicine.
 // What people must read sits between y 250 and y 1650, clear of the bars that story apps lay over a 9:16 picture.
 // The icon and the name logo are read from the page's own symbols, so they can't go stale.
 function drawWeekCard(w, withWeight, dark) {

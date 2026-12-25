@@ -8,16 +8,18 @@ const CONFIG = readFileSync(new URL("../../app/www/config.js", import.meta.url),
 const IDS = { ios: "qa-ios.apps.googleusercontent.com", web: "qa-web.apps.googleusercontent.com" };
 const setUp = async (page: Page) => {
   await page.exposeFunction("__qaGoogleToken", async (claims: object) => (await (await fetch(`${STUB}/__apple/token`, { method: "POST", body: JSON.stringify({ iss: "https://accounts.google.com", email_verified: true, ...claims }) })).json()).token);
-  await page.route(/\/config\.js/, async (r) => { const f = await r.fetch(); await r.fulfill({ contentType: "text/javascript", body: (await f.text()).replace('googleIos: ""', `googleIos: "${IDS.ios}"`).replace('googleWeb: ""', `googleWeb: "${IDS.web}"`) }); });
+  await page.route(/\/config\.js/, async (r) => { const f = await r.fetch(); await r.fulfill({ contentType: "text/javascript", body: (await f.text()).replace(/googleIos: "[^"]*"/, `googleIos: "${IDS.ios}"`).replace(/googleWeb: "[^"]*"/, `googleWeb: "${IDS.web}"`) }); });
 };
 const who = (n: string) => { const run = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`; return { sub: `g-${n}-${run}`, email: `${n}-${run}@gmail.com` }; };
 const calls = (page: Page, method: string) => page.evaluate((m) => (window as any).__qa.calls.filter((c: any) => c.plugin === "SocialLogin" && c.method === m).map((c: any) => c.args), method);
 const token = (page: Page) => page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
 const g = (page: Page) => page.locator("#google");
 
-test("no button until Google is set up", async ({ app: page }) => {
-  expect(CONFIG).toContain('googleIos: "", googleWeb: ""');
-  await page.goto("/"); await UI.haveAccount(page).click(); await expect(page.locator("#apple")).toBeVisible(); await expect(g(page)).toHaveCount(0);
+test("the button shows with the shipped ids, and never without them", async ({ app: page }) => {
+  expect(CONFIG).toMatch(/googleIos: "[\w-]+\.apps\.googleusercontent\.com", googleWeb: "[\w-]+\.apps\.googleusercontent\.com"/);
+  await page.goto("/"); await UI.haveAccount(page).click(); await expect(g(page)).toBeVisible();
+  await page.route(/\/config\.js/, async (r) => { const f = await r.fetch(); await r.fulfill({ contentType: "text/javascript", body: (await f.text()).replace(/google(Ios|Web): "[^"]*"/g, 'google$1: ""') }); });
+  await page.reload(); await UI.haveAccount(page).click(); await expect(page.locator("#apple")).toBeVisible(); await expect(g(page)).toHaveCount(0);
 });
 
 for (const platform of ["ios", "android"] as const) test.describe(platform, () => {

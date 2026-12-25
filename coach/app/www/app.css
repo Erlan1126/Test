@@ -696,7 +696,7 @@ body:has(.fab-log.in) #toast{bottom:calc(var(--bar-bottom) - 6px + var(--tabbar)
 html[data-big-type] .sky .greet{font-size:var(--t-title3)}
 
 /* ---------- 21. Warm minimal: the Golden hour palette (spec 13, Dec 13 2026) ----------
-   Alejandro: "all that green", "user friendly and welcoming and minimalistic". Research: warm accents on a calm
+   The brief: "all that green", "user friendly and welcoming and minimalistic". Research: warm accents on a calm
    neutral base read as approachable (UXmatters 2024; Emerald JRIM 2024 on warm vs cool app colours); Headspace's
    warm off-white canvas and warm charcoal text instead of pure white/black (Apple "Behind the Design: Headspace").
    Green is gone: progress is sunrise amber. Every text pair below passes WCAG AA (contrast table in spec 13). */
@@ -1056,12 +1056,12 @@ p.or span{flex:none}
 .sites-note{margin:var(--s2) 0 0}
 @media (prefers-reduced-motion:reduce){.sites .site{transition:none}}
 
-/* ===== 30. Today header spacing (6.8, Alejandro: "big gap between Today and Good afternoon") =====
+/* ===== 30. Today header spacing (6.8, brief: "big gap between Today and Good afternoon") =====
    The greeting sat 20px below the title's line box (about 40px of visible space). It now reads as
    one block with the title: 6px. */
 .sky .greet{margin-top:6px}
 
-/* ===== 31. Today header, greeting first (6.8, Alejandro: date, then greeting, then Today) =====
+/* ===== 31. Today header, greeting first (6.8, brief: date, then greeting, then Today) =====
    Markup (app.js, Today only; past days keep no greeting):
    <section class="sky">
      <div class="sun"></div>
@@ -1081,7 +1081,7 @@ p.or span{flex:none}
 html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 .sky .dayrow .date .pill{text-transform:none;letter-spacing:0}
 
-/* ===== 32. Today header, final (6.8 craft check + Alejandro: the small "Today" "looks pasted") =====
+/* ===== 32. Today header, final (6.8 craft check: the small "Today" "looks pasted") =====
    "Today" joins the date eyebrow in app.js: <span class="date">Today · Monday, Dec 14</span>.
    With a greeting, the titlerow stays in the DOM for VoiceOver but is hidden; the big sun orb is the
    only sun. Past days (no greeting) keep the large title as before. */
@@ -1108,7 +1108,7 @@ html[data-big-type] .sky .dayrow+.greet{font-size:var(--t-title2)}
 .sky .dayrow .date{white-space:normal;flex-wrap:wrap;min-width:0;row-gap:4px}
 .sky .dayrow .nav{flex:none}
 
-/* ===== 33. Today header horizon (6.8, Alejandro picked "Horizon" Dec 13) =====
+/* ===== 33. Today header horizon (6.8, "Horizon" picked Dec 13) =====
    The sun (or moon) sits on a soft two-layer horizon across the bottom of the band, echoing the
    icon. app.js adds, as the LAST child of section.sky (Today only, not on past days):
    <svg class="scape" viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true">
@@ -1259,7 +1259,7 @@ body.launch main{animation:launch-in .22s ease-out both} @keyframes launch-in{fr
   body.launch main{animation:none}
 }
 
-/* ---------- 36. Polish from Alejandro's 6.11 notes (Dec 14) ----------
+/* ---------- 36. Polish from the 6.11 notes (Dec 14) ----------
    Night header: the moon was 32 px, squeezed onto the hills beside the data line, and read as a flat cut-out;
    the stars were clipped to a sliver. Now: a 44 px crescent in its own space, a soft halo (on ::after,
    because the crescent mask also cuts box-shadow), stars around the moon only, a roomier band and a
@@ -2862,7 +2862,7 @@ html:is(.kb-sheet,[data-kb]) .panel:has(.search-in)::after{content:"";display:bl
   html.android .suggest{gap:6px;margin:var(--s3) 0}
   html.android .suggest button{min-height:48px;padding:11px 16px}}
 
-/* 82. Rows 35 and 36 (Alejandro, Dec 24): the bottom menu and the camera button "should look the same way as the squares or
+/* 82. Rows 35 and 36 (Dec 24): the bottom menu and the camera button "should look the same way as the squares or
    the ai chat bubble", and Coach's box must not turn solid when tapped. All use the glass of Today's ring card.
    The menu was solid for two reasons: a fill of 86% (light) and 91% (dark), and a sky-coloured fade painted over whatever
    scrolled behind it. Safari may not know prefers-reduced-transparency, so glass is the default and "reduce" undoes it.
@@ -2890,7 +2890,7 @@ html.tab-coach:not(.android) .composer:focus-within::after{box-shadow:0 0 0 1.5p
 html:not(.android):is(.sea-on,.tab-art) :is(nav#tabs,.fab-log)::before,html.tab-coach:not(.android) .composer::before{-webkit-backdrop-filter:none;backdrop-filter:none}
 html:not(.android):is(.sea-on,.tab-art) :is(nav#tabs,.fab-log)::after,html.tab-coach:not(.android) .composer::after{background:var(--surface)}}
 
-/* ---- 87. Sign up, Log in, the Pro page and Today's order (row 37, Alejandro's pick, Dec 24). A. account screens use the setup scene ---- */
+/* ---- 87. Sign up, Log in, the Pro page and Today's order (row 37, Dec 24). A. account screens use the setup scene ---- */
 html.tab-setup #screen form#f input{background:color-mix(in srgb,var(--surface) 62%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 0 .5px color-mix(in srgb,var(--ink) 14%,transparent)}
 html.tab-setup #screen form#f input:focus{box-shadow:0 0 0 1.5px var(--ink-2)}
 @media (prefers-color-scheme:dark){html.tab-setup #screen form#f input{box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 .5px rgba(255,255,255,.14)}}
@@ -2920,7 +2920,7 @@ html.tab-setup #screen form#f input.bad{box-shadow:0 0 0 1.5px var(--warn)}
 html.tab-setup #screen form .field-err{font-weight:500}
 @media (prefers-color-scheme:light){html.tab-setup #screen form .field-err{color:#66000F}html.tab-setup #screen form#f input.bad{box-shadow:0 0 0 1.5px #66000F}}
 
-/* ---- 88. Setup steps with a still sun and horizon, the AI sheets in glass, one tile from the card's glass (row 39, Alejandro: "the new one looks better", Dec 24) ---- */
+/* ---- 88. Setup steps with a still sun and horizon, the AI sheets in glass, one tile from the card's glass (row 39, Dec 24) ---- */
 /* 4. Setup: the title's last line always ends at the same height, so the horizon and sun hold still */
 @media (min-height:740px){
   html.tab-setup:not([data-big-type]) #screen:has(.steps) h1{min-height:2lh;display:flex;align-items:flex-end;margin-bottom:40px}
@@ -2959,7 +2959,7 @@ html.sea-on:not(.android) .panel:has(.sheet-bar):not(:has(.pw-cta)) .sheet-bar::
 html.tab-progress #screen>.saved-line{display:flex;align-items:center;gap:7px;margin:0 0 var(--s3);padding-top:14px;font-size:var(--t-footnote);color:var(--ink)!important}
 .saved-line .i{width:16px;height:16px;flex:none}
 
-/* ---- 90. Continue with Google (row 40, Alejandro: "Both iPhone and Android", Dec 24). Google's own colors, same size and weight as Apple's button ---- */
+/* ---- 90. Continue with Google (row 40, Dec 24). Google's own colors, same size and weight as Apple's button ---- */
 button.big.google{background:#fff;color:#1F1F1F;box-shadow:inset 0 0 0 1px #747775;font-family:-apple-system,system-ui,sans-serif;font-weight:600;display:flex;align-items:center}
 button.big.google .g{width:19px;height:19px;flex:none}
 /* both logos sit in one column, both labels start at the same place */
@@ -3019,3 +3019,11 @@ html .acct-f button.big{margin-top:12px}
 @font-face{font-family:"Google Sans Label";src:url("fonts/google-sans-label.woff2") format("woff2");font-weight:500;font-display:block}
 button.big.google{font-family:"Google Sans Label",-apple-system,system-ui,sans-serif;font-weight:500}
 html:not(.android) button.big.google{gap:12px!important} /* Google: 12 on iPhone, 10 on Android */
+/* ---------- Continue with Google, scaled evenly from Google's own button (20 px G, 14 px text, gap 12 on iPhone and 10 on Android) ----------
+   In em, so logos and gaps grow with the text. Apple's logo stays 19 px at normal text, in a column as wide as the G, so both labels line up. */
+button.big.google .g{width:1.4286em;height:1.4286em;margin-block:-.25em} /* the minus margin keeps the button as tall as the others at large text */
+#screen:has(#google) :is(button.big.apple,button.big.google){gap:.857em!important;padding-left:max(16px,calc(50% - 6.1em))}
+html.android #screen:has(#google) button.big.google{gap:.714em!important}
+#screen:has(#google) button.big.apple .i{width:1.1176em;height:1.1176em;margin-inline:.1555em}
+/* One line on every phone: at large text the two buttons shrink together, logo, gap and words alike, instead of breaking the label. */
+#screen:has(#google) :is(button.big.apple,button.big.google){font-size:min(var(--t-body),calc((100vw - 76px)/12.3));white-space:nowrap}

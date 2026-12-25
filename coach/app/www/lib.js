@@ -1086,7 +1086,7 @@ export function skyBand({ now = new Date(), isToday = true, name = "", lastOpen 
   }
   // Spec 17 §5: once the goal is met the line is a small drawn check and "Protein goal reached." (nothing after it).
   const GOAL = `<span class="goal-line"><svg class="goal-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>Protein goal reached.</span>`;
-  // A past day keeps the sky and sea of right now (Alejandro, Dec 24), with that day's result and no greeting.
+  // A past day keeps the sky and sea of right now (Dec 24), with that day's result and no greeting.
   if (!isToday) return { tod, sunX, sunY, greet: "", line: goal > 0 && protein >= goal ? GOAL : !pill && weekDay > 0 ? `Day ${weekDay} of your shot week` : "" };
   const first = String(name || "").trim().split(/\s+/)[0].slice(0, 40); // the sky wraps a long name; it is never cut mid-word
   const back = lastOpen > 0 && now.getTime() - lastOpen >= 20 * 3600e3;
