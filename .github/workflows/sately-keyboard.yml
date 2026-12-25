@@ -19,22 +19,15 @@ permissions:
   contents: read
 jobs:
   keyboard:
-    name: ${{ matrix.name }}
+    name: Sately iPhone keyboard and sheets check
     runs-on: macos-15
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Sately iPhone keyboard and sheets check, check: keyboard }
-          # Dec 24: photo picker without library access, no iCloud copy of progress photos, the widget's real numbers.
-          - { name: Sately iPhone photos and widget check, check: store-rules }
     env:
       TZ: America/New_York
       QA_DATABASE_URL: postgres://postgres@127.0.0.1:5432/sately_qa
       NEXT_TELEMETRY_DISABLED: 1
-      CHECK: ${{ matrix.check }}
-    steps:
+      CHECK: keyboard
+    steps: &steps
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
@@ -72,4 +65,17 @@ jobs:
         run: tail -40 "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/stubs.log" || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "sately-${{ matrix.check }}", path: keyboard/*.png, if-no-files-found: ignore }
+        with: { name: "sately-${{ env.CHECK }}", path: keyboard/*.png, if-no-files-found: ignore }
+  # Dec 24: photo picker without library access, no iCloud copy of progress photos, the widget's real numbers.
+  # It waits for the keyboard check, which the paid build needs: twice on Dec 25 this one took the only free Mac.
+  store-rules:
+    name: Sately iPhone photos and widget check
+    needs: keyboard
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TZ: America/New_York
+      QA_DATABASE_URL: postgres://postgres@127.0.0.1:5432/sately_qa
+      NEXT_TELEMETRY_DISABLED: 1
+      CHECK: store-rules
+    steps: *steps
