@@ -46,6 +46,10 @@ test("the privacy page says what the switch does", async () => {
   assert.match(html, /is off until you turn it on/);
   assert.doesNotMatch(html, /count nothing/); // our own totals read the log whatever the switch says (lib/scoreboard.ts)
   assert.match(html, /we also count totals from what our server already keeps/);
+  assert.match(html, /whether a medicine is saved, and the dates of log entries/);
+  for (const state of ["health-data-privacy", "nevada-health-data-privacy"]) {
+    assert.match(await (await fetch(`http://127.0.0.1:3100/${state}`)).text(), /we count how many people finish setup, log and come back/, state);
+  }
   assert.match(html, /pass it to RevenueCat, our subscription provider, but only while/); // rcSource in app.js
   assert.doesNotMatch(html, /App Store ads/); // no ad code in the app
 });
