@@ -3049,3 +3049,10 @@ html.tab-setup #screen h1:has(+.ask-why){margin-bottom:40px} /* clear of the hil
 .ask-row span i{display:block;font-style:normal}
 .ask-row span i+i{margin-top:.45em} /* one fact per line */
 @media (max-height:700px){html:not([data-big-type]) .ask-row{padding:10px 0}html:not([data-big-type]) .ask-card{margin:var(--s3) 0 var(--s4)}html:not([data-big-type]).tab-setup #screen h1:has(+.ask-why){margin-bottom:36px}} /* both answers stay in view on the small iPhone */
+/* "For adults": the only thing on screen when the phone says the person is under 18 (US app age laws). */
+body.adults-only>*:not(#adults){visibility:hidden!important}
+#adults{position:fixed;inset:0;z-index:40;overflow:auto;background:var(--bg);outline:0;
+  padding:calc(var(--safe-top) + var(--s4)) var(--gutter) calc(var(--safe-bottom) + var(--s4))}
+#adults .hero{height:auto}
+#adults .cta{padding-top:var(--s5)}
+#adults .link{display:inline-flex;align-items:center;min-height:48px;padding:0 var(--s3);color:var(--ink);font-weight:600}

@@ -3,7 +3,7 @@
 (HealthKit), then make a fresh App Store profile that includes them, signed by the distribution
 certificate already in this build machine's keychain. Uses the App Store Connect API key from the
 Codemagic integration, so nobody has to sign in to the developer website."""
-import glob, json, os, shutil, subprocess, sys, time
+import glob, json, os, re, shutil, subprocess, sys, time
 
 BUNDLE = "com.erlenco.sately"
 CAPS = ["HealthKit"]  # Sign in with Apple needs a setting the CLI cannot send: see siwa-capability.py
@@ -21,6 +21,11 @@ def run(*args):
 def asc(*args):
     return json.loads(run("app-store-connect", *args, "--json"))
 
+
+# The age request (SatelyAge.swift) is only compiled by Swift 6.3 or later. Stop now, not after a build without it.
+swift = re.search(r"Swift version (\d+)\.(\d+)", run("xcrun", "swift", "--version"))
+if not swift or (int(swift[1]), int(swift[2])) < (6, 3):
+    raise SystemExit("This Xcode is too old for the age request (SatelyAge.swift needs Swift 6.3).")
 
 for k in ("APP_STORE_CONNECT_ISSUER_ID", "APP_STORE_CONNECT_KEY_IDENTIFIER", "APP_STORE_CONNECT_PRIVATE_KEY"):
     if not os.environ.get(k):
@@ -60,6 +65,10 @@ for f in glob.glob(os.path.join(PROFILES, "*.mobileprovision")):
 name = f"Sately App Store {time.strftime('%Y%m%d%H%M')}"
 run("app-store-connect", "profiles", "create", bid, "--type", "IOS_APP_STORE", "--certificate-ids", match[0], "--name", name, "--save")
 print(f"New profile '{name}' installed")
+# The profile must allow the age request, or signing fails much later in the build.
+mine = [t for t in (open(f, "rb").read().decode("latin-1") for f in glob.glob(os.path.join(PROFILES, "*.mobileprovision"))) if f"<string>{name}</string>" in t]
+if not mine or "com.apple.developer.declared-age-range" not in mine[0]:
+    raise SystemExit("The new profile does not allow Declared Age Range: turn it on for the App ID on the developer website.")
 
 # Home Screen widget extension (spec 08): its own App ID and App Store profile. It shares Today's
 # numbers with the app through a keychain access group, which needs no extra capability.

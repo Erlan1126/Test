@@ -17,4 +17,6 @@ window.APP_CONFIG = {
   price: "$12.99/month", priceYear: "$79.99/year",
   // The iPhone build has the Home Screen widget (spec 08), so Today's setup list offers it.
   widget: true,
+  // When the phone says the person is under 18: true shows one calm "for adults" screen, false lets them in.
+  adultsOnly: true,
 };

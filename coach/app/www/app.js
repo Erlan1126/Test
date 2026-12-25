@@ -1604,7 +1604,7 @@ async function signOut(silent) {
   state.token = null; state.me = null; state.hist = null; state.histLast = null; state.histAt = 0; state.histWhy = ""; state.data = null; state.gen++;
   forgetPerson();
   state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS }; state.chat = null; state.chatDraft = ""; state.tab = "today";
-  await store.del("token"); await store.del("uid"); await store.del(charts); // the next person on this phone never sees these charts
+  await store.del("token"); await store.del("uid"); await store.del(charts); await store.del(AGE_KEY); // the next person on this phone never sees these charts
   try { await LN().cancel({ notifications: [...REM_IDS, 4, 5].map((id) => ({ id })) }); } catch {} // every reminder we ever set
   widgetLast = ""; if (Cap?.isNativePlatform?.() && !ANDROID) plugin("SatelyWidget")?.clear().catch(() => {});
   if (rcReady) P.Purchases.logOut().catch(() => {});
@@ -4906,8 +4906,45 @@ document.addEventListener("visibilitychange", async () => {
   redeemCheck(); // back from Apple's redeem sheet or the App Store
 });
 
+// ---------- age range (US app age laws, from January 1, 2027) ----------
+// The phone is asked only where it says a law requires it (SatelyAge). It answers with one word, never the range, and
+// that word goes nowhere: not to our server, usage counts, crash reports or the App Store service.
+// Kept on this phone: "done" after "18 or older", otherwise the day we last asked, so it is once a day at most. Both go
+// at log out. "Under 18" keeps nothing and is asked again at every open: the answer can be wrong, or a birthday passes.
+const AGE_KEY = "ageAsked";
+let ageBusy = false, ageAt = 0, underAge = false;
+async function ageCheck() {
+  if (!native || DEMO || ageBusy || (underAge && Date.now() - ageAt < 60000)) return;
+  ageBusy = true;
+  try {
+    const last = await store.get(AGE_KEY);
+    if (last === "done" || last === localDay()) return;
+    const answer = await plugin("SatelyAge").check().then((r) => r?.answer, () => "none"); // no answer: the person comes in
+    ageAt = Date.now();
+    if (answer === "adult") { await store.set(AGE_KEY, "done"); if (underAge) location.reload(); }
+    else if (answer === "minor") { await store.del(AGE_KEY); if (CFG.adultsOnly) forAdults(); }
+    else if (!underAge) await store.set(AGE_KEY, localDay());
+  } catch {} finally { ageBusy = false; }
+}
+function forAdults() {
+  if (underAge) return;
+  underAge = true;
+  const el = document.createElement("div"); el.id = "adults"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "adults-h"); el.tabIndex = -1;
+  el.innerHTML = `<section class="hero">
+    <div class="brand-lockup">${MARK.replace(`role="img" aria-label="${BRAND}"`, 'aria-hidden="true"')}<svg class="wordmark" role="img" aria-label="${BRAND}"><use href="#i-wordmark"/></svg></div>
+    <h1 id="adults-h">${BRAND} is for adults.</h1>
+    <p class="muted">It's made for people 18 and older, so it isn't available here right now.</p>
+    <p class="muted">For questions about food or medicine, talk with a parent, a doctor or another adult you trust.</p>
+    <div class="cta"><p class="center"><a class="link" href="${CFG.site}/support" target="_blank">Help and support</a></p></div></section>`;
+  document.body.append(el); document.body.classList.add("adults-only"); // app.css hides everything else, for touch and VoiceOver
+  el.focus({ preventScroll: true });
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") ageCheck(); });
+
 // ---------- start ----------
 (async function start() {
+  await Promise.race([ageCheck(), new Promise((r) => setTimeout(r, 1500))]); // a slow phone never holds the app back
+  if (underAge) return;
   state.prefs = { ...DEFAULT_PREFS };
   state.token = await store.get("token");
   if (!state.token) return welcome();

@@ -57,23 +57,35 @@ def run(page, k):
     seen("after Choose from photos")
     if find(r"would like (full )?access|allow full access|limit access", secs=1):
         k.problems.append("Photos: iOS asked for access to the library")
-    # The picker runs outside the app, so its photos may not be readable from here: then tap where the first one sits.
-    first = find(r"^photo[, ]|^image", secs=4)
-    if first:
-        press(first)
-    else:
-        k.idb("ui", "tap", "60", "330")
+    # Apple's picker can say "Loading..." for a while on a busy Mac, and a tap on that does nothing (Dec 25).
+    for _ in range(40):
+        if not find(r"^loading|^in progress", secs=0.1):
+            break
         time.sleep(1.5)
-    for _ in range(20):
-        new = set(os.listdir(folder())) - old
+    time.sleep(2)
+    # The picker runs outside the app, so its photos may not be readable from here: then tap where the first one sits.
+    new = set()
+    for n in range(1, 5):
+        first = find(r"^photo[, ]|^image", secs=2)
+        if first:
+            press(first)
+        else:
+            k.idb("ui", "tap", "60", "330")
+        for _ in range(12):
+            new = set(os.listdir(folder())) - old
+            if new:
+                break
+            time.sleep(1)
+        print(f"  tapped the first photo ({n}): {'saved' if new else 'nothing saved yet'}", flush=True)
         if new:
             break
-        time.sleep(1)
     k.shot("rules-2-photo-saved")
     print(f"  new files: {sorted(new)}", flush=True)
     if not new:
         seen("no photo saved")
         k.problems.append("Photos: the chosen photo was not saved")
+        k.idb("ui", "tap", "38", "78")  # close the picker, so the widget is still checked
+        time.sleep(2)
     elif not k.wait(page, "[...document.querySelectorAll('[data-ph] img')].some((i) => i.naturalWidth > 0)"):
         k.problems.append("Photos: the saved photo does not show on Progress")
     if len(k.problems) == before:
@@ -109,6 +121,8 @@ def run(page, k):
     print(f"  shared storage: {page.js('window.__qaWidget')}", flush=True)
     k.centre(page, "#screen [data-easy]")
     k.tap(page, "#screen [data-easy]", "a quick food")
+    # It asks for the amount first, so the number on Today only changes after Log.
+    k.tap(page, "#sheet #qlog", "Log")
     time.sleep(4)
     want = left()
     print(f"  Today says {want} g; text: {page.js('document.querySelector(chr).innerText.slice(0, 200)'.replace('chr', repr('#screen')))!r}", flush=True)
@@ -116,10 +130,15 @@ def run(page, k):
     k.idb("ui", "button", "HOME")
     time.sleep(2)
     seen("Home Screen")
-    k.idb("ui", "swipe", "--duration", "0.3", "330", "350", "40", "350")  # the last page has the most empty room
-    time.sleep(1.5)
-    k.idb("ui", "tap", "--duration", "2.5", "187", "470")
-    time.sleep(2)
+    # HOME lands on the page with the app on it, which has room below its icons. (A swipe left went on to the App Library.)
+    if not find(r"^goodserving", secs=3):
+        k.idb("ui", "button", "HOME")
+        time.sleep(2)
+    for _ in range(3):
+        k.idb("ui", "tap", "--duration", "2.5", "187", "470")
+        time.sleep(2)
+        if find(r"^edit$|^done$", secs=3):
+            break
     k.shot("rules-4-edit-home")
     seen("editing the Home Screen")
     for step, pattern in (("Edit", r"^edit$"), ("Add Widget", r"^add widget"), ("search", r"search widgets|^search")):

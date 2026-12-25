@@ -40,6 +40,7 @@ class SatelyBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SatelyWidgetPlugin())
         bridge?.registerPluginInstance(SatelyPhotosPlugin())
         bridge?.registerPluginInstance(SatelyPrivatePlugin())
+        bridge?.registerPluginInstance(SatelyAgePlugin())
         ProgressPhotos.keepOutOfBackup()
     }
 

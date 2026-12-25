@@ -187,6 +187,8 @@
       async set({ key, value }) { if (qa.privateFull) throw new Error("No space left"); localStorage.setItem("Private." + key, value); return {}; },
       async remove({ key }) { localStorage.removeItem("Private." + key); return {}; },
     },
+    // US app age laws: qa.age = "notRequired" (default) | "adult" | "minor" | "none" | "error".
+    SatelyAge: { async check() { log("SatelyAge", "check"); await wait(qa.ageWait || 0); if (qa.age === "error") throw new Error("qa age failure"); return { answer: qa.age || "notRequired" }; } },
     SatelyWidget: {
       async update(a) { log("SatelyWidget", "update", a); qa.widget = a?.snapshot ?? null; return {}; },
       async clear() { log("SatelyWidget", "clear", {}); qa.widget = null; return {}; },
