@@ -57,6 +57,9 @@ Rules:
 
 ### Finish first, check early, ask last (since Dec 24 2026)
 
+- **Do what was asked, and only that.** No extra changes, renames or moves. A better idea is one sentence after the work, never part of it.
+- **If the meaning isn't clear, ask first.** One short question before touching anything. Dictation is often garbled, so say back in a few words what you understood.
+- **Picture first.** Anything the owner looks at is shown as a picture first, and goes live after their yes.
 - **Finish first.** The project closest to release gets help before anything new starts. No more new teams until the Sately launch.
 - **Check early.** Every project passes the early check before building starts, and again before the final build: name, privacy, permissions, AI consent, account deletion and store rules. Second Check owns the list (project files, `checks/EARLY-CHECK.md`). Nobody calls a version "final" before the second pass.
 - **Know the user first.** No new product, big update or rebuild starts without one page from Research with real user words and links.
