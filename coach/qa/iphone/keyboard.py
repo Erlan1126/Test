@@ -379,7 +379,7 @@ def phone_features(page):
     print(f"  {len(names)} features the app calls: {', '.join(names)}; missing: {missing or 'none'}", flush=True)
     if missing:
         problems.append(f"Phone features: the app calls {', '.join(missing)}, but the real iPhone app doesn't have it")
-    page.js('window.__qaWidget = ""; Capacitor.registerPlugin("SatelyWidget").update({ snapshot: "{}" }).then(() => { window.__qaWidget = "saved"; }, (e) => { window.__qaWidget = "refused: " + (e.message || e); }); 1')
+    page.js('window.__qaWidget = ""; (async () => (Capacitor.registerPlugin ? Capacitor.registerPlugin("SatelyWidget") : Capacitor.Plugins.SatelyWidget).update({ snapshot: "{}" }))().then(() => { window.__qaWidget = "saved"; }, (e) => { window.__qaWidget = "refused: " + (e.message || e); }); 1')
     said = ""
     for _ in range(20):
         said = page.js("window.__qaWidget")
