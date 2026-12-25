@@ -1,8 +1,8 @@
 diff --git a/coach/app/www/app.css b/coach/app/www/app.css
-index d38e05e4..9061f881 100644
+index d38e05e4..dda066a4 100644
 --- a/coach/app/www/app.css
 +++ b/coach/app/www/app.css
-@@ -3019,3 +3019,22 @@ html .acct-f button.big{margin-top:12px}
+@@ -3019,3 +3019,24 @@ html .acct-f button.big{margin-top:12px}
  @font-face{font-family:"Google Sans Label";src:url("fonts/google-sans-label.woff2") format("woff2");font-weight:500;font-display:block}
  button.big.google{font-family:"Google Sans Label",-apple-system,system-ui,sans-serif;font-weight:500}
  html:not(.android) button.big.google{gap:12px!important} /* Google: 12 on iPhone, 10 on Android */
@@ -24,9 +24,11 @@ index d38e05e4..9061f881 100644
 +html[data-big-type] .ask-two{grid-template-columns:1fr}
 +html.android button.big.ask-btn{background:var(--surface)}
 +html.tab-setup #screen h1:has(+.ask-why){margin-bottom:40px} /* clear of the hills on every phone and text size */
-+.ask-row span i{display:block;height:.4em} /* who gets it, on its own line */
++.ask-row span i{display:block;font-style:normal}
++.ask-row span i+i{margin-top:.45em} /* one fact per line */
++@media (max-height:700px){html:not([data-big-type]) .ask-row{padding:10px 0}html:not([data-big-type]) .ask-card{margin:var(--s3) 0 var(--s4)}html:not([data-big-type]).tab-setup #screen h1:has(+.ask-why){margin-bottom:36px}} /* both answers stay in view on the small iPhone */
 diff --git a/coach/app/www/app.js b/coach/app/www/app.js
-index 7ce8afeb..058e7cfe 100644
+index 7ce8afeb..fc5c3e6c 100644
 --- a/coach/app/www/app.js
 +++ b/coach/app/www/app.js
 @@ -1323,6 +1323,18 @@ async function companySignIn(company, proof) {
@@ -34,10 +36,10 @@ index 7ce8afeb..058e7cfe 100644
  const appleSignIn = () => companySignIn("apple", appleProof);
  
 +// ---------- asks before counting (Design drawing): the same words in setup's last step and in the pop-up for people who already use the app ----------
-+const askWords = () => `<p class="muted ask-why">It shows us where people get stuck.</p>
++const askWords = () => `<p class="muted ask-why">It helps us find problems and fix them.</p>
 +    <div class="card ask-card">
-+      <div class="ask-row">${ic("check", "sm")}<span><b>What we count</b>Steps like opening the app, logging a meal or starting Pro, ${ANDROID ? "and app errors.<i></i>PostHog gets the steps and Sentry the app errors." : "app errors, and which App Store ad, if any, brought you here.<i></i>PostHog gets the steps, Sentry the app errors, and RevenueCat the ad."}</span></div>
-+      <div class="ask-row">${ic("x", "sm")}<span><b>What we never count</b>What you eat, weigh or take, or anything you write.</span></div>
++      <div class="ask-row">${ic("check", "sm")}<span><b>What we collect</b><i>Steps like opening the app, logging a meal or starting Pro. We keep them and send them to PostHog.</i><i>They carry your account number, not your name or email, and show you use an app for people on <span class="nb">GLP-1</span> medicines.</i><i>App errors, with your phone model and system version, go to Sentry.</i></span></div>
++      <div class="ask-row">${ic("x", "sm")}<span><b>What we leave out</b><i>What you eat, weigh or take, and anything you write.</i></span></div>
 +    </div>`;
 +const askEnd = () => `<div class="ask-two"><button type="button" class="big ask-btn" data-count="no">No thanks</button><button type="button" class="big ask-btn" data-count="yes">Yes, share</button></div>
 +    <p class="small muted center ask-foot">${BRAND} works the same either way. Change it any time in You, AI and privacy. <a href="${CFG.site}/privacy" target="_blank">Privacy Policy</a></p>`;
@@ -85,3 +87,18 @@ index 7ce8afeb..058e7cfe 100644
    });
  }
  const toggleRow = (key, label, on, sub = "") => `<label class="toggle"><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-rem="${key}" ${on ? "checked" : ""}><i></i></label>`;
+@@ -2194,12 +2208,12 @@ async function today(opts) {
+   // Item 9: after the first logged meal, one optional card at a time: where did you hear about Sately, then the widget.
+   // Like every card, it never appears on the quiet re-render after a log (spec 17); one already on screen stays.
+   const won = meals.length > 0 || !!hist?.days.some((d) => d.protein_g > 0);
+-  const winKind = !isToday || !state.prefs.afterWin || !won ? "" : !state.prefs.sourceAsked && !state.prefs.source ? "src" : CFG.widget && !ANDROID && !su.widget && !state.prefs.widgetAsked ? "widget" : "";
++  const winKind = !isToday || !state.prefs.afterWin || !won ? "" : state.prefs.countAsked && state.prefs.shareStats === true && !state.prefs.sourceAsked && !state.prefs.source ? "src" : CFG.widget && !ANDROID && !su.widget && !state.prefs.widgetAsked ? "widget" : "";
+   const winCard = !winKind || (state.quiet && !$(`#afterwin[data-k="${winKind}"]`)) ? ""
+     : winKind === "src" ? `<section class="nu-card nu-src" id="afterwin" data-k="src" aria-labelledby="src-h"><button class="icon nu-x" id="winx" aria-label="Dismiss">${ic("x", "sm")}</button>
+       <span class="eyebrow">One quick question</span><h3 id="src-h" aria-level="2">Where did you hear about ${BRAND}?</h3>
+       <div class="chips" role="group" aria-labelledby="src-h">${SOURCES.map(([v, l]) => `<button type="button" class="chip" data-src="${v}">${l}</button>`).join("")}</div>
+-      <p class="src">Optional. It helps us find people like you.</p></section>`
++      <p class="src">Optional. We keep your answer and send it to RevenueCat, the company that handles our subscriptions.</p></section>`
+     : `<section class="nu-card nu-src" id="afterwin" data-k="widget" aria-labelledby="wid-h"><button class="icon nu-x" id="winx" aria-label="Dismiss">${ic("x", "sm")}</button>
+       <span class="eyebrow">Your Home Screen</span><h3 id="wid-h" aria-level="2">Add the ${BRAND} widget</h3>
+       <p class="sub">Protein left and your next shot, without opening the app.</p>
