@@ -55,6 +55,18 @@ Rules:
 - Gates are enforced by tools where possible (Codemagic refuses builds without the Sately check; the W&B uploader refuses videos without a PASS stamp). A rule only a thread remembers is the weakest kind.
 - Overrides need Alejandro's own typed words and are logged. A card tap is not enough for anything destructive.
 
+### Finish first, check early, ask last (since Dec 24 2026)
+
+- **Do what was asked, and only that.** No extra changes, renames or moves. A better idea is one sentence after the work, never part of it.
+- **If the meaning isn't clear, ask first.** One short question before touching anything. Dictation is often garbled, so say back in a few words what you understood.
+- **Picture first.** Anything the owner looks at is shown as a picture first, and goes live after their yes.
+- **Finish first.** The project closest to release gets help before anything new starts. No more new teams until the Sately launch.
+- **Check early.** Every project passes the early check before building starts, and again before the final build: name, privacy, permissions, AI consent, account deletion and store rules. Second Check owns the list (project files, `checks/EARLY-CHECK.md`). Nobody calls a version "final" before the second pass.
+- **Know the user first.** No new product, big update or rebuild starts without one page from Research with real user words and links.
+- **Rough before polish.** People who didn't build it, and weren't told how it works, try a rough version first. Research runs the test and does not give the verdict. The owner picks from what survives. Paid testers need the owner's OK.
+- **Set the limit before the work.** Strategy and Ideas writes the most time it may take and the result that ends it. Audit and Quality calls the stop. Only the owner can extend it.
+- **Could we do it ourselves?** Ask this before any request reaches the owner. If yes, do it. If no, the request says in a few words why only they can. Money, public releases, legal steps and anything that can't be undone still need their OK.
+
 ## 3. Evals: grade outcomes, not effort
 
 Each team keeps a small fixed **golden set**: 10 to 30 real past cases with the known right answer or the known failure (bad episodes, slipped bugs, coach answers that were wrong). Every meaningful change to a prompt, pipeline or playbook runs against it before it is used.

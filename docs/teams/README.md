@@ -2,33 +2,34 @@
 
 Every venture's AI team, run by the [AI team standard](../playbooks/ai-team-standard/SKILL.md). The Lead thread of each venture keeps its row current; the Sunday retro checks it. Metrics come from real sources with a date; "not measured" is better than a guess.
 
-Last updated: Dec 22 2026. Numbers come from the latest weekly retro, [retros/2026-12-20.md](retros/2026-12-20.md), unless a row says otherwise. This repository is public: no budgets, legal details or account details go in this file.
+Last updated: Dec 24 2026. Numbers come from the latest weekly retro, [retros/2026-12-20.md](retros/2026-12-20.md), unless a row says otherwise. This repository is public: no budgets, legal details or account details go in this file.
 
 ## Org chart
 
-The Big Terminal is the brain of Erlan & Co. It runs the eight steps and controls two channels. Each channel has its own teams, 17 teams in all. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
+The Big Terminal is the brain of Erlan & Co. It runs the eight steps and controls three channels. Each channel has its own teams, 22 teams in all. The board with the full picture: [Big Terminal operating board](https://claude.ai/artifact/WCrWpRCiKr5AGZx6z2TG3J).
 
 ```
                       Alejandro (owner, final say)
                                  |
                      Big Terminal HQ (the brain)
-   Chief of staff | Strategy and Ideas | Operations | Audit and Quality | Finance | Knowledge
+   Chief of staff | Strategy and Ideas | Operations | Audit and Quality
+               Second Check | Finance | Knowledge
                                  |
         down: rulebook, playbooks, gates, budget and usage caps, the owner's notes
         up:   numbers, lessons, issues, anything that needs the owner's OK
                                  |
-               +-----------------+-----------------+
-               |                                   |
-          Media Channel                     Software Channel
-      (channels and socials)                (apps and games)
-   Walter & Bruce (active)             Sately (active, comes first)
-   App launch socials                  Lumen Rush (active again Dec 22)
-   Gary (cut Dec 14)                   Skyrise, Buildaroo, Orvessa AI (paused)
+      +--------------------------+--------------------------+
+      |                          |                          |
+ Media Channel            Automation Channel         Software Channel
+ (channels and socials)   (our own company)          (apps and games)
+ Walter & Bruce (active)  Fewer hand steps           Sately (active, comes first)
+ App launch socials                                  Lumen Rush (active again Dec 22)
+ Gary (cut Dec 14)                                   Skyrise, Buildaroo, Orvessa AI (paused)
 ```
 
-### Big Terminal HQ (6 teams)
+### Big Terminal HQ (7 teams)
 
-HQ builds no product. It sets the standard, holds the budget and the memory, and connects the two channels.
+HQ builds no product. It sets the standard, holds the budget and the memory, and connects the channels.
 
 | HQ team | What it does | Run by | Status |
 | --- | --- | --- | --- |
@@ -36,21 +37,33 @@ HQ builds no product. It sets the standard, holds the budget and the memory, and
 | Strategy and Ideas | Weekly scan for ideas people already pay for. Scores each one on demand, build cost, time to revenue, mission fit and reuse, and brings the best with sources. Plans the demand test on a picked idea | Thread "Find and score new ideas weekly" | Running since Dec 16. One idea is picked for a test after the Sately launch, planning only |
 | Operations | Daily check at 9:14 AM ET. Closes gaps that can be undone, sends the rest to the owning team, and flags decisions and promises that are due ([ops-check.md](ops-check.md)) | Thread "Run a daily check that nothing has stalled" | Running |
 | Audit and Quality | Sunday audit and pre-release audit, the release-gate standard, second-model review, real-iPhone pass after every TestFlight build | Auditor ([ai-audit](../playbooks/ai-audit/SKILL.md)), QA, Codex | Running. Codex joins every Sunday audit, read-only |
+| Second Check | Before a name, purchase, filing, store send, public release or request to another company, someone who did not do the work tries to prove it wrong at the official source. An open problem stops the step. Every mistake that gets through adds a question to later checks. Its number: serious mistakes caught in time, out of all serious mistakes that week | Thread "Find launch mistakes before they happen", or any team that did not do the work | Running since Dec 24, only when something needs checking |
 | Finance | Keeps one spend ledger, checked against the caps on Mondays. Amounts stay out of this file | The daily check thread | Running since Dec 17. Open: paid builds have no ledger line yet ([audit A1](audits/2026-12-20.md)) |
 | Knowledge | Company rulebook ([KNOWLEDGE.md](KNOWLEDGE.md)) and playbooks. On Sundays and Wednesdays it promotes lessons that held 3 cycles and counts the rules teams really used | The daily check thread | Running since Dec 16; first pass added 10 rules (K24 to K33) |
 
-### The two channels (11 teams)
+### The three channels (15 teams)
+
+Teams belong to the company, never to one product. Each one works for any app, game, film or future project, under the general rulebooks: [Media](rulebooks/media.md) and [Software](rulebooks/software.md).
 
 | Channel | Goal | Teams | What it runs |
 | --- | --- | --- | --- |
 | Media Channel | Lift a channel from the ground up and earn as many views, likes and as much interaction as possible. What it learns becomes the playbook for every app launch | Research, Script, Visuals, Production, QA, Growth | Walter & Bruce, 2 episodes a day, fully automatic behind the gates. Gary was cut on Dec 14 2026; its lessons are kept |
-| Software Channel | Turn picked ideas into apps and games that are premium, tested and ready for the store | Coding, Design, QA, Platform and AI, Growth | Sately comes first, launch Jan 12 2027. Lumen Rush is building its new-look update. Skyrise, Buildaroo and Orvessa AI are paused |
+| Software Channel | Turn picked ideas into apps and games that are premium, tested and ready for the store | Research, Design, Coding, Platform and AI, QA, Growth | Sately comes first, launch Jan 12 2027. Lumen Rush is building its new-look update. Skyrise, Buildaroo and Orvessa AI are paused |
+| Automation Channel | The company runs without the owner's hands. It works on our own company first and sells nothing | Hands-off, Access, Handoffs | Started Dec 24. Counts every step the owner does by hand, then removes it for good. Operations finds what stalled today; Automation changes the way of working so it can't come back |
 
 "Product" is kept for physical products later. Only one new product gets built at a time.
 
+**Software Research (since Dec 24).** Finds out what users of any app or game want, love and quit over, before we build. It also runs the rough-version test with people who didn't build the thing. Gate: no new product, big update or rebuild starts without its page. Number: things we built that users or the owner said missed the point, aim for zero. Strategy and Ideas picks what to make; Media Research studies what people watch.
+
+**Who answers customers.** Platform and AI owns the company inbox and customer answers. Growth keeps public comments and passes on what people ask for.
+
+**Who says stop.** Strategy and Ideas writes a time limit and a stopping result before work starts. Audit and Quality calls the stop, the Chief of staff carries it out, and only the owner can extend it.
+
+**Finish first.** The project closest to release gets help before anything new starts. No more new teams until the Sately launch.
+
 **How experience flows.** Small projects are practice. A channel, a game or an experiment runs and teaches lessons, the brain keeps the ones that hold as rules, and every other team starts from those rules.
 
-**The one number per channel.** Media Channel: shares and follows per 1,000 views. Software Channel: paying users and trial-to-paid. Each channel runs one growth experiment a week. If its number does not move, the team changes something that week.
+**The one number per channel.** Media Channel: shares and follows per 1,000 views. Software Channel: paying users and trial-to-paid. Automation Channel: things the owner did by hand that week, lower is better. Each channel runs one growth experiment a week. If its number does not move, the team changes something that week.
 
 **Five ways the channels feed the brain.**
 
@@ -62,7 +75,7 @@ HQ builds no product. It sets the standard, holds the budget and the memory, and
 | One experiment library | Every test result is stored by lane, so a new lane starts with proven moves | Agreed |
 | Rival watch per lane | What the top competitors changed and what worked for them | Started in the Media Channel, inside its research scans. Not running in Software yet |
 
-**Next channels.** None opens before the Sately launch.
+**Next channels.** None of these opens before the Sately launch.
 
 | Channel | What | When | Gate |
 | --- | --- | --- | --- |

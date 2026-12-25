@@ -6,6 +6,20 @@ Runs as the first part of the Sunday 7 PM ET check-in. One pass, about 15 minute
 
 - Link: `docs/teams/audits/<YYYY-MM-DD>.md` · Areas failed: · Critical findings:
 
+## 0a. Three numbers for the whole company
+
+Counted from real records, compared with last week. A bad number is shown as it is.
+
+| Number | What counts | Last week | This week |
+| --- | --- | --- | --- |
+| Released | Something people outside the company can use | | |
+| Needed the owner's hands | Every step the owner did, at least | | |
+| Found late | Serious mistakes found after we called it final | | |
+
+- Closest to release, and what it is waiting on:
+- Time limits reached, and what was stopped:
+- Things we built that missed the point (Research's number):
+
 ## 0b. Decisions that came due
 
 | Decision | Expected | Real result (source, date) | Worked, missed or mixed | What changes |
