@@ -206,7 +206,8 @@ export function shotWeek(lastShotDay, today = localDay(), schedule) {
     const day = addDays(start, i);
     return { day, letter: letters[weekdayOf(day)], n: i + 1, shot: inCycle && day === lastShotDay, next: inCycle && day === nextDue, today: day === today };
   });
-  return { days, dayOfWeek: inCycle ? since + 1 : 0, due: !inCycle, since: lastShotDay ? since : null, nextDue };
+  // `due` also covers "no shot known" and "overdue". Only `dueToday` may tell someone that today is shot day.
+  return { days, dayOfWeek: inCycle ? since + 1 : 0, due: !inCycle, dueToday: !!lastShotDay && nextDue === today, since: lastShotDay ? since : null, nextDue };
 }
 
 /**
@@ -917,14 +918,17 @@ export const checkinDue = ({ pill = false, dayOfWeek = 0, pillDays = 0, gentleBe
  * stays right after midnight without the app. No medicine name, ever: the widget is on view.
  */
 export function widgetSnapshot({ day, protein = 0, goal = 0, pill = false, stopped = false, lastDoseDay = null, nextDoseDay = null, doseLoggedToday = false, gentle = false, now = Date.now() }) {
+  // The app only says a shot is due on the day it is known to be due: no shot logged yet, or a due day that has
+  // passed, means no dose line. nextDueDay() answers "today" with no shot, and the widget said "Shot today" every day.
+  const shot = !stopped && !pill && !!lastDoseDay && !(nextDoseDay && nextDoseDay < day);
   return {
     v: 1,
     day,
     proteinG: Math.max(0, Math.round(protein)),
     proteinGoalG: Math.max(0, Math.round(goal)),
-    doseKind: stopped ? "none" : pill ? "pill" : "shot",
+    doseKind: stopped ? "none" : pill ? "pill" : shot ? "shot" : "none",
     lastDoseDay: stopped ? null : lastDoseDay || null,
-    nextDoseDay: stopped || pill ? null : nextDoseDay || null,
+    nextDoseDay: shot ? nextDoseDay || null : null,
     doseLoggedToday: !stopped && !!doseLoggedToday,
     gentle: !!gentle,
     updatedAt: now,
