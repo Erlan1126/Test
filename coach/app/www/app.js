@@ -1,6 +1,6 @@
 // The whole app: setup, Today, Progress, Me and the paywall.
 // Plain modules, no build step: Capacitor copies www/ into the iPhone project as is.
-import { tagFood,
+import { joinSaved, tagFood,
   esc, localDay, addDays, measureFor, toW, fromW, toV, fromV, GLASSES, dayLabel, SYMPTOMS, MEDICATIONS, nextLevel, doctorSummary, SITES, parseShot, parseMg, doseSteps, doseStepUp, shotNudges, doctorReport, doctorReportLines, activityDay, doseStrengths, shotLabel, nextSite, shotWeek, normSchedule, nextDueDay, scheduleLabel,
   statusLine, focusFor, checkinDue, gentleFirst, weekSummary, bestStreak, proteinFor, medLevels, cyclePattern, weightStats, proteinStreak, strengthThisWeek,
   BADGES, earnedBadges, milestoneDates, sunTimes, EASY_PROTEIN, dayTotals, mergeDays, isPill, waitToEat, proteinPerMeal, maintainStatus, toCSV, healthImports, remember, forgetMeal, hideUsual, starMeal, usuals, isStarred, SETTING_KEYS, pickSettings, joinSettings, weeklyGap, LONG_GAP, stampBook, sameSetting, offFood, offLabel, labelProduct, labelNotes, offUnits, offServings, AMOUNT_UNITS, addPhoto, dropPhoto, photoPair, mergeGoalDays, knownDrug, yearlySaving, textPdf, widgetSnapshot, skyBand, proWeek,
@@ -132,24 +132,44 @@ function oneByOne(k, work) {
   turns.set(k, done); done.then(() => { if (turns.get(k) === done) turns.delete(k); });
   return mine;
 }
+// A file the phone could not read is never written over: until it can be read, new saves wait beside it, and the first
+// read that works joins the two. Only for what exists nowhere else; the rest is a copy of what the server sends again.
+const ONLY_HERE = /^(outbox|shots|days|chat):/, unread = new Set(), late = (k) => `late:${k}`;
 async function privateGet(k) {
-  const read = () => P.Private.get({ key: k });
+  const read = () => P.Private.get({ key: k }), only = ONLY_HERE.test(k);
   let kept;
-  try { kept = (await read().catch(read))?.value; } catch (e) { console.warn("private storage", e); return plain.get(k); }
+  try { kept = (await read().catch(read))?.value; }
+  catch (e) { console.warn("private storage", e); if (only) unread.add(k); return (only ? await plain.get(late(k)) : null) ?? plain.get(k); }
+  unread.delete(k);
+  const waiting = only ? await plain.get(late(k)) : null;
+  if (waiting != null) { const all = joinSaved(kept ?? (await plain.get(k)), waiting); await privateSet(k, all); return all; }
   if (kept != null) return kept;
   const old = await plain.get(k);
   if (old != null) await privateSet(k, old);
   return old;
 }
 async function privateSet(k, v) {
+  if (unread.has(k)) return plain.set(late(k), v);
   try { await P.Private.set({ key: k, value: v }); }
-  catch (e) { console.warn("private storage", e); await P.Private.remove({ key: k }).catch(() => {}); return plain.set(k, v); } // a full phone: better in the old place than lost
-  await plain.del(k);
+  catch (e) { console.warn("private storage", e); await P.Private.remove({ key: k }).catch(() => {}); await plain.set(k, v); if (ONLY_HERE.test(k)) await plain.del(late(k)); return; } // a full phone: better in the old place than lost
+  await plain.del(k); if (ONLY_HERE.test(k)) await plain.del(late(k));
+}
+/** Before a save: if the file could not be read earlier, try again and put what it holds in front of the list on screen. */
+async function catchUp(name) {
+  const k = K(name), uid = state.uid;
+  if (!uid || !unread.has(k)) return;
+  await oneByOne(k, async () => {
+    if (!unread.has(k)) return;
+    let kept; try { kept = (await P.Private.get({ key: k }))?.value; } catch { return; }
+    if (state.uid !== uid) return;
+    if (kept != null) state[name] = JSON.parse(joinSaved(kept, JSON.stringify(state[name] || [])));
+    unread.delete(k);
+  });
 }
 const store = {
   async get(k) { return isPrivate(k) ? oneByOne(k, () => privateGet(k)) : plain.get(k); },
   async set(k, v) { return isPrivate(k) ? oneByOne(k, () => privateSet(k, v)) : plain.set(k, v); },
-  async del(k) { return isPrivate(k) ? oneByOne(k, async () => { await plain.del(k); await P.Private.remove({ key: k }); }) : plain.del(k); },
+  async del(k) { return isPrivate(k) ? oneByOne(k, async () => { unread.delete(k); await plain.del(k); await plain.del(late(k)); await P.Private.remove({ key: k }); }) : plain.del(k); },
   async json(k, d) { try { return JSON.parse((await this.get(k)) || "null") ?? d; } catch { return d; } },
   async put(k, v) { return this.set(k, JSON.stringify(v)); },
 };
@@ -397,7 +417,7 @@ setInterval(flushEvents, 15000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushEvents(); });
 
 // ---------- saved on the phone first (offline, or a server that doesn't know a log type yet) ----------
-async function saveOutbox() { if (state.uid) await store.put(K("outbox"), state.outbox); }
+async function saveOutbox() { await catchUp("outbox"); if (state.uid) await store.put(K("outbox"), state.outbox); }
 /** Runs a save once at a time: the button is disabled until it finishes, so a double tap on a slow connection saves once. */
 const guard = (fn) => async function (e) {
   const b = e?.type === "submit" ? e.submitter || e.currentTarget?.querySelector("button[type=submit], button.big") : e?.currentTarget;
@@ -440,6 +460,7 @@ async function removeNow(path, id) {
 }
 let syncing = null;
 async function sync() {
+  if (state.uid && unread.has(K("outbox"))) await saveOutbox(); // meals the phone could not read at the start
   if (!state.token || !state.uid || !state.outbox.length) return;
   if (syncing) return syncing; // one replay at a time, so nothing is sent twice
   const uid = state.uid;
@@ -1750,8 +1771,13 @@ document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => {
 // only the last turns as context and reads everything else (goals, today's meals, preferences) from this account.
 const nbsp = (t) => esc(t).replace(/(\d+(?:\.\d+)?) (g|oz|lb|cal|min)\b/g, '<span class="nb">$1 $2</span>');
 const chatTime = (at) => { const d = new Date(at); const day = localDay(d) === localDay() ? "Today" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); return `${day} ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`; };
-async function loadChat() { if (!state.chat) state.chat = (await store.json(K("chat"), [])) || []; return state.chat; }
-async function saveChat() { state.chat = state.chat.slice(-60); if (state.uid) await store.put(K("chat"), state.chat); }
+async function loadChat() {
+  if (!state.chat) state.chat = (await store.json(K("chat"), [])) || [];
+  if (unread.has(K("chat"))) await saveChat();
+  return state.chat;
+}
+/** {fresh}: the person cleared the chat, so what the phone could not read goes too. */
+async function saveChat(fresh) { if (fresh) unread.delete(K("chat")); else await catchUp("chat"); state.chat = state.chat.slice(-60); if (state.uid) await store.put(K("chat"), state.chat); }
 let coachBusy = false, coachFocus = false, coachMealAsk = false, undoTimer = 0, coachSize = null;
 function openCoach(opts = {}) {
   coachFocus = !!opts.focus; coachMealAsk = !!opts.meal;
@@ -1850,8 +1876,9 @@ async function coach() {
     const fresh = $("#newchat");
     if (fresh) fresh.onclick = guard(async () => {
       if (coachBusy) return;
+      await catchUp("chat");
       const old = state.chat, draft = state.chatDraft;
-      state.chat = []; state.chatDraft = ""; await saveChat();
+      state.chat = []; state.chatDraft = ""; await saveChat(true);
       if (state.tab === "coach") { await coach(); window.scrollTo(0, 0); }
       toast("New chat started", "check", { undoneText: "Chat back", undo: async () => { state.chat = old; state.chatDraft = draft; await saveChat(); if (state.tab === "coach") await coach(); } });
     });
@@ -4659,7 +4686,7 @@ function aiSheet() {
     }
     await savePrefs({ aiOk: false }); const sent = await syncConsent(false); toast(sent ? "AI is off. Nothing is sent to the AI." : `AI is off on this phone. ${BRAND} will tell the server when you're back online.`); };
   panel.querySelector("#share").onchange = async (e) => { select(); await setSharing(e.target.checked); toast(e.target.checked ? "Thanks. Usage stats are on." : "Usage stats are off."); };
-  panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(); closeSheet(true); toast("Coach conversation cleared", "check"); });
+  panel.querySelector("#clearchat").onclick = guard(async () => { state.chat = []; await saveChat(true); closeSheet(true); toast("Coach conversation cleared", "check"); });
 }
 function accountSheet(done) {
   const me = state.me, a = me.access, l = signInWays();
@@ -4873,7 +4900,7 @@ document.addEventListener("visibilitychange", async () => {
   if (dayWasToday && state.day !== localDay()) { state.day = localDay(); shownToday = state.day; if (state.tab === "today") today(); }
   scheduleReminders(); // permission or the day may have changed while away
   state.quiet = false; // a new visit: cards held back after a log may show again
-  if (state.outbox.length) { await sync(); state.hist = null; if (state.tab === "today") today(); }
+  if (state.outbox.length || unread.has(K("outbox"))) { await sync(); state.hist = null; if (state.tab === "today") today(); }
   if (await healthPull()) render(); else refreshOldCharts();
   trialReminderCheck();
   redeemCheck(); // back from Apple's redeem sheet or the App Store

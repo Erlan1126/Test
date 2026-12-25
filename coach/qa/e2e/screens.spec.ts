@@ -14,7 +14,7 @@ test.use({ reducedMotion: "reduce" });
 // What each picture must show. A name missing here, or listed here and never taken, fails the tour (strict.ts).
 const TOUR: States = {
   "01-welcome": screen(/makes protein simple/i), "02-sign-up": screen(/create your account/i), "03-setup-medicine": screen(/which medicine/i),
-  "04-setup-weight": screen(/where are you now/i), "05-setup-protein": screen(/your protein goal/i), "06-setup-reminders": screen(/reminders, only/i),
+  "04-setup-weight": screen(/where are you now/i), "05-setup-protein": screen(/your protein goal/i), "06-setup-reminders": screen(/reminders, only/i), "06b-setup-share": screen(/share how you use the app/i),
   "08-pro-first-meal": sheet(/your week with pro/i), "09-today-empty": onTab("today", ".sky .greet"), "10-ai-consent": sheet(/share data with Anthropic/i),
   "11-meal-result": (p) => UI.sheet(p).locator("#pv-state"), "12-today-with-meal": onTab("today", "#meals"), "12b-today-scrolled": onTab("today", "#meals"),
   "13-add-meal": sheet(/log a meal/i), "14-log-shot": sheet(/log your last shot/i), "17-today-shot-logged": onTab("today", ".sky .greet"), "15-progress": onTab("progress"), "15b-progress-open": onTab("progress", "details[open]"), "16-me": onTab("settings"),
@@ -59,7 +59,9 @@ async function tour(page: Page, states: States, night = false) {
     // On a computer with other fonts every picture differs, and "18 tours failed, as expected" once hid a real fault (Dec 24).
     // QA_NO_PICTURES=1 leaves only the picture comparison out, so a red tour there is always a real fault. GitHub always compares.
     if (!process.env.QA_NO_PICTURES || process.env.CI) await expect.soft(page, `screenshot ${label}`).toHaveScreenshot(`${label}.png`, {
-      fullPage: true, mask: [page.getByText(/@example\.com/)],
+      // With a pop-up open, the picture is what a phone shows: in a full-page picture a tall pop-up slid out of view, so
+      // the Pro page after the first meal (08) and Log your last shot (14) were never really compared (Dec 25).
+      fullPage: await UI.sheet(page).isHidden(), mask: [page.getByText(/@example\.com/)],
     });
   };
   return { report, shot, must };

@@ -52,7 +52,7 @@ const namesOf = (sent: any[]) => sent.flatMap((s) => s.events.map((e: any) => e.
 const olderApp = async (page: Page, old?: boolean) => {
   await page.evaluate((v) => { for (const k of Object.keys(localStorage).filter((x) => /prefs:/.test(x))) { const p = JSON.parse(localStorage.getItem(k)!); delete p.usageShare; if (v !== undefined) p.shareStats = v; localStorage.setItem(k, JSON.stringify(p)); } }, old);
 };
-const forgetOnServer = async (address: string) => { const c = new pg.Client({ connectionString: process.env.QA_DATABASE_URL }); await c.connect(); try { await c.query("update user_settings set data = data - 'usageShare' where user_id = (select id from users where email = $1)", [address]); } finally { await c.end(); } };
+const forgetOnServer = async (address: string) => { const c = new pg.Client({ connectionString: process.env.QA_DATABASE_URL || "postgres://postgres:postgres@127.0.0.1:5432/sately_qa" }); await c.connect(); try { await c.query("update user_settings set data = data - 'usageShare' where user_id = (select id from users where email = $1)", [address]); } finally { await c.end(); } };
 const question = (page: Page) => UI.sheet(page).getByRole("heading", { name: "Share how you use the app?" });
 
 test("the last step of setup asks, nothing is chosen for them, and a yes counts only from then on", async ({ app: page }) => {

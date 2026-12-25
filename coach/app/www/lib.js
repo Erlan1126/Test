@@ -595,6 +595,16 @@ export function dayTotals(meals, logs) {
   };
 }
 
+/** Joins two saved texts of the same thing (a list, or days by date): the older one first, the newer one wins, nothing twice. */
+export function joinSaved(older, newer) {
+  const read = (t) => { try { return JSON.parse(t); } catch { return null; } };
+  const a = read(older), b = read(newer);
+  if (a == null || b == null) return b == null ? older : newer;
+  if (!Array.isArray(a) || !Array.isArray(b)) return JSON.stringify(Array.isArray(a) || Array.isArray(b) ? b : { ...a, ...b });
+  const key = (x) => x?.id ?? x?.cid ?? JSON.stringify(x), have = new Set(b.map(key));
+  return JSON.stringify([...a.filter((x) => !have.has(key(x))), ...b]);
+}
+
 /** Adds what is saved on the phone (not yet on the server) to the history days. */
 export function mergeDays(days, items) {
   return days.map((d) => {

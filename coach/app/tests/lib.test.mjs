@@ -539,3 +539,11 @@ test("row 16: after 14 days without a weekly shot the words point to the prescri
   const f = focusFor({ shotDue: true, gapDays: 24 });
   assert.equal(f.key, "gap"); assert.match(f.text, /24 days.*prescriber or pharmacist/); assert.ok(!/take|restart|skip|shot day/i.test(f.text));
 });
+
+test("two saved copies are joined: older first, the newer one wins, nothing twice", async () => {
+  const { joinSaved } = await import("../www/lib.js"), j = (a, b) => JSON.parse(joinSaved(JSON.stringify(a), JSON.stringify(b)));
+  assert.deepEqual(j([{ id: "a", n: 1 }, { id: "b" }], [{ id: "a", n: 2 }, { id: "c" }]), [{ id: "b" }, { id: "a", n: 2 }, { id: "c" }]);
+  assert.deepEqual(j([{ role: "coach", text: "Hi" }], [{ role: "coach", text: "Hi" }]), [{ role: "coach", text: "Hi" }]);
+  assert.deepEqual(j({ "2026-12-23": 1, "2026-12-24": 1 }, { "2026-12-24": 2 }), { "2026-12-23": 1, "2026-12-24": 2 });
+  assert.equal(joinSaved("{broken", "[1]"), "[1]"); assert.equal(joinSaved("[1]", "null"), "[1]");
+});
