@@ -1604,7 +1604,8 @@ async function signOut(silent) {
   state.token = null; state.me = null; state.hist = null; state.histLast = null; state.histAt = 0; state.histWhy = ""; state.data = null; state.gen++;
   forgetPerson();
   state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS }; state.chat = null; state.chatDraft = ""; state.tab = "today";
-  await store.del("token"); await store.del("uid"); await store.del(charts); await store.del(AGE_KEY); // the next person on this phone never sees these charts
+  await store.del("token"); await store.del("uid"); await store.del(charts); // the next person on this phone never sees these charts
+  if ((await store.get(AGE_KEY)) !== "under18") await store.del(AGE_KEY); // the next person is asked for themselves
   try { await LN().cancel({ notifications: [...REM_IDS, 4, 5].map((id) => ({ id })) }); } catch {} // every reminder we ever set
   widgetLast = ""; if (Cap?.isNativePlatform?.() && !ANDROID) plugin("SatelyWidget")?.clear().catch(() => {});
   if (rcReady) P.Purchases.logOut().catch(() => {});
@@ -4909,20 +4910,25 @@ document.addEventListener("visibilitychange", async () => {
 // ---------- age range (US app age laws, from January 1, 2027) ----------
 // The phone is asked only where it says a law requires it (SatelyAge). It answers with one word, never the range, and
 // that word goes nowhere: not to our server, usage counts, crash reports or the App Store service.
-// Kept on this phone: "done" after "18 or older", otherwise the day we last asked, so it is once a day at most. Both go
-// at log out. "Under 18" keeps nothing and is asked again at every open: the answer can be wrong, or a birthday passes.
+// Kept on this phone, one note: "done" after 18 or older; "under18" after under 18; otherwise the day we last asked, so
+// it is once a day at most. "under18" is asked again at every open, because the answer can be wrong or a birthday
+// passes, but only an 18 or older answer clears it: no answer (airplane mode) or a log out never opens the app.
 const AGE_KEY = "ageAsked";
-let ageBusy = false, ageAt = 0, underAge = false;
+let ageBusy = false, ageAt = 0, underAge = false, appStarted = false;
 async function ageCheck() {
   if (!native || DEMO || ageBusy || (underAge && Date.now() - ageAt < 60000)) return;
   ageBusy = true;
   try {
     const last = await store.get(AGE_KEY);
     if (last === "done" || last === localDay()) return;
+    if (last === "under18" && CFG.adultsOnly) forAdults();
     const answer = await plugin("SatelyAge").check().then((r) => r?.answer, () => "none"); // no answer: the person comes in
     ageAt = Date.now();
     if (answer === "adult") { await store.set(AGE_KEY, "done"); if (underAge) location.reload(); }
-    else if (answer === "minor") { await store.del(AGE_KEY); if (CFG.adultsOnly) forAdults(); }
+    else if (answer === "minor" && CFG.adultsOnly) {
+      await store.set(AGE_KEY, "under18");
+      if (appStarted) location.reload(); else forAdults(); // a late answer: start again, so nothing goes on behind the screen
+    }
     else if (!underAge) await store.set(AGE_KEY, localDay());
   } catch {} finally { ageBusy = false; }
 }
@@ -4945,6 +4951,7 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 (async function start() {
   await Promise.race([ageCheck(), new Promise((r) => setTimeout(r, 1500))]); // a slow phone never holds the app back
   if (underAge) return;
+  appStarted = true;
   state.prefs = { ...DEFAULT_PREFS };
   state.token = await store.get("token");
   if (!state.token) return welcome();
