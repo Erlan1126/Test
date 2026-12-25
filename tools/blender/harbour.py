@@ -160,7 +160,7 @@ def light():
         def at_(u, z, d):
             zz = min(max(z, ring[0][0]), ring[-1][0]); R = next(r+(r2-r)*(zz-q)/(q2-q) for (q, r), (q2, r2) in zip(ring, ring[1:]) if zz <= q2); t = a+u/R; return ((R+d)*math.sin(t), -(R+d)*math.cos(t), z)
         return at_
-    STONE = '#9db4b5'; W0, W1 = round_wall(-.42), round_wall(.34); window(W0, 1.3, 1.95, 7.7, STONE); window(W1, 1.3, 1.95, 12.3, STONE)
+    STONE = '#5f8086'; W0, W1 = round_wall(-.42), round_wall(.34); window(W0, 1.3, 1.95, 7.7, STONE); window(W1, 1.3, 1.95, 12.3, STONE)
     D0 = round_wall(0); door(D0, 2.1, 3.05, 3.95, STONE, '#8a4a38', '#6b3528'); slab(D0, loop(3, .3, .05, 3.68), -.3, .75, STONE)
     for i in range(7): box(6.2+i*1.05, -4.2-i*.45, 3.3-i*.42, 1.3, 2, .4, '#8ba5a6', .06)
     box(9.2, 2, 3, 5, 4, 2.6, '#cfd9d1', .1); add('roof', [(6.3, -.5, 5.6), (12.1, -.5, 5.6), (12.1, 4.5, 5.6), (6.3, 4.5, 5.6), (7.3, 2, 7.4), (11.1, 2, 7.4)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (3, 0, 4)], [mat('#b5543c')], smooth=False); flat = lambda x0: (lambda u, z, d: (x0+u, -d, z)); window(flat(8.2), 1.1, 1.15, 3.85, STONE, .13, .12); door(flat(10.5), 1.25, 2.1, 3.05, STONE, '#8a4a38', '#6b3528')
@@ -187,5 +187,5 @@ for tag, on, off, w in (('', moon, lamp, ('#2d5f68', .75)), ('_warm', lamp, moon
     r.filepath = f'{OUT}/{name}{tag}.png'; bpy.ops.render.render(write_still=True)
 if kind == 'light':   # a third picture: only what the lit windows give, laid over the others when the lamp is lit
     for o in lamp: o.hide_render = True
-    P = mat(PANE, 0, .35).node_tree.nodes['Principled BSDF']; P.inputs['Emission Color'].default_value = (*lin('#ffdfa4'), 1); P.inputs['Base Color'].default_value = (0, 0, 0, 1); P.inputs['Emission Strength'].default_value = 1
+    P = mat(PANE, 0, .35).node_tree.nodes['Principled BSDF']; P.inputs['Emission Color'].default_value = (*lin('#ffd084'), 1); P.inputs['Base Color'].default_value = (0, 0, 0, 1); P.inputs['Emission Strength'].default_value = 1
     r.filepath = f'{OUT}/{name}_glow.png'; bpy.ops.render.render(write_still=True)
