@@ -7,9 +7,11 @@ let cityPanel = "upgrades";
 function openSheet(kind) { cityPanel = kind; renderShop(); $("todayPanel").hidden = true; $("sheet").hidden = false; }
 function renderShop() {
   const glow = save.glow || 0;
-  const head = { upgrades: ["Shop", `Upgrades for every run. You have ${glow.toLocaleString()} lights.`], stages: ["The city", ""], locker: ["Locker", `Forms of light, glows, scarves and tethers. You have ✦ ${glow.toLocaleString()}.`], ranks: ["Ranks", "Your records on this phone"], awards: ["Awards", `${Object.keys(save.runAch || {}).length} of ${RUN_ACHS.length} earned`] }[cityPanel];
+  const head = { upgrades: ["Shop", `Upgrades for every run. You have ${glow.toLocaleString()} lights.`], stages: ["The city", ""], cast: ["Characters", "Everyone swings the same. The harder the district, the more special the person."], locker: ["Locker", `Forms of light, glows, scarves and tethers. You have ✦ ${glow.toLocaleString()}.`], ranks: ["Ranks", "Your records on this phone"], awards: ["Awards", `${Object.keys(save.runAch || {}).length} of ${RUN_ACHS.length} earned`] }[cityPanel];
   $("shopTitle").textContent = head[0]; $("shopSub").textContent = head[1];
+  if (cityPanel === "cast" && castNew) { $("shopTitle").textContent = "Someone new"; $("shopSub").textContent = castNew.d != null ? `${STAGE_CHAPTERS[castNew.d]} is lit, and someone wants to help.` : "Every star in the city is yours."; }
   if (cityPanel === "upgrades") $("shopList").innerHTML = runShopHtml();
+  if (cityPanel === "cast") { $("shopList").innerHTML = castHtml(); castLive(); }
   if (cityPanel === "stages") $("shopList").innerHTML = stagesHtml();
   if (cityPanel === "locker") { $("shopList").innerHTML = lockerHtml(); drawLockerPreview(); }
   if (cityPanel === "ranks") $("shopList").innerHTML = ranksHtml();
@@ -88,4 +90,49 @@ document.getElementById("shopList").addEventListener("click", e => {
   if (!L.own[k + i]) { if (it.reward != null || (save.glow || 0) < it.cost) return; save.glow -= it.cost; L.own[k + i] = 1; sfx.unlock(); buzz(20); } else sfx.tick();
   ({ c: () => (L.char = i), t: () => (L.top = i), s: () => (L.shoe = i), b: () => (L.board = i) })[k]();
   persist(); renderShop(); renderTitle();
+});
+
+// ---------- Characters: who carries the light, their rank, and what brings the next one ----------
+let castSeen = null, castNew = null, castThen = null; const castPics = {};
+const castHow = p => p.d != null ? `Light every window ${p.d ? "in " + STAGE_CHAPTERS[p.d].replace("The ", "the ") : "Downtown"}` : "Get three stars on every window";
+const castGot = p => p.d != null ? `${districtHomes(p.d)} of 10` : `${CAST.allStars()} of ${STAGES_N * 3} stars`;
+// One person mid-swing on their rank's color. Someone still secret is only a shape with a light.
+function castScene(x, W, H, p, S, angle, k) {
+  const [, a, b] = CAST.RANKS[p.rank], g = x.createRadialGradient(W * 0.52, H * 0.55, 4, W * 0.52, H * 0.55, Math.max(W, H) * 0.72);
+  g.addColorStop(0, a); g.addColorStop(0.42, b); g.addColorStop(1, "#0d1733"); x.globalAlpha = 1; x.fillStyle = "#0d1733"; x.fillRect(0, 0, W, H); x.globalAlpha = 0.62; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalAlpha = 1;
+  const rot = angle * 0.7, z = k, px = W * 0.52 - Math.sin(angle) * H * 0.1, py = H * 0.6; HERO.place(S, px, py, z, rot); const h = S.hand;
+  x.strokeStyle = "#FFF4DE"; x.lineWidth = 0.85 * z; x.lineCap = "round"; x.beginPath(); x.moveTo(h[0], h[1]); x.lineTo(h[0] + Math.sin(angle) * H, h[1] - Math.cos(angle) * H); x.stroke();
+  const hid = p.secret && !CAST.owns(p); CAST.wear(p);
+  if (!hid) HERO.draw(x, S, px, py, z, rot, false, { tail: 1, line: 1 });
+  else { const m = x.getTransform().a, c = document.createElement("canvas"); c.width = W * m; c.height = H * m; const y = c.getContext("2d"); y.scale(m, m); CAST.wear(CAST.LIST[0]); HERO.draw(y, S, px, py, z, rot, false, { tail: 1 }); y.globalCompositeOperation = "source-in"; y.fillStyle = "#0b1430"; y.fillRect(0, 0, W, H); x.drawImage(c, 0, 0, W, H); LOOK.shine(x, S.lamp[0], S.lamp[1], 16 * z, "255,206,150", 0.95); }
+  CAST.wear();
+}
+function castPic(p) {
+  const key = p.id + (p.secret && CAST.owns(p) ? "+" : ""); if (castPics[key]) return castPics[key];
+  const c = document.createElement("canvas"); c.width = c.height = 300; const x = c.getContext("2d"); x.scale(2, 2);
+  castScene(x, 150, 150, p, HERO.still("swing", { angle: 0.36, rot: 0.25, vx: 14, vy: 2 }), 0.36, 1.35); return castPics[key] = c.toDataURL("image/jpeg", 0.9);
+}
+function castHtml() {
+  const me = CAST.now(), p = castSeen ? CAST.byId(castSeen) : me, own = CAST.owns(p), [rank, color] = CAST.RANKS[p.rank], hid = p.secret && !own;
+  return `<li class="cast-top" style="--c:${color}"><canvas id="castLive" aria-hidden="true"></canvas><div class="cast-say"><em>${rank}</em><b>${hid ? "Someone else" : p.name}</b><small>${hid ? "Nobody has seen their face yet." : p.says}</small>${own ? p === me ? `<p>Carrying your light</p>` : `<button class="primary" data-wear="${p.id}">Choose ${p.name.replace("The ", "the ")}</button>${castNew ? `<button class="link" data-later="1">Not now</button>` : ""}` : `<p>${castHow(p)}. ${castGot(p)}.</p>`}</div></li><li class="cast-grid"${castNew ? " hidden" : ""}>` +
+    (castNew ? [] : CAST.LIST).map(q => { const o = CAST.owns(q), n = q.secret && !o ? "Someone else" : q.name.replace("The ", ""); return `<button class="cast-card${q === p ? " on" : ""}${o ? "" : " far"}" data-cast="${q.id}" style="--c:${CAST.RANKS[q.rank][1]}" aria-label="${n}, ${CAST.RANKS[q.rank][0]}, ${o ? q === me ? "carrying your light" : "yours" : castHow(q) + ", " + castGot(q)}"><img src="${castPic(q)}" alt=""><i></i><em>${CAST.RANKS[q.rank][0]}</em><b>${n}</b><small>${o ? q === me ? "Playing now" : "Yours" : castGot(q)}</small></button>`; }).join("") + `</li>`;
+}
+// Someone new, shown big and moving, once. What was waiting goes on when you have met them.
+function castReveal(p, then) { castNew = p; castSeen = p.id; castThen = then; openSheet("cast"); sfx.unlock(); buzz([20, 40, 20]); }
+function castDone() { if (!castNew) return; const go = castThen; castNew = castThen = castSeen = null; if (go) go(); }
+let castRaf = 0;
+function castLive() {
+  cancelAnimationFrame(castRaf); const c = $("castLive"); if (!c) return; const S = HERO.make(), calm = !!save.settings.calm, d = Math.min(3, window.devicePixelRatio || 1); let was = 0, t = 0;
+  const frame = ms => { castRaf = 0; if (!c.isConnected || $("sheet").hidden || cityPanel !== "cast") return;
+    const W = c.clientWidth, H = c.clientHeight, dt = was ? Math.min(0.05, (ms - was) / 1000) : 0; was = ms; t += dt; if (!W) { castRaf = requestAnimationFrame(frame); return; }
+    if (c.width !== Math.round(W * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
+    const p = castSeen ? CAST.byId(castSeen) : CAST.now(), a = calm ? 0.3 : 0.12 + 0.42 * Math.sin(t * 1.9), va = calm ? 0 : Math.cos(t * 1.9);
+    HERO.step(S, dt, { mode: "swing", t, vx: 9 + 8 * va, vy: 3 * va, rot: a * 0.7, angle: a, calm }); castScene(x, W, H, p, S, a, H / 128); if (!calm || t < 1) castRaf = requestAnimationFrame(frame); };
+  castRaf = requestAnimationFrame(frame);
+}
+document.getElementById("shopList").addEventListener("click", e => {
+  if (e.target.closest("button[data-later]")) { $("sheet").hidden = true; castDone(); return; }
+  const w = e.target.closest("button[data-wear]"), s = e.target.closest("button[data-cast]"); if (!w && !s) return;
+  if (w) { if (!CAST.pick(w.dataset.wear)) return; sfx.unlock(); buzz(20); if (castNew) { $("sheet").hidden = true; castDone(); return; } } else { castSeen = s.dataset.cast; sfx.tick(); }
+  const card = $("sheet").querySelector(".sheet-card"), y = card.scrollTop; renderShop(); card.scrollTop = s ? 0 : y;
 });

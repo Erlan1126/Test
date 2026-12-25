@@ -349,9 +349,11 @@ document.getElementById("shopList").addEventListener("click", e => {
 });
 document.getElementById("stNext").addEventListener("click", () => {
   const go = $("stNext").dataset.go;
+  // The last window of a district brings someone new: meet them before going on.
+  if (run && run.cleared && go !== "dawn") { const f = CAST.meet(true); if (f.length) { castReveal(f[f.length - 1], () => $("stNext").click()); return; } }
   if (go === "home") { run = null; showTitle(); return; }
   if (go === "rush") { startRush(); return; }
-  if (go === "dawn") { $("stageCard").hidden = true; playFinale(() => { run = null; showTitle(); openSheet("stages"); }); return; }
+  if (go === "dawn") { $("stageCard").hidden = true; playFinale(() => { const f = CAST.meet(true); run = null; showTitle(); if (f.length) castReveal(f[f.length - 1], () => openSheet("stages")); else openSheet("stages"); }); return; }
   startStage(Number(go), run && run.race && go === String(run.stage) ? { race: run.race } : {});
 });
 document.getElementById("stRetry").addEventListener("click", () => run && startStage(run.stage, run.race ? { race: run.race } : {}));

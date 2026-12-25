@@ -53,6 +53,7 @@ function nextToast() {
 // ---------- Home ----------
 function renderTitle() {
   if (typeof grantChapterRewards === "function") grantChapterRewards(false);
+  CAST.wear(); CAST.meet();
   const rs = runSave();
   { const hl = homesLit(); $("homeBest").textContent = `${hl}`; $("tileCity").textContent = `${hl}/${STAGES_N} lit`; }
   // Big numbers stay short in the top bar (12.3k), so it fits small phones.
@@ -67,7 +68,7 @@ function renderTitle() {
   if (stageRace && !stageRace.done) { $("playLabel").textContent = "Race your friend"; $("heroLine").textContent = `Your friend took ${stageRace.time.toFixed(1)} seconds.`; }
   else if (challengeFrom) { $("playLabel").textContent = "Swing their street"; $("heroLine").textContent = `Your friend scored ${challengeFrom.score.toLocaleString()}.`; }
   // The daily gift waits on the Today tab (its dot); nothing pops up over Play.
-  $("stagesBtn").hidden = !homesLit() && !endlessOpen() && stageSave().unlocked < 2; startTitle();
+  $("stagesBtn").hidden = !homesLit() && !endlessOpen() && stageSave().unlocked < 2; $("castBtn").hidden = $("stagesBtn").hidden; startTitle();
 }
 
 const tap = (id, fn) => $(id).addEventListener("click", e => { e.stopPropagation(); audio(); fn(e); });
@@ -81,6 +82,7 @@ tap("playBtn", () => { if (stageRace && !stageRace.done) { stageRace.done = true
   if (challengeFrom) { playNow({ challenge: challengeFrom }); return; }
   if (!save.opening && !(stageSave().best[1] && stageSave().best[1].stars)) { playOpening(() => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(1), 200); }); return; } $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageNext()); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); });
 tap("stagesBtn", () => openSheet("stages"));
+tap("castBtn", () => { castSeen = null; openSheet("cast"); });
 tap("dailyRunBtn", () => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(0), 200); });
 // The Night shift (endless) opens once Downtown is finished: the story comes first.
 function endlessOpen() { return !!(stageSave().best[10] && stageSave().best[10].stars) || (runSave().best || 0) > 0; }
@@ -109,7 +111,7 @@ function renderToday2() {
 for (const [id, kind] of [["tabShop", "upgrades"], ["tabFriends", "ranks"], ["todayAwards", "awards"], ["levelsBtn", "locker"], ["looksBtn", "locker"]])
   tap(id, () => openSheet(kind));
 tap("tabHome", () => showTitle());
-tap("sheetClose", () => { $("sheet").hidden = true; });
+tap("sheetClose", () => { $("sheet").hidden = true; castDone(); });
 // Tapping the dimmed backdrop closes a sheet.
 for (const id of ["sheet", "todayPanel"]) $(id).addEventListener("click", e => { if (e.target.id === id) $(id).hidden = true; });
 // A soft tick when a switch changes, so settings feel alive.
