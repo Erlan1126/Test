@@ -121,7 +121,7 @@ test("screen tour", async ({ app: page }, info) => {
   await expect(page.locator("html")).toHaveClass(/scrolled/);
   await page.waitForTimeout(600); // the sky fade
   await must.check("12b-today-scrolled");
-  await expect.soft(page, "screenshot 12b-today-scrolled").toHaveScreenshot("12b-today-scrolled.png", { mask: [page.getByText(/@example\.com/)] });
+  if (!process.env.QA_NO_PICTURES || process.env.CI) await expect.soft(page, "screenshot 12b-today-scrolled").toHaveScreenshot("12b-today-scrolled.png", { mask: [page.getByText(/@example\.com/)] });
   await page.evaluate(() => window.scrollTo(0, 0));
   await expect(page.locator("html")).not.toHaveClass(/scrolled/);
 
