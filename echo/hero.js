@@ -34,15 +34,17 @@ const HERO = (() => {
       const w = clamp(o.w || 0, -3, 3), at = q => q < 0.5 ? lerp(ARCH, PIKE, ease(q / 0.5)) : lerp(PIKE, FLOAT, ease((q - 0.5) / 0.5)), q = 0.42 - o.angle / 1.2 + 0.1 * w; let p = at(q); const f = at(q - 0.2); p.fx = f.fx; p.fy = f.fy; p.tf = f.tf;
       const bk = ease((-w - 0.15) / 0.9); if (bk) p = lerp(p, BACK_, bk * 0.8); if (o.free) p = lerp(p, THROW, o.free);
       const st = o.st || 0, tk = (o.tk || 0) * (1 - st); if (tk) p = lerp(p, TUCK, tk * 0.8); if (st) p = lerp(p, HANG, st);
-      if (!o.calm) { const a = o.t * 3.1; p.nx += 0.9 * Math.sin(a); p.fx += 0.9 * Math.sin(a + 2.2); p.bend += 0.05 * Math.sin(a * 0.7); } if (o.reel) { p.nx += 1.4; p.ny -= 1.6; }
+      if (!o.calm) { const a = o.t * 3.1; p.nx += 1.9 * Math.sin(a); p.ny -= 0.9 * Math.cos(a); p.fx += 1.7 * Math.sin(a + 2.2); p.bend += 0.05 * Math.sin(a * 0.7); } if (o.reel) { p.nx += 1.4; p.ny -= 1.6; }
       // The arm always points straight at the lantern, even when the body has swung up beside or above it.
-      const d = clamp(o.angle - o.rot, -2.6, 2.6), l = mix(23.6, 25.6, st), h = spine(p)(SHOULDER, -0.4); p.gx = h[0] + Math.sin(d) * l; p.gy = h[1] - Math.cos(d) * l; p.open = 0; return p; },
+      // Throwing the line: the arm goes back first, whips over past the lantern, and settles onto the rope.
+      const th = o.calm ? 1 : o.th, off = th < 0.045 ? -1.15 : th < 0.13 ? mix(-1.15, 0.5, ease((th - 0.045) / 0.075)) : 0.5 * (1 - ease((th - 0.13) / 0.2)); p.lean += th < 0.045 ? -0.2 : th < 0.2 ? 0.16 : 0;
+      const d = clamp(o.angle - o.rot, -2.6, 2.6) + off, l = mix(23.6, 25.6, st) - (th < 0.06 ? 5 : 0), h = spine(p)(SHOULDER, -0.4); p.gx = h[0] + Math.sin(d) * l; p.gy = h[1] - Math.cos(d) * l; p.open = 0; return p; },
     // In the air nothing is still: thrown open by the swing, gathered at the top, then long and flat into the fall, arms
     // and legs working. With a lantern in reach the free hand whirls the line, ready to throw it.
     fly: o => { const q = ease(0.5 - o.vy / 24), top = (1 - ease(Math.abs(o.vy + 2) / 9)) * ease((o.air || 0) / 0.25), k = o.calm ? 0.4 : 1, a = (o.air || 0) * 9; let p = lerp(lerp(RISE, DROP, q), TOP, top * 0.85); const m = k * (0.45 + 0.55 * clamp(-o.vy / 12)) * ease((o.air || 0) / 0.18);
       p.nx += 5.2 * Math.sin(a) * m; p.ny -= 3.4 * Math.max(0, Math.cos(a)) * m; p.fx -= 5.2 * Math.sin(a) * m; p.fy -= 3.4 * Math.max(0, -Math.cos(a)) * m; p.gx += 5 * Math.cos(a * 0.8) * m; p.gy += 5 * Math.sin(a * 0.8) * m; p.lean += 0.07 * Math.sin(a * 0.5) * m; p.bend += 0.12 * Math.sin(a * 0.5 + 1) * m;
       const f = o.fling || 0; if (f) { p.lean -= 0.42 * f; p.bend -= 0.4 * f; p.look -= 0.16 * f; p.nx += 11 * f; p.ny -= 5 * f; p.fx += 21 * f; p.fy += 1 * f; p.gx -= 4 * f; p.gy -= 14 * f; p.lx += 4 * f; p.ly -= 7 * f; }
-      const r = (o.reach || 0) * ease(((o.air || 0) - 0.2) / 0.2); if (r) { const to = o.aim - o.rot, d = clamp(to, -0.62, 0.62), h = spine(p)(SHOULDER, -0.4), c = o.t * 14, X = o.calm ? h[0] + Math.sin(d) * 24 : h[0] + 1 + Math.sin(d) * 8 + 8 * Math.cos(c), Y = o.calm ? h[1] - Math.cos(d) * 24 : h[1] - 18.4 - 3.8 * Math.sin(c); p.gx = mix(p.gx, X, r); p.gy = mix(p.gy, Y, r); p.look = mix(p.look, clamp((to - 1.5) * 0.45, -0.5, 0.1), r * 0.8); p.eb = mix(p.eb, -1, r); p.open = mix(p.open, 0, r); }
+      const r = (o.reach || 0) * ease(((o.air || 0) - 0.2) / 0.2); if (r) { const to = o.aim - o.rot, d = clamp(to, -0.62, 0.62), h = spine(p)(SHOULDER, -0.4), c = o.t * 14, X = o.still ? h[0] + Math.sin(d) * 23 : h[0] - 3 + Math.sin(d) * 8 + 7 * Math.cos(c), Y = o.still ? h[1] - Math.cos(d) * 23 : h[1] - 20 - 3 * Math.sin(c); p.gx = mix(p.gx, X, r); p.gy = mix(p.gy, Y, r); p.look = mix(p.look, clamp((to - 1.5) * 0.45, -0.5, 0.1), r * 0.8); p.eb = mix(p.eb, -1, r); p.open = mix(p.open, 0, r); }
       return p; },
     // A hard landing goes into a roll: down over the front foot, round as a ball (drawBall), and up again off one foot.
     roll: o => o.up ? { lean: 0.95, look: -0.1, gx: 10, gy: 2, lx: 17, ly: -7, nx: 11, ny: 23, fx: -13, fy: 20.5, tn: 0, tf: 1, dy: 11, eb: 1 } : { lean: 1.15, look: 0.35, gx: 17, gy: 6, lx: 9, ly: -3, nx: 8, ny: 22.6, fx: -8, fy: 21, tn: 0, tf: 0.9, dy: 10, eb: 1, open: 1 },
@@ -76,13 +78,14 @@ const HERO = (() => {
     // How heavy she is right now (1 = her own weight), and how fast the line turns: that is what bends a hanging body.
     const held = o.mode === "swing"; if (dt > 0.004) { const g = S.pv ? clamp(Math.hypot((vx - S.pv[0]) / dt, (vy - S.pv[1]) / dt + 28) / 28, 0, 5) : 1; S.load += (g - S.load) * (1 - Math.exp(-dt * 16)); S.pv = [vx, vy]; const w = held && S.pa != null ? clamp((S.pa - (o.angle || 0)) / dt, -4, 4) : 0; S.w += (w - S.w) * (1 - Math.exp(-dt * 12)); S.pa = held ? o.angle || 0 : null; }
     const free = held && o.caught === false ? 1 : 0, st = held && !free && !o.calm ? ease((S.load - 1.5) / 2) : 0; S.tk = held ? Math.max(st, S.tk - dt / 0.42) : 0; S.st = st;
-    const want = { ...base, ...WANT[o.mode]({ w: S.w, st, tk: ease(S.tk) - st, free, t: o.t || 0, vx: Math.abs(vx), vy, angle: o.angle || 0, rot, reel: o.reel, ph: S.ph, air: S.air, calm: o.calm, up: o.up, fling: ease(S.fl || 0) * clamp(Math.hypot(vx, vy) / 24, 0.4, 1), reach: S.re, aim: o.aim || 0 }) };
+    S.th = held ? (S.was === "swing" ? (S.th || 0) + dt : 0) : 0;
+    const want = { ...base, ...WANT[o.mode]({ th: S.th, still: o.calm || o.still, w: S.w, st, tk: ease(S.tk) - st, free, t: o.t || 0, vx: Math.abs(vx), vy, angle: o.angle || 0, rot, reel: o.reel, ph: S.ph, air: S.air, calm: o.calm, up: o.up, fling: ease(S.fl || 0) * clamp(Math.hypot(vx, vy) / 24, 0.4, 1), reach: S.re, aim: o.aim || 0 }) };
     // A near miss: she pulls in, knees up and the light against her, then opens out again.
     const fl = o.calm ? 0 : o.flinch || 0; if (fl && o.mode !== "run") { want.ny = mix(want.ny, 7, fl); want.fy = mix(want.fy, 9, fl); want.nx = mix(want.nx, 7, fl); want.fx = mix(want.fx, 2, fl); want.lean += 0.5 * fl; want.look = mix(want.look, 0.5, fl); want.lx = mix(want.lx, 11, fl); want.ly = mix(want.ly, -5, fl); if (o.mode === "fly") { want.gx = mix(want.gx, 9, fl); want.gy = mix(want.gy, -25, fl); } }
     if (!S.p) { S.p = { ...want, hemF: 0.2, hemB: -0.35, lamp: 0 }; for (const k in S.p) S.v[k] = 0; }
     const landed = (o.mode === "run" || o.mode === "roll") && (S.mode === "fly" || S.mode === "swing"); const fall = Math.max(clamp(-(S.vy || 0), 0, 26), clamp(-vy, 0, 26)); if (landed) { S.v.dy = 60 + 9.5 * fall; S.v.lean += 1.6 + fall * 0.12; S.v.lamp += 3 + fall * 0.25; S.v.look += fall * 0.12; } S.vy = vy; if (o.mode === "fly" && S.mode === "swing") S.fl = 1; S.fl = o.mode === "fly" ? Math.max(0, (S.fl || 0) - dt / 0.4) : 0; S.mode = o.mode;
     S.re = o.mode === "fly" ? (S.re || 0) + ((o.near ? 1 : 0) - (S.re || 0)) * Math.min(1, dt * 14) : 0;
-    if (o.mode === "swing" && S.was !== "swing") { S.p.gx = mix(S.p.gx, want.gx, 0.55); S.p.gy = mix(S.p.gy, want.gy, 0.55); S.v.gx = S.v.gy = 0; }   // the catch: the arm is up at once, never across her face
+    if (o.mode === "swing" && S.was !== "swing") { S.v.gx *= 0.3; S.v.gy *= 0.3; } if (o.mode === "fly" && S.was === "swing") { S.p.open = 1; S.v.open = 0; }   // letting go: the hand is open at once
     S.was = o.mode; S.ball = o.ball || null; if (S.ball) { S.p = { ...S.p, ...base, ...WANT.roll({ up: 1 }) }; for (const k in base) S.v[k] = 0; }   // she comes out of the ball already on one foot
     if (o.mode === "swing") { S.p.open = 0; S.v.open = 0; }   // a hand on the line is a closed hand, from the first moment
     // The air: gravity and the wind of moving, as seen from the tilted body.
@@ -90,7 +93,7 @@ const HERO = (() => {
     const n = Math.max(1, Math.ceil(dt / 0.009)), h = dt / n;
     for (let i = 0; i < n; i++) {
       const w = o.mode === "run" ? 34 : o.mode === "roll" ? 48 : fl > 0.3 ? 24 : held ? 15 : o.mode === "fly" ? 12 : 9;
-      for (const k in base) spring(S, k, want[k], k === "gx" || k === "gy" ? held ? 40 : 24 : k === "fx" || k === "fy" ? w * 0.82 : k === "dy" ? 19 : k === "look" ? 7 : k === "lean" ? o.mode === "roll" ? 40 : Math.min(w, 13) : w, k === "dy" ? 0.55 : k === "gx" || k === "gy" ? 0.82 : held || o.mode === "fly" ? 0.6 : 0.82, h);
+      for (const k in base) spring(S, k, want[k], k === "gx" || k === "gy" ? held ? S.th < 0.2 ? 58 : 40 : 24 : k === "fx" || k === "fy" ? w * 0.82 : k === "dy" ? 19 : k === "look" ? 7 : k === "lean" ? o.mode === "roll" ? 40 : Math.min(w, 13) : w, k === "dy" ? 0.55 : k === "gx" || k === "gy" ? 0.82 : held || o.mode === "fly" ? 0.6 : 0.82, h);
       const j = joints(S.p), th = [j.kn, j.kf].map(k => Math.atan2(k[0], Math.max(0.01, k[1]))), hi = Math.max(...th), lo = Math.min(...th), seat = S.p.seat;
       spring(S, "hemF", Math.max(0.16 + air * 0.3, hi * mix(o.mode === "run" ? 0.86 : 0.6, 0.98, seat) + 0.04) + gust, 12, 0.42, h); spring(S, "hemB", mix(Math.min(-0.24 + air * 0.4, lo * 0.7 - 0.12), -1.25, seat) + gust * (1 - seat) * 1.6, 10, 0.4, h);
       spring(S, "lamp", clamp(an * 0.55 + (o.calm ? 0 : Math.sin(S.t * 1.7) * 0.05), -0.9, 0.9), 7.5, 0.16, h);
