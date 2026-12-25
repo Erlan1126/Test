@@ -9,7 +9,7 @@ function renderShop() {
   const glow = save.glow || 0;
   const head = { upgrades: ["Shop", `Upgrades for every run. You have ${glow.toLocaleString()} lights.`], stages: ["The city", ""], cast: ["Characters", "Everyone swings the same. Harder districts bring rarer characters."], locker: ["Locker", `Forms of light, glows, scarves and tethers. You have ✦ ${glow.toLocaleString()}.`], ranks: ["Ranks", "Your records on this phone"], awards: ["Awards", `${Object.keys(save.runAch || {}).length} of ${RUN_ACHS.length} earned`] }[cityPanel];
   $("shopTitle").textContent = head[0]; $("shopSub").textContent = head[1];
-  if (cityPanel === "cast" && castNew) { $("shopTitle").textContent = "Someone new"; $("shopSub").textContent = castNew.d != null ? `${STAGE_CHAPTERS[castNew.d]} is lit, and someone wants to help.` : "Every star in the city is yours."; }
+  if (cityPanel === "cast" && castNew) { $("shopTitle").textContent = "Someone new"; $("shopSub").textContent = castNew.d != null ? `${STAGE_CHAPTERS[castNew.d]} ${castNew.d === 1 ? "are" : "is"} lit, and someone wants to help.` : "Every star in the city is yours."; }
   if (cityPanel === "upgrades") $("shopList").innerHTML = runShopHtml();
   if (cityPanel === "cast") { $("shopList").innerHTML = castHtml(); castLive(); }
   if (cityPanel === "stages") $("shopList").innerHTML = stagesHtml();
@@ -118,8 +118,9 @@ function castHtml() {
     (castNew ? [] : CAST.LIST).map(q => { const o = CAST.owns(q), n = q.secret && !o ? "Someone else" : q.name.replace("The ", ""); return `<button class="cast-card${q === p ? " on" : ""}${o ? "" : " far"}" data-cast="${q.id}" style="--c:${CAST.RANKS[q.rank][1]}" aria-label="${n}, ${CAST.RANKS[q.rank][0]}, ${o ? q === me ? "carrying your light" : "yours" : castHow(q) + ", " + castGot(q)}"><img src="${castPic(q)}" alt=""><em>${CAST.RANKS[q.rank][0]}</em><b>${n}</b><small>${o ? q === me ? "Playing now" : "Yours" : castGot(q)}</small></button>`; }).join("") + `</li>`;
 }
 // Someone new, shown big and moving, once. What was waiting goes on when you have met them.
-function castReveal(p, then) { castNew = p; castSeen = p.id; castThen = then; openSheet("cast"); sfx.unlock(); buzz([20, 40, 20]); }
-function castDone() { if (!castNew) return; const go = castThen; castNew = castThen = castSeen = null; if (go) go(); }
+// More than one takes turns. Each counts as met when their card closes, so an app closed on the card still tells you next time.
+function castReveal(f, then) { f = [].concat(f); const p = f[0]; castNew = p; castSeen = p.id; castThen = f.length > 1 ? () => castReveal(f.slice(1), then) : then; f.forEach(q => { delete save.met[q.id]; }); persist(); if (document.activeElement) document.activeElement.blur(); [...$("toasts").children].forEach(t => { toastQueue.unshift([t.innerHTML, false]); t.remove(); }); openSheet("cast"); sfx.unlock(); buzz([20, 40, 20]); }
+function castDone() { if (!castNew) return; const go = castThen; save.met[castNew.id] = 1; persist(); castNew = castThen = castSeen = null; if (go) go(); }
 let castRaf = 0;
 function castLive() {
   cancelAnimationFrame(castRaf); const c = $("castLive"); if (!c) return; const S = HERO.make(), calm = !!save.settings.calm, d = Math.min(3, window.devicePixelRatio || 1); let was = 0, t = 0;

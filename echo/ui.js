@@ -37,8 +37,8 @@ function toast(html, sound, home) {   // home: under the title, and up long enou
   if (!toastBusy) nextToast();
 }
 function nextToast() {
-  // Mid-run, awards wait for the run to end so nothing covers the game.
-  if (toastQueue.length && screen === "run" && run && !run.paused && $("stageCard").hidden && $("runOver").hidden) { toastBusy = true; setTimeout(nextToast, 800); return; }
+  // Mid-run, awards wait for the run to end so nothing covers the game; nor while someone new is being met.
+  if (toastQueue.length && (castNew || screen === "run" && run && !run.paused && $("stageCard").hidden && $("runOver").hidden)) { toastBusy = true; setTimeout(nextToast, 800); return; }
   const item = toastQueue.shift();
   if (!item) { toastBusy = false; return; }
   toastBusy = true;
@@ -82,7 +82,7 @@ tap("playBtn", () => { if (stageRace && !stageRace.done) { stageRace.done = true
   if (challengeFrom) { playNow({ challenge: challengeFrom }); return; }
   if (!save.opening && !(stageSave().best[1] && stageSave().best[1].stars)) { playOpening(() => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(1), 200); }); return; } $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageNext()); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); });
 tap("stagesBtn", () => openSheet("stages"));
-tap("castBtn", () => { castSeen = null; openSheet("cast"); });
+tap("castBtn", () => { castSeen = castNew = castThen = null; openSheet("cast"); });
 tap("dailyRunBtn", () => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(0), 200); });
 // The Night shift (endless) opens once Downtown is finished: the story comes first.
 function endlessOpen() { return !!(stageSave().best[10] && stageSave().best[10].stars) || (runSave().best || 0) > 0; }

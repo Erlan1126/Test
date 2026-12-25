@@ -95,7 +95,7 @@ const wear = p => HERO.cast(LOOKS[(p || now()).id]);
 function pick(id) { const p = byId(id); if (!owns(p)) return false; save.who = p.id; persist(); wear(); return true; }
 // Someone new to play as: said once each, also for districts lit before they existed.
 function meet(quiet) {
-  save.met = save.met || {}; const fresh = LIST.filter(p => (p.d != null || p.secret) && !save.met[p.id] && owns(p)); if (!fresh.length) return fresh;
+  if (!save.met || typeof save.met !== "object" || Array.isArray(save.met)) save.met = {}; const fresh = LIST.filter(p => (p.d != null || p.secret) && !save.met[p.id] && owns(p)); if (!fresh.length) return fresh;
   fresh.forEach(p => { save.met[p.id] = 1; }); persist();
   if (!quiet) toast(fresh.length > 1 ? `<b>${fresh.length} new people</b> can carry your light. Find them under Characters.` : `<b>${fresh[0].name}</b> can carry your light now. Look under Characters.`, true);
   return fresh;

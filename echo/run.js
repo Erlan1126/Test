@@ -404,6 +404,7 @@ function runLoop(now) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key, open = id => { const el = $(id); return el && !el.hidden; }, go = id => { e.preventDefault(); keys[k.toLowerCase()] = false; $(id).click(); };
     if (open("chapIntro")) { if (k === "Enter" || k === " ") go("ciGo"); return; }
+    if (open("sheet")) { if (k === "Escape") go("sheetClose"); return; }   // a sheet on top keeps the keys from the card under it
     if (screen === "title") { if (k === "Enter" && $("sheet").hidden && $("todayPanel").hidden && document.activeElement === document.body) go("playBtn"); return; }
     if (screen !== "run" || !run) return;
     const card = k === "Enter" || k === " ";
