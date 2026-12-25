@@ -217,7 +217,7 @@ test("label photo: printed numbers only, impossible ones dropped", () => {
 });
 
 // Observability (Dec 17): Sentry gets no content or identity; PostHog gets only our named steps.
-import { scrubEvent } from "../lib/sentry-scrub.ts";
+import { scrubEvent, scrubSpan } from "../lib/sentry-scrub.ts";
 import { toBatch } from "../lib/posthog.ts";
 test("Sentry events lose bodies, cookies, auth, query strings and the user", () => {
   const e = scrubEvent({ request: { data: { text: "2 eggs" }, cookies: { a: "b" }, query_string: "day=1", url: "https://x/api/meals?day=1",
@@ -225,6 +225,13 @@ test("Sentry events lose bodies, cookies, auth, query strings and the user", () 
     breadcrumbs: [{ message: "fetch", data: { body: "secret" } }] });
   assert.deepEqual(e.request, { url: "https://x/api/meals", headers: { "user-agent": "Goodserving" } });
   assert.equal(e.user, undefined); assert.equal(e.extra, undefined); assert.equal(e.breadcrumbs![0].data, undefined);
+});
+test("Sentry never gets an error's own message or the words in an address", () => {
+  const e = scrubEvent({ message: "2 eggs", transaction: "GET /api/food/search?q=eggs", contexts: { nextjs: { request_path: "/api/food/search?q=eggs" } },
+    exception: { values: [{ value: 'invalid input syntax for type integer: "2 eggs"' }] }, breadcrumbs: [{ category: "console", message: "Error: 2 eggs" }] });
+  const s = scrubSpan({ name: "GET /api/food/search?q=eggs", attributes: { "http.target": { value: "/api/food/search?q=eggs", type: "string" }, "url.query": "q=eggs", "http.method": "GET" } });
+  assert.ok(!/egg/.test(JSON.stringify([e, s])), JSON.stringify([e, s]));
+  assert.equal(s.name, "GET /api/food/search"); assert.equal(s.attributes!["http.method"], "GET");
 });
 test("PostHog batch: account id after signup linked to anon id, no person profile before, geoip off", () => {
   const t = new Date("2026-12-17T00:00:00Z");

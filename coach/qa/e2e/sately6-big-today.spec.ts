@@ -101,7 +101,7 @@ test("Log a meal opens with the usual foods, the same tile as Quick add on Today
   await meal(page, "2026-12-16", "Turkey wrap", 31); await again(page);
   await expect(page.locator("#meals")).toContainText("Turkey wrap"); // the usuals are learned from the day the server sends
   await UI.addMeal(page).click();
-  const tile = sheet(page).getByRole("button", { name: "Turkey wrap, 31 grams protein" });
+  const tile = sheet(page).getByRole("button", { name: "Turkey wrap, 31 g protein" });
   await expect(sheet(page).getByText("Eat again")).toBeVisible();
   await tile.click();
   await sheet(page).locator("#qlog").click();
@@ -168,7 +168,9 @@ test("Share my week prints the weight change as a number", async ({ app: page })
   await page.evaluate(() => { const f = CanvasRenderingContext2D.prototype.fillText; (window as any).__drawn = []; CanvasRenderingContext2D.prototype.fillText = function (t: string, ...a: any[]) { (window as any).__drawn.push(t); return (f as any).call(this, t, ...a); }; });
   await UI.tabProgress(page).click();
   await page.locator("#share-week").click();
-  await sheet(page).locator("#sw-weight").check({ force: true });
+  // The switch itself, once the sheet has stopped moving: a forced click missed it on a slow runner (gate, Dec 24).
+  await sheet(page).locator("label.toggle", { has: page.locator("#sw-weight") }).click();
+  await expect(sheet(page).locator("#sw-weight")).toBeChecked();
   const drawn = await page.evaluate(() => (window as any).__drawn.join("|"));
   expect(drawn).not.toContain("NaN"); expect(drawn).toMatch(/[−+][\d.]+ lb/);
 });

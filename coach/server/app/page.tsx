@@ -185,7 +185,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </section>
 
         <footer>
-          <nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/support">Support</a><a href="/delete-account">Delete account</a><a href="mailto:hello@erlanandco.com">hello@erlanandco.com</a></nav>
+          <nav><a href="/privacy">Privacy</a><a href="/health-data-privacy">Consumer health data privacy</a><a href="/nevada-health-data-privacy">Nevada health data privacy</a><a href="/terms">Terms</a><a href="/support">Support</a><a href="/delete-account">Delete account</a><a href="mailto:hello@erlanandco.com">hello@erlanandco.com</a></nav>
           <p>Not medical advice. Talk to your doctor about your medicine.<br />&copy; {new Date().getFullYear()} Erlan &amp; Co. LLC</p>
         </footer>
       </div>

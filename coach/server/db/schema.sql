@@ -294,3 +294,10 @@ create table if not exists old_emails (
 );
 create index if not exists old_emails_hash_idx on old_emails (email_hash);
 create index if not exists old_emails_user_idx on old_emails (user_id);
+
+-- Accounts deleted lately: only the random id, so the deletion can be passed on to PostHog and RevenueCat even if the
+-- email about it is lost (lib/deletion.ts). The nightly job lists them in the log and drops them after 60 days. Not in backups.
+create table if not exists deletions (
+  user_id uuid primary key,
+  created_at timestamptz not null default now()
+);

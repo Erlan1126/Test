@@ -13,8 +13,10 @@ const Prop = z.union([z.string().max(40), z.number(), z.boolean()]);
 const Body = z.object({
   anon_id: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, "Bad id."),
   build: z.string().trim().max(40).default(""),
-  // "Share usage stats" in Settings. false: kept here only, never sent to PostHog.
+  // "Share usage stats" in You, AI and privacy, off until the person turns it on. Only an app that starts it off sends
+  // optedIn, so steps from older builds, where it started on without asking, are not kept or sent to PostHog either.
   share: z.boolean().default(true),
+  optedIn: z.boolean().default(false),
   events: z.array(z.object({
     name: z.string().max(40),
     props: z.record(z.string().max(30), Prop).optional(),
@@ -28,6 +30,7 @@ export const POST = handle(async (req) => {
   await limit(`events:${u?.id ?? b.anon_id}`, 600, 86400, "Too many events.");
   const ip = ipKey(req);
   if (ip) await limit(`events-ip:${ip}`, 3000, 86400, "Too many events.");
+  if (!b.share || !b.optedIn) return { saved: 0 };
   const known = new Set<string>(EVENT_NAMES);
   const kept = b.events.filter((e) => known.has(e.name)).map((e) => ({
     name: e.name, props: e.props && Object.keys(e.props).length ? Object.fromEntries(Object.entries(e.props).slice(0, 8)) : null }));
@@ -35,6 +38,6 @@ export const POST = handle(async (req) => {
   if (!rows.length) return { saved: 0 };
   const values = rows.map((_, i) => `($${i * 5 + 1},$${i * 5 + 2},$${i * 5 + 3},$${i * 5 + 4},$${i * 5 + 5})`).join(",");
   await q(`insert into events (anon_id, user_id, name, props, app_build) values ${values}`, rows.flat());
-  if (b.share) await forward(kept, { userId: u?.id ?? null, anonId: b.anon_id, build: b.build });
+  await forward(kept, { userId: u?.id ?? null, anonId: b.anon_id, build: b.build });
   return { saved: rows.length };
 });

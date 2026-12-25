@@ -331,7 +331,7 @@ async function api(path, opts = {}) {
 }
 
 // ---------- product analytics: named steps only, sent to our own server (api/events). With "Share usage stats" on
-// (You, AI and privacy; default on) the server passes them on to PostHog; off, they stay on our server only. ----------
+// (You, AI and privacy; default on) the server keeps them and passes them on to PostHog; off, nothing is sent at all. ----------
 // No health values, meal names or text ever go in an event. anon_id is a random id made on this phone.
 const evq = [];
 let anonId = null;
@@ -343,6 +343,7 @@ function track(name, props) {
 /** Every meal the server has saved counts once, however it was logged. Only the way it was logged is sent, never the food. */
 const mealLogged = (source) => track("meal_logged", { source: source || "quick" });
 async function flushEvents() {
+  if (state.prefs?.shareStats === false) evq.length = 0;
   if (DEMO || !evq.length) return;
   try {
     if (!anonId) {
@@ -1934,8 +1935,8 @@ async function keepDay(day) {
   const keys = Object.keys(all).sort(); while (keys.length > 14) delete all[keys.shift()];
   await store.put(K("days"), all).catch(() => {});
 }
-/** One food tile, the same on Today and in Log a meal. The grams are read as words. */
-const foodTile = (attr, f) => `<button ${attr} aria-label="${esc(f.name)}, ${f.protein_g} grams protein${f.fav ? ", pinned" : ""}">${f.fav ? `<span class="star" aria-hidden="true">${ic("star-fill")}</span>` : ""}<span class="un">${esc(f.name)}</span><b>${f.protein_g} g</b></button>`;
+/** One food tile, the same on Today and in Log a meal. The spoken name holds the words you see, so Voice Control can tap it by them (WCAG 2.5.3); the space before the grams keeps them apart. */
+const foodTile = (attr, f) => `<button ${attr} aria-label="${esc(f.name)}, ${f.protein_g} g protein${f.fav ? ", pinned" : ""}">${f.fav ? `<span class="star" aria-hidden="true">${ic("star-fill")}</span>` : ""}<span class="un">${esc(f.name)}</span> <b>${f.protein_g} g</b></button>`;
 const usualTiles = (list) => list.map((u, i) => foodTile(`data-usual="${i}"`, u)).join("");
 // ---------- choosing a day (big update, rows 1 and 2) ----------
 const dayAbbr = (day) => new Date(`${day}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -4544,6 +4545,7 @@ function aiSheet() {
       <label class="toggle"><span>Share usage stats<small>Which screens are used and crash reports, to fix and improve ${BRAND}. Never your meals, weight or health data.</small></span><input type="checkbox" id="share" ${state.prefs.shareStats !== false ? "checked" : ""}><i></i></label>
       </div>${aiWhatList()}
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
+      <a href="${CFG.site}/health-data-privacy" target="_blank">${ic("file")}<span class="grow1">Consumer Health Data Privacy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/terms" target="_blank">${ic("file")}<span class="grow1">Terms of Use</span>${ic("external", "chev")}</a>
       <button id="clearchat">${ic("message")}<span class="grow1">Clear AI coach conversation</span></button></div>`, "Close", { bar: true });
   panel.querySelector("#aiok").onchange = async (e) => {
