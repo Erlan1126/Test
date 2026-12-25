@@ -48,7 +48,7 @@ test("on: only steps from then on are sent, also after a restart; off: nothing m
   await signUpAndSetup(page); await dismissPaywall(page);
   await UI.tabMe(page).click(); await page.locator("#screen #ai").click();
   await expect(page.locator("#share"), "starts off").not.toBeChecked();
-  await expect(UI.sheet(page).getByText(/never your meals, weight or health data/i)).toBeVisible();
+  await expect(UI.sheet(page).getByText(/never what you eat, your weight or your medicine/i)).toBeVisible();
   await page.locator("#sheet [data-close]").last().click(); await expect(page.locator("#sheet")).toBeHidden();
   await toggle(page, true); await flush(page);
   expect(names(got), "steps from before the yes are not sent later").toEqual([]);

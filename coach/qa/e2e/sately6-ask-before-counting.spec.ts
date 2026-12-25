@@ -29,6 +29,8 @@ test("nothing is counted before a yes; a yes counts from then on; a no stops it"
 
   const box = await statsRow(page);
   await expect(box, "Share usage stats starts off").not.toBeChecked();
+  // The yes rests on these words, so they say what is sent, that it is linked to the account, who handles it, and how to stop.
+  for (const w of ["Off until you turn it on", "linked to your account number", "where you heard about us", "crash reports", "PostHog, RevenueCat and Sentry", "Turn it off here anytime"]) await expect(box.locator("xpath=ancestor::label[1]")).toContainText(w);
   await box.locator("xpath=ancestor::label[1]").click(); await expect(box).toBeChecked();
   await page.keyboard.press("Escape"); await UI.tabProgress(page).click(); await UI.tabToday(page).click();
   await UI.easyLog(page, /protein shake/i).click(); await page.waitForTimeout(800); await leave(page);

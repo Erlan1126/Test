@@ -4132,7 +4132,7 @@ function healthSheet() {
 function aiSheet() {
   const panel = openSheet(`<h1>AI and privacy</h1><div class="card">
       <label class="toggle"><span>Use AI for meal checks and Coach<small>Shares the data below with Anthropic. Turn it off and nothing more is sent.</small></span><input type="checkbox" id="aiok" ${aiAllowed() ? "checked" : ""}><i></i></label>
-      <label class="toggle"><span>Share usage stats<small>Which screens are used, where you heard about us and crash reports, to fix and improve ${BRAND}. Never your meals, weight or health data.</small></span><input type="checkbox" id="share" ${statsOn() ? "checked" : ""}><i></i></label>
+      <label class="toggle"><span>Share usage stats<small>Off until you turn it on. Sends steps like opening the app, logging a meal or buying a plan, linked to your account number, where you heard about us, and crash reports. PostHog, RevenueCat and Sentry handle them for us, to fix and improve ${BRAND}. Never what you eat, your weight or your medicine. Turn it off here anytime.</small></span><input type="checkbox" id="share" ${statsOn() ? "checked" : ""}><i></i></label>
       </div>${aiWhatList()}
     <div class="list"><a href="${CFG.site}/privacy" target="_blank">${ic("file")}<span class="grow1">Privacy Policy</span>${ic("external", "chev")}</a>
       <a href="${CFG.site}/health-data-privacy" target="_blank">${ic("file")}<span class="grow1">Consumer Health Data Privacy</span>${ic("external", "chev")}</a>
