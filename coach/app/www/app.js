@@ -303,12 +303,15 @@ async function api(path, opts = {}) {
     try { return await window.mockApi(path, opts); }
     catch (e) { if (e.status === 402) { showPaywall(false, 2, limitWhy(path)); throw Object.assign(e, { quiet: true }); } throw e; }
   }
+  // An answer for someone who has logged out meanwhile is dropped here, before it can touch the next person's account.
+  const asked = state.token, left = () => { if (asked && state.token !== asked) throw Object.assign(new Error("You logged out."), { gone: true, quiet: true }); };
   const res = await fetch(CFG.api + path, {
     method: opts.method || (opts.body ? "POST" : "GET"),
     headers: { "content-type": "application/json", ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
-  }).catch(() => { throw Object.assign(new Error("No connection. Check your internet and try again."), { offline: true }); });
+  }).catch(() => { left(); throw Object.assign(new Error("No connection. Check your internet and try again."), { offline: true }); });
   const data = await res.json().catch(() => ({}));
+  left();
   if (res.status === 401 && state.token) { await signOut(true); throw new Error("Please log in again."); }
   if (res.status === 402 && !opts.quietPro) { showPaywall(false, 2, limitWhy(path)); throw Object.assign(new Error(data.error || "Subscription needed."), { quiet: true, status: 402 }); }
   if (res.status === 403 && data.code === "ai_consent") { if (state.prefs?.aiOk) await savePrefs({ aiOk: false }); throw Object.assign(new Error(data.error || "Turn on AI in You to use this."), { status: 403, code: "ai_consent" }); }
@@ -441,8 +444,9 @@ async function history(force) {
   if (!force && state.hist && Date.now() - state.histAt < 180000) return state.hist;
   const to = localDay(), from = addDays(to, -55);
   const r = await api(`/summary?from=${from}&to=${to}`);
-  state.hist = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
-  state.histAt = Date.now(); state.histLast = state.hist;
+  const h = { goals: r.goals, days: mergeDays(r.days, state.outbox) };
+  if (uid !== state.uid) return h; // signed out while it loaded: another person's days are never kept
+  state.hist = h; state.histAt = Date.now(); state.histLast = h;
   // The phone keeps the first logged day it has seen, so You counts right offline too. It only ever moves earlier.
   const first = firstLoggedDay(state.hist.days);
   if (first && uid === state.uid && !(state.prefs.firstLog <= first)) savePrefs({ firstLog: first });
@@ -1348,12 +1352,23 @@ function pushWidget(snap) {
   widgetLast = key;
   plugin("SatelyWidget")?.update({ snapshot: JSON.stringify(snap) }).catch(() => { widgetLast = ""; });
 }
+/** Log out: nothing about this person stays in memory for the next one on this phone. What is saved on the phone is
+    filed under their account (K) and comes back only when they log in again. */
+function forgetPerson() {
+  state.note = undefined; state.noteAt = 0; state.coach = null; state.act = {}; state.revealId = null;
+  state.day = shownToday = localDay(); state.goalDay = state.welcomeDay = state.enterDay = null; state.welcomeFrom = 0; state.greetIn = false; state.quiet = false;
+  for (const kept of [pendingLogs, pendingMeals, goneLogs, pendingGone, goneMeals, noteGone]) kept.clear();
+  lastProtein = lastPct = lastRingDay = null; shownProtein = NaN; lastGoal = 0; lastRepeat = { key: null, total: 0, at: 0 }; feelNext = null;
+  clearTimeout(proWait); proWait = proDue = null; redeemWatch = 0;
+  coachBusy = coachNote = false; authDraft.name = authDraft.email = "";
+}
 async function signOut(silent) {
   if (!silent) await api("/auth/logout", { body: {} }).catch(() => {});
-  state.token = null; state.me = null; state.hist = null; state.data = null; state.gen++;
+  state.token = null; state.me = null; state.hist = null; state.histLast = null; state.histAt = 0; state.data = null; state.gen++;
+  forgetPerson();
   state.uid = null; state.outbox = []; state.prefs = { ...DEFAULT_PREFS }; state.chat = null; state.chatDraft = ""; state.tab = "today";
   await store.del("token"); await store.del("uid");
-  try { await LN().cancel({ notifications: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }] }); } catch {}
+  try { await LN().cancel({ notifications: Array.from({ length: 17 }, (_, i) => ({ id: i + 1 })) }); } catch {} // every reminder we ever set
   widgetLast = ""; if (Cap?.isNativePlatform?.() && !ANDROID) plugin("SatelyWidget")?.clear().catch(() => {});
   if (rcReady) P.Purchases.logOut().catch(() => {});
   welcome();
@@ -1666,6 +1681,7 @@ async function askCoach(text, retryOf, ours) { // ours: one of our own suggested
     tap(); await saveChat(); if (state.tab === "coach") coach();
     return;
   }
+  const uid = state.uid, away = () => state.uid !== uid; // logged out while the answer was on its way
   coachBusy = true; await saveChat(); if (state.tab === "coach") coach();
   const history = locked ? [] : chatHistory(state.chat.slice(0, state.chat.indexOf(userMsg)));
   try {
@@ -1676,6 +1692,7 @@ async function askCoach(text, retryOf, ours) { // ours: one of our own suggested
     state.chat.push({ role: "coach", text: r.reply, at: Date.now(), meal: r.meal || null, ...(r.sources?.length ? { sources: cleanSources(r.sources) } : {}) });
     if (r.meal) { mealLogged("coach"); state.hist = null; notify(); } else tap();
   } catch (e) {
+    if (away()) return;
     const note = e.status === 402 ? { kind: "pro", title: "Your AI coach is part of Pro", text: "Logging stays free: search foods, scan a barcode or tap one of your usuals." }
       : e.code === "ai_consent" ? { kind: "error", title: "AI is off", text: "Turn on AI in You, AI and privacy, to chat with your AI coach." }
       : e.code === "ai_daily_cap" ? { kind: "limit", title: "That's a lot of AI for one day", text: e.message }
@@ -1687,8 +1704,10 @@ async function askCoach(text, retryOf, ours) { // ours: one of our own suggested
     state.chat.push({ role: "note", ...note, for: userMsg.cid, at: Date.now() });
     notify("WARNING");
   } finally {
-    coachBusy = false; await saveChat();
-    if (state.tab === "coach") coach();
+    if (!away()) {
+      coachBusy = false; await saveChat();
+      if (state.tab === "coach") coach();
+    }
   }
 }
 function retryCoach(i) { const note = state.chat[i]; const u = state.chat.findIndex((m) => m.cid && m.cid === note?.for); if (u >= 0 && !coachBusy) askCoach(null, u); }
@@ -3659,11 +3678,12 @@ async function saveRange(id, r) {
 // The latest Monday note. Cached on the phone; refreshed at most every 10 minutes. Never throws.
 async function loadNote(force) {
   if (!force && state.noteAt && Date.now() - state.noteAt < 600000) return state.note;
+  const uid = state.uid;
   try {
     const r = await api("/insights/latest");
     state.note = r?.insight?.headline ? r.insight : null; state.noteAt = Date.now();
     if (state.uid) store.put(K("note"), state.note).catch(() => {});
-  } catch { state.noteAt = Date.now() - 480000; if (state.note === undefined) state.note = await store.json(K("note"), null); } // retry in 2 minutes
+  } catch { if (uid !== state.uid) return null; state.noteAt = Date.now() - 480000; if (state.note === undefined) state.note = await store.json(K("note"), null); } // retry in 2 minutes
   return state.note ?? null;
 }
 const noteGone = new Set(); // shown in this session: stays until the app restarts, so it never vanishes mid-read
@@ -4089,7 +4109,7 @@ function accountSheet() {
       ${a.subscribed ? `<p class="small"><b>Your ${OS.store} subscription is separate.</b> Cancel it ${OS.cancel}, so you aren't charged again.</p>` : ""}
       <div class="actions"><button class="danger" id="confirm">Delete everything</button></div>`, "Close", { bar: true });
     p2.querySelector("#confirm").onclick = guard(async () => {
-      try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of ACCOUNT_KEYS) await store.del(K(k)); state.outbox = []; closeSheet(true); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }
+      try { await api("/account", { method: "DELETE" }); for (const ph of state.prefs.photos || []) await photoFiles.remove(ph.id); for (const k of [...ACCOUNT_KEYS, "days", "lastOpen"]) await store.del(K(k)); state.outbox = []; closeSheet(true); toast("Account deleted"); await signOut(true); } catch (err) { fail(err.message); }
     });
   };
 }
