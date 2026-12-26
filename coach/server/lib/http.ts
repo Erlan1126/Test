@@ -18,6 +18,9 @@ export function cors(req: Request): Record<string, string> {
 
 export const preflight = (req: Request) => new Response(null, { status: 204, headers: cors(req) });
 
+/** Postgres' own error number (e.g. 22P02): the report has no message, and the number says what kind it was. */
+const dbCode = (e: unknown) => { const c = (e as { code?: unknown } | null)?.code; return typeof c === "string" && /^[0-9A-Z]{5}$/.test(c) ? { db: c } : {}; };
+
 /** Wraps a route: adds CORS headers, turns thrown errors into JSON. */
 export function handle(fn: (req: Request, ctx: { params: Promise<Record<string, string>> }) => Promise<unknown>) {
   return async (req: Request, ctx: { params: Promise<Record<string, string>> }) => {
@@ -30,7 +33,7 @@ export function handle(fn: (req: Request, ctx: { params: Promise<Record<string, 
       // Sentry (a no-op unless SENTRY_DSN is set): every crash, plus our own 502-504s (AI or lookup down), by route.
       const route = new URL(req.url).pathname.replace(/[0-9a-f-]{36}/gi, "[id]");
       if (!(e instanceof HttpError) || (e.status >= 502 && e.code !== "food_lookup_off"))
-        Sentry.captureException(e, { level: e instanceof HttpError ? "warning" : "error", tags: { route, code: e instanceof HttpError ? e.code ?? String(e.status) : "500" } });
+        Sentry.captureException(e, { level: e instanceof HttpError ? "warning" : "error", tags: { route, code: e instanceof HttpError ? e.code ?? String(e.status) : "500", ...dbCode(e) } });
       if (e instanceof HttpError) return Response.json(e.code ? { error: e.message, code: e.code } : { error: e.message }, { status: e.status, headers });
       console.error(e);
       return Response.json({ error: "Something went wrong. Please try again." }, { status: 500, headers });

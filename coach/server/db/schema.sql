@@ -248,3 +248,10 @@ create table if not exists meal_previews (
 -- Which wording of the AI question the yes was given to (App Review 5.1.2(i), Dec 23 2026; lib/consent.ts).
 -- null with ai_consent true = a yes from before this column: wording 1.
 alter table users add column if not exists ai_consent_version integer;
+
+-- Accounts deleted lately: only the random id, so the deletion can be passed on to PostHog and RevenueCat even if the
+-- email about it is lost (lib/deletion.ts). The nightly job lists them in the log and drops them after 60 days. Not in backups.
+create table if not exists deletions (
+  user_id uuid primary key,
+  created_at timestamptz not null default now()
+);

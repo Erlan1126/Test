@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/admin.ts";
 import { handle } from "@/lib/http.ts";
 import { dump, seal, open } from "@/lib/backup.ts";
 import { resetReviewAccount } from "@/lib/review.ts";
+import { listDeletions } from "@/lib/deletion.ts";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export const GET = handle(async () => {
   // public food lookups for 30 days (lib/fdc.ts reads nothing older).
   await q("delete from meal_previews where created_at < now() - interval '1 day'");
   await q("delete from food_cache where created_at < now() - interval '30 days'");
+  await listDeletions();
 
   const { blobs } = await list({ prefix: "backups/" });
   const old = blobs.map((x) => x.pathname).sort().reverse().slice(KEEP);
