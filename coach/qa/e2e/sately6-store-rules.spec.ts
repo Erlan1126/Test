@@ -102,7 +102,8 @@ test("a crash report never carries words a person typed", async ({ app: page }) 
 test("AI and privacy links the two health data pages, and steps carry the person's yes", async ({ app: page }) => {
   const sent: any[] = []; page.on("request", (r) => { if (r.url().endsWith("/api/events") && r.method() === "POST") sent.push(r.postDataJSON()); });
   await signUpAndSetup(page); await dismissPaywall(page); await statsOn(page);
-  await UI.easyLog(page, /protein shake/i).click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/meals") && r.request().method() === "POST");
+  await UI.easyLog(page, /protein shake/i).click(); await saved; await page.waitForTimeout(300); // a meal counts once it is saved, so leaving before that sends nothing yet
   await page.evaluate(() => { Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
   await expect.poll(() => sent.length).toBeGreaterThan(0); expect(sent.every((b) => b.share === true && b.optedIn === true)).toBe(true);
   await UI.tabMe(page).click(); await page.locator("#screen #ai").click();
