@@ -5,6 +5,8 @@ name: Sately iPhone pictures
 # Runs only when this file or its script changes, or by hand.
 on:
   workflow_dispatch:
+    inputs:
+      mark_only: { description: Only the brand mark, type: boolean, default: false }
   push:
     branches: [claude/project-thread-2de2bd]
     paths: [".github/sately-pictures/**", ".github/workflows/sately-pictures.yml"]
@@ -66,6 +68,7 @@ jobs:
           test -d "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app"
       - name: Take the pictures
         timeout-minutes: 20
+        env: { MARK_ONLY: "${{ inputs.mark_only && '1' || '' }}" }
         run: node .github/sately-pictures/take.mjs "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/App.app" "$RUNNER_TEMP/pictures"
       - name: Print the pictures into the log
         if: always()

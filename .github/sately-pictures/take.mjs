@@ -16,6 +16,10 @@ const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "ut
 // whenever the run starts. Runs before the app's own scripts.
 const CLOCK = `<script>(() => { const h = localStorage.getItem("__hour"); if (h === null) return; const R = Date, t = new R(); t.setHours(+h, 30, 0, 0); const off = t - new R();
   window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off); } static now() { return R.now() + off; } }; })();</script>`;
+// MARK_ONLY=1: only the brand mark, in the opening, on Welcome and on the adults screen, as Safari's engine draws it.
+const MARK = `<script>(() => { const g = (k) => localStorage.getItem(k); if (g("__age")) window.__qa = Object.assign(window.__qa || {}, { age: g("__age") }); if (!g("__freeze")) return; const st = window.setTimeout;
+  window.setTimeout = (f, ms, ...a) => ms === 2180 || ms === 4000 || ms === 550 ? 0 : st(f, ms, ...a); // the opening stays
+  st(function hold() { const el = document.querySelector("#intro.go"); if (!el) return st(hold, 30); st(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = +g("__freeze"); }), 200); }, 30); })();</script>`;
 const DRIVER = `(async () => { for (;;) { try {
   const c = await (await fetch("/__drv/next", { cache: "no-store" })).json();
   if (!c.code) continue;
@@ -40,7 +44,7 @@ http.createServer(async (req, res) => {
   if (!r) { res.writeHead(502); return res.end(); }
   let body = Buffer.from(await r.arrayBuffer());
   if (req.url === "/config.js") body = Buffer.from(body.toString().replaceAll("http://localhost:3100/api", "http://localhost:5174/api"));
-  if (req.url === "/" || req.url === "/index.html") body = Buffer.from(body.toString().replace(/<head[^>]*>/i, (m) => m + CLOCK).replace("</body>", '<script src="/__drv/driver.js"></script></body>'));
+  if (req.url === "/" || req.url === "/index.html") body = Buffer.from(body.toString().replace(/<head[^>]*>/i, (m) => m + CLOCK + (process.env.MARK_ONLY ? MARK : "")).replace("</body>", '<script src="/__drv/driver.js"></script></body>'));
   res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "application/octet-stream", "cache-control": "no-store" });
   res.end(body);
 }).listen(5174);
@@ -107,6 +111,19 @@ const fresh = async (hour) => { // reload the app at this hour, back on Today
 const logMeal = `(document.querySelector("#fab-log") || [...document.querySelectorAll("button")].find((b) => /log a meal|log meal/i.test((b.getAttribute("aria-label") || "") + b.textContent))).click()`;
 simctl("ui", phone, "appearance", "light");
 simctl("launch", phone, BUNDLE);
+if (process.env.MARK_ONLY) {
+  try {
+    await js("return 1", 120_000);
+    const go = async (set) => { await js(`for (const k of ["__freeze", "__age", "CapacitorStorage.ageAsked", "introSeen"]) localStorage.removeItem(k); for (const [k, v] of Object.entries(${JSON.stringify(set)})) localStorage.setItem(k, v); setTimeout(() => location.reload(), 200)`); await sleep(6000); };
+    for (const mode of ["light", "dark"]) {
+      simctl("ui", phone, "appearance", mode); await sleep(1500);
+      for (const ms of [600, 800]) { await go({ __freeze: String(ms) }); await until(`document.querySelector("#intro .intro-mark svg")`, "the opening"); await raw(`mark-opening-${ms}-${mode}`); }
+      await go({ introSeen: "1", __hour: mode === "dark" ? "21" : "13" }); await until(has(".brand-lockup", "/^/") + ` && ${has("button", "/get started/i")}`, "Welcome"); await raw(`mark-welcome-${mode}`);
+      await go({ introSeen: "1", __age: "minor" }); await until(`document.querySelector("#adults .brand-lockup svg")`, "the adults screen"); await raw(`mark-adults-${mode}`);
+    }
+  } catch (e) { failed++; console.log(`FAIL: ${e.message}`); await raw("mark-stuck").catch(() => {}); }
+  process.exit(failed ? 1 : 0);
+}
 try {
   await js(`localStorage.setItem("introSeen", "1"); localStorage.setItem("CapacitorStorage.token", ${JSON.stringify(u.token)}); localStorage.setItem("CapacitorStorage.uid", ${JSON.stringify(String(u.userId))}); setTimeout(() => location.reload(), 300);`, 120_000);
   await sleep(6000);
