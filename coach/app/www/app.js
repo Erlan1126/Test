@@ -2789,7 +2789,7 @@ async function foodSearch() {
     }
     out.innerHTML = `<p class="small muted center">Searching</p>`;
     try {
-      const r = await api(`/food/search?q=${encodeURIComponent(words)}`);
+      const r = await api(`/food/search?q=${encodeURIComponent(words)}&plain=1`);
       if (me !== seq || !panel.isConnected) return;
       found = (r?.products || []).filter((p) => offFood(p).per);
       if (!found.length) return none("Nothing found", "Try the brand name, or fewer words.", "miss");

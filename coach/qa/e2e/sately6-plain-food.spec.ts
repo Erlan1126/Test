@@ -1,6 +1,6 @@
 // Dec 25: the server will soon list everyday foods too. Opening "Chicken breast, cooked" said "From the package label...
 // Check the label", but there is no package. A real package keeps its words. The plain food is a copy of what the server
-// sends, because the live server doesn't send any yet.
+// sends, because the live server doesn't send any yet. The server gives them only to an app that asks (&plain=1).
 import type { Page } from "@playwright/test";
 import { test, expect, signUpAndSetup, dismissPaywall } from "./fixtures";
 import { UI } from "./ui";
@@ -16,8 +16,8 @@ const open = async (page: Page, words: string, row: RegExp) => {
   await UI.sheet(page).locator(".food-row", { hasText: row }).first().click();
 };
 
-test("a plain food says typical values, and never talks about a label or a package", async ({ app: page }) => {
-  await page.route("**/api/food/search*", (r) => r.fulfill({ json: { products: [CHICKEN] }, headers: { "access-control-allow-origin": "*" } }));
+test("the app asks for plain foods, says typical values, and never talks about a label or a package", async ({ app: page }) => {
+  await page.route("**/api/food/search*", (r) => r.fulfill({ json: { products: new URL(r.request().url()).searchParams.get("plain") === "1" ? [CHICKEN] : [] }, headers: { "access-control-allow-origin": "*" } }));
   await open(page, "chicken breast", /Chicken breast/);
   const s = UI.sheet(page);
   await expect(s).toContainText("Typical values, not AI. Data via USDA FoodData Central.");
