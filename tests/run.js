@@ -48,6 +48,37 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
   const t0 = Date.now();
 
   // ---------------------------------------------------------------- Lumen Rush: the swing
+  section("Rooftop Lantern: music and sounds");
+  {
+    const { page, errors } = await openGame(browser);
+    await page.reload();
+    const r = await page.evaluate(async () => {
+      let tones = 0; const O = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { tones++; return O.call(this); };
+      audio(); await SND.ready; const missing = SND_FILES.filter(n => !SND.b[n]);
+      const wait = async (f, ms) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await new Promise(r => setTimeout(r, 30)); return !!f(); };
+      save.run = null; runSave().tutDone = true; stageSave().unlocked = 60; startStage(1); const out = {}; out.missing = missing;
+      out.starts = await wait(() => SND.on && SND.on.src.length >= 5, 4000);
+      for (const k of Object.keys(sfx)) sfx[k](1);
+      out.long = SND.map.bar * SND.map.bars; let bad = []; for (let k = 0; k < SND.map.sections; k++) { await section(k); if (SND.sec[k].buf.filter(Boolean).length !== PARTS.length - SND.map.rest.filter(n => n.endsWith(k)).length) bad.push(k); } out.bad = bad;
+      // jump to just before the end of a section: the next one is queued, and only two or three stay in memory
+      if (SND.on) SND.on.t0 -= SECTION() - 1.5; out.next = await wait(() => SND.on && SND.on.n >= 2, 3000); out.kept = Object.keys(SND.sec).length;
+      musicStop(); out.stops = !SND.on; const spot = SND.spot; run.t = 9; musicStart(4242, 2); out.carriesOn = spot === 0 || SND.spot === spot; musicStop(); out.tones = tones; return out;
+    });
+    check("every sound file loads and unpacks", r.missing.length === 0 && r.bad.length === 0, [...r.missing, ...r.bad].join(" "));
+    check("the music starts with the level and is longer than a minute and a half", r.starts && r.long > 90, r.long + " s");
+    check("the next part of the tune is ready in time, and old parts are let go", r.next && r.kept <= 3, r.kept + " kept");
+    check("the music stops, and carries on after a pause", r.stops && r.carriesOn);
+    check("no computer tones play any more", r.tones === 0, r.tones + " tones");
+    check("no errors from the sound", errors.length === 0, errors.join(" | "));
+    // With no sound files at all the game still plays, silently.
+    const p2 = await browser.newPage(); const err2 = []; p2.on("pageerror", e => err2.push(e.message)); await p2.route("**/echo/snd/**", x => x.abort()); await p2.goto(URL);
+    const alive = await p2.evaluate(async () => { audio(); await SND.ready; runSave().tutDone = true; startStage(1); const t = run.t; for (const k of Object.keys(sfx)) sfx[k](1); await new Promise(r => setTimeout(r, 400)); return run.t > t; });
+    check("without its sound files the game still plays", alive && err2.length === 0, err2.join(" | "));
+    const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"), left = fs.readdirSync(path.join(ROOT, "echo/snd")).filter(f => !sw.includes(`"echo/snd/${f}"`));
+    check("every sound is saved for playing offline", left.length === 0, left.join(" "));
+    await p2.close(); await page.close();
+  }
+
   section("Lumen Rush: crash reports");
   {
     const { page, errors, requests } = await openGame(browser);
