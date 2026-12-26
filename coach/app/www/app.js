@@ -2777,9 +2777,10 @@ async function foodSearch() {
   const none = (h, t, why) => { out.innerHTML = `<div class="empty small"><b>${h}</b><span>${t}</span></div>${why === "offline" ? "" : `<div class="actions">${why === "off" ? `<button class="big" id="f-bar">Scan the barcode</button>` : ""}<button class="ghost" id="f-lab">Scan the nutrition label</button></div>`}`;
     out.querySelector("#f-bar")?.addEventListener("click", () => { closeSheet(); scanFood(); });
     out.querySelector("#f-lab")?.addEventListener("click", () => { closeSheet(); setTimeout(() => scanLabel(), 300); }); };
-  const run = async () => {
+  // While typing it waits for a pause and three letters: every search counts toward a limit all users share. Enter searches at once.
+  const run = async (asked) => {
     const words = inp.value.trim(), me = ++seq;
-    if (words.length < 2) { out.innerHTML = ""; return; }
+    if (words.length < (asked ? 2 : 3)) { out.innerHTML = ""; return; }
     // A typed barcode (the numbers under the bars) is looked up as a scan would be.
     const code = barcodeDigits(words);
     if (code) {
@@ -2801,8 +2802,8 @@ async function foodSearch() {
       none("Food search isn't available right now", "Scan the barcode, or the nutrition label.", "off");
     }
   };
-  inp.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 350); };
-  inp.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(wait); run(); inp.blur(); } };
+  inp.oninput = () => { clearTimeout(wait); wait = setTimeout(run, 700); };
+  inp.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(wait); run(true); inp.blur(); } };
   setTimeout(() => inp.focus(), 50);
 }
 
