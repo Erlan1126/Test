@@ -20,7 +20,7 @@ const HERO = (() => {
   // from the shoulder (0 up, plus: ahead) and a distance; on the line the angle is counted from the line itself.
   const KEYS = {
     reach: { rot: 0.62, ga: 0.12, gl: 25, open: 1, lean: 0.16, bend: -0.5, hip: -0.1, look: -0.55, tw: 0.1, sh: 0.8, eb: -1, lx: 17, ly: -3, nx: -13, ny: 21, fx: -4, fy: 25.5, tn: 1.5, tf: 1.35 },
-    wind: { rot: 0.22, ga: -1.05, gl: 17, lean: -0.12, bend: -0.55, hip: 0.1, look: -0.1, tw: 0.7, sh: 0.3, eb: 1, lx: 17, ly: -19, nx: 13, ny: 8.5, fx: -11, fy: 22, tn: 0.5, tf: 1.45 },
+    wind: { rot: 0.22, ga: -0.75, gl: 21, lean: -0.12, bend: -0.55, hip: 0.1, look: -0.1, tw: 0.7, sh: 0.3, eb: -1, lx: 17, ly: -19, nx: 13, ny: 8.5, fx: -11, fy: 22, tn: 0.5, tf: 1.45 },
     throw: { rot: 0.32, ga: 0, gl: 25, lean: 0.5, bend: 0.55, hip: -0.15, look: -0.42, tw: 0.2, sh: 0.5, eb: -1, lx: 15, ly: -4, nx: 8, ny: 22, fx: -19, fy: 14, tn: 0.3, tf: 1.75 },
     catch: { rot: 0.55, ga: 0, gl: 18.5, lean: 0.12, bend: 0.45, hip: 0.1, look: -0.3, tw: -0.05, sh: 0.5, eb: 1, lx: 16.5, ly: -6, nx: 9.5, ny: 12, fx: -1, fy: 17, tn: 0.7, tf: 1.2 },
     stretch: { rot: 0.62, ga: 0, gl: 26, lean: 0.02, bend: -0.12, hip: -0.06, look: 0.3, tw: -0.15, sh: 1, eb: 1, lx: 14.5, ly: -3, nx: -1.5, ny: 25, fx: -6, fy: 24.2, tn: 1.45, tf: 1.6, dy: 1.6 },

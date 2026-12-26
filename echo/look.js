@@ -210,9 +210,10 @@ const LOOK = (() => {
     if (mark === "spring") { x.strokeStyle = lit ? "#ffd9a0" : "rgba(205,228,242,.9)"; x.lineWidth = 1.1; x.beginPath(); x.moveTo(-3, 21); for (let q = 0; q < 6; q++) x.lineTo(q % 2 ? -3 : 3, 22.4 + q * 1.5); x.stroke(); }
     lanterns.set(key, c); return c;
   }
-  function lantern(x, X, Y, s, lit, shape = "paper", mark = "", light = 1) {
-    x.drawImage(lanternImg(shape, false, mark), X + LB[0] * s, Y + LB[1] * s, LB[2] * s, LB[3] * s);
-    if (lit > 0.01) { const a = x.globalAlpha; x.globalAlpha = a * Math.min(1, lit); x.drawImage(lanternImg(shape, true, mark), X + LB[0] * s, Y + LB[1] * s, LB[2] * s, LB[3] * s); x.globalAlpha = a; shine(x, X, Y + 12 * s, 52 * s, "255,190,110", 0.55 * lit * light); shine(x, X, Y + 12 * s, 18 * s, "255,230,180", 0.5 * lit * light); }
+  // pics: the same lantern as two pictures made in Blender, unlit and lit, where a level has them.
+  function lantern(x, X, Y, s, lit, shape = "paper", mark = "", light = 1, pics = null) {
+    x.drawImage(pics ? pics[0] : lanternImg(shape, false, mark), X + LB[0] * s, Y + LB[1] * s, LB[2] * s, LB[3] * s);
+    if (lit > 0.01) { const a = x.globalAlpha; x.globalAlpha = a * Math.min(1, lit); x.drawImage(pics ? pics[1] : lanternImg(shape, true, mark), X + LB[0] * s, Y + LB[1] * s, LB[2] * s, LB[3] * s); x.globalAlpha = a; shine(x, X, Y + 12 * s, 52 * s, "255,190,110", 0.55 * lit * light); shine(x, X, Y + 12 * s, 18 * s, "255,230,180", 0.5 * lit * light); }
   }
   function wire(x, a, b, sag, col, w = 1) { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + sag * 2, b[0], b[1]); x.stroke(); }
   const onWire = (a, b, sag, t) => { const u = 1 - t; return [u * u * a[0] + u * t * (a[0] + b[0]) + t * t * b[0], u * u * a[1] + 2 * u * t * ((a[1] + b[1]) / 2 + sag * 2) + t * t * b[1]]; };

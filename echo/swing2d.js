@@ -266,7 +266,7 @@ const SW2D = (() => {
       ctx.globalAlpha = a.broken ? 0.45 : a.off ? 0.35 : 1;
       // The one a press will grab warms up a little before you touch it.
       const near = hot && !a.off ? mix(0.62, 0.34, aids) : 0, z = LS * (a.final ? 1.5 : shape === "paper" ? 1.1 : 1.2) * (hot ? 1.06 : 1);
-      L.lantern(ctx, x, y - 12 * z, z, Math.max(a.lt, near), shape, mk, a.lt > near ? 1 : 0.8);
+      L.lantern(ctx, x, y - 12 * z, z, Math.max(a.lt, near), shape, mk, a.lt > near ? 1 : 0.8, shape === "paper" && R.town && DOWNTOWN.pic("lantern_D") && DOWNTOWN.pic("lantern_L") ? [DOWNTOWN.pic("lantern_D"), DOWNTOWN.pic("lantern_L")] : null);
       if (window.OURS && a !== R.teth) ringAt(ctx, x, y + 8 * LS, s / DU, 0);
       if (a.off && Math.sin(t * 40 + a.id) > 0.85) shine(ctx, x, y, 22 * LS, CREAM, 0.7); ctx.globalAlpha = 1;
     }
