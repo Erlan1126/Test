@@ -20,7 +20,7 @@ import hashlib, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 VERSION = "1.1.0"
 BUILD = os.environ.get("BUILD", "").strip()  # always named: the old builds carry the old name and what Apple rejected
-FIRST_FIXED = 2612252105  # the final build; 2612250013 (counts without asking) and older must never reach Apple
+FIRST_FIXED = 2612260423  # the build with health sources; 2612252105 (medicine curve without a source) and older must not reach Apple
 SHOTS = os.path.join(HERE, "screenshots-1.1.0")
 REVIEW_SHOT = os.path.join(HERE, "paywall-review.png")
 RELEASED = {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}

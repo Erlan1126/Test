@@ -1,5 +1,16 @@
 # Sately releases (TestFlight)
 
+## Goodserving 1.1.0 small version (Dec 25 2026), iPhone build 2612260423 and Android build 517227
+Lessons applied: L49, L82, L83, L86, L87, L88, L102, L104
+Cost: about $0.80 (iPhone 6.7 min x $0.095 = $0.64, Android 3.7 min x $0.045 = $0.16, list price), glp-coach-ios and sately-android, 301f8c04, 2026-12-25
+- 3 of the iPhone minutes, about $0.29, went to waiting for a duplicate GitHub gate run to stop.
+- The medicine curve and every fixed health line show their source.
+- New icon, "lit by the sun", in the app and on the Home Screen.
+- The app asks for simple everyday foods. They show once the server update with them is live.
+- Today redraws after a minute away and just after midnight, search waits for you to stop typing, and in very large text the price you pay is the biggest.
+- The reset code page says "Not there? Look in Spam."
+- iPhone on TestFlight, Android on Google Play internal testing only. Nothing sent to App Review or to Google's review. Not seen on a real phone yet.
+
 ## Goodserving 1.1.0 last build (Dec 25 2026), iPhone build 2612252105
 Lessons applied: L49, L82, L83, L86, L87, L88, L101, L102
 Cost: about $0.69 (7.3 min x $0.095, list price), glp-coach-ios, 3a0cd0a2, 2026-12-25
