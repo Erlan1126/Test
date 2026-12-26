@@ -194,12 +194,12 @@ const SW2D = (() => {
     // The tall masts: every lantern hangs from the arm of one, and a cable runs from mast to mast. They stand behind the houses.
     const mx = 3.6;
     // Some hang from the cable itself: one that drifts rolls along it on a little wheel, one right under a high gold lantern shares that lantern's taller mast,
-    // and one that only burns when she is falling is a small dark bulb there until it lights.
+    // and one that only burns when she is falling has its mast too, with a small dark bulb on it until it lights.
     const onWire = a => a.on === 9999, masts = () => {
       let last = null, high = null; const ink = x => warmAt(x) > 0.5 ? "rgba(48,22,40,.6)" : "rgba(6,18,38,.7)", to = q => { if (last && q[0] > -20 && last[0] < W + 20) L.wire(ctx, last, q, (q[0] - last[0]) * 0.05, ink((q[0] + last[0]) / 2), 1); last = q; };
       const mast = (a, p) => { if (p[0] > -7 * s && p[0] < W + 2 * s) mastAt(ctx, p[0], p[1] - 0.2 * s, s, Y(0), H, R.town ? "" : warmAt(p[0] + mx * s) > 0.5 ? "warm" : "cold", a.id % 3); };
       R.anchors.forEach((a, i) => { if (a.tree || a.id >= 5000) return; const p = a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS], roll = a.type === "drift"; high = R.anchors[i + 1]; if (!high || high.id !== a.id + 5000) high = null;
-        if (roll || high || onWire(a)) { const up = (onWire(a) ? 0.9 : 1.8) * s; to([p[0], p[1] - up]); if (p[0] > -20 && p[0] < W + 20) { ctx.strokeStyle = ctx.fillStyle = ink(p[0]); ctx.lineWidth = onWire(a) ? 1.2 : 1.6; ctx.beginPath(); ctx.moveTo(p[0], p[1] - up); ctx.lineTo(p[0], p[1]); ctx.stroke(); if (roll) { ctx.beginPath(); ctx.arc(p[0], p[1] - up - 0.12 * s, 0.26 * s, 0, 7); ctx.fill(); } }
+        if (roll || high) { const up = 1.8 * s; to([p[0], p[1] - up]); if (p[0] > -20 && p[0] < W + 20) { ctx.strokeStyle = ctx.fillStyle = ink(p[0]); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(p[0], p[1] - up); ctx.lineTo(p[0], p[1]); ctx.stroke(); if (roll) { ctx.beginPath(); ctx.arc(p[0], p[1] - up - 0.12 * s, 0.26 * s, 0, 7); ctx.fill(); } }
           if (high) { const h = [X(high.x), Y(high.y) - 12 * LS]; to([h[0] + mx * s, p[1] - 2.6 * s]); mast(high, h); } return; }
         to([p[0] + mx * s, p[1] - 3.35 * s]); mast(a, p); }); };
     // ---------- The street, or the harbour ----------

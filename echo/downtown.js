@@ -33,7 +33,7 @@ const DOWNTOWN = (() => {
       [27, 13, 1, "pond", "Flowers", 0, 0], [8, 14, 3, "", "Barber", 0, 0], [9, 13.6, 4, "garden", "Keys cut", 0, 9], [9.5, 15.4, 4, "", "Tailor", 0, 0], [8.5, 15.5, 1, "", "Flowers", 0, 0], [10.5, 19, 2, "chimney", "Records", 1, 11], [10, 20.6, 3, "chimney", "Bicycles", 1, 0], [9, 21, 2, "hatch", "Shoe repair", 1, 3], ["square", 3],
       [8, 14.5, 4, "hatch", "Clocks", 0, 0], [8.5, 15, 1, "", "Newspapers", 0, 0], [9, 16, 1, "mast", "Barber", 0, 8], [9.5, 15.4, 4, "", "Tailor", 0, 0.5], ["square", 3], [10, 17.5, 1, "chimney", "Hardware", 1, 3], ["square", 3], [8, 13, 0, "loft", "Keys cut", 0, 5]],
     len: 625, lights: [[44, 9999], [90], [130, 9999], [170, 9999], [208, 9999], [246, 224], [294, 230], [338, 230], [376, 9999], [418, 9999], [456, 9999], [487, 463], [528, 9999], [562, 541]],
-    lamps: [[56, 21], [180, 18], [204, 21], [389, 21], [438, 18], [520.5, 17]],
+    lamps: [[56, 21], [180, 18], [204, 21], [389, 21], [438, 18], [524.5, 17]],
     trees: [[70.5, 1], [241, -0.9], [295, 1.05], [343, -0.8], [486, 0.95], [557, -1], [599, 0.8]],
     things: [{ k: "mitten", x: 152.5, y: 22, say: "His mitten", how: "Jump high over the gap.", next: [418, 24] }, { k: "kite", x: 316, y: 37, say: "His kite", how: "Up high. Catch early.", next: [580, 37] }, { k: "boat", x: 425, y: 18.6, say: "His paper boat", how: "On the roofs. Keep running.", next: [458, 24] }] };
   // What stands on each kind of roof in its picture: from, to, height above the roof.
