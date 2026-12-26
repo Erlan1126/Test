@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><!-- First light: seven sun rays, one per day of the shot week. Made by design/make-icons.cjs, dark --><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1E1630"/><stop offset=".55" stop-color="#5E3352"/><stop offset="1" stop-color="#C46A4C"/></linearGradient></defs>
-<rect width="1024" height="1024" fill="url(#sky)"/>
-<g transform="translate(28 -28)">
-<path fill="#FFEFD6" transform="rotate(0 150 874)" d="M400 854L790 834A40 40 0 0 1 790 914L400 894A20 20 0 0 1 400 854Z"/>
-<path fill="#FFEFD6" transform="rotate(-15 150 874)" d="M400 854L810 834A40 40 0 0 1 810 914L400 894A20 20 0 0 1 400 854Z"/>
-<path fill="#FFEFD6" transform="rotate(-30 150 874)" d="M400 854L850 834A40 40 0 0 1 850 914L400 894A20 20 0 0 1 400 854Z"/>
-<path fill="#FFB95E" transform="rotate(-45 150 874)" d="M400 854L920 824A50 50 0 0 1 920 924L400 894A20 20 0 0 1 400 854Z"/>
-<path fill="#FFEFD6" transform="rotate(-60 150 874)" d="M400 854L850 834A40 40 0 0 1 850 914L400 894A20 20 0 0 1 400 854Z"/>
-<path fill="#FFEFD6" transform="rotate(-75 150 874)" d="M400 854L810 834A40 40 0 0 1 810 914L400 894A20 20 0 0 1 400 854Z"/>
-<path fill="#FFEFD6" transform="rotate(-90 150 874)" d="M400 854L790 834A40 40 0 0 1 790 914L400 894A20 20 0 0 1 400 854Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><!-- First light: seven sun rays, one per day of the shot week. Made by design/make-icons.cjs, dark --><defs><linearGradient id="sky" x1="123" y1="0" x2="0" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#171027"/><stop offset=".55" stop-color="#54304F"/><stop offset="1" stop-color="#C0664A"/></linearGradient><radialGradient id="sky-s" cx="130" cy="900" r="700" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F09A5E" stop-opacity="0.5"/><stop offset=".45" stop-color="#F09A5E" stop-opacity="0.175"/><stop offset="1" stop-color="#F09A5E" stop-opacity="0"/></radialGradient><linearGradient id="sky-c" x1="380" y1="0" x2="820" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F7A24C"/><stop offset=".3" stop-color="#FAC388"/><stop offset=".65" stop-color="#FEE4C5"/><stop offset="1" stop-color="#FFF0DA"/></linearGradient><linearGradient id="sky-g" x1="380" y1="0" x2="820" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA544"/><stop offset=".3" stop-color="#FFB051"/><stop offset=".65" stop-color="#FFBA5E"/><stop offset="1" stop-color="#FFBE62"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#sky)"/><rect width="1024" height="1024" fill="url(#sky-s)"/>
+<g transform="translate(26 -26)">
+<path fill="#FFF0DA" style="fill:url(#sky-c)" transform="rotate(0 150 874)" d="M400 853L800 831A43 43 0 0 1 800 917L400 895A21 21 0 0 1 400 853Z"/>
+<path fill="#FFF0DA" style="fill:url(#sky-c)" transform="rotate(-15 150 874)" d="M400 853L828 830A44 44 0 0 1 828 918L400 895A21 21 0 0 1 400 853Z"/>
+<path fill="#FFF0DA" style="fill:url(#sky-c)" transform="rotate(-30 150 874)" d="M400 853L866 828A46 46 0 0 1 866 920L400 895A21 21 0 0 1 400 853Z"/>
+<path fill="#FFBE62" style="fill:url(#sky-g)" transform="rotate(-45 150 874)" d="M400 853L918 821A53 53 0 0 1 918 927L400 895A21 21 0 0 1 400 853Z"/>
+<path fill="#FFF0DA" style="fill:url(#sky-c)" transform="rotate(-60 150 874)" d="M400 853L866 828A46 46 0 0 1 866 920L400 895A21 21 0 0 1 400 853Z"/>
+<path fill="#FFF0DA" style="fill:url(#sky-c)" transform="rotate(-75 150 874)" d="M400 853L828 830A44 44 0 0 1 828 918L400 895A21 21 0 0 1 400 853Z"/>
+<path fill="#FFF0DA" style="fill:url(#sky-c)" transform="rotate(-90 150 874)" d="M400 853L800 831A43 43 0 0 1 800 917L400 895A21 21 0 0 1 400 853Z"/>
 </g></svg>
