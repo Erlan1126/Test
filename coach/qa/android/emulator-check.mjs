@@ -18,7 +18,16 @@ mkdirSync(out, { recursive: true });
 const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 64 << 20, timeout: 20000 }); // a stuck adb must not hang the job
 const adbRaw = (...a) => execFileSync("adb", a, { maxBuffer: 64 << 20, timeout: 20000 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const fail = (msg) => { console.error(`FAIL: ${msg}`); setTimeout(() => process.exit(1), 30000).unref(); try { writeFileSync(`${out}/logcat.txt`, adb("logcat", "-d", "-t", "3000")); shot("failed"); } catch {} process.exit(1); };
+// Whose fault is a hang? On Dec 25 two runs said "the app's page stopped answering" while the emulator program itself had died.
+// Both cases still fail; this only names the right one, with the computer's own reason (out of memory, a crash) when it gives one.
+const host = (cmd) => { try { return execFileSync("sh", ["-c", cmd], { encoding: "utf8", timeout: 10000 }).trim(); } catch { return ""; } };
+const whoDied = () => {
+  const alive = host("pgrep -x 'qemu-system-.*' || pgrep '^qemu-system'"), devices = host("adb devices | sed 1d");
+  if (alive && /\tdevice\b/.test(devices)) return `The emulator is still running, so look at the app (app process: ${pid() || "gone"}).`;
+  const why = host("sudo -n dmesg | grep -iE 'out of memory|oom-kill|killed process|segfault|qemu' | tail -5");
+  return `THE EMULATOR ${alive ? "IS RUNNING BUT DOES NOT ANSWER" : "DIED"}, not only the app's page. adb devices: ${devices || "none"}. Memory: ${host("free -m | sed -n 2p")}. Computer's log: ${why || "nothing about it"}`;
+};
+const fail = (msg) => { console.error(`FAIL: ${msg}`); console.error(whoDied()); setTimeout(() => process.exit(1), 30000).unref(); try { writeFileSync(`${out}/logcat.txt`, adb("logcat", "-d", "-t", "3000")); shot("failed"); } catch {} process.exit(1); };
 const shot = (name) => writeFileSync(`${out}/${name}.png`, adbRaw("exec-out", "screencap", "-p"));
 const pid = () => { try { return adb("shell", "pidof", APP).trim(); } catch { return ""; } };
 
