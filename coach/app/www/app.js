@@ -4230,7 +4230,7 @@ setInterval(() => {
 // Coming back to the app: send anything saved offline, and jump to a new day.
 let dayWasToday = true, awaySince = 0; // was the shown day "today" when the app went to the background, and when was that?
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState === "hidden") { dayWasToday = state.day === localDay(); awaySince = Date.now(); return; }
+  if (document.visibilityState === "hidden") { dayWasToday = state.day === shownToday; awaySince = Date.now(); return; } // shownToday, not the clock: midnight may have passed seconds ago
   bigType(); // QA 1.0.1 #3: a text size changed in iOS Settings applies on return, not only after a relaunch
   if (!state.me) return;
   // QA 1.0.1 #4: back on a new day from any tab, "today" moves to the new day (a past day picked on purpose stays).

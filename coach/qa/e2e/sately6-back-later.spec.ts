@@ -20,3 +20,21 @@ test("left open in the morning, back in the evening: Today greets the evening an
   await expect(greet).toContainText("Good evening");
   await expect(page.locator("#screen .ring .mid b")).toHaveText("33");
 });
+
+test("left seconds after midnight: the next morning is a new day", async ({ app: page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T23:58:00-05:00") });
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.clock.setSystemTime(new Date("2026-12-17T00:00:05-05:00")); await setVis(page, "hidden");
+  await page.clock.setSystemTime(new Date("2026-12-17T08:00:00-05:00")); await setVis(page, "visible");
+  await expect(page.locator("#screen .sky")).toContainText(/THU, DEC 17/i);
+});
+
+test("a past day opened on purpose stays open after a break, even over midnight", async ({ app: page }) => {
+  await page.clock.install({ time: new Date("2026-12-16T21:00:00-05:00") });
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.locator("#screen").getByRole("button", { name: /previous day|day before/i }).click();
+  await expect(page.locator("#screen .sky")).toContainText(/DEC 15/i);
+  await setVis(page, "hidden"); await page.clock.setSystemTime(new Date("2026-12-17T08:00:00-05:00")); await setVis(page, "visible");
+  await page.waitForTimeout(800);
+  await expect(page.locator("#screen .sky")).toContainText(/DEC 15/i);
+});
