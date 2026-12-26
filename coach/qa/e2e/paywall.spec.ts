@@ -139,3 +139,14 @@ test("smallest iPhone: the billed amount sits with the buy button and nothing co
     expect(covered, `${price} is covered`).toBe(false);
   }
 });
+
+// Apple: the price that is charged is the most prominent one, also in the phone's largest text sizes.
+for (const px of [28, 40, 53]) test(`text at ${px}px: the price that is charged is the biggest number on each plan, and fits`, async ({ app: page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await signUpAndSetup(page); await dismissPaywall(page);
+  await page.addStyleTag({ content: `html{font-size:${px}px !important}` }); await page.evaluate(() => dispatchEvent(new Event("resize")));
+  await openPro(page);
+  const plans = await page.locator("#sheet .plan-opt").evaluateAll((els) => els.map((e) => { const size = (q: string) => Math.max(0, ...[...e.querySelectorAll(q)].map((x) => parseFloat(getComputedStyle(x).fontSize))); const s = e.querySelector("span")!; return { price: size("span"), rest: size("b,small,em,span i"), fits: s.scrollWidth <= s.clientWidth + 1 && s.getBoundingClientRect().right <= e.getBoundingClientRect().right }; }));
+  expect(plans).toHaveLength(2);
+  for (const p of plans) { expect(p.price).toBeGreaterThan(p.rest); expect(p.fits).toBe(true); }
+});
