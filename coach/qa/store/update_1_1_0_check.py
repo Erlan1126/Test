@@ -1,5 +1,5 @@
 """Runs store/update-1.1.0.py against a pretend App Store Connect (no network, no key)."""
-import hashlib, importlib.util, json, os, sys
+import contextlib, io, hashlib, importlib.util, json, os, sys
 S = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../store")
 sp = importlib.util.spec_from_file_location("u", os.path.join(S, "update-1.1.0.py")); u = importlib.util.module_from_spec(sp); sp.loader.exec_module(u); u.BUILD = "2612990000"
 L = json.load(open(os.path.join(S, "listing-1.1.0.json")))
@@ -12,6 +12,9 @@ PLANS = [("subscriptionGroupVersion", "vg"), ("subscriptionVersion", "v684585879
 APP_ITEM = item("appStoreVersion", "REJECTED", "v0")
 
 
+WEEK = {"offerMode": "FREE_TRIAL", "duration": "ONE_WEEK", "numberOfPeriods": 1, "startDate": None, "endDate": None}
+
+
 class Fake:
     def __init__(s, first="READY_FOR_DISTRIBUTION", second=None, demo=True, build="VALID"):
         s.v = [{"id": "v0", "attributes": {"versionString": "1.0", "appVersionState": first, "releaseType": "AFTER_APPROVAL"}}]
@@ -19,6 +22,7 @@ class Fake:
         s.age = {"socialMedia": None, "sharedLocation": None, "gambling": False, "kidsAgeBand": None, "ageRatingOverrideV2": "NONE"}
         s.info = {"6845858798": {"productId": "m", "reviewNote": "old"}, "y": {"productId": "sately_pro_yearly", "reviewNote": "old"}}; s.pics, s.refuse = {}, False
         s.il, s.prices, s.plan_state = {"locale": "en-US", "name": "Sately: GLP-1 AI Meal Coach"}, {"6845858798": "9.99", "y": "49.99"}, "READY_FOR_REVIEW"
+        s.trial = {"6845858798": [], "y": [dict(WEEK)]}
         s.items = [item(k, "READY_FOR_REVIEW", v) for k, v in PLANS]
         s.subs = {"g": {"name": "Sately Pro", "customAppName": None}, "6845858798": {"name": "Pro Monthly", "description": "All AI features in Sately."}, "y": {"name": "Sately Pro (yearly)", "description": "All AI features."}}
         if second: s.v.append({"id": "v1", "attributes": {"versionString": "1.1.0", "appVersionState": second, "releaseType": "MANUAL"}})
@@ -36,6 +40,13 @@ class Fake:
             assert "filter[territory]=USA" in path; k = p.split("/")[3]
             row = lambda pid, start: {"attributes": {"startDate": start, "planType": "UPFRONT"}, "relationships": {"subscriptionPricePoint": {"data": {"id": pid}}}}
             return {"data": [row("now", None), row("later", "2099-01-01")], "included": [{"type": "subscriptionPricePoints", "id": i, "attributes": {"customerPrice": v}} for i, v in (("now", s.prices[k]), ("later", "1.0"))]}
+        if p.endswith("/introductoryOffers"):
+            assert m == "GET", "the script never changes an offer"
+            if s.refuse == "trial": raise RuntimeError("403")
+            if "include=territory" in path: return d([{"id": "o", "attributes": dict(WEEK), "relationships": {"territory": {"data": {"id": t}}}} for t in ("USA", "CAN")])
+            assert "filter[territory]=USA" in path; return d([{"id": "o", "attributes": o} for o in s.trial[p.split("/")[3]]])
+        if p.endswith("/subscriptionAvailability"): return d({"id": "av"})
+        if p == "/v1/subscriptionAvailabilities/av/availableTerritories": return d([{"id": t} for t in ("USA", "CAN", "MEX")])
         if p.endswith("/appStoreReviewScreenshot"): return d(s.pics.get(p.split("/")[3]))
         if p.startswith("/v1/subscriptions/") and m == "PATCH": s.info[p.split("/")[3]].update(at); return d({})
         if p.startswith("/v1/subscriptions/"): k = p.split("/")[3]; return d([{"id": k, "attributes": s.subs[k]}])
@@ -154,6 +165,17 @@ for n in (f.notes, f.info["6845858798"]["reviewNote"], f.info["y"]["reviewNote"]
     assert "9.99 before that" not in n and "change to" not in n and "earlier prices" not in n and ("$12.99" in n or "$79.99" in n), n
 assert len(f.notes) <= 4000 and go(f, "submit") == [] and sent(f)
 f = Fake(first="REJECTED"); f.prices["y"] = "79.99"; r = go(f, "fill"); assert "US prices are" in r and not f.writes, r
+# The free week our texts promise must really be at Apple, on the yearly plan only and with no end date (iPhone visit, Dec 25: no free week was shown).
+for bad in ([], [WEEK | {"endDate": "2020-01-01"}], [WEEK | {"endDate": "2099-01-01"}], [WEEK | {"startDate": "2099-01-01"}], [WEEK | {"duration": "THREE_DAYS"}], [WEEK | {"offerMode": "PAY_AS_YOU_GO"}]):
+    f = Fake(first="REJECTED"); f.items.append(APP_ITEM); assert go(f, "fill") == []; f.writes = []; f.trial["y"] = bad
+    assert any("free trial" in x for x in go(f, "check")) and "free trial" in go(f, "submit") and "free trial" in go(f, "fill") and not f.writes and not sent(f), bad
+f = Fake(first="REJECTED"); f.trial["6845858798"] = [WEEK]; assert "monthly plan has a free trial" in go(f, "fill") and not f.writes
+f = Fake(first="REJECTED"); f.trial["y"] = [WEEK | {"startDate": "2026-12-14"}]; assert go(f, "fill") == []
+f = Fake(first="REJECTED"); f.items.append(APP_ITEM); assert go(f, "fill") == []; f.writes, f.refuse = [], "trial"  # Apple doesn't let us read it: never sent
+assert any("could not be read" in x for x in go(f, "check")) and "could not be read" in go(f, "submit") and "could not be read" in go(f, "fill") and not f.writes and not sent(f)
+out = io.StringIO()
+with contextlib.redirect_stdout(out): go(Fake(first="REJECTED"), "check")
+assert "in the 2 other countries it is sold in: 1. Without it: MEX" in out.getvalue() and "monthly: none" in out.getvalue(), out.getvalue()
 # Our terms say 18 or older, so Apple's rating must say 18+: fill sets it, and nothing is sent without it.
 f = Fake(first="REJECTED"); f.items.append(APP_ITEM); assert go(f, "fill") == [] and f.age["ageRatingOverrideV2"] == "EIGHTEEN_PLUS"
 for low in ("NONE", "SIXTEEN_PLUS", None):

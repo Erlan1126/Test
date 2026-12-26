@@ -99,6 +99,47 @@ def with_prices(call, listing):
     return {k: v if k == "whenNewPricesAreLive" else swap(v) for k, v in listing.items()}, None
 
 
+def wrong_trial(call, listing):
+    """What is wrong with the free week on Apple's side in the US, or None. The app shows it only when Apple has it, and the store
+    text, the notes and the website promise it, so a missing or ending one would go out unseen (iPhone visit, Dec 25). Only reads."""
+    today = time.strftime("%Y-%m-%d")
+    lasting = lambda o: (o.get("offerMode") == "FREE_TRIAL" and o.get("duration") == listing["yearly"]["trial"] and o.get("numberOfPeriods") == 1
+                         and (o.get("startDate") or "") <= today and not o.get("endDate"))
+    seen = set()
+    try:
+        for x in call("GET", f"/v1/subscriptionGroups/{listing['subscriptionGroupId']}/subscriptions?limit=50")["data"]:
+            yearly = x["attributes"].get("productId") == listing["yearly"]["productId"]
+            if not yearly and x["id"] != listing["subscriptionId"]:
+                continue
+            seen.add(yearly)
+            offers = [o["attributes"] for o in call("GET", f"/v1/subscriptions/{x['id']}/introductoryOffers?filter[territory]=USA&limit=50")["data"]]
+            free = [o for o in offers if o.get("offerMode") == "FREE_TRIAL" and (o.get("endDate") or "9999") >= today]
+            print(f"US free trial on Apple's side, {'yearly' if yearly else 'monthly'}:", free or "none")
+            if not yearly and free:
+                return "the monthly plan has a free trial at Apple, and our texts say it has none"
+            if yearly:
+                if not any(lasting(o) for o in free):
+                    return "the yearly plan has no lasting 1-week free trial at Apple in the US, and our texts promise it"
+                trial_countries(call, x["id"], lasting)
+    except SystemExit:
+        raise
+    except Exception as e:
+        return f"the free trial at Apple could not be read ({type(e).__name__})"
+    return None if seen == {True, False} else "the free trial at Apple could not be read (a plan is not in the list)"
+
+
+def trial_countries(call, sub, lasting):
+    """Prints how many of the countries the yearly plan is sold in have the same free week. Information only: it never stops anything."""
+    try:
+        rows = call("GET", f"/v1/subscriptions/{sub}/introductoryOffers?limit=200&include=territory")["data"]
+        have = {o["relationships"]["territory"]["data"]["id"] for o in rows if lasting(o["attributes"]) and (o["relationships"].get("territory") or {}).get("data")}
+        av = call("GET", f"/v1/subscriptions/{sub}/subscriptionAvailability")["data"]["id"]
+        sold = {t["id"] for t in call("GET", f"/v1/subscriptionAvailabilities/{av}/availableTerritories?limit=200")["data"]}
+        print(f"The same free week in the {len(sold - {'USA'})} other countries it is sold in: {len(have & sold - {'USA'})}. Without it:", ", ".join(sorted(sold - have)) or "none")
+    except Exception as e:
+        print(f"The free week in other countries could not be read ({type(e).__name__})")
+
+
 def plans_to_send(call, listing):
     """The group and the two plans that Apple has not approved yet: {name: ids of its open versions}."""
     group, out = listing["subscriptionGroupId"], {}
@@ -167,6 +208,11 @@ def run(call, listing, mode, bundle, put, sleep=time.sleep, ask_again=None, put_
         missing.append(wrong_price)
         if mode != "check":
             sys.exit("STOPPED, nothing changed: " + wrong_price)
+    no_trial = wrong_trial(call, listing)
+    if no_trial:
+        missing.append(no_trial)
+        if mode != "check":
+            sys.exit("STOPPED, nothing changed: " + no_trial)
 
     if mode == "fill" and redo:
         ver = call("PATCH", f"/v1/appStoreVersions/{redo['id']}", {"data": {"type": "appStoreVersions", "id": redo["id"],
