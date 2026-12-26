@@ -1,7 +1,7 @@
 // Offline support for Skyrise and Rooftop Lantern. Pages load from the network first so updates show up
 // right away, and fall back to the saved copy when there is no connection. Both games' files
 // are saved when the service worker installs, so they work offline after the first visit.
-const CACHE = "games-v133";
+const CACHE = "games-v134";
 const CORE = [
   "./",
   "index.html",
@@ -67,6 +67,8 @@ const CORE = [
   "echo/art/downtown/postman.webp",
   "echo/art/downtown/lantern_D.webp",
   "echo/art/downtown/lantern_L.webp",
+  "echo/art/downtown/oak_D.webp",
+  "echo/art/downtown/oak_L.webp",
   "echo/art/downtown/ring.webp",
   "echo/art/downtown/room_dark.webp",
   "echo/art/downtown/room_lit.webp",
@@ -79,6 +81,12 @@ const CORE = [
   "echo/art/downtown/van.webp",
   "echo/art/downtown/woman.webp",
   "echo/art/downtown/youth.webp",
+  "echo/art/downtown/houses/cinema_D.webp",
+  "echo/art/downtown/houses/cinema_L.webp",
+  "echo/art/downtown/houses/fire_D.webp",
+  "echo/art/downtown/houses/fire_L.webp",
+  "echo/art/downtown/houses/gables_D.webp",
+  "echo/art/downtown/houses/gables_L.webp",
   "echo/art/downtown/houses/h100_175_1_chimney_Hardware_10_D.webp",
   "echo/art/downtown/houses/h100_175_1_chimney_Hardware_10_L.webp",
   "echo/art/downtown/houses/h100_175_3_tank_Records_10_D.webp",
@@ -153,6 +161,16 @@ const CORE = [
   "echo/art/downtown/houses/h95_154_4_flat_Tailor_00_L.webp",
   "echo/art/downtown/houses/home_D.webp",
   "echo/art/downtown/houses/home_L.webp",
+  "echo/art/downtown/houses/hotel_D.webp",
+  "echo/art/downtown/houses/hotel_L.webp",
+  "echo/art/downtown/houses/market_D.webp",
+  "echo/art/downtown/houses/market_L.webp",
+  "echo/art/downtown/houses/square_D.webp",
+  "echo/art/downtown/houses/square_L.webp",
+  "echo/art/downtown/houses/viaduct_D.webp",
+  "echo/art/downtown/houses/viaduct_L.webp",
+  "echo/art/downtown/houses/works_D.webp",
+  "echo/art/downtown/houses/works_L.webp",
   "echo/art/harbour/art.js",
   "echo/art/harbour/boat.webp",
   "echo/art/harbour/boat_warm.webp",
