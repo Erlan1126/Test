@@ -42,7 +42,6 @@ const CORE = [
   "echo/art/milo.bin",
   "echo/art/milo.json",
   "echo/art/downtown/awning.webp",
-  "echo/art/downtown/balloon.webp",
   "echo/art/downtown/boat.webp",
   "echo/art/downtown/cage_back.webp",
   "echo/art/downtown/cage_front.webp",

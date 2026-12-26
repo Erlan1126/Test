@@ -192,12 +192,16 @@ const SW2D = (() => {
     const streetAt = x => { const g = cam.x + (x - ox) / s; for (const S of R.streets) if (S.woke != null && g > S.x0 - 10 && g < S.x1 + 10) return smooth(S.woke / 0.7); return 0; }, warmAt = x => R.streets && home < 1 ? Math.max(streetAt(x), cam.x + (x - ox) / s > R.stageLen + 4 ? home : 0) : smooth((seam + 60 - x) / 120);   // 0 cold, 1 warm, at a place on the screen
 
     // The tall masts: every lantern hangs from the arm of one, and a cable runs from mast to mast. They stand behind the houses.
-    const hangs = a => !(a.tree || a.type === "drift" || a.id >= 5000), mx = 3.6;
-    // A lantern that only burns when she is falling has no mast of its own. It hangs from the cable, small and dark, until it lights.
+    const mx = 3.6;
+    // Some hang from the cable itself: one that drifts rolls along it on a little wheel, one right under a high gold lantern shares that lantern's taller mast,
+    // and one that only burns when she is falling is a small dark bulb there until it lights.
     const onWire = a => a.on === 9999, masts = () => {
-      let last = null; const ink = x => warmAt(x) > 0.5 ? "rgba(48,22,40,.6)" : "rgba(6,18,38,.7)", to = q => { if (last && q[0] > -20 && last[0] < W + 20) L.wire(ctx, last, q, (q[0] - last[0]) * 0.05, ink((q[0] + last[0]) / 2), 1); last = q; };
-      for (const a of R.anchors) { if (!hangs(a)) continue; const p = a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS]; if (onWire(a)) { to([p[0], p[1] - 0.9 * s]); if (p[0] > -20 && p[0] < W + 20) { ctx.strokeStyle = ink(p[0]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p[0], p[1] - 0.9 * s); ctx.lineTo(p[0], p[1]); ctx.stroke(); } continue; }
-        const q = [p[0] + mx * s, p[1] - 3.35 * s], k = a.id % 3; to(q); if (p[0] > -7 * s && p[0] < W + 2 * s) mastAt(ctx, p[0], p[1] - 0.2 * s, s, Y(0), H, R.town ? "" : warmAt(q[0]) > 0.5 ? "warm" : "cold", k); } };
+      let last = null, high = null; const ink = x => warmAt(x) > 0.5 ? "rgba(48,22,40,.6)" : "rgba(6,18,38,.7)", to = q => { if (last && q[0] > -20 && last[0] < W + 20) L.wire(ctx, last, q, (q[0] - last[0]) * 0.05, ink((q[0] + last[0]) / 2), 1); last = q; };
+      const mast = (a, p) => { if (p[0] > -7 * s && p[0] < W + 2 * s) mastAt(ctx, p[0], p[1] - 0.2 * s, s, Y(0), H, R.town ? "" : warmAt(p[0] + mx * s) > 0.5 ? "warm" : "cold", a.id % 3); };
+      R.anchors.forEach((a, i) => { if (a.tree || a.id >= 5000) return; const p = a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS], roll = a.type === "drift"; high = R.anchors[i + 1]; if (!high || high.id !== a.id + 5000) high = null;
+        if (roll || high || onWire(a)) { const up = (onWire(a) ? 0.9 : 1.8) * s; to([p[0], p[1] - up]); if (p[0] > -20 && p[0] < W + 20) { ctx.strokeStyle = ctx.fillStyle = ink(p[0]); ctx.lineWidth = onWire(a) ? 1.2 : 1.6; ctx.beginPath(); ctx.moveTo(p[0], p[1] - up); ctx.lineTo(p[0], p[1]); ctx.stroke(); if (roll) { ctx.beginPath(); ctx.arc(p[0], p[1] - up - 0.12 * s, 0.26 * s, 0, 7); ctx.fill(); } }
+          if (high) { const h = [X(high.x), Y(high.y) - 12 * LS]; to([h[0] + mx * s, p[1] - 2.6 * s]); mast(high, h); } return; }
+        to([p[0] + mx * s, p[1] - 3.35 * s]); mast(a, p); }); };
     // ---------- The street, or the harbour ----------
     const water = !!runnerTheme(R.px).water, gy = Y(R.tide || 0);
     if (R.sea) HARBOUR.draw(ctx, { R, W, H, s, X, Y, cam, t, calm, fdt});
@@ -282,8 +286,6 @@ const SW2D = (() => {
       if (a === R.teth) a.got = true; const want = a.off ? 0 : a.got || a.x < R.px - 3 || home > 0.5 ? 1 : 0; a.lt = (a.lt || 0) + (want - (a.lt || 0)) * ease(want ? 12 : 20);
       const shape = a.type === "gold" ? "gold" : a.type === "drift" ? "drift" : a.type === "crumble" || a.type === "spring" ? "round" : "paper", mk = a.type === "crumble" ? "torn" : a.type === "spring" ? "spring" : "", hot = a === best || a === R.teth;
       if (a.sway) { const p = hang(a); ctx.strokeStyle = warmAt(x) > 0.5 ? "rgba(48,22,40,.8)" : "rgba(6,18,38,.85)"; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(x, y - 11 * LS); ctx.stroke(); }
-      // A lantern that stands free in the sky is carried by a small paper balloon.
-      if (!R.sea && !a.tree && !a.broken && (a.type === "drift" || a.id >= 5000)) { const im = mastPic("balloon", ""); if (im) ctx.drawImage(im, x - 1.6 * s, y - 12 * LS - 4.95 * s, 3.2 * s, 5.2 * s); }
       const wired = onWire(a); a.show = wired ? (a.show || 0) + ((a.off ? 0 : 1) - (a.show || 0)) * ease(14) : 1;
       if (wired && a.show < 0.98) { ctx.globalAlpha = 1 - a.show; ctx.fillStyle = "#3a2740"; ctx.beginPath(); ctx.ellipse(x, y - 8 * LS, 0.24 * s, 0.32 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = "rgba(190,170,200,.5)"; ctx.beginPath(); ctx.ellipse(x - 0.08 * s, y - 10 * LS, 0.05 * s, 0.1 * s, 0.3, 0, 7); ctx.fill(); }
       if (wired && a.show < 0.02) { ctx.globalAlpha = 1; continue; }   // nothing to grab, so nothing that looks like it
