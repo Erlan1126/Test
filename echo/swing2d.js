@@ -60,9 +60,9 @@ const SW2D = (() => {
     if (!next || next.key !== key) next = cityJob(W, d, false);
     next.todo.shift()(next); if (!next.todo.length) { city = next; next = null; } return false;
   }
-  function paintCity(x, C, warm, W, H, camX, camY, x1) {
+  function paintCity(x, C, warm, W, H, camX, camY, x1, far) {   // far: the same rows made in Blender, once they have loaded
     const k = H / L.REF; x.drawImage(C.sky[warm], 0, 0, W, H);
-    for (let i = 0; i < 3; i++) { const c = C.st[warm][i], tw = c.tile * k, dy = (c.topY + (camY - 32) * DU * PARY[i]) * k, h = c.hh * k; let X = -((camX * DU * PARX[i] * k) % tw); if (X > 0) X -= tw; for (; X < x1; X += tw) x.drawImage(c, X, dy, tw + 0.5, h); }
+    for (let i = 0; i < 3; i++) { const c = C.st[warm][i], tw = c.tile * k, dy = (c.topY + (camY - 32) * DU * PARY[i]) * k, h = c.hh * k, im = far && far("far" + i) || c; let X = -((camX * DU * PARX[i] * k) % tw); if (X > 0) X -= tw; for (; X < x1; X += tw) x.drawImage(im, X, dy, tw + 0.5, h); }
   }
   // The soft edge between the two, wider in the sky than at the street.
   let mask = null, veil = null, skyW = 0;
@@ -170,7 +170,7 @@ const SW2D = (() => {
     // ---------- The city: cold ahead, warm where you have been, and warm everywhere once you arrive ----------
     const C = cityFor(W, dist, !!P.blackout), came = smooth((R.px + 4) / 26), home = R.homeAt != null ? smooth((t - R.homeAt - 0.15) / 1.1) : 0;
     const seam = mix(mix(-SOFT, R.streets ? -SOFT : hx - 14, came) , W + SOFT + 20, R.streets ? 0 : home) + (R.town ? 9999 : 0), q = ctx.getTransform().a || 1;
-    if (!R.sea) { const far = cam.x - (R.town ? 12 : 0); if (seam < W + SOFT) paintCity(ctx, C, 0, W, H, far, cam.y, W); else paintCity(ctx, C, 1, W, H, far, cam.y, W); }   // 12: so no far tower stands between the boy and his mother at the end
+    if (!R.sea) { const far = cam.x - (R.town ? 12 : 0); if (seam < W + SOFT) paintCity(ctx, C, 0, W, H, far, cam.y, W); else paintCity(ctx, C, 1, W, H, far, cam.y, W, R.town && window.OURS ? DOWNTOWN.pic : null); }   // 12: so no far tower stands between the boy and his mother at the end
     if (!R.sea && !R.town && R.streets && (R.awake || home > 0)) { const k = 0.7 * (R.awake || 0) / (R.streets.length - 1); skyW += (k - skyW) * ease(1.6); ctx.globalAlpha = mix(skyW, 1, home); paintCity(ctx, C, 1, W, H, cam.x, cam.y, W); ctx.globalAlpha = 1; } else if (!R.awake) skyW = 0;   // the far city warms a little with every street she wakes
     if (!R.sea && seam > -SOFT && seam < W + SOFT) {
       const vw = Math.round(W * q), vh = Math.round(H * q); if (!veil || veil.width !== vw || veil.height !== vh) { veil = document.createElement("canvas"); veil.width = vw; veil.height = vh; }
@@ -327,6 +327,7 @@ const SW2D = (() => {
     const sinceHome = R.homeAt != null ? t - R.homeAt : -1;
     const post = front => { if (R.sea) return HARBOUR.lampRoom(ctx, { R, s, X, Y, t, since: sinceHome }, smooth(sinceHome / 0.16), front); const px = X(R.stageLen + HOME.X + HOME.POST), y0 = Y(HOME.H), y1 = Y(HOME.TOP), on = smooth(sinceHome / 0.16), w = 0.17 * s, metal = on > 0.5 || R.town ? "#3d2238" : "#142c4c", edge = on > 0.5 || R.town ? "#b9744e" : "#3f668e";
       if (on > 0 && !front) { const pop = 1 + 0.5 * Math.max(0, 1 - sinceHome / 0.45); shine(ctx, px, y1 - 1.1 * s, 15 * s * pop, "255,176,96", 0.7 * on); shine(ctx, px, y1 - 1.1 * s, 5 * s * pop, "255,232,184", 0.95 * on); }
+      if (R.town && window.OURS && DOWNTOWN.pic("home_lamp_D") && DOWNTOWN.pic("home_lamp_L")) { for (const [n, k] of [["D", 1], ["L", on]]) if (k > 0) { ctx.globalAlpha = k; ctx.drawImage(DOWNTOWN.pic("home_lamp_" + n), px - 1.2 * s, y1 - 3 * s, 2.4 * s, 10.7 * s); } ctx.globalAlpha = 1; if (on > 0) shine(ctx, px, y1 - 0.8 * s, 3.2 * s, "255,232,184", 0.5 * on); return; }
       ctx.fillStyle = metal; ctx.fillRect(px - w, y1, w * 2, y0 - y1); ctx.fillRect(px - w * 2.6, y0 - 0.9 * s, w * 5.2, 0.9 * s); ctx.fillRect(px - w * 1.8, y0 - 1.5 * s, w * 3.6, 0.6 * s); ctx.fillRect(px - w * 1.7, y1 + 0.35 * s, w * 3.4, 0.16 * s); ctx.fillRect(px - w * 1.9, y1 - 0.02 * s, w * 3.8, 0.22 * s);
       ctx.fillStyle = edge; ctx.fillRect(px - w, y1 + 0.2 * s, w * 0.55, y0 - y1 - 1.7 * s);
       const g = [[-0.5, 0], [0.5, 0], [0.82, -1.7], [-0.82, -1.7]]; ctx.beginPath(); g.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"](px + p[0] * s, y1 + p[1] * s)); ctx.closePath(); ctx.fillStyle = on > 0 ? L.lg(ctx, 0, y1 - 1.7 * s, 0, y1, [[0, "#fff3d2"], [1, "#ffc470"]]) : "#1d3f63"; ctx.globalAlpha = on > 0 ? 0.35 + 0.65 * on : 0.9; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle = metal; ctx.lineWidth = 0.14 * s; ctx.stroke();

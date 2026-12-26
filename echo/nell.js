@@ -84,3 +84,20 @@ const MILO = (() => {
     render(x, px, L || [30, -10, 0, 0.0], turn, o.far ? ["tug", "tail", "fringe"] : o.ride ? ["legF", "shaftF", "footF", "soleF", "armC", "fistC"] : ["tug", "tail", "fringe", "legF", "shaftF", "footF", "soleF"]); return true; }
   return { draw, start, state, ready: on };
 })();
+// Clara, Milo's mother. Her hips stand at 0,0 and the floor is 23 below. e: 0 standing, 1 on her knees; walk: where she is in a step; hold: her arms closed round him.
+const CLARA = (() => {
+  const { mix } = LOOK, { on, start, spline, chain, rigid, render, state } = FIGURE("clara", 34, -1), dn = Math.PI / 2, F = 23;
+  const FRONT = ["armN", "foreN", "palmN"], ALL = ["torso", "collar", "bow", "skirt", "lining", "armN", "foreN", "armF", "foreF", "palmN", "palmF", "legN", "shoeN", "soleN", "legF", "shoeF", "soleF", "face", "eye", "spark", "lash", "brow", "lids", "hair"], REST = ALL.filter(n => !FRONT.includes(n));
+  function draw(x, e, walk, front, hold, t, L) {
+    if (!on()) return false; const m = x.getTransform(), px = Math.hypot(m.a, m.b), w = walk ? Math.sin(walk) : 0, br = Math.sin(t * 1.7) * 0.12, drop = 10.6 * e + Math.abs(w) * 0.35, tl = 0.06 + 0.27 * e, c = Math.cos(tl), n = Math.sin(tl), B = (f, v) => [f * c + v * n, drop + f * n - v * c], bend = 1.1 * e;
+    chain(0, spline([B(0, 0), B(-bend * 0.7, 6), B(-bend * 0.4, 12 + br), B(0.2, 17.5 + br)]), 17.5, -1); const nk = B(0.2, 17.2 + br); rigid(1, nk[0], nk[1], tl * 0.5 + 0.20 * e - dn, -1);
+    const arm = (k, s, h, z) => { const U = 9.4, V = 9.6, dx = h[0] - s[0], dy = h[1] - s[1], d = Math.min(Math.hypot(dx, dy), U + V - 0.3), a = Math.atan2(dy, dx), q = Math.acos((U * U + d * d - V * V) / (2 * U * d)), el = [s[0] + Math.cos(a + q) * U, s[1] + Math.sin(a + q) * U], r = [s[0] + Math.cos(a) * d, s[1] + Math.sin(a) * d], f = Math.atan2(r[1] - el[1], r[0] - el[0]); chain(k, spline([s, [mix(s[0], el[0], 0.6), mix(s[1], el[1], 0.6)], el, [mix(el[0], r[0], 0.4), mix(el[1], r[1], 0.4)], r]), 19, 1, z, z); rigid(k + 1, r[0] + Math.cos(f) * 1.6, r[1] + Math.sin(f) * 1.6, f + (k === 2 ? -0.35 : 0.7) * hold, 1, z); };
+    const sw = w * 1.2 * (1 - e), P = (a, b) => [mix(a[0], b[0], hold), mix(a[1], b[1], hold)]; arm(2, B(-0.2, 14.8), P([14.6 - sw, -12.6 + br], [15.4, 4.4]), -1.6 * hold); arm(4, B(0.6, 14.8), P([13.0 + sw, -20.4 + br], [15.0, -1.6]), 0);
+    for (const [k, s, hx] of [[6, 1, 0.3], [8, -1, -0.5]]) { const st = [hx + 5.6 * w * s, F - 1.7 - (walk ? Math.max(0, Math.cos(walk) * s) * 2.2 : 0)], kn = [mix(mix(hx, st[0], 0.5) + 0.7 + (walk ? 1 : 0), hx + 0.8 * s + 1.8, e), mix(10.6, F - 2.4, e)], an = [mix(st[0], hx - 9.6 + s, e), mix(st[1], F - 2.7, e) - Math.sin(Math.PI * e) * 1.6]; chain(k, spline([[hx, drop + 0.2], kn, an]), 21.6, 1); const a = Math.atan2(an[1] - kn[1], an[0] - kn[0]); rigid(k + 1, an[0], an[1], mix(dn + (walk ? 0.25 * -w * s : 0), a + 1.15, e), 1); }
+    const by = drop, lag = Math.sin(walk - 0.7) * (walk ? 1 : 0), K = (a, b) => a.map((q, i) => [mix(q[0], b[i][0], e), mix(q[1], b[i][1], e)]), sway = Math.sin(t * 1.3) * 0.15;
+    chain(10, spline(K([B(-3.3, 2.8), [-5.0, by + 3], [-5.6 - Math.max(0, lag) + sway, by + 9], [-5.9 - 2 * Math.max(0, lag) + sway, by + 14.6]], [B(-3.3, 2.8), [-5.6, by + 2.4], [-8.0, by + 7.6], [-13.4, F - 1.1]])), 17.4, 1);
+    chain(11, spline(K([B(3.3, 2.8), [4.8, by + 3], [5.5 + w * w * 0.8 + sway, by + 9], [5.8 + 1.8 * Math.abs(w) + sway, by + 14.6]], [B(3.3, 2.8), [5.8, by + 2.2], [7.6, by + 8], [11.4, F - 0.6]])), 17.4, 1);
+    render(x, px, L || [30, -20, 0, 0], 0, front ? REST : FRONT.concat(e > 0.6 ? ["eye", "spark", "lash"] : ["lids"])); return true;
+  }
+  return { draw, start, state };
+})();
