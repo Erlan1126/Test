@@ -390,6 +390,7 @@ function swingHold(down) {
   // Letting go a beat late, on the back-swing, used to fling you backwards at full speed, straight
   // into the dark (playtests: the most common way slower players lost a stage). It now only drifts back.
   if (R.vx < 0 && !R.attract) R.vx *= 0.35;
+  if (R.rough && R.vy > 12 && R.vx < R.vy * 0.5) { const v = Math.min(26, Math.hypot(R.vx, R.vy)); R.vx = v * 0.5; R.vy = v * 0.8; }   // held too long, she would shoot straight up and drop on the same spot: she always goes on forward
   // A spring anchor launches you on release.
   if (was.type === "spring") { R.vy = Math.max(R.vy, 0) + 10.5; R.vx += 3; if (!R.attract) { runBonus("Up you go", 0, R.dist + 2, R.x); sfx.jump(); } }
   // A Perfect: let go moving forward and up, fast.
