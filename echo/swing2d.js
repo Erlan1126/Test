@@ -141,7 +141,7 @@ const SW2D = (() => {
 
   const hist = [];
   let cam = null, sCur = 24, rot = 0, rotV = 0, sweep = 0, runK = 0, bow = 0, bowV = 0, wasHeld = false, air = 0, lifeS = 1, flipA = 0;
-  const me = HERO.make(), ROLL = 0.56; let flipOn = false, wasFlip = false, lift = 0, liftV = 0;
+  const me = HERO.make(), ROLL = 0.56; let flipOn = false, wasFlip = false, lift = 0, liftV = 0, footUp = 0;
 
   function draw(ctx, W, H, P) {
     const R = run, t = R.t, calm = !!(save.settings && save.settings.calm);
@@ -387,7 +387,10 @@ const SW2D = (() => {
     // She moves on springs (hero.js): here we only say what she is doing and how fast the air goes by.
     HERO.step(me, fdt, { ball, up: rk > 0.5, mode: down || rolling && rk < 0.86 ? "roll" : R.roof ? R.cleared ? R.homePose || "stand" : "run" : R.homePose === "pole" ? "pole" : R.teth && !R.over ? "swing" : R.wallRun > 0 ? "run" : "fly", t, vx: R.vx, vy: R.vy, rot, angle: line, caught: !R.teth || !!R.caught, reel: R.hold && R.tethT > 0.12 && R.L > SWING.LMIN + 0.05, calm, still: (R.grabs || 0) % 3 !== 1, near: R.aimOk && R.aim && !R.attract && !R.over && Math.abs(flipA) < 0.01, aim: R.aim ? Math.atan2(X(R.aim.x) - hx, body - Y(R.aim.y)) : 0, flinch: clamp((R.flinchT || 0) / 0.16), tuck: flipOn && !rolling && flipA > 0 && !R.teth ? smooth(clamp(flipA / 0.9)) * (1 - smooth(clamp((flipA - 4.4) / 1.6))) : 0 });
     // Hips go where the body's middle (13 above them) sits a little over the feet.
-    const rr = rot + flip, tall = Math.max(14, (HERO.FOOT + 13) * Math.cos(rr)) * fs, mid = down ? [hx, Y(R.py) - tall] : R.roof || R.homePose === "pole" ? [hx, Y(R.py) - (ball ? HERO.low(rr) : HERO.FOOT + 13) * fs] : [hx, runnerTheme(R.px).water ? body : Math.min(body, Y(0) - tall)], cx = 0, cy = ball ? 0 : -13, hip = [mid[0] - (cx * Math.cos(rr) - cy * Math.sin(rr)) * fs, mid[1] - (cx * Math.sin(rr) + cy * Math.cos(rr)) * fs], _l = (() => { // A bent arm lifts her up the line; when her weight comes, she drops onto it.
+    // On a roof she is placed by her feet, in the air by her middle. So that a jump doesn't pull her down through the roof first, nor a landing pop her up, her feet stay on top of
+    // the roof she is over, and past its edge the difference goes little by little.
+    if (R.town && !down) { const f = Math.max(0, (HERO.FOOT + 13) * fs - 1.1 * s), b = !R.teth && !R.roof && R.blds.find(z => z.thin && !z.top && !z.ground && R.px >= z.x0 - 0.2 && R.px <= z.x1 + 0.2 && R.py >= roofY(z, R.px) - 0.6), k = R.roof ? f : b ? clamp(f - (R.py - roofY(b, R.px)) * s, 0, f) : 0; footUp = Math.max(k, footUp * (1 - ease(9))); } else footUp = 0;
+    const rr = rot + flip, tall = Math.max(14, (HERO.FOOT + 13) * Math.cos(rr)) * fs, mid = down ? [hx, Y(R.py) - tall] : R.roof || R.homePose === "pole" ? [hx, Y(R.py) - (ball ? HERO.low(rr) : HERO.FOOT + 13) * fs] : [hx, runnerTheme(R.px).water ? body : Math.min(body - footUp, Y(0) - tall)], cx = 0, cy = ball ? 0 : -13, hip = [mid[0] - (cx * Math.cos(rr) - cy * Math.sin(rr)) * fs, mid[1] - (cx * Math.sin(rr) + cy * Math.cos(rr)) * fs], _l = (() => { // A bent arm lifts her up the line; when her weight comes, she drops onto it.
       const to = R.teth && R.caught && !calm ? clamp(25.5 - me.p.gl, 0, 9) : 0, n = Math.max(1, Math.ceil(fdt / 0.01)), h = fdt / n; for (let i = 0; i < n; i++) { liftV += ((to - lift) * 520 - liftV * 30) * h; lift += liftV * h; } if (lift && !R.roof) { hip[0] += Math.sin(line) * lift * fs * 0.8; hip[1] -= Math.cos(line) * lift * fs * 0.8; } })(), { neck, hand, lamp } = HERO.place(me, hip[0], hip[1], fs, rr); if (R.sea) HARBOUR.beam(ctx, { R, W, H, s, X, Y, cam }, lamp);
     const blink = !R.cleared && R.inv > 0.3 && Math.floor(R.inv * 9) % 2, show = !R.shatter, chain = R.cleared ? 0 : R.pChain || 0, hotk = clamp((chain - 2) / 5), sunk = R.fell ? clamp((R.py + 2.5) / 2.5) * (R.fell.g > 0.17 ? 0 : 1) : 1, gone = R.fell ? sunk * (1 - clamp(R.fell.t / 0.5) * 0.7) : 1;
     if (show) {
