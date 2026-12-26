@@ -20,14 +20,15 @@ test("App Review account: Pro is open, the AI question comes first, then the Coa
   await expect(page.locator("#screen")).toContainText(/Protein goal, last 4 weeks/);
   await page.locator("#tabs").getByRole("button", { name: /^(ai )?coach$/i }).click();
   await expect(page.locator(".coach-pro")).toHaveCount(0);
-  const before = JSON.stringify(await aiRequests()).length;
-  await page.locator("#cmsg").fill("What should I have for dinner?");
+  // The list holds every test's AI calls, and tests run side by side: look for this one's own words, not for a longer list.
+  const words = `What should I have for dinner? ${randomUUID()}`, sent = async () => JSON.stringify(await aiRequests()).includes(words);
+  await page.locator("#cmsg").fill(words);
   await page.locator("#csend").click();
   await expect(page.locator("#sheet #aiyes")).toBeVisible();
   await expect(page.locator("#sheet")).toContainText("Anthropic");
-  expect(JSON.stringify(await aiRequests()).length, "nothing reaches the AI before the yes").toBe(before);
+  await page.waitForTimeout(1000); expect(await sent(), "nothing reaches the AI before the yes").toBe(false);
   await page.locator("#sheet #aiyes").click();
-  await expect.poll(async () => JSON.stringify(await aiRequests()).length, { timeout: 15_000 }).toBeGreaterThan(before);
+  await expect.poll(sent, { timeout: 15_000 }).toBe(true);
   await expect(page.getByRole("status", { name: /coach is responding/i })).toHaveCount(0, { timeout: 15_000 });
 });
 
