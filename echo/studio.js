@@ -16,7 +16,7 @@ const STUDIO = (() => {
   function draw(t) {
     const W = box.clientWidth, H = box.clientHeight, d = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(W * d), ch = Math.round(H * d); if (!W || !H) return; if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H);
-    const s = Math.min(W * 0.615, H * 0.32) / 360, ox = (W - 360 * s) / 2, oy = H * 0.296, home = typeof SCENES !== "undefined" && SCENES.homeLamp && SCENES.homeLamp() || [W * 0.65, H * 0.64];
+    const s = Math.min(W * 0.615, H * 0.32) / 360, ox = (W - 360 * s) / 2, oy = H * 0.296, home = typeof SIGNHOME !== "undefined" && SIGNHOME.lamp() || [W * 0.87, H * 0.23];
     const gone = out(p(t, LOGO, LOGO + 0.28)), k = calm ? 1 : io(p(t, LOGO, LOGO + FLY));
     // Loading: the lantern's light opens over the city as fast as the game really gets ready.
     if (calm) { x.fillStyle = `rgba(${NIGHT},${1 - ld})`; x.fillRect(0, 0, W, H); }

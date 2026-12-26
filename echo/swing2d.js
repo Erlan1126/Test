@@ -16,6 +16,15 @@ const SW2D = (() => {
   const pic_ = n => { const i = new Image(); i.src = `echo/art/downtown/${n}.webp`; return i; }, BR = { get ring() { const v = pic_("ring"); Object.defineProperty(this, "ring", { value: v }); return v; }, get hook() { const v = pic_("hook"); Object.defineProperty(this, "hook", { value: v }); return v; } };
   const HU = 12.5, RT = 0.62, unit = (x, im, U) => im.complete && im.naturalWidth && x.drawImage(im, -1.2 * U, -0.7 * U, 2.4 * U, 4.2 * U);
   // Drawn hanging from (x0, y0), turned by a. `front` draws only the half that passes in front of the hook.
+  // One tall mast. (x, y): where the hook lets go of the lantern. The pictures are 60 px a metre: the hook at 1 m, the post at 4.6 m. Other cities than Downtown get it in their own ink.
+  const MASTS = {};
+  function mastPic(n, tone) { if (!window.OURS) return null; let im = MASTS[n]; if (!im) { im = MASTS[n] = new Image(); im.src = `echo/art/downtown/${n}.webp`; } if (!im.complete || !im.naturalWidth) return null; if (!tone) return im; const k = n + tone; if (MASTS[k]) return MASTS[k]; const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0); x.globalCompositeOperation = "source-atop"; x.globalAlpha = 0.8; x.fillStyle = tone === "warm" ? INK_WARM : INK_COLD; x.fillRect(0, 0, c.width, c.height); return MASTS[k] = c; }
+  function mastAt(ctx, x, y, s, gy, H, tone) {
+    const top = mastPic("mast_top", tone), seg = mastPic("mast_seg", tone), base = mastPic("mast_base", tone), end = Math.min(gy, H + 4 * s);
+    if (!top || !seg || !base) { ctx.strokeStyle = tone === "cold" ? INK_COLD : INK_WARM; ctx.lineWidth = 0.22 * s; ctx.beginPath(); ctx.moveTo(x + 3.6 * s, end); ctx.lineTo(x + 3.6 * s, y - 2.2 * s); ctx.moveTo(x + 3.6 * s, y - 1.6 * s); ctx.bezierCurveTo(x + 2 * s, y - 3.6 * s, x, y - 3 * s, x, y); ctx.stroke(); return; }
+    const x0 = x - s, y0 = y - 5.25 * s, put = (im, h, at) => ctx.drawImage(im, x0, at, 6 * s, h * s + 0.5);   // the ring's lowest point is 5.25 m under the picture's top
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, 6 * s, Math.max(0, end - y0)); ctx.clip(); put(top, 13, y0); for (let q = y0 + 13 * s; q < end - 4 * s; q += 4 * s) put(seg, 4, q); if (gy < H + 4 * s && gy - 4 * s > y0 + 5 * s) { put(base, 4, gy - 4 * s); } ctx.restore();
+  }
   function ringAt(x, x0, y0, du, a, front) { const U = HU * du; x.save(); x.translate(x0, y0); x.rotate(a); x.translate(0, RT * U); if (front) { x.beginPath(); x.rect(0, -U * 0.55, U, U * 1.4); x.clip(); } unit(x, BR.ring, U); x.restore(); }
   let took = -9, wasOn = null, flung = null;
   function cord(x, R, { hand, X, Y, LS, du, t, calm, bow }) {
@@ -138,11 +147,11 @@ const SW2D = (() => {
     // A new run: forget the last run's scarf trail and camera.
     if (draw.lastR !== R) { hist.length = 0; cam = null; draw.lastR = R; draw.lt = null; rot = 0; air = 0; flipA = 0; lifeS = 1; }
     // ---------- Camera: frames you and your next anchor, zooms out a little with speed ----------
-    const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / ((R.attract ? 33 : R.streets ? (R.sea ? (R.sea.waves.some(w => w.x1 > R.px - 4 && w.x0 < R.px + 62) ? 41 : 36) : 41) + (R.cleared ? 0 : Math.max(0, R.py - 32)) + 7 * runK : 36) + (R.homeAt != null ? 0 : Math.min(8, Math.max(0, spd - 17) * 0.45)) + (R.homeAt == null && !R.attract && (R.cleared || R.teth && R.teth.final || R.lastLet && R.lastLet.final) ? 7 : 0) - (R.homeAt != null && !R.sea ? 5 * smooth((t - R.homeAt) / 0.9) + 5 * smooth((t - R.homeAt - 1.25) / 0.95) : 0)) * punch;
+    const spd = R.v || 10, punch = calm ? 1 : 1 + 0.05 * Math.min(1, (R.ringT || 0) / 0.35) + 0.04 * Math.min(1, (R.perfT || 0) / 0.45), sTarget = H / ((R.attract ? 33 : R.streets ? (R.sea ? (R.sea.waves.some(w => w.x1 > R.px - 4 && w.x0 < R.px + 62) ? 41 : 36) : 41) + (R.cleared ? 0 : Math.max(0, R.py - 32)) - runK : 36) + (R.homeAt != null ? 0 : Math.min(8, Math.max(0, spd - 17) * 0.45)) + (R.homeAt == null && !R.attract && (R.cleared || R.teth && R.teth.final || R.lastLet && R.lastLet.final) ? 7 : 0) - (R.homeAt != null && !R.sea ? 5 * smooth((t - R.homeAt) / 0.9) + 5 * smooth((t - R.homeAt - 1.25) / 0.95) : 0)) * punch;
     // Smoothing by time, not by frame, so it feels the same at 30 or 60 frames per second.
     const fdt = Math.min(0.1, Math.max(0, t - (draw.lt ?? t))); draw.lt = t; const ease = k => 1 - Math.exp(-k * fdt);
     if (!cam) sCur = sTarget; sCur += (sTarget - sCur) * ease(punch > 1.01 ? 7 : 2.5); const s = sCur;
-    const ran = R.rough && !R.teth && !R.aimOk && !R.cleared; runK += ((ran ? 1 : 0) - runK) * ease(2.2);
+    const ran = R.rough && !R.teth && !R.aimOk && !R.cleared && !(R.roof && R.roof.ground); runK += ((ran ? 1 : 0) - runK) * ease(2.2);
     const aim = R.teth || R.aim, halfW = W / 2 / s, halfH = H / 2 / s;
     // The figure sits a steady third from the left, a little ahead with speed; up and down follows
     // you, leaning gently toward the anchor you're heading for.
@@ -181,14 +190,18 @@ const SW2D = (() => {
     }
     const streetAt = x => { const g = cam.x + (x - ox) / s; for (const S of R.streets) if (S.woke != null && g > S.x0 - 10 && g < S.x1 + 10) return smooth(S.woke / 0.7); return 0; }, warmAt = x => R.streets && home < 1 ? Math.max(streetAt(x), cam.x + (x - ox) / s > R.stageLen + 4 ? home : 0) : smooth((seam + 60 - x) / 120);   // 0 cold, 1 warm, at a place on the screen
 
+    // The tall masts: every lantern hangs from the arm of one, and a cable runs from mast to mast. They stand behind the houses.
+    const hangs = a => !(a.tree || a.type === "drift" || a.id >= 5000), mx = 3.6;
+    const masts = () => { let last = null; for (const a of R.anchors) { if (!hangs(a)) { continue; } const p = a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS], q = [p[0] + mx * s, p[1] - 3.35 * s]; if (last && q[0] > -20 && last[0] < W + 20) L.wire(ctx, last, q, (q[0] - last[0]) * 0.06, warmAt((q[0] + last[0]) / 2) > 0.5 ? "rgba(48,22,40,.6)" : "rgba(6,18,38,.7)", 1); last = q; if (p[0] > -7 * s && p[0] < W + 2 * s) mastAt(ctx, p[0], p[1] - 0.2 * s, s, Y(0), H, R.town ? "" : warmAt(q[0]) > 0.5 ? "warm" : "cold"); } };
     // ---------- The street, or the harbour ----------
     const water = !!runnerTheme(R.px).water, gy = Y(R.tide || 0);
     if (R.sea) HARBOUR.draw(ctx, { R, W, H, s, X, Y, cam, t, calm, fdt});
-    else if (R.town) DOWNTOWN.draw(ctx, { R, W, H, s, X, Y, cam, t, calm });
+    else if (R.town) DOWNTOWN.draw(ctx, { R, W, H, s, X, Y, cam, t, calm, masts });
     else if (gy < H) { const g = L.lg(ctx, seam - 90, 0, seam + 90, 0, water ? [[0, "#5a3550"], [1, "#14304e"]] : [[0, "#241229"], [1, "#081429"]]); ctx.fillStyle = g; ctx.fillRect(0, gy, W, H - gy + 1);
       if (water) { ctx.lineWidth = 1.2; for (let i = 0; i < 9; i++) { const yy = gy + 7 + i * 9, w = 30 + (i * 37) % 60, xx = ((i * 97 + t * (7 + i)) % (W + w)) - w; ctx.fillStyle = `rgba(${xx < seam ? "255,196,130" : "150,190,215"},${0.26 - i * 0.02})`; ctx.fillRect(xx, yy, w, 1.3); } }
       if (!R.streets) for (let lx = Math.floor((cam.x - halfW) / 16) * 16; lx < cam.x + halfW + 16; lx += 16) { if (swingBldAt(R, lx) || swingBldAt(R, lx - 0.7) || swingBldAt(R, lx + 0.7)) continue; const x = X(lx), w = warmAt(x), top = Y(6.2); ctx.fillStyle = w > 0.5 ? INK_WARM : INK_COLD; ctx.fillRect(x - 1, top, 2, gy - top + 1); L.lantern(ctx, x, top - 4 * LS, LS * 0.8, w); } }
 
+    if (!R.sea && !R.town) masts();
     // ---------- The buildings under you ----------
     let spare = 1;
     // The Long Drop: the houses at the back of each street. Dark, until her lantern passes their windows.
@@ -255,8 +268,7 @@ const SW2D = (() => {
     for (const w of R.winds) { const a = X(w.x0), b = X(w.x1); if (b < 0 || a > W) continue; const sp = w.f > 0 ? 1 : -1; ctx.strokeStyle = "rgba(214,232,242,.3)"; ctx.lineWidth = 1.3; ctx.beginPath(); for (let i = 0; i < 14; i++) { const r = seeded(i * 13 + Math.floor(w.x0)), yy = r() * H, len = 30 + r() * 34, xx = a + (((r() * (b - a) + t * 240 * sp) % (b - a)) + (b - a)) % (b - a); ctx.moveTo(xx, yy); ctx.quadraticCurveTo(xx + len * sp * 0.5, yy - 5, xx + len * sp, yy); } ctx.stroke(); }
 
     // ---------- Wires, and the lanterns that hang on them ----------
-    const hang = a => a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS]; let last = null;
-    if (!R.sea) for (const a of R.anchors) { if (a.tree || a.type === "drift" || a.type === "gold" || a.id >= 5000 || a.broken) continue; const h = hang(a); if (last && h[0] > -30 && last[0] < W + 30 && h[0] > last[0]) { const m = (h[0] + last[0]) / 2; L.wire(ctx, last, h, (h[0] - last[0]) * 0.07 + 3, warmAt(m) > 0.5 ? "rgba(48,22,40,.8)" : "rgba(6,18,38,.85)", 1.1); } last = h; }
+    const hang = a => a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS];
     const best = !R.teth && R.aimOk ? R.aim : null;
     // The first stages point at things; after that only the lantern itself warms up. Someone who keeps failing gets the pointing back.
     const aids = !R.stageInfo || R.stageInfo.daily ? (R.tut || R.free ? 1 : 0) : R.stageInfo.n <= 4 || R.gentle || R.assist || R.extraHeart ? 1 : clamp((8 - R.stageInfo.n) / 4) * 0.8;
@@ -265,6 +277,8 @@ const SW2D = (() => {
       if (a === R.teth) a.got = true; const want = a.off ? 0 : a.got || a.x < R.px - 3 || home > 0.5 ? 1 : 0; a.lt = (a.lt || 0) + (want - (a.lt || 0)) * ease(want ? 12 : 20);
       const shape = a.type === "gold" ? "gold" : a.type === "drift" ? "drift" : a.type === "crumble" || a.type === "spring" ? "round" : "paper", mk = a.type === "crumble" ? "torn" : a.type === "spring" ? "spring" : "", hot = a === best || a === R.teth;
       if (a.sway) { const p = hang(a); ctx.strokeStyle = warmAt(x) > 0.5 ? "rgba(48,22,40,.8)" : "rgba(6,18,38,.85)"; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(x, y - 11 * LS); ctx.stroke(); }
+      // A lantern that stands free in the sky is carried by a small paper balloon.
+      if (!R.sea && !a.tree && !a.broken && (a.type === "drift" || a.id >= 5000)) { const im = mastPic("balloon", ""); if (im) ctx.drawImage(im, x - 1.6 * s, y - 12 * LS - 4.95 * s, 3.2 * s, 5.2 * s); }
       ctx.globalAlpha = a.broken ? 0.45 : a.off ? 0.35 : 1;
       // The one a press will grab warms up a little before you touch it.
       const near = hot && !a.off ? mix(0.62, 0.34, aids) : 0, z = LS * (a.final ? 1.5 : shape === "paper" ? 1.1 : 1.2) * (hot ? 1.06 : 1);
@@ -384,6 +398,8 @@ const SW2D = (() => {
     { const held = !!(R.teth && R.caught); if (held && !wasHeld) bowV += calm ? 0 : 1.1; wasHeld = held; const n = Math.max(1, Math.ceil(fdt / 0.006)), h = fdt / n, to = held && !calm ? clamp(-me.w * 0.004, -0.008, 0.008) : 0; for (let i = 0; i < n; i++) { bowV += ((to - bow) * 900 - bowV * 11) * h; bow += bowV * h; } if (!R.teth) bow = bowV = 0; }
     const ROPE = R.sea ? 2.3 : 1.7;
     if (window.OURS) cord(ctx, R, { hand, X, Y, s, LS, du, t, calm, bow, fdt }); else {
+    if (R.rough && R.hold && !R.teth && !R.roof && !R.over && !R.cleared && !R.attract) {   // her thumb is down and nothing is in reach yet: a thread of light feels ahead, so she knows the press counts
+      const len = (4.5 + (calm ? 0 : 0.8 * Math.sin(t * 9))) * s, ex = hand[0] + len * 0.8, ey = hand[1] - len * 0.6, g = ctx.createLinearGradient(hand[0], hand[1], ex, ey); g.addColorStop(0, "rgba(255,226,160,.95)"); g.addColorStop(1, "rgba(255,226,160,0)"); ctx.strokeStyle = g; ctx.lineCap = "round"; ctx.lineWidth = 0.14 * s; ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); ctx.quadraticCurveTo(hand[0] + len * 0.45, hand[1] - len * (0.12 + (calm ? 0 : 0.1 * Math.sin(t * 13))), ex, ey); ctx.stroke(); }
     if (R.teth && R.over) { /* she has let go: no line hangs in the air without her */ } else if (R.teth) { const u = clamp((R.tethT || 0) / (R.flyT || 0.08)), fo = R.caught ? 1 : 1 - (1 - u) ** 2, ax = mix(hand[0], X(R.teth.x), fo), ay = mix(hand[1], Y(R.teth.y) + 8 * LS, fo), dx = ax - hand[0], dy = ay - hand[1], b = R.caught || calm ? bow : 0.24 * (1 - fo * 0.8), sag = R.caught && !R.brake ? clamp((R.L - Math.hypot(R.px - R.teth.x, R.py - R.teth.y)) / R.L - 0.02, 0, 0.5) * Math.hypot(dx, dy) * 1.1 : 0, reel = R.hold && R.tethT > 0.12 && !R.brake && !R.streets && R.L > SWING.LMIN + 0.05;
       const line = () => { ctx.beginPath(); ctx.moveTo(hand[0], hand[1]); if (R.caught) ctx.quadraticCurveTo(hand[0] + dx * 0.5 - dy * b * 2, hand[1] + dy * 0.5 + dx * b * 2 + sag, ax - (window.OURS ? dx / Math.hypot(dx, dy) * 23 * du : 0), ay + (window.OURS ? 7 * du - dy / Math.hypot(dx, dy) * 23 * du : 0)); else ctx.bezierCurveTo(hand[0] + dx * 0.3 - dy * b * 1.6, hand[1] + dy * 0.3 + dx * b * 1.6, hand[0] + dx * 0.72 + dy * b * 1.2, hand[1] + dy * 0.72 - dx * b * 1.2, ax, ay); };
       ctx.lineCap = "round"; ctx.strokeStyle = "rgba(255,190,110,.28)"; ctx.lineWidth = (reel ? 6 : 4) * du; line(); ctx.stroke(); if (window.OURS) { // a lamplighter's cord: cloth-covered, two threads twisted, a brass hook at its end

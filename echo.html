@@ -62,9 +62,15 @@
   @media (min-width: 700px) { .copy, .bar { left: max(var(--side), calc(50% - 460px)); right: auto; width: 440px; } .bar { left: auto; right: max(14px, calc(50% - 460px)); width: auto; } }
 
   /* Home */
-  .wordmark { position: absolute; left: var(--side); top: calc(max(var(--top), 26px) + 48px); z-index: 1; pointer-events: none; font-size: clamp(44px, 6.8vh, 62px); font-weight: 300; line-height: 0.94; letter-spacing: -0.018em; color: var(--cream); }
-  #heroWho { font-size: 25px; font-weight: 400; line-height: 1.2; color: var(--txt); } #heroLine { margin-top: 5px; font-size: 16.5px; color: var(--mut); }
-  @media (min-width: 700px) { .wordmark { left: max(var(--side), calc(50% - 460px)); } }
+  /* The name is the sign on the roof (echo/home.js). These letters are for screen readers, and for a phone where the pictures can't load. */
+  .wordmark { position: absolute; left: 0; right: 0; top: calc(max(var(--top), 26px) + 48px); z-index: 1; pointer-events: none; text-align: center; font-size: clamp(44px, 6.8vh, 62px); font-weight: 400; line-height: 0.94; color: var(--cream); opacity: 0 !important; } #titleScreen.plain .wordmark { opacity: 1 !important; }
+  #titleScreen .copy { left: 0; right: 0; width: auto; max-width: none; padding: 0 var(--side); bottom: calc(var(--homefoot) + 84px); text-align: center; } #titleScreen { --homefoot: max(calc(6px + var(--bottom)), 3.4vh); }
+  #titleScreen #heroWho { font-weight: 500; color: #fff3de; } #titleScreen #heroLine { color: rgba(255, 232, 202, 0.8); }
+  #titleScreen .primary { width: auto; min-width: 214px; max-width: 100%; min-height: 58px; margin: 14px auto 0; padding: 8px 38px; border-radius: 29px; font-size: 20px; background: linear-gradient(#fff6e2, #ffe2b0); box-shadow: 0 0 34px rgba(255, 200, 122, 0.33), 0 8px 20px rgba(26, 12, 36, 0.4), inset 0 1px 0 #fff; }
+  #titleScreen .bar { left: 0; right: 0; top: auto; width: auto; bottom: var(--homefoot); justify-content: center; gap: 0; }
+  #titleScreen .bar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 112px; height: 62px; margin: 0; padding: 0; font-size: 15px; font-weight: 500; color: #ffeed4; filter: none; } #titleScreen .bar button[hidden] { display: none; } #titleScreen .bar .ic { width: 25px; height: 25px; color: #ffe2b0; }
+  @media (max-height: 600px) { #titleScreen .copy { bottom: calc(var(--homefoot) + 66px); } #titleScreen .bar button { height: 54px; gap: 2px; } #titleScreen .primary { min-height: 52px; margin-top: 10px; } }
+  #heroWho { font-size: 25px; font-weight: 400; line-height: 1.2; color: var(--txt); } #heroLine:empty { display: none; } #heroLine { margin-top: 5px; font-size: 16.5px; color: var(--mut); }
   #titleScreen .copy, #titleScreen .bar, #titleScreen .wordmark { transition: opacity 0.22s; } #titleScreen.launch .copy, #titleScreen.launch .bar, #titleScreen.launch .wordmark { opacity: 0; }
 
   /* In a run: nothing on the city but Pause. The Night shift adds the one number it is about. */
@@ -155,7 +161,7 @@
 <div class="screen on" id="titleScreen">
   <canvas class="fill" id="titleCanvas" aria-hidden="true"></canvas>
   <h1 class="wordmark">Rooftop<br>Lantern</h1>
-  <div class="bar"><button class="link" id="stagesBtn" hidden>City map</button><button class="link" id="castBtn" hidden>Characters</button><button class="icon2" id="settingsBtn" aria-label="Settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h2"/><path d="M10 17h10"/><path d="M16 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4"/><path d="M8 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4"/></svg></button></div>
+  <div class="bar"><button class="link" id="stagesBtn" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg><span>City map</span></button><button class="link" id="castBtn" hidden><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c.6-4.2 3.6-6.2 7.5-6.2s6.9 2 7.5 6.2"/></svg><span>Characters</span></button><button class="icon2" id="settingsBtn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10"/><path d="M18 7h2"/><path d="M4 17h2"/><path d="M10 17h10"/><path d="M16 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4"/><path d="M8 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4"/></svg><span>Settings</span></button></div>
   <div class="copy" id="homeCenter"><p id="heroWho"></p><p id="heroLine"></p><button class="primary" id="playBtn"><span id="playLabel"></span></button></div>
 </div>
 
@@ -296,6 +302,7 @@
 <script src="echo/hero.js"></script>
 <script src="echo/cast.js"></script>
 <script src="echo/scenes.js"></script>
+<script src="echo/home.js"></script>
 <script src="echo/places.js"></script>
 <script src="echo/water.js"></script>
 <script src="echo/art/harbour/art.js"></script>

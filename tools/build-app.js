@@ -66,6 +66,7 @@ for (const f of fs.readdirSync(path.join(root, "echo", "fonts"))) fs.copyFileSyn
 // The people and the street made in Blender load from their own files.
 for (const f of ["art/nell.bin", "art/nell.json", "art/milo.bin", "art/milo.json", "art/clara.bin", "art/clara.json"]) { fs.mkdirSync(path.join(www, "echo", "art"), { recursive: true }); fs.copyFileSync(path.join(root, "echo", f), path.join(www, "echo", f)); }
 fs.cpSync(path.join(root, "echo", "art", "downtown"), path.join(www, "echo", "art", "downtown"), { recursive: true });
+fs.cpSync(path.join(root, "echo", "art", "home"), path.join(www, "echo", "art", "home"), { recursive: true });
 // The music and the sounds.
 fs.cpSync(path.join(root, "echo", "snd"), path.join(www, "echo", "snd"), { recursive: true });
 console.log("www/ ready for npx cap sync");

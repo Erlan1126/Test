@@ -1,7 +1,7 @@
 // Offline support for Skyrise and Rooftop Lantern. Pages load from the network first so updates show up
 // right away, and fall back to the saved copy when there is no connection. Both games' files
 // are saved when the service worker installs, so they work offline after the first visit.
-const CACHE = "games-v136";
+const CACHE = "games-v138";
 const CORE = [
   "./",
   "index.html",
@@ -25,6 +25,10 @@ const CORE = [
   "echo/hero.js",
   "echo/cast.js",
   "echo/scenes.js",
+  "echo/home.js",
+  "echo/art/home/roof.webp",
+  "echo/art/home/sign_off.webp",
+  "echo/art/home/window_lit.webp",
   "echo/places.js",
   "echo/water.js",
   "echo/harbour.js",
@@ -38,6 +42,7 @@ const CORE = [
   "echo/art/milo.bin",
   "echo/art/milo.json",
   "echo/art/downtown/awning.webp",
+  "echo/art/downtown/balloon.webp",
   "echo/art/downtown/boat.webp",
   "echo/art/downtown/cage_back.webp",
   "echo/art/downtown/cage_front.webp",
@@ -63,6 +68,9 @@ const CORE = [
   "echo/art/downtown/lamp_L.webp",
   "echo/art/downtown/lowwall.webp",
   "echo/art/downtown/man.webp",
+  "echo/art/downtown/mast_base.webp",
+  "echo/art/downtown/mast_seg.webp",
+  "echo/art/downtown/mast_top.webp",
   "echo/art/downtown/mitten.webp",
   "echo/art/downtown/postman.webp",
   "echo/art/downtown/lantern_D.webp",
@@ -70,6 +78,8 @@ const CORE = [
   "echo/art/downtown/oak_D.webp",
   "echo/art/downtown/oak_L.webp",
   "echo/art/downtown/ring.webp",
+  "echo/art/downtown/rlamp_D.webp",
+  "echo/art/downtown/rlamp_L.webp",
   "echo/art/downtown/room_dark.webp",
   "echo/art/downtown/room_lit.webp",
   "echo/art/downtown/sheet.webp",

@@ -460,7 +460,7 @@ function titleLoop(now) {
   if (W && H && ["opening", "sheet", "chapIntro", "finale"].every(i => $(i).hidden)) {   // (rests while something covers it)
     const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
-    try { SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N, homes: homesNear(n) }); } catch (e) { diag.report(e, "caught"); }
+    try { const drawn = SIGNHOME.draw(x, W, H, { t: now / 1000, calm: !!save.settings.calm, done: lit >= STAGES_N, wait: typeof STUDIO !== "undefined" && STUDIO.on }); $("titleScreen").classList.toggle("plain", !drawn); if (!drawn) SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N, homes: homesNear(n) }); } catch (e) { diag.report(e, "caught"); }
     // A second in, and then a few times a second, a little of the next stage's city is drawn ahead.
     if (!titleLoop.at) titleLoop.at = now + 1000; else if (now > titleLoop.at) { titleLoop.at = now + 250; try { SW2D.warm(W, n); } catch (e) { diag.report(e, "caught"); } }
   }
