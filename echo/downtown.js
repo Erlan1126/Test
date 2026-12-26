@@ -151,6 +151,7 @@ const DOWNTOWN = (() => {
     const at = (a, b, f) => { x.save(); x.translate(X(a), Y(b)); x.scale(s, s); f(); x.restore(); };
     // Evening haze lies over the far city, so the street stands clear of it.
     if (gy > 0) { x.fillStyle = lg(x, 0, gy - 17 * s, 0, gy, [[0, "rgba(236,150,110,0)"], [1, "rgba(236,150,110,.62)"]]); x.fillRect(0, gy - 17 * s, W, 17 * s); }
+    if (X(R.stageLen + HOME.X) < W * 2.6) { const h = homeOf(R); housePic(h, true); housePic(h, false); }   // ready before it comes into view
     for (const h of T.houses) {
       const x0 = X(h.x0), x1 = X(h.x0 + h.w); if (X(h.x0 + h.w + h.gap) < -PX * s) continue; if (x0 > W + PX * s) { if (x0 < W * 2.6) { housePic(h, true); housePic(h, false); } if (spare && !window.OURS && x0 < W * 2.2) for (const l of [false, true]) if (spare && !kept.has("h" + h.seed + (l ? "L" : "D"))) { houseImg(h, l); spare = 0; } continue; }
       if (h.gap > 1) { const g = h.gap * s; B4(x, x1, Y(1.7), g, gy - Y(1.7), "#8a4a58"); B4(x, x1, Y(1.85), g, 0.22 * s, "#d9967a"); if (window.OURS && has("lowwall")) { x.drawImage(PIC.lowwall, h.seed % 2 ? 576 * (1 - h.gap / 8) : 0, 0, 576 * h.gap / 8, 144, x1, Y(1.95), g, 2 * s); if (h.lit > 0) { x.save(); x.beginPath(); x.rect(x1, Y(1.95), g, 2 * s); x.clip(); x.globalCompositeOperation = "screen"; shine(x, x1 + g / 2, Y(2), 3.4 * s, AMB, 0.55 * smooth(h.lit / 0.8)); x.restore(); } } }
@@ -266,8 +267,9 @@ const DOWNTOWN = (() => {
   if (window.OURS === undefined) { const k = (/[?&]look=(\w+)/.exec(location.search) || [])[1]; window.OURS = k === "2d" ? 0 : k === "all" ? 1 : 3; }
   const PIC = {}, NAMES = ["shirt", "trousers", "sheet", "sock", "cage_back", "cage_front", "mitten", "kite", "boat", "heron_body", "heron_head", "heron_blink", "room_lit", "room_dark", "man", "woman", "van", "street", "lamp_L", "lamp_D", "car_blue", "lowwall", "awning", "hut_open", "hut_door", "far0", "far1", "far2", "home_lamp_L", "home_lamp_D", "lady", "postman", "granny", "youth", "girl", "car_red", "car_cream", "tub"], WHO = ["man", "woman", "postman", "lady", "granny", "youth", "girl"];
   const has = n => { if (!window.OURS) return false; if (!PIC[NAMES[0]]) for (const k of NAMES) { PIC[k] = new Image(); PIC[k].src = `echo/art/downtown/${k}.webp`; } return PIC[n] && PIC[n].complete && PIC[n].naturalWidth > 0; };
+  const homeOf = R => R.town.home || (R.town.home = { x0: R.stageLen + HOME.X, w: HOME.W, h: HOME.H - 0.28, c: 0, roof: "", shop: "Hardware", esc: 0, seed: 7001, home: true, lit: -1 });
   function homeHouse(x, o) {
-    const { R, s, X, Y, t, calm, since, fs } = o, T = R.town, x0 = R.stageLen + HOME.X, lit = smooth((since - 0.32) / 0.45), h = T.home || (T.home = { x0, w: HOME.W, h: HOME.H - 0.28, c: 0, roof: "", shop: "Hardware", esc: 0, seed: 7001, home: true, lit: -1 });
+    const { R, s, X, Y, t, calm, since, fs } = o, T = R.town, x0 = R.stageLen + HOME.X, lit = smooth((since - 0.32) / 0.45), h = homeOf(R);
     if (X(x0) > W0(x)) return; const put = im => x.drawImage(im.c, X(x0) - PX * s, Y(h.h + TOP), im.w / DU * s, im.h / DU * s); const own = !!housePic(h, false); put(houseImg(h, false)); if (lit > 0) { x.globalAlpha = lit; put(houseImg(h, true)); x.globalAlpha = 1; }
     // His room: a bed, a shelf, a lamp over it.
     { const a = X(x0 + 6.9), b = Y(13.8), w = 4.2 * s, q = 5 * s; R.winBox = { y0: b, y1: b + q }; if (lit) shine(x, a + w / 2, b + q / 2, 10 * s, AMB, 0.6 * lit); x.save(); x.translate(a, b); x.scale(s, s); if (!own) B4(x, -0.3, -0.3, 4.8, 5.6, FR); B4(x, 0, 0, 4.2, 5, GLASS); if (!window.OURS) { if (lit) { x.globalAlpha = lit; x.fillStyle = lg(x, 0, 0, 0, 5, [[0, "#ffe0a4"], [1, "#f29a57"]]); x.fillRect(0, 0, 4.2, 5); }
