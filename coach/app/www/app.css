@@ -2681,3 +2681,7 @@ body.adults-only>*:not(#adults){visibility:hidden!important}
 /* sources under a "go gentle" line: smaller than the line itself, each link with a full tap area */
 .gentle-src{display:block;font-family:var(--font);font-size:var(--t-footnote);font-weight:400;line-height:1.4;color:var(--ink-2)}
 .gentle-src a.src{display:inline-block;padding:13px 4px;margin:0 -4px}
+/* In very large text the price kept 21 px while "About $6.67 a month" grew past it. The price that is charged stays the biggest number. */
+html[data-big-type] .sheet .panel:has(.pro-list) .plan-opt span{font-size:max(21px,min(calc(var(--t-subhead)*1.2),11vw))}
+html[data-big-type] .sheet .panel:has(.pro-list) .plan-opt :is(b,span i){font-size:min(var(--t-subhead),8.5vw)}
+html[data-big-type] .sheet .panel:has(.pro-list) .plan-opt :is(small,em){font-size:min(var(--t-footnote),8vw)}

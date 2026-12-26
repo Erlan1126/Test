@@ -144,6 +144,7 @@ test.describe("Forgot password", () => {
     await sheet(page).getByLabel(/^email/i).fill(`nobody-${Date.now()}@example.com`);
     await sheet(page).getByRole("button", { name: /send code/i }).click();
     await expect(sheet(page)).toContainText(/check your email/i); // same answer for an unknown email
+    await expect(sheet(page)).toContainText("Not there? Look in Spam.");
     await sheet(page).getByLabel(/^code/i).fill("123");
     await sheet(page).getByLabel(/new password/i).fill("long enough 1");
     await sheet(page).getByRole("button", { name: /set password and log in/i }).click();

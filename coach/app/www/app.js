@@ -1148,7 +1148,7 @@ function resetPassword(email = "") {
   });
 }
 function resetCode(email) {
-  const panel = openSheet(`<h1>Check your email</h1><p class="lede">If ${esc(email)} has a ${BRAND} account, we sent a 6-digit code. It works for 30 minutes.</p>
+  const panel = openSheet(`<h1>Check your email</h1><p class="lede">If ${esc(email)} has a ${BRAND} account, we sent a 6-digit code. It works for 30 minutes. Not there? Look in Spam.</p>
     <form id="rc" novalidate><label for="r-code">Code</label><input id="r-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" required>
     <label for="r-pass">New password</label><input id="r-pass" type="password" autocomplete="new-password" minlength="8" required aria-describedby="r-help"><p class="small muted" id="r-help">At least 8 characters.</p>
     <p class="err" id="r-err" role="alert"></p><button class="big" id="r-go">Set password and log in</button>
