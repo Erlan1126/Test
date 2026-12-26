@@ -87,8 +87,8 @@ for i in range(4): y=np.pad(flame(.6),(0,4800)); put(y,glass(1650+130*i,.6),.05,
 # the street lamp at home: a hand on the iron post, then the big flame
 y=np.zeros(int(2.4*SR)); put(y,modal([212,418,655,1010,1490,2230],[.5,.4,.28,.2,.12,.07],[1,.8,.6,.45,.25,.12],1.6),0,.6); put(y,bp(nrm(slide[1]),200,2500),.05,.35); put(y,flame(1.5,1),.20,1.0); put(y,glass(1240,1.4),.27,.16); save('lamp',verb(y,.3,tail=1.2),-6)
 # two knuckles on lantern glass
-for i,f in enumerate((1180,1325)):
-    y=glass(f,.75); put(y,bp(noise(900),150,900)*env(900,.0006,.006),0,.8); save(f'tap{i}',verb(y,.22,tail=.7),-7)
+for i,f in enumerate((1,1.12)):   # mostly knock, only a trace of glass, so it never reads as a beep
+    y=np.zeros(int(.3*SR)); put(y,bp(noise(2200),180,1500)*env(2200,.0006,.009),0,1); put(y,modal([v*f for v in(236,415,690,1130,1790,2570,3480)],[.022,.018,.014,.012,.010,.008,.006],[1,.9,.7,.5,.4,.3,.2],.12),0,.55); save(f'tap{i}',verb(y,.2,tail=.6),-7)
 # boots on roof tiles, and one hard landing
 def boot(i):   # gravel recordings (CC0), their grit turned down, over a heel on clay tile
     g=bp(nrm(load(C+f'footsteps/gravel/{i}.ogg',.9+.02*i)),120,2600); g=g[max(0,int(np.argmax(abs(g)>.25*abs(g).max()))-60):][:int(.16*SR)]; g=g*env(len(g),.001,.045); y=np.zeros(int(.2*SR)); put(y,g,0,.55)
@@ -102,7 +102,7 @@ y=np.zeros(int(.9*SR)); put(y,bp(nrm(load(C+'door.ogg',.85)),60,3800),0); put(y,
 save('mitten',verb(rub(.34,120,1500,14),.1,tail=.3),-10)
 save('kite',verb(np.concatenate([paper(.34,60),paper(.22,30)*.6]),.12,tail=.3),-11)
 save('boat',verb(bp(paper(.3,34),200,4500),.12,tail=.3),-11)
-y=modal([640,1530,2600],[.03,.02,.012],[1,.5,.2],.15); save('ui',verb(bp(y,200,4000),.08,tail=.2),-10)
+y=np.zeros(int(.12*SR)); put(y,bp(noise(1500),220,1900)*env(1500,.0008,.006),0,1); put(y,modal([190,335,610],[.014,.010,.007],[1,.7,.4],.08),0,.5); save('ui',verb(y,.08,tail=.2),-10)
 # the street far below: slow traffic, people talking, someone walking home. 58 s before it repeats
 n=60*SR; b=np.zeros((n,2)); roll=np.stack([bp(pink(n),45,240)+.35*bp(pink(n),240,800) for _ in(0,1)],1)*slow(n,.15,.5,1)[:,None]; b+=roll/roll.std()*.5
 for t0,dur,dr in((3,9,1),(14,11,-1),(24,8,1),(33,12,1),(44,9,-1),(51,8,-1)):   # one car at a time goes by, tyres then engine
