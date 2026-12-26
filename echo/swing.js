@@ -71,7 +71,7 @@ const SWING_STORY = [
 const perfectWindow = R => { const h = R && R.stageInfo ? R.stageInfo.hard : 0; return [27 + h * 4, 47 - h * 3, 10 + h * 4]; };   // a narrow moment, so it means something: about one release in four for a new player
 const SWING = { G: 28, REACH: 24, MAXV: 36, CRUISE: 30, PULL: 6, HAUL: 0.6, LMIN: 5.5, ROPE: 13,
   // Timing pays. Speed above her pace fades; a Perfect raises the pace a step, a bad release takes two away.
-  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, FALLS: 3, AGAIN: 0.6, EDGE: 3, EDGE_RUN: 7, PERFECT: 5, GOOD: 1.5, BAD: 0.72, KEEP: 0.5, STREET: 0.6, DARK: 7.5 };
+  PACE: 19, STEP: 2.4, STEPS: 5, FADE: 0.9, FALLS: 2, AGAIN: 0.6, EDGE: 3, EDGE_RUN: 7, PERFECT: 5, GOOD: 1.5, BAD: 0.72, KEEP: 0.5, STREET: 0.6, DARK: 7.5 };
 
 function runnerStart(R) {
   Object.assign(R, {
@@ -279,7 +279,10 @@ function swingGen(R, toX) {
     R.blds.push(b); R.genX = b.x1;
   }
 }
-const swingBldAt = (R, x) => R.blds.find(b => x >= b.x0 && x <= b.x1);
+// How high a roof is at x (a gable, a dome or a stepped front has its own outline).
+const roofY = (b, x) => b.at ? b.at(x) : b.h;
+// What stands at x. With a height y, where roofs lie one above the other (an awning under a roof), it is the highest one below her.
+const swingBldAt = (R, x, y) => { let best = null, first = null; for (const b of R.blds) if (x >= b.x0 && x <= b.x1) { if (!b.thin) return b; first = first || b; if (y != null && roofY(b, x) <= y + 0.25 && (!best || roofY(b, x) > roofY(best, x))) best = b; } return best || first; };
 
 // ---------- Holding and letting go ----------
 // ---------- Aiming: one target at a time, shown on screen, and holding grabs exactly that ----------
@@ -292,7 +295,7 @@ function swingAim(R) {
   const reach = swingReach(R), ok = []; let best = null, near = null;
   for (const a of R.anchors) {
     if (a.broken || a.off || a === R.teth || a === R.lastLet || a.x < R.px - (a.final ? 12 : R.streets ? DIVE.PAST : 1)) continue;   // the last lantern is hard to miss: it can be caught from further away, and just after passing it
-    if (!near || a.x < near.x) near = a;
+    if ((!near || a.x < near.x) && !(R.rough && a.x > R.px + 60)) near = a;
     const d = Math.hypot(a.x - R.px, a.y - R.py);
     if (d <= reach + (a.final ? 12 : a.hall ? DIVE.FAR : 0) && d >= 1.5 && a.y > R.py + (R.streets ? -DIVE.OVER : 1)) { ok.push(a); if (!best || a.x < best.x) best = a; }
   }
@@ -348,9 +351,9 @@ function homeStep(R) {
     R.homeAt = h.t0 + h.tf; R.landedHome = true; if (!R.attract) { sfx.lamp(h.turns); buzz([18, 40, 10, 40, 10]); }
     R.fireworks.push({ t: -0.5, seed: Math.random() }, { t: -0.9, seed: Math.random() }); R.bursts.push({ x: h.tx, y: h.ty + 1, t: 0, c: 0xffd25a, big: true }); swingFx(R, "perfect", h.tx, h.ty + 0.4); R.kick = 0.4; R.slowT = 0;
   }
-  // Round the post: fast at first, slower as she comes down, one hand on it all the way (homeWide: how much of her faces you, + right, - left).
-  const D = 0.62 + 0.3 * h.turns, k = Math.min(1, a / D), turn = h.turns * Math.PI * 2 * (1 - (1 - k) * (1 - k)), c = Math.cos(turn), w = Math.max(-1, Math.min(1, c * 6)) * (0.62 + 0.38 * Math.abs(c)), off = Math.max(0, Math.min(1, (a - D - 0.12) / 0.45));
-  R.homeTurn = turn; R.homeWide = w; R.px = h.tx + HOME.R * (1 - w) - 1.1 * off * off * (3 - 2 * off); R.py = h.ty + (HOME.H - h.ty) * k * k * (3 - 2 * k); R.vx = Math.max(8, h.vx + h.ax * h.tf) * (1 - k); R.vy = 0;
+  // One hand on the post: her speed carries her legs on past it and up, they swing back, and she slides down (homeLean: how far her body tips, in radians).
+  const D = 1.2, k = Math.max(0, Math.min(1, (a - 0.42) / (D - 0.42))), off = Math.max(0, Math.min(1, (a - D - 0.12) / 0.45)), v = Math.max(8, h.vx + h.ax * h.tf);
+  R.homeLean = -Math.min(1.15, v * 0.055) * Math.sin(Math.min(1, a / 0.84) * Math.PI) * Math.exp(-0.7 * a); R.px = h.tx - 1.1 * off * off * (3 - 2 * off); R.py = h.ty + (HOME.H - h.ty) * k * k * (3 - 2 * k); R.vx = v * (1 - Math.min(1, a / D)); R.vy = 0;
   R.roof = k >= 1 ? R.homeRoof || (R.homeRoof = { x0: b0, x1: b0 + HOME.W, h: HOME.H, home: true }) : null; R.homePose = a > D + 0.75 ? "wave" : a > D + 0.12 ? "stand" : "pole";
   if (k >= 1 && !R.homeDown) { R.homeDown = true; R.dust = { x: R.px, y: HOME.H, t: 0, k: 0.5 }; if (!R.attract) sfx.touch(0.3); }
 }
@@ -369,7 +372,10 @@ function swingHold(down) {
     R.hold = true; R.tutHeld = true;
     if (!R.teth && !swingAttach(R)) {
       // On a rooftop with nothing in reach: jump. Keep holding and you grab the bright lantern as soon as it's in reach.
-      if (R.roof) { const hop = R.streets; R.roof = null; R.py += 0.1; R.vy = hop ? DIVE.HOP : 16; R.vx = Math.max(R.vx, 12); R.dust = { x: R.px, y: R.py, t: 0, k: 0.8 }; R.jumpT = 0.3; if (!R.attract) { sfx.jump(); buzz(6); } }
+      // A tap just after she ran off the edge still counts, and so does one just before she lands (it waits for her feet).
+      const low = R.rough && !R.roof && R.vy < 0 && swingBldAt(R, R.px + R.vx * 0.15, R.py), late = R.rough && !R.roof && R.ranOff != null && R.t - R.ranOff < 0.14;
+      if (low && !late && R.py - roofY(low, R.px + R.vx * 0.15) < 2.4) R.jumpBuf = R.t;
+      else if (R.roof || late) { const hop = R.streets; R.ranOff = null; R.roof = null; R.py += 0.1; R.vy = hop ? DIVE.HOP : 16; R.vx = Math.max(R.vx, 12); R.dust = { x: R.px, y: R.py, t: 0, k: 0.8 }; R.jumpT = 0.3; if (!R.attract) { sfx.jump(); buzz(6); } }
       // In the air with nothing in reach: an air dash, forward and up (one per grab). Keep holding to grab.
       else if (R.dashes > 0) { R.dashes--; R.dashT = 0.35; R.vy = Math.max(R.vy, 13); R.vx = Math.min(SWING.MAXV, Math.max(R.vx, 10) + 3); R.spinV = 0; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: null }); if (!R.attract) { sfx.whoosh(18); buzz(6); if (!R.dashTip && !R.tut && tipOnce("dash")) { R.dashTip = true; runMsg("One more push", "Tap in the air when nothing is in reach", 1.6); } } }
       else R.grabBuf = 0.25;
@@ -444,10 +450,10 @@ function swingDash() {
 // Keep the old swipe entry point harmless.
 
 const WIRE_WHY = "The live wire caught you";
-// Falling below the rooftops ends the try, from stage 3 on. Not while learning, in calm mode, in Free swing or the menu's
+// The street: on the first stage every touch costs a heart and throws her back up to the lanterns; after that a fall ends the try. Not while learning, in calm mode, in Free swing or the menu's
 // demo; the boss rush, one set of hearts for many stages, takes a heart instead.
 const STREET_WHY = "You reached the street", HALL_WHY = "You hit the market", WAVE_WHY = "The wave caught you", FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
-const fallEnds = R => !!R.stageInfo && !R.attract && !R.free && !R.gentle && !R.rush && !R.tut && !R.cleared && (R.stageInfo.daily || R.stageInfo.n >= SWING.FALLS);
+const fallEnds = R => !!R.stageInfo && !R.attract && !R.free && !R.gentle && !R.rush && !R.tut && !R.cleared && !R.rough && (R.stageInfo.daily || R.stageInfo.n >= SWING.FALLS);
 // How much of the music you have earned on this try, 0 to 1.
 const tuneUp = (R, by) => { R.tune = Math.max(0, Math.min(1, (R.tune || 0) + by)); };
 function swingFall(R, why, wall) {
@@ -534,7 +540,7 @@ function runnerUpdate(dt) {
       // Holding pulls you in. A shorter rope spins faster (angular momentum is kept), so reeling in
       // at the bottom of a swing is how you gain speed. No other forces: just gravity and the rope.
       if (R.brake) { /* the line is still running out */ } else if (R.streets && R.caught && !a.final) {
-        if (R.haul && R.L > R.haul) R.L = Math.max(R.haul, R.L - DIVE.HAUL * h); else   // how fast she was falling decides how much line she gets; caught early, she hauls it in short
+        if (R.haul && R.L > R.haul) R.L = Math.max(R.haul, R.L - (R.town ? DOWNTOWN.HEAVY.HAUL : DIVE.HAUL) * h); else   // how fast she was falling decides how much line she gets; caught early, she hauls it in short
         if (R.px > a.x && R.vx > 0) { const L2 = Math.max(9, R.L - DIVE.UP * h); if (d > L2 - 0.1) { const k = Math.min(1.02, R.L / L2); R.vx *= k; R.vy *= k; } R.L = L2; }
       } else if (R.caught && R.hold && R.tethT > 0.12 && R.L > (R.teth.final ? 20 : SWING.LMIN)) {
         const L2 = Math.max(SWING.LMIN, R.L - Math.min(d < R.L - 0.3 ? 99 : 4.5 + Math.hypot(R.vx, R.vy) * 0.5, SWING.PULL + Math.max(0, R.L - SWING.ROPE) * SWING.HAUL) * h), k = R.L / L2;
@@ -555,8 +561,8 @@ function runnerUpdate(dt) {
       // turns into speed along the arc. It never pulls her back up, so all her height comes from swinging.
       if (!R.caught) { if (!(R.tethT < R.flyT)) {
         const out = Math.max(0, (R.vx * dx + R.vy * dy) / d), deep = R.streets && !a.final; R.caught = true; R.catchT = 0; R.hitV = Math.max(out, 0); R.L = Math.max(4, d);
-        const run = deep ? Math.max(0.6, Math.min(a.y - DIVE.FLOOR, DIVE.BASE + (a.hall ? DIVE.HALLOUT * (1 - 0.6 * (R.assist || 0)) : DIVE.OUT) * Math.max(0, -R.vy)) - d) : Math.max(0.3, Math.min(1.6, out * 0.07));
-        R.haul = a.hall ? Math.max(9, DIVE.BASE + DIVE.HALLOUT * Math.max(0, -R.vy)) : 0;   // over a wave or a market she climbs the line at once
+        const run = deep ? Math.max(0.6, Math.min(a.y - (R.town ? DOWNTOWN.HEAVY.FLOOR : DIVE.FLOOR), DIVE.BASE + (a.hall ? DIVE.HALLOUT * (1 - 0.6 * (R.assist || 0)) : R.town ? DOWNTOWN.HEAVY.OUT : DIVE.OUT) * Math.max(0, -R.vy)) - d) : Math.max(0.3, Math.min(1.6, out * 0.07));
+        R.haul = a.hall ? Math.max(9, DIVE.BASE + DIVE.HALLOUT * Math.max(0, -R.vy)) : R.town ? (l => d > l + 1 ? l : 0)(Math.min(a.y - DOWNTOWN.HEAVY.FLOOR, DIVE.BASE + DOWNTOWN.HEAVY.OUT * Math.max(0, -R.vy))) : 0;   // over a wave or a market she climbs the line at once; over the street only how long she waited says how low she swings, never how far off the lantern was
         R.out = deep ? Math.max(out, 3, -R.vy * DIVE.RUN) : out; R.let = R.L + run; R.brake = R.out > 0.5 ? deep ? Math.max(DIVE.BRAKE, R.out * R.out / (2 * run)) : out * out / (2 * run) : 0; R.keep = deep ? DIVE.KEEP : SWING.KEEP; } }
       else if (R.brake) {
         const ux = dx / d, uy = dy / d, rv = R.vx * ux + R.vy * uy, T = R.vx * -uy + R.vy * ux < 0 ? -1 : 1; R.catchT += h; R.L = Math.min(R.L, d); R.out = Math.min(R.out, Math.sqrt(2 * R.brake * Math.max(0, R.let - R.L))); R.L += R.out * h;
@@ -569,29 +575,38 @@ function runnerUpdate(dt) {
     { const top = SWING.PACE + SWING.STEP * (R.pace || 0), v = Math.hypot(R.vx, R.vy); if (v > top && !(R.od > 0) && !R.attract) { const k = 1 - Math.min(0.5, SWING.FADE * h * (v - top) / v); R.vx *= k; R.vy *= k; } }
     const sp = Math.hypot(R.vx, R.vy); if (sp > SWING.MAXV) { R.vx *= SWING.MAXV / sp; R.vy *= SWING.MAXV / sp; }
     // Rooftops and walls.
-    let b = swingBldAt(R, R.px); if (b && b.thin && R.roof !== b && (oy < b.h - 0.25 || R.vy > 0)) b = null;   // a roof or an awning in front of the houses: she only lands on it from above
-    if (R.roof && (R.px > R.roof.x1 || R.px < R.roof.x0)) R.roof = null;
+    let b = R.roof && R.roof.thin && R.px <= R.roof.x1 ? R.roof : swingBldAt(R, R.px, oy); const top = b ? roofY(b, R.px) : 0;
+    // One rule for every roof on the street: let go above it and she lands on it. With a line in her hand she swings past in front of it.
+    if (b && b.thin && R.roof !== b && (R.teth || oy < top - 0.25 || R.vy > 0)) b = null;
+    if (R.rough && R.roof && R.px > R.roof.x1) {   // the next roof is about as high: she runs straight on, over the low wall between them
+      const e = R.roof, q = R.blds.find(z => z.thin && z !== e && z.x0 >= e.x1 - 0.1 && z.x0 < e.x1 + 0.6 && Math.abs(roofY(z, z.x0) - R.py) < 1.7); if (q) { R.roof = b = q; } }
+    if (R.roof && R.town && !R.roof.pad && R.px > R.roof.x1 - (R.rough ? 0.2 * R.vx : 1.4) && R.vx > 3) {   // the next roof stands against this one and is higher: she hops up onto it
+      const e = R.roof, q = R.blds.find(z => z.thin && !z.pad && z.x0 > e.x0 && z.x0 < e.x1 + 0.6 && z.x1 > e.x1 + 1), up = q ? roofY(q, q.x0 + 0.8) - R.py : 0;
+      if (up > (R.rough ? 1.7 : 0.3) && up < 9) { R.roof = null; R.py += 0.1; R.vy = Math.sqrt(2 * SWING.G * DOWNTOWN.HEAVY.G * (up + 0.9)); if (!R.rough) R.vx = Math.max(5, Math.min(R.vx, 9)); R.jumpT = 0.3; b = null; if (!R.attract) sfx.jump(); } }
+    if (R.roof && (R.px > R.roof.x1 || R.px < R.roof.x0)) { R.roof = null; R.ranOff = R.t; }
+    if (R.rough && !R.roof && !R.teth && R.vy < 0 && R.vx > 0) {   // just short of the next roof: she gets a foot on the edge and is up
+      const q = R.blds.find(z => z.thin && z.x0 >= ox && z.x0 < R.px + 0.5), up = q ? roofY(q, q.x0 + 0.3) - R.py : 0; if (up > 0 && up < 2.6) { R.py += 0.1; R.vy = Math.sqrt(2 * SWING.G * DOWNTOWN.HEAVY.G * (up + 0.5)); R.jumpT = 0.3; if (!R.attract) { sfx.touch(0.5); buzz(8); } } }
     if (b && b.hall && R.py < b.h && fallEnds(R)) { R.py = Math.max(R.py, b.h - 1); swingFall(R, b.wave ? WAVE_WHY : HALL_WHY); R.fell.floor = R.py; return; }   // a market hall: that is the end of the try
-    if (b && R.py < b.h) {
-      if (oy >= b.h - 0.25 || R.roof === b) {
-        if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: b.h, t: 0, k: Math.min(1, -R.vy / 20) };
+    if (b && !(R.rough && R.roof === b) && (R.py < top || b.at && R.roof === b)) {
+      if (oy >= top - 0.25 || R.roof === b) {
+        if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: top, t: 0, k: Math.min(1, -R.vy / 20) };
         if (!R.roof && !R.attract && !R.roofTip && !R.tut && tipOnce("roof")) { R.roofTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 1.6); }
         if (!R.roof && R.vy < -3) { const f = Math.min(1, -R.vy / 26); if (R.vy < -14) R.kick = 0.25 + 0.3 * f; if (!R.attract) { sfx.touch(f); if (f > 0.3) buzz(Math.round(6 + 16 * f)); } }
-        if (!R.roof && R.vy < -13 && R.vx > 10 && !b.pad && !b.tree && b.x1 - R.px > R.vx * 0.5) { R.rollT = 0.56; R.rollNew = true; }   // a hard landing with room ahead: she rolls out of it (a picture only: her speed is the same)
-        if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, b.h + 0.2);
-        R.py = b.h; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; if (!R.streets) R.dashes = 1;
+        if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, top + 0.2);
+        R.py = top; if (R.vy < 0) R.vy = 0; R.roof = b; R.teth = null; R.spinV = 0; if (!R.streets || R.rough) R.dashes = 1; if (R.town && R.ranAt !== R.grabs) { R.ranAt = R.grabs; R.idle = 0; }   // she lands running, and has a moment to go on
+        if (R.jumpBuf != null) { const go2 = R.t - R.jumpBuf < 0.25 && !b.pad; R.jumpBuf = null; if (go2) { R.roof = null; R.py += 0.1; R.vy = DIVE.HOP; R.jumpT = 0.3; if (!R.attract) sfx.jump(); } }
         if (b.pad) { R.roof = null; R.vy = 24; R.vx = Math.max(R.vx, 14 * go); R.padT = 0.5; b.padHit = R.t; R.bursts.push({ x: R.px, y: b.h, t: 0, c: 0xff5ad2, big: true }); if (!R.attract) { sfx.jump(); buzz(12); if (!R.padMsg) { R.padMsg = true; runBonus("Boing! Neon pad", 0, R.dist + 2, R.x); } } }
       } else if (ox < b.x0) {
         // Wall run: up the wall and over the top.
         // (The long roof of a roof run is the only way on there, so she runs all the way up to it.)
-        // From stage 3 that only works close to the edge: lower than that she has fallen between the buildings.
+        // That only works close to the edge: lower than that she has fallen between the buildings.
         if (fallEnds(R) && (!R.teth || R.streets) && b.h - R.py > (b.run ? SWING.EDGE_RUN : SWING.EDGE) + (R.assist || 0) * 10) { R.px = b.x0 - 0.5; swingFall(R, WALL_WHY, b.x0); return; }
         R.px = b.x0 - 0.35; R.vx = Math.max(3 * go, R.vx * 0.3); R.vy = Math.max(R.vy, b.run ? 20 : 15); if (b.run) { R.vx = 9; R.wallRun = 0.1; R.idle = 0; } R.teth = null; R.shake = 0.25; R.wallT = 0.4;
         if (!R.attract && !R.wallMsg && tipOnce("wall")) { R.wallMsg = true;  }
       }
       else { R.py = b.h; R.vy = Math.max(R.vy, 0); R.roof = b; }
     }
-    if (R.roof) { R.py = R.roof.h; R.vx = Math.max(R.vx * (1 - ((R.roof.run ? 0.06 : 0.15) + 2.6 * (1 - go)) * h), (R.roof.run ? 15 : 9) * go); }
+    if (R.roof) { const up = roofY(R.roof, R.px) - R.py; R.py += R.rough ? Math.max(-9 * h, Math.min(9 * h, up)) : up; if (R.rough) R.vy = 0; R.vx = Math.max(R.vx * (1 - ((R.roof.run ? 0.06 : 0.15) + 2.6 * (1 - go)) * h), (R.roof.run ? 15 : 9) * go); }
     // The street.
     if (R.py < (R.tide || 0) + 0.4 && fallEnds(R)) { swingFall(R, runnerTheme(R.px).water ? WET_WHY : R.streets ? STREET_WHY : FELL_WHY); return; }
     if (R.py < (R.tide || 0) + 0.4 && runnerTheme(R.px).water && !R.attract) {
@@ -604,8 +619,8 @@ function runnerUpdate(dt) {
     else if (R.py < 0.4) {
       const slow = !R.attract && !R.free && !R.gentle && R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 4);   // from stage 4 the street costs you your speed
       if (slow) { R.vx *= SWING.STREET; R.pace = Math.max(0, (R.pace || 0) - 2); }
-      R.py = 0.4; R.vy = 21.5; R.vx = Math.max(R.vx, (slow ? 8 : 10) * go); R.teth = null; R.flow = Math.max(0, R.flow - 0.3);
-      if (R.streetT > 0 || (R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 8))) swingHit(R, "Too close to the street"); else if (!R.attract) { if (R.anchors.some(a => !a.broken && a.x > R.px && a.x < R.px + 20)) runMsg("Grab a light before you land again", "", 1.2); sfx.land(); }
+      R.py = 0.4; R.vy = R.streets ? 32 : 21.5; R.vx = Math.max(R.vx, (slow ? 8 : 10) * go); R.teth = null; R.flow = Math.max(0, R.flow - 0.3);
+      if (!R.tut && (R.town || R.streetT > 0 || (R.stageInfo && (R.stageInfo.daily || R.stageInfo.n >= 8)))) swingHit(R, "Too close to the street"); else if (!R.attract) { if (R.anchors.some(a => !a.broken && a.x > R.px && a.x < R.px + 20)) runMsg("Grab a light before you land again", "", 1.2); sfx.land(); }
       R.streetT = 4;
     }
   }
@@ -627,7 +642,7 @@ function runnerUpdate(dt) {
     // Passing your best: the moment you go further than ever on this stage.
     if (!R.passedBest && !R.attract && !R.cpUsed && !R.stageInfo.daily && !R.cleared) { const bp = ((stageSave().pct || {})[R.stage] || 0); if (bp >= 10 && R.px / R.stageLen * 100 > bp) { R.passedBest = true; R.bestFlash = 1; runMsg("Further than ever", "", 1.3, true); sfx.star(1); buzz(15); R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0xff9ac8, big: true }); } }
     // The halfway lantern on long stages: fall after it and you can start again from here.
-    if (!R.cp && !R.attract && !R.rush && !R.stageInfo.daily && R.stageLen >= 800 && R.px > R.stageLen * 0.5 && !R.over) { R.cp = { x: R.stageLen * 0.5, t: R.stageT, sea: R.sea ? { hits: R.sea.boat.hits, lit: R.sea.rocks.map(k => k.lit != null) } : null }; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0x8be9ff, big: true }); runMsg("Halfway", "If you fall now, you can start again from here.", 1.6, true); sfx.clear(); }
+    if (!R.cp && !R.attract && !R.rush && !R.stageInfo.daily && R.stageLen >= 780 && R.px > R.stageLen * 0.5 && !R.over) { R.cp = { x: R.stageLen * 0.5, t: R.stageT, sea: R.sea ? { hits: R.sea.boat.hits, lit: R.sea.rocks.map(k => k.lit != null) } : null }; R.bursts.push({ x: R.px, y: R.py + 1, t: 0, c: 0x8be9ff, big: true }); runMsg("Halfway", "If you fall now, you can start again from here.", 1.6, true); sfx.clear(); }
   }
   R.dist = Math.max(R.dist, Math.max(0, R.px) * RUN.M);
   R.x = 200; R.tilt = 0;

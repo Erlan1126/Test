@@ -8,10 +8,12 @@ const DOWNTOWN = (() => {
   const smooth = k => { k = clamp(k); return k * k * (3 - 2 * k); }, DU = 25.8;
   const IR = "#3a1c36", FR = "#e8bf98", GLASS = "#2f2148";
   // Carrying someone: she falls slower and swings on a longer line.
-  const LINE = 11.9, HEAVY = { G: 0.84 }, LEN = 790, REACHED = 3.2, FIRST = 44, N = 16;
-  const THINGS = [{ k: "mitten", x: 233, y: 11.4, say: "His mitten" }, { k: "kite", x: 350, y: 41, say: "His kite" }, { k: "boat", x: 490, y: 14.2, say: "His paper boat" }];
+  const LINE = 11.9, HEAVY = { G: 0.84, FLOOR: 9.5, OUT: 0.8, HAUL: 10 }, LEN = 790, REACHED = 4, FIRST = 44, N = 16;
+  const THINGS = [{ k: "mitten", x: 233, y: 11.4, say: "His mitten", how: "Down low. Wait a moment, then catch.", next: [429.2, 9.8] }, { k: "kite", x: 350, y: 39.6, say: "His kite", how: "Up high. Catch early.", next: [629, 41] }, { k: "boat", x: 490, y: 14.2, say: "His paper boat", how: "On the roof. Let go and land.", next: [674, 16.4] }];
   // Places that stand in the street once: width, height, colour if the picture is missing.
   const PLACE = { cinema: [18, 13, 0], works: [13, 20, 4], gables: [16, 17, 1], viaduct: [27, 11, 0], square: [25, 9, 1], fire: [15, 11.5, 0], market: [22, 10.5, 3], hotel: [15, 25, 3] };
+  // What can be stood on, for the places with an outline of their own: from, to, height (or its outline, -1 at the left end to 1 at the right). The square has only trees.
+  const dome = (y, up) => u => y + up * Math.sqrt(Math.max(0, 1 - u * u)), TOPS = { cinema: [[0.5, 5, 13.9], [5, 13, 15.4], [13, 17.5, 13.9]], works: [[0.3, 8.8, 20.3], [8.8, 12.8, 16.4]], gables: [[0.1, 5.3, 15.4], [5.3, 11, u => 19.6 - 4.6 * Math.abs(u)], [11, 16, dome(14, 1.8)]], viaduct: [[0, 27, 11.2]], square: [], fire: [[0, 9.9, 11.8], [9.9, 15, 18.6]], market: [[0, 7.3, dome(6.4, 2.3)], [7.3, 14.5, dome(7.4, 2.3)], [14.5, 21.9, dome(6.4, 2.3)]], hotel: [[0, 15, 26.4]] };
   // The street, left to right. A house: width, height, colours, what is on the roof, the shop below, a fire escape, the gap after it. A place: name, gap.
   // Three spots are fixed by the boy's things: the washing line (221.4), the house beside the high roof (333), the roof with the pond (476).
   const STREET = [[9, 18, 0, "hatch", "Laundry", 1, 0], [8, 14.5, 1, "", "Newspapers", 0, 0], [10, 20.6, 0, "tank", "All night diner", 1, 3.5], [9, 16, 3, "loft", "Shoe repair", 0, 0], [8, 13, 1, "garden", "Flowers", 0, 0], [10.5, 19, 2, "chimney", "Records", 1, 1.6], ["gables", 7], [8.5, 15.5, 4, "mast", "Pharmacy", 0, 0], [8, 13, 0, "loft", "Keys cut", 0, 0], [9, 18, 2, "garden", "Books", 1, 3.5],
@@ -22,22 +24,36 @@ const DOWNTOWN = (() => {
     ["hotel", 4.5], [8, 14.5, 1, "", "Newspapers", 0, 0], [10, 17.5, 1, "chimney", "Hardware", 1, 0], [8.5, 15.5, 1, "", "Flowers", 0, 1.6], [10, 20.6, 0, "tank", "All night diner", 1, 0], [8, 14, 3, "hatch", "Barber", 0, 7], ["fire", 0], [9, 16, 3, "loft", "Shoe repair", 0, 0], [9, 18, 0, "hatch", "Laundry", 1, 1.7], [8, 14.5, 4, "hatch", "Clocks", 0, 0], [10, 20.6, 3, "chimney", "Bicycles", 1, 3.5], [9, 18, 2, "garden", "Books", 1, 0], [8, 13, 1, "garden", "Flowers", 0, 0], [9, 21, 0, "tank", "Tailor", 1, 0], [8, 14, 3, "", "Barber", 0, 5.7]];
   // The street lamps have their own places, and trees grow in the wider gaps (a minus turns the tree round).
   const LAMPS = [-1.6, 24.8, 76.2, 114.8, 138, 172.2, 191.8, 225.4, 246, 312.4, 331.6, 370.6, 394, 429.2, 474.2, 521, 544.8, 568.2, 587.6, 610.2, 650.7, 680.3, 721.4, 740, 760.6, 798], TREES = [[45, 1.05], [117.6, -0.8], [292.4, 0.7], [374, -1.05], [458.8, 0.85], [461.4, -0.62], [532.4, -1], [612.6, 0.9], [702.6, 1.1]];
+  // A rough try-out of "run the roofs, jump the small gaps, swing the big ones" (only in a test copy: window.ROUGH). It stands in for window 2 and is built from
+  // the houses there are already. Where the roofs are close she runs and jumps, and no lantern burns; at every wide opening one lights up. `on`: where she must be for it to burn.
+  const ROUGH = {
+    street: [[9, 18, 0, "hatch", "Laundry", 1, 0], [8, 14.5, 1, "", "Newspapers", 0, 0], [10, 20.6, 0, "tank", "All night diner", 1, 0], [8, 13, 1, "garden", "Flowers", 0, 3], ["square", 3], ["cinema", 4], ["square", 0], ["fire", 3], ["viaduct", 0],
+      [8, 14.5, 4, "hatch", "Clocks", 0, 0], [8.5, 15.5, 1, "", "Flowers", 0, 0], [9, 16, 3, "loft", "Shoe repair", 0, 4.5], [10, 17.5, 1, "chimney", "Hardware", 1, 0], [9, 18, 2, "garden", "Books", 1, 0], [10.5, 19, 2, "chimney", "Records", 1, 5], [9, 18, 0, "hatch", "Laundry", 1, 0], [10, 17.5, 3, "tank", "Records", 1, 5.5], [9, 16, 1, "mast", "Barber", 0, 3], ["square", 3],
+      ["market", 4], ["square", 2], ["works", 3], ["square", 2], ["viaduct", 0],
+      [8, 14, 3, "hatch", "Barber", 0, 0], [8.5, 15.5, 4, "mast", "Pharmacy", 0, 0], [9, 16, 3, "loft", "Shoe repair", 0, 4.5], [10, 17.5, 1, "chimney", "Hardware", 1, 0], [9, 18, 0, "hatch", "Laundry", 1, 5], [9, 18, 2, "garden", "Books", 1, 0], [10.5, 19, 4, "tank", "All night diner", 1, 5.5], [9, 16, 1, "mast", "Barber", 0, 0], [8.5, 15, 1, "", "Newspapers", 0, 5], [8, 14.5, 4, "hatch", "Clocks", 0, 3], ["square", 3],
+      ["gables", 4], ["square", 3], [10, 20.6, 3, "chimney", "Bicycles", 1, 3], ["square", 2], [8, 13, 0, "loft", "Keys cut", 0, 5], ["square", 3], [9, 13.6, 4, "garden", "Keys cut", 0, 4]],
+    len: 656, lights: [[44], [90], [252, 206], [298, 224], [344, 224], [512, 468], [562, 486], [612, 486]],
+    trees: [[16, 1], [238, -0.9], [291, 1.05], [334, -0.8], [501, 0.95], [549, -1], [590, 0.8], [630, -0.95]], folk: [{ x: 459, y: 16.28, who: "postman", say: "Hey! What are you doing up here?" }],
+    things: [{ k: "mitten", x: 151.8, y: 20.6, say: "His mitten", how: "Over the small gap. Tap to jump.", next: [427.5, 21.5] }, { k: "kite", x: 323, y: 37, say: "His kite", how: "Up high. Catch early.", next: [588, 37] }, { k: "boat", x: 414, y: 19.6, say: "His paper boat", how: "On the roofs. Keep running.", next: [475, 18] }] };
   const WALL = [["#7a3a48", "#c0664c"], ["#3d3d66", "#8a5768"], ["#5a3450", "#a85a58"], ["#33496a", "#80606e"], ["#84503f", "#cb8157"]];
 
   function gen(R) {
-    if (R.town) return; const T = R.town = { houses: [], things: THINGS.map(o => ({ ...o, got: null })), posts: [], got: 0, taps: 0, tapAt: [], walk: [], cars: [] }, FA = R.stageLen - 16; R.gN = 0; R.roofRuns = [];
+    if (R.town) return; const Q = R.stageInfo.rough ? ROUGH : null, T = R.town = { houses: [], folk: Q ? Q.folk : [], things: (Q ? Q.things : THINGS).map(o => ({ ...o, got: null })), posts: [], got: 0, taps: 0, tapAt: [], walk: [], cars: [] }, FA = R.stageLen - 16; R.gN = 0; R.roofRuns = []; R.rough = !!Q;
     R.streets = [];   // the wide swing of the long street: falling is the move (see DIVE)
-    for (let i = 0; i < N; i++) R.anchors.push({ x: FIRST + (FA - 28 - FIRST) * i / (N - 1), y: 36 + [0.6, -1.2, 1.4, -0.4][i % 4], kind: "lamp", id: ++R.gN, ph: i, type: "", sec: "town" });
+    if (Q) for (const [i, [x, on]] of Q.lights.entries()) R.anchors.push({ x, y: 36 + [0.6, -0.8, 0.8, -0.4][i % 4], kind: "lamp", id: ++R.gN, ph: i, type: "", sec: "town", on, off: on != null });
+    else for (let i = 0; i < N; i++) R.anchors.push({ x: FIRST + (FA - 28 - FIRST) * i / (N - 1), y: 36 + [0.6, -1.2, 1.4, -0.4][i % 4], kind: "lamp", id: ++R.gN, ph: i, type: "", sec: "town" });
     R.anchors.push({ x: FA, y: 46, kind: "lamp", id: ++R.gN, ph: 0, type: "", final: true, sec: "town" }); R.lastA = { x: FA + 46, y: 42, kind: "lamp", id: ++R.gN, ph: 0, type: "" }; R.anchors.push(R.lastA); R.genX = R.stageLen + 400;
     // The street. Three places are fixed by the boy's things: the washing line, the house with the high roof, the roof with the pond.
     // It is laid out by hand, so it never settles into a pattern: groups of one to four houses, places that are there only once, and gaps that differ.
-    let x = -34; for (const e of STREET) { const [w, h, c, roof, shop, esc, gap, more] = typeof e[0] === "string" ? [PLACE[e[0]][0], PLACE[e[0]][1], PLACE[e[0]][2], "", "", 0, e[1], { pic: e[0] }] : e; T.houses.push({ x0: x, w, h, c, roof, shop, esc, seed: T.houses.length * 37 + 11, lit: x < 6 ? 9 : -1, gap, ...more }); x += w + gap; }
-    T.lamps = LAMPS.map(x => ({ x, h: T.houses.reduce((a, b) => Math.abs(b.x0 + b.w / 2 - x) - b.w / 2 < Math.abs(a.x0 + a.w / 2 - x) - a.w / 2 ? b : a) })); T.trees = TREES;
+    let x = -34; for (const e of Q ? Q.street : STREET) { const [w, h, c, roof, shop, esc, gap, more] = typeof e[0] === "string" ? [PLACE[e[0]][0], PLACE[e[0]][1], PLACE[e[0]][2], "", "", 0, e[1], { pic: e[0] }] : e; T.houses.push({ x0: x, w, h, c, roof, shop, esc, seed: T.houses.length * 37 + 11, lit: x < 6 ? 9 : -1, gap, ...more }); x += w + gap; }
+    T.lamps = (Q ? T.houses.filter(h => h.gap >= 2 && h.pic !== "square").map(h => h.x0 + h.w + h.gap / 2) : LAMPS).map(x => ({ x, h: T.houses.reduce((a, b) => Math.abs(b.x0 + b.w / 2 - x) - b.w / 2 < Math.abs(a.x0 + a.w / 2 - x) - a.w / 2 ? b : a) })); T.trees = Q ? Q.trees : TREES;
     if (window.OURS && typeof CLARA !== "undefined") CLARA.start("echo/art/");
     for (const h of T.houses) if (h.x0 < 40) { housePic(h, true); housePic(h, false); }
-    for (const h of T.houses) { if (h.post) T.posts.push({ x: h.x0 + h.post, y: h.h + 0.28, tap: -9 }); if (h.deck) R.blds.push({ x0: h.x0, x1: h.x0 + h.w, h: h.h + 0.28, thin: true, n: 900, litT: 0, seed: 0.3, deck: true }); }
+    for (const h of T.houses) { if (h.post) T.posts.push({ x: h.x0 + h.post, y: h.h + 0.28, tap: -9 }); for (const [a, b, y] of h.pic ? TOPS[h.pic] : [[0, h.w, h.h + 0.28]]) R.blds.push({ x0: h.x0 + a, x1: h.x0 + b, h: typeof y === "number" ? y : y(1), at: typeof y === "number" ? null : X => y((X - h.x0 - a) / (b - a) * 2 - 1), thin: true, run: !!Q, n: 900, litT: 0, seed: 0.3, deck: !!h.deck }); }
     // Awnings that stick out over the pavement: a soft place to come down, and they throw her back up.
-    for (const [k, X] of [62, 131, 244, 388, 540, 620].entries()) { const h = T.houses.find(q => X >= q.x0 + 0.5 && X < q.x0 + q.w - 0.5) || T.houses[0], c = h.x0 + h.w / 2; h.awn = true; R.blds.push({ x0: c - 3.2, x1: c + 3.2, h: 5.6, thin: true, pad: true, n: 910 + k, litT: 0, seed: 0.3 }); } R.padMsg = true;
+    if (!Q) for (const [k, X] of [62, 131, 244, 388, 540, 620].entries()) { const h = T.houses.find(q => X >= q.x0 + 0.5 && X < q.x0 + q.w - 0.5) || T.houses[0], c = h.x0 + h.w / 2; h.awn = true; R.blds.push({ x0: c - 3.2, x1: c + 3.2, h: 5.6, thin: true, pad: true, n: 910 + k, litT: 0, seed: 0.3 }); } R.padMsg = true;
+    // Small lights lead to each of his things, along the way she has to fly.
+    if (Q) { for (const [a, b] of [[-16, 0], [-12, 0], [-8, 0.4], [-4, 1]]) for (const o of [T.things[0], T.things[2]]) R.motes.push({ x: o.x + a, y: o.y - 2 + b, line: -6, v: 1 }); } else for (const [o, way] of [[T.things[0], [[-19, 9.5], [-15, 6.4], [-11, 3.8], [-7, 1.8], [-3.5, 0.6]]], [T.things[1], [[-15, -8.5], [-12, -6], [-9, -3.8], [-6, -2], [-3.2, -0.8]]], [T.things[2], [[-13, 11], [-10.6, 8], [-8.4, 5.4], [-6, 3.2], [-3.4, 1.4]]]]) for (const [a, b] of way) R.motes.push({ x: o.x + a, y: o.y + b, line: -6, v: 1 });
     const r = rnd(77); for (let k = 0; k < 74; k++) T.walk.push({ x: -20 + k * 11 + r() * 6, d: r() < 0.5 ? 1 : -1, v: 0.7 + r() * 0.7, o: { coat: ["#5f9a92", "#8e3440", "#7a4a78", "#3f5f78", "#b5603f", "#d9a24a"][k % 6], long: k % 3 === 1, style: ["short", "long", "bun", "curly"][k % 4], skin: (k * 7) % 4, scarf: k % 4 === 0 ? "#e8a24e" : null, hat: k % 5 === 2 ? "beanie" : k % 7 === 3 ? "cap" : null, hatC: "#2f5a5c" } });
     for (let k = 0; k < 7; k++) T.cars.push({ x: 30 + k * 128 + r() * 50, v: 4 + r() * 2 });
   }
@@ -50,9 +66,14 @@ const DOWNTOWN = (() => {
     const T = R.town; if (T.todo) T.todo = T.todo.filter(([at, f]) => R.t < at || (f(), false));
     for (const h of T.houses) if (h.lit >= 0) h.lit += dt;
     const light = a => { for (const h of T.houses) if (h.lit < 0 && Math.abs(h.x0 + h.w / 2 - a.x) < 13 + h.w / 2) { h.lit = 0; R.lit++; } }; if (R.teth && R.caught) light(R.teth); if (R.homeAt != null) light({ x: R.stageLen + HOME.X });
+    for (const a of R.anchors) if (a.on != null) { const was = a.off; a.off = R.px < a.on; if (was && !a.off && !R.attract && a.on !== R.lastOn) { R.lastOn = a.on; R.bursts.push({ x: a.x, y: a.y, t: 0, c: 0xffd25a, big: true }); sfx.star(0); } }   // at a wide opening the next lantern lights up: swing here
+    for (const f of T.folk) if (f.at == null && R.px > f.x - 19) f.at = R.t;
     if (R.streetT > 3.9 && !(R.t - T.bump < 0.5)) T.bump = R.t;   // that shook him
+    // She only goes forward. So what she misses is not lost: the wind takes it further down the street, once.
+    for (const o of T.things) if (o.got == null && o.next && R.px > o.x + 13 && !R.cleared && !R.over) { o.from = [o.x, o.y]; o.blown = R.t; [o.x, o.y] = o.next; o.next = null; o.told = false; if (!R.attract) { R.msgs.length = 0; runMsg("The wind takes it", "It comes down further on.", 1.8); } }
+    for (const o of T.things) if (!o.told && o.x - R.px < 62) { o.told = true; if (o.got == null && !R.attract && !R.cleared && !R.over) { R.msgs.length = 0; runMsg(o.say + " is ahead", o.how, 2.4); } }
     for (const o of T.things) if (o.got == null && !R.cleared && !R.over && Math.hypot(o.x - R.px, o.y - R.py - 1) < REACHED) {
-      o.got = R.t; o.fx = o.x; o.fy = o.y; T.got++; R.happy = 1; swingFx(R, "light", o.x, o.y); const p = T.posts.reduce((a, b) => Math.abs(b.x - o.x) < Math.abs(a.x - o.x) ? b : a); if (!R.attract) { sfx.star(T.got - 1); buzz(14); runMsg(o.say, "", 1.5, true); } later(T, R, 0.5, () => knock(T, R, p)); }
+      o.got = R.t; o.fx = o.x; o.fy = o.y; T.got++; R.happy = 1; swingFx(R, "light", o.x, o.y); const p = T.posts.reduce((a, b) => !a || Math.abs(b.x - o.x) < Math.abs(a.x - o.x) ? b : a, null); if (!R.attract) { sfx.star(T.got - 1); buzz(14); runMsg(o.say, `${T.got} of 3`, 1.5, true); } if (p) later(T, R, 0.5, () => knock(T, R, p)); }
     if (R.homeAt != null) ending(R, T);
   }
   // Home: she lights the lamp, the door opens, the boy runs to his mother. Then her teacher taps twice, and waits.
@@ -181,8 +202,10 @@ const DOWNTOWN = (() => {
     }
     for (const b of R.blds) if (b.pad) awning(x, b, s, X, Y, t);
     // The washing line with the mitten on it, between two houses.
-    { const a = T.houses.find(h => h.post), m = T.things[0]; if (a) { const l = a.x0 + a.w, p = [X(l), Y(LINE)], q = X(l + a.gap); if (q > -20 && p[0] < W + 20) { x.save(); x.translate(p[0], p[1]); x.scale(s, s); laundry(x, [0, 0], [a.gap, -0.6], 0.35, [["shirt", "#e9dcc8"], ["trousers", "#34507a"], m.got == null ? ["mitten", "#d8473f"] : ["none", "#0000"], ["sheet", "#c8dcd8", 0.8, "#7aa6a4"], ["sock", "#c0664a"]], calm ? 0 : t, "#3a1c36"); x.restore(); } } }
+    { const a = T.houses.find(h => h.post); if (a) { const l = a.x0 + a.w, p = [X(l), Y(LINE)], q = X(l + a.gap); if (q > -20 && p[0] < W + 20) { x.save(); x.translate(p[0], p[1]); x.scale(s, s); laundry(x, [0, 0], [a.gap, -0.6], 0.35, [["shirt", "#e9dcc8"], ["trousers", "#34507a"], ["none", "#0000"], ["sheet", "#c8dcd8", 0.8, "#7aa6a4"], ["sock", "#c0664a"]], calm ? 0 : t, "#3a1c36"); x.restore(); } } }
     for (const o1 of T.things) loose(x, o1, R, s, X, Y, t, calm);
+    for (const f of T.folk) { const q = X(f.x), n = f.who; if (q < -20 * s || q > W + 6 * s) continue; if (has(n)) { const im = PIC[n], w = im.naturalWidth / 16; at(f.x, f.y, () => { x.scale(-1, 1); x.drawImage(im, 4 * w, 0, w, im.naturalHeight, -1.04, -2.738, 2.075, 2.765); }); } else at(f.x, f.y, () => person(x, 0, 0, 2.2, { coat: "#8e3440", pose: "stand", flip: true }));
+      const a = f.at == null ? 0 : Math.min(smooth((t - f.at) / 0.2), 1 - smooth((t - f.at - 2.1) / 0.3)); if (a > 0) { x.save(); x.globalAlpha = a; x.font = LOOK.font(17, 500); x.textAlign = "center"; const w = x.measureText(f.say).width + 28, bx = clamp(q - w / 2, 10, W - w - 10), by = Y(f.y + 9.6); B(x, bx, by - 20, w, 38, 12, "rgba(34,14,44,.92)"); P(x, [[clamp(q - 7, bx + 12, bx + w - 26), by + 17], [q, Y(f.y + 2.9)], [clamp(q + 7, bx + 26, bx + w - 12), by + 17]], "rgba(34,14,44,.92)"); x.fillStyle = "#fff3de"; x.fillText(f.say, bx + w / 2, by + 5); x.restore(); } }
     for (const p of T.posts) teacher(x, p, s, X, Y, t, R.px < p.x ? -1 : 1, calm);
   }
   function lampPost(x, px, Y, s, k) { if (window.OURS && has("lamp_D") && has("lamp_L")) { if (k > 0) { shine(x, px, Y(7.1), 5.4 * s, AMB, 0.75 * k); } const p = im => x.drawImage(im, px - 0.9 * s, Y(8.5), 1.8 * s, 8.6 * s); p(PIC.lamp_D); if (k > 0) { x.globalAlpha = k; p(PIC.lamp_L); x.globalAlpha = 1; shine(x, px, Y(7.05), 1.6 * s, CRM, 0.5 * k); } return; } const y = v => Y(v), m = s; B4(x, px - 0.09 * m, y(6.6), 0.18 * m, 6.6 * m, IR); B(x, px - 0.3 * m, y(0.35), 0.6 * m, 0.4 * m, 0.08 * m, IR); if (k > 0) { shine(x, px, y(7.1), 5.4 * m, AMB, 0.75 * k); shine(x, px, y(0), 4 * m, AMB, 0.3 * k); } B(x, px - 0.38 * m, y(7.6), 0.76 * m, m, 0.16 * m, "#8f7f94"); if (k > 0) { x.globalAlpha = k; B(x, px - 0.38 * m, y(7.6), 0.76 * m, m, 0.16 * m, "#ffeec6"); x.globalAlpha = 1; } P(x, [[px - 0.55 * m, y(7.55)], [px - 0.25 * m, y(7.95)], [px + 0.25 * m, y(7.95)], [px + 0.55 * m, y(7.55)]], IR); }
@@ -190,10 +213,10 @@ const DOWNTOWN = (() => {
   const W0 = x => x.canvas.width;
   function pond(x, h, s, X, Y, t, T, calm) { if (window.OURS && has("tub")) { x.drawImage(PIC.tub, X(h.x0 + 12), Y(h.h + 2.36), 8.8 * s, 2.3 * s); return; } const a = X(h.x0 + 12.4), y = Y(h.h + 0.28), w = 8 * s; B(x, a, y - 0.75 * s, w, 0.75 * s, 0.1 * s, "#5f6f86"); B4(x, a - 0.1 * s, y - 0.86 * s, w + 0.2 * s, 0.16 * s, "#94a4b4"); }
   function loose(x, o, R, s, X, Y, t, calm) {
-    if (o.got != null) { if (!o.at) { const m = x.getTransform(), z = { mitten: 1.15, kite: 1.2, boat: 1.05 }[o.k]; o.at = [m.a * X(o.fx) + m.e, m.d * Y(o.fy) + m.f, z * s * m.a, o.k === "kite" ? 0.35 : 0]; } return; } const px = X(o.x), py = Y(o.y); if (px < -4 * s || px > W0(x)) return; const sw = calm ? 0 : Math.sin(t * 1.7 + o.x), near = 0.8 + (calm ? 0 : 0.2 * Math.sin(t * 3));
-    shine(x, px, py, 3.4 * s, CRM, 0.55 * near);
-    if (o.k === "mitten") return;   // it hangs on the washing line, drawn with it
-    if (o.k === "kite") thing(x, o.k, px, py, 1.2 * s, t, 0.35 + sw * 0.08); else thing(x, o.k, px + sw * 0.4 * s, py - 0.18 * s + Math.sin(t * 2.3) * 0.05 * s, 1.05 * s, t, sw * 0.05);
+    if (o.got != null) { if (!o.at) { const m = x.getTransform(), z = { mitten: 1.9, kite: 1.9, boat: 1.7 }[o.k]; o.at = [m.a * X(o.fx) + m.e, m.d * Y(o.fy) + m.f, z * s * m.a, o.k === "kite" ? 0.35 : 0]; } return; } const fly = o.from ? smooth((t - o.blown) / 1.6) : 1, px = X(fly < 1 ? mix(o.from[0], Math.min(o.x, R.px + 60), fly) : o.x), py = Y(fly < 1 ? mix(o.from[1], o.y, fly) + 12 * Math.sin(fly * Math.PI) : o.y); if (px < -4 * s || px > W0(x)) return; const sw = calm ? 0 : Math.sin(t * 1.7 + o.x), near = 0.8 + (calm ? 0 : 0.2 * Math.sin(t * 3));
+    shine(x, px, py, 5.6 * s, CRM, 0.7 * near); if (!calm) { const u = (t * 0.8 + o.x) % 1; x.strokeStyle = `rgba(255,240,206,${0.75 * (1 - u)})`; x.lineWidth = 0.09 * s; x.beginPath(); x.arc(px, py, (1.4 + 2 * u) * s, 0, 7); x.stroke(); }
+    if (o.k === "mitten") return thing(x, o.k, px, py - 0.5 * s, 1.9 * s, t, sw * 0.12);   // pegged to the washing line
+    if (o.k === "kite") thing(x, o.k, px, py, 1.9 * s, t, 0.35 + sw * 0.08); else thing(x, o.k, px + sw * 0.4 * s, py - 0.18 * s + Math.sin(t * 2.3) * 0.05 * s, 1.7 * s, t, sw * 0.05);
   }
   // Two short flares, a quarter second apart.
   const flare = (t, at) => { const a = t - at; return a < 0 || a > 0.8 ? 0 : Math.max(0, 1 - Math.abs(a - 0.08) / 0.12, 1 - Math.abs(a - 0.36) / 0.16); };
@@ -307,5 +330,5 @@ const DOWNTOWN = (() => {
     const T = R.town, t = R.t, z = [15, 12, 15], me = T.me || [-999, 0], far = Math.hypot(Math.max(X0 - me[0], 0, me[0] - X0 - 116), Math.max(Y0 - 24 - me[1], 0, me[1] - Y0 - 34)), clear = 0.1 + 0.9 * smooth((far - 44) / 60); for (const [i, o] of T.things.entries()) { const a = o.got == null ? 0 : clamp((t - o.got) / 0.4), pop = calm ? 0 : Math.sin(a * Math.PI) * 0.35; x.save(); x.globalAlpha = (0.38 + 0.62 * a) * clear; if (a > 0) shine(x, X0 + 14 + i * 44, Y0, 24, AMB, 0.5 * a * clear); thing(x, o.k, X0 + 14 + i * 44, Y0 - (i ? 0 : 4) + (i > 1 ? 3 : 0), z[i] * (1 + pop), 0, i === 1 ? 0.35 : 0); x.restore(); }
   }
   const carrying = R => !R.town.end || R.t - R.homeAt < R.town.end.off;
-  return { HEAVY, LEN, gen, tick, tap, draw, boy, homeHouse, arrive, answer, carrying, thing, house, pockets, pic: n => has(n) ? PIC[n] : null };
+  return { HEAVY, LEN, ROUGH, gen, tick, tap, draw, boy, homeHouse, arrive, answer, carrying, thing, house, pockets, pic: n => has(n) ? PIC[n] : null };
 })();

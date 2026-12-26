@@ -21,8 +21,8 @@ function stageInfo(n) {
   // from stage 5 to 11 and a little across each district, so its last window is its hardest. Stages 11 to 30 are the
   // tightest, because they are shorter; after that the longer way home does the rest.
   const c01 = q => Math.max(0, Math.min(1, q)), m = daily ? 14 : n, reach = m < 5 ? 1 - hard * 0.15 : 0.92 - (0.27 + 0.07 * c01((30 - m) / 10)) * c01((m - 5) / 6) - 0.02 * c01((m - 20) / 40) - 0.03 * ((m - 1) % 10) / 9;
-  const sea = !daily && n === 22, town = !daily && n === 1, dive = sea || !daily && n === 14;   // the Long Drop: see diveGen
-  return { n, daily, dive, sea, town, len: town ? DOWNTOWN.LEN : len, hard, reach: dive || town ? 1.65 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !sea && !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
+  const sea = !daily && n === 22, rough = !daily && n === 2 && !!window.ROUGH, town = !daily && n === 1 || rough, dive = sea || !daily && n === 14;   // the Long Drop: see diveGen
+  return { n, daily, dive, sea, town, rough, len: rough ? DOWNTOWN.ROUGH.len : town ? DOWNTOWN.LEN : len, hard, reach: dive || town ? 1.65 : reach, leash, pace, boss: !daily && n % 10 === 0, wind: !sea && !daily && n >= 22 && n % 3 === 1, par: len / (17.8 + hard * 1.6), theme: daily ? (k - 1) % 5 : Math.min(4, Math.floor((n - 1) / 10)), tower: !daily && n > 50, seed: daily ? dayNumber() * 7919 + 77 : n * 104729 + 13 };
 }
 function stageSave() {
   const S = save.stages || (save.stages = {});
@@ -32,6 +32,7 @@ function stageSave() {
   // So was level 22, the Harbour.
   // And level 1: carrying the boy home.
   if (!S.town1) { S.town1 = 1; delete S.ghosts[1]; if (S.best[1] && S.best[1].stars) S.best[1].calm = 1; }
+  if (window.ROUGH) S.unlocked = Math.max(2, S.unlocked);   // the rough try-out can be opened at once
   if (!S.sea22) { S.sea22 = 1; delete S.ghosts[22]; if (S.best[22] && S.best[22].stars) S.best[22].calm = 1; }
   return S;
 }
@@ -102,6 +103,7 @@ const DAILY_PEOPLE = [["Felix", "He'd been holding a flashlight for hours."], ["
 const stagePerson = n => n === 0 ? DAILY_PEOPLE[dayNumber() % DAILY_PEOPLE.length] : STAGE_PEOPLE[(n - 1) % STAGE_PEOPLE.length];
 const stageChapter = n => STAGE_CHAPTERS[Math.min(STAGE_CHAPTERS.length - 1, Math.floor((n - 1) / 10))];
 // A name inside a sentence: "You brought light to the twins", not "to The twins".
+if (window.ROUGH) STAGE_PEOPLE[1] = ["A rough try", "Run the roofs, jump the small gaps, swing the big ones."];
 const midName = w => w.replace(/^The /, "the ");
 const stageWaiting = n => { const w = stagePerson(n)[0]; return `${w} ${/^(The twins|The night nurses|The harbour crews|Mo and Ari)$/.test(w) ? "are" : "is"} waiting`; };
 // The weekly outage: one district a week flickers (some anchors go dark for moments) but every light there counts double.
@@ -426,7 +428,7 @@ const STAGE_LEARN = { gold: 4, springs: 5, crumble: 7, rings: 6, wires: 13, powe
 const stageTeaches = (R, k) => !R.stageInfo || R.stageInfo.daily || R.stageInfo.n >= (STAGE_LEARN[k] || 1);
 const STAGE_NEW = {
   1: ["Take the boy home", "He dropped his mitten, his kite and his paper boat on the way."],
-  2: ["Up we go", "The lanterns climb here."],
+  2: window.ROUGH ? ["A rough try", "Swing the wide gaps. Run the roofs. Tap to jump the small gaps."] : ["Up we go", "The lanterns climb here."],
   3: ["Let go on the way up", "When the dots turn gold, you fly furthest."], 4: ["Run the roofs", "Land, run, then jump off the end."],
   5: ["Sprung lanterns", "They throw you upward when you let go."], 6: ["Fly through the hoops", "Each one gives you a push."], 7: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 8: ["The street hurts now", "Stay up. Every touch dims your light."], 9: ["High, then low", "Every lantern changes height."],
   11: ["The lanterns sway here", "Time your grab."], 13: ["Mind the live wires", "They spark between the rooftops."], 15: ["Two things to find", "One draws sparks to you, the other takes a hit."],

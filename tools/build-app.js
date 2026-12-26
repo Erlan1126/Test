@@ -17,7 +17,8 @@ const page = path.join(www, "index.html");
 execFileSync(process.execPath, [path.join(__dirname, "bundle-echo.js"), page], { stdio: "inherit" });
 
 // Runs before the game's own scripts. window.Capacitor is there from the first line in the apps.
-const bridge = `<script>
+// ROUGH=1 puts the rough try-out level in place of window 2. Only for a test copy, never for the game people get.
+const bridge = `<script>${process.env.ROUGH ? "window.ROUGH = 1;" : ""}
 (function () {
   var C = window.Capacitor, P = C && C.Plugins;
   if (!C || !C.isNativePlatform || !C.isNativePlatform()) return;
