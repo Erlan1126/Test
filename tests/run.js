@@ -76,6 +76,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     check("without its sound files the game still plays", alive && err2.length === 0, err2.join(" | "));
     const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8"), left = fs.readdirSync(path.join(ROOT, "echo/snd")).filter(f => !sw.includes(`"echo/snd/${f}"`));
     check("every sound is saved for playing offline", left.length === 0, left.join(" "));
+    { const dir = path.join(ROOT, "echo/art/home"), gone = fs.readdirSync(dir).filter(f => !sw.includes(`"echo/art/home/${f}"`)); check("the sign on the home screen is saved for playing offline, and copied into the app", gone.length === 0 && /"art", "home"/.test(fs.readFileSync(path.join(ROOT, "tools/build-app.js"), "utf8")), gone.join(" ")); }
     await p2.close(); await page.close();
   }
 
@@ -587,6 +588,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       const wide = await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
       check(`no sideways scrolling at ${size.width}×${size.height}`, wide);
       check(`the top bar fits at ${size.width}×${size.height} with big numbers`, await p2.evaluate(() => { save.glow = 123456; save.run = save.run || {}; save.run.xp = 1e6; renderTitle(); const wm = document.querySelector("#titleScreen .wordmark"); return $("settingsBtn").getBoundingClientRect().right <= innerWidth && wm.scrollWidth <= wm.clientWidth + 1; }));
+      check(`the home screen's words and buttons never touch each other or the sign at ${size.width}×${size.height}`, await p2.evaluate(async () => { stageSave().best = { 1: { stars: 1, time: 9 } }; stageSave().unlocked = 2; showTitle(); await new Promise(r => setTimeout(r, 900)); const b = q => document.querySelector(q).getBoundingClientRect(), who = b("#heroWho"), play = b("#playBtn"), row = ["#stagesBtn", "#castBtn", "#settingsBtn"].map(b), sign = SIGNHOME.foot(innerWidth, innerHeight); return who.top > sign && play.top >= who.bottom && row.every(r => r.top >= play.bottom && r.bottom <= innerHeight && r.height >= 44) && row[0].right <= row[1].left + 1 && row[1].right <= row[2].left + 1; }));
       check(`no page errors at ${size.width}×${size.height}`, e2.length === 0, e2[0]);
       await p2.close();
     }
@@ -612,7 +614,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     const p = await open();
     const old = await p.evaluate(async () => {
       const o = {}, wait = ms => new Promise(r => setTimeout(r, ms)), inked = (c, x, y, w, h, low = [235, 225, 200]) => { const t = document.createElement("canvas"); t.width = w; t.height = h; const g = t.getContext("2d"); g.drawImage(c, x, y, w, h, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > low[0] && d[i + 1] > low[1] && d[i + 2] > low[2]) n++; return n; };
-      await wait(400); o.thePictureKeepsDrawing = !!titleRaf; { const coat = () => inked($("titleCanvas"), 180, 480, 70, 100, [205, 185, 160]), her = HERO.draw, seen = coat(); HERO.draw = () => {}; await wait(300); const gone = coat(); HERO.draw = her; o.theFigureSitsOnTheRoof = seen > gone + 400; if (!o.theFigureSitsOnTheRoof) console.log("coat", seen, gone); }   // with her, and with only her glow
+      await wait(400); o.thePictureKeepsDrawing = !!titleRaf; { const coat = () => inked($("titleCanvas"), 262, 130, 80, 85, [205, 185, 160]), her = HERO.draw, seen = coat(); HERO.draw = () => {}; await wait(300); const gone = coat(); HERO.draw = her; o.theFigureSitsOnTheRoof = seen > gone + 400; if (!o.theFigureSitsOnTheRoof) console.log("coat", seen, gone); }   // with her, and with only her glow
       runSave().tutDone = true; save.opening = 1; stageSave().unlocked = 60; startStage(3); await wait(500); { const c = smoothCanvas($("runCanvas"), true); o.theFigureSwings = inked(c, 0, 0, c.width, c.height) > 150; }
       run.routeAll = [{ x: 0, y: 1 }, { x: 5, y: 3 }, { x: 9, y: 2 }]; run.stageTime = 9; run.stageStars = 1; run.cleared = true; showStageCard(true); await wait(500); o.theirWindowIsDrawn = inked($("stScene"), 0, 0, $("stScene").width, $("stScene").height) > 300;
       // A new district opens over the home screen: neither picture may keep repainting the other.
@@ -887,7 +889,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     check("the studio shows first and the menu waits behind it", a.at[0] === true && +a.at[1] < 0.1, JSON.stringify(a.at));
     check("then it leaves the menu ready, in under four seconds of its own time", a.left[0] && a.left[1] === "" && a.left[2] && a.t > 1.5 && a.t < 4, JSON.stringify(a));
     check("a tap moves on and never presses the menu under it", b.left[0] && b.left[2] && b.left[3] && b.t <= a.t + 0.1, JSON.stringify([a.t, b]));
-    const lamp = await page.evaluate(() => SCENES.homeLamp()); check("its light lands on the lantern in her hand", lamp[0] > 0 && lamp[0] < 390 && lamp[1] > 300 && lamp[1] < 844, JSON.stringify(lamp));
+    const lamp = await page.evaluate(() => SIGNHOME.lamp()); check("its light lands on the lantern in her hand", lamp[0] > 300 && lamp[0] < 390 && lamp[1] > 120 && lamp[1] < 260, JSON.stringify(lamp));
     await page.goto(URL); check("the game opens straight on the menu for the other tests", await page.evaluate(() => !STUDIO.on && !document.getElementById("studio")));
     check("no page errors", errors.length === 0, errors[0]); await page.close();
   }

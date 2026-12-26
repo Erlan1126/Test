@@ -1,7 +1,7 @@
 // Offline support for Skyrise and Rooftop Lantern. Pages load from the network first so updates show up
 // right away, and fall back to the saved copy when there is no connection. Both games' files
 // are saved when the service worker installs, so they work offline after the first visit.
-const CACHE = "games-v135";
+const CACHE = "games-v136";
 const CORE = [
   "./",
   "index.html",
@@ -25,6 +25,10 @@ const CORE = [
   "echo/hero.js",
   "echo/cast.js",
   "echo/scenes.js",
+  "echo/home.js",
+  "echo/art/home/roof.webp",
+  "echo/art/home/sign_off.webp",
+  "echo/art/home/window_lit.webp",
   "echo/places.js",
   "echo/water.js",
   "echo/harbour.js",
