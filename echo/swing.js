@@ -592,7 +592,7 @@ function runnerUpdate(dt) {
     if (b && !(R.rough && R.roof === b) && (R.py < top || b.at && R.roof === b)) {
       if (oy >= top - 0.25 || R.roof === b) {
         if (!R.roof && R.vy < -6) R.dust = { x: R.px, y: top, t: 0, k: Math.min(1, -R.vy / 20) };
-        if (!R.roof && !R.attract && !R.roofTip && !R.tut && tipOnce("roof")) { R.roofTip = true; runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 1.6); }
+        if (!R.roof && !R.attract && !R.roofTip && !R.tut && tipOnce("roof")) { R.roofTip = true; if (R.rough) runMsg("Tap to jump", "Hold longer to jump higher", 1.8); else runMsg("Tap to jump", save.settings.tapMode ? "Then tap to grab the bright lantern" : "Then hold to grab the bright lantern", 1.6); }
         if (b.ground && R.roof !== b) { if (!R.inv) swingHit(R, "You fell to the street"); R.streetT = 4; if (!R.attract && !R.over) runMsg("Hold to throw your line", "", 2); if (R.over) return; }
         if (!R.roof && R.vy < -3) { const f = Math.min(1, -R.vy / 26); if (R.vy < -14) R.kick = 0.25 + 0.3 * f; if (!R.attract) { sfx.touch(f); if (f > 0.3) buzz(Math.round(6 + 16 * f)); } }
         if (!R.roof && R.vy < -8) swingFx(R, "land", R.px, top + 0.2);

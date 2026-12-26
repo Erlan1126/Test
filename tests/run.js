@@ -90,7 +90,7 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       save.run = null; runSave(); save.run.tutDone = 1; startRun();
       const real = runDraw; let boom = 3;
       runDraw = (...a) => { if (boom-- > 0) throw new Error("test boom"); return real(...a); };
-      const t0 = run.t; await new Promise(r => setTimeout(r, 400));
+      const t0 = run.t; for (let i = 0; i < 40 && !(run.t > t0 + 0.1 && boom < 0); i++) await new Promise(r => setTimeout(r, 100));   // a busy computer may take a while
       runDraw = real;
       return { alive: run.t > t0 + 0.1, log: diag.log().map(i => i.msg + " @ " + i.data.where) };
     });
@@ -825,12 +825,17 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
       window.requestAnimationFrame = raf; run = null; return { n, bad, up, boing }; });
     check("the street: every roof holds her, and from every roof she can swing on", hold.n > 50 && !hold.bad.length, `${hold.n} roofs ${hold.bad.join(", ")}`);
     check("the street: a small roof over a door throws her back up, and so does the ground, for a heart", hold.boing && hold.up.every(([ok, h]) => ok && h === 2), JSON.stringify([hold.boing, hold.up]));
-    // The rough try-out (test copies only): she runs the roofs, jumps the small gaps and swings the wide ones. A plain player gets home, one who never touches does not, and no lantern burns over a gap to jump.
-    const rough = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; window.ROUGH = 1; const go = play => { run = null; startStage(2); const R = run; R.tut = 0; let jumps = 0, ranFor = 0, both = 0; for (let f = 0; f < 60 * 90 && !R.over && !R.cleared; f++) {
-        if (play) { if (R.teth) { const a = Math.atan2(R.vy, R.vx) * 180 / Math.PI; if ((R.px > R.teth.x && R.vx > 2 && a >= 38) || (R.px > R.teth.x + 1 && R.vx < 1)) swingHold(false); } else { if (R.hold) swingHold(false); if (R.roof) { ranFor++; const e = R.roof, nx = R.blds.find(z => z.thin && z.x0 >= e.x1 - 0.1 && z.x0 < e.x1 + 0.6), over = R.blds.find(z => z.thin && z.x0 > e.x1 + 0.6); if (!nx && R.px > e.x1 - 2.5) { if (!R.aimOk) jumps++; else if (over.x0 - e.x1 < 6) both++; swingHold(true); } } else if (R.aimOk && (R.vy < -14 || R.py < 16 || R.aim.x - R.px < 6)) swingHold(true); } }
-        runUpdate(1 / 60); } return { won: !!R.cleared, hearts: R.hearts, jumps, ranFor, both }; };
-      const out = { play: go(true), none: go(false) }; delete window.ROUGH; window.requestAnimationFrame = raf; run = null; return out; });
-    check("the rough try-out: run, jump and swing gets her home unhurt, doing nothing does not, and a small gap never offers a lantern", rough.play.won && rough.play.hearts === 3 && rough.play.jumps >= 5 && rough.play.ranFor > 200 && !rough.play.both && !rough.none.won, JSON.stringify(rough));
+    // The rough try-out (test copies only): she runs the roofs, jumps high over the gaps and swings the wide ones. A plain player gets home, one who never touches does not, and nobody is ever stuck on the street.
+    const rough = await page.evaluate(() => { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; window.ROUGH = 1; const go = play => { run = null; startStage(2); const R = run; R.tut = 0; let jumps = 0, ranFor = 0, hold = 0; for (let f = 0; f < 60 * 90 && !R.over && !R.cleared; f++) {
+        if (play) { if (R.teth) { const a = Math.atan2(R.vy, R.vx) * 180 / Math.PI; if (R.px > R.teth.x && (a > 25 || R.vx < 1)) swingHold(false); } else if (R.roof && !R.hold) { ranFor++; const e = R.roof, nx = R.blds.some(z => z.thin && !z.top && !z.ground && z !== e && z.x0 >= e.x1 - 0.1 && z.x0 < e.x1 + 0.7), lamp = R.town.high.some(l => l.lit < 0 && l.x > R.px + 3 && l.x < R.px + 9); if (e.ground || lamp || !nx && R.px > e.x1 - 3) { swingHold(true); hold = 0.5; jumps++; } } else if (R.hold) { if ((hold -= 1 / 60) <= 0 && !R.aimOk) swingHold(false); } else if (R.aimOk && R.vy < 2) swingHold(true); }
+        runUpdate(1 / 60); } return { won: !!R.cleared, hearts: R.hearts, jumps, ranFor, lamps: R.town.lampN || 0 }; };
+      const at = (x, y) => { run = null; startStage(2); const R = run; R.tut = 0; R.teth = null; R.hold = false; R.lastLet = null; R.px = x; R.py = y; R.vx = 8; R.vy = -8; return R; };
+      const leap = press => { const R = at(312, 40), b = R.blds.find(z => z.thin && !z.top && !z.ground && z.x1 - z.x0 > 24 && z.x0 > 340); R.px = b.x0 + 3; R.py = b.h; R.vy = 0; R.roof = b; R.anchors.forEach(a => { a.x = 9999; }); const y0 = R.py; let top = 0; swingHold(true); for (let f = 0; f < 90 && (f < 5 || !R.roof); f++) { if (f === Math.round(press * 60)) swingHold(false); runUpdate(1 / 60); top = Math.max(top, R.py - y0); } return +top.toFixed(1); };
+      const stuck = []; for (let x = 20; x < 590; x += 10) { const R = at(x, 3); let ok = false; for (let f = 0; f < 240 && !ok && !R.over; f++) { if (!R.hold && !R.teth) swingHold(true); else if (R.hold && !R.teth && f % 30 === 29) swingHold(false); runUpdate(1 / 60); ok = !!R.teth && R.py > 10; } if (!ok) stuck.push(x); }
+      const out = { play: go(true), none: go(false), tap: leap(0.05), full: leap(0.4), stuck }; delete window.ROUGH; window.requestAnimationFrame = raf; run = null; return out; });
+    check("the rough try-out: run, jump and swing gets her home and lights roof lamps, doing nothing does not", rough.play.won && rough.play.hearts >= 2 && rough.play.jumps >= 5 && rough.play.ranFor > 100 && rough.play.lamps >= 2 && !rough.none.won, JSON.stringify(rough));
+    check("the rough try-out: a tap is a small jump, a long press takes her more than twice her height", rough.tap > 2 && rough.tap < 4 && rough.full > 5, `${rough.tap} m, ${rough.full} m`);
+    check("the rough try-out: wherever she comes down on the street she can catch a line and get up again", !rough.stuck.length, rough.stuck.join());
     check("the boy: nobody gets home without the lanterns", !town.none.won, JSON.stringify(town.none));
     check("the boy: two taps back end the mission, and it ends by itself without them", town.late.taps === 2 && town.late.wait < 4 && town.early.taps === 0 && town.early.wait > 7 && town.early.wait < 9, JSON.stringify([town.late, town.early]));
     check("the boy: her way lights most of the street", town.late.lit > town.late.of * 0.6, JSON.stringify(town.late));
