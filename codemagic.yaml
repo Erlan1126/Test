@@ -71,6 +71,14 @@ workflows:
     # Goodserving 1.1.0 final (app code 4fdb81b, QA pass; his card tap Dec 24 6:39 PM ET, "Yes, build it"). One build, started from fc43659 Dec 24 7:12 PM ET. Build 2612250013. Trigger removed (L49).
     # Goodserving 1.1.0 last build, adults only (app code 494d5b3, QA pass; Alejandro's yes in the project chat Dec 25 11:54 AM ET). The build from 16cd8af stopped in its signing step after 1.6 minutes, nothing uploaded: Apple's API can't turn on Declared Age Range. Built again from 53cc274 after it was switched on by hand: stopped after 1.5 minutes in the same step, nothing uploaded, because our own check looked for the profile in Xcode's old folder (L102). Trigger removed (L49).
     # Third try, same app, with the check fixed and run against pretend Apple tools first (tests/ci-signing.test.mjs): build 2612252105 from 3a0cd0a (Codemagic build 6b2ed9ad98e7d42732571e18, uploaded Dec 25 4:09 PM ET; Alejandro's card tap 3:32 PM ET, "Yes, try once more"). Trigger removed (L49).
+    # Goodserving 1.1.0 small version: health sources and the new icon, same app as 3147cd46 (QA pass). One TestFlight build; pushed only after Alejandro's yes. Trigger removed in the next commit (L49):
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
     integrations:
       app_store_connect: App Store Connect key
     environment:
@@ -187,6 +195,14 @@ workflows:
     # Sately 1.1.0 for Android: built from 72a77d3 on Dec 23 UTC as 512934 (Codemagic build 6b2b53c063fb32474853eae4; his card tap Dec 22 11:19 PM ET). Trigger removed (L49).
     # Goodserving 1.1.0 final for Android (app code 4fdb81b, QA pass; his card tap Dec 24 6:39 PM ET, "Yes, build it"). One build, started from fc43659 Dec 24 7:12 PM ET. Build 515537. Trigger removed (L49).
     # Goodserving 1.1.0 for Android, new permanent id com.erlanandco.goodserving (app code 1f8bb41, QA pass; Alejandro's yes in the project chat Dec 25 11:54 AM ET). One build. Google may refuse the very first upload by itself; then the same signed file is taken from this build and uploaded by hand. Started from 57729bf. Trigger removed (L49).
+    # Goodserving 1.1.0 small version for Android, same app as 3147cd46 (QA pass). One build, internal testing only; pushed only after Alejandro's yes. Trigger removed in the next commit (L49):
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-2de2bd
+          include: true
+      cancel_previous_builds: true
     environment:
       groups:
         - google_play # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (Codemagic app settings, secret)
