@@ -1,0 +1,190 @@
+# Sately release gate (QA team, Dec 11 2026). Runs on every push that touches Sately. Codemagic's
+# TestFlight workflow checks this result for the exact commit it builds and refuses to build without
+# a pass (coach/app/scripts/require-qa-gate.sh). What it runs: coach/qa/README.md.
+name: Sately release gate
+
+on:
+  push:
+    paths: ["coach/**", "docs/sately/**", ".github/workflows/sately-gate.yml"]
+  pull_request:
+    paths: ["coach/**", "docs/sately/**", ".github/workflows/sately-gate.yml"]
+  workflow_dispatch:
+    inputs:
+      update_screenshots:
+        description: "Approve the current look: save new screenshots and commit them (design changes only)"
+        type: boolean
+        default: false
+
+# Screenshot approval runs in its own group, so the gate run it starts at the end does not cancel it.
+concurrency: { group: "sately-gate-${{ github.ref }}-${{ inputs.update_screenshots && 'approve' || 'gate' }}", cancel-in-progress: true }
+
+jobs:
+  gate:
+    name: Sately web checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: { contents: write, actions: write }
+    env:
+      TZ: America/New_York # same zone as the test phones (playwright.config.ts)
+      QA_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/sately_qa
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }  # the App Store check compares file dates
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Start Postgres (the one already on the runner; image pulls hit Docker Hub and ECR limits)
+        run: |
+          sudo systemctl start postgresql
+          for i in $(seq 1 20); do pg_isready -h 127.0.0.1 -p 5432 && break; sleep 1; done
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres PASSWORD 'postgres'" -c "CREATE DATABASE sately_qa"
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d sately_qa -Atc "select version()"
+      - name: Server unit tests and type check
+        working-directory: coach/server
+        run: npm ci --no-audit --no-fund && npm test && npx tsc --noEmit
+      - name: App unit tests
+        working-directory: coach/app
+        run: npm ci --no-audit --no-fund && npm test
+      - name: Build the server
+        working-directory: coach/server
+        run: npx next build
+      - name: Install the gate
+        working-directory: coach/qa
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Live barcode lookup (real Open Food Facts, as the app asks it)
+        # Real internet service: a warning if it fails, so an Open Food Facts outage can't hold a release.
+        continue-on-error: true
+        working-directory: coach/qa
+        run: node api/off-live.mjs || { echo "::warning title=Barcode lookup::Real Open Food Facts lookup failed; see this step's log."; exit 1; }
+      - name: Run the gate (API, journeys, screens, tap bot, accessibility)
+        if: ${{ !inputs.update_screenshots }}
+        working-directory: coach/qa
+        run: npm run gate
+      - name: Save the approved screenshots
+        if: ${{ inputs.update_screenshots }}
+        working-directory: coach/qa
+        run: |
+          npm run gate -- --project='screens-*' --update-snapshots=all || true
+          git config user.name "sately-qa-bot"; git config user.email "sately-qa-bot@users.noreply.github.com"
+          git add e2e/__screens__
+          git diff --cached --quiet || { git commit -m "QA: approve current Sately screenshots" && git push; }
+          # A push made with the workflow token starts no new run, so start the full gate on the new commit
+          # ourselves: Codemagic waits for a "Sately release gate" pass on exactly that commit.
+          gh workflow run sately-gate.yml --ref "${GITHUB_REF_NAME}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Print what was on screen in each failed test
+        if: failure()
+        working-directory: coach/qa
+        run: |
+          # The page as text at the moment of the failure, so a one-off failure can be explained from the log alone.
+          for f in $(find test-results -name error-context.md 2>/dev/null | head -5); do
+            echo "==== $f"; head -c 6000 "$f"; echo
+          done
+      - name: Print screenshot diffs into the log (artifacts can't be opened from the QA container)
+        if: failure()
+        working-directory: coach/qa
+        run: |
+          # Each failed screen: expected, actual and diff as base64 between markers (no ImageMagick on the runner).
+          for d in $(find test-results -name '*-diff.png' | head -4); do
+            b="${d%-diff.png}"
+            for k in expected actual diff; do
+              f="$b-$k.png"; [ -f "$f" ] || continue
+              echo "==PNG $k $b BEGIN=="; base64 -w 0 "$f"; echo; echo "==PNG END=="
+            done
+          done
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sately-gate-report
+          path: |
+            coach/qa/report
+            coach/qa/test-results
+          retention-days: 14
+
+  iphone:
+    name: Sately iPhone check
+    # Approval runs only save screenshots; the full gate (this job included) runs on the bot commit after.
+    if: ${{ !inputs.update_screenshots }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      TZ: America/New_York
+      QA_DATABASE_URL: postgres://postgres@127.0.0.1:5432/sately_qa
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Local Postgres (throwaway)
+        run: |
+          brew install postgresql@16 >/dev/null
+          PG=$(brew --prefix postgresql@16)/bin
+          $PG/initdb -D "$RUNNER_TEMP/pg" -U postgres --auth=trust >/dev/null
+          $PG/pg_ctl -D "$RUNNER_TEMP/pg" -o "-p 5432 -k $RUNNER_TEMP" -l "$RUNNER_TEMP/pg.log" start
+          sleep 2; $PG/createdb -h 127.0.0.1 -U postgres sately_qa
+      - name: Install
+        run: |
+          (cd coach/server && npm ci --no-audit --no-fund)
+          (cd coach/qa && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --no-audit --no-fund)
+      - name: Start the stand-ins and the local server
+        working-directory: coach/qa
+        run: |
+          QA_INJECT_SHIM=1 nohup node harness/stubs.mjs > "$RUNNER_TEMP/stubs.log" 2>&1 &
+          nohup node harness/server.mjs > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 120); do curl -sf -o /dev/null http://127.0.0.1:3100/privacy && break; sleep 3; done
+          curl -sf -o /dev/null http://127.0.0.1:3100/privacy || { tail -50 "$RUNNER_TEMP/server.log"; exit 1; }
+          curl -sf http://127.0.0.1:5173/ | grep -q "__qa/cap-shim.js"
+      - name: Start safaridriver
+        run: |
+          # Keep the runner's default Xcode: switching to Xcode 26 broke safaridriver ("Could not find Simulator.app").
+          # run.mjs instead picks the newest iPhone runtime this Xcode supports, so tools match the OS (lesson L19).
+          xcodebuild -version; xcrun simctl list runtimes | grep iOS
+          sudo safaridriver --enable
+          nohup safaridriver -p 4444 > "$RUNNER_TEMP/safaridriver.log" 2>&1 &
+          sleep 2
+      - name: iPhone check (real iOS WebKit, small / default / largest text)
+        working-directory: coach/qa
+        timeout-minutes: 35
+        # Exit 2 means only the simulator misbehaved (no app problem found): try once more on fresh simulators.
+        # Exit 1 = a real problem in the app: blocks the release. Exit 2 twice = the Mac's simulator never let the
+        # check finish (no app problem found): logged as a warning, not a block, so a stuck simulator can't hold a
+        # release whose web checks (including the zoom tests in Chromium) passed.
+        run: |
+          set +e; node iphone/run.mjs; code=$?
+          if [ $code -eq 2 ]; then
+            echo "::warning::iPhone simulator misbehaved; trying once more on a fresh simulator and safaridriver"
+            # A stalled simulator wedges CoreSimulatorService itself, so restart the service, not just the phone.
+            pkill -x safaridriver; pkill -9 -f CoreSimulatorService || true; sleep 5
+            perl -e "alarm 120; exec @ARGV" xcrun simctl shutdown all || true
+            nohup safaridriver -p 4444 > "$RUNNER_TEMP/safaridriver2.log" 2>&1 & sleep 3
+            node iphone/run.mjs; code=$?
+          fi
+          if [ $code -eq 2 ]; then echo "::warning title=iPhone check did not run::The iOS Simulator stalled twice, so the real-iPhone check could not finish. No app problem was found; the web checks decide this run."; code=0; fi
+          exit $code
+      - name: Logs
+        if: failure()
+        run: tail -40 "$RUNNER_TEMP/server.log" "$RUNNER_TEMP/stubs.log" "$RUNNER_TEMP/safaridriver.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sately-iphone-check, path: coach/qa/results/iphone, if-no-files-found: ignore }
+
+  # The check Codemagic waits for (coach/app/scripts/require-qa-gate.sh): passes only when both the web checks
+  # (Linux) and the iPhone Simulator check (Mac, real iOS WebKit) pass on this exact commit.
+  release:
+    name: Sately release gate
+    needs: [gate, iphone]
+    # Not when the run itself was cancelled (a newer push, or by hand): then this check is "skipped", which
+    # require-qa-gate.sh ignores, instead of a false failure. A job that fails or times out still fails it.
+    # Never on a screenshot approval run: that run skips the gate tests, so a "pass" here would let
+    # Codemagic build the commit being approved (it did, Dec 16: build 2612160813 from b9d0d7f). The
+    # approval run's bot commit gets its own full gate run, and that one decides.
+    if: ${{ !cancelled() && !inputs.update_screenshots }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Web checks and iPhone check both passed
+        run: |
+          echo "web checks: ${{ needs.gate.result }} · iPhone check: ${{ needs.iphone.result }}"
+          [ "${{ needs.gate.result }}" = success ] || exit 1
+          [ "${{ needs.iphone.result }}" = success ] || exit 1

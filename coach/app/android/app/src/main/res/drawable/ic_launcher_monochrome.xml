@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon (Android 13+): the seven sun rays as flat shapes, on the same grid as the colour icon. Made by design/make-icons.cjs -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24.1945" android:translateY="19.0055" android:scaleX="0.0633" android:scaleY="0.0633">
+        <group android:rotation="0" android:pivotX="150" android:pivotY="874"><path android:fillColor="#FF000000" android:pathData="M400 853 L800 831 A43 43 0 0 1 800 917 L400 895 A21 21 0 0 1 400 853 Z"/></group>
+        <group android:rotation="-15" android:pivotX="150" android:pivotY="874"><path android:fillColor="#FF000000" android:pathData="M400 853 L828 830 A44 44 0 0 1 828 918 L400 895 A21 21 0 0 1 400 853 Z"/></group>
+        <group android:rotation="-30" android:pivotX="150" android:pivotY="874"><path android:fillColor="#FF000000" android:pathData="M400 853 L866 828 A46 46 0 0 1 866 920 L400 895 A21 21 0 0 1 400 853 Z"/></group>
+        <group android:rotation="-45" android:pivotX="150" android:pivotY="874"><path android:fillColor="#FF000000" android:pathData="M400 853 L918 821 A53 53 0 0 1 918 927 L400 895 A21 21 0 0 1 400 853 Z"/></group>
+        <group android:rotation="-60" android:pivotX="150" android:pivotY="874"><path android:fillColor="#FF000000" android:pathData="M400 853 L866 828 A46 46 0 0 1 866 920 L400 895 A21 21 0 0 1 400 853 Z"/></group>
+        <group android:rotation="-75" android:pivotX="150" android:pivotY="874"><path android:fillColor="#FF000000" android:pathData="M400 853 L828 830 A44 44 0 0 1 828 918 L400 895 A21 21 0 0 1 400 853 Z"/></group>
+        <group android:rotation="-90" android:pivotX="150" android:pivotY="874"><path android:fillColor="#FF000000" android:pathData="M400 853 L800 831 A43 43 0 0 1 800 917 L400 895 A21 21 0 0 1 400 853 Z"/></group>
+    </group>
+</vector>

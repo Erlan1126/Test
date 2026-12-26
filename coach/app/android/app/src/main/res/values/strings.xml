@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Goodserving</string>
+    <string name="title_activity_main">Goodserving</string>
+    <string name="package_name">com.erlanandco.goodserving</string>
+    <string name="custom_url_scheme">com.erlanandco.goodserving</string>
+</resources>

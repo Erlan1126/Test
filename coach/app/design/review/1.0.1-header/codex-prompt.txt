@@ -1,0 +1,7 @@
+You are a senior iOS product designer (Apple, Oura, Things level). Critique a redesign of the Today screen header of "Sately", a calm GLP-1 meal coach app (warm minimal palette, no emoji, premium, never childish, never fake Apple).
+
+The owner's notes on the CURRENT header, from his iPhone at 12:35 PM (his-1235-iphone.png): "looks so short and bland", "doesn't merge with the whole screen", "yesterday it didn't look that bad". He suggested the very top fade into a sky-blue finish. He wants a real redo, not a tweak.
+
+Images today-header-<width>-<light|dark>.png show, for dawn, midday, evening and night, NOW (left) vs NEW (right) at 375, 393 and 440 pt widths. The NEW design replaces the short band with hills by one full-bleed sky gradient (per time of day) that fades behind the ring card into the page, with a whole sun or moon beside the data line, and adds a scroll-edge fade under the floating tab bar (content used to peek out between the bar, the camera button and the screen edge).
+
+Score NOW and NEW out of 10 against his three notes. List MUST fixes (things that would make him reject it or that look amateur), SHOULD fixes, and anything that collides, clips, looks muddy, or breaks in dark mode. Be specific: name the image, time of day and width. Be concise.

@@ -1,0 +1,60 @@
+// LOCAL ONLY (Design pictures). Never commit.
+import { test, expect, signUpAndSetup, dismissPaywall, SERVER } from "./fixtures";
+import { UI } from "./ui";
+import type { Page } from "@playwright/test";
+const DIR = process.env.QA_SHOT_DIR!, V = process.env.DV || "after", MARK = process.env.DMARK || "/* 63 (Design";
+const sheet = UI.sheet;
+const token = (page: Page) => page.evaluate(() => localStorage.getItem("CapacitorStorage.token"));
+const dayAgo = (page: Page, n: number) => page.evaluate((k) => { const d = new Date(); d.setDate(d.getDate() - k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }, n);
+async function log(page: Page, body: Record<string, unknown>) { const r = await fetch(`${SERVER}/api/logs`, { method: "POST", headers: { authorization: `Bearer ${await token(page)}`, "content-type": "application/json" }, body: JSON.stringify(body) }); expect(r.ok).toBe(true); }
+for (const scheme of ["light", "dark"] as const) test.describe(scheme, () => {
+  test.use({ colorScheme: scheme, deviceScaleFactor: 3, qa: { health: true, healthSteps: [4000, 5000, 6000, 5000, 0, 0, 5200], healthWorkouts: [{ workoutType: "walking", duration: 1500, startDate: new Date().toISOString(), sourceId: "com.apple.health" }] } });
+  const shot = async (page: Page, n: string) => { await page.waitForTimeout(700); await page.screenshot({ path: `${DIR}/${n}-${scheme}-${V}.png` }); };
+  test.beforeEach(async ({ app: page }) => {
+    if (V === "before") await page.route("**/app.css", async (r) => { const res = await r.fetch(); let t = await res.text(); const i = t.indexOf(MARK); if (i > 0) t = t.slice(0, i); await r.fulfill({ response: res, body: t }); });
+  });
+  test("activity", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await UI.tabMe(page).click(); await page.locator("#hk").click();
+    await UI.sheet(page).locator("label.toggle", { hasText: "Sync with Apple Health" }).click();
+    await expect(page.locator("#hk")).toContainText("Connected"); await UI.closeSheet(page).click(); await UI.tabToday(page).click();
+    const card = page.locator("#act-card"); await expect(card).toContainText("5,200");
+    await page.waitForTimeout(3500); await card.evaluate((e) => e.scrollIntoView({ block: "center" })); await shot(page, "1-activity");
+    await page.evaluate(() => { const k = Object.keys(localStorage).find((x) => /prefs:(?!none)/.test(x))!; const v = JSON.parse(localStorage.getItem(k)!); delete v.healthSteps; localStorage.setItem(k, JSON.stringify(v)); });
+    await page.reload(); await expect(UI.tabToday(page)).toBeVisible(); await expect(page.locator("#act-ask")).toBeVisible();
+    await page.locator("#act-ask").evaluate((e) => e.scrollIntoView({ block: "center" })); await shot(page, "2-act-ask");
+  });
+  test("doctor", async ({ app: page }) => {
+    await signUpAndSetup(page, { weight: "202" }); await dismissPaywall(page);
+    for (const [n, mg, site] of [[27, "2.5", "Left belly"], [20, "2.5", "Right thigh"], [13, "2.5", "Left arm"], [6, "5", "Left belly"]] as const) await log(page, { day: await dayAgo(page, n), kind: "shot", label: `${mg} mg · ${site}` });
+    for (const n of [26, 25, 19, 18, 12]) await log(page, { day: await dayAgo(page, n), kind: "symptom", label: "nausea", amount: 2 });
+    for (const n of [11, 10]) await log(page, { day: await dayAgo(page, n), kind: "symptom", label: "constipation", amount: 1 });
+    await log(page, { day: await dayAgo(page, 27), kind: "weight", amount: 208 }); await log(page, { day: await dayAgo(page, 13), kind: "weight", amount: 205 });
+    await page.reload(); await expect(UI.tabToday(page)).toBeVisible(); await UI.tabProgress(page).click(); await page.locator("#doc").click();
+    await expect(sheet(page).getByRole("heading")).toHaveText(/summary for your doctor/i); await shot(page, "3-doctor-a");
+    await sheet(page).locator(".panel").evaluate((e) => (e.scrollTop = 620)); await shot(page, "3-doctor-b");
+    await sheet(page).locator(".panel").evaluate((e) => (e.scrollTop = e.scrollHeight)); await shot(page, "3-doctor-c");
+  });
+  test("stepup", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    for (const n of [14, 7]) await log(page, { day: await dayAgo(page, n), kind: "shot", label: "2.5 mg · Belly, left" });
+    await page.reload(); await expect(UI.tabToday(page)).toBeVisible();
+    await UI.logShot(page).click(); await sheet(page).locator(`.nu-doses button[data-mg="5"]`).click(); await sheet(page).locator("#save").click();
+    await expect(sheet(page).getByRole("heading")).toHaveText(/your reminders follow your new dose/i); await shot(page, "4-stepup");
+    await sheet(page).getByRole("button", { name: /save reminders/i }).click(); await page.waitForTimeout(4500);
+    await UI.tabMe(page).click(); await page.locator("#rem").click(); await shot(page, "5-reminders-a");
+    await sheet(page).locator(".panel").evaluate((e) => (e.scrollTop = e.scrollHeight)); await shot(page, "5-reminders-b");
+  });
+  test("barcode and describe", async ({ app: page }) => {
+    await signUpAndSetup(page); await dismissPaywall(page);
+    await page.evaluate(() => { (window as any).__qa.barcode = null; });
+    await UI.addMeal(page).click(); await UI.scanBarcode(page).click();
+    await expect(sheet(page).getByRole("heading")).toHaveText(/type the barcode/i); await shot(page, "6-barcode-empty");
+    await sheet(page).getByLabel(/numbers under the bars/i).fill("050000 123456"); await page.evaluate(() => (document.activeElement as HTMLElement)?.blur()); await shot(page, "6-barcode-filled");
+    await UI.closeSheet(page).click();
+    await UI.addMeal(page).click(); await sheet(page).getByRole("button", { name: /describe a meal/i }).click(); await UI.allowAi(page).click();
+    await expect(sheet(page).getByRole("heading")).toHaveText(/describe your meal/i); await shot(page, "7-describe-empty");
+    await UI.mealText(page).fill("two eggs and toast"); await page.evaluate(() => (document.activeElement as HTMLElement)?.blur()); await shot(page, "7-describe-filled");
+    await UI.checkIt(page).click(); await expect(sheet(page)).toContainText(/not logged yet/i); await shot(page, "8-estimate");
+  });
+});
