@@ -117,7 +117,7 @@ def run(page, k):
     # Apple's own shortcut (iOS 18 and later): hold the app's icon and pick a widget size. It needs no widget gallery,
     # which stayed blank on GitHub's iPhone for over a minute (Dec 25).
     SIZE = r"(small|medium).*widget|widget.*(small|medium)|^(system )?(small|medium)$"
-    WORDS = r"grams? of protein to go|grams to go|protein goal reached|open goodserving to start"
+    placed = False
     e = find(r"^goodserving", secs=4)
     if e:
         f = e["frame"]
@@ -135,15 +135,14 @@ def run(page, k):
         e = find(SIZE, secs=4)
         if e:
             press(e)
-            time.sleep(4)
+            placed = True  # it takes the icon's place on this page: stay here, Home would go to the first page
+            time.sleep(6)
             k.shot("rules-5-widget-placed")
-            k.idb("ui", "button", "HOME")  # the icons still move: a widget can't be read until that stops
-            time.sleep(2)
         else:
             print("  no widget size in the icon's menu", flush=True)
             k.idb("ui", "tap", "187", "560")  # close the menu
             time.sleep(1.5)
-    if not find(WORDS, secs=6):
+    if not placed:
         for _ in range(3):
             k.idb("ui", "tap", "--duration", "2.5", "187", "470")
             time.sleep(2)
@@ -183,20 +182,23 @@ def run(page, k):
         e = find(r"^done$", secs=4)
         if e:
             press(e)
-    said = None
-    for _ in range(15):
-        e = find(WORDS, secs=2)
-        said = e and e["AXLabel"]
-        if said and str(want) in said:
+    # The Home Screen gives the widget's name but not its words, so read them from the picture.
+    here, words = os.path.dirname(os.path.abspath(__file__)), ""
+    for _ in range(6):
+        k.shot("rules-7-widget")
+        r = subprocess.run(["swift", os.path.join(here, "read-words.swift"), os.path.join(k.OUT, "rules-7-widget.png")], capture_output=True, text=True, timeout=300)
+        words = " ".join(r.stdout.split())
+        if r.returncode:
+            print("  " + r.stderr[-400:], flush=True)
+        if want is not None and re.search(rf"\b{want}\s*g\b", words) and re.search(r"to go", words, re.I):
             break
-    k.shot("rules-7-widget")
+        time.sleep(4)
     seen("Home Screen with the widget")
-    print(f"  widget says {said!r}, Today said {want} g", flush=True)
-    if not said or want is None or str(want) not in said:
-        k.problems.append(f"Widget: it says {said!r}, Today says {want} g")
+    print(f"  widget and Home Screen say {words!r}, Today said {want} g", flush=True)
+    if want is None or not (re.search(rf"\b{want}\s*g\b", words) and re.search(r"to go", words, re.I)):
+        k.problems.append(f"Widget: Today says {want} g to go, the Home Screen says {words!r}")
     # This person never logged a shot, so nothing here may say one is due (it said "Shot today", Dec 25).
-    dose = find(r"shot today|next shot", secs=3)
-    if dose:
-        k.problems.append(f"Widget: says {dose['AXLabel']!r} to someone who never logged a shot")
+    if re.search(r"\bshot\b", words, re.I):
+        k.problems.append(f"Widget: speaks of a shot to someone who never logged one: {words!r}")
     if len(k.problems) == before:
         k.checked.append("Widget")
