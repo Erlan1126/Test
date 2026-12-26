@@ -27,14 +27,14 @@ const DOWNTOWN = (() => {
   // A rough try-out of "run the roofs, jump the gaps, swing the wide ones, light the dark lamps" (only in a test copy: window.ROUGH). It stands in for window 2 and is built from
   // the houses there are already. Where the roofs are close she runs and jumps, and no lantern burns; at every wide opening one lights up. `on`: where she must be for it to burn.
   const ROUGH = {
-    street: [[9, 18, 0, "hatch", "Laundry", 1, 0], [8, 14.5, 1, "", "Newspapers", 0, 0], [10, 20.6, 0, "tank", "All night diner", 1, 0], [8, 13, 1, "garden", "Flowers", 0, 3], ["square", 3], ["cinema", 4], ["square", 0], ["fire", 3], ["viaduct", 0],
+    street: [[9, 18, 0, "hatch", "Laundry", 1, 0], [8, 14.5, 1, "", "Newspapers", 0, 0], [10, 20.6, 0, "tank", "All night diner", 1, 0], [8, 13, 1, "garden", "Flowers", 0, 3], [8.5, 15.5, 1, "", "Flowers", 0, 0], [9, 16, 1, "mast", "Barber", 0, 10], [10, 17.5, 1, "chimney", "Hardware", 1, 3], ["cinema", 16.5], ["fire", 3], ["viaduct", 0],
       [8, 13, 1, "garden", "Flowers", 0, 0], [8, 14, 0, "garden", "Pharmacy", 0, 0], [8, 14.5, 1, "", "Newspapers", 0, 9], [9, 18, 2, "garden", "Books", 1, 0], [9, 18, 0, "hatch", "Laundry", 1, 0], [8.5, 15.5, 4, "mast", "Pharmacy", 0, 11], ["works", 3], ["hotel", 3], ["square", 3],
       ["market", 4], ["square", 3], ["gables", 4], ["square", 3],
       [27, 13, 1, "pond", "Flowers", 0, 0], [8, 14, 3, "", "Barber", 0, 0], [9, 13.6, 4, "garden", "Keys cut", 0, 9], [9.5, 15.4, 4, "", "Tailor", 0, 0], [8.5, 15.5, 1, "", "Flowers", 0, 0], [10.5, 19, 2, "chimney", "Records", 1, 11], [10, 20.6, 3, "chimney", "Bicycles", 1, 0], [9, 21, 2, "hatch", "Shoe repair", 1, 3], ["square", 3],
-      [8, 14.5, 4, "hatch", "Clocks", 0, 0], [8.5, 15, 1, "", "Newspapers", 0, 0], [9, 16, 1, "mast", "Barber", 0, 8], [7, 18, 0, "hatch", "Laundry", 0, 3], ["square", 3], [10, 17.5, 1, "chimney", "Hardware", 1, 3], ["square", 3], [8, 13, 0, "loft", "Keys cut", 0, 5]],
-    len: 625, lights: [[44], [90], [130, 9999], [170, 9999], [208, 9999], [246, 213], [294, 213], [338, 213], [376, 9999], [418, 9999], [456, 9999], [487, 463], [528, 9999], [562, 531]],
-    lamps: [[180, 18], [204, 21], [389, 21], [438, 18], [523, 17]],
-    trees: [[16, 1], [241, -0.9], [295, 1.05], [343, -0.8], [486, 0.95], [557, -1], [599, 0.8]],
+      [8, 14.5, 4, "hatch", "Clocks", 0, 0], [8.5, 15, 1, "", "Newspapers", 0, 0], [9, 16, 1, "mast", "Barber", 0, 8], [9.5, 15.4, 4, "", "Tailor", 0, 0.5], ["square", 3], [10, 17.5, 1, "chimney", "Hardware", 1, 3], ["square", 3], [8, 13, 0, "loft", "Keys cut", 0, 5]],
+    len: 625, lights: [[44, 9999], [90], [130, 9999], [170, 9999], [208, 9999], [246, 224], [294, 230], [338, 230], [376, 9999], [418, 9999], [456, 9999], [487, 463], [528, 9999], [562, 541]],
+    lamps: [[56, 21], [180, 18], [204, 21], [389, 21], [438, 18], [520.5, 17]],
+    trees: [[70.5, 1], [241, -0.9], [295, 1.05], [343, -0.8], [486, 0.95], [557, -1], [599, 0.8]],
     things: [{ k: "mitten", x: 152.5, y: 22, say: "His mitten", how: "Jump high over the gap.", next: [418, 24] }, { k: "kite", x: 316, y: 37, say: "His kite", how: "Up high. Catch early.", next: [580, 37] }, { k: "boat", x: 425, y: 18.6, say: "His paper boat", how: "On the roofs. Keep running.", next: [458, 24] }] };
   // What stands on each kind of roof in its picture: from, to, height above the roof.
   const SOLID = { hatch: w => [[w * 0.62 - 0.1, w * 0.62 + 2, 2]], tank: w => [[w / 2 - 1.6, w / 2 + 1.6, 4.2]], loft: w => [[w * 0.3 - 0.1, w * 0.3 + 2.8, 1.7]], chimney: w => [[w * 0.22, w * 0.22 + 2.1, 1.5], [w * 0.73, w * 0.73 + 1, 1.3]], mast: w => [[w * 0.17, w * 0.17 + 2.2, 0.8]] };
@@ -74,7 +74,7 @@ const DOWNTOWN = (() => {
     const light = a => { for (const h of T.houses) if (h.lit < 0 && Math.abs(h.x0 + h.w / 2 - a.x) < 13 + h.w / 2) { h.lit = 0; R.lit++; } }; if (R.teth && R.caught) light(R.teth); if (R.homeAt != null) light({ x: R.stageLen + HOME.X });
     for (const a of R.anchors) if (a.on != null) { const was = a.off; if (R.teth === a) a.keep = true; a.off = R.px < a.on && !R.low && !a.keep; if (was && !a.off && !R.attract && !R.low && a.on !== R.lastOn) { R.lastOn = a.on; R.bursts.push({ x: a.x, y: a.y, t: 0, c: 0xffd25a, big: true }); sfx.star(0); } }   // at a wide opening the next lantern lights up: swing here
     // A dark lamp on a roof: she catches its arm, it lights, and she swings off it high over the street.
-    for (const l of T.high) if (l.lit < 0) { if (Math.hypot(l.x - R.px, l.y - R.py - 1.6) < 2.5 && !R.teth && !R.over && !R.cleared) {
+    for (const l of T.high) if (l.lit < 0) { if (Math.abs(l.x - R.px) < 2.3 && R.py + 1.6 > l.y - 2.4 && R.py + 1.6 < l.y + 3 && !R.teth && !R.over && !R.cleared) {
       l.lit = 0; T.lampN = (T.lampN || 0) + 1; R.roof = null; R.hold = false; R.leapT = null; R.py = Math.max(R.py, l.y - 1.6); R.vy = l.v; R.vx = Math.max(R.vx, l.v > 24 ? 18 : 15); R.dashes = 1; R.spinV = 9; R.flipT = 0.7; R.jumpT = 0.3; R.idle = 0; R.lastLet = null; R.kick = 0.3; light({ x: l.x }); swingFx(R, "perfect", l.x, l.y);
       R.bursts.push({ x: l.x, y: l.y, t: 0, c: 0xffd25a, big: true }); if (!R.attract) { sfx.perfect(T.lampN); sfx.jump(); buzz(18); R.msgs.length = 0; runMsg(`Lamp ${T.lampN} of ${T.high.length}`, "", 1.1, true); } } } else l.lit += dt;
     // What stands on the roofs is really there: jump it, or land on top of it.

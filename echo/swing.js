@@ -182,7 +182,7 @@ function diveLight(R, dt) {
   }
   // The two things to know, said once a try until she has done them.
   if (!R.attract && !R.cleared) { const seen = save.tipsSeen || {}, H = R.streets.find(S => S.hall && S.woke == null && R.px > S.x0 - 46 && R.px < S.x0 - 10);
-    if (!seen.drop && !R.tut) { if (R.awake >= 2 || R.town && R.grabs > 3) tipOnce("drop"); else if (!R.dropTip) { R.dropTip = true; R.banner = 0; runMsg("Fall, then catch", R.sea ? "A low swing lights the rocks for the boat." : R.town ? "Catch late and you swing low. Catch early and you fly high." : "A low swing wakes the street.", 2.6); } }
+    if (!seen.drop && !R.tut && !R.rough) { if (R.awake >= 2 || R.town && R.grabs > 3) tipOnce("drop"); else if (!R.dropTip) { R.dropTip = true; R.banner = 0; runMsg("Fall, then catch", R.sea ? "A low swing lights the rocks for the boat." : R.town ? "Catch late and you swing low. Catch early and you fly high." : "A low swing wakes the street.", 2.6); } }
     if (!seen.hall) { if (R.streets.some(S => S.hall && S.woke != null)) tipOnce("hall"); else if (H && !R.hallTip && R.px > H.x0 - 34 && R.vy > 0) { R.hallTip = true; runMsg(R.sea ? "Big wave ahead" : "Market ahead", "Catch early and pass over it.", 2); } } }
   for (const S of R.streets) if (S.woke == null && !S.miss && R.px > S.x1 + 1) { S.miss = true; if (S.n) R.awakeRow = 0; }
 }
@@ -289,7 +289,7 @@ const swingBldAt = (R, x, y) => { let best = null, first = null; for (const b of
 // The target is always the nearest anchor ahead of you (not the one you just let go of).
 // It can be grabbed when it is above you and within reach; otherwise it shows dim.
 // After a miss on this stage her reach grows with every try (half as far again at most, after five misses), so a hard spot gives way.
-function swingReach(R) { return SWING.REACH * (runnerPerk("Ember") ? 1.25 : 1) * (1 + (R.assist || 0) * 1.1) * (R.stageInfo ? R.stageInfo.reach : 1) * (R.low ? 1.6 : 1); }
+function swingReach(R) { return SWING.REACH * (runnerPerk("Ember") ? 1.25 : 1) * (1 + (R.assist || 0) * 1.1) * (R.stageInfo ? R.stageInfo.reach : 1) * (R.low && R.py < 8 ? 1.6 : 1); }
 function swingAim(R) {
   // The nearest anchor ahead that you can reach; if none can be reached, the nearest one ahead (shown dim).
   const reach = swingReach(R), ok = []; let best = null, near = null;
@@ -454,6 +454,8 @@ const WIRE_WHY = "The live wire caught you";
 // The street: on the first stage every touch costs a heart and throws her back up to the lanterns; after that a fall ends the try. Not while learning, in calm mode, in Free swing or the menu's
 // demo; the boss rush, one set of hearts for many stages, takes a heart instead.
 const STREET_WHY = "You reached the street", HALL_WHY = "You hit the market", WAVE_WHY = "The wave caught you", FELL_WHY = "You fell below the rooftops", WET_WHY = "You fell into the water", WALL_WHY = "You missed the rooftop";
+// The rough level: she is coming down and the roof ahead is already higher than she is, so she will not land on it.
+function missing(R) { if (R.vy > -4) return false; const n = R.blds.find(z => z.thin && !z.top && !z.ground && !z.pad && z.x1 > R.px + 0.3); if (!n) return true; const T = Math.max(0, (n.x0 - R.px) / Math.max(4, R.vx)), y = R.py + R.vy * T - 0.5 * SWING.G * DOWNTOWN.HEAVY.G * T * T, top = n.at ? n.at(Math.max(n.x0 + 0.3, R.px)) : n.h; return y < top - 2.6; }
 const fallEnds = R => !!R.stageInfo && !R.attract && !R.free && !R.gentle && !R.rush && !R.tut && !R.cleared && !R.rough && (R.stageInfo.daily || R.stageInfo.n >= SWING.FALLS);
 // How much of the music you have earned on this try, 0 to 1.
 const tuneUp = (R, by) => { R.tune = Math.max(0, Math.min(1, (R.tune || 0) + by)); };
@@ -499,7 +501,7 @@ function runnerUpdate(dt) {
   for (const p of R.pops || []) p.t += dt; R.pops = (R.pops || []).filter(p => p.t < 1.2);
   if (R.power) { R.power.t -= dt; if (R.power.t <= 0) R.power = null; }
   if (!R.attract) { const k = !!(keys && (keys[" "] || keys.arrowup)); if (k !== !!R.kHold) { R.kHold = k; swingHold(k); } const kd = !!(keys && keys.arrowright); if (kd && !R.kDash) swingDash(); R.kDash = kd; }
-  R.low = !!R.rough && !R.teth && R.py < 8 && (!R.roof || !!R.roof.ground);   // down between the houses or on the street every lantern burns for her, and her line reaches further
+  R.low = !!R.rough && !R.teth && (R.roof ? !!R.roof.ground : R.py < 8 || R.low || missing(R));   // falling between the houses or on the street every lantern burns for her, and her line reaches further
   if (R.rough && !R.hold && R.leapT > 0.09 && R.vy > 6) R.vy = Math.max(6, R.vy * 0.5); R.leapT = R.rough && R.leapT != null && R.vy > 0 && !R.roof && !R.teth ? R.leapT + dt : null;   // a short press is a small jump, a long one a high jump
   swingAim(R);
   // Holding grabs the highlighted anchor the moment it comes into reach. A press that finds it

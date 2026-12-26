@@ -1,7 +1,7 @@
 # The tall masts her lanterns hang from, and the dark lamps on the roofs that she lights herself. Same light and camera as dt8.py.
-# Run: <python with bpy> high.py <out> <top|seg|base|rlamp:D|rlamp:L> <samples>
+# Run: <python with bpy> high.py <out> <top|seg|base (add _tube or _wood)|rlamp:D|rlamp:L> <samples>
 import os, sys
-src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dt8.py')).read(); A_ = sys.argv[2]; sys.argv[2] = 'none'; exec(compile(src, 'dt8.py', 'exec'))
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dt8.py')).read(); A_ = sys.argv[2]; sys.argv[2] = 'none'; A_, KIND = (A_.split('_')+[''])[:2]; exec(compile(src, 'dt8.py', 'exec'))
 m = mat('#4a2b40', rough=.42); br = mat('#c98a3f', rough=.28); PX = 3.6; HW = .42
 def cam(x0, x1, z0, z1, pm=60):
     c = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(c); sc.camera = c; c.data.type = 'ORTHO'; c.data.ortho_scale = max(x1-x0, z1-z0); c.location = ((x0+x1)/2, -30, (z0+z1)/2); c.rotation_euler = (pi/2, 0, 0); setup(round((x1-x0)*pm), round((z1-z0)*pm), True)
@@ -14,6 +14,18 @@ def lattice(z0, z1, step=2.0):
         a, b = z0+i*step, z0+(i+1)*step
         for y in (-HW, HW): path([(PX-HW, y, a), (PX+HW, y, b)], [.04, .04], m, 8); path([(PX+HW, y, a), (PX-HW, y, b)], [.04, .04], m, 8); path([(PX-HW, y, a), (PX+HW, y, a)], [.05, .05], m, 8)
     for i in range(round((z1-z0)/.5)): path([(PX+HW+.05, -HW-.1, z0+.25+i*.5), (PX+HW+.05, HW+.1, z0+.25+i*.5)], [.03, .03], m, 6)   # rungs for the lamplighter
+if KIND == 'tube':   # a riveted iron tube, painted park green
+    m = mat('#234a4c', rough=.4)
+    def lattice(z0, z1, step=2.0):
+        path([(PX, 0, z0), (PX, 0, z1)], [.25, .25], m, 28); k = math.ceil((z0-.01)/2)*2
+        while k <= z1: lathe((PX, 0, k-.12), [(.24, 0), (.37, 0), (.37, .24), (.24, .24)], m if k % 4 else br, 28); [ball((PX+.26*math.cos(a), .26*math.sin(a), k+.3), .045, m, 8, 6) for a in [pi*j/4 for j in range(8)]]; k += 2
+if KIND == 'wood':   # two tarred timbers bolted together, like a ship's mast
+    m2 = mat('#6b4238', rough=.8, bump=.35, bs=9)
+    def lattice(z0, z1, step=2.0):
+        for s in (-1, 1): path([(PX+s*.42, 0, z0), (PX+s*.42, 0, z1)], [.2, .2], m2, 20)
+        k = math.ceil((z0-.01)/2)*2
+        while k <= z1: box(PX, -.2, k-.13, 1.5, .16, .26, m2, .03); [ball((PX+s*.42, -.31, k), .07, br, 10, 8) for s in (-1, 1)]; k += 2
+        for i in range(round((z1-z0)/.5)): path([(PX-.3, 0, z0+.25+i*.5), (PX+.3, 0, z0+.25+i*.5)], [.03, .03], m, 6)
 if A_ == 'top':
     Z = 1.5; lattice(-8, Z)
     box(PX, 0, Z, 1.3, 1.3, .14, m, .03); box(PX, 0, Z+.14, 1.05, 1.05, .1, br, .03)
@@ -64,4 +76,4 @@ else:
     lathe((0, 0, 6.3), [(0, 0), (.78, 0), (.82, .07), (.76, .1), (.42, .38), (.28, .46), (.26, .6), (.3, .63), (.14, .76), (0, .8)], m, 6); ball((0, 0, 7.15), .1, br, 16, 10)
     if on: ball((0, 0, 5.6), (.16, .16, .3), mat('#fff0c4', glow=4)); light('POINT', (0, -.8, 5.5), '#ffc684', 110, .3)
     cam(-1.8, 1.8, -.1, 7.4)
-shoot({'top': 'mast_top', 'seg': 'mast_seg', 'base': 'mast_base', 'rlamp:D': 'rlamp_D', 'rlamp:L': 'rlamp_L', 'balloon': 'balloon'}[A_])
+shoot({'top': 'mast_top', 'seg': 'mast_seg', 'base': 'mast_base', 'rlamp:D': 'rlamp_D', 'rlamp:L': 'rlamp_L', 'balloon': 'balloon'}[A_] + ('_'+KIND if KIND else ''))

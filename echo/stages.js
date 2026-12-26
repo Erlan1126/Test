@@ -103,7 +103,7 @@ const DAILY_PEOPLE = [["Felix", "He'd been holding a flashlight for hours."], ["
 const stagePerson = n => n === 0 ? DAILY_PEOPLE[dayNumber() % DAILY_PEOPLE.length] : STAGE_PEOPLE[(n - 1) % STAGE_PEOPLE.length];
 const stageChapter = n => STAGE_CHAPTERS[Math.min(STAGE_CHAPTERS.length - 1, Math.floor((n - 1) / 10))];
 // A name inside a sentence: "You brought light to the twins", not "to The twins".
-if (window.ROUGH) STAGE_PEOPLE[1] = ["A rough try", "Run the roofs, jump the gaps, and light the dark lamps on your way."];
+if (window.ROUGH) STAGE_PEOPLE[1] = ["Milo", "Run the roofs, jump the gaps, and light the dark lamps on your way."];
 const midName = w => w.replace(/^The /, "the ");
 const stageWaiting = n => { const w = stagePerson(n)[0]; return `${w} ${/^(The twins|The night nurses|The harbour crews|Mo and Ari)$/.test(w) ? "are" : "is"} waiting`; };
 // The weekly outage: one district a week flickers (some anchors go dark for moments) but every light there counts double.
@@ -428,7 +428,7 @@ const STAGE_LEARN = { gold: 4, springs: 5, crumble: 7, rings: 6, wires: 13, powe
 const stageTeaches = (R, k) => !R.stageInfo || R.stageInfo.daily || R.stageInfo.n >= (STAGE_LEARN[k] || 1);
 const STAGE_NEW = {
   1: ["Take the boy home", "He dropped his mitten, his kite and his paper boat on the way."],
-  2: window.ROUGH ? ["A rough try", "Run, jump and swing. Jump to a dark lamp to light it."] : ["Up we go", "The lanterns climb here."],
+  2: window.ROUGH ? ["Run, jump and swing", "Jump to a dark lamp to light it."] : ["Up we go", "The lanterns climb here."],
   3: ["Let go on the way up", "When the dots turn gold, you fly furthest."], 4: ["Run the roofs", "Land, run, then jump off the end."],
   5: ["Sprung lanterns", "They throw you upward when you let go."], 6: ["Fly through the hoops", "Each one gives you a push."], 7: ["Some lanterns are torn", "They won’t hold for long. Let go quickly."], 8: ["The street hurts now", "Stay up. Every touch dims your light."], 9: ["High, then low", "Every lantern changes height."],
   11: ["The lanterns sway here", "Time your grab."], 13: ["Mind the live wires", "They spark between the rooftops."], 15: ["Two things to find", "One draws sparks to you, the other takes a hit."],

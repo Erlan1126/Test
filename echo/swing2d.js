@@ -19,8 +19,9 @@ const SW2D = (() => {
   // One tall mast. (x, y): where the hook lets go of the lantern. The pictures are 60 px a metre: the hook at 1 m, the post at 4.6 m. Other cities than Downtown get it in their own ink.
   const MASTS = {};
   function mastPic(n, tone) { if (!window.OURS) return null; let im = MASTS[n]; if (!im) { im = MASTS[n] = new Image(); im.src = `echo/art/downtown/${n}.webp`; } if (!im.complete || !im.naturalWidth) return null; if (!tone) return im; const k = n + tone; if (MASTS[k]) return MASTS[k]; const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d"); x.drawImage(im, 0, 0); x.globalCompositeOperation = "source-atop"; x.globalAlpha = 0.8; x.fillStyle = tone === "warm" ? INK_WARM : INK_COLD; x.fillRect(0, 0, c.width, c.height); return MASTS[k] = c; }
-  function mastAt(ctx, x, y, s, gy, H, tone) {
-    const top = mastPic("mast_top", tone), seg = mastPic("mast_seg", tone), base = mastPic("mast_base", tone), end = Math.min(gy, H + 4 * s);
+  function mastAt(ctx, x, y, s, gy, H, tone, kind) {   // kind: 0 iron lattice, 1 a green iron tube, 2 two timbers
+    const K = ["", "_tube", "_wood"][kind || 0];
+    const top = mastPic("mast_top" + K, tone), seg = mastPic("mast_seg" + K, tone), base = mastPic("mast_base" + K, tone), end = Math.min(gy, H + 4 * s);
     if (!top || !seg || !base) { ctx.strokeStyle = tone === "cold" ? INK_COLD : INK_WARM; ctx.lineWidth = 0.22 * s; ctx.beginPath(); ctx.moveTo(x + 3.6 * s, end); ctx.lineTo(x + 3.6 * s, y - 2.2 * s); ctx.moveTo(x + 3.6 * s, y - 1.6 * s); ctx.bezierCurveTo(x + 2 * s, y - 3.6 * s, x, y - 3 * s, x, y); ctx.stroke(); return; }
     const x0 = x - s, y0 = y - 5.25 * s, put = (im, h, at) => ctx.drawImage(im, x0, at, 6 * s, h * s + 0.5);   // the ring's lowest point is 5.25 m under the picture's top
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, 6 * s, Math.max(0, end - y0)); ctx.clip(); put(top, 13, y0); for (let q = y0 + 13 * s; q < end - 4 * s; q += 4 * s) put(seg, 4, q); if (gy < H + 4 * s && gy - 4 * s > y0 + 5 * s) { put(base, 4, gy - 4 * s); } ctx.restore();
@@ -192,7 +193,11 @@ const SW2D = (() => {
 
     // The tall masts: every lantern hangs from the arm of one, and a cable runs from mast to mast. They stand behind the houses.
     const hangs = a => !(a.tree || a.type === "drift" || a.id >= 5000), mx = 3.6;
-    const masts = () => { let last = null; for (const a of R.anchors) { if (!hangs(a)) { continue; } const p = a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS], q = [p[0] + mx * s, p[1] - 3.35 * s]; if (last && q[0] > -20 && last[0] < W + 20) L.wire(ctx, last, q, (q[0] - last[0]) * 0.06, warmAt((q[0] + last[0]) / 2) > 0.5 ? "rgba(48,22,40,.6)" : "rgba(6,18,38,.7)", 1); last = q; if (p[0] > -7 * s && p[0] < W + 2 * s) mastAt(ctx, p[0], p[1] - 0.2 * s, s, Y(0), H, R.town ? "" : warmAt(q[0]) > 0.5 ? "warm" : "cold"); } };
+    // A lantern that only burns when she is falling has no mast of its own. It hangs from the cable, small and dark, until it lights.
+    const onWire = a => a.on === 9999, masts = () => {
+      let last = null; const ink = x => warmAt(x) > 0.5 ? "rgba(48,22,40,.6)" : "rgba(6,18,38,.7)", to = q => { if (last && q[0] > -20 && last[0] < W + 20) L.wire(ctx, last, q, (q[0] - last[0]) * 0.05, ink((q[0] + last[0]) / 2), 1); last = q; };
+      for (const a of R.anchors) { if (!hangs(a)) continue; const p = a.sway ? [X(a.bx), Y(a.by + 4)] : [X(a.x), Y(a.y) - 12 * LS]; if (onWire(a)) { to([p[0], p[1] - 0.9 * s]); if (p[0] > -20 && p[0] < W + 20) { ctx.strokeStyle = ink(p[0]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p[0], p[1] - 0.9 * s); ctx.lineTo(p[0], p[1]); ctx.stroke(); } continue; }
+        const q = [p[0] + mx * s, p[1] - 3.35 * s], k = a.id % 3; to(q); if (p[0] > -7 * s && p[0] < W + 2 * s) mastAt(ctx, p[0], p[1] - 0.2 * s, s, Y(0), H, R.town ? "" : warmAt(q[0]) > 0.5 ? "warm" : "cold", k); } };
     // ---------- The street, or the harbour ----------
     const water = !!runnerTheme(R.px).water, gy = Y(R.tide || 0);
     if (R.sea) HARBOUR.draw(ctx, { R, W, H, s, X, Y, cam, t, calm, fdt});
@@ -279,12 +284,15 @@ const SW2D = (() => {
       if (a.sway) { const p = hang(a); ctx.strokeStyle = warmAt(x) > 0.5 ? "rgba(48,22,40,.8)" : "rgba(6,18,38,.85)"; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(x, y - 11 * LS); ctx.stroke(); }
       // A lantern that stands free in the sky is carried by a small paper balloon.
       if (!R.sea && !a.tree && !a.broken && (a.type === "drift" || a.id >= 5000)) { const im = mastPic("balloon", ""); if (im) ctx.drawImage(im, x - 1.6 * s, y - 12 * LS - 4.95 * s, 3.2 * s, 5.2 * s); }
-      ctx.globalAlpha = a.broken ? 0.45 : a.off ? 0.35 : 1;
+      const wired = onWire(a); a.show = wired ? (a.show || 0) + ((a.off ? 0 : 1) - (a.show || 0)) * ease(14) : 1;
+      if (wired && a.show < 0.98) { ctx.globalAlpha = 1 - a.show; ctx.fillStyle = "#3a2740"; ctx.beginPath(); ctx.ellipse(x, y - 8 * LS, 0.24 * s, 0.32 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = "rgba(190,170,200,.5)"; ctx.beginPath(); ctx.ellipse(x - 0.08 * s, y - 10 * LS, 0.05 * s, 0.1 * s, 0.3, 0, 7); ctx.fill(); }
+      if (wired && a.show < 0.02) { ctx.globalAlpha = 1; continue; }   // nothing to grab, so nothing that looks like it
+      ctx.globalAlpha = (a.broken ? 0.45 : a.off && !wired ? 0.35 : 1) * a.show;
       // The one a press will grab warms up a little before you touch it.
       const near = hot && !a.off ? mix(0.62, 0.34, aids) : 0, z = LS * (a.final ? 1.5 : shape === "paper" ? 1.1 : 1.2) * (hot ? 1.06 : 1);
       L.lantern(ctx, x, y - 12 * z, z, Math.max(a.lt, near), shape, mk, a.lt > near ? 1 : 0.8, shape === "paper" && R.town && DOWNTOWN.pic("lantern_D") && DOWNTOWN.pic("lantern_L") ? [DOWNTOWN.pic("lantern_D"), DOWNTOWN.pic("lantern_L")] : null);
       if (window.OURS && a !== R.teth) ringAt(ctx, x, y + 8 * LS, s / DU, 0);
-      if (a.off && Math.sin(t * 40 + a.id) > 0.85) shine(ctx, x, y, 22 * LS, CREAM, 0.7); ctx.globalAlpha = 1;
+      if (a.off && !wired && Math.sin(t * 40 + a.id) > 0.85) shine(ctx, x, y, 22 * LS, CREAM, 0.7); ctx.globalAlpha = 1;
     }
     // Which one you'd grab: it breathes a warm light; in the first stages a fine ring and a faint line point to it too.
     if (best && aids < 1 && !R.attract && !R.cleared && !R.over) shine(ctx, X(best.x), Y(best.y), (2.5 + (calm ? 0 : 0.25 * Math.sin(t * 5))) * s, "255,206,136", 0.62 * (1 - aids) * clamp((W + 6 - X(best.x)) / 30));
