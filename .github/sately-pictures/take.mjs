@@ -16,7 +16,7 @@ const simctl = (...a) => execFileSync("xcrun", ["simctl", ...a], { encoding: "ut
 // whenever the run starts. Runs before the app's own scripts.
 const CLOCK = `<script>(() => { const h = localStorage.getItem("__hour"); if (h === null) return; const R = Date, t = new R(); t.setHours(+h, 30, 0, 0); const off = t - new R();
   window.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(R.now() + off); } static now() { return R.now() + off; } }; })();</script>`;
-// MARK_ONLY=1: only the brand mark, in the opening, on Welcome and on the adults screen, as Safari's engine draws it.
+// MARK_ONLY=1: only the brand mark, in the opening and on Welcome (the adults screen uses the same drawing), as Safari's engine draws it.
 const MARK = `<script>(() => { const g = (k) => localStorage.getItem(k); if (g("__age")) window.__qa = Object.assign(window.__qa || {}, { age: g("__age") }); if (!g("__freeze")) return; const st = window.setTimeout;
   window.setTimeout = (f, ms, ...a) => ms === 2180 || ms === 4000 || ms === 550 ? 0 : st(f, ms, ...a); // the opening stays
   st(function hold() { const el = document.querySelector("#intro.go"); if (!el) return st(hold, 30); st(() => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = +g("__freeze"); }), 200); }, 30); })();</script>`;
@@ -119,7 +119,6 @@ if (process.env.MARK_ONLY) {
       simctl("ui", phone, "appearance", mode); await sleep(1500);
       for (const ms of [600, 800]) { await go({ __freeze: String(ms) }); await until(`document.querySelector("#intro .intro-mark svg")`, "the opening"); await raw(`mark-opening-${ms}-${mode}`); }
       await go({ introSeen: "1", __hour: mode === "dark" ? "21" : "13" }); await until(has(".brand-lockup", "/^/") + ` && ${has("button", "/get started/i")}`, "Welcome"); await raw(`mark-welcome-${mode}`);
-      await go({ introSeen: "1", __age: "minor" }); await until(`document.querySelector("#adults .brand-lockup svg")`, "the adults screen"); await raw(`mark-adults-${mode}`);
     }
   } catch (e) { failed++; console.log(`FAIL: ${e.message}`); await raw("mark-stuck").catch(() => {}); }
   process.exit(failed ? 1 : 0);
