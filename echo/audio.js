@@ -150,7 +150,7 @@ const sfx = {
   whoosh(k = 0.5) { flapHit(0.24 + 0.16 * Math.min(1.6, k)); },
   creak(f = 0.5) { hit("creak*", 0.26 + 0.34 * f, { n: 6 }); },
   star(i = 0) { hit(["mitten", "kite", "boat"][i] || "kite", 0.8); [2, 4, 6].forEach((d, q) => pluck("cel", d + i, 0.6, 0.05 + q * 0.13)); },
-  tap(i = 0) { hit("tap" + (i ? 1 : 0), 0.32, { pure: true }); },
+  tap(i = 0) { hit("tap" + (i ? 1 : 0), 0.6, { pure: true }); },
   power() { [1, 2, 3, 4, 5, 6].forEach((d, q) => pluck("harp", d, 0.22 + 0.03 * q, 0.05 + q * 0.07)); },
   light() { sfx.power(); }, unlock() { [0, 2, 3, 5].forEach((d, q) => pluck("harp", d, 0.4, q * 0.12)); }, clear() { pluck("gtr", 3, 0.4); }, flip() { flapHit(0.45); pluck("gtr", 4, 0.3, 0.05); },
   win() { [0, 1, 2, 3, 4, 5, 6].forEach((d, q) => pluck("harp", d, 0.45, q * 0.1)); }, gate() { sfx.win(); }, wake(n = 0) { hit("flame*", 0.28, { n: 4 }); },

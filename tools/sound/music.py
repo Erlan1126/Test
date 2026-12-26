@@ -24,8 +24,11 @@ class T:
     def n(s,t,d,p,v,h=.010):
         t=max(0,t+R.gauss(0,h)); v=int(max(8,min(120,v+R.gauss(0,4)))); s.e.append((t,1,p,v,CUR)); s.e.append((t+d,0,p,0,CUR))
     def cc(s,t,c,v): s.e.append((max(0,t),2,c,int(max(0,min(127,v))),CUR))
-PIANO='/usr/share/sounds/sf2/FluidR3_GM.sf2'   # Frank Wen's own set (MIT): the grand in MuseScore General has no clear origin
+import sys; sys.path.insert(0,'/home/user/snd'); import vcsl; VC={0:'piano',46:'harp'}   # piano and harp: real CC0 recordings (VCSL); everything else: MuseScore General
 def render(name,tracks,sec=None,font=SF):
+    if len(tracks)==1 and tracks[0].b==0 and tracks[0].p in VC:
+        e=tracks[0].e; e=[x[:4] for x in e] if sec is None else [(max(0,x[0]-sec*8*BAR+PRE),)+x[1:4] for x in e if x[4]//8==sec]
+        y=vcsl.play(VC[tracks[0].p],e); n=int((8*BAR+PRE+TAIL)*SR) if sec is not None else len(y); return np.pad(y[:n],((0,max(0,n-len(y))),(0,0)))
     mf=mido.MidiFile(ticks_per_beat=1000,type=1)
     for k,tr in enumerate(tracks):
         t=mido.MidiTrack(); mf.tracks.append(t); ch=9 if tr.b==128 else k if k<9 else k+1
@@ -119,7 +122,7 @@ for b,c in enumerate(PROG):
 def rms(y): 
     z=eq(y,150); return np.sqrt((z**2).mean())+1e-9
 STEMS={
- 'piano':(lambda k:wet(eq(pan(render('p',[P],k,PIANO),.12,.8)*1.15+pan(render('pl',[PL],k,PIANO),-.12,.8),45,3800),.32),-25,(280,-2)),
+ 'piano':(lambda k:wet(eq(pan(render('p',[P],k),.12,.8)*1.15+pan(render('pl',[PL],k),-.12,.8),45,3800),.32),-25,(280,-2)),
  'guitar':(lambda k:wet(eq(pan(render('g',[G],k),-.35),70,7000),.22),-30,(230,-4)),
  'bass':(lambda k:wet(eq(pan(render('ba',[Ba],k),0,.3),32,2500),.08)*1.3+wet(eq(pan(render('br',[Br],k),.2),120,8000),.18)*.8,-32,(210,-6)),
  'strings':(lambda k:wet(eq(render('s',[S1,S2,S3],k),110,4500),.45),-30,(300,-5)),

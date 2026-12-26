@@ -1,8 +1,9 @@
 ROOFTOP LANTERN: WHERE THE MUSIC AND SOUNDS COME FROM
 
-Music: written for this game. The piano is from Fluid (R3) GM by Frank Wen (MIT). All other instruments are from
-MuseScore General (MIT). Both full notices are below. The harp, guitar and celesta notes (harp*, gtr*, cel*) are
-from MuseScore General too. Its grand piano is not used anywhere.
+Music: written for this game. The piano (Steinway B) and the harp, also the single harp notes (harp*), are recordings
+from the Versilian Community Sample Library by Versilian Studios LLC, CC0: https://github.com/sgossner/VCSL
+All other instruments, also the single guitar and celesta notes (gtr*, cel*), are from MuseScore General (MIT), which
+contains Fluid (R3) GM by Frank Wen (MIT). Both full notices are below. Neither set's piano is used anywhere.
 Flame (flame*, lamp): Freesound 105016 by Julien Matthey, CC0, mixed with our own sounds.
 Stair door (door): Freesound 134894 by jberkuta14, CC0, mixed with our own sounds.
 Footsteps (step*, land*, and the far walkers in city): Freesound 384871 to 384880 by Ali_6868, CC0, gravel steps
