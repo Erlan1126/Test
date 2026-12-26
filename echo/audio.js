@@ -1,53 +1,16 @@
-// Lumen Rush: sound effects and the generated background music.
+// Rooftop Lantern: the sound. Real instruments, recorded sounds and sounds we made by hand (echo/snd/); no beeps.
+// Where each sound comes from, and its licence: echo/snd/LICENCES.txt. The files are made by tools/sound/.
 "use strict";
 
-// ---------- Audio ----------
-let AC = null, master = null, sfxBus = null, musicBus = null, echoBus = null, muted = false;   // (an old mute flag from the cave game is ignored: the volume sliders control sound)
-// The key and scale the sound effects play in.
-const mood = { root: 220.0, scale: [0, 3, 5, 7, 10] };
-const pitch = (deg, oct = 0) => {
-  const n = mood.scale.length, d = ((deg % n) + n) % n;
-  return mood.root * Math.pow(2, (mood.scale[d] + 12 * (oct + Math.floor(deg / n))) / 12);
-};
+let AC = null, master = null, sfxBus = null, musicBus = null, musicDuck = null, muted = false;   // (an old mute flag from the cave game is ignored: the volume sliders control sound)
+const SND = { b: {}, last: {}, seed: 77, map: null, beds: null, lit: 0, stepT: 0, flapT: -1, cue: 0, runRef: null, fell: -9, sec: {}, want: false, on: null, spot: 0 };
 function audio() {
   if (!AC) {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      master = AC.createGain();
-      master.connect(AC.destination);
-      sfxBus = AC.createGain();
-      musicBus = AC.createGain();
-      sfxBus.connect(master);
-      musicBus.connect(master);
-      // A feedback delay gives every sound an echo.
-      echoBus = AC.createGain();
-      const delay = AC.createDelay(1);
-      delay.delayTime.value = 0.27;
-      const fb = AC.createGain();
-      fb.gain.value = 0.4;
-      const lp = AC.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 2000;
-      echoBus.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(master);
-      fb.gain.value = 0.28;
-      // A reverb: a long, darkening tail made from decaying noise.
-      const verb = AC.createConvolver(), len = Math.floor(AC.sampleRate * 2.8);
-      const ir = AC.createBuffer(2, len, AC.sampleRate);
-      for (let ch = 0; ch < 2; ch++) {
-        const d = ir.getChannelData(ch);
-        let lpState = 0;
-        for (let k = 0; k < len; k++) {
-          const p = k / len;
-          lpState += (Math.random() * 2 - 1 - lpState) * (0.55 - p * 0.45);  // darker as it fades
-          d[k] = lpState * Math.pow(1 - p, 2.6);
-        }
-      }
-      verb.buffer = ir;
-      const verbGain = AC.createGain();
-      verbGain.gain.value = 0.55;
-      echoBus.connect(verb); verb.connect(verbGain); verbGain.connect(master);
-      applyVolumes();
-      setInterval(musicTick, 60);
+      master = AC.createGain(); sfxBus = AC.createGain(); musicBus = AC.createGain(); musicDuck = AC.createGain();
+      sfxBus.connect(master); musicBus.connect(musicDuck); musicDuck.connect(master); master.connect(AC.destination);
+      applyVolumes(); SND.ready = sndLoad(); setInterval(musicTick, 60);
     } catch (e) { AC = null; }
   }
   // iPhones can leave the sound "interrupted" after a call or an alarm: any touch brings it back.
@@ -60,203 +23,140 @@ document.addEventListener("visibilitychange", () => {
 });
 function applyVolumes() {
   if (!AC) return;
-  master.gain.value = muted ? 0 : 1;
-  sfxBus.gain.value = save.settings.sfx * 0.75;
+  master.gain.value = muted ? 0 : 1.5;
+  sfxBus.gain.value = save.settings.sfx * 0.8;
   musicBus.gain.value = save.settings.music * 0.6;
 }
-function note(freq, o = {}) {
-  if (!AC) return;
-  const t = Math.max(AC.currentTime, o.time || AC.currentTime + (o.at || 0));
-  const dur = o.dur || 0.5, vol = o.vol || 0.15;
-  const osc = AC.createOscillator(), g = AC.createGain();
-  osc.type = o.type || "sine";
-  osc.frequency.setValueAtTime(freq, t);
-  if (o.glide) osc.frequency.exponentialRampToValueAtTime(o.glide, t + dur);
-  // Bell tone: a second oscillator bends the first one's pitch, brightly at first, then fades.
-  if (o.fm) {
-    const mod = AC.createOscillator(), mg = AC.createGain();
-    mod.frequency.value = freq * o.fm;
-    mg.gain.setValueAtTime(freq * (o.fmDepth || 1.2), t);
-    mg.gain.exponentialRampToValueAtTime(1, t + dur * 0.7);
-    mod.connect(mg); mg.connect(osc.frequency);
-    mod.start(t); mod.stop(t + dur + 0.05);
-  }
-  // Chorus: a slightly detuned twin makes pads warm and wide.
-  if (o.chorus) {
-    const twin = AC.createOscillator();
-    twin.type = osc.type;
-    twin.frequency.value = freq;
-    twin.detune.value = o.chorus;
-    osc.detune.value = -o.chorus;
-    twin.connect(g);
-    twin.start(t); twin.stop(t + dur + 0.05);
-  }
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + (o.attack || 0.008));
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  let out = g;
-  if (o.lowpass) {
-    const f = AC.createBiquadFilter();
-    f.type = "lowpass"; f.frequency.value = o.lowpass;
-    g.connect(f); out = f;
-  }
-  osc.connect(g);
-  const bus = o.music ? musicBus : sfxBus;
-  // Sounds from things to your left or right come from that side (best with headphones).
-  if (o.pan && AC.createStereoPanner) {
-    const p = AC.createStereoPanner();
-    p.pan.value = Math.max(-0.9, Math.min(0.9, o.pan));
-    out.connect(p);
-    out = p;
-  }
-  out.connect(bus);
-  if (o.echo !== 0) {
-    const s = AC.createGain();
-    s.gain.value = (o.echo == null ? 0.6 : o.echo) * (o.music ? save.settings.music * 0.6 : save.settings.sfx * 0.75);
-    out.connect(s); s.connect(echoBus);
-  }
-  osc.start(t);
-  osc.stop(t + dur + 0.05);
+
+// ---------- Loading ----------
+// Sounds are unpacked at 24 kHz: they hold nothing above that, and it halves the memory they take on a phone.
+const NOTE_KEYS = [66, 69, 72, 75, 78, 81, 84, 87];
+const SND_FILES = ["city", "wind", "rush", "lamp", "door", "mitten", "kite", "boat", "ui", ...[["creak", 6], ["flap", 6], ["hook", 5], ["flame", 4], ["tap", 2], ["step", 6], ["land", 2]].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => n + i)), ...["harp", "gtr", "cel"].flatMap(n => NOTE_KEYS.map(p => n + p))];
+let decoder = null;
+async function sndGet(name) {
+  const r = await fetch("echo/snd/" + name + ".mp3"); if (!r.ok) throw new Error("sound " + name + " " + r.status);
+  const a = await r.arrayBuffer();
+  if (!decoder) { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; try { decoder = new O(1, 1, 24000); } catch (e) { decoder = AC; } }
+  return new Promise((ok, no) => { const p = decoder.decodeAudioData(a, ok, no); if (p && p.catch) p.catch(no); });
+}
+// A sound that can't be loaded is simply silent; the game never waits for it.
+async function sndLoad() {
+  if (typeof fetch !== "function") return;
+  try { SND.map = await (await fetch("echo/snd/downtown.json")).json(); } catch (e) { return; }
+  await Promise.all([section(0), ...SND_FILES.map(n => sndGet(n).then(b => { SND.b[n] = b; }, () => {}))]);
 }
 
-// Background music: an electronic groove (below) whose key, chords and tempo come from the
-// district you're in.
-const music = { kicks: [], root: 0, on: false, layers: 0, step: 0, next: 0, intensity: 0, district: null };
+// ---------- One sound ----------
+const sRnd = () => (SND.seed = (SND.seed * 16807) % 2147483647) / 2147483647;
+// One sound. Names that end in * pick a different take each time, never the same one twice in a row.
+function hit(name, vol = 0.5, o = {}) {
+  if (!AC) return;
+  if (name.endsWith("*")) { const k = name.slice(0, -1), n = o.n, l = SND.last[k]; let i = Math.floor(sRnd() * n); if (i === l) i = (i + 1) % n; SND.last[k] = i; name = k + i; }
+  const b = SND.b[name]; if (!b) return;
+  const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; s.playbackRate.value = (o.rate || 1) * (o.pure ? 1 : 0.95 + 0.1 * sRnd()); g.gain.value = vol; let out = g; s.connect(g);
+  if (o.low) { const f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = o.low; g.connect(f); out = f; }
+  if (o.pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = o.pan; out.connect(p); out = p; }
+  out.connect(o.music ? musicBus : sfxBus); s.start(AC.currentTime + (o.at || 0));
+}
+const flapHit = (v, o) => { if (AC && AC.currentTime - SND.flapT > 0.22) { SND.flapT = AC.currentTime; hit("flap*", v * 1.25, { n: 6, ...o }); } };
+
+// ---------- Music ----------
+// "The way home": one tune of 48 bars (1 min 55 s) in six parts that always run together. Lighting lamps lets the parts in one by one.
+// It is stored in six sections of 8 bars, each with its own ringing-out, so only the section playing and the next one sit in memory.
+const music = { on: false, layers: 0, intensity: 0, district: null, grow: 0, lv: 0 };
+const PARTS = ["piano", "guitar", "bass", "strings", "clarinet", "top"], PART_VOL = [1, 0.95, 0.9, 1, 1, 1], SECTION = () => SND.map.bar * 8;
+// How many parts play over the piano, 0 to 5.
+const musicLevel = () => Math.max(Math.min(5, Math.floor((music.grow || 0) * 5 + 0.001)), music.layers >= 3 ? 3 : 0);
+function section(k) {
+  if (!SND.sec[k]) { const S = SND.sec[k] = { buf: null }; S.p = Promise.all(PARTS.map(n => (SND.map.rest || []).includes(n + k) ? null : sndGet("m_" + n + k).catch(() => null))).then(b => { S.buf = b; }); }
+  return SND.sec[k].p;
+}
+function bandStart() {
+  if (!AC || !SND.map || SND.on) return; const S = SND.sec[SND.spot]; if (!S || !S.buf) { section(SND.spot); return; }
+  const bus = AC.createGain(); bus.connect(musicBus);
+  SND.on = { bus, t0: AC.currentTime + 0.3, n: SND.spot, first: SND.spot, src: [], g: PARTS.map((n, i) => { const g = AC.createGain(); g.gain.value = i ? 0 : 1; let out = g; if (n === "clarinet" && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = 0.3; g.connect(p); out = p; } out.connect(bus); return g; }) };
+  bandNext();
+}
+// Queue the next section a few seconds early, and let go of the ones already played.
+function bandNext() {
+  const O = SND.on, N = SND.map.sections, L = SECTION(), at = O.t0 + (O.n - O.first) * L - SND.map.pre, now = AC.currentTime, k = O.n % N;
+  if (at - now > L - 2) return;
+  const S = SND.sec[k]; if (!S || !S.buf) { section(k); return; }
+  if (at - now > 4) return;
+  const late = Math.max(0, now + 0.02 - at);
+  if (late < L) S.buf.forEach((b, i) => { if (!b || late >= b.duration) return; const s = AC.createBufferSource(); s.buffer = b; s.connect(O.g[i]); s.start(at + late, late); O.src.push(s); s.onended = () => { O.src = O.src.filter(q => q !== s); }; });
+  O.n++; for (const q of Object.keys(SND.sec)) if (+q !== 0 && +q !== k && +q !== O.n % N && SND.sec[q].buf) delete SND.sec[q];
+}
+function bandStop(sec = 1.2) {
+  const O = SND.on; if (!O) return; SND.on = null; const t = AC.currentTime; O.bus.gain.setTargetAtTime(0, t, sec / 3);
+  O.src.forEach(s => { try { s.stop(t + sec * 1.5); } catch (e) {} }); setTimeout(() => O.bus.disconnect(), sec * 1500 + 200);
+}
 function musicStart(seed, layers) {
-  music.layers = layers; music.intensity = 0;
-  if (!music.on && AC) { music.step = 0; music.next = AC.currentTime + 0.15; }
-  music.on = true;
+  music.layers = layers; music.intensity = 0; music.grow = 0; music.lv = 0; music.on = true;
+  // back from a pause: carry on near where the tune was; a new try starts it from the top
+  const R = typeof run !== "undefined" ? run : null; if (!(R && R === SND.pausedRun && R.t > 1)) SND.spot = 0; SND.pausedRun = null;
+  if (AC) { bandStop(0.3); bandStart(); }
 }
-function musicStop() { music.on = false; }
+function musicStop() {
+  music.on = false; if (!AC) return;
+  if (SND.on && SND.map) { SND.spot = (SND.on.first + Math.max(0, Math.floor((AC.currentTime - SND.on.t0) / SECTION()))) % SND.map.sections; SND.pausedRun = typeof run !== "undefined" ? run : null; }
+  bandStop();
+}
+// A fall: only the piano stays, softly; the others come back as the next try goes well.
+function musicFall() { music.grow = 0; music.lv = 0; if (AC) SND.fell = AC.currentTime; }
+// The chord the band is on right now, as piano keys from low to high.
+const barNow = () => SND.on ? Math.max(0, AC.currentTime - SND.on.t0) / SND.map.bar + SND.on.first * 8 : 0;
+const chordNow = () => SND.map ? SND.map.chords[Math.floor(barNow()) % SND.map.bars] : [];
+// A note waits for the next eighth when that is so close (under 0.075 s) that it still feels like your own timing.
+const toEighth = () => { if (!SND.on) return 0; const e = SND.map.bar / 6, w = e - ((AC.currentTime - SND.on.t0 + 1000 * SND.map.bar) % e); return w < 0.075 ? w : 0; };
+const pluck = (inst, i, vol, at = 0) => { const c = chordNow().filter(p => p >= 66); if (!c.length) return; const p = c[Math.max(0, Math.min(c.length - 1, i))], k = NOTE_KEYS.reduce((a, b) => Math.abs(b - p) < Math.abs(a - p) ? b : a); hit(inst + k, vol, { at, pure: true, rate: Math.pow(2, (p - k) / 12), music: true }); };
+// The phrase your grabs play grows with the district: four notes at first, all eight at ten relit homes.
+const grabPhraseLen = () => { const D = music.district; if (!D || typeof districtHomes !== "function") return 8; try { return Math.min(8, 4 + Math.ceil(districtHomes(D.amb | 0) * 0.4)); } catch (e) { return 8; } };
 function musicTick() {
-  if (!AC || !music.on || muted || AC.state !== "running") { if (AC) music.next = AC.currentTime + 0.1; return; }
-  beatTick();
-}
-
-// The swing's music (in A minor unless the district says otherwise): a calm bed of heartbeat, pad and bass
-// under your grab melody, which opens into the full groove (kick on every beat, claps, hats, pumping bass,
-// chord stabs) on Perfect chains, combos, Overdrive and bosses; a lead joins on long chains.
-// It gets a little faster and fuller the faster you run.
-const BEAT_SCALE = [0, 2, 3, 5, 7, 8, 10], BEAT_PROG = [0, 5, 2, 6];
-const beatHz = (deg, oct) => ((music.district && music.district.base) || 110) * Math.pow(2, (BEAT_SCALE[((deg % 7) + 7) % 7] + 12 * (oct + Math.floor(deg / 7))) / 12);
-// How hard the beat is hitting right now: 1 on a kick, fading over about a tenth of a second.
-function beatPulse() { if (!AC || !music.on || !music.kicks.length) return 0; const now = AC.currentTime; let last = -1; for (const k of music.kicks) if (k <= now) last = k; return last < 0 ? 0 : Math.exp(-(now - last) * 9); }
-function beatTick() {
-  const D = music.district || {}, bpm = (D.bpm || 116) + (music.intensity || 0) * 14, step = 60 / bpm / 4, PROG = D.prog || BEAT_PROG;
-  while (music.next < AC.currentTime + 0.3) {
-    const k = music.step, t = music.next, bar = Math.floor(k / 16), root = PROG[bar % 4], s = k % 16, full = music.layers >= 3 || (music.intensity || 0) > 0.9;
-    // Calm bed (most of the time): a soft heartbeat, a warm pad and a slow bass, so your grab melody leads.
-    // The full groove (four-on-the-floor kick, claps, hats, stabs) comes in when you earn it: Perfect
-    // chains, long combos, Overdrive and bosses.
-    if (full ? s % 4 === 0 : s === 0 || s === 8) { note(full ? 150 : 110, full ? { time: t, dur: 0.28, vol: 0.32, glide: 42, echo: 0, attack: 0.003, music: true } : { time: t, dur: 0.24, vol: 0.17, glide: 48, lowpass: 320, echo: 0, attack: 0.004, music: true }); music.kicks.push(t); if (music.kicks.length > 8) music.kicks.shift(); }
-    if (!full && (s === 2 || s === 10)) note(100, { time: t, dur: 0.18, vol: 0.08, glide: 46, lowpass: 280, echo: 0, attack: 0.004, music: true });
-    if (!full && s === 0) [0, 2, 4].forEach((d, i) => note(beatHz(root + d, 0), { time: t + i * 0.02, dur: step * 16, vol: 0.016, chorus: 7, lowpass: 1400, attack: 0.7, echo: 0.5, music: true }));
-    music.root = root;
-    // Each district's own sounds under the music.
-    const A = D.amb, rnd = Math.random();
-    if (A === 0 && s === 0 && bar % 2 === 0) noise({ time: t, filter: "lowpass", freq: 160, q: 0.5, dur: step * 30, attack: 1.2, vol: 0.02, music: true });
-    else if (A === 1 && s === 10 && rnd < 0.5) note(beatHz(root + [4, 7, 9, 11][Math.floor(rnd * 8) % 4], 3), { time: t, dur: 1.2, vol: 0.012, type: "triangle", echo: 1, music: true });
-    else if (A === 2 && s === 0 && bar % 2 === 0) noise({ time: t, filter: "lowpass", freq: 300, glide: 900, q: 0.7, dur: step * 28, attack: 1.4, vol: 0.035, music: true });
-    else if (A === 3 && s % 2 === 1 && rnd < 0.12) note(beatHz(root + [0, 2, 4, 7][Math.floor(rnd * 32) % 4], 3), { time: t, dur: 0.06, vol: 0.01, type: "square", lowpass: 3500, music: true });
-    else if (A === 4 && s % 4 === 2) for (let q = 0; q < 2; q++) noise({ time: t + q * 0.05, filter: "bandpass", freq: 4800, q: 8, dur: 0.035, attack: 0.002, vol: 0.012, music: true });
-    else if (A === 5 && s === 0 && bar % 2 === 0) noise({ time: t, filter: "bandpass", freq: 500, glide: 1100, q: 1.2, dur: step * 30, attack: 1.6, vol: 0.022, music: true });
-    if (full && (s === 4 || s === 12)) noise({ time: t, filter: "bandpass", freq: 1700, q: 0.7, dur: 0.16, attack: 0.002, vol: 0.16, music: true });
-    if (full && s % 2 === 0) noise({ time: t, filter: "highpass", freq: 8500, q: 0.5, dur: s % 4 === 2 ? 0.12 : 0.04, attack: 0.001, vol: s % 4 === 2 ? 0.05 : 0.03, music: true });
-    if (!full && (s === 0 || s === 8)) note(beatHz(root, -1), { time: t, dur: step * 7.5, vol: 0.07, type: "triangle", lowpass: 520, attack: 0.02, echo: 0, music: true });
-    if (full && s % 2 === 0) note(beatHz(root, -1) * (s % 8 === 6 ? 2 : 1), { time: t, dur: step * 1.7, vol: 0.09, type: "sawtooth", lowpass: 380 + (music.intensity || 0) * 500, attack: 0.004, echo: 0, music: true });
-    if (full && (s === 0 || s === 6 || s === 10)) [0, 2, 4].forEach(d => note(beatHz(root + d, 1), { time: t, dur: step * 2.2, vol: 0.022, type: "sawtooth", chorus: 8, lowpass: 1800, attack: 0.005, echo: 0.25, music: true }));
-    // A lead melody joins on long Perfect chains: a little phrase in the district's key.
-    if (music.layers >= 4 && (s === 0 || s === 3 || s === 6 || s === 8 || s === 11 || s === 14)) { const mel = [4, 2, 4, 7, 6, 4][[0, 3, 6, 8, 11, 14].indexOf(s)] + (bar % 2 ? 2 : 0); note(beatHz(root + mel, 2), { time: t, dur: step * 2.6, vol: 0.026, type: "triangle", lowpass: 3200, attack: 0.01, echo: 0.5, music: true }); }
-    if (music.layers >= 3 && s % 2 === 0) { const arp = [0, 2, 4, 7, 4, 2, 7, 9][(s / 2) % 8]; note(beatHz(root + arp, 2), { time: t, dur: step * 1.6, vol: 0.02, type: "square", lowpass: 2600, attack: 0.003, echo: 0.4, music: true }); }
-    music.step++; music.next += step;
+  if (!AC || AC.state !== "running") return; const t = AC.currentTime, R = typeof run !== "undefined" ? run : null, T = R && R.town;
+  if (R !== SND.runRef) { SND.runRef = R; SND.cue = 0; SND.lit = R ? R.lit || 0 : 0; }
+  if (music.on && !SND.on) bandStart(); if (SND.on) bandNext(); airSound(R);
+  // how full the band is, 0 to 5: the lamps she has lit, held back while she is making mistakes
+  if (SND.on) {
+    const all = T && T.houses ? T.houses.length : 0, lamps = all && R.stageLen ? Math.min(1, (R.lit || 0) / 32) : null, k = 5 * (lamps == null ? music.grow || 0 : Math.min(lamps, (music.grow || 0) + 0.25));
+    let w = [1, k, k - 1, k - 2, k - 3, k - 4].map(v => Math.max(0, Math.min(1, v))), tc = 0.8;
+    if (R && R.cleared && R.homeAt == null) { w[2] *= 0.3; w[4] *= 0.4; tc = 0.5; }
+    if (R && R.homeAt != null) { const a = R.t - R.homeAt, E = T && T.end, back = E && E.back != null; w = a < 2.4 ? [1, 0.6, 0, 1.25, 0, 0.7] : back ? [1, 0.7, 0.35, 1.1, 0.7, 1] : [0.85, 0, 0, 0.42, 0, 0]; tc = a < 2.4 ? 0.35 : 1.1; }
+    if (t - SND.fell < 1.6) { w = [0.45, 0, 0, 0, 0, 0]; tc = 0.12; }
+    SND.on.g.forEach((g, i) => g.gain.setTargetAtTime(w[i] * PART_VOL[i], t, tc));
+  }
+  if (R && !R.attract && !R.paused) {
+    // every lamp she lights catches with a small breath of flame
+    const n = (R.lit || 0) - SND.lit; if (n > 0) for (let i = 0; i < Math.min(2, n); i++) hit("flame*", 0.55 - 0.15 * i, { n: 4, at: 0.05 + 0.16 * i, pan: i ? 0.35 : -0.1 }); SND.lit = R.lit || 0;
+    // boots on the tiles while she runs
+    const sp = Math.hypot(R.vx || 0, R.vy || 0); if (R.roof && !R.cleared && sp > 3 && t - SND.stepT > Math.max(0.17, 3.6 / sp)) { SND.stepT = t; hit("step*", 0.42, { n: 6 }); }
+    // home: the door, his mother's steps, the boy running to her, and the hug
+    if (T && T.end && R.homeAt != null) { const a = R.t - R.homeAt, off = T.end.off, cues = [[1.0, () => hit("door", 0.5, { pan: 0.35 })], [1.5, () => hit("step*", 0.2, { n: 6, pan: 0.35, low: 1600 })], [1.85, () => hit("step*", 0.17, { n: 6, pan: 0.3, low: 1600 })], [off + 0.05, () => hit("flap*", 0.22, { n: 6, low: 1500 })], ...[0.42, 0.6, 0.78, 0.96].map(d => [off + d, () => hit("step*", 0.18, { n: 6, rate: 1.35, pan: 0.15 })]), [off + 1.15, () => hit("mitten", 0.4, { pan: 0.2 })]]; while (SND.cue < cues.length && a >= cues[SND.cue][0]) cues[SND.cue++][1](); }
   }
 }
+// ---- the air and the street: always there, in the menus too, quieter or louder with where she is
+function airSound(R) {
+  if (!AC || !SND.b.city || !SND.b.wind || !SND.b.rush) return; const t = AC.currentTime;
+  if (!SND.beds) SND.beds = ["city", "wind", "rush"].map(n => { const s = AC.createBufferSource(), g = AC.createGain(); const b = SND.b[n]; s.buffer = b; s.loop = true; s.loopStart = 0.2; s.loopEnd = 0.2 + SND.map.loops[n]; g.gain.value = 0; s.connect(g); g.connect(sfxBus); s.start(t, n === "city" ? 2 : 0.2); return g.gain; });
+  const live = R && !R.paused && !R.attract, h = live ? Math.max(0, Math.min(1, (R.py || 0) / 45)) : 0.5, k = live && R.mode3 && !R.over && R.homeAt == null ? Math.max(0, Math.min(1, (Math.hypot(R.vx, R.vy) - 13) / 22)) : 0;
+  const v = [0.34 - 0.18 * h, 0.13 + 0.12 * h, 0.46 * Math.pow(k, 1.5)]; SND.beds.forEach((g, i) => g.setTargetAtTime(v[i], t, i === 2 ? 0.11 : 0.5));
+}
 
+// ---------- Everything you do ----------
+const GRABS = [1, 3, 2, 4, 3, 5, 4, 2];
 const sfx = {
-  coin(n = 0) { const p = [0, 2, 4, 7, 9][n % 5] + 12 * Math.min(2, Math.floor(n / 5) % 3); note(988 * Math.pow(2, p / 12), { dur: 0.13, vol: 0.07, type: "square", lowpass: 4200, attack: 0.002, echo: 0.15 }); note(1976 * Math.pow(2, p / 12), { at: 0.04, dur: 0.1, vol: 0.03, type: "triangle", echo: 0 }); },
-  jump() { noise({ filter: "highpass", freq: 900, glide: 3200, dur: 0.22, attack: 0.01, vol: 0.07 }); note(330, { dur: 0.16, vol: 0.06, type: "square", lowpass: 1600, glide: 660, attack: 0.003, echo: 0 }); },
-  land() { note(110, { dur: 0.1, vol: 0.12, glide: 60, echo: 0, attack: 0.002 }); },
-  crash() { noise({ filter: "lowpass", freq: 1800, glide: 120, dur: 0.6, attack: 0.002, vol: 0.2 }); note(90, { dur: 0.45, vol: 0.2, glide: 35, echo: 0.2, attack: 0.002 }); note(220, { at: 0.02, dur: 0.25, vol: 0.08, type: "square", lowpass: 900, glide: 80, echo: 0 }); },
-  power() { [0, 4, 7, 12, 16].forEach((d, i) => note(523 * Math.pow(2, d / 12), { at: i * 0.05, dur: 0.3, vol: 0.06, type: "square", lowpass: 3000, echo: 0.3 })); },
-  close() { noise({ filter: "bandpass", freq: 600, glide: 2400, q: 1.2, dur: 0.3, attack: 0.02, vol: 0.12 }); },
-  // A star landing on the end card: each one a step higher; the third rings longer.
-  star(i = 0) { const d = [0, 4, 7][i] || 0; note(659.25 * Math.pow(2, d / 12), { dur: i === 2 ? 0.9 : 0.35, vol: 0.07, type: "triangle", echo: 0.6 }); note(1318.5 * Math.pow(2, d / 12), { at: 0.02, dur: 0.25, vol: 0.03, fm: 3, fmDepth: 0.5, echo: 0.6 }); if (i === 2) [12, 16, 19].forEach((x, k) => note(659.25 * Math.pow(2, x / 12), { at: 0.18 + k * 0.07, dur: 0.8, vol: 0.04, type: "triangle", echo: 0.8 })); },
-  clear() { note(784, { dur: 0.12, vol: 0.05, type: "triangle", echo: 0.2 }); note(1175, { at: 0.06, dur: 0.16, vol: 0.05, type: "triangle", echo: 0.2 }); },
-  // Letting go: a soft whoosh, fuller the faster you fly (0..1). (It used to take the speed as a pan, so every whoosh sat hard right.)
-  whoosh: (k = 0.5) => noise({ freq: 400, glide: 1200, q: 1.2, dur: 0.5, attack: 0.15, vol: 0.07 + 0.07 * Math.max(0, Math.min(1, k)), echo: 0.5 }),
-  // A Perfect rings the current chord of the music, a step higher with each one in a chain.
-  perfect(n = 1) { if (music.on) { const up = Math.min(6, n - 1); [0, 2, 4].forEach((d, i) => note(beatHz(music.root + d + up, 2), { at: i * 0.045, dur: 0.26, vol: 0.08, type: "triangle", echo: 0.4 })); return; } const p = Math.min(14, (n - 1) * 2); [0, 4, 7].forEach((d, i) => note(784 * Math.pow(2, (d + p) / 12), { at: i * 0.045, dur: 0.22, vol: 0.08, type: "triangle", echo: 0.35 })); },
-  flip() { [0, 7, 12].forEach((d, i) => note(659 * Math.pow(2, d / 12), { at: i * 0.06, dur: 0.18, vol: 0.06, type: "square", lowpass: 3200, echo: 0.3 })); },
-  bump() { note(140, { dur: 0.16, vol: 0.12, glide: 70, echo: 0.2 }); },
-  light() { [0, 2, 4, 7].forEach((d, i) => note(pitch(d, 1), { at: i * 0.07, dur: 0.9, vol: 0.09, fm: 3.5, fmDepth: 0.8, echo: 0.8 })); },
-  fail() { [4, 3, 2, 0].forEach((d, i) => note(pitch(d, 0), { at: i * 0.18, dur: 0.7, vol: 0.09, type: "triangle" })); },
-  win() {
-    [0, 2, 4, 7].forEach((d, i) => note(pitch(d, 1), { at: i * 0.11, dur: 1.4, vol: 0.09 }));
-    note(pitch(0, -1), { dur: 1.8, vol: 0.08, type: "triangle" });
-  },
-  gate() { note(pitch(0, -2), { dur: 1.6, vol: 0.14, type: "sawtooth", lowpass: 500, attack: 0.2, echo: 0.6 }); [0, 4, 7, 12].forEach((d, i) => note(pitch(d, 0), { at: 0.2 + i * 0.09, dur: 1.2, vol: 0.06 })); },
-  tick() { note(1400, { dur: 0.05, vol: 0.05, type: "square", lowpass: 2500, echo: 0 }); },
-  unlock() { [0, 4, 7, 9, 14].forEach((d, i) => note(pitch(d, 0), { at: i * 0.08, dur: 0.8, vol: 0.07 })); },
+  grab(i = 0) { hit("hook*", 0.40, { n: 5 }); pluck("harp", GRABS[i % grabPhraseLen()], 1.1, toEighth()); },
+  perfect(n = 1) { const i = GRABS[(n - 1) % 8]; pluck("gtr", i + 1, 0.5, 0.03 + toEighth()); if (n % 4 === 0) pluck("gtr", i + 3, 0.38, 0.16); },
+  whoosh(k = 0.5) { flapHit(0.24 + 0.16 * Math.min(1.6, k)); },
+  creak(f = 0.5) { hit("creak*", 0.26 + 0.34 * f, { n: 6 }); },
+  star(i = 0) { hit(["mitten", "kite", "boat"][i] || "kite", 0.8); [2, 4, 6].forEach((d, q) => pluck("cel", d + i, 0.6, 0.05 + q * 0.13)); },
+  tap(i = 0) { hit("tap" + (i ? 1 : 0), 0.6, { pure: true }); },
+  power() { [1, 2, 3, 4, 5, 6].forEach((d, q) => pluck("harp", d, 0.22 + 0.03 * q, 0.05 + q * 0.07)); },
+  light() { sfx.power(); }, unlock() { [0, 2, 3, 5].forEach((d, q) => pluck("harp", d, 0.4, q * 0.12)); }, clear() { pluck("gtr", 3, 0.4); }, flip() { flapHit(0.45); pluck("gtr", 4, 0.3, 0.05); },
+  win() { [0, 1, 2, 3, 4, 5, 6].forEach((d, q) => pluck("harp", d, 0.45, q * 0.1)); }, gate() { sfx.win(); }, wake(n = 0) { hit("flame*", 0.28, { n: 4 }); },
+  lamp() { hit("lamp", 0.85, { pure: true }); [0, 1, 2, 3, 4, 5, 6, 7].forEach((d, q) => pluck("harp", d, 0.36 + 0.02 * q, 0.3 + q * 0.085)); },
+  touch(f = 0.5) { if (f > 0.35) hit("land*", 0.3 + 0.4 * f, { n: 2 }); else hit("step*", 0.5, { n: 6 }); }, land() { sfx.touch(0.4); }, bump() { sfx.touch(0.6); }, crash() { hit("land*", 0.8, { n: 2, rate: 0.85 }); },
+  jump() { flapHit(0.42); hit("step*", 0.4, { n: 6 }); }, close() { flapHit(0.4); }, reel(k = 0) { hit("creak*", 0.07, { n: 6, rate: 1.25 + 0.3 * k }); },
+  fall() { hit("flap*", 0.6, { n: 6, rate: 0.75 }); pluck("gtr", 0, 0.3, 0.1); }, fail() { sfx.fall(); }, tick() { hit("ui", 0.4); }, coin() { pluck("cel", 4, 0.25); },
 };
-// Filtered noise: hats, claps and whooshes.
-let noiseBuf = null;
-function noise(o = {}) {
-  if (!AC) return;
-  if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1; }
-  const t = o.time ? Math.max(AC.currentTime, o.time) : AC.currentTime + (o.at || 0), dur = o.dur || 0.5;
-  const src = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
-  src.buffer = noiseBuf; src.loop = true;
-  f.type = o.filter || "bandpass"; f.frequency.setValueAtTime(o.freq || 800, t); f.Q.value = o.q || 1;
-  if (o.glide) f.frequency.exponentialRampToValueAtTime(o.glide, t + dur);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(o.vol || 0.1, t + (o.attack || 0.02));
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f); f.connect(g);
-  let out = g;
-  if (o.pan && AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = Math.max(-0.95, Math.min(0.95, o.pan)); g.connect(p); out = p; }
-  out.connect(o.music ? musicBus : sfxBus);
-  if (o.echo) { const s = AC.createGain(); s.gain.value = o.echo * save.settings.sfx * 0.75; out.connect(s); s.connect(echoBus); }
-  src.start(t, Math.random()); src.stop(t + dur + 0.05);
-}
-// ---------- Your swing is the melody ----------
-// Every grab plays the next note of the district's phrase, in the chord the music is on, so a
-// clean run of grabs sings a tune. A tiny click answers at once (feel must never wait); the bell
-// itself lands on the music's next sixteenth when that is close enough to feel like your timing.
-const GRAB_PHRASES = [
-  [0, 2, 4, 2, 5, 4, 2, 7],    // Downtown: steady, hopeful
-  [4, 5, 4, 2, 0, 2, 4, 9],    // the Markets: a lilting folk turn
-  [0, 4, 7, 4, 2, 4, 0, 6],    // the Harbour: wide, like a horn across water
-  [7, 7, 4, 9, 7, 4, 2, 4],    // the Arcade: bouncy, on repeat
-  [2, 4, 0, 4, 7, 6, 4, 2],    // the Park: a music-box lullaby
-  [0, 4, 7, 9, 11, 9, 7, 14]   // the Tower: climbing toward dawn
-];
-function onBeatGrid(maxWait = 0.06) {
-  if (!AC || !music.on || !music.kicks.length) return 0;
-  const D = music.district || {}, step = 60 / ((D.bpm || 116) + (music.intensity || 0) * 14) / 4, now = AC.currentTime;
-  let last = -1; for (const k of music.kicks) if (k <= now) last = k;
-  if (last < 0) return 0;
-  const wait = last + Math.ceil((now - last) / step - 1e-4) * step - now;
-  return wait >= 0 && wait <= maxWait ? wait : 0;
-}
-// The tune grows with the district: with no homes relit it is four notes; each home you relight there
-// lets more of the phrase sing (all eight at ten homes), and a finished district sings a harmony with you.
-const grabPhraseLen = () => { const D = music.district; if (!D || typeof districtHomes !== "function") return 8; try { return Math.min(8, 4 + Math.ceil(districtHomes(D.amb | 0) * 0.4)); } catch (e) { return 8; } };
-sfx.grab = (i = 0) => {
-  const D = music.district || {}, ph = GRAB_PHRASES[(D.amb | 0) % GRAB_PHRASES.length], n = grabPhraseLen(), deg = ph[((i % n) + n) % n];
-  const f = music.on ? beatHz(music.root + deg, 2) : pitch(deg, 1), at = onBeatGrid();
-  note(f * 2, { dur: 0.05, vol: 0.025, type: "triangle", attack: 0.002, echo: 0 });
-  note(f, { at, dur: 0.6, vol: 0.075, fm: 2, fmDepth: 0.9, attack: 0.004, echo: 0.55 });
-  if (music.district && typeof districtHomes === "function" && districtHomes(music.district.amb | 0) >= 10) note(music.on ? beatHz(music.root + deg + 2, 2) : pitch(deg + 2, 1), { at: at + 0.01, dur: 0.6, vol: 0.04, fm: 2, fmDepth: 0.7, attack: 0.006, echo: 0.55 });
-};
-// The city answers: each building that wakes rings one warm, low note of the current chord, so
-// the more of the city you light, the fuller the harmony under your melody.
-sfx.wake = (n = 0) => {
-  const deg = [0, 2, 4, 6][((n % 4) + 4) % 4];
-  const f = music.on ? beatHz(music.root + deg, 1) : pitch(deg, 0);
-  note(f, { at: onBeatGrid(0.1), dur: 1.3, vol: 0.04, type: "triangle", attack: 0.03, lowpass: 2400, echo: 0.7 });
-};
-// Reeling in: a soft tick that climbs as the rope gets shorter.
-sfx.reel = (k = 0) => note(520 + k * 520, { dur: 0.045, vol: 0.022, type: "triangle", attack: 0.004 });
-// A window lights up: a warm rising chord with a bell on top.
-sfx.home = () => { [0, 4, 7, 12, 16].forEach((d, i) => note(261.63 * Math.pow(2, d / 12), { at: i * 0.07, dur: 1.4, vol: 0.05, type: "triangle", attack: 0.01, echo: 0.9 })); note(1046.5, { at: 0.38, dur: 2, vol: 0.035, fm: 3.5, fmDepth: 0.6, echo: 1 }); };
 function buzz(ms) { try { if (save.settings.vibrate && navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }

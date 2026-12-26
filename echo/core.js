@@ -1,9 +1,9 @@
-// Lumen Rush: small shared helpers every other file uses. Loaded first.
+// Rooftop Lantern: small shared helpers every other file uses. Loaded first.
 "use strict";
 
 const $ = id => document.getElementById(id);
 // The game's version, shown in Settings › About. Raise it with every release.
-const GAME_VERSION = "0.17.0";
+const GAME_VERSION = "0.18.0";
 // Which screen is showing: title | run | settings.
 let screen = "title";
 

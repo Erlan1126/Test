@@ -1,14 +1,12 @@
-// Lumen Rush: the home screen, the Today panel, settings, backup and startup.
+// Rooftop Lantern: the home screen, the Today panel, settings, backup and startup.
 "use strict";
 
 // ---------- Screens ----------
 const screens = { title: $("titleScreen"), run: $("runScreen"), settings: $("settingsScreen") };
 function show(name) {
   screen = name;
-  // The tab bar sits under Home; sheets close when the screen changes.
-  document.body.classList.toggle("tabs", name === "title");
+  // Sheets close when the screen changes.
   document.body.classList.toggle("inrun", name === "run");
-  $("tabHome").classList.toggle("on", name === "title");
   for (const id of ["todayPanel", "sheet"]) $(id).hidden = true;
   if (name === "title") $("titleScreen").classList.remove("launch");
   for (const k in screens) screens[k].classList.toggle("on", k === name);
@@ -34,43 +32,43 @@ function showTitle() {
 // Messages show one at a time so several unlocks never pile up over the screen.
 const toastQueue = [];
 let toastBusy = false;
-function toast(html, sound) {
-  toastQueue.push([html, sound]);
+function toast(html, sound, home) {   // home: under the title, and up long enough to read
+  toastQueue.push([html, sound, home]);
   if (!toastBusy) nextToast();
 }
 function nextToast() {
-  // Mid-run, awards wait for the run to end so nothing covers the game.
-  if (toastQueue.length && screen === "run" && run && !run.paused && $("stageCard").hidden && $("runOver").hidden) { toastBusy = true; setTimeout(nextToast, 800); return; }
+  // Mid-run, awards wait for the run to end so nothing covers the game; nor while someone new is being met.
+  if (toastQueue.length && (castNew || screen === "run" && run && !run.paused && $("stageCard").hidden && $("runOver").hidden)) { toastBusy = true; setTimeout(nextToast, 800); return; }
   const item = toastQueue.shift();
   if (!item) { toastBusy = false; return; }
   toastBusy = true;
   const el = document.createElement("div");
-  el.className = "toast";
+  el.className = item[2] ? "toast home" : "toast";
   el.innerHTML = item[0];
   $("toasts").appendChild(el);
   if (item[1]) sfx.unlock();
-  setTimeout(() => { el.remove(); nextToast(); }, 2650);
+  setTimeout(() => { el.remove(); nextToast(); }, item[2] ? 4550 : 2650);
 }
 
 // ---------- Home ----------
 function renderTitle() {
   if (typeof grantChapterRewards === "function") grantChapterRewards(false);
+  CAST.wear(); CAST.meet();
   const rs = runSave();
-  { const hl = homesLit(); $("homeBestLabel").textContent = `of ${STAGES_N} lit`; $("homeBest").textContent = `${hl}`; $("heroRing").style.setProperty("--p", (hl / STAGES_N * 100).toFixed(1)); $("tileCity").textContent = `${hl}/${STAGES_N} lit`; }
-  $("playSub").textContent = save.settings.tapMode ? "Tap to swing, tap again to fly" : "Hold to swing, let go to fly";
+  { const hl = homesLit(); $("homeBest").textContent = `${hl}`; $("tileCity").textContent = `${hl}/${STAGES_N} lit`; }
   // Big numbers stay short in the top bar (12.3k), so it fits small phones.
   { const g = save.glow || 0; $("chipLights").querySelector("b").textContent = g >= 10000 ? `${(Math.floor(g / 100) / 10).toLocaleString()}k` : g.toLocaleString(); }
   $("chipLevel").textContent = `Lv ${lumiLevel(rs.xp || 0).lv}`;
   { const ds = save.dailyStage && save.dailyStage.day === dayNumber() ? save.dailyStage : null; $("tileDaily").textContent = typeof dailyMod === "function" && !ds ? dailyMod().name : ds ? `${"★".repeat(ds.stars || 1)} · ${ds.time.toFixed(1)} s` : `${stagePerson(0)[0]} waits`; }
   { const open = endlessOpen(); $("hardBtn").classList.toggle("locked", !open); $("hardBtn").classList.toggle("free", !open); $("tileEndlessName").textContent = open ? "Night shift" : "Free swing"; $("tileEndless").textContent = !open ? "Just swing" : rs.night && rs.night.week === weekNumber() && rs.night.best ? `Week: ${rs.night.best} windows` : rs.best ? `Best ${rs.best.toLocaleString()}` : "Light the city"; }
   $("todayDot").hidden = calState().claimed;
-  { const n = stageNext(), st = stageStars(n); $("playLabel").textContent = st ? `Replay stage ${n}` : "Bring the light"; $("playSub").textContent = st ? `${starText(st)} · go for 3 stars` : `Stage ${n} · ${stageChapter(n)}`;
-    const [who, line] = stagePerson(n); $("heroWhere").textContent = `Stage ${n}${n % 10 === 0 ? " · Boss" : ""}`; $("heroWho").textContent = stageWaiting(n); $("heroLine").textContent = st ? `“${line}”` : "Their window is still dark. Bring the light home."; }
-  if (stageRace && !stageRace.done) { $("playLabel").textContent = "Race your friend"; $("playSub").textContent = `${stageRace.n ? `Stage ${stageRace.n}` : "Daily stage"} · beat ${stageRace.time.toFixed(1)} s`; }
-  else if (challengeFrom) { $("playLabel").textContent = "Accept challenge"; $("playSub").textContent = `Beat ${challengeFrom.score.toLocaleString()}`; }
+  { const n = stageNext(), hl = homesLit(), all = hl >= STAGES_N;
+    $("heroWho").textContent = all ? "Every window is lit." : SCENES.dark(n); $("playLabel").textContent = all ? "Swing it once more" : n === 1 ? "Take him home" : `Bring it to ${SCENES.them(n)}`;
+    $("heroLine").textContent = all ? "The city is awake, and it knows your name." : !hl ? "" : hl === 1 ? "One window is lit. Fifty-nine to go." : `${hl} windows are lit, ${STAGES_N - hl} to go.`; }
+  if (stageRace && !stageRace.done) { $("playLabel").textContent = "Race your friend"; $("heroLine").textContent = `Your friend took ${stageRace.time.toFixed(1)} seconds.`; }
+  else if (challengeFrom) { $("playLabel").textContent = "Swing their street"; $("heroLine").textContent = `Your friend scored ${challengeFrom.score.toLocaleString()}.`; }
   // The daily gift waits on the Today tab (its dot); nothing pops up over Play.
-  $("titleMeta").textContent = "";
-  startTitleRun();
+  $("stagesBtn").hidden = !homesLit() && !endlessOpen() && stageSave().unlocked < 2; $("castBtn").hidden = $("stagesBtn").hidden; startTitle();
 }
 
 const tap = (id, fn) => $(id).addEventListener("click", e => { e.stopPropagation(); audio(); fn(e); });
@@ -80,8 +78,11 @@ function playNow(opts = {}) {
   $("titleScreen").classList.add("launch");
   setTimeout(() => startRun(opts), 230);
 }
-tap("playBtn", () => { if (stageRace && !stageRace.done) { stageRace.done = true; $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageRace.n, { race: stageRace }); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); return; } if (!save.opening && !(stageSave().best[1] && stageSave().best[1].stars)) { playOpening(() => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(1), 200); }); return; } $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageNext()); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); });
+tap("playBtn", () => { if (stageRace && !stageRace.done) { stageRace.done = true; $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageRace.n, { race: stageRace }); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); return; }
+  if (challengeFrom) { playNow({ challenge: challengeFrom }); return; }
+  if (!save.opening && !(stageSave().best[1] && stageSave().best[1].stars)) { playOpening(() => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(1), 200); }); return; } $("titleScreen").classList.add("launch"); setTimeout(() => { startStage(stageNext()); if (screen !== "run") $("titleScreen").classList.remove("launch"); }, 200); });
 tap("stagesBtn", () => openSheet("stages"));
+tap("castBtn", () => { castSeen = castNew = castThen = null; openSheet("cast"); });
 tap("dailyRunBtn", () => { $("titleScreen").classList.add("launch"); setTimeout(() => startStage(0), 200); });
 // The Night shift (endless) opens once Downtown is finished: the story comes first.
 function endlessOpen() { return !!(stageSave().best[10] && stageSave().best[10].stars) || (runSave().best || 0) > 0; }
@@ -110,8 +111,9 @@ function renderToday2() {
 for (const [id, kind] of [["tabShop", "upgrades"], ["tabFriends", "ranks"], ["todayAwards", "awards"], ["levelsBtn", "locker"], ["looksBtn", "locker"]])
   tap(id, () => openSheet(kind));
 tap("tabHome", () => showTitle());
+tap("sheetClose", () => { $("sheet").hidden = true; castDone(); });
 // Tapping the dimmed backdrop closes a sheet.
-for (const id of ["sheet", "todayPanel"]) $(id).addEventListener("click", e => { if (e.target.id === id) $(id).hidden = true; });
+for (const id of ["sheet", "todayPanel"]) $(id).addEventListener("click", e => { if (e.target.id === id) { $(id).hidden = true; if (id === "sheet") castDone(); } });
 // A soft tick when a switch changes, so settings feel alive.
 document.addEventListener("click", e => { if (e.target.closest && e.target.closest(".toggle")) sfx.tick(); });
 
@@ -121,8 +123,9 @@ function renderSettings() {
   $("setMusic").value = st.music;
   $("setSfx").value = st.sfx;
   $("setVibrate").setAttribute("aria-pressed", String(!!st.vibrate));
-  $("setFps").setAttribute("aria-pressed", String(!!st.fps));
+  $("setFps").setAttribute("aria-pressed", String(!!st.fps && st.fpsBy === 2));
   $("setCalm").setAttribute("aria-pressed", String(!!st.calm));
+  $("setGentle").setAttribute("aria-pressed", String(!!st.gentle));
   $("setTapMode").setAttribute("aria-pressed", String(!!st.tapMode));
   $("setDiag").setAttribute("aria-pressed", String(st.diag !== false));
   $("setBig").setAttribute("aria-pressed", String(!!st.bigText));
@@ -141,6 +144,7 @@ $("setSfx").addEventListener("input", e => { save.settings.sfx = +e.target.value
 $("setSfx").addEventListener("change", () => sfx.light());
 tap("setVibrate", () => { save.settings.vibrate = !save.settings.vibrate; persist(); renderSettings(); buzz(20); });
 tap("setCalm", () => { save.settings.calm = !save.settings.calm; persist(); renderSettings(); });
+tap("setGentle", () => { save.settings.gentle = !save.settings.gentle; persist(); renderSettings(); });
 tap("setDiag", () => { save.settings.diag = save.settings.diag === false; persist(); renderSettings(); });
 // For testers: everything that went wrong on this device lately, ready to paste into a message.
 // Settings > Send feedback: pick what kind, write a line, Send.
@@ -158,7 +162,7 @@ tap("setDiag", () => { save.settings.diag = save.settings.diag === false; persis
   });
 }
 tap("copyDiag", async () => {
-  const log = diag.log(), text = `Lumen Rush ${GAME_VERSION} · ${navigator.userAgent}\n` + (log.length ? log.map(i => `${new Date(i.data.t).toISOString()} [${i.data.where}] ${i.msg}\n${i.data.stack}`).join("\n\n") : "No errors recorded on this device.");
+  const log = diag.log(), text = `Rooftop Lantern ${GAME_VERSION} · ${navigator.userAgent}\n` + (log.length ? log.map(i => `${new Date(i.data.t).toISOString()} [${i.data.where}] ${i.msg}\n${i.data.stack}`).join("\n\n") : "No errors recorded on this device.");
   try { await navigator.clipboard.writeText(text); toast(log.length ? `Error report copied (${log.length})` : "No errors recorded: nothing to report"); }
   catch (e) { const box = $("saveCode"); box.value = text; document.querySelector("details.backup").open = true; box.focus(); box.select(); toast("Select the report in the box and copy it"); }
 });
@@ -168,7 +172,7 @@ tap("setBig", () => { save.settings.bigText = !save.settings.bigText; persist();
 tap("setSpeed", () => { const v = [1, 0.85, 0.7], i = v.indexOf(save.settings.speed || 1); save.settings.speed = v[(i + 1) % v.length]; persist(); renderSettings(); });
 function applyBigText() { document.body.classList.toggle("bigtext", !!save.settings.bigText); }
 applyBigText();
-tap("setFps", () => { save.settings.fps = !save.settings.fps; persist(); renderSettings(); $("fpsMeter").hidden = !save.settings.fps; });
+tap("setFps", () => { save.settings.fps = !(save.settings.fps && save.settings.fpsBy === 2); save.settings.fpsBy = 2; persist(); renderSettings(); $("fpsMeter").hidden = !save.settings.fps; });
 tap("copyCode", async () => {
   const code = saveCode(), box = $("saveCode");
   box.value = code;
@@ -188,7 +192,7 @@ tap("restoreCode", () => {
     applyVolumes();
     renderSettings();
     renderTitle();
-    toast(`Progress restored: <b>${homesLit()}/${STAGES_N} homes lit</b>`);
+    toast(`Progress restored: <b>${homesLit()} windows lit</b>`);
   } catch (e) {
     toast("That code didn't work. Paste the whole code, starting with ECHO1:");
   }
@@ -203,7 +207,7 @@ tap("setReset", () => {
   // Everything goes except your settings: stages, homes, stars, looks, lights, missions, awards.
   for (const k of Object.keys(save)) if (k !== "settings") delete save[k];
   Object.assign(save, { stars: [], best: [], ach: {}, stats: { lights: 0 }, daily: { last: "", streak: 0, best: 0, stars: {} } });
-  persist();
+  persist(); clearTimeout(persist.to); if (window.LUMEN_KEEP) window.LUMEN_KEEP.drop();
   location.reload();
 });
 
@@ -212,6 +216,13 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 
 showTitle();
+// Progress that came back from the phone's own copy (save.js) says so, once.
+function welcomeBack() {
+  const n = save.cameBack; if (!n) return; delete save.cameBack; persist();
+  toast(`<b>Welcome back.</b> ${n === 1 ? "Your window is" : `Your ${n} windows are`} still lit.`, false, true);
+}
+if (typeof STUDIO !== "undefined" && STUDIO.on) (document.fonts && document.fonts.ready || Promise.resolve()).then(() => { const w = () => { if (SIGNHOME.lamp()) STUDIO.ready = true; else setTimeout(w, 40); }; w(); });
+setTimeout(welcomeBack, typeof STUDIO !== "undefined" && STUDIO.on ? 3400 : 900);
 
 // ---------- Testing (hidden): tap the Settings title five times ----------
 {

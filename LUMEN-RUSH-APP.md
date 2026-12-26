@@ -1,5 +1,7 @@
 # Lumen Rush phone apps (iPhone and Android)
 
+> **Dec 24 2026: the game is now called Rooftop Lantern** (picked by Alejandro). "Lumen Rush" stays only where a change would lose progress or break a link: the app id `com.bigbrucestudios.lumenrush`, the save keys, the keychain entry, crash-report tags, file and workflow names.
+
 Lumen Rush's iPhone and Android apps are the same game as `echo.html`, wrapped with
 Capacitor (`android/`, `ios/`). App id: **`com.bigbrucestudios.lumenrush`** (it can't change
 after the first upload to either store). Store text, screenshots and privacy answers are in

@@ -1,10 +1,11 @@
-// Lumen Rush: the run's shell. A run is a stage (stages.js), the Night shift (endless) or the
+// Rooftop Lantern: the run's shell. A run is a stage (stages.js), the Night shift (endless) or the
 // title's attract run; the swing itself (physics, anchors, the skyline) lives in swing.js and is
 // drawn by swing2d.js. This file starts runs, keeps the HUD, missions, hearts and the "keep
 // going?" offer, draws the overlay (messages, banners, the aim arrow), runs the frame loop and
 // the pause and run-over cards, and plays the title's run that swings by itself.
 "use strict";
 
+const sheet = { c: document.createElement("canvas"), y: 0, key: "" };   // the words on screen, painted once
 const RUN = {
   BIOME_M: 350,                  // metres per world
   M: 40,                         // world units per metre
@@ -49,7 +50,7 @@ function startRun(opts = {}) {
   if (opts.stage != null) { const si = stageInfo(opts.stage); Object.assign(run, { stage: opts.stage, stageInfo: si, rng: seeded(si.seed), seed: si.seed, ghostTrace: opts.ghost || null, ghostLabel: opts.ghostLabel || "", raceTime: opts.raceTime || 0 }); }
   runnerStart(run);
   if (opts.attract) { run.hearts = 1e9; return run; }
-  if (!r.tutDone && !daily && !run.free) run.tut = 1;
+  if (!r.tutDone && !daily && !run.free) { run.tut = 1; run.msgs.length = 0; run.banner = 0; }   // the lesson speaks first
   if (run.hard) run.hearts = 1;
   // Without a seed, pick one now, so the run can be shared as a challenge.
   if (!run.rng) { run.seed = 1 + Math.floor(Math.random() * 1e9); run.rng = seeded(run.seed); }
@@ -85,7 +86,6 @@ function runMission(kind, value) {
     const def = RUN.missions[m.k];
     if (def.kind !== kind || m.done || value < m.goal) continue;
     m.done = true; r.mult = Math.min(10, r.mult + 1); run.mult = r.mult;
-    runMsg("Mission done!", `${run.stageInfo ? "Night shift score" : "Score multiplier"} ×${r.mult}`, 2.2, true); sfx.unlock(); buzz([10, 30, 10]);
     // A new, a little harder, mission takes its place.
     const k = Math.floor(Math.random() * RUN.missions.length);
     Object.assign(m, { k, goal: Math.round(RUN.missions[k].goal * (1 + 0.5 * (r.mult - 1))), done: false });
@@ -167,6 +167,7 @@ function runHud() {
     if (wake) run.flowSince = null; else if (run.flowSince == null) run.flowSince = run.t;
     const quiet = run.flowSince != null && run.t - run.flowSince > 1.5;
     set("quiet", quiet, v => { const h = document.querySelector("#runScreen .run-hud"); if (h) h.classList.toggle("quiet", v); }); }
+  set("night", !run.stageInfo && !run.free, v => document.querySelector("#runScreen .run-hud").classList.toggle("night", v));
   if (run.stageInfo) {
     // The clock, green while you're under par.
     const tm = (run.stageT || 0).toFixed(1), par = run.stageInfo.par, cls = run.stageT <= par ? "under" : "over";
@@ -184,14 +185,14 @@ function runHud() {
     { const sp = run.split && run.t - run.split.t < 2.2 && !run.cleared && !run.over ? run.split : null;
       set("split", sp ? `${sp.n}${sp.d.toFixed(1)}` : "", () => { const el = $("runSplit"); if (!el) return; el.hidden = !sp; if (!sp) return; const ahead = sp.d < 0;
         el.className = "run-split " + (ahead ? "ahead" : "behind"); el.innerHTML = `<b>${ahead ? "−" : "+"}${Math.abs(sp.d).toFixed(1)}s</b><small>${run.ghostLabel === "FRIEND" ? "vs friend" : "vs best"} · ${sp.n * 20}%</small>`; }); }
-    // Stars as you earn them: 40% of the lights, then 70% with no hits under par (dims once it's out of reach).
-    const sh = (run.motesGot || 0) / Math.max(1, run.motesTotal || 1), s2 = sh >= 0.4, s3ok = !run.hitsTaken && run.stageT <= par, s3 = sh >= 0.7 && s3ok;
+    // Stars as you earn them: half your swings well timed, then 35% of the lights with no hits under par (dims once it's out of reach).
+    const sh = (run.motesGot || 0) / Math.max(1, run.motesTotal || 1), s2 = !!run.lets && timedShare(run) >= 0.5, s3ok = !run.hitsTaken && run.stageT <= par, s3 = sh >= 0.35 && s3ok;
     $("runStars").hidden = false;   /* (a Night shift run hides them; the cached key below may not change) */
     set("stars", `${s2}${s3}${s3ok}${!!run.cleared}`, () => { const st = $("runStars"); st.hidden = false; const is = st.children; is[0].className = run.cleared ? "on" : ""; is[1].className = s2 ? "on" : ""; is[2].className = s3 ? "on" : s3ok ? "" : "lost"; });
   } else if (run.free) { set("tm", `${runMetres().toLocaleString()} m`, v => { $("runScore").textContent = v; }); set("tcls", "free", () => { $("runScore").className = "score"; $("runStars").hidden = true; }); }
   else {
     // The Night shift: windows lit is the score; this week's best underneath.
-    set("tm", `${run.lit || 0}/${run.weekBest || 0}`, () => { $("runScore").innerHTML = `${run.lit || 0}<small>windows · week best ${Math.max(run.weekBest || 0, run.lit || 0)}</small>`; });
+    set("tm", `${run.lit || 0}/${run.weekBest || 0}`, () => { $("runScore").innerHTML = `${run.lit || 0}<small>windows, your best this week is ${Math.max(run.weekBest || 0, run.lit || 0)}</small>`; });
     set("tcls", "", () => { $("runScore").className = "score"; $("runStars").hidden = true; });
   }
   set("li", run.lights, v => { const el = $("runLights"); el.textContent = `✦ ${v}`; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); });
@@ -201,7 +202,7 @@ function runHud() {
         if (sp.dataset.g !== gw) { sp.dataset.g = gw; const ge = $("jGhost"); ge.hidden = !gw; if (gw) { ge.style.left = gw; ge.classList.toggle("friend", run.ghostLabel === "FRIEND"); } } } if (sp.dataset.n !== String(run.stage)) { sp.dataset.n = String(run.stage); $("jName").textContent = typeof stagePerson === "function" ? stagePerson(run.stage)[0] : ""; const bp = run.stageInfo.daily ? 0 : ((stageSave().pct || {})[run.stage] || 0); $("jBest").hidden = !(bp > 0); $("jBest").style.left = bp + "%"; } } } }
   const maxH = Math.max(run.hearts, run.hard ? 1 : 3 + runUpg("heart"));
   // A lost heart breaks with a little pop; a heart won back pops in.
-  if (run.free) set("hearts", "free", () => { $("runHearts").innerHTML = ""; });
+  if (run.free || run.gentle) set("hearts", "free", () => { $("runHearts").innerHTML = ""; });
   else set("hearts", `${run.hearts}/${maxH}`, () => { const prev = H.hn; H.hn = run.hearts; $("runHearts").innerHTML = Array.from({ length: maxH }, (_, q) => `<i class="${q < run.hearts ? "on" : ""}${prev != null && q === run.hearts && prev > run.hearts ? " broke" : ""}${prev != null && q === run.hearts - 1 && prev < run.hearts ? " back" : ""}"></i>`).join(""); });
   set("mult", run.free ? "Free swing" : run.stageInfo ? `${run.stageInfo.daily ? "Daily" : `Stage ${run.stageInfo.n}`} · ${run.over && run.failPct != null ? run.failPct : Math.max(0, Math.min(100, Math.floor(Math.max(run.pxHi || 0, run.px || 0) / (run.stageLen || 1) * 100)))}%` : runnerTheme(run.px || 0).name, v => { $("runMult").textContent = v; });   /* Night shift: the district you're crossing */
   $("runPower").textContent = run.power ? `${RUNNER_POWERS[run.power.kind].name} ${Math.ceil(run.power.t)}` : "";
@@ -248,7 +249,7 @@ function runContinue() {
   let cost = continueCost();
   const fromRun = Math.min(run.lights, cost); run.lights -= fromRun; cost -= fromRun; save.glow = Math.max(0, (save.glow || 0) - cost);
   run.continues++; run.hearts = 1; run.inv = 2.5; run.paused = false; run.last = 0;
-  $("runContinue").hidden = true; sfx.gate(); runMsg("Keep going!", "", 1.4, true); runHud();
+  $("runContinue").hidden = true; sfx.gate(); runMsg("Keep going", "", 1.4, true); runHud();
 }
 document.getElementById("runContinueGo").addEventListener("click", e => { e.stopPropagation(); runContinue(); });
 document.getElementById("runContinueNo").addEventListener("click", e => { e.stopPropagation(); runDecline(); });
@@ -285,82 +286,64 @@ const stageSky = si => 7 - (si.daily ? [6, 5, 4, 7, 3][dayNumber() % 5] : si.n =
 
 function runDraw(ctx, W, H) {
   const R = run;
-  // Text and rings are sized to the phone in portrait; on a wide screen (landscape, a computer) they
-  // follow the height instead, so they never fill the view.
-  const U = Math.min(W, Math.max(H * 0.56, 300)), top = Math.max(H * 0.26, 152);   // (top: under the HUD)
-  const TS = save.settings.bigText ? 1.22 : 1;   // Larger text (Settings > Accessibility)
-  // Each district has its own sky and colours; in the Night shift they blend into the next.
-  const m = R.dist / RUN.M, b = R.stageInfo ? stageSky(R.stageInfo) : R.forceSky != null ? R.forceSky : Math.floor(m / RUN.BIOME_M), f = R.stageInfo ? 0 : Math.max(0, (m % RUN.BIOME_M - (RUN.BIOME_M - 60)) / 60);
-  const w1 = runWorld(7 - (b % 8)), w2 = runWorld(7 - ((b + 1) % 8)), mixW = k => mixC(w1[k], w2[k], f);
-  const night = w1.night + (w2.night - w1.night) * f, tower = mixW("tower"), winC = mixW("win"), neon = mixW("neon"), neon2 = mixC(w1.neon2 || w1.neon, w2.neon2 || w2.neon, f);
-  const pal = { night, tower, winC, neon, neon2, rain: f < 0.5 ? w1.rain : w2.rain, sky: [mixC(w1.sky[0], w2.sky[0], f), mixC(w1.sky[1], w2.sky[1], f), mixC(w1.sky[2], w2.sky[2], f)] };
-  if (R.ev && R.ev.kind === "blackout") Object.assign(pal, { night: 1, blackout: true, sky: [[3, 4, 9], [7, 9, 16], [12, 14, 24]] });
-  const P2 = SW2D.draw(ctx, W, H, pal), pxU = SW2D.pxU;
-  if (!P2) { ctx.fillStyle = "#0b0d14"; ctx.fillRect(0, 0, W, H); return; }
-  // Touched: a flash of violet.
-  if (R.flash > 0 && !(save.settings && save.settings.calm)) { ctx.fillStyle = `rgba(120,40,160,${R.flash * 0.3})`; ctx.fillRect(0, 0, W, H); }
-  if (R.flash < 0) { if (!(save.settings && save.settings.calm)) { ctx.fillStyle = `rgba(255,230,170,${-R.flash * 0.35})`; ctx.fillRect(0, 0, W, H); } R.flash = Math.min(0, R.flash + 0.03); }
-
-  // One message at a time in the middle, sliding in and fading out.
-  const msg = R.paused ? null : R.msgs[0];   // a paused picture shows only the pause card
-  if (msg && !R.banner) {
-    const age = msg.dur - msg.t, y = Math.max(H * 0.19, 160) + ($("toasts") && $("toasts").childElementCount ? 52 : 0) + Math.max(0, 0.2 - age) * 40;   // under a toast, not behind it
-    ctx.globalAlpha = Math.min(1, msg.t * 2.5, age * 5); ctx.textAlign = "center";
-    ctx.font = `700 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`;
-    const t1 = msg.text, t2 = msg.sub || "", w1 = ctx.measureText(t1).width; ctx.font = `500 ${Math.round(U * 0.034 * TS)}px Inter, system-ui, sans-serif`; const w2 = ctx.measureText(t2).width;
-    const pw = Math.max(w1, w2) + U * 0.1, ph = (t2 ? U * 0.15 : U * 0.1) * TS;
-    ctx.fillStyle = "rgba(14,16,24,0.72)"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(W / 2 - pw / 2, y - ph / 2, pw, ph, ph / 2); else ctx.rect(W / 2 - pw / 2, y - ph / 2, pw, ph); ctx.fill();
-    ctx.strokeStyle = msg.gold ? "rgba(255,217,138,0.5)" : "rgba(255,255,255,0.12)"; ctx.lineWidth = 1; ctx.stroke();
-    ctx.font = `700 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = msg.gold ? "#ffd98a" : "#ffffff"; ctx.fillText(t1, W / 2, y + (t2 ? -U * 0.008 : U * 0.014) * TS);
-    if (t2) { ctx.font = `500 ${Math.round(U * 0.034 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText(t2, W / 2, y + U * 0.045 * TS); }
-    ctx.globalAlpha = 1;
-  }
-  // The first run teaches by doing.
-  if (R.tutText) {
-    const cx = W / 2, cy = H * 0.78, rr = U * 0.07, held = R.hold || !!R.teth, pulse = 1 + 0.12 * Math.sin(R.t * 6);
-    ctx.strokeStyle = "rgba(191,244,255,0.9)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, Math.PI * 2); ctx.stroke();
-    if (held) { ctx.fillStyle = "rgba(191,244,255,0.35)"; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = "#eaf6ff"; ctx.beginPath(); ctx.arc(cx, cy, rr * 0.28, 0, Math.PI * 2); ctx.fill();
-  }
-  /* The lesson's words on a dark pill so they read over any skyline; the "now!" moment turns gold and pulses. */
-  if (R.tutText && !R.paused) { const now = R.tut === 1 && R.tutNow, fs = Math.round(U * (now ? 0.075 : 0.058) * TS * (now ? 1 + 0.06 * Math.sin(R.t * 12) : 1));
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`; const tw = ctx.measureText(R.tutText).width, ph = fs * 1.7, pw = tw + fs * 1.6, py = H * 0.86;
-    ctx.fillStyle = "rgba(6,10,20,0.72)"; ctx.beginPath(); ctx.roundRect(W / 2 - pw / 2, py - ph / 2, pw, ph, ph / 2); ctx.fill();
-    if (now) { ctx.strokeStyle = "rgba(255,214,110,0.9)"; ctx.lineWidth = 2; ctx.stroke(); }
-    ctx.fillStyle = now ? "#ffd66e" : "#eaf6ff"; ctx.fillText(R.tutText, W / 2, py + fs * 0.04); ctx.textBaseline = "alphabetic"; }
-  // Speed: streaks rushing out from the middle when the runner is flying.
+  const U = Math.min(W, Math.max(H * 0.56, 300));   // for the few things sized to the screen
+  const TS = save.settings.bigText ? 1.18 : 1;   // Larger text (Settings)
   const calmFx = !!(save.settings && save.settings.calm);
-  if (R.od > 0 && (R.v || 0) > 16 && !R.over && !R.attract && !calmFx) {
-    const k = Math.min(1, ((R.v || 0) - 16) / 12) * (R.power && R.power.kind === "jet" ? 1.4 : 1), cx = W / 2, cy = H * 0.42;
-    ctx.strokeStyle = `rgba(255,255,255,${0.09 * k})`; ctx.lineWidth = 1.5;
-    for (let q = 0; q < 12; q++) { const r = seeded(q * 31 + Math.floor(R.t * 5)), a = r() * Math.PI * 2, d0 = W * (0.35 + r() * 0.3), d1 = d0 + W * (0.1 + k * 0.25); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * d0, cy + Math.sin(a) * d0 * 1.4); ctx.lineTo(cx + Math.cos(a) * d1, cy + Math.sin(a) * d1 * 1.4); ctx.stroke(); }
+  const m = R.dist / RUN.M, b = R.stageInfo ? stageSky(R.stageInfo) : Math.floor(m / RUN.BIOME_M);
+  const pal = { rain: runWorld(7 - (b % 8)).rain, blackout: !!(R.ev && R.ev.kind === "blackout") };
+  const P2 = SW2D.draw(ctx, W, H, pal), pxU = SW2D.pxU;
+  if (!P2) { ctx.fillStyle = "#081226"; ctx.fillRect(0, 0, W, H); return; }
+  // Touched: the light dips for a moment. Something good: it warms.
+  if (R.flash > 0 && !calmFx) { ctx.fillStyle = `rgba(4,9,22,${Math.min(0.55, R.flash * 0.5)})`; ctx.fillRect(0, 0, W, H); }
+  if (R.flash < 0) { if (!calmFx) { const q = P2(R.x, R.dist); LOOK.shine(ctx, q[0], q[1], U * 0.7, "255,196,120", Math.min(0.5, -R.flash * 0.7)); } R.flash = Math.min(0, R.flash + 0.03); }
+
+  // The game speaks in one place, top left, one thing at a time: a line, and a smaller one under it.
+  const speak = (small, big, sub, a, rise) => {
+    if (a <= 0.01) return; const q = ctx.getTransform().a || 1, key = [small, big, sub, W, H, TS, q, $("toasts").childElementCount ? 1 : 0, document.fonts ? document.fonts.status : ""].join("|");
+    const show = () => { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(sheet.c, 0, sheet.y + rise, sheet.c.width / q, sheet.c.height / q); ctx.restore(); }; if (sheet.key === key) return show();
+    // The words and their shade are painted together once, so they fade as one and never leave dark ghosts of letters.
+    { const ctx = sheet.c.getContext("2d");
+    const x = W > 700 ? Math.max(24, W / 2 - 460) : 24, mw = Math.min(W - 48, 430); let y0 = Math.max(H * 0.135, 92) + ($("toasts").childElementCount ? 44 : 0), y = y0;
+    const lines = (t, font) => { ctx.font = font; const out = []; let l = ""; for (const w of t.split(" ")) { const n = l ? l + " " + w : w; if (ctx.measureText(n).width > mw && l) { out.push(l); l = w; } else l = n; } if (l) out.push(l); return out; };
+    ctx.textAlign = "left"; const F = (px, wt) => LOOK.font(Math.round(px * TS), wt), L2 = lines(big, F(27, 400)), L3 = sub ? lines(sub, F(17, 400)) : [];
+    // Over the sea she swings high and the water low in front is empty, so the words go there and never cover her.
+    if (R.sea || R.town) y = y0 = Math.max(y0, H - 46 - ((small ? 31 : 0) + (L2.length - 1) * 32 + L3.length * 23) * TS);
+    const h = (small ? 26 : 0) + L2.length * 32 * TS + L3.length * 23 * TS + 40, top = Math.floor(y0 - 78); sheet.y = top; sheet.key = key; sheet.c.width = Math.ceil(W * q); sheet.c.height = Math.ceil((h + 119) * q); ctx.setTransform(q, 0, 0, q, 0, -top * q); ctx.textAlign = "left"; const g = LOOK.lg(ctx, 0, y0 - 78, 0, y0 + h + 40, [[0, "rgba(6,14,30,0)"], [0.3, R.town ? "rgba(20,10,36,.84)" : "rgba(6,14,30,.5)"], [0.68, R.town ? "rgba(20,10,36,.84)" : "rgba(6,14,30,.5)"], [1, "rgba(6,14,30,0)"]]); ctx.fillStyle = g; ctx.fillRect(0, y0 - 78, W, h + 118);
+    if (small) { ctx.font = F(16); ctx.fillStyle = "rgba(214,226,238,.88)"; ctx.fillText(small, x, y); y += 31 * TS; }
+    // A dark edge under the letters, so a lantern passing behind never makes them hard to read.
+    const put = l => { ctx.strokeText(l, x, y); ctx.fillText(l, x, y); }; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(6,14,30,.45)"; ctx.lineWidth = 6;
+    ctx.fillStyle = "#FFF3DE"; ctx.font = F(27, 400); for (const l of L2) { put(l); y += 32 * TS; } ctx.fillStyle = "rgba(255,232,202,.94)"; ctx.font = F(17, 400); y -= 5; for (const l of L3) { put(l); y += 23 * TS; } }
+    show();
+  };
+  const msg = R.paused ? null : R.msgs[0];   // a paused picture shows only the pause card
+  if (msg && !(R.banner > 0)) { const age = msg.dur - msg.t; speak("", msg.text, msg.sub || "", Math.min(1, msg.t * 2.5, age * 5), Math.max(0, 0.2 - age) * 40); }
+  if (R.town && !R.attract && !R.over && !R.cleared && !R.paused) DOWNTOWN.pockets(ctx, R, W > 700 ? Math.max(24, W / 2 - 460) : 24, Math.max(H * 0.065, 46), calmFx);
+  // The first run teaches by doing: where to press, and when.
+  if (R.tutText && !R.paused) {
+    const cx = W / 2, cy = H * 0.76, rr = 27, held = R.tut === 1 && !save.settings.tapMode ? !!R.tutHeld : R.hold || !!R.teth, now = R.tut === 1 && R.tutNow, pulse = calmFx ? 1 : 1 + 0.1 * Math.sin(R.t * (now ? 11 : 5));
+    ctx.fillStyle = LOOK.lg(ctx, 0, H * 0.66, 0, H, [[0, "rgba(6,14,30,0)"], [0.4, "rgba(6,14,30,.6)"], [1, "rgba(6,14,30,.8)"]]); ctx.fillRect(0, H * 0.66, W, H * 0.34);
+    ctx.strokeStyle = now ? "#FFD08A" : "rgba(255,243,222,.9)"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(cx, cy, rr * pulse, 0, 7); ctx.stroke(); LOOK.shine(ctx, cx, cy, 60, "255,200,130", now ? 0.7 : 0.35);
+    ctx.fillStyle = now ? "#FFD08A" : "#FFF3DE"; ctx.beginPath(); ctx.arc(cx, cy, held ? 13 : 5, 0, 7); ctx.fill();
+    ctx.textAlign = "center"; ctx.font = LOOK.font(Math.round((now ? 29 : 25) * TS), 400); ctx.fillStyle = now ? "#FFD9A0" : "#FFF3DE"; ctx.fillText(R.tutText, cx, H * 0.86, W - 40);
   }
-  // The swing: an arrow to the next anchor when it's off screen, and the darkness creeping in.
+  // The swing: a soft light on the edge of the screen where the next lantern is, and the darkness creeping in.
   if (!R.attract && !R.over) {
-    // A Perfect: a white flash and a ring around the figure.
-    if (R.perfT > 0 && !calmFx) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); if (!R.pChain || R.pChain === 1 || R.pChain % 5 === 0) { ctx.fillStyle = `rgba(255,255,255,${0.12 * (1 - k)})`; ctx.fillRect(0, 0, W, H); } ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.05 + k * 0.3), 0, Math.PI * 2); ctx.stroke(); }
-    if (R.od > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, "rgba(255,190,60,0)"); g.addColorStop(1, `rgba(255,190,60,${0.18 + 0.06 * Math.sin(R.t * 8)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    if (R.scrDark != null && R.scrDark > -W * 0.6) { const k = Math.max(0, Math.min(1, (R.scrDark + W * 0.6) / (W * 0.8))), g = ctx.createLinearGradient(0, 0, W * (0.15 + 0.35 * k), 0); g.addColorStop(0, `rgba(10,3,24,${0.85 * k})`); g.addColorStop(1, "rgba(10,3,24,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    const a = R.scrAim;
+    // A perfect release: one warm ring around the figure.
+    if (R.perfT > 0 && !calmFx && !R.sea) { const k = 1 - R.perfT / 0.45, q = P2(R.x, R.dist); ctx.strokeStyle = `rgba(255,214,150,${0.8 * (1 - k) * (1 - k)})`; ctx.lineWidth = 2.2 * (1 - k) + 0.4; ctx.beginPath(); ctx.arc(q[0], q[1] + U * 0.05, U * (0.06 + k * 0.24), 0, 7); ctx.stroke(); }
+    if (R.od > 0) { const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75); g.addColorStop(0, "rgba(255,176,96,0)"); g.addColorStop(1, `rgba(255,176,96,${0.1 + (calmFx ? 0 : 0.03 * Math.sin(R.t * 5))})`); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = "source-over"; }
+    if (R.scrDark != null && R.scrDark > -W * 0.6) { const k = Math.max(0, Math.min(1, (R.scrDark + W * 0.6) / (W * 0.8))), g = ctx.createLinearGradient(0, 0, W * (0.15 + 0.35 * k), 0); g.addColorStop(0, `rgba(4,9,22,${0.85 * k})`); g.addColorStop(1, "rgba(4,9,22,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    const a = R.cleared ? null : R.scrAim;
     if (a && (a[0] < 16 || a[0] > W - 16 || a[1] < 16 || a[1] > H - 16)) {
-      const cx = Math.max(22, Math.min(W - 22, a[0])), cy = Math.max(70, Math.min(H - 90, a[1])), ang = Math.atan2(a[1] - cy, a[0] - cx) || -Math.PI / 4;
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); ctx.globalAlpha = 0.6 + 0.4 * Math.sin(R.t * 8); ctx.fillStyle = "#bff4ff";
-      ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, -8); ctx.lineTo(-3, 0); ctx.lineTo(-7, 8); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.globalAlpha = 1;
+      const cx = Math.max(0, Math.min(W, a[0])), cy = Math.max(cx > 0 && cx < W ? 0 : 60, Math.min(H, a[1])), far = Math.hypot(a[0] - cx, a[1] - cy), side = cx <= 0 || cx >= W, k = Math.min(1, far / 26 + 0.25) * (calmFx ? 0.85 : 0.75 + 0.2 * Math.sin(R.t * 4));
+      ctx.save(); ctx.translate(cx, cy); ctx.scale(side ? 0.42 : 1, side ? 1 : 0.42); LOOK.shine(ctx, 0, 0, 120, a[2] ? "255,96,84" : "255,190,110", k); LOOK.shine(ctx, 0, 0, 52, a[2] ? "255,170,150" : "255,232,190", k); ctx.restore();
     }
   }
-  // Floating "+3" when a shadow is sung free.
-  ctx.textAlign = "center";
-  for (const p of R.attract ? [] : R.pops || []) { const k = p.t / 1.2; ctx.globalAlpha = 1 - k; ctx.fillStyle = "#ffe2a0"; ctx.font = `600 ${Math.round(U * 0.045 * TS)}px Inter, system-ui, sans-serif`; const q = P2(p.x, p.at); ctx.fillText(p.text, q[0], q[1] - k * 40 * pxU); }
-  ctx.globalAlpha = 1;
-  // The world's name as you enter it; mission messages.
+  // Where you are and who is waiting, as a run starts.
   if (R.banner > 0 && !R.attract && !R.paused) {   // never under the pause menu
-    ctx.globalAlpha = Math.min(1, R.banner, (3 - R.banner) * 2); ctx.textAlign = "center";
-    ctx.font = `600 ${Math.round(U * 0.03 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#9aa1b4"; ctx.fillText((R.stageInfo ? (!R.stageInfo.daily ? stageChapter(R.stageInfo.n) : runnerTheme(0).name).toUpperCase() : runWorld(7 - (R.biome % 8)).name.toUpperCase()).split("").join(String.fromCharCode(8202)), W / 2, top);
-    ctx.font = `700 ${Math.round(U * 0.07 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffffff"; ctx.fillText(R.stageInfo ? (R.stageInfo.daily ? "Daily stage" : R.stageInfo.boss ? `Boss · Stage ${R.stageInfo.n}` : `Stage ${R.stageInfo.n}`) : runnerTheme(R.biome * RUN.BIOME_M).name, W / 2, top + U * 0.08);
-    if (R.stageInfo) { ctx.font = `600 ${Math.round(U * 0.042 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "#ffd98a"; ctx.fillText(`${stageWaiting(R.stageInfo.n)} in the dark`, W / 2, top + U * 0.15); if (R.attempt > 1) { ctx.font = `700 ${Math.round(U * 0.036 * TS)}px Inter, system-ui, sans-serif`; ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.fillText(`Attempt ${R.attempt}${R.extraHeart ? " · +1 heart, the dark is slower" : R.assist ? " · the dark is slower" : ""}`, W / 2, top + U * 0.22); } }
-    ctx.globalAlpha = 1;
+    const a = Math.min(1, R.banner, (3 - R.banner) * 2), si = R.stageInfo;
+    if (si) speak(si.daily ? "Today" : si.boss ? `${stageChapter(si.n)}, the last window` : stageChapter(si.n), SCENES.dark(si.n), R.gentle ? "Calm mode. Take your time." : R.attempt > 1 && (R.extraHeart || R.assist) ? (R.streets ? "The lanterns are easier to reach this time." : "The dark is slower this time.") : "", a, 0);
+    else speak("", runnerTheme(R.biome * RUN.BIOME_M).name, "", a, 0);
   }
-
 }
 
 // Frame pacing: an FPS counter (Settings) and, in the 2D view, a resolution that adapts to the phone.
@@ -368,7 +351,7 @@ const pace = { ema: 0.016, t: 0, frames: 0, fpsT: 0, d2: 1.5 };
 function paceTick(dt) {
   if (!(dt > 0 && dt < 0.25)) return;
   pace.ema += (dt - pace.ema) * 0.06; pace.t += dt; pace.frames++; pace.fpsT += dt;
-  if (pace.fpsT >= 0.5) { if (save.settings && save.settings.fps) { const el = $("fpsMeter"); el.hidden = false; el.textContent = `${Math.round(pace.frames / pace.fpsT)} fps · ${pace.d2.toFixed(2)}x`; } pace.frames = 0; pace.fpsT = 0; }
+  if (pace.fpsT >= 0.5) { if (save.settings && save.settings.fps && save.settings.fpsBy === 2) { const el = $("fpsMeter"); el.hidden = false; el.textContent = `${Math.round(pace.frames / pace.fpsT)} fps · ${pace.d2.toFixed(2)}x`; } pace.frames = 0; pace.fpsT = 0; }
   if (pace.t > 1.2) { pace.t = 0; if (pace.ema > 0.0205 && pace.d2 > 1) pace.d2 = Math.max(1, pace.d2 - 0.25); else if (pace.ema < 0.0148 && pace.d2 < 1.5) pace.d2 = Math.min(1.5, pace.d2 + 0.25); }
 }
 function smoothCanvas(c, on) {
@@ -389,12 +372,12 @@ function runLoop(now) {
     // A split-second freeze on a grab or a Perfect makes it land (the picture still draws).
     if (run.hitstop > 0 && !run.paused) run.hitstop -= dt; else if (!run.paused) runUpdate(dt * (run.slow || 1) * (run.attract ? 1 : save.settings.speed || 1));
     const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
+    airSound(run);
     // While paused, the picture stands still: draw it once, then rest (saves battery and heat).
-    if (run && (!run.paused || !run.drawnPaused)) { runDraw(ctx, W, H); run.drawnPaused = run.paused; }
+    const covered = !$("stageCard").hidden; run && (run.coverT = covered ? (run.coverT || 0) + dt : 0);
+    if (run && run.coverT < 1 && (!run.paused || !run.drawnPaused)) { runDraw(ctx, W, H); run.drawnPaused = run.paused; }
   } catch (e) { diag.report(e, "caught"); }
   if (!run) { runLoop.on = false; return; }
-  // The best moment of the run, kept as a picture to share.
-  if (run && run.wantShot) { run.wantShot = false; try { run.moment = c.toDataURL("image/jpeg", 0.72); } catch (e) {} run.shotAt = run.t; }
   requestAnimationFrame(runLoop);
 }
 
@@ -424,6 +407,7 @@ function runLoop(now) {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key, open = id => { const el = $(id); return el && !el.hidden; }, go = id => { e.preventDefault(); keys[k.toLowerCase()] = false; $(id).click(); };
     if (open("chapIntro")) { if (k === "Enter" || k === " ") go("ciGo"); return; }
+    if (open("sheet")) { if (k === "Escape") go("sheetClose"); return; }   // a sheet on top keeps the keys from the card under it
     if (screen === "title") { if (k === "Enter" && $("sheet").hidden && $("todayPanel").hidden && document.activeElement === document.body) go("playBtn"); return; }
     if (screen !== "run" || !run) return;
     const card = k === "Enter" || k === " ";
@@ -438,13 +422,15 @@ function runLoop(now) {
 function runPauseInfo() {
   runQuitReset();
   const R = run, who = $("pzWho"), ul = $("pzGoals"); if (!who || !ul) return;
-  if ($("pzHow")) $("pzHow").textContent = save.settings.tapMode ? "Tap to grab the ringed light · stay on to reel in · tap again to fly" : "Hold to grab the ringed light · keep holding to reel in · let go to fly";
+  if ($("pzHow")) $("pzHow").textContent = R && R.streets ? `${save.settings.tapMode ? "Tap" : "Hold"} to grab the bright lantern. Catch late to swing low, early to stay high. ${save.settings.tapMode ? "Tap again" : "Let go"} to fly.` : save.settings.tapMode ? "Tap to grab the bright lantern. Stay on to reel in. Tap again to fly." : "Hold to grab the bright lantern. Keep holding to reel in. Let go to fly.";
   if (!R || !R.stageInfo) { who.textContent = ""; ul.innerHTML = ""; return; }
   const tot = Math.max(1, R.motesTotal), share = R.motesGot / tot, par = R.stageInfo.par, pct = Math.max(0, Math.min(100, Math.floor(Math.max(R.pxHi || 0, R.px) / R.stageLen * 100)));
-  who.textContent = `${stageWaiting(R.stageInfo.n)} · ${pct}% of the way`;
+  who.textContent = `${stageWaiting(R.stageInfo.n)}.`;
   const g = (stars, text, now, ok, alive = true) => `<li class="${ok ? "ok" : alive ? "" : "no"}${now.length > 8 ? " long" : ""}"><b>${stars}</b><span>${text}</span><em>${now}</em></li>`;
-  ul.innerHTML = g("★", "Reach their home", `${pct}%`, false) + g("★★", "Catch 40% of the lights", `${Math.round(share * 100)}%`, share >= 0.4) +
-    g("★★★", `70% lights · no hits · ${par.toFixed(1)}\u00a0s`, `${Math.round(share * 100)}% · ${R.hitsTaken || 0}\u00a0hit${R.hitsTaken === 1 ? "" : "s"} · ${(R.stageT || 0).toFixed(1)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
+  if (R.town) { const n = R.town.got, on = `${n} of 3`; who.textContent = "A boy is lost."; ul.innerHTML = g("★", "Take him home", `${pct}%`, false) + g("★★", "Find one of his things", on, n > 0) + g("★★★", "Find his mitten, kite and paper boat", on, n > 2, !R.town.things.some(o => o.got == null && R.px > o.x + 12)); return; }
+  if (R.streets) { const all = R.streets.length - 1, on = R.awake || 0; ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Wake half the streets", `${on} of ${all}`, on >= all / 2) + g("★★★", "Wake every street", `${on} of ${all}`, on >= all, !R.streets.some(q => q.n && q.miss)); return; }
+  ul.innerHTML = g("★", "Reach their window", `${pct}%`, false) + g("★★", "Let go in time on half your swings", `${Math.round(timedShare(R) * 100)}%`, !!R.lets && timedShare(R) >= 0.5) +
+    g("★★★", `Catch 35% of the sparks, unhurt, in ${Math.floor(par)} seconds`, R.hitsTaken ? "Hurt" : `${Math.floor(R.stageT || 0)}\u00a0s`, false, !R.hitsTaken && (R.stageT || 0) < par);
 }
 document.getElementById("runPauseBtn").addEventListener("click", e => { e.stopPropagation(); if (!run || run.over || run.paused || run.cleared || !$("runContinue").hidden) return; run.paused = true; runPauseInfo(); $("runPause").hidden = false; musicStop(); });
 document.getElementById("runResume").addEventListener("click", () => { run.paused = false; run.hold = false; run.grabBuf = 0; run.last = 0; $("runPause").hidden = true; musicStart(4242, 2); });
@@ -463,32 +449,21 @@ document.getElementById("runShopList").addEventListener("click", e => {
   if (!b) return;
   if (runBuy(b.dataset.run)) runShop();
 });
-// ---------- The title: a run that plays itself ----------
-let titleRun = null, titleRaf = 0;
-function startTitleRun() {
-  // The city behind the home screen is the district you're up to.
-  const nx = typeof stageNext === "function" ? stageNext() : 1, dk = Math.min(5, Math.floor((nx - 1) / 10));
-  if (titleRun && (titleRun.forceKey !== dk || titleRun.forceSky !== stageSky({ n: nx, daily: false }))) titleRun = null;
-  if (!titleRun) { const keep = run; titleRun = startRun({ attract: true }); titleRun.forceKey = dk; titleRun.forceTheme = Math.min(4, dk); titleRun.forceSky = stageSky({ n: nx, daily: false }); titleRun.anchors.length = 0; titleRun.blds.length = 0; titleRun.motes.length = 0; titleRun.genX = titleRun.px - 60; { const a0 = { x: titleRun.px + 2, y: 40, kind: "lamp", id: 0 }; titleRun.anchors.push(a0); titleRun.lastA = a0; titleRun.teth = a0; } run = keep; }
-  if (!titleRaf) titleRaf = requestAnimationFrame(titleLoop);
-}
+// ---------- The title: a rooftop, the last light, and the next dark window ----------
+let titleRaf = 0;
+// The ten homes of the district you're in: 1 lit, 2 the next one, 0 still dark.
+const homesNear = n => { const a = Math.floor((n - 1) / 10) * 10; return Array.from({ length: 10 }, (_, i) => stageStars(a + i + 1) ? 1 : a + i + 1 === n ? 2 : 0); };
+function startTitle() { if (!titleRaf) titleRaf = requestAnimationFrame(titleLoop); }
 function titleLoop(now) {
-  titleRaf = 0;
-  if (screen !== "title" || !titleRun) return;
-  const c0 = $("titleCanvas"), c = smoothCanvas(c0, true), d = Math.min(pace.d2, window.devicePixelRatio || 1), W = c0.clientWidth, H = c0.clientHeight;
-  paceTick((now - (pace.last || now)) / 1000); pace.last = now;
-  if (W && c.width !== Math.round(W * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d); }
-  const keep = run; run = titleRun;
-  const dt = Math.min(0.05, (now - (titleRun.last || now)) / 1000); titleRun.last = now;
-  // It swings by itself.
-  try {
-    runnerAuto(); titleRun.inv = Math.max(titleRun.inv, 0);
-    runUpdate(dt);
-    if (titleRun.dist > 60000) { titleRun = null; run = keep; startTitleRun(); return; }
-    const ctx = c.ctx || c.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
-    if (W) runDraw(ctx, W, H);
-  } catch (e) { diag.report(e, "caught"); }
-  finally { if (run === titleRun) run = keep; }   // the real run is always given back
+  titleRaf = 0; if (screen !== "title") { SCENES.rest($("titleCanvas")); return; }
+  const c = $("titleCanvas"), d = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight, n = stageNext(), lit = homesLit();
+  if (W && H && ["opening", "sheet", "chapIntro", "finale"].every(i => $(i).hidden)) {   // (rests while something covers it)
+    const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+    const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0);
+    try { const drawn = SIGNHOME.draw(x, W, H, { t: now / 1000, calm: !!save.settings.calm, done: lit >= STAGES_N, wait: typeof STUDIO !== "undefined" && STUDIO.on }); $("titleScreen").classList.toggle("plain", !drawn); if (!drawn) SCENES.home(x, W, H, { t: now / 1000, calm: !!save.settings.calm, d: Math.min(5, Math.floor((n - 1) / 10)), lit: lit / STAGES_N, done: lit >= STAGES_N, homes: homesNear(n) }); } catch (e) { diag.report(e, "caught"); }
+    // A second in, and then a few times a second, a little of the next stage's city is drawn ahead.
+    if (!titleLoop.at) titleLoop.at = now + 1000; else if (now > titleLoop.at) { titleLoop.at = now + 250; try { SW2D.warm(W, n); } catch (e) { diag.report(e, "caught"); } }
+  }
   titleRaf = requestAnimationFrame(titleLoop);
 }
 // Tapping the city behind the title plays (a challenge link starts the friend's run).

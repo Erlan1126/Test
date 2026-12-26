@@ -1,7 +1,7 @@
 {
   "name": "skyrise-and-echo",
   "private": true,
-  "description": "Browser games for phones: Skyrise and Lumen Rush.",
+  "description": "Browser games for phones: Skyrise and Rooftop Lantern.",
   "scripts": {
     "test": "node tests/run.js",
     "build:app": "node tools/build-app.js",
