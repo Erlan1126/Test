@@ -921,7 +921,7 @@ function keepPlan() {
 }
 function rangeSheet() {
   const ws = weightStats(myWeights(), state.prefs.goalWeight), r = keepRange(ws) || { low: "", high: "" };
-  const panel = openSheet(`<h1>Your steady range</h1><p class="muted">Pick the range that feels right to you. We start you at ${WU() === "kg" ? "about 1.4 kg" : "3 lb"} either side of your goal.</p>
+  const panel = openSheet(`<h1>Your steady range</h1><p class="muted">Pick the range that feels right to you. We start you with ${WU() === "kg" ? "about 1.4 kg" : "3 lb"} of room either way.</p>
     <div class="row"><div><label for="lo">Low (${WU()})</label><input id="lo" type="number" inputmode="decimal" step="any" value="${W(r.low)}"></div><div><label for="hi">High (${WU()})</label><input id="hi" type="number" inputmode="decimal" step="any" value="${W(r.high)}"></div></div>
     <button class="big" id="save">Save range</button>`);
   panel.querySelector("#save").onclick = async () => {
@@ -1913,7 +1913,7 @@ async function today(opts) {
     protein: t.protein_g, goal: g.protein, perMeal: proteinPerMeal(g.protein), mealsCount: meals.length, strengthWeek: strength, weekday: new Date().getDay(), hour: new Date().getHours(),
     skip: ["strength", ...(showList && !allDone ? [...(!steps[0].done ? ["first"] : []), ...(steps[1].id === "cl-shot" && !steps[1].done ? ["shot"] : [])] : [])] });
   const ACT = { shot: ["focus-act", "Log shot"], easy: ["focus-act", "Easy protein"], meal: ["focus-act", "Log a meal"], strength: ["focus-act", "Log strength"] };
-  const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}${focus.key === "gentle" ? gentleSources() : ""}</p>${focus.act && focus.act !== "easy" ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
+  const focusCard = focus ? `<section class="card focus" aria-live="polite"><span class="eyebrow">Today's focus</span><p class="focus-text"${lastFocus && lastFocus !== focus.text && !reduceMotion() ? ' style="opacity:0"' : ""}>${esc(focus.text)}${focus.key === "gentle" ? gentleSources() : focus.key === "strength" ? sourceLink(STRENGTH_SOURCE) : ""}</p>${focus.act && focus.act !== "easy" ? `<button class="small" id="focus-act">${ACT[focus.act][1]}</button>` : ""}</section>` : "";
   const easyUnderFocus = focus?.act === "easy"; // item 31: Easy protein is shown once, right under the focus that names it
   const easyList = gentle ? gentleFirst(EASY_PROTEIN) : EASY_PROTEIN;
   // Monday note (spec 11 §1): right after the focus card, while unseen or kept. Never replaces the focus card.
@@ -2045,7 +2045,7 @@ async function today(opts) {
     ${state.offline && !waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${state.data?.unseen ? "You're offline, and this day isn't saved on this phone yet. It shows when you're back online. Anything you log now is kept." : "You're offline. Everything you log is saved and syncs when you're back."}</span></p>` : ""}
     ${waiting ? `<p class="sync-note">${ic("cloud-off")}<span>${waiting} item${waiting > 1 ? "s" : ""} saved on this phone. ${waiting > 1 ? "They sync" : "It syncs"} when you're online.</span></p>` : ""}
     ${meetCard}<div class="sec-head"><h2>Meals</h2><button class="small" id="ideas">${ic("bulb", "sm")}Ideas</button></div>
-    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}Your first meal goes here. ${isPro() ? "Snap a photo, scan a barcode" : "Search foods, scan a barcode"} or tap an easy protein.</div>`}</div>
+    <div class="card" id="meals">${meals.length ? meals.map(mealRow).join("") : `<div class="empty">${ic("utensils")}Your first meal goes here. ${isPro() ? "Snap a photo, scan a barcode" : "Search packaged foods, scan a barcode"} or tap an easy protein.</div>`}</div>
     ${!a.subscribed ? (({ text, pro }) => `<p class="quota">${text}${pro ? ` · <button class="link small" id="upgrade">See Pro</button>` : ""}</p>`)(quotaLine(a)) : ""}
     ${focusCard}
     ${easyUnderFocus ? easy : ""}
@@ -2771,7 +2771,7 @@ async function foodSearch() {
   const panel = openSheet(`<h1>Search foods</h1>
     <label class="search-in">${ic("search", "sm")}<input id="fq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" maxlength="80" placeholder="Food, brand or barcode" aria-label="Search foods"></label>
     <div id="fres" aria-live="polite"></div>
-    <p class="small muted center">Packaged foods from USDA FoodData Central. Not AI. For a home-cooked meal, describe it instead.</p>`, "Cancel");
+    <p class="small muted center">Foods from USDA FoodData Central. Not AI. For a home-cooked meal, describe it instead.</p>`, "Cancel");
   const inp = panel.querySelector("#fq"), out = panel.querySelector("#fres");
   let seq = 0, wait = null, found = [];
   const none = (h, t, why) => { out.innerHTML = `<div class="empty small"><b>${h}</b><span>${t}</span></div>${why === "offline" ? "" : `<div class="actions">${why === "off" ? `<button class="big" id="f-bar">Scan the barcode</button>` : ""}<button class="ghost" id="f-lab">Scan the nutrition label</button></div>`}`;
@@ -2893,6 +2893,8 @@ async function lookupBarcode(code) {
 function productSheet(panel, prod, code, source) {
   let n = 1;
   const usda = prod?.source === "USDA FoodData Central", fromLabel = source === "label";
+  // An everyday food (chicken breast, an apple) has no barcode and no brand: there is no package or label to talk about.
+  const plain = usda && !prod.code && !prod.brands;
   // A label photo rarely shows the product's name: the name can be typed, the numbers never.
   let label = fromLabel ? String(prod?.product_name || "").trim() : "";
   const cid = crypto.randomUUID?.() || `b-${Date.now()}`; // one id per sheet: a retry never logs twice
@@ -2907,7 +2909,7 @@ function productSheet(panel, prod, code, source) {
       ${lab && lab.missing.length < 4 ? `<dl class="label-rows">${[["fat_g", "Fat", " g"], ["carbs_g", "Carbs", " g"], ["sugars_g", "Sugar", " g"], ["sodium_mg", "Sodium", " mg"]].map(([k, t, u]) => `<div><dt>${t}</dt><dd>${lab[k] == null ? "–" : `${lab[k]}${u}`}</dd></div>`).join("")}</dl>` : ""}
       ${notes.heavy ? `<p class="gentle heavy">${ic("alert", "sm")}${esc(notes.heavy)}${sourceLink(GLP1_SOURCE)}</p>` : ""}</div>
       ${notes.tip ? `<p class="hint">${ic("info")}<span>${esc(notes.tip)}</span></p>` : ""}
-      ${f.missing.length ? `<p class="hint">${ic("info")}<span>The label data is missing ${f.missing.map((k) => ({ protein_g: "protein", fiber_g: "fiber", calories: "calories" })[k]).join(" and ")}. It logs as 0. Check the package, or describe the meal instead.</span></p>` : ""}`;
+      ${f.missing.length ? `<p class="hint">${ic("info")}<span>${plain ? "This food's data" : "The label data"} is missing ${f.missing.map((k) => ({ protein_g: "protein", fiber_g: "fiber", calories: "calories" })[k]).join(" and ")}. It logs as 0. ${plain ? "You can describe the meal instead." : "Check the package, or describe the meal instead."}</span></p>` : ""}`;
   const draw = () => {
     if (unit !== "serving") n = offServings(prod, amt, unit) || 0;
     const f = offFood(prod, n || 0.01), lab = offLabel(prod, n || 0.01), notes = labelNotes(f, lab);
@@ -2919,10 +2921,10 @@ function productSheet(panel, prod, code, source) {
     const head = fromLabel ? `<h1>From your label</h1><label for="pname">Name</label><input id="pname" maxlength="80" autocomplete="off" placeholder="Like Hot cocoa mix" value="${esc(label)}"><p class="muted">${esc(f.per)}</p>`
       : `<h1>${esc(f.name)}</h1><p class="muted">${esc(f.per)}</p>`;
     panel.innerHTML = `<div class="grab"></div>${head}
-      ${units}${amountRow}${uinfo.approx && unit !== "serving" ? `<p class="small muted center" id="vol-note">The label gives grams, so 1 ml counts as 1 g.</p>` : ""}
+      ${units}${amountRow}${uinfo.approx && unit !== "serving" ? `<p class="small muted center" id="vol-note">${plain ? "The data is in grams" : "The label gives grams"}, so 1 ml counts as 1 g.</p>` : ""}
       <div id="nums">${numsHtml(f, lab, notes)}</div>
       <div class="actions"><button class="big" id="log">Log it</button></div>
-      <p class="small muted center">${fromLabel ? "Copied from your label photo as printed, not estimated. Check it matches the package." : `From the package label, not AI. Check the label if it looks off. ${usda ? "Data via USDA FoodData Central." : 'Data from <a href="https://world.openfoodfacts.org" target="_blank">Open Food Facts</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">Open Database License</a>.'}`}</p><button data-close>Cancel</button>`;
+      <p class="small muted center">${fromLabel ? "Copied from your label photo as printed, not estimated. Check it matches the package." : plain ? "Typical values, not AI. Data via USDA FoodData Central." : `From the package label, not AI. Check the label if it looks off. ${usda ? "Data via USDA FoodData Central." : 'Data from <a href="https://world.openfoodfacts.org" target="_blank">Open Food Facts</a>, under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank">Open Database License</a>.'}`}</p><button data-close>Cancel</button>`;
     const pn = panel.querySelector("#pname"); if (pn) pn.oninput = () => { label = pn.value; };
     const fits = (k) => { const x = offFood(prod, k); return x.protein_g <= 300 && x.fiber_g <= 100 && x.calories <= 5000; };
     panel.querySelectorAll(".units [data-u]").forEach((b) => (b.onclick = () => {

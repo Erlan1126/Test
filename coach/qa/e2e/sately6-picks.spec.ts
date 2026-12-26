@@ -85,7 +85,7 @@ test("Welcome and the first Today say what is free and what is Pro", async ({ ap
   await expect(list.nth(1)).toContainText(/^With Pro.*Photograph a meal.*AI coach/s);
   await signUpAndSetup(page); await dismissPaywall(page);
   await expect(page.locator(".card.meet")).toContainText("Part of Pro.");
-  await expect(page.locator("#meals .empty")).toContainText("Search foods, scan a barcode");
+  await expect(page.locator("#meals .empty")).toContainText("Search packaged foods, scan a barcode");
   await expect(page.locator("#meals .empty")).not.toContainText(/photo/i);
 });
 

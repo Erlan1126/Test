@@ -60,7 +60,8 @@ test("every Go gentle line on Today has its source, and no gram number nobody ba
   const focus = page.locator("#screen .card.focus");
   await expect(focus).toContainText("Go gentle"); expect(await link(focus).evaluateAll((a) => a.map((x) => (x as HTMLAnchorElement).href))).toEqual([NAUSEA, ADVISORY]);
   await expect(page.locator("#screen")).not.toContainText("15–20 g");
-  await focus.scrollIntoViewIfNeeded(); await shot(page, "gentle"); expect(await layoutIssues(page)).toEqual([]);
+  await expect(async () => focus.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass(); await shot(page, "gentle"); // Today may redraw the card while it scrolls
+  expect(await layoutIssues(page)).toEqual([]);
 });
 
 test("the gentle-food reminder has its sources where it is switched on", async ({ app: page }) => {
@@ -79,11 +80,18 @@ test("weight going up: no reason we can't back", async ({ app: page }) => {
   await shot(page, "weight-up");
 });
 
+test("in the code: the steady range promises nothing about the goal, and a strength focus would have its page", () => {
+  const js = readFileSync(new URL("../../app/www/app.js", import.meta.url), "utf8");
+  expect(js).toContain('We start you with ${WU() === "kg" ? "about 1.4 kg" : "3 lb"} of room either way.');
+  // Today never shows the strength focus now (focusFor is called with skip: ["strength"]). If it comes back, its link is ready.
+  expect(js).toContain('focus.key === "strength" ? sourceLink(STRENGTH_SOURCE)');
+});
+
 test("the phone only uses pages from the checked list, plus the four labels and the tablet page", () => {
   const js = ["app.js", "lib.js"].map((f) => readFileSync(new URL(`../../app/www/${f}`, import.meta.url), "utf8")).join("\n");
   const known = new Set<string>([...SOURCES.map((s) => s.url), "https://medlineplus.gov/druginfo/meds/a619057.html", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9542252/"]);
   const used = [...js.matchAll(/https:\/\/[^\s"'`<>\\]*(?:nih\.gov|medlineplus\.gov|cdc\.gov|nlm\.nih\.gov)[^\s"'`<>\\]*/g)].map((m) => m[0]);
   expect(used.length).toBeGreaterThan(3);
   expect(used.filter((u) => !known.has(u) && !u.startsWith(LABEL))).toEqual([]);
-  for (const gone of ["Most people use about", "Common when doses change", "It keeps you full", "early night", "medicine taught you", "easy time to steer", "protects muscle.\"", "water and salt", "15–20 g"]) expect(js).not.toContain(gone);
+  for (const gone of ["Most people use about", "Common when doses change", "It keeps you full", "early night", "medicine taught you", "easy time to steer", "protects muscle.\"", "water and salt", "either side of your goal", "15–20 g"]) expect(js).not.toContain(gone);
 });
