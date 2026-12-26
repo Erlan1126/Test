@@ -26,7 +26,7 @@ export const GET = handle(async (req) => {
   // id lets a shot be edited or deleted after its Undo has gone (Codex C3).
   const shots = await q<{ id: string; day: string; label: string }>(
     "select id, to_char(day, 'YYYY-MM-DD') as day, label from logs where user_id = $1 and kind = 'shot' order by day desc, created_at desc limit 60", [u.id]);
-  const extra = await q<{ goal_weight: number | null; med_status: string }>("select goal_weight::float as goal_weight, med_status from users where id = $1", [u.id]);
+  const extra = await q<{ goal_weight: number | null; med_status: string; apple: boolean }>("select goal_weight::float as goal_weight, med_status, apple_sub is not null as apple from users where id = $1", [u.id]);
   // One weigh-in per day: the latest weight, the latest waist (inches) if any, and every row's id so a day can be
   // fixed or deleted whole (Codex C6). Older apps read only day and lb.
   const weights = await q<{ day: string; lb: number; waist_in: number | null; ids: string[] }>(
@@ -37,7 +37,8 @@ export const GET = handle(async (req) => {
                from logs where user_id = $1 and kind = 'waist' group by day) x on x.day = w.day
       order by w.day desc limit 400`, [u.id]);
   return { id: u.id, email: u.email, name: u.name, medication: u.medication, proteinGoal: u.proteinGoal, fiberGoal: u.fiberGoal, waterGoal: u.waterGoal,
-    goalWeight: extra[0]?.goal_weight ?? null, medStatus: extra[0]?.med_status ?? "on", access: a, shots, weights, aiOk: await aiOk(u.id), aiConsent: await consentState(u.id), aiConsentVersion: await consentVersion(u.id) };
+    goalWeight: extra[0]?.goal_weight ?? null, medStatus: extra[0]?.med_status ?? "on", access: a, shots, weights, aiOk: await aiOk(u.id), aiConsent: await consentState(u.id), aiConsentVersion: await consentVersion(u.id),
+    signIn: { apple: !!extra[0]?.apple } }; // the app shows Apple's own steps after a deletion
 });
 export const PUT = handle(async (req) => {
   const u = await requireUser();

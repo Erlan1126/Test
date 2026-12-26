@@ -68,6 +68,13 @@ test("privacy policy covers everything the app collects and where it goes (5.1.1
   assert.deepEqual(missing, [], `privacy policy doesn't mention: ${missing.join(", ")}`);
 });
 
+test("saved food lookups: the privacy page says so, and the nightly job deletes them when it says", () => {
+  assert.match(privacy, /We save the words or barcode with the result, without your name or account/);
+  assert.match(privacy, /delete them after about 30 days/);
+  assert.match(read("server/app/api/cron/backup/route.ts"), /delete from food_cache where created_at < now\(\) - interval '30 days'/);
+  assert.doesNotMatch(read("server/db/schema.sql").match(/create table if not exists food_cache \([^;]*;/)[0], /user_id|email/, "saved lookups must not point at a person");
+});
+
 test("privacy manifest names crash reports while the app sends them (Sentry)", () => {
   if (!/sentryDsn: "https/.test(read("app/www/config.js"))) return;
   assert.match(read("app/ios/App/App/PrivacyInfo.xcprivacy"), /NSPrivacyCollectedDataTypeCrashData/);

@@ -16,10 +16,16 @@ export type CurrentUser = {
   reviewAccess?: boolean;
 };
 
-export async function startSession(userId: string): Promise<string> {
+/** With `checkedHash` (a password login), the session is only made while that is still the account's password. The row lock
+ *  waits for a password change that is under way, so a login in the same moment as an Apple link or a reset can't outlive it. */
+export async function startSession(userId: string, checkedHash?: string): Promise<string> {
   const token = newToken();
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5);
-  await q("insert into sessions (id, user_id, expires_at) values ($1, $2, $3)", [sha256(token), userId, expires]);
+  if (checkedHash === undefined) await q("insert into sessions (id, user_id, expires_at) values ($1, $2, $3)", [sha256(token), userId, expires]);
+  else {
+    const made = await q("insert into sessions (id, user_id, expires_at) select $1, u.id, $3 from (select id from users where id = $2 and password_hash = $4 for share) u returning id", [sha256(token), userId, expires, checkedHash]);
+    if (!made.length) throw new HttpError(401, "Email or password is wrong.");
+  }
   return token;
 }
 
