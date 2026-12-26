@@ -64,7 +64,7 @@ function renderTitle() {
   $("todayDot").hidden = calState().claimed;
   { const n = stageNext(), hl = homesLit(), all = hl >= STAGES_N;
     $("heroWho").textContent = all ? "Every window is lit." : SCENES.dark(n); $("playLabel").textContent = all ? "Swing it once more" : n === 1 ? "Take him home" : `Bring it to ${SCENES.them(n)}`;
-    $("heroLine").textContent = all ? "The city is awake, and it knows your name." : !hl ? "One light left in the city, and you have it." : hl === 1 ? "One window is lit. Fifty-nine to go." : `${hl} windows are lit, ${STAGES_N - hl} to go.`; }
+    $("heroLine").textContent = all ? "The city is awake, and it knows your name." : !hl ? "" : hl === 1 ? "One window is lit. Fifty-nine to go." : `${hl} windows are lit, ${STAGES_N - hl} to go.`; }
   if (stageRace && !stageRace.done) { $("playLabel").textContent = "Race your friend"; $("heroLine").textContent = `Your friend took ${stageRace.time.toFixed(1)} seconds.`; }
   else if (challengeFrom) { $("playLabel").textContent = "Swing their street"; $("heroLine").textContent = `Your friend scored ${challengeFrom.score.toLocaleString()}.`; }
   // The daily gift waits on the Today tab (its dot); nothing pops up over Play.
@@ -221,7 +221,7 @@ function welcomeBack() {
   const n = save.cameBack; if (!n) return; delete save.cameBack; persist();
   toast(`<b>Welcome back.</b> ${n === 1 ? "Your window is" : `Your ${n} windows are`} still lit.`, false, true);
 }
-if (typeof STUDIO !== "undefined" && STUDIO.on) (document.fonts && document.fonts.ready || Promise.resolve()).then(() => { const w = () => { if (SCENES.homeLamp()) STUDIO.ready = true; else setTimeout(w, 40); }; w(); });
+if (typeof STUDIO !== "undefined" && STUDIO.on) (document.fonts && document.fonts.ready || Promise.resolve()).then(() => { const w = () => { if (SIGNHOME.lamp()) STUDIO.ready = true; else setTimeout(w, 40); }; w(); });
 setTimeout(welcomeBack, typeof STUDIO !== "undefined" && STUDIO.on ? 3400 : 900);
 
 // ---------- Testing (hidden): tap the Settings title five times ----------
