@@ -2,7 +2,7 @@
   "appId": "com.bigbrucestudios.lumenrush",
   "appName": "Rooftop Lantern",
   "webDir": "www",
-  "backgroundColor": "#05060f",
+  "backgroundColor": "#050D1C",
   "loggingBehavior": "debug",
   "android": {
     "allowMixedContent": false,
@@ -12,6 +12,6 @@
   "ios": {
     "contentInset": "never",
     "scrollEnabled": false,
-    "backgroundColor": "#05060f"
+    "backgroundColor": "#050D1C"
   }
 }

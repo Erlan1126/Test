@@ -8,7 +8,7 @@ Flame (flame*, lamp): Freesound 105016 by Julien Matthey, CC0, mixed with our ow
 Stair door (door): Freesound 134894 by jberkuta14, CC0, mixed with our own sounds.
 Footsteps (step*, land*, and the far walkers in city): Freesound 384871 to 384880 by Ali_6868, CC0, gravel steps
 mixed with a tile sound we made.
-Everything else (wind, rush, traffic in city, creak*, hook*, tap*, flap*, mitten, kite, boat, ui): made by us.
+Everything else (wind, rush, traffic in city, creak*, hook*, tap*, flap*, mitten, kite, boat, ui, studio): made by us.
 The far voices in city are lines we wrote, spoken by espeak-ng (no MBROLA voices) and blurred.
 CC0: https://creativecommons.org/publicdomain/zero/1.0/
 

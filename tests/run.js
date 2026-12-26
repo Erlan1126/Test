@@ -858,6 +858,24 @@ async function openGame(browser, size = { width: 390, height: 844 }) {
     await page.close();
   }
 
+  {
+    section("Big Bruce Studios: the opening");
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } }), errors = []; page.on("pageerror", e => errors.push(e.message));
+    const open = async (seed, tap) => {
+      await page.goto(URL + "?studio"); const at = await page.evaluate(() => [STUDIO.on, getComputedStyle(document.querySelector("#titleScreen .copy")).opacity]);
+      if (tap) await page.mouse.click(200, 700);
+      const t = await page.evaluate(() => new Promise(r => { const w = () => STUDIO.on ? setTimeout(w, 20) : r(STUDIO.t); w(); }));
+      return { at, t, left: await page.evaluate(() => [!document.getElementById("studio"), document.body.className, !$("titleScreen").hidden, !run]) };
+    };
+    const a = await open(), b = await open(null, true);
+    check("the studio shows first and the menu waits behind it", a.at[0] === true && +a.at[1] < 0.1, JSON.stringify(a.at));
+    check("then it leaves the menu ready, in under four seconds of its own time", a.left[0] && a.left[1] === "" && a.left[2] && a.t > 1.5 && a.t < 4, JSON.stringify(a));
+    check("a tap moves on and never presses the menu under it", b.left[0] && b.left[2] && b.left[3] && b.t <= a.t + 0.1, JSON.stringify([a.t, b]));
+    const lamp = await page.evaluate(() => SCENES.homeLamp()); check("its light lands on the lantern in her hand", lamp[0] > 0 && lamp[0] < 390 && lamp[1] > 300 && lamp[1] < 844, JSON.stringify(lamp));
+    await page.goto(URL); check("the game opens straight on the menu for the other tests", await page.evaluate(() => !STUDIO.on && !document.getElementById("studio")));
+    check("no page errors", errors.length === 0, errors[0]); await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(`\n${passed} passed, ${failed} failed in ${Math.round((Date.now() - t0) / 1000)} s`);

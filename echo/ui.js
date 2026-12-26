@@ -221,7 +221,8 @@ function welcomeBack() {
   const n = save.cameBack; if (!n) return; delete save.cameBack; persist();
   toast(`<b>Welcome back.</b> ${n === 1 ? "Your window is" : `Your ${n} windows are`} still lit.`, false, true);
 }
-setTimeout(welcomeBack, 900);
+if (typeof STUDIO !== "undefined" && STUDIO.on) (document.fonts && document.fonts.ready || Promise.resolve()).then(() => { const w = () => { if (SCENES.homeLamp()) STUDIO.ready = true; else setTimeout(w, 40); }; w(); });
+setTimeout(welcomeBack, typeof STUDIO !== "undefined" && STUDIO.on ? 3400 : 900);
 
 // ---------- Testing (hidden): tap the Settings title five times ----------
 {

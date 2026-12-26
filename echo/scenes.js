@@ -830,13 +830,14 @@ const SCENES = (() => {
     if (!S.veil) S.veil = layer(w, q); const [c, v] = S.veil; v.globalCompositeOperation = "source-over"; v.clearRect(0, 0, w, REF); put(v, warm, w); v.globalCompositeOperation = "destination-in"; const st = []; for (let i = 0; i <= 10; i++) st.push([i / 10, `rgba(0,0,0,${1 - ease(i / 10)})`]); v.fillStyle = lg(v, seam - 150, 0, seam + 150, 0, st); v.fillRect(0, 0, w, REF); put(x, c, w);
   }
   // o: { t, calm, d, lit, seam, me, glint } (me and glint fade the figure and the window in, for the opening)
+  let homeAt = null;   // where her lantern is on the screen
   function drawHome(x, W, H, o) {
     const { k, w } = fit(W, H), q = Math.min(2, (x.getTransform().a || 1) * k * 1.0), d = o.d || 0, S = scene(x.canvas, ["home", Math.round(w), d, q.toFixed(2)].join(), () => homeSet(w, d, 0, q)), t = o.t || 0, me = o.me ?? 1;
     x.save(); x.scale(k, k); const seam = o.seam ?? (o.lit > 0 ? (o.lit >= 1 ? w + 200 : w * o.lit) : -200), sk = seam <= -150 ? "cold" : seam >= w + 150 ? "warm" : seam.toFixed(1);
     // Sky, then what lives in it, then the city in front. A still seam is composed once; only the opening moves it.
     const now = performance.now() / 1000, put2 = part => { if (o.seam != null) { const V = S["v" + part] || (S["v" + part] = {}); seamed(x, w, S.cold[part], S.warm[part], seam, q, V); return; } const K = "b" + part; if (S[K + "k"] !== sk) { S[K + "k"] = sk; S[K] = layer(w, q); seamed(S[K][1], w, S.cold[part], S.warm[part], seam, q, S); } put(x, S[K][0], w); };
     put2("sky"); L.drawLife(x, w, seam > w / 2 ? S.glow : S.life, now, { calm: o.calm, clear: [190, 70, 185] }); put2("city");
-    const fx = 231, fy = RY - 11, fs = 1.6, lamp = S.me ? HERO.place(S.me, fx, fy, fs).lamp : [fx + 24, fy - 8], br = o.calm ? 1 : 0.94 + 0.06 * Math.sin(t * 1.3); if (me > 0) { shine(x, lamp[0], lamp[1], 190, "255,170,90", 0.55 * me * br); }
+    const fx = 231, fy = RY - 11, fs = 1.6, lamp = S.me ? HERO.place(S.me, fx, fy, fs).lamp : [fx + 24, fy - 8], br = (homeAt = S.me ? [lamp[0] * k, lamp[1] * k] : homeAt, o.calm) ? 1 : 0.94 + 0.06 * Math.sin(t * 1.3); if (me > 0) { shine(x, lamp[0], lamp[1], 190, "255,170,90", 0.55 * me * br); }
     put(x, S.near, w);
     if (me > 0) {
       if (!S.me) S.me = HERO.make(); HERO.step(S.me, S.was ? now - S.was : 0, { mode: "sit", t, wind: 1.05, calm: o.calm }); S.was = now;
@@ -948,5 +949,5 @@ const SCENES = (() => {
 
   // Keeps one canvas sized to the screen and drawn while it is showing.
   function live(c, draw, on) { const t0 = performance.now(); const f = now => { if (!on()) { rest(c); return; } const d = Math.min(2, window.devicePixelRatio || 1), W = c.clientWidth, H = c.clientHeight; if (W && H) { const cw = Math.round(W * d), ch = Math.round(H * d); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } const x = c.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); try { draw(x, W, H, (now - t0) / 1000); } catch (e) { diag.report(e, "caught"); } } requestAnimationFrame(f); }; f(t0); }
-  return { own: n => WELCOME[n], SILL: WY + WH + 16, people, neighbour, thumb, home: drawHome, window: drawWindow, sky: drawSky, skyCard, city: drawCity, live, rest, dark, them, homeLine: home, says, count };
+  return { homeLamp: () => homeAt, own: n => WELCOME[n], SILL: WY + WH + 16, people, neighbour, thumb, home: drawHome, window: drawWindow, sky: drawSky, skyCard, city: drawCity, live, rest, dark, them, homeLine: home, says, count };
 })();
